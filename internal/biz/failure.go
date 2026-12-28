@@ -158,6 +158,29 @@ const (
 	InvalidTypeSelection Failure = "INVALID_TYPE_SELECTION"
 	// LabelChanged rejects an edit that started from an earlier state of the label.
 	LabelChanged Failure = "LABEL_CHANGED"
+	// EstimationScaleChanged rejects an edit that started from an earlier state of the
+	// estimation scale.
+	EstimationScaleChanged Failure = "ESTIMATION_SCALE_CHANGED"
+	// EstimationScaleNameTaken rejects a name that another scale of the workspace has.
+	EstimationScaleNameTaken Failure = "ESTIMATION_SCALE_NAME_TAKEN"
+	// EstimationScaleInUse stops deleting a scale that a project has or whose values work
+	// items have, also in the Trash.
+	EstimationScaleInUse Failure = "ESTIMATION_SCALE_IN_USE"
+	// EstimationValueInUse stops deleting a value that a work item has, also one in the
+	// Trash, and giving it another amount.
+	EstimationValueInUse Failure = "ESTIMATION_VALUE_IN_USE"
+	// UnknownEstimationValue rejects an ID that the scale does not have, or has only once.
+	UnknownEstimationValue Failure = "UNKNOWN_ESTIMATION_VALUE"
+	// EstimationLabelTaken rejects a label that an earlier value of the scale has.
+	EstimationLabelTaken Failure = "ESTIMATION_LABEL_TAKEN"
+	// InvalidEstimationAmount rejects an amount that does not fit the kind of the scale or
+	// is no decimal number from 0.
+	InvalidEstimationAmount Failure = "INVALID_ESTIMATION_AMOUNT"
+	// UnknownEstimationScale rejects a scale that the workspace does not have.
+	UnknownEstimationScale Failure = "UNKNOWN_ESTIMATION_SCALE"
+	// UnknownEstimate rejects a value that the scale of the project does not have, and any
+	// value while the project does not estimate.
+	UnknownEstimate Failure = "UNKNOWN_ESTIMATE"
 	// LabelNameTaken rejects a name that another label of the project has.
 	LabelNameTaken Failure = "LABEL_NAME_TAKEN"
 	// CustomFieldChanged rejects an edit that started from an earlier state of the field.
@@ -407,6 +430,8 @@ const (
 	RequirementEntry EntryKind = "requirement"
 	// OptionEntry is an option of a custom field.
 	OptionEntry EntryKind = "option"
+	// EstimationValueEntry is a value of an estimation scale.
+	EstimationValueEntry EntryKind = "estimation value"
 	// ActivationEntry is what a project or list decides about one custom field.
 	ActivationEntry EntryKind = "activation"
 	// SubItemEntry is a sub-item of a proposed work item.

@@ -1,8 +1,8 @@
 import type { components } from "../generated/api";
 import type { CatalogContent } from "./catalogs";
-import { findDifferences, rebaseContent } from "./edits";
+import { isDraftEntry, rebaseEntries, startDraftId } from "./draftEntries";
+import { rebaseContent } from "./edits";
 import type { Locale } from "./locale";
-import { arrangeLike, isSameOrder } from "./order";
 import { STANDARD_FIELDS } from "./transitionRequirements";
 
 /** A property of work items that the workspace defines. */
@@ -155,24 +155,16 @@ function toFieldKey(name: string): string {
     .replace(/_+$/, "");
 }
 
-const DRAFT_PREFIX = "draft-";
-let draftCount = 0;
-
 /** A new option, which gets its real ID from the API. */
 export function startOption(color: string): CustomFieldOption {
-  draftCount += 1;
-  return { id: `${DRAFT_PREFIX}${draftCount}`, name: "", color };
-}
-
-function isDraft({ id }: CustomFieldOption): boolean {
-  return id.startsWith(DRAFT_PREFIX);
+  return { id: startDraftId(), name: "", color };
 }
 
 function toStoredOption(
   option: CustomFieldOption,
 ): components["schemas"]["v1CustomFieldConfigOption"] {
   const { id, name, color } = option;
-  return { id: isDraft(option) ? undefined : id, name: name.trim(), color };
+  return { id: isDraftEntry(option) ? undefined : id, name: name.trim(), color };
 }
 
 /** Puts the edit of a definition on top of another state, option by option. */
@@ -183,49 +175,8 @@ export function rebaseCustomField(
 ): CustomFieldContent {
   return {
     ...rebaseContent(before, edited, stored),
-    options: rebaseOptions(before.options, edited.options, stored.options),
+    options: rebaseEntries(before.options, edited.options, stored.options, ({ name }) => name),
   };
-}
-
-/**
- * Makes the changes that lead from `before` to `edited` in `stored`. Options that somebody else added or
- * deleted follow `stored`.
- */
-function rebaseOptions(
-  before: readonly CustomFieldOption[],
-  edited: readonly CustomFieldOption[],
-  stored: readonly CustomFieldOption[],
-): CustomFieldOption[] {
-  // A new option of a saved edit has got its real ID. Its name tells which one it is.
-  const storedIds = new Map(
-    before.filter(isDraft).map((draft) => {
-      const saved = stored.find(({ name }) => name === draft.name.trim());
-      return [draft.id, saved?.id ?? draft.id];
-    }),
-  );
-  const adoptId = (option: CustomFieldOption): CustomFieldOption => ({
-    ...option,
-    id: storedIds.get(option.id) ?? option.id,
-  });
-  const original = before.map(adoptId);
-  const wanted = edited.map(adoptId);
-  const originalById = new Map(original.map((option) => [option.id, option]));
-  const wantedById = new Map(wanted.map((option) => [option.id, option]));
-
-  const kept = stored.flatMap((option) => {
-    const start = originalById.get(option.id);
-    if (!start) return [option];
-    const own = wantedById.get(option.id);
-    return own ? [{ ...option, ...findDifferences(start, own) }] : [];
-  });
-  const added = wanted.filter(({ id }) => !originalById.has(id));
-  const merged = [...kept, ...added];
-
-  const orderBefore = original.map(({ id }) => id).filter((id) => wantedById.has(id));
-  const wantedOrder = wanted.map(({ id }) => id);
-  if (isSameOrder(wantedOrder, [...orderBefore, ...added.map(({ id }) => id)])) return merged;
-  const mergedById = new Map(merged.map((option) => [option.id, option]));
-  return arrangeLike([...mergedById.keys()], wantedOrder).flatMap((id) => mergedById.get(id) ?? []);
 }
 
 /** Reads a value of the API, which can be of a type that this build does not know. */

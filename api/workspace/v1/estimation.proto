@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// EstimationScaleService manages what the projects of a workspace can estimate work with.
+service EstimationScaleService {
+  rpc ListEstimationScales(ListEstimationScalesRequest) returns (EstimationScales) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/estimation-scales"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateEstimationScale(CreateEstimationScaleRequest) returns (EstimationScaleView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/estimation-scales" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateEstimationScale(UpdateEstimationScaleRequest) returns (EstimationScaleView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/estimation-scales/{scale_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteEstimationScale(DeleteEstimationScaleRequest) returns (DeleteEstimationScaleResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/estimation-scales/{scale_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message EstimationScaleView {
+  message Value {
+    // It stays when the label changes. Work items name the value by it.
+    string id = 1;
+    string label = 2;
+    // A decimal string. Absent in a scale without amounts.
+    optional string amount = 3;
+  }
+  string id = 1;
+  string name = 2;
+  string kind = 3;
+  // What the amounts count. Absent for sizes and custom values.
+  optional string unit = 4;
+  // In their order.
+  repeated Value values = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+// EstimationScales are all scales of a workspace, in their order.
+message EstimationScales { repeated EstimationScaleView items = 1; }
+
+message ListEstimationScalesRequest { string workspace_id = 1; }
+// EstimationValues are all values of a scale, in their order.
+message EstimationValues {
+  message Value {
+    // That of a value to keep. A new one gets its ID from the server.
+    optional string id = 1 [(buf.validate.field).string.uuid = true];
+    string label = 2 [(buf.validate.field).string = {min_len: 1 max_len: 50}];
+    // A decimal string, not below 0.
+    optional string amount = 3 [(buf.validate.field).string.max_len = 32];
+  }
+  repeated Value values = 1 [(buf.validate.field).repeated = {min_items: 1 max_items: 50}];
+}
+message CreateEstimationScaleRequest {
+  string workspace_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  string kind = 3 [(buf.validate.field).string = {in: ["FIBONACCI", "LINEAR", "T_SHIRT", "HOURS", "DAYS", "CUSTOM"]}];
+  EstimationValues values = 4 [(buf.validate.field).required = true];
+}
+message UpdateEstimationScaleRequest {
+  string workspace_id = 1;
+  string scale_id = 2;
+  // updated_at of the EstimationScaleView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  // Replaces the whole list. A value that is left out is deleted.
+  EstimationValues values = 5;
+}
+message DeleteEstimationScaleRequest {
+  string workspace_id = 1;
+  string scale_id = 2;
+}
+message DeleteEstimationScaleResponse {}

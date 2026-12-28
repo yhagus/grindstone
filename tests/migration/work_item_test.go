@@ -18,6 +18,7 @@ type workItem struct {
 	ID, Key, Title, ListID, ProjectID, StatusID string
 	Status                                      struct{ Name, Color, Effect string }
 	TypeID, PriorityID                          *string
+	EstimateID, EstimateLabel                   *string
 	LabelIDs                                    []string
 	Assignees                                   []assignee
 	Description, StartDate, DueDate, ReviewLink *string

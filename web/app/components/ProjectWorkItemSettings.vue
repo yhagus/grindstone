@@ -2,7 +2,7 @@
 import { workItemSettingsMessages } from "~/messages/workItemSettings";
 
 /**
- * Which types and labels a project offers its work items, with a preview of all choices. For those with
+ * Which types, labels and estimates a project offers its work items, with a preview of all choices. For those with
  * `project.update` there.
  */
 const props = defineProps<{
@@ -58,6 +58,8 @@ watch(
       can-manage
     />
 
+    <ProjectEstimation :workspace-id="workspaceId" :project-id="project.id" :settings="settings" />
+
     <section :aria-labelledby="previewTitleId" class="space-y-4">
       <div class="space-y-1">
         <h2 :id="previewTitleId" class="text-xl font-semibold">
@@ -70,6 +72,7 @@ watch(
         :types="offeredTypes"
         :priorities="settings.priorities"
         :labels="settings.labels"
+        :estimates="settings.estimationScale && listEstimates(settings.estimationScale)"
       />
     </section>
   </div>

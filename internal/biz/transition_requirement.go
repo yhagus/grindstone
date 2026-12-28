@@ -27,7 +27,7 @@ const (
 	ChildrenFinished RequirementKind = "children_finished"
 )
 
-var standardFields = []string{DescriptionField, TypeItemField, PriorityItemField, LabelsField, AssigneesField, PrimaryField, StartDateField, DueDateField}
+var standardFields = []string{DescriptionField, TypeItemField, PriorityItemField, EstimateField, LabelsField, AssigneesField, PrimaryField, StartDateField, DueDateField}
 
 // maxRequirementName is how many characters the name of a required field can have.
 const maxRequirementName = 100

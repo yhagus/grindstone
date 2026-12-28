@@ -11,10 +11,12 @@ interface LoadedProjectWorkItemSettings {
   load(): Promise<ProjectWorkItemSettings>;
   /** Offers the types `typeIds` in the project, or every type without them. */
   selectTypes(updatedAt: string, typeIds: string[] | undefined): Promise<ProjectWorkItemSettings>;
+  /** Lets the project estimate with the scale `scaleId`, or not at all with an empty one. */
+  selectScale(updatedAt: string, scaleId: string): Promise<ProjectWorkItemSettings>;
 }
 
 /**
- * The types, priorities and labels that a project offers its work items, for everybody who can open the
+ * The types, priorities, labels and estimation scale that a project offers its work items, for everybody who can open the
  * project. Everyone who calls this for the same project shares one answer. `useProjectLabels()` changes
  * the labels in it.
  */
@@ -49,6 +51,14 @@ export function useProjectWorkItemSettings(
         $api.PUT("/api/v1/workspaces/{workspaceId}/projects/{projectId}/work-item-types", {
           params,
           body: { updatedAt, restricted: typeIds !== undefined, typeIds },
+        }),
+      );
+    },
+    selectScale(updatedAt, scaleId) {
+      return unwrap(
+        $api.PUT("/api/v1/workspaces/{workspaceId}/projects/{projectId}/estimation", {
+          params,
+          body: { updatedAt, scaleId },
         }),
       );
     },

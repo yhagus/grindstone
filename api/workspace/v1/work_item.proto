@@ -4,6 +4,7 @@ package api.workspace.v1;
 
 import "api/policy/v1/policy.proto";
 import "api/workspace/v1/custom_field.proto";
+import "api/workspace/v1/estimation.proto";
 import "api/workspace/v1/project_work_item.proto";
 import "api/workspace/v1/work_item_catalog.proto";
 import "buf/validate/validate.proto";
@@ -144,6 +145,11 @@ message WorkItemView {
   optional Transitions transitions = 22;
   // Absent for none, and while the parent is in the Trash.
   optional Parent parent = 23;
+  // A value of the scale of the project. Empty for none, and absent while the project does not
+  // estimate.
+  optional string estimate_id = 24;
+  // The label of the estimate. Empty and absent as estimate_id is.
+  optional string estimate_label = 25;
 }
 
 message GetWorkItemFormRequest {
@@ -181,6 +187,8 @@ message SavedWorkItemValues {
       string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
     }
   }];
+  // A value of the scale of the project. Empty for none.
+  optional string estimate_id = 14 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
   // Empty for none. A template has no parent.
   optional string parent_id = 13 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
 }
@@ -236,6 +244,8 @@ message WorkItemForm {
   repeated WorkItemView.Person people = 14;
   // The parent and those that custom fields name, by title.
   repeated Item items = 15;
+  // What the project estimates with. Absent while it does not.
+  optional EstimationScaleView estimation_scale = 16;
 }
 
 message ListAssignableMembersRequest {
@@ -326,6 +336,8 @@ message CreateWorkItemRequest {
   }];
   // A work item of the same project, in any list. Empty for none.
   optional string parent_id = 15 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // A value of the scale of the project. Empty for none.
+  optional string estimate_id = 17 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
   // A draft of the caller that ends with the creation. The work item gets nothing from it.
   optional string draft_id = 16 [(buf.validate.field).string.uuid = true];
 }
@@ -372,6 +384,8 @@ message UpdateWorkItemRequest {
   optional string expected_status_id = 16 [(buf.validate.field).string.uuid = true];
   // Whether the caller accepts unfinished sub-items.
   optional bool confirmed = 17;
+  // A value of the scale of the project. Empty for none.
+  optional string estimate_id = 18 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
 }
 
 message ChangeWorkItemParentRequest {

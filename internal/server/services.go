@@ -26,6 +26,8 @@ type Services struct {
 	WorkItemDrafts     *service.WorkItemDraftService
 	WorkItemTemplates  *service.WorkItemTemplateService
 	RelationshipKinds  *service.RelationshipKindService
+	EstimationScales   *service.EstimationScaleService
+	Progress           *service.ProgressService
 	ProjectWorkItems   *service.ProjectWorkItemService
 	CustomFields       *service.CustomFieldService
 	FieldActivations   *service.FieldActivationService

@@ -86,6 +86,12 @@ function describePerson(userId: string): string {
       </p>
     </section>
 
+    <ProjectProgress
+      v-if="features.some(({ key }) => key === 'work_items')"
+      :workspace-id="workspace.id"
+      :project-id="project.id"
+    />
+
     <section :aria-labelledby="detailsId" class="space-y-4">
       <h2 :id="detailsId" class="text-xl font-semibold">{{ messages.overview.details }}</h2>
       <dl class="grid max-w-xl gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">

@@ -36,9 +36,11 @@ type WorkItemSettings struct {
 	// By name.
 	Labels []*LabelView `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty"`
 	// That of the project.
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// What the project estimates with. Absent while it does not.
+	EstimationScale *EstimationScaleView `protobuf:"bytes,6,opt,name=estimation_scale,json=estimationScale,proto3,oneof" json:"estimation_scale,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *WorkItemSettings) Reset() {
@@ -102,6 +104,13 @@ func (x *WorkItemSettings) GetLabels() []*LabelView {
 func (x *WorkItemSettings) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *WorkItemSettings) GetEstimationScale() *EstimationScaleView {
+	if x != nil {
+		return x.EstimationScale
 	}
 	return nil
 }
@@ -312,6 +321,76 @@ func (x *SelectWorkItemTypesRequest) GetTypeIds() *WorkItemTypeIds {
 	return nil
 }
 
+type SelectEstimationScaleRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ProjectId   string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// updated_at of the project that the change started from.
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// A scale of the workspace. Empty for a project that does not estimate.
+	ScaleId       *string `protobuf:"bytes,4,opt,name=scale_id,json=scaleId,proto3,oneof" json:"scale_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SelectEstimationScaleRequest) Reset() {
+	*x = SelectEstimationScaleRequest{}
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SelectEstimationScaleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SelectEstimationScaleRequest) ProtoMessage() {}
+
+func (x *SelectEstimationScaleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SelectEstimationScaleRequest.ProtoReflect.Descriptor instead.
+func (*SelectEstimationScaleRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_project_work_item_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SelectEstimationScaleRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *SelectEstimationScaleRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *SelectEstimationScaleRequest) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *SelectEstimationScaleRequest) GetScaleId() string {
+	if x != nil && x.ScaleId != nil {
+		return *x.ScaleId
+	}
+	return ""
+}
+
 type CreateLabelRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -324,7 +403,7 @@ type CreateLabelRequest struct {
 
 func (x *CreateLabelRequest) Reset() {
 	*x = CreateLabelRequest{}
-	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -336,7 +415,7 @@ func (x *CreateLabelRequest) String() string {
 func (*CreateLabelRequest) ProtoMessage() {}
 
 func (x *CreateLabelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -349,7 +428,7 @@ func (x *CreateLabelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateLabelRequest.ProtoReflect.Descriptor instead.
 func (*CreateLabelRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_project_work_item_proto_rawDescGZIP(), []int{4}
+	return file_api_workspace_v1_project_work_item_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateLabelRequest) GetWorkspaceId() string {
@@ -395,7 +474,7 @@ type UpdateLabelRequest struct {
 
 func (x *UpdateLabelRequest) Reset() {
 	*x = UpdateLabelRequest{}
-	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -407,7 +486,7 @@ func (x *UpdateLabelRequest) String() string {
 func (*UpdateLabelRequest) ProtoMessage() {}
 
 func (x *UpdateLabelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -420,7 +499,7 @@ func (x *UpdateLabelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateLabelRequest.ProtoReflect.Descriptor instead.
 func (*UpdateLabelRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_project_work_item_proto_rawDescGZIP(), []int{5}
+	return file_api_workspace_v1_project_work_item_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UpdateLabelRequest) GetWorkspaceId() string {
@@ -476,7 +555,7 @@ type DeleteLabelRequest struct {
 
 func (x *DeleteLabelRequest) Reset() {
 	*x = DeleteLabelRequest{}
-	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -488,7 +567,7 @@ func (x *DeleteLabelRequest) String() string {
 func (*DeleteLabelRequest) ProtoMessage() {}
 
 func (x *DeleteLabelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -501,7 +580,7 @@ func (x *DeleteLabelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteLabelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteLabelRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_project_work_item_proto_rawDescGZIP(), []int{6}
+	return file_api_workspace_v1_project_work_item_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DeleteLabelRequest) GetWorkspaceId() string {
@@ -533,7 +612,7 @@ type DeleteLabelResponse struct {
 
 func (x *DeleteLabelResponse) Reset() {
 	*x = DeleteLabelResponse{}
-	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -545,7 +624,7 @@ func (x *DeleteLabelResponse) String() string {
 func (*DeleteLabelResponse) ProtoMessage() {}
 
 func (x *DeleteLabelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -558,7 +637,7 @@ func (x *DeleteLabelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteLabelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteLabelResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_project_work_item_proto_rawDescGZIP(), []int{7}
+	return file_api_workspace_v1_project_work_item_proto_rawDescGZIP(), []int{8}
 }
 
 // Type is a type of the workspace, with whether the project offers it.
@@ -579,7 +658,7 @@ type WorkItemSettings_Type struct {
 
 func (x *WorkItemSettings_Type) Reset() {
 	*x = WorkItemSettings_Type{}
-	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[8]
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -591,7 +670,7 @@ func (x *WorkItemSettings_Type) String() string {
 func (*WorkItemSettings_Type) ProtoMessage() {}
 
 func (x *WorkItemSettings_Type) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[8]
+	mi := &file_api_workspace_v1_project_work_item_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -667,7 +746,7 @@ var File_api_workspace_v1_project_work_item_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_project_work_item_proto_rawDesc = "" +
 	"\n" +
-	"(api/workspace/v1/project_work_item.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a(api/workspace/v1/work_item_catalog.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\x04\n" +
+	"(api/workspace/v1/project_work_item.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a!api/workspace/v1/estimation.proto\x1a(api/workspace/v1/work_item_catalog.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa7\x05\n" +
 	"\x10WorkItemSettings\x12\x1e\n" +
 	"\n" +
 	"restricted\x18\x01 \x01(\bR\n" +
@@ -678,7 +757,8 @@ const file_api_workspace_v1_project_work_item_proto_rawDesc = "" +
 	"priorities\x123\n" +
 	"\x06labels\x18\x04 \x03(\v2\x1b.api.workspace.v1.LabelViewR\x06labels\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x1a\x8f\x02\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12U\n" +
+	"\x10estimation_scale\x18\x06 \x01(\v2%.api.workspace.v1.EstimationScaleViewH\x00R\x0festimationScale\x88\x01\x01\x1a\x8f\x02\n" +
 	"\x04Type\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -689,7 +769,8 @@ const file_api_workspace_v1_project_work_item_proto_rawDesc = "" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12!\n" +
-	"\fis_available\x18\b \x01(\bR\visAvailable\"\xbb\x01\n" +
+	"\fis_available\x18\b \x01(\bR\visAvailableB\x13\n" +
+	"\x11_estimation_scale\"\xbb\x01\n" +
 	"\tLabelView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -712,7 +793,15 @@ const file_api_workspace_v1_project_work_item_proto_rawDesc = "" +
 	"restricted\x18\x04 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x00R\n" +
 	"restricted\x88\x01\x01\x12<\n" +
 	"\btype_ids\x18\x05 \x01(\v2!.api.workspace.v1.WorkItemTypeIdsR\atypeIdsB\r\n" +
-	"\v_restricted\"\xa2\x01\n" +
+	"\v_restricted\"\x93\x02\n" +
+	"\x1cSelectEstimationScaleRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12A\n" +
+	"\n" +
+	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x12a\n" +
+	"\bscale_id\x18\x04 \x01(\tBA\xbaH>\xc8\x01\x01r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\x00R\ascaleId\x88\x01\x01B\v\n" +
+	"\t_scale_id\"\xa2\x01\n" +
 	"\x12CreateLabelRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -735,10 +824,11 @@ const file_api_workspace_v1_project_work_item_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x19\n" +
 	"\blabel_id\x18\x03 \x01(\tR\alabelId\"\x15\n" +
-	"\x13DeleteLabelResponse2\xa9\a\n" +
+	"\x13DeleteLabelResponse2\xec\b\n" +
 	"\x16ProjectWorkItemService\x12\xc1\x01\n" +
 	"\x13GetWorkItemSettings\x12,.api.workspace.v1.GetWorkItemSettingsRequest\x1a\".api.workspace.v1.WorkItemSettings\"X\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02L\x12J/api/v1/workspaces/{workspace_id}/projects/{project_id}/work-item-settings\x12\xc1\x01\n" +
-	"\x13SelectWorkItemTypes\x12,.api.workspace.v1.SelectWorkItemTypesRequest\x1a\".api.workspace.v1.WorkItemSettings\"X\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02L:\x01*\x1aG/api/v1/workspaces/{workspace_id}/projects/{project_id}/work-item-types\x12\xa1\x01\n" +
+	"\x13SelectWorkItemTypes\x12,.api.workspace.v1.SelectWorkItemTypesRequest\x1a\".api.workspace.v1.WorkItemSettings\"X\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02L:\x01*\x1aG/api/v1/workspaces/{workspace_id}/projects/{project_id}/work-item-types\x12\xc0\x01\n" +
+	"\x15SelectEstimationScale\x12..api.workspace.v1.SelectEstimationScaleRequest\x1a\".api.workspace.v1.WorkItemSettings\"S\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02G:\x01*\x1aB/api/v1/workspaces/{workspace_id}/projects/{project_id}/estimation\x12\xa1\x01\n" +
 	"\vCreateLabel\x12$.api.workspace.v1.CreateLabelRequest\x1a\x1b.api.workspace.v1.LabelView\"O\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02C:\x01*\">/api/v1/workspaces/{workspace_id}/projects/{project_id}/labels\x12\xac\x01\n" +
 	"\vUpdateLabel\x12$.api.workspace.v1.UpdateLabelRequest\x1a\x1b.api.workspace.v1.LabelView\"Z\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02N:\x01*2I/api/v1/workspaces/{workspace_id}/projects/{project_id}/labels/{label_id}\x12\xb3\x01\n" +
 	"\vDeleteLabel\x12$.api.workspace.v1.DeleteLabelRequest\x1a%.api.workspace.v1.DeleteLabelResponse\"W\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02K*I/api/v1/workspaces/{workspace_id}/projects/{project_id}/labels/{label_id}B\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
@@ -755,48 +845,54 @@ func file_api_workspace_v1_project_work_item_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_project_work_item_proto_rawDescData
 }
 
-var file_api_workspace_v1_project_work_item_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_api_workspace_v1_project_work_item_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_api_workspace_v1_project_work_item_proto_goTypes = []any{
-	(*WorkItemSettings)(nil),           // 0: api.workspace.v1.WorkItemSettings
-	(*LabelView)(nil),                  // 1: api.workspace.v1.LabelView
-	(*GetWorkItemSettingsRequest)(nil), // 2: api.workspace.v1.GetWorkItemSettingsRequest
-	(*SelectWorkItemTypesRequest)(nil), // 3: api.workspace.v1.SelectWorkItemTypesRequest
-	(*CreateLabelRequest)(nil),         // 4: api.workspace.v1.CreateLabelRequest
-	(*UpdateLabelRequest)(nil),         // 5: api.workspace.v1.UpdateLabelRequest
-	(*DeleteLabelRequest)(nil),         // 6: api.workspace.v1.DeleteLabelRequest
-	(*DeleteLabelResponse)(nil),        // 7: api.workspace.v1.DeleteLabelResponse
-	(*WorkItemSettings_Type)(nil),      // 8: api.workspace.v1.WorkItemSettings.Type
-	(*WorkItemPriorityView)(nil),       // 9: api.workspace.v1.WorkItemPriorityView
-	(*timestamppb.Timestamp)(nil),      // 10: google.protobuf.Timestamp
-	(*WorkItemTypeIds)(nil),            // 11: api.workspace.v1.WorkItemTypeIds
+	(*WorkItemSettings)(nil),             // 0: api.workspace.v1.WorkItemSettings
+	(*LabelView)(nil),                    // 1: api.workspace.v1.LabelView
+	(*GetWorkItemSettingsRequest)(nil),   // 2: api.workspace.v1.GetWorkItemSettingsRequest
+	(*SelectWorkItemTypesRequest)(nil),   // 3: api.workspace.v1.SelectWorkItemTypesRequest
+	(*SelectEstimationScaleRequest)(nil), // 4: api.workspace.v1.SelectEstimationScaleRequest
+	(*CreateLabelRequest)(nil),           // 5: api.workspace.v1.CreateLabelRequest
+	(*UpdateLabelRequest)(nil),           // 6: api.workspace.v1.UpdateLabelRequest
+	(*DeleteLabelRequest)(nil),           // 7: api.workspace.v1.DeleteLabelRequest
+	(*DeleteLabelResponse)(nil),          // 8: api.workspace.v1.DeleteLabelResponse
+	(*WorkItemSettings_Type)(nil),        // 9: api.workspace.v1.WorkItemSettings.Type
+	(*WorkItemPriorityView)(nil),         // 10: api.workspace.v1.WorkItemPriorityView
+	(*timestamppb.Timestamp)(nil),        // 11: google.protobuf.Timestamp
+	(*EstimationScaleView)(nil),          // 12: api.workspace.v1.EstimationScaleView
+	(*WorkItemTypeIds)(nil),              // 13: api.workspace.v1.WorkItemTypeIds
 }
 var file_api_workspace_v1_project_work_item_proto_depIdxs = []int32{
-	8,  // 0: api.workspace.v1.WorkItemSettings.types:type_name -> api.workspace.v1.WorkItemSettings.Type
-	9,  // 1: api.workspace.v1.WorkItemSettings.priorities:type_name -> api.workspace.v1.WorkItemPriorityView
+	9,  // 0: api.workspace.v1.WorkItemSettings.types:type_name -> api.workspace.v1.WorkItemSettings.Type
+	10, // 1: api.workspace.v1.WorkItemSettings.priorities:type_name -> api.workspace.v1.WorkItemPriorityView
 	1,  // 2: api.workspace.v1.WorkItemSettings.labels:type_name -> api.workspace.v1.LabelView
-	10, // 3: api.workspace.v1.WorkItemSettings.updated_at:type_name -> google.protobuf.Timestamp
-	10, // 4: api.workspace.v1.LabelView.created_at:type_name -> google.protobuf.Timestamp
-	10, // 5: api.workspace.v1.LabelView.updated_at:type_name -> google.protobuf.Timestamp
-	10, // 6: api.workspace.v1.SelectWorkItemTypesRequest.updated_at:type_name -> google.protobuf.Timestamp
-	11, // 7: api.workspace.v1.SelectWorkItemTypesRequest.type_ids:type_name -> api.workspace.v1.WorkItemTypeIds
-	10, // 8: api.workspace.v1.UpdateLabelRequest.updated_at:type_name -> google.protobuf.Timestamp
-	10, // 9: api.workspace.v1.WorkItemSettings.Type.created_at:type_name -> google.protobuf.Timestamp
-	10, // 10: api.workspace.v1.WorkItemSettings.Type.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 11: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings:input_type -> api.workspace.v1.GetWorkItemSettingsRequest
-	3,  // 12: api.workspace.v1.ProjectWorkItemService.SelectWorkItemTypes:input_type -> api.workspace.v1.SelectWorkItemTypesRequest
-	4,  // 13: api.workspace.v1.ProjectWorkItemService.CreateLabel:input_type -> api.workspace.v1.CreateLabelRequest
-	5,  // 14: api.workspace.v1.ProjectWorkItemService.UpdateLabel:input_type -> api.workspace.v1.UpdateLabelRequest
-	6,  // 15: api.workspace.v1.ProjectWorkItemService.DeleteLabel:input_type -> api.workspace.v1.DeleteLabelRequest
-	0,  // 16: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings:output_type -> api.workspace.v1.WorkItemSettings
-	0,  // 17: api.workspace.v1.ProjectWorkItemService.SelectWorkItemTypes:output_type -> api.workspace.v1.WorkItemSettings
-	1,  // 18: api.workspace.v1.ProjectWorkItemService.CreateLabel:output_type -> api.workspace.v1.LabelView
-	1,  // 19: api.workspace.v1.ProjectWorkItemService.UpdateLabel:output_type -> api.workspace.v1.LabelView
-	7,  // 20: api.workspace.v1.ProjectWorkItemService.DeleteLabel:output_type -> api.workspace.v1.DeleteLabelResponse
-	16, // [16:21] is the sub-list for method output_type
-	11, // [11:16] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	11, // 3: api.workspace.v1.WorkItemSettings.updated_at:type_name -> google.protobuf.Timestamp
+	12, // 4: api.workspace.v1.WorkItemSettings.estimation_scale:type_name -> api.workspace.v1.EstimationScaleView
+	11, // 5: api.workspace.v1.LabelView.created_at:type_name -> google.protobuf.Timestamp
+	11, // 6: api.workspace.v1.LabelView.updated_at:type_name -> google.protobuf.Timestamp
+	11, // 7: api.workspace.v1.SelectWorkItemTypesRequest.updated_at:type_name -> google.protobuf.Timestamp
+	13, // 8: api.workspace.v1.SelectWorkItemTypesRequest.type_ids:type_name -> api.workspace.v1.WorkItemTypeIds
+	11, // 9: api.workspace.v1.SelectEstimationScaleRequest.updated_at:type_name -> google.protobuf.Timestamp
+	11, // 10: api.workspace.v1.UpdateLabelRequest.updated_at:type_name -> google.protobuf.Timestamp
+	11, // 11: api.workspace.v1.WorkItemSettings.Type.created_at:type_name -> google.protobuf.Timestamp
+	11, // 12: api.workspace.v1.WorkItemSettings.Type.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 13: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings:input_type -> api.workspace.v1.GetWorkItemSettingsRequest
+	3,  // 14: api.workspace.v1.ProjectWorkItemService.SelectWorkItemTypes:input_type -> api.workspace.v1.SelectWorkItemTypesRequest
+	4,  // 15: api.workspace.v1.ProjectWorkItemService.SelectEstimationScale:input_type -> api.workspace.v1.SelectEstimationScaleRequest
+	5,  // 16: api.workspace.v1.ProjectWorkItemService.CreateLabel:input_type -> api.workspace.v1.CreateLabelRequest
+	6,  // 17: api.workspace.v1.ProjectWorkItemService.UpdateLabel:input_type -> api.workspace.v1.UpdateLabelRequest
+	7,  // 18: api.workspace.v1.ProjectWorkItemService.DeleteLabel:input_type -> api.workspace.v1.DeleteLabelRequest
+	0,  // 19: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings:output_type -> api.workspace.v1.WorkItemSettings
+	0,  // 20: api.workspace.v1.ProjectWorkItemService.SelectWorkItemTypes:output_type -> api.workspace.v1.WorkItemSettings
+	0,  // 21: api.workspace.v1.ProjectWorkItemService.SelectEstimationScale:output_type -> api.workspace.v1.WorkItemSettings
+	1,  // 22: api.workspace.v1.ProjectWorkItemService.CreateLabel:output_type -> api.workspace.v1.LabelView
+	1,  // 23: api.workspace.v1.ProjectWorkItemService.UpdateLabel:output_type -> api.workspace.v1.LabelView
+	8,  // 24: api.workspace.v1.ProjectWorkItemService.DeleteLabel:output_type -> api.workspace.v1.DeleteLabelResponse
+	19, // [19:25] is the sub-list for method output_type
+	13, // [13:19] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_project_work_item_proto_init() }
@@ -804,16 +900,19 @@ func file_api_workspace_v1_project_work_item_proto_init() {
 	if File_api_workspace_v1_project_work_item_proto != nil {
 		return
 	}
+	file_api_workspace_v1_estimation_proto_init()
 	file_api_workspace_v1_work_item_catalog_proto_init()
+	file_api_workspace_v1_project_work_item_proto_msgTypes[0].OneofWrappers = []any{}
 	file_api_workspace_v1_project_work_item_proto_msgTypes[3].OneofWrappers = []any{}
-	file_api_workspace_v1_project_work_item_proto_msgTypes[5].OneofWrappers = []any{}
+	file_api_workspace_v1_project_work_item_proto_msgTypes[4].OneofWrappers = []any{}
+	file_api_workspace_v1_project_work_item_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_project_work_item_proto_rawDesc), len(file_api_workspace_v1_project_work_item_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

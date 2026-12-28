@@ -118,6 +118,8 @@ _Avoid_ Sprint
 
 **Estimation Scale** — A set of values or units a project uses to estimate work, such as Fibonacci points, sizes or hours.
 
+**Estimate** — The value of the estimation scale of its project that a work item has. An estimate in a former scale of the project waits until the project uses that scale again.
+
 **Time Entry** — A period of work a person records against a work item, manually or with a timer.
 
 **Timesheet** — A person's time entries for a reporting period.

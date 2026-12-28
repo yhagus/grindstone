@@ -96,8 +96,8 @@ func (d download) get(t *testing.T) (*http.Response, string) {
 	return res, string(body)
 }
 
-// requireFile requires that the owner of token downloads body.
-func (s team) requireFile(t *testing.T, token, itemID, id, body string) {
+// requireDownload requires that the owner of token downloads body.
+func (s team) requireDownload(t *testing.T, token, itemID, id, body string) {
 	t.Helper()
 	if res, got := s.downloadLink(t, token, itemID, id, 200, "").get(t); res.StatusCode != 200 || got != body {
 		t.Errorf("the download = %d with %d bytes, want 200 with the %d that were sent", res.StatusCode, len(got), len(body))
@@ -392,7 +392,7 @@ func testDownloadedBytes(t *testing.T, a identityAdmin) string {
 		t.Fatalf("the late upload = %d, want 200", status)
 	}
 	s.confirm(t, s.owner, item.ID, u.ID, 200, "")
-	s.requireFile(t, s.owner, item.ID, strings.ToUpper(u.ID), body)
+	s.requireDownload(t, s.owner, item.ID, strings.ToUpper(u.ID), body)
 
 	issued := time.Now()
 	b, header := s.sendForHeader(t, "work-items/"+item.ID+"/attachments/"+u.ID+"/download-link")
@@ -460,7 +460,7 @@ func testDownloadRights(t *testing.T, a identityAdmin) {
 	item, other, outside := s.newItem(t, s.list.ID, "Here", ""), s.newItem(t, s.list.ID, "There", ""), foreign.newItem(t, foreign.list.ID, "Outside", "")
 	file := s.attach(t, s.owner, item.ID, "notes.txt", "hello")
 	_, reader := s.member(t, "download-reader", s.role(t, "Reader", all("folder.view", "work_item.view")...))
-	s.requireFile(t, reader, item.ID, file.ID, "hello")
+	s.requireDownload(t, reader, item.ID, file.ID, "hello")
 
 	s.downloadLink(t, s.owner, other.ID, file.ID, 404, "NOT_FOUND")
 	s.downloadLink(t, s.owner, item.ID, unknownID, 404, "NOT_FOUND")
@@ -472,14 +472,14 @@ func testDownloadRights(t *testing.T, a identityAdmin) {
 
 	// Work that is set aside keeps its files readable, but not in the Trash.
 	s.shelve(t, s.owner, item, true, 200, "")
-	s.requireFile(t, reader, item.ID, file.ID, "hello")
+	s.requireDownload(t, reader, item.ID, file.ID, "hello")
 	aside := s.archive(t, s.owner, s.refreshed(t, s.project), true, 200, "")
-	s.requireFile(t, reader, item.ID, file.ID, "hello")
+	s.requireDownload(t, reader, item.ID, file.ID, "hello")
 	s.archive(t, s.owner, aside, false, 200, "")
 	deletion := s.discard(t, s.owner, "work_item", item.ID)
 	s.downloadLink(t, s.owner, item.ID, file.ID, 404, "NOT_FOUND")
 	s.restore(t, s.owner, deletion, "", 204, "")
-	s.requireFile(t, reader, item.ID, file.ID, "hello")
+	s.requireDownload(t, reader, item.ID, file.ID, "hello")
 }
 
 // testDownloadEnd takes a right away while a link works, and returns that link. An upload
@@ -507,8 +507,8 @@ func testDownloadEnd(t *testing.T, a identityAdmin) string {
 	if res, _ := link.get(t); res.StatusCode != 403 {
 		t.Errorf("the link after 60 seconds = %d, want 403", res.StatusCode)
 	}
-	s.requireFile(t, s.owner, item.ID, file.ID, "hello")
+	s.requireDownload(t, s.owner, item.ID, file.ID, "hello")
 	s.confirm(t, s.owner, item.ID, delayed.ID, 200, "")
-	s.requireFile(t, s.owner, item.ID, delayed.ID, everyByte())
+	s.requireDownload(t, s.owner, item.ID, delayed.ID, everyByte())
 	return link.URL
 }

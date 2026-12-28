@@ -521,14 +521,15 @@ func (uc AttachmentUsecase) settle(ctx context.Context, actor Actor, workspaceID
 			return err
 		}
 		now := time.Now().UTC().Truncate(time.Microsecond)
+		// The cleanup can have removed the upload of an expired reservation meanwhile.
+		if !a.File.pendingAt(now) {
+			return AttachmentExpired
+		}
 		if errors.Is(refusal, AttachmentMismatch) {
 			return w.ExpireFile(ctx, workspace.ID, a.File.ID, now)
 		}
 		if refusal != nil {
 			return refusal
-		}
-		if !a.File.pendingAt(now) {
-			return AttachmentExpired
 		}
 		a.File.CompletedAt, a.File.ObjectKey = &now, key
 		if err := w.CompleteFile(ctx, a.File); err != nil {

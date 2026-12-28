@@ -21,6 +21,7 @@ import (
 	"grindstone/internal/mail"
 	"grindstone/internal/server"
 	"grindstone/internal/service"
+	"grindstone/internal/storage"
 	"grindstone/internal/telemetry"
 )
 
@@ -189,8 +190,8 @@ func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox,
 	return biz.NewOutbox(key)
 }
 
-// newWorker wires the dispatchers of the outbox and the Trash and the queue
-// processor. The returned cleanup closes the queue client after the worker stops.
+// newWorker wires the dispatchers of the outbox, the Trash and the object storage
+// and the queue processor. The returned cleanup closes the queue client after the worker stops.
 func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, trash biz.TrashUsecase, jobs biz.JobRecorder) (*server.Worker, func()) {
 	logger = logger.With("component", "worker")
 	queue := data.NewQueue(cfg.RedisAddr)
@@ -213,9 +214,16 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	expiry := &biz.TrashExpiry{Trash: trash, Logger: logger, Jobs: jobs}
 	cleaner := &biz.TrashCleaner{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.TrashCleanupIntervalSeconds) * time.Second}
-	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.WorkerConcurrency), logger,
-		data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge})
-	return server.NewWorker(processor, dispatcher, cleaner), func() { queue.Close() }
+	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge}, []server.Dispatcher{dispatcher, cleaner}
+	if cfg.ValidateStorage() == nil {
+		files := &biz.FileCleanup{Repo: store, Files: storage.New(cfg), Logger: logger, Jobs: jobs,
+			OrphanAge: time.Duration(cfg.StorageUploadExpirySeconds) * time.Second}
+		tasks.Reclaim, tasks.Sweep = files.Reclaim, files.Sweep
+		dispatchers = append(dispatchers, &biz.FileCleaner{Repo: store, Queue: queue, Logger: logger,
+			Interval: time.Duration(cfg.StorageCleanupIntervalSeconds) * time.Second})
+	}
+	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.WorkerConcurrency), logger, tasks)
+	return server.NewWorker(processor, dispatchers...), func() { queue.Close() }
 }
 
 func newLogger(mode string, level slog.Level) *slog.Logger {

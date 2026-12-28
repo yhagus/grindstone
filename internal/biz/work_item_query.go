@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -32,8 +33,8 @@ type WorkItemQuery struct {
 // WorkItemSort orders work items by a field, named by its key. Those without a value come
 // last either way.
 type WorkItemSort struct {
-	Field      string
-	Descending bool
+	Field      string `json:"field"`
+	Descending bool   `json:"descending,omitempty"`
 }
 
 // WorkItemMatches are a page of what a WorkItemQuery finds.
@@ -185,8 +186,29 @@ func readQueryViewer(ctx context.Context, r WorkItemSnapshot, actor Actor, works
 // resolveQuery returns what q means for the viewer, without a page. It returns RefusedQuery
 // and AmbiguousPlace, joined.
 func (v queryViewer) resolveQuery(q WorkItemQuery) (ResolvedQuery, error) {
-	resolved := ResolvedQuery{WorkItemFilter: q.WorkItemFilter}
-	var problems RefusedQuery
+	resolved, problems := v.resolveFields(q)
+	if len(q.Sorts) > 0 || q.GroupBy != "" {
+		resolved.ReachedScopes = v.access.reachedScopes(v.userID)
+	}
+	var refused error
+	if len(problems) > 0 {
+		refused = problems
+	}
+	if severalPlaces(q.ProjectID, q.FolderID, q.ListID) {
+		refused = errors.Join(refused, AmbiguousPlace)
+	}
+	return resolved, refused
+}
+
+// severalPlaces reports whether more than one of ids is not empty.
+func severalPlaces(ids ...string) bool {
+	return len(slices.DeleteFunc(ids, func(id string) bool { return id == "" })) > 1
+}
+
+// resolveFields is the part of resolveQuery that is about fields. problems are everything that
+// is wrong with them.
+func (v queryViewer) resolveFields(q WorkItemQuery) (resolved ResolvedQuery, problems RefusedQuery) {
+	resolved.WorkItemFilter = q.WorkItemFilter
 	if q.Expression != nil {
 		var e ResolvedExpression
 		e, problems = v.resolve(*q.Expression)
@@ -223,23 +245,7 @@ func (v queryViewer) resolveQuery(q WorkItemQuery) (ResolvedQuery, error) {
 			problems = append(problems, QueryProblem{GroupPart, "", UnknownGroup})
 		}
 	}
-	if len(q.Sorts) > 0 || q.GroupBy != "" {
-		resolved.ReachedScopes = v.access.reachedScopes(v.userID)
-	}
-	var refused error
-	if len(problems) > 0 {
-		refused = problems
-	}
-	places := 0
-	for _, id := range []string{q.ProjectID, q.FolderID, q.ListID} {
-		if id != "" {
-			places++
-		}
-	}
-	if places > 1 {
-		refused = errors.Join(refused, AmbiguousPlace)
-	}
-	return resolved, refused
+	return resolved, problems
 }
 
 // identity tells q for a user apart from every other query.

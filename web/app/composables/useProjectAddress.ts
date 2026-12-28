@@ -65,13 +65,7 @@ export function useProjectAddress(workspaceId: string): ProjectAddress {
     return isAnswerFor(address.value, found) ? found.project : undefined;
   });
 
-  // The API refuses an address that no project can have as invalid.
-  const isUnavailable = computed(
-    () =>
-      isRefusal(error.value?.cause, "NOT_FOUND") ||
-      isRefusal(error.value?.cause, "VALIDATION_FAILED") ||
-      isRefusal(error.value?.cause, "BAD_REQUEST"),
-  );
+  const isUnavailable = computed(() => isUnavailableAddress(error.value?.cause));
 
   return {
     project,

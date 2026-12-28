@@ -30,16 +30,18 @@ type detail struct {
 	// Requirement is only set for TRANSITION_REQUIREMENTS_UNMET.
 	Requirement *unmetRequirement `json:"requirement,omitempty"`
 	// UnfinishedSubItems are set when these need to be finished or accepted.
-	UnfinishedSubItems *unfinishedSubItems `json:"unfinishedSubItems,omitempty"`
+	UnfinishedSubItems *knownItems `json:"unfinishedSubItems,omitempty"`
+	// ConflictingItems are set for WORK_ITEM_IN_ACTIVE_CYCLE.
+	ConflictingItems *knownItems `json:"conflictingItems,omitempty"`
 }
 
-type unfinishedSubItems struct {
-	Items       []unfinishedSubItem `json:"items"`
-	Total       int                 `json:"total"`
-	HiddenCount int                 `json:"hiddenCount"`
+type knownItems struct {
+	Items       []knownItem `json:"items"`
+	Total       int         `json:"total"`
+	HiddenCount int         `json:"hiddenCount"`
 }
 
-type unfinishedSubItem struct {
+type knownItem struct {
 	ID    string `json:"id"`
 	Key   string `json:"key"`
 	Title string `json:"title"`
@@ -166,7 +168,7 @@ func normalize(msg protoreflect.Message) {
 			switch fd.Name() {
 			case "email", "owner_email":
 				msg.Set(fd, protoreflect.ValueOfString(strings.ToLower(strings.TrimSpace(value.String()))))
-			case "name", "inverse_name", "list_name", "title", "description", "search", "query":
+			case "name", "inverse_name", "list_name", "label", "title", "description", "search", "query":
 				msg.Set(fd, protoreflect.ValueOfString(strings.TrimSpace(value.String())))
 			}
 		}

@@ -344,7 +344,7 @@ func testRefusedChecks(t *testing.T, a identityAdmin) {
 		{"a child in another workflow", pending, ready, "", `{"children":[` + child(pending) + `,` + child(foreign) + `]}`, []string{"item.children.1.statusId"}},
 		{"a child without a title", pending, ready, "", `{"children":[{"statusId":"` + pending + `"}]}`, []string{"item.children.0.title"}},
 		{"too many children", pending, ready, "", `{"children":[` + strings.TrimSuffix(strings.Repeat(child(pending)+",", 501), ",") + `]}`, []string{"item.children"}},
-		{"an unknown field", pending, ready, "", `{"fields":{"estimate":"5"}}`, []string{"item.fields"}},
+		{"an unknown field", pending, ready, "", `{"fields":{"effort":"5"}}`, []string{"item.fields"}},
 		{"a custom field with a space", pending, ready, "", `{"customFields":{"qa engineer":"Ada"}}`, []string{"item.customFields"}},
 		{"an unknown relationship", pending, ready, "", `{"relationships":["likes"]}`, []string{"item.relationships"}},
 		{"an unknown member", pending, ready, "", `{"estimate":5}`, []string{"item.estimate"}},

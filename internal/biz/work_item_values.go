@@ -15,7 +15,9 @@ import (
 // out, and an empty text or list is no value.
 type WorkItemValues struct {
 	Title, TypeID, PriorityID, Description *string
-	LabelIDs, AssigneeIDs                  *[]string
+	// EstimateID is a value of the scale of the project.
+	EstimateID            *string
+	LabelIDs, AssigneeIDs *[]string
 	// PrimaryAssigneeID has to be one of the assignees.
 	PrimaryAssigneeID *string
 	// StartDate and DueDate are written as YYYY-MM-DD.
@@ -30,7 +32,7 @@ const maxItemReferences = 50
 
 // canonical returns v with its IDs as PostgreSQL writes them.
 func (v WorkItemValues) canonical() WorkItemValues {
-	v.TypeID, v.PriorityID, v.PrimaryAssigneeID = lowered(v.TypeID), lowered(v.PriorityID), lowered(v.PrimaryAssigneeID)
+	v.TypeID, v.PriorityID, v.PrimaryAssigneeID, v.EstimateID = lowered(v.TypeID), lowered(v.PriorityID), lowered(v.PrimaryAssigneeID), lowered(v.EstimateID)
 	for _, ids := range []**[]string{&v.LabelIDs, &v.AssigneeIDs} {
 		if *ids != nil {
 			sorted := canonicalIDs(**ids)
@@ -75,6 +77,7 @@ func (v WorkItemValues) standardNamed(i WorkItem) []namedField {
 	text(DescriptionField, v.Description, i.Description)
 	text(TypeItemField, v.TypeID, i.Type.ID)
 	text(PriorityItemField, v.PriorityID, i.Priority.ID)
+	text(EstimateField, v.EstimateID, i.Estimate.ID)
 	ids(LabelsField, v.LabelIDs, referenceIDs(i.Labels))
 	ids(AssigneesField, v.AssigneeIDs, referenceIDs(i.assigned()))
 	text(PrimaryField, v.PrimaryAssigneeID, i.primary().ID)
@@ -120,7 +123,7 @@ type itemValuesReader interface {
 // are those of the project. What i has already may stay, also when it could not be chosen
 // any more, but only in a field that the actor may view: for anybody else the answer would
 // tell whether it is there. valued returns every failure about v joined: UnavailableType, UnknownPriority,
-// UnknownLabel, ItemLabelLimit, AssigneeIneligible, UnassignedPrimary, AssigneeLimit, InvalidStartDate, InvalidDueDate,
+// UnknownEstimate, UnknownLabel, ItemLabelLimit, AssigneeIneligible, UnassignedPrimary, AssigneeLimit, InvalidStartDate, InvalidDueDate,
 // InvalidReviewLink and what itemFieldEditor.fill does.
 func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p FieldPlace, settings WorkItemSettings, i WorkItem, keys []string) (WorkItem, error) {
 	var refused error
@@ -143,6 +146,13 @@ func (v WorkItemValues) valued(ctx context.Context, custom itemFieldEditor, p Fi
 			refused = errors.Join(refused, UnknownPriority)
 		}
 		i.Priority = NamedReference{chosen.ID, chosen.Name}
+	}
+	if v.EstimateID != nil && *v.EstimateID != i.Estimate.ID {
+		chosen, found := settings.Scale.value(*v.EstimateID)
+		if !found && *v.EstimateID != "" {
+			refused = errors.Join(refused, UnknownEstimate)
+		}
+		i.Estimate = NamedReference{chosen.ID, chosen.Label}
 	}
 	if v.AssigneeIDs != nil && len(*v.AssigneeIDs) > max(maxItemReferences, len(i.Assignees)) {
 		refused = errors.Join(refused, AssigneeLimit)
@@ -181,15 +191,21 @@ func (v WorkItemValues) schedule(i *WorkItem) error {
 	}
 	replace(&i.StartDate, v.StartDate)
 	replace(&i.DueDate, v.DueDate)
+	return requireDates(i.StartDate, i.DueDate)
+}
+
+// requireDates returns InvalidStartDate, InvalidDueDate or both joined unless each of the two is
+// empty or a date, and the due date is not before the start.
+func requireDates(start, due string) error {
 	var refused error
-	if !isDate(i.StartDate) {
+	if !isDate(start) {
 		refused = InvalidStartDate
 	}
-	if !isDate(i.DueDate) {
+	if !isDate(due) {
 		refused = errors.Join(refused, InvalidDueDate)
 	}
 	// Dates in this form have the order of their texts.
-	if refused == nil && i.StartDate != "" && i.DueDate != "" && i.DueDate < i.StartDate {
+	if refused == nil && start != "" && due != "" && due < start {
 		return InvalidDueDate
 	}
 	return refused

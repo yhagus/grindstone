@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { CircleAlert } from "@lucide/vue";
-
 import type { components } from "~/generated/api";
 import { liveUpdateMessages } from "~/messages/liveUpdates";
 import { workItemFilterMessages } from "~/messages/workItemFilters";
@@ -339,20 +337,7 @@ function askAboutView(task: ViewTask): void {
         :broken-properties="brokenProperties"
         :broken-links="brokenLinks"
       />
-      <Alert v-if="isFilterUnreadable">
-        <CircleAlert aria-hidden="true" />
-        <AlertDescription class="space-y-2">
-          <p>{{ filterTexts.unreadable }}</p>
-          <Button
-            type="button"
-            variant="outline"
-            class="touch-target"
-            @click="expression = undefined"
-          >
-            {{ filterTexts.dropUnreadable }}
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <WorkItemFilterUnreadable v-if="isFilterUnreadable" @drop="expression = undefined" />
       <WorkItemBulkActions
         :workspace="workspace"
         :place="place"
@@ -394,10 +379,7 @@ function askAboutView(task: ViewTask): void {
         @refused="refusedFields = $event"
       >
         <template #failure>
-          <Alert variant="destructive">
-            <CircleAlert aria-hidden="true" />
-            <AlertDescription>{{ refusedText }}</AlertDescription>
-          </Alert>
+          <WorkItemQueryRefusal>{{ refusedText }}</WorkItemQueryRefusal>
         </template>
         <template #empty>
           <p role="status" class="text-muted-foreground">{{ emptyText }}</p>

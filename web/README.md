@@ -298,12 +298,12 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 ### Catalogs
 
-A catalog is a short list that work items or workflows choose from: status categories, work item types, priorities, kinds of relationships, custom fields, templates and the labels of a project. They share their components, their texts and how they handle a conflict:
+A catalog is a short list that work items or workflows choose from: status categories, work item types, priorities, kinds of relationships, estimation scales, custom fields, templates and the labels of a project. They share their components, their texts and how they handle a conflict:
 
 - A composable such as `useWorkItemTypes()` returns a `Catalog`, described in `app/composables/useCatalog.ts`: the entries in one shared answer, the requests that change them, the limit and the codes of the API. Without `arrange`, users cannot order the entries. Pass the state after a change to `show()`, which also takes care of an older answer that is still on its way.
 - `<CatalogSection>` shows all of it, and without `can-manage` only the entries. `<CatalogList>` and `<CatalogCreation>` are its parts. The slots `label` and `fields` take what a catalog has beyond a name, a color, an icon and a description.
 - `describeCatalogInEnglish()` and `describeCatalogInIndonesian()` in `app/messages/catalogs.ts` write the texts from the name of an entry. Replace single ones where a catalog has more to say.
-- When the API answers that an entry or the order changed, the form or list loads the current state, and `useRebasedEdit()` or `useCatalogOrder()` puts the edit on top. A catalog whose entries hold a list, such as options, says with `rebase` how to do that part by part.
+- When the API answers that an entry or the order changed, the form or list loads the current state, and `useRebasedEdit()` or `useCatalogOrder()` puts the edit on top. A catalog whose entries hold a list, such as options or the values of a scale, says with `rebase` how to do that part by part. `rebaseEntries()` in `app/utils/draftEntries.ts` does it for such a list.
 - `<CatalogLabel>` shows an entry, wherever somebody chooses one.
 
 ### Work items
@@ -346,8 +346,9 @@ Work items always come from `POST …/work-item-query`, through `useWorkItemQuer
 
 - `app/utils/workItemExpressions.ts` holds a filter without any interface: its type as the API takes and stores it, the tree that somebody edits, the address and the paths of a refusal. `app/utils/workItemQueryFields.ts` says which fields there are and how they compare. It repeats `internal/biz/work_item_query_field.go`, so change both.
 - `<WorkItemFilterBuilder>` edits an expression wherever one is needed. The model changes when the user applies the edit. Give it the paths that `readQueryProblems()` finds in a refusal, and it marks these conditions and moves the focus there. A condition about a field that is gone, or that the user may not view, stays with its key until the user repairs or removes it.
+- `useWorkItemQuery()` can add a condition of the page to every request, such as the cycle that it shows, which the user can neither see nor drop. `<PlannedItemPages>` gives it that for the work items of a cycle or module and for those to add, and takes the paths of a refusal back to the filter of the user. Set `has-fixed-condition` on `<WorkItemQueryControls>` too, because the condition counts towards the limits. Without a `layout`, these controls offer neither groups nor properties, and `useWorkItemQueryAddress()` keeps the filter and the order of such a page.
 - `<WorkItemSortFields>` edits the order, up to three fields.
-- `useQueryFieldChoices()` has what a condition can name. It asks for the statuses at one list for each workflow, because not every member may list the workflows.
+- `useQueryFieldChoices()` has what a condition can name. It asks for the statuses at one list for each workflow, because not every member may list the workflows. Somebody who reaches only a folder of a project cannot find out its scale, so they can choose from the values of every scale of the workspace.
 - In the address, `?filter=` holds the expression as JSON and `?sort=priority,-due_date` the order.
 
 ### Saved views
@@ -383,8 +384,9 @@ The Spreadsheet is `<WorkItemGrid>`, one grid for all groups, which scrolls by i
 
 The Board is `<WorkItemBoard>`, one column for each group, which scrolls by itself. The order of the cards is that of the view, because the API keeps no order that somebody sets by hand, and a line above the columns says so.
 
-- `useBoardField()` says which columns are there without cards: every status of the list, or of a place with only one workflow, every priority, type and option, and one for no value. People, labels and dates have a column only while they have work items.
+- `useBoardField()` says which columns are there without cards: every status of the list, or of a place with only one workflow, every priority, type and option, every estimate where all projects have the same scale, and one for no value. People, labels, cycles, modules and dates have a column only while they have work items.
 - `useBoardMoves()` gives a work item the value of another column. `toCardChange()` in `app/utils/workItemBoard.ts` says what that changes: of several assignees, labels or options, only the one of the column. The card is in its new column at once, on top of what `useWorkItemPages()` has. It goes back when the API refuses, with the reason on the card, and keeps the focus. What a transition still needs opens the editor of the status beside the card, with the move as its `attempt`.
+- Nobody moves a card between projects, lists, parents, cycles or modules on the Board: `toColumnValues()` has nothing for them. Work goes into a cycle or module on the page of that or in the details.
 - The interface marks the columns that the card cannot go to, but a drop there and Shift with an arrow key still ask the API, which decides. The menu of a card offers only the others.
 - `useCardDrag()` drags a card with `usePointerDrag()`, and scrolls the Board and the column at their edges.
 - `<WorkItemBoardCards>` has all cards of a column on the page up to 50, and of a longer one those near the part in sight. `<WorkItemBoard>` does the same for more than 20 columns. The card with the focus and the dragged one always stay.
@@ -432,11 +434,34 @@ These parts are for every layout that shows work items over time:
 
 ### Work item settings
 
-`/atlas/work-item-settings` holds the types, `/atlas/work-item-settings/priorities` the priorities and `/atlas/work-item-settings/templates` the templates of the workspace. Every member may read them, and those with `work_item.configure` change them and find the page in the navigation. The order of the priorities is their rank. `app/pages/[workspace]/work-item-settings.vue` is the frame: to add a page, put it into the directory beside it and give it a line in `screens`.
+`/atlas/work-item-settings` holds the types, `/atlas/work-item-settings/priorities` the priorities, `/atlas/work-item-settings/estimation` the [estimation scales](#estimation) and `/atlas/work-item-settings/templates` the templates of the workspace. Every member may read them, and those with `work_item.configure` change them and find the page in the navigation. The order of the priorities is their rank. `app/pages/[workspace]/work-item-settings.vue` is the frame: to add a page, put it into the directory beside it and give it a line in `screens`.
 
 The settings of a project choose which types it offers, hold its labels and preview the choices. `useProjectWorkItemSettings()` loads all of that in one answer, `useTypeSelection()` edits the selection and `useProjectLabels()` is the catalog of the labels. The selection shares the `updatedAt` of the project with the other settings, so `<ProjectWorkItemSettings>` loads the one again after a change of the other.
 
 The templates of a project are in its settings. `<WorkItemTemplateSettings>` shows either kind as a [catalog](#catalogs), `useWorkItemTemplates()`, to those who manage them. A value that is absent in a template leaves the form as it is, and an empty one empties the field.
+
+### Estimation
+
+- `useEstimationScales()` is the [catalog](#catalogs) of the scales of a workspace. A value keeps its ID when its label changes, so the work items keep their estimate. The API refuses to remove a value that work items have or to change its amount.
+- `<ProjectEstimation>` chooses the scale of a project, or none, in its settings. It shares the `updatedAt` of the project with the types and labels.
+- The estimate of a work item is the field `estimateId`, with the key `estimate`. The item has the label too, in `estimateLabel`, because somebody who reaches only a folder may not read the scale.
+- `<ItemProgressSummary>` shows an `ItemProgress` of the API, which can be about any set of work items. `<ProjectProgress>` loads that of a project for its overview, and `<ItemProgressLine>` puts one in a line of a list.
+
+### Cycles
+
+- `/atlas/projects/WEB/cycles` lists the cycles of a project by state, plans new ones and holds the setting for parallel cycles. `/atlas/projects/WEB/cycles/<id>` is the page of one. `useCycles()`, `useCycle()`, `useCycleMembership()` and `useCycleSettings()` hold the requests, and `useCycleRefusals()` explains what the API refuses.
+- Somebody who reaches only a folder of a project knows neither its name nor its identifier. For them, the address has the ID of the project instead, and only the pages with `definePageMeta({ isOpenToPart: true })` open. These pages take a `PlanningProject`. For everybody else, such an address changes to the one with the identifier.
+- `<PlannedItems>` shows the work items of something with which a project plans, adds several from any list and takes them out. Its filter and order are in the address. `<PlannedItemsAddition>` offers what the plan does not have yet, with a search, a filter and an order of its own, and `useWorkItemSelection()` keeps the choice over the pages. `useFieldEditing()` decides whether to offer that: it asks for the roles of the user in the project and then in one folder after the other, until one of them allows it. Both know nothing of cycles: the page gives them the requests, the key of the field that somebody has to be able to edit, and the texts of refusals.
+- The lists and the numbers of the page follow the live connection. While the user closes the cycle, only the answer to that changes the page, because it says what came of it.
+- `useCycleReport()` loads the workload and the scope changes, which `<CycleWorkload>` and `<CycleScopeChanges>` show. For a closed cycle, these and the progress are as they were at the closure, and `<CycleResults>` takes the place of `<PlannedItems>`, because the live list is not the result.
+- `<CycleClosure>` closes an active cycle, or transfers the unfinished work of a closed one, which is possible once. When another tab was faster, the page loads the cycle again and says so. An open form stays then, and work items chosen to be added are named, so that no input is lost. Only the answer to these requests has the numbers of moved and hidden work items, so they are gone after a reload.
+- `<WorkItemCyclesProperty>` shows the cycles in the editor of a work item. `<WorkItemPlansProperty>` and `<WorkItemPlanAddition>` hold what it shares with the modules. Their changes are requests of their own, through `changeBeside()`, and no edit of a field.
+
+### Modules
+
+- `/atlas/projects/WEB/modules` lists the modules of a project and creates new ones. `?show=archived` lists the archived ones instead. `/atlas/projects/WEB/modules/<id>` is the page of one. `useModules()`, `useModule()` and `useModuleMembership()` hold the requests, and `useModuleRefusals()` explains what the API refuses.
+- The page of an archived module is read-only until somebody with `module.manage` restores it. An open form stays when somebody else archives the module, so that its input is not lost.
+- Modules use `<PlannedItems>`, a `PlanningProject` and `isOpenToPart` as [cycles](#cycles) do.
 
 ### Custom fields
 

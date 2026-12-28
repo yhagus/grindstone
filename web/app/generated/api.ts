@@ -629,6 +629,42 @@ export interface paths {
         patch: operations["CustomFieldService_UpdateCustomField"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/estimation-scales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists all estimation scales of a workspace, in their order, at most 50. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["EstimationScaleService_ListEstimationScales"];
+        put?: never;
+        /** @description Adds a scale as the last one. Needs work_item.configure. Every value of FIBONACCI, LINEAR, HOURS and DAYS has an amount, none of T_SHIRT, and of CUSTOM all or none. Fails with 400 VALIDATION_FAILED on name when the workspace has 50 scales, on values.<index>.label for a label that an earlier value has and on values.<index>.amount for an amount that does not fit, and with 409 ESTIMATION_SCALE_NAME_TAKEN. */
+        post: operations["EstimationScaleService_CreateEstimationScale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/estimation-scales/{scaleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a scale. Needs work_item.configure. Fails with 409 ESTIMATION_SCALE_IN_USE while a project uses it or a work item has one of its values, also in the Trash or since the project chose another scale. */
+        delete: operations["EstimationScaleService_DeleteEstimationScale"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. The kind stays. Needs work_item.configure. values replaces the whole list: a value with an id stays the same one, whatever its label and place, so the work items keep it. Fails with 409 ESTIMATION_SCALE_CHANGED when the scale changed after the edit started, with 409 ESTIMATION_VALUE_IN_USE when a value is left out or has another amount while a work item has it, also one in the Trash or in a project that chose another scale since, with 400 VALIDATION_FAILED on values.<index>.id for a value that the scale does not have, and otherwise as the creation does. */
+        patch: operations["EstimationScaleService_UpdateEstimationScale"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/folders/{folderId}": {
         parameters: {
             query?: never;
@@ -1018,6 +1054,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycle-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows how a project plans its cycles. Answers 404 NOT_FOUND to anyone who does not reach the project. */
+        get: operations["CycleService_GetCycleSettings"];
+        /** @description Lets cycles of the project overlap and several be active, or ends that. Needs project.update there. Fails with 409 PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started, and with 409 PARALLEL_CYCLES_IN_USE for the end while cycles that are not closed overlap or several are active. */
+        put: operations["CycleService_UpdateCycleSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the cycles of a project by their dates. A caller who reaches only a part of the project gets those with a work item of which they may view the cycles, with isLimited and without the description. The progress counts only such work items. That of a closed cycle is the one of its closure, whatever changed since then. Answers 404 NOT_FOUND to anyone who reaches nothing in the project. */
+        get: operations["CycleService_ListCycles"];
+        put?: never;
+        /** @description Plans a cycle. Needs cycle.manage in the project. Fails with 409 PROJECT_ARCHIVED, with 400 VALIDATION_FAILED on startDate or endDate for something that is no date and for an end before the start, on ownerId for somebody who cannot see the project and on name when the project has 200 cycles that are not closed, and with 409 CYCLES_OVERLAP when another cycle that is not closed has one of the days, unless the project allows parallel cycles. */
+        post: operations["CycleService_CreateCycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows one cycle, as the list does. Answers 404 NOT_FOUND for one that the list leaves out. */
+        get: operations["CycleService_GetCycle"];
+        put?: never;
+        post?: never;
+        /** @description Deletes a planned cycle. Its work items stay. Needs cycle.manage in the project. Fails with 409 CYCLE_NOT_PLANNED for one that was started, and with 409 PROJECT_ARCHIVED. */
+        delete: operations["CycleService_DeleteCycle"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields of a planned or active cycle. Needs cycle.manage in the project. Fails with 409 CYCLE_CHANGED when the cycle changed after the edit started, with 409 CYCLE_CLOSED, and otherwise as the creation does. */
+        patch: operations["CycleService_UpdateCycle"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Closes an active cycle, whatever its dates are, and keeps a snapshot of its work items with the facts of this moment. With a destinationId it also transfers the unfinished work as the transfer does, in one change. A repeated closure changes nothing and answers as the first one did, and with a destinationId after a closure without one it does the transfer. Needs cycle.manage in the project. Fails with 409 CYCLE_NOT_ACTIVE for a planned cycle, with 409 PROJECT_ARCHIVED, and otherwise as the transfer does. */
+        post: operations["CycleService_CloseCycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the work items of a cycle of which the caller may view the cycles, the newest first, without the archived ones. For a closed cycle this is the present state, which lacks what is archived or in the Trash now. Its results are the history. Descriptions and custom fields are left out. Answers 404 NOT_FOUND as for the cycle. */
+        get: operations["CycleService_ListCycleItems"];
+        put?: never;
+        /** @description Adds 1 to 100 work items of the project to a planned or active cycle, all of them or none, and tells their histories. One that the cycle has already stays there. Needs work_item.edit_field and work_item.view_field for cycles on each, and no right in the project. Fails with 400 VALIDATION_FAILED on itemIds for a work item of another project or one that the caller may not view, like for an unknown one, with 409 PROJECT_ARCHIVED, CYCLE_CLOSED or WORK_ITEM_ARCHIVED, and with 409 WORK_ITEM_IN_ACTIVE_CYCLE when the cycle is active and another active one has a work item, with conflictingItems in the detail. */
+        post: operations["CycleService_AddCycleItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Takes a work item out of a planned or active cycle and tells its history. Needs what adding it needs. Answers 404 NOT_FOUND for a work item that the cycle does not have or that the caller may not view. Fails with 409 PROJECT_ARCHIVED, CYCLE_CLOSED or WORK_ITEM_ARCHIVED. */
+        delete: operations["CycleService_RemoveCycleItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Compares the plan of a cycle with its delivery: the workload by assignee and what came and went after the start. An open cycle is reported from its work items as they are now, without archived ones, and a closed cycle from the snapshot of its closure, with archived ones and those in the Trash. It counts only work items of which the caller may view the cycles now. Somebody who may not view the estimates or assignees of a work item finds it in no number that comes from them. Answers 404 NOT_FOUND as for the cycle. */
+        get: operations["CycleService_GetCycleReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the work items that a closed cycle had at its closure as they were then, the newest first. It leaves out those of which the caller may not view the cycles now, and those purged since. Fails with 409 CYCLE_NOT_CLOSED. Answers 404 NOT_FOUND as for the cycle. */
+        get: operations["CycleService_ListCycleResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Makes a planned cycle active, whatever its dates are. Needs cycle.manage in the project. Fails with 409 CYCLE_NOT_PLANNED, with 409 CYCLE_ALREADY_ACTIVE while another cycle of a project without parallel cycles is active, with 409 WORK_ITEM_IN_ACTIVE_CYCLE when another active cycle has one of its work items, also one in the Trash, with conflictingItems in the detail, and with 409 PROJECT_ARCHIVED. */
+        post: operations["CycleService_StartCycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Puts the unfinished work of a closed cycle into another cycle of the project, once, and tells the histories of the work items. It takes what was neither completed nor cancelled at the closure and is not so now. It leaves behind what is archived, in the Trash, in another project or in another active cycle. What the destination has already stays there once. The closed cycle keeps its work items and results. A repeated transfer to the same cycle changes nothing. Needs cycle.manage in the project, and no right for the work items. Fails with 409 CYCLE_NOT_CLOSED, with 409 PROJECT_ARCHIVED, with 409 CYCLE_ALREADY_TRANSFERRED for another destination than the first one, and with 400 VALIDATION_FAILED on destinationId for a cycle that the project does not have, that is closed or that does not start after this one starts. */
+        post: operations["CycleService_TransferCycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/estimation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Lets the project estimate with a scale of the workspace, or not at all with an empty scaleId. Needs project.update there. The work items keep their estimates in the former scale. Nothing shows or counts these until the project has that scale again. Fails with 409 PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started, and with 400 VALIDATION_FAILED on scaleId for a scale that the workspace does not have. */
+        put: operations["ProjectWorkItemService_SelectEstimationScale"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/fields": {
         parameters: {
             query?: never;
@@ -1106,6 +1334,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the modules of a project by name, without the archived ones unless archived asks for them alone. A caller who reaches only a part of the project gets those with a work item of which they may view the modules, with isLimited and without the description, members and links. The progress counts only such work items. Answers 404 NOT_FOUND to anyone who reaches nothing in the project. */
+        get: operations["ModuleService_ListModules"];
+        put?: never;
+        /** @description Adds a module. Needs module.manage in the project. Fails with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on startDate or dueDate for something that is no date and for a due date before the start, on leadId or memberIds for somebody who cannot see the project, on links.N.url for one that is no http or https URL and on name when the project has 200 modules that are not archived. */
+        post: operations["ModuleService_CreateModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows one module, also an archived one, as the list does. Answers 404 NOT_FOUND for one that the lists leave out. */
+        get: operations["ModuleService_GetModule"];
+        put?: never;
+        post?: never;
+        /** @description Deletes a module, also an archived one. Its work items stay. Needs module.manage in the project. Fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["ModuleService_DeleteModule"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields of a module. memberIds and links replace the whole list. Needs module.manage in the project. Fails with 409 MODULE_ARCHIVED, with 409 MODULE_CHANGED when the module changed after the edit started, and otherwise as the creation does. */
+        patch: operations["ModuleService_UpdateModule"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sets the module aside with its work items, which stay as they are. It stays readable, and every change of it fails with 409 MODULE_ARCHIVED until it is unarchived, except its deletion. Needs module.manage in the project. Fails with 409 MODULE_CHANGED when the module changed after the edit started, and with 409 PROJECT_ARCHIVED. */
+        post: operations["ModuleService_ArchiveModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the work items of a module of which the caller may view the modules, the newest first, without the archived ones. Descriptions and custom fields are left out. Answers 404 NOT_FOUND as for the module. */
+        get: operations["ModuleService_ListModuleItems"];
+        put?: never;
+        /** @description Adds 1 to 100 work items of the project to a module, all of them or none, and tells their histories. One that the module has already stays there, and all keep their other modules and their cycles. Needs work_item.edit_field and work_item.view_field for modules on each, and no right in the project. Fails with 400 VALIDATION_FAILED on itemIds for a work item of another project or one that the caller may not view, like for an unknown one, and with 409 PROJECT_ARCHIVED, MODULE_ARCHIVED or WORK_ITEM_ARCHIVED. */
+        post: operations["ModuleService_AddModuleItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Takes a work item out of a module and tells its history. Needs what adding it needs. Answers 404 NOT_FOUND for a work item that the module does not have or that the caller may not view. Fails with 409 PROJECT_ARCHIVED, MODULE_ARCHIVED or WORK_ITEM_ARCHIVED. */
+        delete: operations["ModuleService_RemoveModuleItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Brings the module back with its work items. One that is not archived stays as it is. Needs module.manage in the project. Fails with 409 MODULE_CHANGED when the module changed after the edit started, and with 409 PROJECT_ARCHIVED. */
+        post: operations["ModuleService_UnarchiveModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows how far the work items of a project are that the caller may view, without the archived ones, by the effect of their status. Answers 404 NOT_FOUND to anyone who does not reach the project. */
+        get: operations["ProgressService_GetProjectProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/unarchive": {
         parameters: {
             query?: never;
@@ -1130,7 +1481,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Shows what the work items of a project can be: every type of the workspace with whether the project offers it, the priorities and the labels of the project. Answers 404 NOT_FOUND to anyone who does not reach the project. */
+        /** @description Shows what the work items of a project can be: every type of the workspace with whether the project offers it, the priorities, the labels of the project and the scale with which it estimates. Answers 404 NOT_FOUND to anyone who does not reach the project. */
         get: operations["ProjectWorkItemService_GetWorkItemSettings"];
         put?: never;
         post?: never;
@@ -2421,9 +2772,111 @@ export interface components {
             description?: string;
             config?: components["schemas"]["v1CustomFieldConfig"];
         };
+        /** @description Transfer counts the work items that were unfinished at the closure. */
+        CycleClosureTransfer: {
+            /**
+             * Format: int32
+             * @description The unfinished work items that the destination has since the transfer.
+             */
+            transferredCount: number;
+            /**
+             * Format: int32
+             * @description Those among transferredCount that the caller may not view.
+             */
+            hiddenCount: number;
+            /**
+             * Format: int32
+             * @description Those that were unfinished at the closure and stayed behind, also ones that the caller may not view.
+             */
+            skippedCount: number;
+        };
+        CycleReportScopeChange: {
+            /** Format: int32 */
+            count: number;
+            /** @description The sum of the estimates as a decimal string, also of cancelled work items. Absent for a scale without amounts and when the caller may view none of the estimates. */
+            estimate?: string;
+            /** @description The first 50, the oldest first. */
+            items: components["schemas"]["CycleReportScopeItem"][];
+        };
+        CycleReportScopeItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+            /** @description Whether the work item is in the Trash now, where nobody can open it. */
+            isTrashed: boolean;
+        };
+        /**
+         * @description Workload divides the work items among their assignees. It leaves out those whose assignees
+         *     the caller may not view.
+         */
+        CycleReportWorkload: {
+            /** @description By name. A work item with several assignees counts in full for each of them, so the shares can add up to more than the progress of the cycle. */
+            people: components["schemas"]["WorkloadShare"][];
+            unassigned: components["schemas"]["v1ItemProgress"];
+        };
+        CycleResultPeople: components["schemas"]["v1WorkItemViewPerson"][];
+        CycleServiceAddCycleItemsBody: {
+            /** @description Work items of the project, in any of its lists. One that the cycle has already stays. */
+            itemIds: string[];
+        };
+        CycleServiceCloseCycleBody: {
+            /**
+             * Format: uuid
+             * @description The cycle that takes the unfinished work. Leave it out to transfer nothing now.
+             */
+            destinationId?: string;
+        };
+        CycleServiceCreateCycleBody: {
+            name: string;
+            description?: string;
+            /** @description A member who can see the project, or empty for nobody. The caller when it is absent. */
+            ownerId?: string;
+            /** @description YYYY-MM-DD. The first day. */
+            startDate: string;
+            /** @description YYYY-MM-DD. The last day, not before the first. */
+            endDate: string;
+        };
+        CycleServiceTransferCycleBody: {
+            /**
+             * Format: uuid
+             * @description A cycle of the project that is not closed and starts after this one starts.
+             */
+            destinationId: string;
+        };
+        CycleServiceUpdateCycleBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the cycle that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            description?: string;
+            /** @description A member who can see the project, or empty for nobody. */
+            ownerId?: string;
+            /** @description YYYY-MM-DD. The first day. */
+            startDate?: string;
+            /** @description YYYY-MM-DD. The last day, not before the first. */
+            endDate?: string;
+        };
+        CycleServiceUpdateCycleSettingsBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the project that the change started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @description Whether cycles may overlap and several be active. */
+            allowsParallelCycles: boolean;
+        };
+        /** @description Destination is the cycle that took the unfinished work of a closed one. */
+        CycleViewDestination: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -2432,6 +2885,21 @@ export interface components {
              * @enum {string}
              */
             state: "ALLOWED" | "CONDITIONAL";
+        };
+        EstimationScaleServiceCreateEstimationScaleBody: {
+            name: string;
+            /** @enum {string} */
+            kind: "FIBONACCI" | "LINEAR" | "T_SHIRT" | "HOURS" | "DAYS" | "CUSTOM";
+            values: components["schemas"]["v1EstimationValues"];
+        };
+        EstimationScaleServiceUpdateEstimationScaleBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the scale that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            values?: components["schemas"]["v1EstimationValues"];
         };
         FieldActivationServiceReplaceListFieldsBody: {
             /** @description That of the FieldConfiguration that the change started from. */
@@ -2491,6 +2959,25 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        /**
+         * @description Estimates count only the work items whose estimate the caller may view, and none that is
+         *     cancelled.
+         */
+        ItemProgressEstimates: {
+            /**
+             * @description What the amounts count. Absent for T_SHIRT and CUSTOM.
+             * @enum {string}
+             */
+            unit?: "POINTS" | "HOURS" | "DAYS";
+            /** @description Decimal strings. Absent for a scale without amounts, whose values have no sum. */
+            total?: string;
+            completed?: string;
+            /**
+             * Format: int32
+             * @description The work items without an estimate.
+             */
+            unestimatedCount: number;
+        };
         ListAssignableMembersResponseMember: {
             /** Format: uuid */
             id: string;
@@ -2535,6 +3022,65 @@ export interface components {
             /** @description Without assignments the invitation confers membership and no roles. */
             assignments?: components["schemas"]["v1IssueWorkspaceInvitationRequestAssignment"][];
         };
+        ModuleServiceAddModuleItemsBody: {
+            /** @description Work items of the project, in any of its lists. One that the module has already stays. */
+            itemIds: string[];
+        };
+        ModuleServiceArchiveModuleBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the module that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+        };
+        ModuleServiceCreateModuleBody: {
+            name: string;
+            description?: string;
+            /** @description A member who can see the project, or empty for nobody. The caller when it is absent. */
+            leadId?: string;
+            memberIds?: components["schemas"]["v1ModuleMemberIds"];
+            /**
+             * @description Set by people. The work items do not change it.
+             * @enum {string}
+             */
+            status?: "BACKLOG" | "PLANNED" | "IN_PROGRESS" | "PAUSED" | "COMPLETED" | "CANCELLED";
+            /** @description YYYY-MM-DD, or empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD, not before the start, or empty for none. */
+            dueDate?: string;
+            links?: components["schemas"]["v1ModuleLinks"];
+        };
+        ModuleServiceUnarchiveModuleBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the module that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+        };
+        ModuleServiceUpdateModuleBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the module that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            description?: string;
+            /** @description A member who can see the project, or empty for nobody. */
+            leadId?: string;
+            memberIds?: components["schemas"]["v1ModuleMemberIds"];
+            /**
+             * @description Set by people. The work items do not change it.
+             * @enum {string}
+             */
+            status?: "BACKLOG" | "PLANNED" | "IN_PROGRESS" | "PAUSED" | "COMPLETED" | "CANCELLED";
+            /** @description YYYY-MM-DD, or empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD, not before the start, or empty for none. */
+            dueDate?: string;
+            links?: components["schemas"]["v1ModuleLinks"];
+        };
+        ModuleViewLinks: components["schemas"]["v1ModuleLink"][];
+        ModuleViewMembers: components["schemas"]["v1WorkItemViewPerson"][];
         /** @description TypeReplacement gives the work items of one type another one. */
         MoveWorkItemsRequestTypeReplacement: {
             /** Format: uuid */
@@ -2654,6 +3200,15 @@ export interface components {
             name: string;
             /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
             color: string;
+        };
+        ProjectWorkItemServiceSelectEstimationScaleBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the project that the change started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @description A scale of the workspace, or empty for none. */
+            scaleId: string;
         };
         ProjectWorkItemServiceSelectWorkItemTypesBody: {
             /**
@@ -2912,7 +3467,7 @@ export interface components {
             restricted?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth. Absent for a list.
@@ -2935,7 +3490,7 @@ export interface components {
             archivedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth.
@@ -3027,15 +3582,6 @@ export interface components {
             /** @description That of the WorkflowImpact that the caller saw. */
             impactRevision?: string;
         };
-        /** @description Change makes conditions the only ones of the role for the transition. */
-        UpdateTransitionGrantsRequestChange: {
-            /** Format: uuid */
-            roleId: string;
-            /** Format: uuid */
-            transitionId: string;
-            conditions: components["schemas"]["v1GrantConditions"];
-            expectedConditions: components["schemas"]["v1GrantConditions"];
-        };
         UserServiceSetUserIdentityBody: {
             enabled: boolean;
         };
@@ -3068,9 +3614,9 @@ export interface components {
         WorkItemActivityFieldChange: {
             /** @description status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved. */
             field: string;
-            /** @description null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. A file is {id, name} with the ID of the attachment. The names are those of the time of the change. */
+            /** @description null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles, modules and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project, and for a cycle or module of a former project of which the caller reaches nothing. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. A file is {id, name} with the ID of the attachment. The names are those of the time of the change. */
             before: unknown;
-            /** @description null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. A file is {id, name} with the ID of the attachment. The names are those of the time of the change. */
+            /** @description null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles, modules and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project, and for a cycle or module of a former project of which the caller reaches nothing. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. A file is {id, name} with the ID of the attachment. The names are those of the time of the change. */
             after: unknown;
         };
         /** @description ReplaceWorkItemDisplayRequest replaces everything that the member saved. */
@@ -3258,6 +3804,8 @@ export interface components {
             };
             /** @description A work item of the same project, in any list. Empty for none. */
             parentId?: string;
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
             /**
              * Format: uuid
              * @description A draft of the caller that ends with the creation. The work item gets nothing from it.
@@ -3284,7 +3832,7 @@ export interface components {
             filter?: components["schemas"]["v1WorkItemExpression"];
             /** @description Those that are equal in all of them come the newest first. */
             sorts?: components["schemas"]["QueryWorkItemsRequestSort"][];
-            /** @description The key of a field of choices, people, dates or a checkbox. */
+            /** @description The key of a field of choices, such as estimate, cycles or modules, of people, dates or a checkbox. */
             groupBy?: string;
             /** @description The value of one group, to get only its items. Empty for the group without a value. */
             group?: string;
@@ -3353,6 +3901,8 @@ export interface components {
             expectedStatusId?: string;
             /** @description Whether the caller accepts unfinished sub-items. */
             confirmed?: boolean;
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
         };
         WorkItemServiceUpdateWorkItemsBody: {
             /** @description Each work item once. */
@@ -3410,8 +3960,20 @@ export interface components {
             isPrimary?: boolean;
         };
         WorkItemViewAssignees: components["schemas"]["WorkItemViewAssignee"][];
+        WorkItemViewCycle: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            state: "PLANNED" | "ACTIVE";
+        };
         WorkItemViewFieldKeys: string[];
         WorkItemViewLabelIds: string[];
+        WorkItemViewModule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         /** @description Parent says only that it is there when the caller may not view it. */
         WorkItemViewParent: {
             /** Format: uuid */
@@ -3493,7 +4055,7 @@ export interface components {
             statuses: components["schemas"]["v1RetireStatusesRequestStatus"][];
         };
         WorkflowServiceUpdateTransitionGrantsBody: {
-            changes: components["schemas"]["UpdateTransitionGrantsRequestChange"][];
+            changes: components["schemas"]["v1UpdateTransitionGrantsRequestChange"][];
         };
         WorkflowServiceUpdateTransitionRequirementsBody: {
             /**
@@ -3528,6 +4090,11 @@ export interface components {
             color?: string;
             /** Format: uuid */
             categoryId?: string;
+        };
+        /** @description One with several assignees counts for each of them. */
+        WorkloadShare: {
+            person: components["schemas"]["v1WorkItemViewPerson"];
+            progress: components["schemas"]["v1ItemProgress"];
         };
         WorkspaceInvitationViewAssignmentRole: {
             /** Format: uuid */
@@ -3674,7 +4241,7 @@ export interface components {
         };
         /** @description Item describes a work item. A value that is absent or blank does not count. */
         v1CheckTransitionRequestItem: {
-            /** @description Values by the key of a standard field: description, type, priority, labels, assignees, primary_assignee, start_date or due_date. */
+            /** @description Values by the key of a standard field: description, type, priority, estimate, labels, assignees, primary_assignee, start_date or due_date. */
             fields?: {
                 [key: string]: string;
             };
@@ -3785,6 +4352,103 @@ export interface components {
             color: string;
         };
         v1CustomFields: components["schemas"]["v1CustomFieldView"][];
+        /** @description CycleClosure is what the closure of a cycle and the transfer of its work came to. */
+        v1CycleClosure: {
+            cycle: components["schemas"]["v1CycleView"];
+            transfer?: components["schemas"]["CycleClosureTransfer"];
+        };
+        /**
+         * @description CycleReport compares the plan of a cycle with its delivery. It counts only the work items
+         *     that the caller may view.
+         */
+        v1CycleReport: {
+            /** @description The estimation scale. Absent when the report has no estimates for the caller. */
+            scaleName?: string;
+            workload?: components["schemas"]["CycleReportWorkload"];
+            scope?: components["schemas"]["v1CycleReportScope"];
+        };
+        /** @description Scope tells which work items came and went after the start. */
+        v1CycleReportScope: {
+            /**
+             * Format: int32
+             * @description The work items that the cycle had when it started.
+             */
+            initialCount: number;
+            /** @description The sum of their estimates as they are now, or at the closure. It has the rules of estimate in added. */
+            initialEstimate?: string;
+            added: components["schemas"]["CycleReportScopeChange"];
+            removed: components["schemas"]["CycleReportScopeChange"];
+        };
+        /** @description CycleResult is a work item as it was when its cycle was closed. */
+        v1CycleResult: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+            status: components["schemas"]["v1CycleResultStatus"];
+            /** @description Empty for none. Absent when the project did not estimate at the closure, or when the caller may not view the estimate. */
+            estimateLabel?: string;
+            assignees?: components["schemas"]["CycleResultPeople"];
+            /** @description Whether the work item came after the start of the cycle. */
+            isAdded: boolean;
+            /** @description Whether the unfinished work item went to transferredTo. */
+            isTransferred: boolean;
+            /** @description Whether the work item is in the Trash now, where nobody can open it. */
+            isTrashed: boolean;
+        };
+        v1CycleResultStatus: {
+            name: string;
+            color: string;
+            /** @description The name of the status category at the closure. */
+            category: string;
+            /** @enum {string} */
+            effect: "not_started" | "in_progress" | "completed" | "cancelled";
+        };
+        /** @description CycleSettings are how a project plans its cycles. */
+        v1CycleSettings: {
+            /** @description Whether cycles may overlap and several be active. */
+            allowsParallelCycles: boolean;
+            /**
+             * Format: date-time
+             * @description The updatedAt of the project. A change starts from it.
+             */
+            updatedAt: string;
+        };
+        v1CycleView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Absent while isLimited is true. */
+            description?: string;
+            owner?: components["schemas"]["v1WorkItemViewPerson"];
+            /** @description YYYY-MM-DD. The first day. */
+            startDate: string;
+            /** @description YYYY-MM-DD. The last day, not before the first. */
+            endDate: string;
+            /**
+             * @description PLANNED until somebody starts the cycle.
+             * @enum {string}
+             */
+            state: "PLANNED" | "ACTIVE" | "CLOSED";
+            /**
+             * Format: date-time
+             * @description Absent while the cycle is planned.
+             */
+            startedAt?: string;
+            /** @description Whether the caller reaches only a part of the project. */
+            isLimited: boolean;
+            progress: components["schemas"]["v1ItemProgress"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Absent until the cycle is closed.
+             */
+            closedAt?: string;
+            transferredTo?: components["schemas"]["CycleViewDestination"];
+        };
         /**
          * @description EffectivePermissionsView explains what a member may do with one resource under
          *     the Staff identity.
@@ -3818,6 +4482,46 @@ export interface components {
             kind: "workspace" | "project" | "folder";
         };
         v1EmailDomains: string[];
+        v1EstimationScaleView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "FIBONACCI" | "LINEAR" | "T_SHIRT" | "HOURS" | "DAYS" | "CUSTOM";
+            /**
+             * @description What the amounts count. Absent for T_SHIRT and CUSTOM.
+             * @enum {string}
+             */
+            unit?: "POINTS" | "HOURS" | "DAYS";
+            /** @description In their order. */
+            values: components["schemas"]["v1EstimationScaleViewValue"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        v1EstimationScaleViewValue: {
+            /**
+             * Format: uuid
+             * @description It stays when the label changes. Work items name the value by it.
+             */
+            id: string;
+            label: string;
+            /** @description A decimal string. Absent in a scale without amounts. */
+            amount?: string;
+        };
+        v1EstimationScales: components["schemas"]["v1EstimationScaleView"][];
+        v1EstimationValues: components["schemas"]["v1EstimationValuesValue"][];
+        v1EstimationValuesValue: {
+            /**
+             * Format: uuid
+             * @description That of a value to keep. A new one gets its ID from the server.
+             */
+            id?: string;
+            label: string;
+            /** @description A decimal string with up to 15 digits before the point and 6 after it, such as 0.5, and not below 0. */
+            amount?: string;
+        };
         v1ExpectedRoleIds: string[];
         /**
          * @description Favorite points to something the member pinned. The server decides which
@@ -3933,6 +4637,23 @@ export interface components {
             scopeId: string;
             roleIds: string[];
         };
+        /**
+         * @description ItemProgress is how far a set of work items is. It counts only those that the caller may
+         *     view and that are not archived.
+         */
+        v1ItemProgress: {
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            notStarted: number;
+            /** Format: int32 */
+            inProgress: number;
+            /** Format: int32 */
+            completed: number;
+            /** Format: int32 */
+            cancelled: number;
+            estimates?: components["schemas"]["ItemProgressEstimates"];
+        };
         v1LabelView: {
             /** Format: uuid */
             id: string;
@@ -3946,6 +4667,26 @@ export interface components {
         v1ListAssignableMembersResponse: {
             /** @description By name. */
             items: components["schemas"]["ListAssignableMembersResponseMember"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListCycleItemsResponse: {
+            /** @description The newest first. */
+            items: components["schemas"]["v1WorkItemView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListCycleResultsResponse: {
+            /** @description The newest first. */
+            items: components["schemas"]["v1CycleResult"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -3973,6 +4714,16 @@ export interface components {
         };
         v1ListMembersResponse: {
             items: components["schemas"]["v1MemberView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListModuleItemsResponse: {
+            /** @description The newest first. */
+            items: components["schemas"]["v1WorkItemView"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -4178,6 +4929,45 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        /** @description ModuleLink leads to something about a module. */
+        v1ModuleLink: {
+            title: string;
+            /** @description An http or https URL. */
+            url: string;
+        };
+        v1ModuleLinks: components["schemas"]["v1ModuleLink"][];
+        v1ModuleMemberIds: string[];
+        v1ModuleView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Absent while isLimited is true. */
+            description?: string;
+            lead?: components["schemas"]["v1WorkItemViewPerson"];
+            members?: components["schemas"]["ModuleViewMembers"];
+            /**
+             * @description Set by people. The work items do not change it.
+             * @enum {string}
+             */
+            status: "BACKLOG" | "PLANNED" | "IN_PROGRESS" | "PAUSED" | "COMPLETED" | "CANCELLED";
+            /** @description YYYY-MM-DD, or empty for none. */
+            startDate: string;
+            /** @description YYYY-MM-DD, not before the start, or empty for none. */
+            dueDate: string;
+            links?: components["schemas"]["ModuleViewLinks"];
+            /**
+             * Format: date-time
+             * @description Absent unless the module is archived.
+             */
+            archivedAt?: string;
+            /** @description Whether the caller reaches only a part of the project. */
+            isLimited: boolean;
+            progress: components["schemas"]["v1ItemProgress"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         /** @description Item is a work item as the caller saw it. */
         v1MoveWorkItemsRequestItem: {
             /** Format: uuid */
@@ -4232,7 +5022,7 @@ export interface components {
              * @description What the caller may do there without a condition. For a list, in the folder
              *     or project it is in.
              */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /** @description From the project down to the parent. */
             ancestors: components["schemas"]["NodeViewAncestor"][];
             /** Format: date-time */
@@ -4308,7 +5098,7 @@ export interface components {
             /** @description In the order of the project. */
             features: components["schemas"]["ProjectViewFeature"][];
             /** @description What the caller may do in the project without a condition. */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: date-time
              * @description Absent unless the project is archived.
@@ -4554,6 +5344,8 @@ export interface components {
             customFields?: {
                 [key: string]: unknown;
             };
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
             /** @description Empty for none. A template has no parent. */
             parentId?: string;
         };
@@ -4713,7 +5505,7 @@ export interface components {
         v1TransitionRequirement: {
             /** @enum {string} */
             kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
-            /** @description For field one of description, type, priority, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of the workspace. Absent for the other kinds. */
+            /** @description For field one of description, type, priority, estimate, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of the workspace. Absent for the other kinds. */
             key?: string;
             /** @description Ignored for a custom field, which has a name already. Absent for the other kinds. */
             name?: string;
@@ -4843,6 +5635,15 @@ export interface components {
         };
         v1UpdateProfileRequest: {
             name: string;
+        };
+        /** @description Change makes conditions the only ones of the role for the transition. */
+        v1UpdateTransitionGrantsRequestChange: {
+            /** Format: uuid */
+            roleId: string;
+            /** Format: uuid */
+            transitionId: string;
+            conditions: components["schemas"]["v1GrantConditions"];
+            expectedConditions: components["schemas"]["v1GrantConditions"];
         };
         /** @description Item is a work item as the caller saw it. */
         v1UpdateWorkItemsRequestItem: {
@@ -4976,6 +5777,8 @@ export interface components {
             removeLabelIds?: components["schemas"]["v1WorkItemLabelIds"];
             addAssigneeIds?: components["schemas"]["v1WorkItemAssigneeIds"];
             removeAssigneeIds?: components["schemas"]["v1WorkItemAssigneeIds"];
+            /** @description A value of the scale of the project of each work item. Empty for none. */
+            estimateId?: string;
         };
         v1WorkItemDisplay: {
             /**
@@ -5028,7 +5831,7 @@ export interface components {
             labels: components["schemas"]["v1LabelView"][];
             /** @description The enabled custom fields of the list, as far as the caller may know. */
             fields: components["schemas"]["FieldConfigurationField"][];
-            /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields. */
+            /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields. estimate is missing while the project does not estimate. */
             editableFields: string[];
             defaultAssignee?: components["schemas"]["v1WorkItemViewPerson"];
             values?: components["schemas"]["v1SavedWorkItemValues"];
@@ -5039,6 +5842,7 @@ export interface components {
             people: components["schemas"]["v1WorkItemViewPerson"][];
             /** @description The parent and those that custom fields name, by title. */
             items: components["schemas"]["v1WorkItemFormItem"][];
+            estimationScale?: components["schemas"]["v1EstimationScaleView"];
         };
         /** @description Item is a work item that values name. */
         v1WorkItemFormItem: {
@@ -5142,9 +5946,10 @@ export interface components {
             labels: components["schemas"]["v1LabelView"][];
             /**
              * Format: date-time
-             * @description The updatedAt of the project. Another selection of types starts from it.
+             * @description The updatedAt of the project. Another selection of types or of a scale starts from it.
              */
             updatedAt: string;
+            estimationScale?: components["schemas"]["v1EstimationScaleView"];
         };
         /** @description Type is a type of the workspace, with whether the project offers it. */
         v1WorkItemSettingsType: {
@@ -5234,7 +6039,18 @@ export interface components {
             };
             transitions: components["schemas"]["WorkItemViewTransitions"];
             parent?: components["schemas"]["WorkItemViewParent"];
+            /**
+             * @description A value of the scale of the project. Empty for none, and absent while the project does not
+             *     estimate.
+             */
+            estimateId?: string;
+            /** @description The label of the estimate. Empty and absent as estimate_id is. */
+            estimateLabel?: string;
+            cycles?: components["schemas"]["v1WorkItemViewCycles"];
+            modules?: components["schemas"]["v1WorkItemViewModules"];
         };
+        v1WorkItemViewCycles: components["schemas"]["WorkItemViewCycle"][];
+        v1WorkItemViewModules: components["schemas"]["WorkItemViewModule"][];
         v1WorkItemViewPerson: {
             /** Format: uuid */
             id: string;
@@ -5357,7 +6173,7 @@ export interface components {
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -5401,7 +6217,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -5441,15 +6257,17 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        workspaceV1Cycles: components["schemas"]["v1CycleView"][];
+        workspaceV1Modules: components["schemas"]["v1ModuleView"][];
         ErrorResponse: {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
-            /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
+            /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
-                /** @description Dotted path of the property. Always statusId for an unmet requirement, and confirmed for sub-items to accept. For WORK_ITEM_EDITS_REFUSED it starts with the position of the work item, such as items.2 or items.2.typeId. */
+                /** @description Dotted path of the property. Always statusId for an unmet requirement, confirmed for sub-items to accept, and cycleId for work items in another active cycle. For WORK_ITEM_EDITS_REFUSED it starts with the position of the work item, such as items.2 or items.2.typeId. */
                 field: string;
                 errors: string[];
                 /**
@@ -5493,6 +6311,26 @@ export interface components {
                     /**
                      * Format: int32
                      * @description How many more there are.
+                     */
+                    hiddenCount: number;
+                };
+                /** @description The work items that another active cycle has. Present only for WORK_ITEM_IN_ACTIVE_CYCLE. */
+                conflictingItems?: {
+                    /** @description The first 50 of which the caller may view the cycles, the oldest first. */
+                    items: {
+                        /** Format: uuid */
+                        id: string;
+                        key: string;
+                        title: string;
+                    }[];
+                    /**
+                     * Format: int32
+                     * @description How many of them the caller may know.
+                     */
+                    total: number;
+                    /**
+                     * Format: int32
+                     * @description How many more there are, also in the Trash.
                      */
                     hiddenCount: number;
                 };
@@ -7196,6 +8034,138 @@ export interface operations {
             };
         };
     };
+    EstimationScaleService_ListEstimationScales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1EstimationScales"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    EstimationScaleService_CreateEstimationScale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimationScaleServiceCreateEstimationScaleBody"];
+            };
+        };
+        responses: {
+            /** @description The scale was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1EstimationScaleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    EstimationScaleService_DeleteEstimationScale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scaleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    EstimationScaleService_UpdateEstimationScale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scaleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimationScaleServiceUpdateEstimationScaleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1EstimationScaleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     TreeService_GetFolder: {
         parameters: {
             query?: never;
@@ -8312,6 +9282,564 @@ export interface operations {
             };
         };
     };
+    CycleService_GetCycleSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_UpdateCycleSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CycleServiceUpdateCycleSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_ListCycles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["workspaceV1Cycles"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_CreateCycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CycleServiceCreateCycleBody"];
+            };
+        };
+        responses: {
+            /** @description The cycle was planned. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_GetCycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_DeleteCycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_UpdateCycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CycleServiceUpdateCycleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_CloseCycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CycleServiceCloseCycleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleClosure"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_ListCycleItems: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Work items per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListCycleItemsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_AddCycleItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CycleServiceAddCycleItemsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_RemoveCycleItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_GetCycleReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleReport"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_ListCycleResults: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Work items per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListCycleResultsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_StartCycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CycleService_TransferCycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                cycleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CycleServiceTransferCycleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CycleClosure"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProjectWorkItemService_SelectEstimationScale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectWorkItemServiceSelectEstimationScaleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     FieldActivationService_GetProjectFields: {
         parameters: {
             query?: never;
@@ -8580,6 +10108,391 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1NodeView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModuleService_ListModules: {
+        parameters: {
+            query?: {
+                /** @description Whether to list the archived modules instead of the others. Defaults to false. */
+                archived?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["workspaceV1Modules"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModuleService_CreateModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleServiceCreateModuleBody"];
+            };
+        };
+        responses: {
+            /** @description The module was added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ModuleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModuleService_GetModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ModuleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModuleService_DeleteModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModuleService_UpdateModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleServiceUpdateModuleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ModuleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModuleService_ArchiveModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleServiceArchiveModuleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ModuleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModuleService_ListModuleItems: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Work items per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListModuleItemsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModuleService_AddModuleItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleServiceAddModuleItemsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ModuleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModuleService_RemoveModuleItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                moduleId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModuleService_UnarchiveModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleServiceUnarchiveModuleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ModuleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProgressService_GetProjectProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ItemProgress"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

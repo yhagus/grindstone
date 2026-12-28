@@ -97,11 +97,22 @@ var standardColumns = map[string]queryColumn{
 	biz.DescriptionField: plain("NULLIF(record.description, '')", sqlText),
 	// Several workflows have a status at the same place, so its name decides next.
 	biz.StatusItemField: {value: "record.status_id", of: sqlUUID, rank: "(SELECT to_char(position, 'FM0000000000') || ' ' || name FROM workflow_statuses WHERE id = %s)", rankOf: sqlText},
-	biz.StatusEffectField: {value: `(SELECT CASE WHEN is_started THEN 'in_progress' WHEN is_completed THEN 'completed' WHEN is_cancelled THEN 'cancelled' ELSE 'not_started' END
-		FROM workflow_statuses JOIN status_categories ON status_categories.id = workflow_statuses.category_id WHERE workflow_statuses.id = record.status_id)`,
+	biz.StatusEffectField: {value: "(SELECT " + categoryEffect + `
+		FROM workflow_statuses JOIN status_categories AS category ON category.id = workflow_statuses.category_id WHERE workflow_statuses.id = record.status_id)`,
 		of: sqlText, rank: "array_position(ARRAY['not_started', 'in_progress', 'completed', 'cancelled'], %s)", rankOf: sqlNumeric},
-	biz.TypeItemField:       {value: "record.type_id", of: sqlUUID, rank: "(SELECT position FROM work_item_types WHERE id = %s)", rankOf: sqlNumeric},
-	biz.PriorityItemField:   {value: "record.priority_id", of: sqlUUID, rank: "(SELECT position FROM work_item_priorities WHERE id = %s)", rankOf: sqlNumeric},
+	biz.TypeItemField:     {value: "record.type_id", of: sqlUUID, rank: "(SELECT position FROM work_item_types WHERE id = %s)", rankOf: sqlNumeric},
+	biz.PriorityItemField: {value: "record.priority_id", of: sqlUUID, rank: "(SELECT position FROM work_item_priorities WHERE id = %s)", rankOf: sqlNumeric},
+	// Only the present scale of the project counts. Every member can read the scales.
+	biz.EstimateField: {value: "(SELECT work_item_estimates.value_id FROM projects " + joinEstimate("record.id") + " WHERE projects.id = record.project_id)",
+		of: sqlUUID, rank: `(SELECT to_char(scale.position, 'FM0000000000') || ' ' || to_char(estimated.position, 'FM0000000000')
+			FROM estimation_values AS estimated JOIN estimation_scales AS scale ON scale.id = estimated.scale_id WHERE estimated.id = %s)`, rankOf: sqlText},
+	// Whoever may view this field of a work item finds its cycles and modules in the project
+	// where it is now, as biz.reachItemSets decides, so the names tell nothing new. A closed
+	// cycle keeps work items that moved to another project. It is no value there, because its
+	// name would tell about the former project.
+	biz.CyclesField: named(`(SELECT array_agg(cycle_id) FROM cycle_memberships JOIN cycles ON cycles.id = cycle_id AND cycles.project_id = record.project_id
+		WHERE cycle_memberships.workspace_id = record.workspace_id AND item_id = record.id AND removed_at IS NULL)`, "cycles", "name"),
+	biz.ModulesField:        named("(SELECT array_agg(module_id) FROM module_items WHERE item_id = record.id)", "modules", "name"),
 	biz.LabelsField:         placed("(SELECT array_agg(label_id) FROM work_item_labels WHERE item_id = record.id)", "project_labels", "project_id"),
 	biz.AssigneesField:      named("(SELECT array_agg(user_id) FROM work_item_assignees WHERE item_id = record.id)", "users", "name"),
 	biz.PrimaryField:        named("(SELECT user_id FROM work_item_assignees WHERE item_id = record.id AND is_primary)", "users", "name"),

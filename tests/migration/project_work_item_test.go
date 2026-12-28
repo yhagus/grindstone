@@ -22,9 +22,10 @@ type projectOffer struct {
 		workItemChoice
 		IsAvailable bool
 	}
-	Priorities []workItemChoice
-	Labels     []label
-	UpdatedAt  time.Time
+	Priorities      []workItemChoice
+	Labels          []label
+	EstimationScale *estimationScale
+	UpdatedAt       time.Time
 }
 
 // available returns the names of the types that the project offers, in order.

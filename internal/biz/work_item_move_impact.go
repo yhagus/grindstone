@@ -23,7 +23,7 @@ type MoveImpact struct {
 	// Fields are the custom fields in which the destination requires a value that work items
 	// lack and that has no default.
 	Fields []MoveShare
-	// Discarded are the labels, assignees and values that work items lose.
+	// Discarded are the labels, estimates, cycles, modules, assignees and values that work items lose.
 	Discarded []MoveShare
 	// HiddenDiscarded is in how many more fields, which the actor may not view, work items
 	// lose something.
@@ -34,7 +34,7 @@ type MoveImpact struct {
 type MoveShare struct {
 	// Key is that of the field.
 	Key string
-	// ID is that of the status, type, label or person, and empty for a custom field.
+	// ID is that of the status, type, label, estimate, cycle, module or person, and empty for a custom field.
 	ID, Name string
 	Items    int
 	// ReplacementIDs are what the actor may choose instead of a status or type.
@@ -169,6 +169,19 @@ func (p *movePlan) weigh(ctx context.Context, r moveReader) error {
 				lose(MoveShare{Key: LabelsField, ID: l.ID, Name: l.Name})
 			}
 			i.after.Labels = nil
+			for _, c := range i.Cycles {
+				lose(MoveShare{Key: CyclesField, ID: c.ID, Name: c.Name})
+			}
+			i.after.Cycles = nil
+			for _, m := range i.Modules {
+				lose(MoveShare{Key: ModulesField, ID: m.ID, Name: m.Name})
+			}
+			i.after.Modules = nil
+			i.after.EstimationScaleID = p.to.project.EstimationScaleID
+			if i.Estimate.ID != "" && i.after.EstimationScaleID != i.EstimationScaleID {
+				lose(MoveShare{Key: EstimateField, ID: i.Estimate.ID, Name: i.Estimate.Name})
+				i.after.Estimate = NamedReference{}
+			}
 			if !p.moves(i.Parent.ID) {
 				i.after.Parent = ParentReference{}
 			}
@@ -256,7 +269,9 @@ func (p *movePlan) sort() {
 		return slices.IndexFunc(p.to.configured, func(c ConfiguredField) bool { return c.Field.Key == s.Key })
 	}
 	slices.SortFunc(p.impact.Fields, func(a, b MoveShare) int { return configured(a) - configured(b) })
-	rank := func(s MoveShare) int { return slices.Index([]string{AssigneesField, LabelsField}, s.Key) }
+	rank := func(s MoveShare) int {
+		return slices.Index([]string{AssigneesField, ModulesField, CyclesField, EstimateField, LabelsField}, s.Key)
+	}
 	slices.SortFunc(p.impact.Discarded, func(a, b MoveShare) int { return cmp.Or(rank(b)-rank(a), a.compareName(b)) })
 }
 

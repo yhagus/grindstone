@@ -44,6 +44,7 @@ type currentWorkItem struct {
 	Item                                            workItem `gorm:"embedded"`
 	ScopeID, Key, StatusName, StatusColor, TypeName string
 	PriorityName, CreatorName                       *string
+	EstimationScaleID, EstimateID, EstimateLabel    *string
 	Category                                        statusCategory `gorm:"embedded;embeddedPrefix:category_"`
 	ParentKey, ParentTitle                          *string
 	ParentTrashed                                   bool
@@ -54,17 +55,21 @@ func (row currentWorkItem) entity() biz.WorkItem {
 	return biz.WorkItem{ID: i.ID, WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, ListID: i.ListID, ScopeID: row.ScopeID, Key: row.Key, Title: i.Title,
 		Status: biz.WorkflowStatus{ID: i.StatusID, Name: row.StatusName, Color: row.StatusColor, Effect: row.Category.entity().Effect()},
 		Type:   biz.NamedReference{ID: i.TypeID, Name: row.TypeName}, Priority: biz.NamedReference{ID: valueOf(i.PriorityID), Name: valueOf(row.PriorityName)},
+		EstimationScaleID: valueOf(row.EstimationScaleID), Estimate: biz.NamedReference{ID: valueOf(row.EstimateID), Name: valueOf(row.EstimateLabel)},
 		Description: i.Description, StartDate: valueOf(i.StartDate), DueDate: valueOf(i.DueDate), ReviewLink: i.ReviewLink,
 		Parent:     biz.ParentReference{ItemReference: biz.ItemReference{ID: valueOf(i.ParentID), Key: valueOf(row.ParentKey), Title: valueOf(row.ParentTitle)}, Trashed: row.ParentTrashed},
 		CreatedBy:  biz.NamedReference{ID: valueOf(i.CreatedBy), Name: valueOf(row.CreatorName)},
 		ArchivedAt: i.ArchivedAt, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
+// placedWorkItems selects all work items with the scope that contains them.
+const placedWorkItems = `SELECT work_items.*, COALESCE(project_nodes.parent_id, project_nodes.project_id) AS scope_id
+	FROM work_items JOIN project_nodes ON project_nodes.id = work_items.list_id`
+
 // storedWorkItems selects the work items of a workspace, except those in the Trash, as
-// "record" with the scope that contains them. Everything that reads work items starts here.
-const storedWorkItems = `(SELECT work_items.*, COALESCE(project_nodes.parent_id, project_nodes.project_id) AS scope_id
-	FROM work_items JOIN project_nodes ON project_nodes.id = work_items.list_id
-	WHERE work_items.deletion_id IS NULL)`
+// "record" with the scope that contains them. Everything that reads work items starts here,
+// except the results of a closed cycle.
+const storedWorkItems = "(" + placedWorkItems + " WHERE work_items.deletion_id IS NULL)"
 
 // workItemAccess tells what decides who may view a work item.
 var workItemAccess = RecordAccess{
@@ -73,7 +78,7 @@ var workItemAccess = RecordAccess{
 }
 
 // findWorkItems returns the work items for which the condition on "record" holds, the
-// newest first.
+// newest first. They have to be of one workspace.
 func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, error) {
 	var rows []currentWorkItem
 	err := db.Table(storedWorkItems+" AS record").
@@ -83,7 +88,8 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 			project_identifiers.identifier || '-' || work_item_keys.number AS key,
 			workflow_statuses.name AS status_name, workflow_statuses.color AS status_color,
 			status_categories.is_started AS category_is_started, status_categories.is_completed AS category_is_completed, status_categories.is_cancelled AS category_is_cancelled,
-			work_item_types.name AS type_name, work_item_priorities.name AS priority_name, users.name AS creator_name,
+			work_item_types.name AS type_name, work_item_priorities.name AS priority_name, projects.estimation_scale_id,
+			estimation_values.id AS estimate_id, estimation_values.label AS estimate_label, users.name AS creator_name,
 			parent.key AS parent_key, parent.title AS parent_title, COALESCE(parent.trashed, false) AS parent_trashed`).
 		Joins("JOIN work_item_keys ON work_item_keys.item_id = record.id AND work_item_keys.is_current").
 		Joins("JOIN project_identifiers ON project_identifiers.project_id = record.project_id AND project_identifiers.is_current").
@@ -91,6 +97,8 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 		Joins("JOIN status_categories ON status_categories.id = workflow_statuses.category_id").
 		Joins("JOIN work_item_types ON work_item_types.id = record.type_id").
 		Joins("LEFT JOIN work_item_priorities ON work_item_priorities.id = record.priority_id").
+		Joins("JOIN projects ON projects.id = record.project_id").
+		Joins(joinEstimate("record.id")).
 		Joins("LEFT JOIN users ON users.id = record.created_by").
 		Joins("LEFT JOIN (?) AS parent ON parent.id = record.parent_id", keyedWorkItems(db)).
 		Where(condition, args...).Order("record.id DESC").Scan(&rows).Error
@@ -124,6 +132,22 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 	for _, l := range labels {
 		item := &items[index[l.ItemID]]
 		item.Labels = append(item.Labels, biz.NamedReference{ID: l.LabelID, Name: l.Name})
+	}
+	cycles, err := findItemCycles(fresh, items[0].WorkspaceID, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range cycles {
+		item := &items[index[c.ItemID]]
+		item.Cycles = append(item.Cycles, biz.ItemCycle{NamedReference: biz.NamedReference{ID: c.CycleID, Name: c.Name}, State: c.State})
+	}
+	modules, err := findItemModules(fresh, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range modules {
+		item := &items[index[m.ItemID]]
+		item.Modules = append(item.Modules, biz.ItemModule{NamedReference: biz.NamedReference{ID: m.ModuleID, Name: m.Name}, Archived: m.IsArchived})
 	}
 	return items, nil
 }
@@ -209,7 +233,12 @@ func visibleWorkItems(db *gorm.DB, actor biz.Actor, workspaceID string, matching
 // VisibleWorkItems implements biz.WorkItemSnapshot.
 func (s *Store) VisibleWorkItems(ctx context.Context, actor biz.Actor, workspaceID string, matching biz.WorkItemFilter, offset, limit int) ([]biz.WorkItem, int, error) {
 	db := s.db.WithContext(ctx)
-	visible := visibleWorkItems(db, actor, workspaceID, matching)
+	return pageOfWorkItems(db, visibleWorkItems(db, actor, workspaceID, matching), offset, limit)
+}
+
+// pageOfWorkItems returns limit of the work items that visible selects as "visible" after
+// offset, the newest first, and how many there are. visible is a new session.
+func pageOfWorkItems(db, visible *gorm.DB, offset, limit int) ([]biz.WorkItem, int, error) {
 	var count int64
 	if err := visible.Count(&count).Error; err != nil {
 		return nil, 0, err
@@ -228,6 +257,10 @@ func (s *Store) CountVisibleWorkItems(ctx context.Context, actor biz.Actor, work
 	var count int64
 	err := visibleWorkItems(s.db.WithContext(ctx), actor, workspaceID, biz.WorkItemFilter{ProjectID: projectID}).Count(&count).Error
 	return int(count), err
+}
+
+func (w workspaceWriter) StaffMembers(ctx context.Context, workspaceID, query string) ([]biz.Member, error) {
+	return (&Store{db: w.tx}).StaffMembers(ctx, workspaceID, query)
 }
 
 // StaffMembers implements biz.WorkItemSnapshot.
@@ -307,8 +340,11 @@ func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem) err
 }
 
 // saveItemLists makes the labels and assignees of i its only ones, and leaves alone those
-// that it has already.
+// that it has already. It stores the estimate too.
 func saveItemLists(tx *gorm.DB, i biz.WorkItem) error {
+	if err := saveEstimate(tx, i); err != nil {
+		return err
+	}
 	labels, labelIDs := make([]workItemLabel, len(i.Labels)), make([]string, len(i.Labels))
 	for n, l := range i.Labels {
 		labels[n], labelIDs[n] = workItemLabel{WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, ItemID: i.ID, LabelID: l.ID}, l.ID

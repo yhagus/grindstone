@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
+import { estimationMessages } from "~/messages/estimation";
 import { workItemSettingsMessages } from "~/messages/workItemSettings";
 import { workspaceMessages } from "~/messages/workspaces";
 
@@ -11,6 +12,7 @@ const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] 
 
 const route = useRoute();
 const messages = useMessages(workItemSettingsMessages);
+const estimationTexts = useMessages(estimationMessages);
 const workspaceTexts = useMessages(workspaceMessages);
 const { can, isLoaded, failure, reload } = useWorkspacePermissions(() => props.workspace);
 
@@ -19,6 +21,7 @@ const screens = computed(() => {
   return [
     { path, label: messages.value.types.title },
     { path: `${path}/priorities`, label: messages.value.priorities.title },
+    { path: `${path}/estimation`, label: estimationTexts.value.title },
     { path: `${path}/relationships`, label: messages.value.relationships.title },
     { path: `${path}/templates`, label: messages.value.templates.title },
   ];

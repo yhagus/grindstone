@@ -144,7 +144,7 @@ func findAssignments(query *gorm.DB, scopeID string) ([]biz.ScopeAssignment, err
 func (s *Store) UnseededWorkspace(ctx context.Context) (biz.Workspace, bool, error) {
 	var w biz.Workspace
 	found := currentWorkspaces(s.db.WithContext(ctx)).
-		Where("workspaces.presets_seeded_at IS NULL OR workspaces.categories_seeded_at IS NULL OR workspaces.work_item_catalogs_seeded_at IS NULL").Order("workspaces.id").Limit(1).Find(&w)
+		Where("workspaces.presets_seeded_at IS NULL OR workspaces.categories_seeded_at IS NULL OR workspaces.work_item_catalogs_seeded_at IS NULL OR workspaces.estimation_scales_seeded_at IS NULL").Order("workspaces.id").Limit(1).Find(&w)
 	return w, found.RowsAffected == 1, found.Error
 }
 

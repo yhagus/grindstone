@@ -18,6 +18,9 @@ type workItem struct {
 	ID, Key, Title, ListID, ProjectID, StatusID string
 	Status                                      struct{ Name, Color, Effect string }
 	TypeID, PriorityID                          *string
+	EstimateID, EstimateLabel                   *string
+	Cycles                                      []itemCycle
+	Modules                                     []itemModule
 	LabelIDs                                    []string
 	Assignees                                   []assignee
 	Description, StartDate, DueDate, ReviewLink *string
@@ -48,7 +51,7 @@ func (i workItem) people() string {
 }
 
 // everyItemField are the keys of what somebody can edit in a work item, in order.
-var everyItemField = []string{"title", "description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date", "review_link", "list"}
+var everyItemField = []string{"title", "description", "type", "priority", "labels", "cycles", "modules", "assignees", "primary_assignee", "start_date", "due_date", "review_link", "list"}
 
 // everyFormField leaves out the list, which a form is about already.
 var everyFormField = []string{"title", "description", "type", "priority", "labels", "assignees", "primary_assignee", "start_date", "due_date", "review_link"}
@@ -123,6 +126,8 @@ func testItemCreation(t *testing.T, a identityAdmin) {
 	want := workItem{ID: created.ID, Key: "ATL-1", Title: "Sign in fails", ListID: s.list.ID, ProjectID: s.project.ID, StatusID: s.flow.status(t, "Pending"),
 		Status: created.Status, TypeID: &bug.ID, PriorityID: &high.ID, LabelIDs: []string{api.ID, backend.ID},
 		Assignees:   []assignee{{person{ada, "item-ada"}, new(false)}, {person{bob, "item-bob"}, new(true)}},
+		Cycles:      []itemCycle{},
+		Modules:     []itemModule{},
 		Description: new("Since Monday"), StartDate: new("2026-03-01"), DueDate: new("2026-03-01"), ReviewLink: new("https://example.test/pull/1"),
 		CreatedBy: &person{s.w.OwnerID, "item-creating"}, CreatedAt: created.CreatedAt, UpdatedAt: created.UpdatedAt, EditableFields: everyItemField}
 	if !reflect.DeepEqual(created, want) {
@@ -154,7 +159,7 @@ func testItemDefaults(t *testing.T, a identityAdmin) {
 	types, priorities := s.choices(t, typeCatalog), s.choices(t, priorityCatalog)
 	plain, b := s.addItem(t, s.owner, s.list.ID, "Plain", "", 201, "")
 	want := workItem{ID: plain.ID, Key: "DEF-1", Title: "Plain", ListID: s.list.ID, ProjectID: s.project.ID, StatusID: s.flow.status(t, "Pending"), Status: plain.Status,
-		TypeID: &types[0].ID, PriorityID: &priorities[4].ID, LabelIDs: []string{}, Assignees: []assignee{}, Description: new(""), StartDate: new(""), DueDate: new(""), ReviewLink: new(""),
+		TypeID: &types[0].ID, PriorityID: &priorities[4].ID, LabelIDs: []string{}, Cycles: []itemCycle{}, Modules: []itemModule{}, Assignees: []assignee{}, Description: new(""), StartDate: new(""), DueDate: new(""), ReviewLink: new(""),
 		CreatedBy: plain.CreatedBy, CreatedAt: plain.CreatedAt, UpdatedAt: plain.UpdatedAt, EditableFields: everyItemField}
 	if !reflect.DeepEqual(plain, want) || strings.Contains(string(b), "archivedAt") {
 		t.Errorf("created %s, want a Task with the priority None and nothing else", b)

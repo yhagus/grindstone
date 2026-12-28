@@ -486,6 +486,32 @@ func requireEligible(ctx context.Context, r accessReader, p Project, userID stri
 	return err
 }
 
+// staffReader reads who can have rights in a workspace, and which.
+type staffReader interface {
+	workspaceAccessReader
+	// StaffMembers returns the members of the workspace with an enabled Staff identity
+	// whose name or address contains query in any case, by name.
+	StaffMembers(ctx context.Context, workspaceID, query string) ([]Member, error)
+}
+
+// eligiblePeople returns whether a user is eligible in p, for many users at once: a member with
+// an enabled Staff identity who reaches the project, as requireEligible asks for one.
+func eligiblePeople(ctx context.Context, r staffReader, p Project) (func(userID string) bool, error) {
+	state, err := r.WorkspaceAccess(ctx, p.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	staff, err := r.StaffMembers(ctx, p.WorkspaceID, "")
+	if err != nil {
+		return nil, err
+	}
+	members := make(map[string]bool, len(staff))
+	for _, m := range staff {
+		members[m.UserID] = true
+	}
+	return func(userID string) bool { return members[userID] && state.Decide(userID, p.ID).Reaches() }, nil
+}
+
 // named returns the IDs that are not empty.
 func named(ids ...string) []string {
 	var found []string

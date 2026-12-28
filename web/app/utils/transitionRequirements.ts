@@ -22,6 +22,7 @@ export const STANDARD_FIELDS = [
   "description",
   "type",
   "priority",
+  "estimate",
   "labels",
   "assignees",
   "primary_assignee",

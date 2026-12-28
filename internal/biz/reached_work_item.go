@@ -7,7 +7,9 @@ import (
 
 // counterparts names for each field that is judged together with another one the key of that:
 // a due date is not before the start date, and the primary assignee is among the assignees.
-var counterparts = map[string]string{StartDateField: DueDateField, DueDateField: StartDateField, AssigneesField: PrimaryField, PrimaryField: AssigneesField}
+// The cycles need a view of their own, because the answer to another one tells whether the
+// work item has an active one. So do the modules: a refused removal tells whether one has it.
+var counterparts = map[string]string{CyclesField: CyclesField, ModulesField: ModulesField, StartDateField: DueDateField, DueDateField: StartDateField, AssigneesField: PrimaryField, PrimaryField: AssigneesField}
 
 // ReachedWorkItem is a work item with what the user who asked may do with it.
 type ReachedWorkItem struct {
@@ -39,6 +41,11 @@ func (i ReachedWorkItem) Views(key string) bool { return i.Viewable() && i.right
 func (i ReachedWorkItem) viewsCounterpart(key string) bool {
 	other, paired := counterparts[key]
 	return !paired || i.Views(other)
+}
+
+// edits reports whether the user may edit the standard field with key.
+func (i ReachedWorkItem) edits(key string) bool {
+	return i.rights.Permits(Action{Permission: EditWorkItemField, Target: key}) && i.viewsCounterpart(key)
 }
 
 // VisibleParent returns the parent, nil for none. Of one that the user may not view it only
@@ -95,13 +102,22 @@ func (i ReachedWorkItem) GrantedTransitions() []Transition {
 	return granted
 }
 
+// Estimates reports whether the user may view the estimate, which a work item has only while
+// its project estimates.
+func (i ReachedWorkItem) Estimates() bool {
+	return i.EstimationScaleID != "" && i.Views(EstimateField)
+}
+
 // EditableFields returns the keys of the fields that the user may edit, in their order.
 // ListField among them allows a move, for which the destination decides as well. A
 // custom field that they may not view is not among them, because its key would disclose it.
 func (i ReachedWorkItem) EditableFields() []string {
 	editable := []string{}
 	for _, key := range editableItemFields {
-		if i.rights.Permits(Action{Permission: EditWorkItemField, Target: key}) && i.viewsCounterpart(key) {
+		if key == EstimateField && i.EstimationScaleID == "" {
+			continue
+		}
+		if i.edits(key) {
 			editable = append(editable, key)
 		}
 	}

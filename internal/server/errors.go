@@ -50,6 +50,10 @@ var fieldFailures = []struct {
 	{biz.ChoiceLimit, "name", "There is no room for one more"},
 	{biz.IncompleteChoiceOrder, "ids", "Name every one once"},
 	{biz.InvalidTypeSelection, "typeIds", "Name at least one type of the workspace for a restriction, and none without it"},
+	{biz.UnknownEstimationValue, "id", "Name a value of the scale once, or leave the ID out for a new one"},
+	{biz.EstimationLabelTaken, "label", "Give each value a label of its own"},
+	{biz.InvalidEstimationAmount, "amount", "Name a decimal number from 0 for each value, and none for sizes. Custom values have amounts all or none"},
+	{biz.UnknownEstimationScale, "scaleId", "Name a scale of the workspace, or nothing for none"},
 	{biz.UnknownCustomField, "fieldId", "Name a field of the workspace that you may view"},
 	{biz.InvalidFieldValue, "defaultValue", "Name a value that the field can hold here"},
 	{biz.StandardFieldKey, "key", "Every work item has a field with this key"},
@@ -64,12 +68,19 @@ var fieldFailures = []struct {
 	{biz.MissingExpectedStatus, "expectedStatusId", "Name the status that the work item had when you saw it"},
 	{biz.UnavailableType, "typeId", "Name a type that the project offers"},
 	{biz.UnknownPriority, "priorityId", "Name a priority of the workspace, or nothing for none"},
+	{biz.UnknownEstimate, "estimateId", "Name a value of the scale with which the project estimates, or nothing for none"},
 	{biz.UnknownLabel, "labelIds", "Name labels of the project"},
 	{biz.AssigneeIneligible, "assignees", "Name members who can see the work item"},
 	{biz.UnassignedPrimary, "assignees", "The primary assignee has to be one of them"},
 	{biz.ItemLabelLimit, "labelIds", "A work item has up to 50 labels"},
 	{biz.AssigneeLimit, "assignees", "A work item has up to 50 assignees"},
 	{biz.InvalidStartDate, "startDate", "Write a date as YYYY-MM-DD"},
+	{biz.InvalidEndDate, "endDate", "Write a date as YYYY-MM-DD, not before the start"},
+	{biz.UnknownSetItem, "itemIds", "Name work items of the project that you may view"},
+	{biz.InvalidCycleDestination, "destinationId", "Name a cycle of the project that is not closed and starts later"},
+	{biz.CycleOwnerIneligible, "ownerId", "Name a member who can see the project"},
+	{biz.ModuleMemberIneligible, "memberIds", "Name members who can see the project"},
+	{biz.InvalidModuleLink, "url", "Name an http or https address"},
 	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
 	{biz.UnknownCursor, "cursor", "Name the nextCursor of a page"},
@@ -108,13 +119,15 @@ var fieldFailures = []struct {
 
 // entryLists are the paths of the lists in a request that a biz.RefusedEntry is about.
 var entryLists = map[biz.EntryKind]string{
-	biz.StatusEntry:      "statuses",
-	biz.GrantChangeEntry: "changes",
-	biz.RequirementEntry: "requirements",
-	biz.OptionEntry:      "config.options",
-	biz.ActivationEntry:  "fields",
-	biz.SubItemEntry:     "item.children",
-	biz.EditedItemEntry:  "items",
+	biz.StatusEntry:          "statuses",
+	biz.GrantChangeEntry:     "changes",
+	biz.RequirementEntry:     "requirements",
+	biz.OptionEntry:          "config.options",
+	biz.EstimationValueEntry: "values",
+	biz.ActivationEntry:      "fields",
+	biz.SubItemEntry:         "item.children",
+	biz.ModuleLinkEntry:      "links",
+	biz.EditedItemEntry:      "items",
 }
 
 // asViolations returns err, or what it says about fields of the request.
@@ -209,7 +222,10 @@ func describe(err error) problem {
 		p.Details = requirementDetails(unmet)
 	}
 	if unconfirmed, ok := errors.AsType[biz.UnconfirmedSubItems](err); ok {
-		p.Details = []detail{{Field: "confirmed", Errors: []string{"Accept the unfinished sub-items"}, UnfinishedSubItems: describeUnfinished(unconfirmed.Unfinished)}}
+		p.Details = []detail{{Field: "confirmed", Errors: []string{"Accept the unfinished sub-items"}, UnfinishedSubItems: describeItems(unconfirmed.Unfinished)}}
+	}
+	if elsewhere, ok := errors.AsType[biz.ActiveElsewhere](err); ok {
+		p.Details = []detail{{Field: "cycleId", Errors: []string{"Take the work items out of their active cycle first"}, ConflictingItems: describeItems(elsewhere.Items)}}
 	}
 	if refused, ok := errors.AsType[biz.RefusedEdits](err); ok {
 		p.Details = refusedEditDetails(refused)
@@ -237,6 +253,9 @@ func describe(err error) problem {
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
 		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
+		biz.EstimationScaleChanged, biz.EstimationScaleNameTaken, biz.EstimationScaleInUse, biz.EstimationValueInUse,
+		biz.CycleChanged, biz.CyclesOverlap, biz.CycleAlreadyActive, biz.CycleNotPlanned, biz.CycleClosed, biz.CycleNotActive, biz.CycleNotClosed, biz.CycleAlreadyTransferred, biz.WorkItemInActiveCycle, biz.ParallelCyclesInUse,
+		biz.ModuleChanged, biz.ModuleArchived,
 		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems, biz.WorkItemEditsRefused,
@@ -276,7 +295,7 @@ func requirementDetails(unmet biz.UnmetRequirements) []detail {
 		details[i] = detail{Field: "statusId", Errors: []string{message},
 			Requirement: &unmetRequirement{ID: r.ID, Kind: string(r.Kind), Key: r.Key, Name: r.Name, IsHidden: r.Hidden}}
 		if r.Kind == biz.ChildrenFinished {
-			details[i].UnfinishedSubItems = describeUnfinished(unmet.Unfinished)
+			details[i].UnfinishedSubItems = describeItems(unmet.Unfinished)
 		}
 	}
 	return details
@@ -334,10 +353,10 @@ func refusedEditDetails(refused biz.RefusedEdits) []detail {
 	return details
 }
 
-func describeUnfinished(s biz.UnfinishedSubItems) *unfinishedSubItems {
-	described := &unfinishedSubItems{Items: make([]unfinishedSubItem, len(s.Visible)), Total: s.Total, HiddenCount: s.Hidden}
+func describeItems(s biz.KnownItems) *knownItems {
+	described := &knownItems{Items: make([]knownItem, len(s.Visible)), Total: s.Total, HiddenCount: s.Hidden}
 	for i, item := range s.Visible {
-		described.Items[i] = unfinishedSubItem(item)
+		described.Items[i] = knownItem(item)
 	}
 	return described
 }

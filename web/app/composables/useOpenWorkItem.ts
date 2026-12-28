@@ -158,13 +158,8 @@ export function useOpenWorkItem(
     );
   }
 
-  // The API refuses a key that no work item can have as invalid.
   const isUnavailable = computed(
-    () =>
-      lostAddress.value === address.value ||
-      isRefusal(error.value?.cause, "NOT_FOUND") ||
-      isRefusal(error.value?.cause, "VALIDATION_FAILED") ||
-      isRefusal(error.value?.cause, "BAD_REQUEST"),
+    () => lostAddress.value === address.value || isUnavailableAddress(error.value?.cause),
   );
 
   async function reload(): Promise<void> {

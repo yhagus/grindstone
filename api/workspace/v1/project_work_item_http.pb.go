@@ -20,6 +20,7 @@ const _ = http.SupportPackageIsVersion3
 const OperationProjectWorkItemServiceCreateLabel = "/api.workspace.v1.ProjectWorkItemService/CreateLabel"
 const OperationProjectWorkItemServiceDeleteLabel = "/api.workspace.v1.ProjectWorkItemService/DeleteLabel"
 const OperationProjectWorkItemServiceGetWorkItemSettings = "/api.workspace.v1.ProjectWorkItemService/GetWorkItemSettings"
+const OperationProjectWorkItemServiceSelectEstimationScale = "/api.workspace.v1.ProjectWorkItemService/SelectEstimationScale"
 const OperationProjectWorkItemServiceSelectWorkItemTypes = "/api.workspace.v1.ProjectWorkItemService/SelectWorkItemTypes"
 const OperationProjectWorkItemServiceUpdateLabel = "/api.workspace.v1.ProjectWorkItemService/UpdateLabel"
 
@@ -27,6 +28,7 @@ type ProjectWorkItemServiceHTTPServer interface {
 	CreateLabel(context.Context, *CreateLabelRequest) (*LabelView, error)
 	DeleteLabel(context.Context, *DeleteLabelRequest) (*DeleteLabelResponse, error)
 	GetWorkItemSettings(context.Context, *GetWorkItemSettingsRequest) (*WorkItemSettings, error)
+	SelectEstimationScale(context.Context, *SelectEstimationScaleRequest) (*WorkItemSettings, error)
 	SelectWorkItemTypes(context.Context, *SelectWorkItemTypesRequest) (*WorkItemSettings, error)
 	UpdateLabel(context.Context, *UpdateLabelRequest) (*LabelView, error)
 }
@@ -35,6 +37,7 @@ func RegisterProjectWorkItemServiceHTTPServer(s *http.Server, srv ProjectWorkIte
 	r := s.Route("/")
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/work-item-settings", _ProjectWorkItemService_GetWorkItemSettings0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/work-item-types", _ProjectWorkItemService_SelectWorkItemTypes0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/estimation", _ProjectWorkItemService_SelectEstimationScale0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/labels", _ProjectWorkItemService_CreateLabel0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/labels/{label_id}", _ProjectWorkItemService_UpdateLabel0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/labels/{label_id}", _ProjectWorkItemService_DeleteLabel0_HTTP_Handler(srv))
@@ -74,6 +77,28 @@ func _ProjectWorkItemService_SelectWorkItemTypes0_HTTP_Handler(srv ProjectWorkIt
 		http.SetOperation(ctx, OperationProjectWorkItemServiceSelectWorkItemTypes)
 		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
 			return srv.SelectWorkItemTypes(ctx, req.(*SelectWorkItemTypesRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkItemSettings)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _ProjectWorkItemService_SelectEstimationScale0_HTTP_Handler(srv ProjectWorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SelectEstimationScaleRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationProjectWorkItemServiceSelectEstimationScale)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.SelectEstimationScale(ctx, req.(*SelectEstimationScaleRequest))
 		})
 		out, err := h(ctx, &in)
 		if err != nil {
@@ -154,6 +179,7 @@ type ProjectWorkItemServiceHTTPClient interface {
 	CreateLabel(ctx context.Context, req *CreateLabelRequest, opts ...http.CallOption) (rsp *LabelView, err error)
 	DeleteLabel(ctx context.Context, req *DeleteLabelRequest, opts ...http.CallOption) (rsp *DeleteLabelResponse, err error)
 	GetWorkItemSettings(ctx context.Context, req *GetWorkItemSettingsRequest, opts ...http.CallOption) (rsp *WorkItemSettings, err error)
+	SelectEstimationScale(ctx context.Context, req *SelectEstimationScaleRequest, opts ...http.CallOption) (rsp *WorkItemSettings, err error)
 	SelectWorkItemTypes(ctx context.Context, req *SelectWorkItemTypesRequest, opts ...http.CallOption) (rsp *WorkItemSettings, err error)
 	UpdateLabel(ctx context.Context, req *UpdateLabelRequest, opts ...http.CallOption) (rsp *LabelView, err error)
 }
@@ -209,6 +235,23 @@ func (c *ProjectWorkItemServiceHTTPClientImpl) GetWorkItemSettings(ctx context.C
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *ProjectWorkItemServiceHTTPClientImpl) SelectEstimationScale(ctx context.Context, in *SelectEstimationScaleRequest, opts ...http.CallOption) (*WorkItemSettings, error) {
+	var out WorkItemSettings
+	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/estimation"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationProjectWorkItemServiceSelectEstimationScale),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

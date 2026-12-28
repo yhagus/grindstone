@@ -1,0 +1,51 @@
+<script setup lang="ts">
+import { estimationMessages } from "~/messages/estimation";
+import { statusCategoryMessages } from "~/messages/statusCategories";
+
+/** How far a set of work items is, such as those of a project: their numbers and the sum of their estimates. */
+const props = defineProps<{ progress: ItemProgress }>();
+
+const messages = useMessages(estimationMessages);
+const categoryTexts = useMessages(statusCategoryMessages);
+const { describeSum } = useEstimateSums();
+
+const counts = computed(() => countByEffect(props.progress));
+const estimates = computed(() => {
+  const { estimates: known } = props.progress;
+  return known && { sum: describeSum(known), unestimatedCount: known.unestimatedCount };
+});
+</script>
+
+<template>
+  <p v-if="progress.total === 0" class="text-sm text-muted-foreground">
+    {{ messages.progress.empty }}
+  </p>
+  <div v-else class="max-w-xl space-y-4 text-sm">
+    <ItemProgressBar :progress="progress" />
+    <dl class="grid grid-cols-2 gap-x-10 gap-y-3 sm:flex">
+      <div v-for="{ effect, count, color } in counts" :key="effect" class="space-y-1">
+        <dt class="flex items-center gap-1.5 text-muted-foreground">
+          <StatusEffectIcon :effect="effect" class="size-4" :class="color" />
+          {{ categoryTexts.effects[effect] }}
+        </dt>
+        <dd class="text-base font-semibold tabular-nums">{{ count }}</dd>
+      </div>
+    </dl>
+    <template v-if="estimates">
+      <dl class="grid gap-x-6 gap-y-3 border-t pt-4 sm:grid-cols-2">
+        <div v-if="estimates.sum" class="space-y-1">
+          <dt class="text-muted-foreground">{{ estimates.sum.name }}</dt>
+          <dd class="font-semibold tabular-nums">{{ estimates.sum.text }}</dd>
+        </div>
+        <div class="space-y-1">
+          <dt class="text-muted-foreground">{{ messages.progress.unestimated }}</dt>
+          <dd class="font-semibold tabular-nums">{{ estimates.unestimatedCount }}</dd>
+        </div>
+      </dl>
+      <p v-if="!estimates.sum" class="text-muted-foreground">{{ messages.progress.withoutSum }}</p>
+      <p v-if="progress.cancelled > 0" class="text-muted-foreground">
+        {{ messages.progress.withoutCancelled }}
+      </p>
+    </template>
+  </div>
+</template>

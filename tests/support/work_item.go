@@ -1,6 +1,7 @@
 package support
 
 import (
+	"database/sql"
 	"strings"
 	"testing"
 
@@ -55,6 +56,31 @@ func (s *State) InsertSubItems(t *testing.T, parentID string, n int, archived bo
 		SELECT workspace_id, copies.id, field_id, text_value, number_value, other_item_id FROM work_item_field_values, copies WHERE item_id = $1`, parentID, n, archived, "{"+strings.Join(ids, ",")+"}")
 	// Autovacuum does so soon after a table grew.
 	s.exec(t, "ANALYZE work_items, work_item_keys, work_item_assignees, work_item_field_values")
+}
+
+// RenameCustomField gives a custom field another key everywhere, which no operation does, as if
+// the workspace had defined it with that key.
+func (s *State) RenameCustomField(t *testing.T, workspaceID, from, to string) {
+	t.Helper()
+	s.exec(t, "UPDATE custom_fields SET key = $3 WHERE workspace_id = $1 AND key = $2", workspaceID, from, to)
+	s.exec(t, "UPDATE role_permissions SET target = $3 FROM roles WHERE roles.id = role_id AND workspace_id = $1 AND target = $2", workspaceID, from, to)
+	for table, column := range map[string]string{"workflow_transitions": "requirements", "work_item_templates": "item_values", "work_item_drafts": "item_values",
+		"work_item_displays": "property_order", "work_item_activities": "changes", "saved_views": "definition"} {
+		s.exec(t, "UPDATE "+table+" SET "+column+" = replace("+column+`::text, '"' || $2 || '"', '"' || $3 || '"')::jsonb WHERE workspace_id = $1`, workspaceID, from, to)
+	}
+}
+
+// CycleMemberships returns every time that the work item was in a cycle, by the dates of the
+// cycles, as "Name open" or "Name ended".
+func (s *State) CycleMemberships(t *testing.T, itemID string) []string {
+	t.Helper()
+	var list sql.NullString
+	err := s.db.QueryRowContext(t.Context(), `SELECT string_agg(cycles.name || CASE WHEN removed_at IS NULL THEN ' open' ELSE ' ended' END, ',' ORDER BY cycles.start_date, added_at)
+		FROM cycle_memberships JOIN cycles ON cycles.id = cycle_id WHERE item_id = $1`, itemID).Scan(&list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return split(list)
 }
 
 // WorkItems returns the operations on work items as a worker calls them, without HTTP. They

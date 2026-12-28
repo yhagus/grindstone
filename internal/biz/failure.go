@@ -163,6 +163,75 @@ const (
 	InvalidTypeSelection Failure = "INVALID_TYPE_SELECTION"
 	// LabelChanged rejects an edit that started from an earlier state of the label.
 	LabelChanged Failure = "LABEL_CHANGED"
+	// EstimationScaleChanged rejects an edit that started from an earlier state of the
+	// estimation scale.
+	EstimationScaleChanged Failure = "ESTIMATION_SCALE_CHANGED"
+	// EstimationScaleNameTaken rejects a name that another scale of the workspace has.
+	EstimationScaleNameTaken Failure = "ESTIMATION_SCALE_NAME_TAKEN"
+	// EstimationScaleInUse stops deleting a scale that a project has or whose values work
+	// items have, also in the Trash.
+	EstimationScaleInUse Failure = "ESTIMATION_SCALE_IN_USE"
+	// CycleChanged rejects an edit that started from an earlier state of the cycle.
+	CycleChanged Failure = "CYCLE_CHANGED"
+	// CycleOwnerIneligible rejects an owner of a cycle who is not a member with an enabled
+	// Staff identity or does not reach the project.
+	CycleOwnerIneligible Failure = "CYCLE_OWNER_INELIGIBLE"
+	// CyclesOverlap rejects dates that another cycle of the project has, unless the project
+	// allows parallel cycles.
+	CyclesOverlap Failure = "CYCLES_OVERLAP"
+	// CycleAlreadyActive stops the start of a cycle while another one of the project is
+	// active, unless the project allows parallel cycles.
+	CycleAlreadyActive Failure = "CYCLE_ALREADY_ACTIVE"
+	// UnknownSetItem rejects a work item for a cycle or module that its project does not have
+	// or that the actor may not view.
+	UnknownSetItem Failure = "UNKNOWN_SET_ITEM"
+	// WorkItemInActiveCycle rejects a second active cycle for a work item. ActiveElsewhere
+	// says which work items have one.
+	WorkItemInActiveCycle Failure = "WORK_ITEM_IN_ACTIVE_CYCLE"
+	// CycleNotPlanned stops the start and the deletion of a cycle that somebody started.
+	CycleNotPlanned Failure = "CYCLE_NOT_PLANNED"
+	// CycleClosed stops every change of a closed cycle.
+	CycleClosed Failure = "CYCLE_CLOSED"
+	// CycleNotActive stops the closure of a cycle that nobody started.
+	CycleNotActive Failure = "CYCLE_NOT_ACTIVE"
+	// CycleNotClosed stops the transfer of work from a cycle that is not closed, and a look at
+	// its results.
+	CycleNotClosed Failure = "CYCLE_NOT_CLOSED"
+	// CycleAlreadyTransferred stops a second transfer of the unfinished work of a cycle to
+	// another one.
+	CycleAlreadyTransferred Failure = "CYCLE_ALREADY_TRANSFERRED"
+	// InvalidCycleDestination rejects a cycle for unfinished work that is not one of the project,
+	// is closed or does not start after the one that the work comes from.
+	InvalidCycleDestination Failure = "INVALID_CYCLE_DESTINATION"
+	// ParallelCyclesInUse stops the end of parallel cycles in a project while cycles overlap
+	// or several are active.
+	ParallelCyclesInUse Failure = "PARALLEL_CYCLES_IN_USE"
+	// ModuleChanged rejects a change that started from an earlier state of the module.
+	ModuleChanged Failure = "MODULE_CHANGED"
+	// ModuleArchived stops every change of a module that is set aside, except its deletion and
+	// its restoration.
+	ModuleArchived Failure = "MODULE_ARCHIVED"
+	// ModuleMemberIneligible rejects a member of a module who is not a member of the workspace
+	// with an enabled Staff identity or does not reach the project.
+	ModuleMemberIneligible Failure = "MODULE_MEMBER_INELIGIBLE"
+	// InvalidModuleLink rejects a link of a module that is no http or https URL.
+	InvalidModuleLink Failure = "INVALID_MODULE_LINK"
+	// EstimationValueInUse stops deleting a value that a work item has, also one in the
+	// Trash, and giving it another amount.
+	EstimationValueInUse Failure = "ESTIMATION_VALUE_IN_USE"
+	// UnknownEstimationValue rejects an ID that the scale does not have, and one that a
+	// request names twice.
+	UnknownEstimationValue Failure = "UNKNOWN_ESTIMATION_VALUE"
+	// EstimationLabelTaken rejects a label that an earlier value of the scale has.
+	EstimationLabelTaken Failure = "ESTIMATION_LABEL_TAKEN"
+	// InvalidEstimationAmount rejects an amount that does not fit the kind of the scale or
+	// is no decimal number from 0.
+	InvalidEstimationAmount Failure = "INVALID_ESTIMATION_AMOUNT"
+	// UnknownEstimationScale rejects a scale that the workspace does not have.
+	UnknownEstimationScale Failure = "UNKNOWN_ESTIMATION_SCALE"
+	// UnknownEstimate rejects a value that the scale of the project does not have, and any
+	// value while the project does not estimate.
+	UnknownEstimate Failure = "UNKNOWN_ESTIMATE"
 	// LabelNameTaken rejects a name that another label of the project has.
 	LabelNameTaken Failure = "LABEL_NAME_TAKEN"
 	// CustomFieldChanged rejects an edit that started from an earlier state of the field.
@@ -270,6 +339,8 @@ const (
 	UnassignedPrimary Failure = "UNASSIGNED_PRIMARY"
 	// InvalidStartDate rejects a start that is no date.
 	InvalidStartDate Failure = "INVALID_START_DATE"
+	// InvalidEndDate rejects an end of a cycle that is no date or is before the start.
+	InvalidEndDate Failure = "INVALID_END_DATE"
 	// InvalidDueDate rejects a due date that is no date or before the start.
 	InvalidDueDate Failure = "INVALID_DUE_DATE"
 	// InvalidReviewLink rejects a review link that is no http or https URL.
@@ -480,10 +551,14 @@ const (
 	RequirementEntry EntryKind = "requirement"
 	// OptionEntry is an option of a custom field.
 	OptionEntry EntryKind = "option"
+	// EstimationValueEntry is a value of an estimation scale.
+	EstimationValueEntry EntryKind = "estimation value"
 	// ActivationEntry is what a project or list decides about one custom field.
 	ActivationEntry EntryKind = "activation"
 	// SubItemEntry is a sub-item of a proposed work item.
 	SubItemEntry EntryKind = "sub-item"
+	// ModuleLinkEntry is a link of a module.
+	ModuleLinkEntry EntryKind = "module link"
 	// EditedItemEntry is one of several work items to change.
 	EditedItemEntry EntryKind = "item"
 )
@@ -505,7 +580,7 @@ func (e RefusedEntry) Unwrap() error { return e.Err }
 type UnmetRequirements struct {
 	Requirements []Requirement
 	// Unfinished are what a requirement of the kind ChildrenFinished is about, if there is one.
-	Unfinished UnfinishedSubItems
+	Unfinished KnownItems
 }
 
 func (e UnmetRequirements) Error() string {
@@ -515,9 +590,18 @@ func (e UnmetRequirements) Unwrap() error { return TransitionRequirementsUnmet }
 
 // UnconfirmedSubItems is ConfirmationRequired with the sub-items that are not finished, as the
 // actor may know them.
-type UnconfirmedSubItems struct{ Unfinished UnfinishedSubItems }
+type UnconfirmedSubItems struct{ Unfinished KnownItems }
 
 func (e UnconfirmedSubItems) Error() string {
 	return fmt.Sprintf("%s: %d unfinished", ConfirmationRequired, e.Unfinished.Total+e.Unfinished.Hidden)
 }
 func (e UnconfirmedSubItems) Unwrap() error { return ConfirmationRequired }
+
+// ActiveElsewhere is WorkItemInActiveCycle with the work items that another active cycle
+// has, as the actor may know them.
+type ActiveElsewhere struct{ Items KnownItems }
+
+func (e ActiveElsewhere) Error() string {
+	return fmt.Sprintf("%s: %d work items", WorkItemInActiveCycle, e.Items.Total+e.Items.Hidden)
+}
+func (e ActiveElsewhere) Unwrap() error { return WorkItemInActiveCycle }

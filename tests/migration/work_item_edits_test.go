@@ -19,6 +19,7 @@ func testWorkItemBulkEdits(t *testing.T) {
 	a := newRoleAdmin(t, addr)
 	t.Run("two projects", func(t *testing.T) { testEditsOfTwoProjects(t, a) })
 	t.Run("labels and people", func(t *testing.T) { testAddedReferences(t, a) })
+	t.Run("estimates", func(t *testing.T) { testEstimatedTogether(t, a) })
 	t.Run("people without a view of the present ones", func(t *testing.T) { testBlindlyAddedPeople(t, a) })
 	t.Run("one work item stops all", func(t *testing.T) { testStoppedEdits(t, a) })
 	t.Run("every reason at its position", func(t *testing.T) { testRefusedPositions(t, a) })
@@ -61,6 +62,34 @@ func (s team) editItems(t *testing.T, token, changes string, items ...workItem) 
 		}
 	}
 	return done
+}
+
+// testEstimatedTogether gives one estimate to work of several projects, which has to be in the scale of each.
+func testEstimatedTogether(t *testing.T, a identityAdmin) {
+	s := a.newTeam(t, "edits-estimates")
+	w := s.delivery(t, "Delivery")
+	points, sizes := s.scales(t)[0], s.scales(t)[2]
+	one, two, sized, silent := s.itemsIn(t, "ONE", w), s.itemsIn(t, "TWO", w), s.itemsIn(t, "SIZED", w), s.itemsIn(t, "NONE", w)
+	s.chooseScale(t, one.project.ID, points.ID)
+	s.chooseScale(t, two.project.ID, points.ID)
+	s.chooseScale(t, sized.project.ID, sizes.ID)
+	first, second := s.newItem(t, one.list.ID, "First", ""), s.newItem(t, two.list.ID, "Second", estimate(points.value(t, "3")))
+	large, plain := s.newItem(t, sized.list.ID, "Large", estimate(sizes.value(t, "L"))), s.newItem(t, silent.list.ID, "Plain", "")
+
+	done := s.editItems(t, s.owner, estimate(strings.ToUpper(points.value(t, "5"))), first, second)
+	if done.ChangedCount != 2 || done.Items[0].estimated() != "5" || done.Items[1].estimated() != "5" {
+		t.Errorf("changed %d to %+v, want both to 5", done.ChangedCount, done.Items)
+	}
+	first, second = done.Items[0], done.Items[1]
+	const unknown = "VALIDATION_FAILED: Name a value of the scale with which the project estimates, or nothing for none"
+	s.refuseItems(t, s.owner, estimate(points.value(t, "8")), []workItem{first, large, plain}, "items.1.estimateId "+unknown, "items.2.estimateId "+unknown)
+	done = s.editItems(t, s.owner, estimate(""), first, large, plain, second)
+	if done.ChangedCount != 3 {
+		t.Errorf("changed %d, want the 3 with an estimate", done.ChangedCount)
+	}
+	for _, i := range []workItem{first, second, large} {
+		s.requireEstimate(t, s.owner, i.ID, "none")
+	}
 }
 
 // refusedDetail is a reason why a work item stops a change of several.

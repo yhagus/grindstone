@@ -70,12 +70,12 @@ func savedValues(in *v1.SavedWorkItemValues) *biz.SavedItemValues {
 		return nil
 	}
 	return &biz.SavedItemValues{StatusID: in.StatusId, ParentID: in.ParentId, WorkItemValues: biz.WorkItemValues{
-		Title: in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
+		Title: in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, EstimateID: in.EstimateId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
 		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink, CustomFields: fieldValues(in.CustomFields)}}
 }
 
 func savedValuesView(v biz.SavedItemValues) (*v1.SavedWorkItemValues, error) {
-	out := &v1.SavedWorkItemValues{Title: v.Title, StatusId: v.StatusID, TypeId: v.TypeID, PriorityId: v.PriorityID, Description: v.Description,
+	out := &v1.SavedWorkItemValues{Title: v.Title, StatusId: v.StatusID, TypeId: v.TypeID, PriorityId: v.PriorityID, EstimateId: v.EstimateID, Description: v.Description,
 		PrimaryAssigneeId: v.PrimaryAssigneeID, StartDate: v.StartDate, DueDate: v.DueDate, ReviewLink: v.ReviewLink, ParentId: v.ParentID, CustomFields: map[string]*structpb.Value{}}
 	if v.LabelIDs != nil {
 		out.LabelIds = &v1.WorkItemLabelIds{Values: *v.LabelIDs}

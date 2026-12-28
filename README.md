@@ -868,6 +868,7 @@ A work item belongs to one list and has a key that is unique in its project, suc
 | `GET …/lists/{listId}/assignable-members?query=ada` | Reaching the list | Lists the members who could be assigned there |
 | `POST …/work-items` with `{"listId": "<list ID>", "title": "Sign in fails"}` | `work_item.create` there, and `work_item.edit_field` for any value but the title, type and status | Creates a work item |
 | `GET …/work-items?projectId=<project ID>&listId=<list ID>&query=sign&archived=false` | Member | Lists the work items that the caller may view, the newest first, without descriptions |
+| `POST …/work-item-query` with a [query](#queries-of-work-items) | Member | Finds the work items that the caller may view by any field, with an order and groups |
 | `GET …/work-items/{itemId}` | `work_item.view` | Shows a work item |
 | `GET …/work-item-addresses/{key}` | `work_item.view` | Finds a work item by a current or former key, in any case |
 | `PATCH …/work-items/{itemId}` with `{"updatedAt": "<updatedAt>", "priorityId": "<priority ID>", "customFields": {"environment": "<option ID>"}}` | `work_item.edit_field` for each field that changes | Changes the given fields, all or none |
@@ -914,6 +915,66 @@ A work item belongs to one list and has a key that is unique in its project, suc
   names of the web application.
 - Start a query for work items at `VisibleRecords` with `workItemAccess` in `internal/data/work_item.go`, so that counts and
   pages hold nothing that the caller may not view.
+
+#### Queries of work items
+
+`POST /api/v1/workspaces/{workspaceId}/work-item-query` finds work items and changes nothing. Every member of the request can be
+left out:
+
+```json
+{
+  "projectId": "<project ID>",
+  "filter": {
+    "all": [
+      {"condition": {"field": "assignees", "operator": "is_any_of", "operands": [{"me": true}]}},
+      {
+        "any": [
+          {"condition": {"field": "due_date", "operator": "on_or_before", "operands": [{"relativeDate": {"unit": "week", "offset": 0}}]}},
+          {"condition": {"field": "environment", "operator": "is_empty"}}
+        ]
+      }
+    ]
+  },
+  "sorts": [{"field": "priority"}, {"field": "due_date", "descending": true}],
+  "groupBy": "status",
+  "timeZone": "Asia/Jakarta",
+  "limit": 50
+}
+```
+
+The answer has `items` as the list of work items shows them, `total`, `groups` with a `value` and `count` each, and `nextCursor`
+unless it is the last page. The next page is the same request with that as `cursor`.
+
+- The place is at most one of `projectId`, `folderId`, which includes everything below the folder, and `listId`. `query` and
+  `archived` are those of the list.
+- A node of `filter` is one of `all`, `any` and `condition`. A condition can be inside up to 5 groups, and there can be 100.
+- An operand is one of `text`, `boolean`, `"me": true` and `relativeDate`. The text is an ID, a text, a decimal number, a date as
+  `YYYY-MM-DD` or a moment in RFC 3339.
+
+| Fields | Operators |
+| --- | --- |
+| `title`, `description`, `review_link` and custom texts, in any case | `contains`, `does_not_contain`, `equals`, `does_not_equal` |
+| `status`, `status_effect`, `type`, `priority`, `labels`, `project`, `list`, `parent`, custom selects and work items | `is_any_of`, `is_none_of` |
+| `assignees`, `primary_assignee`, `created_by` and custom people, also with `me` | `is_any_of`, `is_none_of` |
+| `start_date`, `due_date`, `created_at`, `updated_at` and custom dates | `equals`, `does_not_equal`, `before`, `after`, `on_or_before`, `on_or_after`, `between` |
+| Custom numbers | `equals`, `does_not_equal`, `less_than`, `less_than_or_equal`, `greater_than`, `greater_than_or_equal`, `between` |
+| Custom checkboxes | `equals`, `does_not_equal` |
+| Any of these that can lack a value | `is_empty`, `is_not_empty` |
+
+- `is_none_of`, `does_not_contain` and `does_not_equal` also find what has no value.
+- `relativeDate` is a whole day, week or month, `offset` units after the present one. `equals` is within it, `before` before it
+  starts and `after` once it is over. A date compared with a moment is a whole day too. The time zone and the first day of the
+  week are those in the preferences of the caller. `timeZone` counts while they leave it to the device, and without both it is UTC.
+- Up to 3 `sorts` order the work items. What has no value comes last either way, and equal ones the newest first. Priorities,
+  types and options come in their order, statuses in that of their workflow, and people, labels and places by name.
+- `groupBy` counts the work items by any field but texts, numbers and moments. One with several labels or people is in each of their
+  groups, and `total` counts it once. `group` with the `value` of one shows only its items, and leaves `total` and `groups` as they are.
+- A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and
+  every count. So does a reference to a work item that they may not view.
+- 400 `VALIDATION_FAILED` names everything that is wrong at its position, such as `filter.all.1.any.0.condition.field`. A field that
+  does not exist, that was deleted and that the caller may view nowhere get the same answer there. `operator` and `operands.0` stand for an
+  operator that the field does not have and a value that it cannot have.
+- `cursor` belongs to one caller and one query. Only `limit` may differ. Any other one fails on `cursor`.
 
 #### Drafts and templates
 

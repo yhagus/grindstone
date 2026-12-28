@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// WorkItemExpression selects work items. It is a node of a tree with exactly one of its
+// members. The server checks it as a whole, and a refusal names the position of each wrong
+// condition, such as all.0.any.1.condition.operator.
+message WorkItemExpression {
+  // Nodes is a list of its own, so that a node can leave it out.
+  message Nodes { repeated WorkItemExpression values = 1; }
+  // Condition is about one field.
+  message Condition {
+    // The key of a standard or custom field.
+    string field = 1;
+    string operator = 2;
+    // As many as the operator needs. is_empty and is_not_empty need none.
+    repeated Operand operands = 3;
+  }
+  // Operand is what a field is compared with. It has exactly one of its members.
+  message Operand {
+    // An ID, a text, a decimal number, a date as YYYY-MM-DD or a moment as RFC 3339 writes it.
+    optional string text = 1;
+    optional bool boolean = 2;
+    // Whoever runs the query. Only true.
+    optional bool me = 3;
+    optional RelativeDate relative_date = 4;
+  }
+  // RelativeDate is a whole period around the day on which the query runs.
+  message RelativeDate {
+    string unit = 1;
+    // How many units after the present one, before it when negative.
+    int32 offset = 2;
+  }
+
+  // All of them hold.
+  optional Nodes all = 1;
+  // At least one of them holds.
+  optional Nodes any = 2;
+  optional Condition condition = 3;
+}

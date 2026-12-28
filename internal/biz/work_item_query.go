@@ -60,8 +60,13 @@ type ResolvedQuery struct {
 	Sorts      []ResolvedSort
 	GroupBy    *QueryField
 	Group      *string
+	// ReachedScopes are the IDs of the projects and folders whose names the viewer may know,
+	// with those of the lists and labels in them. The order must not tell any other name.
+	// They are missing when there is nothing to order.
+	ReachedScopes []string
 	// After is where the former page ended, nil for the first page.
 	After *ItemPosition
+	// Limit is how many work items to return. Below 1 there are none.
 	Limit int
 }
 
@@ -85,15 +90,18 @@ type workItemQueryReader interface {
 	// MatchingWorkItems returns limit of the work items that the actor may view and that match
 	// q, and the position of the last one unless none follows. A field that the actor may not
 	// view on a work item counts as having no value there, and so does a reference to a work
-	// item that they may not view. It returns UnknownCursor for a position that q cannot have.
+	// item that they may not view. A value whose name they may not know has no place in an order
+	// by names, and comes with the missing ones. It returns UnknownCursor for a position that q
+	// cannot have.
 	MatchingWorkItems(ctx context.Context, actor Actor, workspaceID string, q ResolvedQuery) (items []WorkItem, next *ItemPosition, err error)
 	// CountMatchingWorkItems returns how many work items there are for MatchingWorkItems on
-	// all pages and in all groups, and the groups in the order of their field.
+	// all pages and in all groups, and the groups in the order of their field. Those whose names
+	// the actor may not know come after the others, in the order of their values.
 	CountMatchingWorkItems(ctx context.Context, actor Actor, workspaceID string, q ResolvedQuery) (total int, groups []ItemGroup, err error)
 }
 
 // Query returns limit of the work items that match q after cursor, which is empty for the
-// first page. Me, relative dates and access are those of the actor at this moment. It returns
+// first page. With a limit below 1 it only counts. Me, relative dates and access are those of the actor at this moment. It returns
 // UnknownTimeZone, or RefusedQuery and AmbiguousPlace, joined, for what is wrong with q, and
 // UnknownCursor for a cursor of another query or user.
 func (uc WorkItemUsecase) Query(ctx context.Context, actor Actor, workspaceID string, q WorkItemQuery, cursor string, limit int) (WorkItemMatches, error) {
@@ -171,7 +179,7 @@ func readQueryViewer(ctx context.Context, r WorkItemSnapshot, actor Actor, works
 	if err != nil {
 		return queryViewer{}, err
 	}
-	return queryViewer{userID: actor.UserID, fields: usableFields(state, actor.UserID, custom), now: now.In(zone), firstWeekday: weekdays[preferences.FirstWeekday]}, nil
+	return queryViewer{userID: actor.UserID, access: state, fields: usableFields(state, actor.UserID, custom), now: now.In(zone), firstWeekday: weekdays[preferences.FirstWeekday]}, nil
 }
 
 // resolveQuery returns what q means for the viewer, without a page. It returns RefusedQuery
@@ -214,6 +222,9 @@ func (v queryViewer) resolveQuery(q WorkItemQuery) (ResolvedQuery, error) {
 		if !valid {
 			problems = append(problems, QueryProblem{GroupPart, "", UnknownGroup})
 		}
+	}
+	if len(q.Sorts) > 0 || q.GroupBy != "" {
+		resolved.ReachedScopes = v.access.reachedScopes(v.userID)
 	}
 	var refused error
 	if len(problems) > 0 {

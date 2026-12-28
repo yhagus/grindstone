@@ -66,6 +66,8 @@ type Config struct {
 	InvitationSeconds int32 `protobuf:"varint,33,opt,name=invitation_seconds,json=invitationSeconds,proto3" json:"invitation_seconds,omitempty"`
 	// Pause between two searches for deletions that expired in the Trash.
 	TrashCleanupIntervalSeconds int32 `protobuf:"varint,34,opt,name=trash_cleanup_interval_seconds,json=trashCleanupIntervalSeconds,proto3" json:"trash_cleanup_interval_seconds,omitempty"`
+	// Pause between two searches for reminders that are due.
+	ReminderDispatchIntervalSeconds int32 `protobuf:"varint,35,opt,name=reminder_dispatch_interval_seconds,json=reminderDispatchIntervalSeconds,proto3" json:"reminder_dispatch_interval_seconds,omitempty"`
 	// Browser and abuse controls. Numbered from 40 to leave room for other settings.
 	CorsOrigins []string  `protobuf:"bytes,40,rep,name=cors_origins,json=corsOrigins,proto3" json:"cors_origins,omitempty"`
 	TrustProxy  bool      `protobuf:"varint,41,opt,name=trust_proxy,json=trustProxy,proto3" json:"trust_proxy,omitempty"`
@@ -364,6 +366,13 @@ func (x *Config) GetTrashCleanupIntervalSeconds() int32 {
 	return 0
 }
 
+func (x *Config) GetReminderDispatchIntervalSeconds() int32 {
+	if x != nil {
+		return x.ReminderDispatchIntervalSeconds
+	}
+	return 0
+}
+
 func (x *Config) GetCorsOrigins() []string {
 	if x != nil {
 		return x.CorsOrigins
@@ -625,7 +634,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xcd\x11\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\x9a\x12\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -666,7 +675,8 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
 	"db_bundled\x18  \x01(\bR\tdbBundled\x12-\n" +
 	"\x12invitation_seconds\x18! \x01(\x05R\x11invitationSeconds\x12C\n" +
-	"\x1etrash_cleanup_interval_seconds\x18\" \x01(\x05R\x1btrashCleanupIntervalSeconds\x12!\n" +
+	"\x1etrash_cleanup_interval_seconds\x18\" \x01(\x05R\x1btrashCleanupIntervalSeconds\x12K\n" +
+	"\"reminder_dispatch_interval_seconds\x18# \x01(\x05R\x1freminderDispatchIntervalSeconds\x12!\n" +
 	"\fcors_origins\x18( \x03(\tR\vcorsOrigins\x12\x1f\n" +
 	"\vtrust_proxy\x18) \x01(\bR\n" +
 	"trustProxy\x12*\n" +

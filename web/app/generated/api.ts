@@ -725,7 +725,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count. */
+        /** @description Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count. Only a reminder stays, without its source. */
         get: operations["InboxService_ListInboxEntries"];
         put?: never;
         post?: never;
@@ -1641,6 +1641,48 @@ export interface paths {
         head?: never;
         /** @description Changes the given names. The keys and isDirectional stay. Needs work_item.configure. Fails with 409 RELATIONSHIP_KIND_CHANGED when the kind changed after the edit started, and on the names as the creation does. */
         patch: operations["RelationshipKindService_UpdateRelationshipKind"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListReminders shows those that did not arrive yet, the next one first.
+         * @description Lists the reminders of the caller in the workspace that did not arrive yet, the next one first. nextCursor leads on. Nobody else can read them, administrators included. A source that the caller cannot reach now shows only its kind, and the note stays.
+         */
+        get: operations["ReminderService_ListReminders"];
+        put?: never;
+        /** @description Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that it repeats the first counts. source names a work item that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with 400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source. */
+        post: operations["ReminderService_CreateReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reminders/{reminderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * CancelReminder removes a reminder that did not arrive yet.
+         * @description Removes a reminder, which then never arrives. Fails with 409 REMINDER_DELIVERED once it arrived.
+         */
+        delete: operations["ReminderService_CancelReminder"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given members, and the moment only with localTime or timeZone. An empty source ends the link. Fails with 409 REMINDER_DELIVERED once the reminder arrived, and otherwise as the creation does. */
+        patch: operations["ReminderService_UpdateReminder"];
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/roles": {
@@ -3532,15 +3574,6 @@ export interface components {
             /** @description Absent for a path and for a folder. */
             identifier?: string;
         };
-        NotificationComment: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * Format: uuid
-             * @description The comment that started the thread, which is this one unless it is a reply.
-             */
-            threadId: string;
-        };
         /** @description Proposed is an assignment as ReplaceScopeAssignment would make it. */
         PreviewAssignmentRequestProposed: {
             /** Format: uuid */
@@ -3725,6 +3758,48 @@ export interface components {
         RelationshipServiceQueryWorkItemLinksBody: {
             /** @description The work items whose links to find, up to 500. */
             itemIds: string[];
+        };
+        ReminderServiceCreateReminderBody: {
+            note?: string;
+            /** @description The date and time without an offset, such as 2027-03-14T09:30. The moment has to be yet to come. */
+            localTime: string;
+            /** @description The IANA name of the time zone in which the time counts. */
+            timeZone: string;
+            source?: components["schemas"]["v1ReminderTarget"];
+        };
+        ReminderServiceUpdateReminderBody: {
+            /** @description Empty to remove it. */
+            note?: string;
+            localTime?: string;
+            /** @description The pattern and the exceptions are those of UpdatePreferencesRequest. */
+            timeZone?: string;
+            source?: components["schemas"]["v1ReminderTarget"];
+        };
+        /** @description Source is what the reminder is about, as the caller may see it now. */
+        ReminderSource: {
+            /** @enum {string} */
+            kind: "work_item" | "comment";
+            /** @description False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent. */
+            isAvailable: boolean;
+            item?: components["schemas"]["ReminderSourceItem"];
+            comment?: components["schemas"]["ReminderSourceComment"];
+        };
+        ReminderSourceComment: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The comment that started the thread, which is this one unless it is a reply.
+             */
+            threadId: string;
+            /** @description The start of its text, without formatting. */
+            excerpt: string;
+        };
+        ReminderSourceItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
         };
         RoleServiceUpdateRoleBody: {
             name?: string;
@@ -5152,7 +5227,7 @@ export interface components {
         };
         /**
          * @description InboxEntry is the notifications of a view that belong together: those about one thread, or
-         *     the others about one work item.
+         *     the others about one work item. A reminder has an entry of its own.
          */
         v1InboxEntry: {
             /** @description Names the entry for a change of all of it. It stays the same. */
@@ -5353,6 +5428,11 @@ export interface components {
             page: number;
             /** Format: int32 */
             limit: number;
+        };
+        v1ListRemindersResponse: {
+            items: components["schemas"]["v1Reminder"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
         };
         v1ListRolesResponse: components["schemas"]["v1RoleView"][];
         /** @description In the order of the caller. Those that they did not arrange come last, the oldest first. */
@@ -5672,7 +5752,7 @@ export interface components {
             kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder";
             actor?: components["schemas"]["v1WorkItemViewPerson"];
             item?: components["schemas"]["v1NotificationItem"];
-            comment?: components["schemas"]["NotificationComment"];
+            comment?: components["schemas"]["v1NotificationComment"];
             change?: components["schemas"]["v1NotificationChange"];
             /** @description Up to 200 characters of the comment, or of the description that mentions the caller, as it is now and without formatting. Empty for any other notification. */
             excerpt: string;
@@ -5685,6 +5765,7 @@ export interface components {
             snoozedUntil?: string;
             /** Format: date-time */
             createdAt: string;
+            reminder?: components["schemas"]["v1Reminder"];
         };
         /** @description Change is an entry in the history of the work item. */
         v1NotificationChange: {
@@ -5695,6 +5776,15 @@ export interface components {
             /** @description The names of the statuses at that time. Absent unless the notification is about them. */
             statusBefore?: string;
             statusAfter?: string;
+        };
+        v1NotificationComment: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The comment that started the thread, which is this one unless it is a reply.
+             */
+            threadId: string;
         };
         v1NotificationItem: {
             /** Format: uuid */
@@ -5907,6 +5997,34 @@ export interface components {
              * @description How many more there are with work items that the caller may not view.
              */
             hiddenCount: number;
+        };
+        v1Reminder: {
+            /** Format: uuid */
+            id: string;
+            /** @description Plain text, not Markdown. Empty without a note. */
+            note: string;
+            /** @description The date and time as the caller chose them, such as 2027-03-14T09:30. With remindAt it tells when a clock change moved it. */
+            localTime: string;
+            /** @description The IANA name of the time zone in which the time was chosen. */
+            timeZone: string;
+            /**
+             * Format: date-time
+             * @description The moment of the reminder. It stays when the caller prefers another time zone later.
+             */
+            remindAt: string;
+            source?: components["schemas"]["ReminderSource"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description ReminderTarget names what a reminder is about. Without any member it is about nothing. */
+        v1ReminderTarget: {
+            /** Format: uuid */
+            itemId?: string;
+            /**
+             * Format: uuid
+             * @description A comment of the work item.
+             */
+            commentId?: string;
         };
         v1ResendVerificationRequest: {
             /** Format: email */
@@ -6963,7 +7081,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -11637,6 +11755,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1RelationshipKindView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReminderService_ListReminders: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description Reminders per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListRemindersResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReminderService_CreateReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderServiceCreateReminderBody"];
+            };
+        };
+        responses: {
+            /** @description The reminder was set. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Reminder"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReminderService_CancelReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                reminderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reminder was cancelled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReminderService_UpdateReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                reminderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReminderServiceUpdateReminderBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Reminder"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

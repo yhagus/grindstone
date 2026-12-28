@@ -57,6 +57,9 @@ message Config {
   // Pause between two searches for deletions that expired in the Trash.
   int32 trash_cleanup_interval_seconds = 34;
 
+  // Pause between two searches for reminders that are due.
+  int32 reminder_dispatch_interval_seconds = 35;
+
   // Browser and abuse controls. Numbered from 40 to leave room for other settings.
   repeated string cors_origins = 40;
   bool trust_proxy = 41;

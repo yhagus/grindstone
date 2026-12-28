@@ -341,6 +341,25 @@ export async function createWorkItem(
 }
 
 /**
+ * Turns the wheel once and waits until the page has moved and drawn what is there now. On a busy machine, several
+ * turns would otherwise add up to a jump over rows that nobody sees.
+ */
+async function scrollDown(page: Page): Promise<void> {
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, 300);
+  await page.waitForFunction((from) => {
+    const { scrollHeight } = document.documentElement;
+    return window.scrollY !== from || window.scrollY + window.innerHeight >= scrollHeight - 1;
+  }, before);
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }),
+  );
+}
+
+/**
  * Scrolls a List from the top until `last` is there, as somebody with a wheel does, and returns each text of
  * `shown` in the order in which it appeared. Only the rows near the screen are on the page. None of them is there
  * twice, and none comes again at another position further down.
@@ -364,7 +383,7 @@ export async function scrollThrough(page: Page, shown: Locator, last: string): P
     }
     // What loads below the last row comes in above the next group, where nobody would see it any more.
     expect(await loading.count()).toBe(0);
-    await page.mouse.wheel(0, 300);
+    await scrollDown(page);
     expect([...positions.keys()]).toContain(last);
   }).toPass({ intervals: [30], timeout: 30_000 });
   return [...positions.keys()];

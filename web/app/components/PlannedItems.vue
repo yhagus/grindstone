@@ -21,6 +21,8 @@ const props = defineProps<{
   fieldKey: "cycles" | "modules";
   /** Whether the plan takes changes at all. */
   isOpen: boolean;
+  /** Whether another button than the one that adds work items is the primary one of the page. */
+  isSecondary: boolean;
   /** Adds all of the work items or none. */
   add: (itemIds: readonly string[]) => Promise<unknown>;
   remove: (itemId: string) => Promise<void>;
@@ -122,11 +124,19 @@ function handleRemoval(item: WorkItem): Promise<void> {
   );
 }
 
-async function addAll(itemIds: readonly string[]): Promise<void> {
+async function addAll(itemIds: readonly string[], handleAdded: () => void): Promise<void> {
   announce(undefined);
-  await sendChange(itemIds, () => props.add(itemIds));
+  await sendChange(itemIds, async () => {
+    await props.add(itemIds);
+    handleAdded();
+  });
   announce(messages.value.add.added(itemIds.length));
 }
+
+defineExpose({
+  /** Names what the user chose to add and did not add yet, before this component goes. */
+  readChosenNames: () => addition.value?.chosenNames ?? "",
+});
 </script>
 
 <template>
@@ -139,6 +149,7 @@ async function addAll(itemIds: readonly string[]): Promise<void> {
       :plan-id="planId"
       :plan-name="planName"
       :can-add="isOpen && mayEditSome"
+      :is-secondary="isSecondary"
       :field-key="fieldKey"
       :find-list-name="findListName"
       :add="addAll"

@@ -25,6 +25,15 @@ const { content, isEdited, contested, isContested, save } = useRebasedEdit(() =>
   readCycleContent(props.cycle),
 );
 reportUnsavedEdits(isEdited);
+/** Nobody can change a closed cycle. The form then only keeps what the user typed. */
+const isClosed = computed(() => props.cycle.state === "CLOSED");
+watch(
+  isClosed,
+  () => {
+    if (isClosed.value && !isEdited.value) emit("close");
+  },
+  { immediate: true },
+);
 
 /** Ends once the property has the state after that, also after a refusal. */
 async function send(edits: Partial<CycleContent>): Promise<void> {
@@ -39,7 +48,7 @@ async function send(edits: Partial<CycleContent>): Promise<void> {
 }
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
-  if (!isEdited.value) return;
+  if (!isEdited.value || isClosed.value) return;
   await save(send);
   emit("saved");
   // The user may have gone on while the request was on its way.
@@ -58,16 +67,18 @@ const { fields: errors, problem } = useCycleErrors(error);
       :stored="contested"
       @change="content = { ...content, ...$event }"
     />
-    <CycleRefusal v-if="problem" :error="error" />
-    <Alert v-else-if="isContested" variant="destructive">
+    <CycleRefusal v-if="problem && !isClosed" :error="error" />
+    <Alert v-else-if="isClosed || isContested" variant="destructive">
       <CircleAlert aria-hidden="true" />
-      <AlertDescription>{{ messages.refused.changedMeanwhile }}</AlertDescription>
+      <AlertDescription>
+        {{ isClosed ? messages.page.closedEdit : messages.refused.changedMeanwhile }}
+      </AlertDescription>
     </Alert>
     <div class="flex flex-wrap gap-2">
       <Button
         type="submit"
         class="touch-target aria-disabled:opacity-50"
-        :aria-disabled="isSubmitting || !isEdited"
+        :aria-disabled="isSubmitting || !isEdited || isClosed"
       >
         {{ isSubmitting ? messages.page.submitting : messages.page.submit }}
       </Button>

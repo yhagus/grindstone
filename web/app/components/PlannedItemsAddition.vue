@@ -19,7 +19,10 @@ const props = defineProps<{
   fieldKey: "cycles" | "modules";
   canAdd: boolean;
   findListName: (item: WorkItem) => string | undefined;
-  add: (itemIds: readonly string[]) => Promise<void>;
+  /** Whether another button is the primary one of the page. */
+  isSecondary: boolean;
+  /** Calls `handleAdded` as soon as the API has added them, and ends once the page shows that. */
+  add: (itemIds: readonly string[], handleAdded: () => void) => Promise<void>;
   explain: (error: unknown) => string;
 }>();
 defineSlots<{ refusal?(props: { error: unknown }): unknown }>();
@@ -72,13 +75,15 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (isMissing.value) return;
   const sent = chosen.value;
   try {
-    await props.add(sent.map((item) => item.id));
+    await props.add(
+      sent.map((item) => item.id),
+      () => setChosen(sent, false),
+    );
   } catch (refusal) {
     // One that is gone would make every further attempt fail.
     await refresh();
     throw refusal;
   }
-  setChosen(sent, false);
   // The pages before this one can have places left by what was added.
   await pages.value?.showFirstPage();
 });
@@ -109,7 +114,11 @@ function describe(item: WorkItem): string {
     .join(" · ");
 }
 
+const chosenNames = computed(() => chosen.value.map(nameWorkItem).join("\n"));
+
 defineExpose({
+  /** What the user chose and did not add yet, one name in each line. */
+  chosenNames,
   /** Asks the API again, after the plan got other work items. */
   checkAgain: async () => pages.value?.checkAgain(),
 });
@@ -119,7 +128,7 @@ defineExpose({
   <LostInput
     v-if="isInputLost"
     :detail="messages.add.permissionLost"
-    :input="chosen.map(nameWorkItem).join('\n')"
+    :input="chosenNames"
     :discard-label="messages.add.discard"
     @discard="clear"
   />
@@ -184,6 +193,7 @@ defineExpose({
             <div class="flex flex-wrap gap-2">
               <Button
                 type="submit"
+                :variant="isSecondary ? 'outline' : 'default'"
                 size="sm"
                 class="touch-target aria-disabled:opacity-50"
                 :aria-disabled="isSubmitting"

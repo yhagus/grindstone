@@ -15,7 +15,7 @@ const invalid = defineMessages<Record<keyof CycleContent, string>>({
     endDate: "Enter a valid date that is not before the start date.",
   },
   id: {
-    name: "Masukkan nama sepanjang paling banyak 100 karakter. Jika nama Anda sudah sesuai, proyek ini sudah memiliki 200 siklus yang belum ditutup, yaitu jumlah terbanyak yang dimungkinkan.",
+    name: "Masukkan nama sepanjang paling banyak 100 karakter. Jika nama yang dimasukkan sudah sesuai, proyek ini sudah memiliki 200 siklus yang belum ditutup, yaitu jumlah terbanyak yang dimungkinkan.",
     description: "Masukkan deskripsi sepanjang paling banyak 50.000 karakter.",
     ownerId: "Pilih orang yang dapat membuka proyek ini.",
     startDate: "Masukkan tanggal yang valid.",
@@ -38,9 +38,6 @@ export const cycleMessages = defineMessages({
     emptyLimited: "No cycle has a work item that you may view.",
     period: (start: string, end: string) => `${start} to ${end}`,
     ownedBy: (name: string) => `Owner: ${name}`,
-    completedOf: (completed: number, total: number) =>
-      `${completed} of ${total} work items completed`,
-    noItems: "No work items",
     fields: {
       name: "Name",
       description: "Description (optional)",
@@ -54,6 +51,7 @@ export const cycleMessages = defineMessages({
     transferredTo: "Unfinished work went to",
     storedNow: (value: string) => `Saved now: ${value}`,
     nobody: "Nobody",
+    nothing: "Nothing",
     invalid: invalid.en,
     refused: {
       changedMeanwhile:
@@ -125,6 +123,8 @@ export const cycleMessages = defineMessages({
       submitting: "Saving changes",
       cancel: "Cancel",
       saved: "The changes are saved.",
+      closedEdit:
+        "This cycle is closed, so your changes cannot be saved. Copy what you still need, then cancel.",
     },
     start: {
       open: "Start cycle",
@@ -165,9 +165,6 @@ export const cycleMessages = defineMessages({
     emptyLimited: "Tidak ada siklus dengan item kerja yang dapat Anda lihat.",
     period: (start: string, end: string) => `${start} sampai ${end}`,
     ownedBy: (name: string) => `Penanggung jawab: ${name}`,
-    completedOf: (completed: number, total: number) =>
-      `${completed} dari ${total} item kerja selesai`,
-    noItems: "Tidak ada item kerja",
     fields: {
       name: "Nama",
       description: "Deskripsi (opsional)",
@@ -181,6 +178,7 @@ export const cycleMessages = defineMessages({
     transferredTo: "Pekerjaan yang belum selesai dipindahkan ke",
     storedNow: (value: string) => `Yang tersimpan sekarang: ${value}`,
     nobody: "Tidak ada",
+    nothing: "Tidak ada",
     invalid: invalid.id,
     refused: {
       changedMeanwhile:
@@ -250,6 +248,8 @@ export const cycleMessages = defineMessages({
       submitting: "Menyimpan perubahan",
       cancel: "Batal",
       saved: "Perubahan sudah disimpan.",
+      closedEdit:
+        "Siklus ini sudah ditutup, jadi perubahan Anda tidak dapat disimpan. Salin yang masih Anda perlukan, lalu batalkan.",
     },
     start: {
       open: "Mulai siklus",

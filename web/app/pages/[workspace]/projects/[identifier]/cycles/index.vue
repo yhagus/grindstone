@@ -50,7 +50,12 @@ const canUpdate = computed(() => isPermitted("project.update"));
       :create="create"
       @created="reload"
     />
-    <ParallelCycles v-if="canUpdate" :workspace-id="workspace.id" :project="project" />
+    <ParallelCycles
+      v-if="canUpdate"
+      :workspace-id="workspace.id"
+      :project="project"
+      :is-secondary="canManage"
+    />
     <LeaveConfirmation :is-edited="hasUnsavedEdits" :detail="common.leave.unsaved" />
   </div>
 </template>

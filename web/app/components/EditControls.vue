@@ -18,6 +18,8 @@ const props = defineProps<{
   isSubmitting: boolean;
   /** Whether the edits cannot be saved as they are. The form explains why. */
   isBlocked?: boolean;
+  /** Whether another button is the primary one of the page. */
+  isSecondary?: boolean;
 }>();
 const emit = defineEmits<{ discard: [] }>();
 
@@ -30,6 +32,7 @@ function handleDiscard(): void {
   <div class="flex flex-wrap items-center gap-3 text-sm">
     <Button
       type="submit"
+      :variant="isSecondary ? 'outline' : 'default'"
       class="touch-target aria-disabled:opacity-50"
       :aria-disabled="isSubmitting || !isEdited || isBlocked"
     >

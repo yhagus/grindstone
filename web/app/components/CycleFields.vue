@@ -17,11 +17,11 @@ const { formatCalendarDate } = useDates();
 /** Names what is saved, beside each field in which it differs from the edit. */
 const hints = computed<Partial<CycleContent>>(() => {
   const { name, description, ownerId, startDate, endDate } = props.stored ?? {};
-  const { storedNow, nobody } = messages.value;
+  const { storedNow, nobody, nothing } = messages.value;
   const owner = props.members.find(({ user }) => user.id === ownerId)?.user.name;
   return {
     name: name && storedNow(name),
-    description: description === undefined ? undefined : storedNow(description || nobody),
+    description: description === undefined ? undefined : storedNow(description || nothing),
     ownerId: ownerId === undefined ? undefined : storedNow(owner ?? nobody),
     startDate: startDate && storedNow(formatCalendarDate(startDate)),
     endDate: endDate && storedNow(formatCalendarDate(endDate)),

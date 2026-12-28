@@ -35,10 +35,14 @@ export interface PlannedProject {
 export interface Planner {
   /** Creates a project with one list. Without `scale`, it does not estimate. */
   createProject(name: string, identifier: string, scale?: string): Promise<PlannedProject>;
-  /** Creates a folder with a list of its own. `project` is the same one, with that list. */
+  /**
+   * Creates a folder with a list of its own. `project` is the same one, with that list. The folder is at the
+   * top of the project or in `parentId`. Roles from above it do not count in a restricted one.
+   */
   createFolder(
     project: PlannedProject,
     name: string,
+    options?: { parentId?: string; isRestricted?: boolean },
   ): Promise<{ id: string; project: PlannedProject }>;
   /** Finds a scale of the workspace, such as "Fibonacci" that each one starts with. */
   findScale(name: string): Promise<EstimationScale>;
@@ -54,6 +58,8 @@ export interface Planner {
   ): Promise<WorkItem>;
   /** Moves the work item to the Trash. */
   trashItem(item: WorkItem): Promise<void>;
+  /** Moves the work item to the list of `project`, where nothing of it gets lost. */
+  moveItem(key: string, project: PlannedProject): Promise<void>;
   readItem(key: string): Promise<WorkItem>;
   /** Plans a cycle from the first to the last day, with these work items. */
   createCycle(
@@ -175,9 +181,16 @@ export async function planWork<Result>(
         if (scale) await planner.chooseScale(project, scale);
         return project;
       },
-      async createFolder(project, name) {
+      async createFolder(project, name, { parentId, isRestricted = false } = {}) {
         const path = `projects/${project.id}`;
-        const folder = await send<{ id: string }>("POST", `${path}/folders`, { name });
+        const folder = await send<Schemas["v1NodeView"]>("POST", `${path}/folders`, {
+          name,
+          parentId,
+        });
+        if (isRestricted) {
+          const { id, updatedAt } = folder;
+          await send("PUT", `folders/${id}/restriction`, { updatedAt, restricted: true });
+        }
         const data = { name: `List of ${name}`, parentId: folder.id };
         const list = await send<{ id: string }>("POST", `${path}/lists`, data);
         return { id: folder.id, project: { ...project, listId: list.id } };
@@ -217,6 +230,16 @@ export async function planWork<Result>(
         return send("PATCH", `work-items/${item.id}`, data);
       },
       trashItem: ({ id }) => remove(`work-items/${id}`),
+      async moveItem(key, { listId }) {
+        const { id, updatedAt } = await planner.readItem(key);
+        const { revision } = await send<Schemas["v1WorkItemMoveImpact"]>(
+          "POST",
+          "work-item-moves/preview",
+          { listId, itemIds: [id] },
+        );
+        const items = [{ id, updatedAt }];
+        await send("POST", "work-item-moves", { listId, items, revision });
+      },
       readItem: (key) => read(`work-item-addresses/${key}`),
       async createCycle({ id }, name, [startDate, endDate], items = []) {
         const path = `projects/${id}/cycles`;

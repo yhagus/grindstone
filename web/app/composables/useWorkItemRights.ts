@@ -1,6 +1,3 @@
-import type { components } from "~/generated/api";
-
-type HeldPermission = components["schemas"]["EffectivePermissionsViewPermission"];
 type GrantCondition = HeldPermission["conditions"][number];
 
 /** The permissions about whole work items that no answer about a work item mentions. */
@@ -27,13 +24,8 @@ export function useWorkItemRights(
   permissions: readonly WorkItemPermission[],
   readItems: () => readonly WorkItem[],
 ): WorkItemRights {
-  const { $api } = useNuxtApp();
   const { tree } = useWorkspaceTree();
   const profile = useLoadedProfile();
-  const heldByPlace = shallowReactive(new Map<string, readonly HeldPermission[]>());
-  /** A refusal loads the tree again, so to ask again whenever the tree changes would never end. */
-  const refusedPlaceIds = new Set<string>();
-  let lastLoad = 0;
 
   /** The projects and folders that hold lists in which the user may not do all of it with everything. */
   const conditionalPlaces = computed(() => {
@@ -48,54 +40,7 @@ export function useWorkItemRights(
     return [...places.values()];
   });
 
-  /** `undefined` when the API gives no verdict. */
-  async function askPermissions(
-    { id, kind }: TreeEntry,
-    userId: string,
-  ): Promise<readonly HeldPermission[] | undefined> {
-    if (kind === "list") return [];
-    const params = {
-      path: { workspaceId, userId },
-      query: { resourceKind: kind, resourceId: id },
-    };
-    try {
-      const answer = await unwrap(
-        $api.GET("/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions", {
-          params,
-        }),
-      );
-      return answer.permissions;
-    } catch (failure) {
-      if (!isVerdict(failure)) return undefined;
-      refusedPlaceIds.add(id);
-      return [];
-    }
-  }
-
-  async function load(): Promise<void> {
-    lastLoad += 1;
-    const current = lastLoad;
-    const userId = profile.value?.id;
-    if (!userId) return;
-    const places = conditionalPlaces.value.filter(({ id }) => !refusedPlaceIds.has(id));
-    await Promise.all(
-      places.map(async (place) => {
-        const held = await askPermissions(place, userId);
-        if (held && current === lastLoad) heldByPlace.set(place.id, held);
-      }),
-    );
-  }
-
-  watch(
-    [
-      () => conditionalPlaces.value.map(({ id }) => id).join(),
-      // The roles of the user can have changed whenever the tree is loaded again.
-      tree,
-      () => profile.value?.id,
-    ],
-    () => void load(),
-    { immediate: true },
-  );
+  const readHeldPermissions = usePlacePermissions(workspaceId, () => conditionalPlaces.value);
 
   function isMet(condition: GrantCondition, { createdBy, assignees }: WorkItem): boolean {
     const userId = profile.value?.id;
@@ -117,7 +62,7 @@ export function useWorkItemRights(
       if (permission !== "work_item.delete" && findArchivedProject(tree.value, list)) return false;
       if (permission === "work_item.edit_sub_items" && item.archivedAt) return false;
       if (list.permissions.includes(permission)) return true;
-      const held = heldByPlace.get(list.containerId ?? "") ?? [];
+      const held = readHeldPermissions(list.containerId ?? "");
       const conditions = held.find(({ name }) => name === permission)?.conditions ?? [];
       return conditions.some((condition) => isMet(condition, item));
     },

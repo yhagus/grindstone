@@ -20,7 +20,9 @@ const emit = defineEmits<{ open: [target: RouteLocationRaw] }>();
 const messages = useMessages(workItemCreationMessages);
 const itemTexts = useMessages(workItemMessages);
 const explainDraftRefusal = useDraftRefusals();
-const linkToCreated = useCreatedItemLink(props.workspace.slug);
+const toItemLink = useWorkItemLink(props.workspace.slug);
+const { nameField } = useWorkItemFieldNames();
+const { entries: customFields } = useCustomFields(props.workspace.id);
 const { tree } = useWorkspaceTree();
 const { namePlace } = useTreeNames();
 const {
@@ -60,6 +62,12 @@ const isListLost = computed(
 
 /** The template that waits for the user to give up some input. */
 const pendingTemplate = shallowRef<WorkItemTemplate>();
+/** What the user would give up for the template. */
+const contestedNames = computed(() => {
+  const { value: template } = pendingTemplate;
+  const fields = template ? props.creation.listContestedFields(template) : [];
+  return fields.map(nameEnteredField).join(", ");
+});
 const templateNames = computed<Record<string, string>>(() => ({
   "": messages.value.template.none,
   ...Object.fromEntries((templates.value ?? []).map(({ id, name }) => [id, name])),
@@ -75,6 +83,8 @@ watch(
   () => session.value?.round,
   () => {
     startsAtTitle.value = true;
+    // It was about the form before.
+    draftError.value = undefined;
   },
   { flush: "sync" },
 );
@@ -84,17 +94,23 @@ const formKey = computed(() => {
   return [round, list.value?.id, start?.kind, start?.id, start?.revision].join(":");
 });
 
-const notice = computed(() => {
-  const kind = session.value?.notice;
-  return kind && messages.value.notices[kind];
-});
-watch(notice, async (text) => {
-  if (!text) return;
+const notice = computed(() => session.value?.notice);
+/** Differs between two notices, so that each is read out, also with the same text. */
+const noticeNumber = ref(0);
+watch(notice, async (current) => {
+  if (!current) return;
+  noticeNumber.value += 1;
   startsAtTitle.value = false;
   // The form with the button that had the focus can be gone.
   await nextTick();
   top.value?.focus();
 });
+
+function nameEnteredField(field: keyof NewWorkItem): string {
+  const key = field === "statusId" ? "status" : toWorkItemFieldKey(field);
+  const customField = customFields.value?.find((each) => each.key === key);
+  return nameField(key) ?? customField?.name ?? key;
+}
 
 function chooseList(listId: string): void {
   startsAtTitle.value = false;
@@ -106,7 +122,7 @@ async function chooseTemplate(templateId: string): Promise<void> {
   startsAtTitle.value = false;
   pendingTemplate.value = undefined;
   const template = templates.value?.find(({ id }) => id === templateId);
-  if (!template || !props.creation.replacesInput(template)) {
+  if (!template || props.creation.listContestedFields(template).length === 0) {
     return props.creation.chooseTemplate(template);
   }
   pendingTemplate.value = template;
@@ -115,7 +131,7 @@ async function chooseTemplate(templateId: string): Promise<void> {
 }
 
 function answerQuestion(mayReplace: boolean): void {
-  if (mayReplace) props.creation.chooseTemplate(pendingTemplate.value);
+  props.creation.chooseTemplate(pendingTemplate.value, !mayReplace);
   pendingTemplate.value = undefined;
   top.value?.focus();
 }
@@ -123,10 +139,20 @@ function answerQuestion(mayReplace: boolean): void {
 const { error: draftError, submit: submitDraft } = useFormSubmission(async () => {
   if (canSaveDraft.value) await saveDraft();
 });
-/** `notice` already explains the refusals after which the form continues with something else. */
 const draftProblem = computed(() =>
-  draftError.value && !notice.value ? explainDraftRefusal(draftError.value) : undefined,
+  draftError.value && !isExplainedByNotice(draftError.value)
+    ? explainDraftRefusal(draftError.value)
+    : undefined,
 );
+
+/** Whether the notice is about the refusal, after which the form continues with something else. */
+function isExplainedByNotice(refusal: unknown): boolean {
+  const kind = notice.value?.kind;
+  if (isRefusal(refusal, "NOT_FOUND")) return kind === "draft-gone";
+  // The draft can be gone by the time that its current state is asked for.
+  const isAboutChange = kind === "draft-changed" || kind === "draft-gone";
+  return isRefusal(refusal, "WORK_ITEM_DRAFT_CHANGED") && isAboutChange;
+}
 </script>
 
 <template>
@@ -140,15 +166,15 @@ const draftProblem = computed(() =>
           variant="link"
           size="sm"
           class="touch-target px-0"
-          @click="emit('open', linkToCreated(outcome.key))"
+          @click="emit('open', toItemLink(outcome.key))"
         >
           {{ itemTexts.create.open(outcome.key) }}
         </Button>
       </template>
     </p>
-    <Alert v-if="notice" variant="destructive">
+    <Alert v-if="notice" :key="noticeNumber" variant="destructive">
       <CircleAlert aria-hidden="true" />
-      <AlertDescription>{{ notice }}</AlertDescription>
+      <AlertDescription>{{ messages.notices[notice.kind] }}</AlertDescription>
     </Alert>
 
     <p v-if="tree && lists.length === 0" role="alert" class="text-sm">{{ messages.list.none }}</p>
@@ -181,7 +207,7 @@ const draftProblem = computed(() =>
           class="space-y-3 rounded-md border p-3 outline-none"
         >
           <p :id="questionId" class="text-sm wrap-anywhere">
-            {{ messages.template.question(pendingTemplate.name) }}
+            {{ messages.template.question(pendingTemplate.name, contestedNames) }}
           </p>
           <div class="flex flex-wrap gap-2">
             <Button type="button" size="sm" class="touch-target" @click="answerQuestion(false)">

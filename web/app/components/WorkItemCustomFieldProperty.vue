@@ -20,6 +20,7 @@ const emit = defineEmits<{ outdated: [] }>();
 
 const messages = useMessages(workItemMessages);
 const fieldTexts = useMessages(customFieldMessages);
+const toItemLink = useWorkItemLink(props.workspace.slug);
 const describeFieldValue = useFieldValueTexts(props.workspace.id);
 
 const field = computed(() => props.customField.field);
@@ -124,7 +125,7 @@ watch(explanation, (text) => {
   <ul v-if="references.length > 0" class="space-y-1 text-sm">
     <li v-for="reference in references" :key="reference.id">
       <NuxtLink
-        :to="toWorkItemPath(workspace.slug, reference.key)"
+        :to="toItemLink(reference.key)"
         class="inline-flex touch-target items-center rounded-sm wrap-anywhere underline underline-offset-4"
       >
         {{ nameWorkItem(reference) }}

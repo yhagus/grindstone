@@ -1,4 +1,5 @@
-type EditReporter = (isEdited: Ref<boolean>) => void;
+/** Returns whether any other form has unsaved edits. */
+type EditReporter = (isEdited: Ref<boolean>) => ComputedRef<boolean>;
 
 const EDIT_REPORTER: InjectionKey<EditReporter> = Symbol("unsaved edits");
 
@@ -12,11 +13,15 @@ export function collectUnsavedEdits(): ComputedRef<boolean> {
     reports.add(isEdited);
     // Without the form, there is nothing left to lose.
     onScopeDispose(() => reports.delete(isEdited));
+    return computed(() => [...reports].some((other) => other !== isEdited && other.value));
   });
   return computed(() => [...reports].some((isEdited) => isEdited.value));
 }
 
-/** Tells the page around the calling form whether it has unsaved edits, as long as it is there. */
-export function reportUnsavedEdits(isEdited: Ref<boolean>): void {
-  inject(EDIT_REPORTER, undefined)?.(isEdited);
+/**
+ * Tells the page around the calling form whether it has unsaved edits, as long as it is there. Returns
+ * whether any other form of the page has some.
+ */
+export function reportUnsavedEdits(isEdited: Ref<boolean>): ComputedRef<boolean> {
+  return inject(EDIT_REPORTER, undefined)?.(isEdited) ?? computed(() => false);
 }

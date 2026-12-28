@@ -106,7 +106,9 @@ async function retry(): Promise<void> {
     <LeaveConfirmation
       :is-edited="hasUnsavedEdits"
       :detail="common.leave.unsaved"
-      :is-same-place="({ params }) => params.identifier === project.identifier"
+      :is-still-shown="
+        (to, from) => isSamePlace(to, from) || to.params.identifier === project.identifier
+      "
     />
   </div>
 </template>

@@ -18,8 +18,9 @@ export function countSubItems({ total, hiddenCount }: SubItemPage): number {
   return total + hiddenCount;
 }
 
+/** Whether the user can see that nothing is unfinished. Nobody knows that of sub-items that they may not view. */
 export function areAllFinished(page: SubItemPage | undefined): boolean {
-  return page !== undefined && page.finishedCount === countSubItems(page);
+  return page !== undefined && page.hiddenCount === 0 && page.finishedCount === page.total;
 }
 
 /** The unfinished sub-items that the refusal of a change of the status names, if it is about any. */

@@ -103,6 +103,8 @@ export const workItemMoveMessages = defineMessages({
       gone: "Nothing is moved, because a work item or the list is no longer available to you. You see the current state. Check it, then confirm again.",
       archived:
         "Nothing is moved, because the present or the new project is archived. It has to be unarchived first.",
+      itemArchived:
+        "Nothing is moved, because a work item or its parent is archived. An archived parent keeps its sub-items in the project. Bring it back from the archive first, or choose a list in the same project.",
       withoutWorkflow:
         "The list has no workflow, so it cannot hold work items. Choose another list, or choose a workflow for it first.",
       sameList: "The list already holds one of the work items. Choose another one.",
@@ -233,6 +235,8 @@ export const workItemMoveMessages = defineMessages({
       gone: "Tidak ada yang dipindahkan, karena sebuah item kerja atau daftar itu tidak lagi tersedia bagi Anda. Anda melihat keadaan terbaru. Periksa dahulu, lalu konfirmasi lagi.",
       archived:
         "Tidak ada yang dipindahkan, karena proyek yang sekarang atau yang baru diarsipkan. Pengarsipannya harus dibatalkan dahulu.",
+      itemArchived:
+        "Tidak ada yang dipindahkan, karena sebuah item kerja atau induknya diarsipkan. Induk yang diarsipkan menahan subitemnya di dalam proyek. Kembalikan dahulu dari arsip, atau pilih daftar di proyek yang sama.",
       withoutWorkflow:
         "Daftar itu tidak memiliki alur kerja, jadi tidak dapat berisi item kerja. Pilih daftar lain, atau pilih dahulu alur kerja untuknya.",
       sameList: "Daftar itu sudah berisi salah satu item kerja. Pilih yang lain.",

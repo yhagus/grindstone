@@ -7,9 +7,9 @@ import { commonMessages } from "~/messages/common";
 /**
  * Asks before the user leaves a page whose edits are not saved, for another page and when the tab
  * closes. `detail` says what is lost. It asks nobody whom the session no longer lets see the page. Another dialog of the frame can
- * take the place of the question. The user then stays. `isSamePlace` tells whether another address still
- * shows what the page is about, for something whose address can change. `isLeftOn` tells whether an address
- * of the same page no longer shows it, for something that only the query names. `finishSaving` saves what a page
+ * take the place of the question. The user then stays. `isStillShown` tells whether
+ * another address of the same page still shows what the edits are about. Without it, every address with the
+ * same parameters does, as `isSamePlace()` says. `finishSaving` saves what a page
  * without a button for that still can, so that it asks only about the rest. `save` is one more answer, which keeps the edits elsewhere and then leaves.
  */
 const props = defineProps<{
@@ -17,8 +17,7 @@ const props = defineProps<{
   detail: string;
   /** Replaces the text of the button that leaves. */
   submit?: string;
-  isSamePlace?: (to: RouteLocationNormalized) => boolean;
-  isLeftOn?: (to: RouteLocationNormalized) => boolean;
+  isStillShown?: (to: RouteLocationNormalized, from: RouteLocationNormalized) => boolean;
   finishSaving?: () => Promise<void>;
   save?: { label: string; run: () => Promise<void>; explain: (error: unknown) => string };
 }>();
@@ -74,6 +73,11 @@ function ask(): Promise<boolean> {
   });
 }
 
+/** Without the answer to `save`, nobody knows whether anything is lost. */
+function leave(): void {
+  if (!isSaving.value) answer(true);
+}
+
 defineExpose({ ask });
 
 const {
@@ -85,18 +89,10 @@ const {
   if (isAsking.value) answer(true);
 });
 
-/** What the page is about within its workspace, such as one role. */
-function readItem({ params }: RouteLocationNormalized): Record<string, unknown> {
-  return { ...params, workspace: undefined };
-}
-
 onBeforeRouteLeave((_to, from) => confirmLeaving(from));
-// The page also stays open when its workspace moves to another address, which loses nothing.
 onBeforeRouteUpdate((to, from) => {
-  const isStaying = isSame(readItem(to), readItem(from))
-    ? !props.isLeftOn?.(to)
-    : props.isSamePlace?.(to);
-  return isStaying || confirmLeaving(from);
+  const isStillShown = props.isStillShown ?? isSamePlace;
+  return isStillShown(to, from) || confirmLeaving(from);
 });
 // Without the form, there is nothing left to lose.
 onBeforeUnmount(() => answer(true));
@@ -132,7 +128,12 @@ useEventListener(
         >
           {{ save.label }}
         </Button>
-        <Button variant="outline" class="touch-target" @click="answer(true)">
+        <Button
+          variant="outline"
+          class="touch-target aria-disabled:opacity-50"
+          :aria-disabled="isSaving"
+          @click="leave"
+        >
           {{ submit ?? messages.leave.submit }}
         </Button>
       </div>

@@ -16,7 +16,7 @@ export type WorkItemActivity = components["schemas"]["v1WorkItemActivity"];
 export type WorkItemFieldKey = WorkItem["editableFields"][number];
 /** What a draft or template holds. A value that it does not hold is absent. */
 export type SavedWorkItemValues = components["schemas"]["v1SavedWorkItemValues"];
-type WorkItemCreation = components["schemas"]["WorkItemServiceCreateWorkItemBody"];
+export type WorkItemCreation = components["schemas"]["WorkItemServiceCreateWorkItemBody"];
 type WorkItemChange = Omit<components["schemas"]["WorkItemServiceUpdateWorkItemBody"], "updatedAt">;
 
 const CUSTOM_FIELD_PREFIX = "customFields.";
@@ -324,11 +324,13 @@ export function toWorkItemPath(slug: string, key: string): string {
 
 /**
  * The open page with the work item over it, as the user likes to see one. `query` is that of the page.
- * Without a key, it is the page alone. A comment in the address belongs to the work item before.
+ * Without a key, it is the page alone. `commentId` leads to a comment of the work item. One that is in the
+ * address already belongs to the work item before.
  */
 export function toOpenWorkItem(
   query: LocationQuery,
   key: string | undefined,
+  commentId?: string,
 ): { query: LocationQueryRaw } {
-  return { query: { ...query, item: key, comment: undefined } };
+  return { query: { ...query, item: key, comment: commentId } };
 }

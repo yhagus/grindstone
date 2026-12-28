@@ -410,11 +410,11 @@ export function hasOtherReferences(text: string, isKept: ReferenceFilter): boole
   );
 }
 
-/** Puts the words of `describe` in the place of the references that `isKept` refuses. */
+/** Puts the Markdown of `describe` in the place of the references that `isKept` refuses. */
 export function replaceOtherReferences(
   text: string,
   isKept: ReferenceFilter,
-  describe: (kind: "mention" | "attachment") => string,
+  describe: (kind: "mention" | "attachment", id: string) => string,
 ): string {
   const { blocks, after } = parseRichText(text, "description");
   const written = blocks.map(({ node, source, before }) => {
@@ -426,7 +426,8 @@ export function replaceOtherReferences(
       before +
       source.replace(WRITTEN_REFERENCE, (reference, kind: string, id: string) => {
         if (!isRefused(id)) return reference;
-        return describe(kind.toLowerCase() === "mention" ? "mention" : "attachment");
+        const isMention = kind.toLowerCase() === "mention";
+        return describe(isMention ? "mention" : "attachment", id.toLowerCase());
       })
     );
   });
@@ -436,21 +437,66 @@ export function replaceOtherReferences(
 function listReferences(
   blocks: readonly RichTextBlock[],
 ): { kind: "mention" | "attachment"; id: string }[] {
+  return listTextBlocks(blocks)
+    .flat()
+    .flatMap((node) => {
+      if (node.type === "mention") return { kind: node.type, id: node.attrs.userId };
+      return node.type === "attachment" ? { kind: node.type, id: node.attrs.attachmentId } : [];
+    });
+}
+
+/** What stands in each paragraph, heading and code block, also inside lists and quotes. */
+function listTextBlocks(blocks: readonly RichTextBlock[]): RichTextInline[][] {
   return blocks.flatMap((block) => {
     switch (block.type) {
       case "horizontalRule":
         return [];
       case "blockquote":
-        return listReferences(block.content);
+        return listTextBlocks(block.content);
       case "bulletList":
       case "taskList":
       case "orderedList":
-        return block.content.flatMap(({ content }) => listReferences(content));
+        return block.content.flatMap(({ content }) => listTextBlocks(content));
       default:
-        return (block.content ?? []).flatMap((node) => {
-          if (node.type === "mention") return { kind: node.type, id: node.attrs.userId };
-          return node.type === "attachment" ? { kind: node.type, id: node.attrs.attachmentId } : [];
-        });
+        return [block.content ?? []];
     }
   });
+}
+
+/** The first line of a comment with any words, without its formatting. `nameReference` says what a reference is called. */
+export function readFirstLine(
+  comment: string,
+  nameReference: (kind: "mention" | "attachment", id: string) => string,
+): string {
+  const lines = listTextBlocks(listNodes(parseRichText(comment, "comment"))).flatMap((nodes) =>
+    nodes
+      .map((node) => {
+        switch (node.type) {
+          case "text":
+            return node.text;
+          case "hardBreak":
+            return "\n";
+          case "mention":
+            return nameReference("mention", node.attrs.userId);
+          case "attachment":
+            return nameReference("attachment", node.attrs.attachmentId);
+        }
+      })
+      .join("")
+      .split("\n"),
+  );
+  return lines.map((line) => line.trim()).find(Boolean) ?? "";
+}
+
+/** Writes `text` so that Markdown reads none of it as formatting. */
+export function escapeMarkdown(text: string): string {
+  return text.replace(/[\\`*_~[\]<>]/g, "\\$&");
+}
+
+/** The start of a longer text, up to the last word that fits. */
+export function shortenText(text: string, mostCharacters: number): string {
+  if (countCharacters(text) <= mostCharacters) return text;
+  const start = [...text].slice(0, mostCharacters - 1).join("");
+  const lastSpace = start.lastIndexOf(" ");
+  return `${lastSpace > 0 ? start.slice(0, lastSpace) : start}…`;
 }

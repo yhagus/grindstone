@@ -30,21 +30,28 @@ export interface CreationSession {
   /** What the user entered on top of all that. */
   entered: Partial<NewWorkItem>;
   notice?: HappenedNotice;
+  /** The comment that becomes the work item, if one does. */
+  conversion?: CommentConversionRequest;
+  /** The keys of the work items that came from the comment before. */
+  formerKeys?: readonly string[];
+  /** Why the comment could not become a work item when the user last tried. */
+  conversionRefusal?: ConversionRefusal;
 }
 
-/** A draft on its way into the form, or why it did not get there. */
-interface OpeningDraft {
-  draftId: string;
+/** A draft or comment on its way into the form, or why it did not get there. */
+interface Opening {
+  request: CreationRequest;
   failure?: unknown;
+  conversionRefusal?: ConversionRefusal;
 }
 
 export interface WorkItemCreationSession {
   session: Readonly<ShallowRef<CreationSession | undefined>>;
-  openingDraft: Readonly<ShallowRef<OpeningDraft | undefined>>;
+  opening: Readonly<ShallowRef<Opening | undefined>>;
   /** Whether the form is in use, also while another dialog covers it. */
   isActive: ComputedRef<boolean>;
   hasInput: ComputedRef<boolean>;
-  /** Whether there is something that the draft does not have yet. */
+  /** Whether there is something that the draft does not have yet. A draft cannot hold the link to a comment. */
   canSaveDraft: ComputedRef<boolean>;
   /** Whether the creation is on its way, possibly from a form that is gone. */
   isCreating: Readonly<Ref<boolean>>;
@@ -88,9 +95,10 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
   const { tree } = useWorkspaceTree();
   const openEntry = useOpenTreeEntry();
   const createdItem = useCreatedWorkItem();
+  const { readSource, toValues } = useCommentConversion(workspaceId);
 
   const session = shallowRef<CreationSession>();
-  const openingDraft = shallowRef<OpeningDraft>();
+  const opening = shallowRef<Opening>();
   const outcome = shallowRef<CreationOutcome>();
   const createsAnother = ref(false);
   const isCreating = ref(false);
@@ -113,7 +121,7 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
 
   function end(): void {
     session.value = undefined;
-    openingDraft.value = undefined;
+    opening.value = undefined;
   }
 
   /** All values of the form, whether the chosen list can take them or not. */
@@ -140,18 +148,60 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
   }
 
   async function openDraft(draftId: string): Promise<void> {
-    const opening: OpeningDraft = { draftId };
-    openingDraft.value = opening;
+    const current: Opening = { request: { draftId } };
+    opening.value = current;
     try {
       const draft = await loadDraft(draftId);
       // The user closed the dialog meanwhile.
-      if (openingDraft.value !== opening) return;
+      if (opening.value !== current) return;
       const { listId, templateId } = draft;
       start({ listId, templateId, draft, start: toFormStart("draft", draft), given: {} });
-      openingDraft.value = undefined;
+      opening.value = undefined;
     } catch (failure) {
-      if (openingDraft.value === opening) openingDraft.value = { draftId, failure };
+      if (opening.value === current) opening.value = { ...current, failure };
       if (isRefusal(failure, "NOT_FOUND")) await reloadWorkItemDrafts(workspaceId);
+    }
+  }
+
+  async function openComment(request: CreationRequest, source: ConversionSource): Promise<void> {
+    const current: Opening = { request };
+    opening.value = current;
+    try {
+      const state = await readSource(source);
+      if (opening.value !== current) return;
+      if ("refusal" in state) {
+        opening.value = { ...current, conversionRefusal: state.refusal };
+        return;
+      }
+      start({
+        listId: request.listId ?? findOfferedListId(),
+        templateId: "",
+        given: { ...toValues(state.comment), ...request.values },
+        conversion: { ...source, conversionKey: createConversionKey() },
+        formerKeys: state.comment.convertedItems.map(({ key }) => key),
+      });
+      opening.value = undefined;
+    } catch (failure) {
+      if (opening.value === current) opening.value = { ...current, failure };
+    }
+  }
+
+  function findOfferedListId(): string {
+    const offered = tree.value && findListToOffer(tree.value, openEntry.value);
+    return offered?.id ?? "";
+  }
+
+  /** Finds out whether the comment, and not the values or the list, is why the API refused. */
+  async function explainConversionRefusal(refusal: unknown): Promise<void> {
+    const { conversion, round } = session.value ?? {};
+    const isAboutRights = isRefusal(refusal, "NOT_FOUND") || isRefusal(refusal, "AUTH_FORBIDDEN");
+    if (!conversion || !isAboutRights) return;
+    try {
+      const state = await readSource(conversion);
+      if (session.value?.round !== round || !("refusal" in state)) return;
+      update({ conversionRefusal: state.refusal });
+    } catch {
+      // The form then explains the refusal without this.
     }
   }
 
@@ -236,11 +286,12 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
 
   return {
     session: shallowReadonly(session),
-    openingDraft: shallowReadonly(openingDraft),
-    isActive: computed(() => session.value !== undefined || openingDraft.value !== undefined),
+    opening: shallowReadonly(opening),
+    isActive: computed(() => session.value !== undefined || opening.value !== undefined),
     hasInput,
     canSaveDraft: computed(() => {
-      const { draft, listId, templateId } = session.value ?? {};
+      const { draft, listId, templateId, conversion } = session.value ?? {};
+      if (conversion) return false;
       const isDraftOutdated =
         draft !== undefined && (draft.listId !== listId || draft.templateId !== templateId);
       return !isCreating.value && (hasInput.value || isDraftOutdated);
@@ -252,14 +303,15 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
     lists,
     list,
 
-    async begin({ listId, values = {}, draftId }) {
+    async begin(asked) {
       if (hasInput.value) return;
       end();
       outcome.value = undefined;
       createsAnother.value = false;
+      const { listId = findOfferedListId(), values = {}, draftId, source } = asked;
       if (draftId) return openDraft(draftId);
-      const offered = tree.value && findListToOffer(tree.value, openEntry.value);
-      start({ listId: listId ?? offered?.id ?? "", templateId: "", given: values });
+      if (source) return openComment(asked, source);
+      start({ listId, templateId: "", given: values });
     },
     end,
     enter(entered) {
@@ -306,12 +358,14 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
       else detachStart("template-gone");
     },
     async send(request) {
+      update({ conversionRefusal: undefined });
       sentSession = session.value;
       isCreating.value = true;
       try {
         return await request();
       } catch (refusal) {
         if (isRefusal(refusal, "WORK_ITEM_DRAFT_USED")) loseDraft("draft-used");
+        await explainConversionRefusal(refusal);
         throw refusal;
       } finally {
         isCreating.value = false;

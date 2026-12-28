@@ -10,6 +10,8 @@ const props = defineProps<{
   parentId?: string;
   given?: Partial<NewWorkItem>;
   draftId?: string;
+  conversion?: CommentConversionRequest;
+  refusalText?: string;
   sendInTurn?: OpenWorkItem["changeBeside"];
   isLocked?: boolean;
   startsAtTitle?: boolean;
@@ -86,19 +88,34 @@ async function sendCreation(send: () => Promise<WorkItem>): Promise<WorkItem> {
   }
 }
 
+function create(values: WorkItemCreation): Promise<WorkItem> {
+  const { workspaceId, conversion, draftId } = props;
+  if (!conversion) {
+    const params = { path: { workspaceId } };
+    const body = { ...values, draftId };
+    return unwrap($api.POST("/api/v1/workspaces/{workspaceId}/work-items", { params, body }));
+  }
+  const { itemId, commentId, conversionKey } = conversion;
+  const params = { path: { workspaceId, itemId, commentId } };
+  // Without a description, the API would take the text of the comment that the user took out here.
+  const body = { ...values, conversionKey, description: values.description ?? "" };
+  return unwrap(
+    $api.POST(
+      "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/work-items",
+      { params, body },
+    ),
+  );
+}
+
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (props.isLocked) return;
-  const params = { path: { workspaceId: props.workspaceId } };
   const description = dropStaleReferences(content.value.description);
   const body = {
     ...toWorkItemCreation(props.listId, props.form, { ...content.value, description }),
     parentId: parentId.value,
-    draftId: props.draftId,
   };
-  const send = () =>
-    unwrap($api.POST("/api/v1/workspaces/{workspaceId}/work-items", { params, body }));
   try {
-    const item = await sendCreation(send);
+    const item = await sendCreation(() => create(body));
     discard();
     props.finish(item);
   } catch (refusal) {
@@ -117,6 +134,7 @@ const problem = computed(() => {
   if (!error.value) return undefined;
   // Whoever holds the draft says so, because the form then starts again without it.
   if (isRefusal(error.value, "WORK_ITEM_DRAFT_USED")) return undefined;
+  if (props.refusalText) return props.refusalText;
   const { permissionChanged, parentForbidden, parentGone } = messages.value.create;
   if (isRefusal(error.value, "AUTH_FORBIDDEN")) {
     return parentId.value ? parentForbidden : permissionChanged;

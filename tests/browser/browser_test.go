@@ -45,6 +45,8 @@ var groups = []group{
 	{name: "verification-off", specs: `web/tests/verification-off/[^/]+\.spec\.ts$`, settings: []string{"EMAIL_VERIFICATION_ENABLED=false"}},
 	{name: "local-mail", specs: `web/tests/(session|local-mail/[^/]+)\.spec\.ts$`, settings: []string{"MAIL_MODE=local", "SMTP_ADDR="}},
 	{name: "short-access-token", specs: `web/tests/short-access-token/[^/]+\.spec\.ts$`, settings: []string{"ACCESS_TOKEN_TTL=3s"}},
+	// Two API processes share the database and Redis, as in a deployment with replicas.
+	{name: "replicas", specs: `web/tests/replicas/[^/]+\.spec\.ts$`, serve: (*app).serveReplicas},
 	{name: "two-providers", specs: `web/tests/two-providers/[^/]+\.spec\.ts$`, serve: (*app).serveTwoProviders},
 	{name: "one-origin", specs: `web/tests/(browser-origin|session|session-tabs)\.spec\.ts$`, serve: (*app).serveOneOrigin},
 	{name: "split-hosts", specs: `web/tests/(browser-origin|session|session-tabs)\.spec\.ts$`, serve: (*app).serveSplitHosts},

@@ -1,6 +1,13 @@
 import { expect } from "@playwright/test";
 import type { Page, WebSocketRoute } from "@playwright/test";
 
+declare global {
+  interface Window {
+    /** What the page received live messages with. Only in tests. */
+    liveSockets?: EventTarget[];
+  }
+}
+
 /** Stands between a page and the live connection of the API. */
 export interface LiveLine {
   /** The addresses of every connection that the page opened. */
@@ -14,6 +21,11 @@ export interface LiveLine {
   deliver(message: object): void;
   /** Lets each message from the API take that many milliseconds longer from now on. */
   delayBy(milliseconds: number): void;
+  /**
+   * Hands a message to what the page once listened with, on every connection. The browser does the same with one
+   * that was on its way when the page closed the connection.
+   */
+  deliverLate(message: object): Promise<void>;
   /** Closes the present connection as the API would, with one of its codes. */
   close(code: number): Promise<void>;
 }
@@ -30,6 +42,13 @@ export async function watchLiveLine(page: Page): Promise<LiveLine> {
     deliver(message) {
       connections.at(-1)?.route.send(JSON.stringify(message));
     },
+    async deliverLate(message) {
+      await page.evaluate((data) => {
+        for (const socket of window.liveSockets ?? []) {
+          socket.dispatchEvent(new MessageEvent("message", { data }));
+        }
+      }, JSON.stringify(message));
+    },
     delayBy(milliseconds) {
       delay = milliseconds;
     },
@@ -37,6 +56,15 @@ export async function watchLiveLine(page: Page): Promise<LiveLine> {
       await connections.at(-1)?.route.close({ code });
     },
   };
+  await page.addInitScript(() => {
+    const listen = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (...[type, ...rest]) {
+      if (type === "message" && "url" in this && String(this.url).endsWith("/api/v1/live")) {
+        (window.liveSockets ??= []).push(this);
+      }
+      return listen.call(this, type, ...rest);
+    };
+  });
   await page.routeWebSocket(/\/api\/v1\/live/, (route) => {
     const connection = { route, isOpen: true };
     connections.push(connection);

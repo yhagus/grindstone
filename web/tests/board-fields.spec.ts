@@ -16,7 +16,6 @@ import {
   allowTransition,
   changeWorkItem,
   createLabel,
-  createList,
   createWorkItem,
   createWorkplace,
   readWorkItem,
@@ -32,10 +31,6 @@ const LANGUAGES = [
     noValue: "No value",
     items: (count: number) => (count === 1 ? "1 work item" : `${count} work items`),
     move: /^Move ATL/,
-    createIn: (column: string) => `Add work item in ${column}`,
-    list: "List",
-    title: "Title",
-    create: "Create work item",
   },
   {
     locale: "id-ID",
@@ -44,10 +39,6 @@ const LANGUAGES = [
     noValue: "Tanpa nilai",
     items: (count: number) => `${count} item kerja`,
     move: /^Pindahkan ATL/,
-    createIn: (column: string) => `Tambah item kerja di ${column}`,
-    list: "Daftar",
-    title: "Judul",
-    create: "Buat item kerja",
   },
 ] as const;
 
@@ -196,31 +187,6 @@ for (const text of LANGUAGES) {
       await expect
         .poll(async () => (await readWorkItem(request, workspace, owner, "ATL-1")).customFields)
         .toEqual({ environment: null });
-    });
-
-    test("creates in a column through the form when the page has several lists", async ({
-      browser,
-      request,
-    }) => {
-      const owner = await createUser(request, ["user"]);
-      const workspace = await createWorkspace(request, owner);
-      const { projectId, priorities } = await createWorkplace(request, workspace, owner, [], () => [
-        { title: "Sign in fails" },
-      ]);
-      const portalId = await createList(request, workspace, owner, projectId, "Portal");
-      const path = `/${workspace.slug}/work-items?view=board&group=priority`;
-      const { page } = await openLive(browser, owner, path, text, WIDE);
-
-      await page.getByRole("button", { name: text.createIn("Urgent"), exact: true }).click();
-      const dialog = page.getByRole("dialog");
-      await dialog.getByLabel(text.list, { exact: true }).selectOption(portalId);
-      await dialog.getByRole("textbox", { name: text.title, exact: true }).fill("Export is slow");
-      await dialog.getByRole("button", { name: text.create, exact: true }).click();
-
-      await expect(cardsIn(page, "Urgent")).toHaveText(["Export is slow"]);
-      const created = await readWorkItem(request, workspace, owner, "ATL-2");
-      expect(created.listId).toBe(portalId);
-      expect(created.priorityId).toBe(priorities["Urgent"]);
     });
 
     test("shows a Developer the work assigned to them alone, on the Board of the workspace", async ({

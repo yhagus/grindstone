@@ -16,8 +16,9 @@ func (s *Store) ApproachingDueDates(ctx context.Context, from, to string, after 
 	}
 	var found []biz.ApproachingDueDate
 	err := s.db.WithContext(ctx).Raw(`SELECT item.workspace_id, item.id AS item_id, assignee.user_id, to_char(item.due_date, 'YYYY-MM-DD') AS due_date,
-			COALESCE(NULLIF(preferences.time_zone, ''), NULLIF(settings.device_time_zone, ''), projects.time_zone) AS time_zone
+			COALESCE(NULLIF(preferences.time_zone, ''), NULLIF(settings.device_time_zone, ''), projects.time_zone) AS time_zone, event.key AS event_key
 		FROM work_items AS item
+		CROSS JOIN LATERAL (SELECT 'due:' || item.id || ':' || to_char(item.due_date, 'YYYY-MM-DD') AS key) AS event
 		JOIN projects ON projects.id = item.project_id AND projects.archived_at IS NULL
 		JOIN workflow_statuses ON workflow_statuses.id = item.status_id
 		JOIN status_categories ON status_categories.id = workflow_statuses.category_id AND NOT status_categories.is_completed AND NOT status_categories.is_cancelled
@@ -32,7 +33,7 @@ func (s *Store) ApproachingDueDates(ctx context.Context, from, to string, after 
 		WHERE item.due_date BETWEEN @from ::date AND @to ::date AND item.archived_at IS NULL AND item.deletion_id IS NULL
 			AND COALESCE(here.inbox, everywhere.inbox, true)
 			AND (@item = '' OR (item.id, assignee.user_id) > (NULLIF(@item, '')::uuid, NULLIF(@user, '')::uuid))
-			AND NOT EXISTS (SELECT FROM notifications WHERE user_id = assignee.user_id AND event_key = 'due:' || item.id || ':' || to_char(item.due_date, 'YYYY-MM-DD'))
+			AND NOT EXISTS (SELECT FROM notifications WHERE user_id = assignee.user_id AND event_key = event.key)
 		ORDER BY item.id, assignee.user_id LIMIT @limit`, map[string]any{"staff": biz.StaffIdentity, "event": biz.DueDateEvents, "from": from, "to": to,
 		"item": after.ItemID, "user": after.UserID, "limit": limit}).Scan(&found).Error
 	return found, err

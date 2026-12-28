@@ -7,7 +7,7 @@ import (
 
 // MyWorkGroup is one part of the personal work of somebody in a workspace. The first four
 // divide the open work items that are assigned to them by the due date, seen from their time
-// zone, and CompletedWork has the assigned ones that are finished. The others hold open work
+// zone, and CompletedWork has the assigned ones that are completed, not cancelled. The others hold open work
 // items, whoever is assigned.
 type MyWorkGroup string
 
@@ -69,7 +69,7 @@ func (v queryViewer) myWork(g MyWorkGroup) ResolvedExpression {
 	case DelegatedByMe:
 		return all(open, flag(QueryField{Key: DelegatedField}))
 	default:
-		return all(assigned, field(StatusEffectField, IsAnyOf, string(EffectCompleted), string(EffectCancelled)))
+		return all(assigned, field(StatusEffectField, IsAnyOf, string(EffectCompleted)))
 	}
 }
 

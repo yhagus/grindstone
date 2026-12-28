@@ -51,10 +51,18 @@ func lockInboxes(tx *gorm.DB, workspaceID string, userIDs ...string) ([]string, 
 // InsertNotifications implements biz.NotificationRepo.
 func (s *Store) InsertNotifications(ctx context.Context, workspaceID string, notifications []biz.Notification) error {
 	recipients := make([]string, len(notifications))
+	var actors []string
 	for i, n := range notifications {
 		recipients[i] = n.UserID
+		if n.Source.ActorID != "" {
+			actors = append(actors, n.Source.ActorID)
+		}
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Users come before memberships, as lockSettings says. An account that ended leaves no actor.
+		if err := (workspaceWriter{tx}).LockUsers(ctx, actors...); err != nil {
+			return err
+		}
 		members, err := lockInboxes(tx, workspaceID, recipients...)
 		if err != nil {
 			return err
@@ -67,7 +75,7 @@ func (s *Store) InsertNotifications(ctx context.Context, workspaceID string, not
 			about := n.Source
 			// The clock is read after the wait for the lock.
 			created := tx.Exec(`INSERT INTO notifications(id, workspace_id, user_id, kind, event_key, group_key, item_id, comment_id, activity_id, reminder_id, change, fields, due_date, email, actor_id, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?::date, ?, (SELECT id FROM users WHERE id = ? FOR KEY SHARE), clock_timestamp())
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?::date, ?, (SELECT id FROM users WHERE id = ?), clock_timestamp())
 				ON CONFLICT (user_id, event_key) DO NOTHING`, n.ID, workspaceID, n.UserID, n.Kind, n.EventKey, n.GroupKey, nullable(about.ItemID), nullable(about.CommentID),
 				nullable(about.ActivityID), nullable(about.ReminderID), nullable(string(about.Change)), anyOf(n.Fields), nullable(about.DueDate), n.Email, nullable(about.ActorID))
 			if created.Error != nil {
@@ -98,11 +106,15 @@ func (s *Store) PlacedItems(ctx context.Context, ids []string) (map[string]biz.P
 }
 
 // AttachedFiles implements biz.InboxSnapshot.
-func (s *Store) AttachedFiles(ctx context.Context, workspaceID, itemID string, ids []string) ([]biz.NamedReference, error) {
-	var files []biz.NamedReference
-	err := s.db.WithContext(ctx).Table("work_item_attachments AS attachment").Select("attachment.id, attachment.name").
+func (s *Store) AttachedFiles(ctx context.Context, workspaceID string, ids []string) (map[string][]biz.NamedReference, error) {
+	var rows []struct{ ItemID, ID, Name string }
+	err := s.db.WithContext(ctx).Table("work_item_attachments AS attachment").Select("attachment.item_id, attachment.id, attachment.name").
 		Joins("JOIN stored_files AS file ON file.id = attachment.file_id AND file.completed_at IS NOT NULL").
-		Where("attachment.workspace_id = ? AND attachment.item_id = ? AND attachment.id = ANY(?::uuid[])", workspaceID, itemID, anyOf(ids)).Scan(&files).Error
+		Where("attachment.workspace_id = ? AND attachment.id = ANY(?::uuid[])", workspaceID, anyOf(ids)).Scan(&rows).Error
+	files := map[string][]biz.NamedReference{}
+	for _, row := range rows {
+		files[row.ItemID] = append(files[row.ItemID], biz.NamedReference{ID: row.ID, Name: row.Name})
+	}
 	return files, err
 }
 

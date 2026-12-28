@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 )
 
@@ -12,6 +14,9 @@ const (
 	// dueLead is how many days before the due date its notification comes, at the start of that
 	// day for the assignee.
 	dueLead = 1
+	// dueRetryRounds is how many rounds after an attempt an assignee who got nothing, because they
+	// may not view the due date, is looked at again.
+	dueRetryRounds = 10
 	// scheduleBatch is how many records a round reads at once.
 	scheduleBatch = 500
 )
@@ -24,6 +29,8 @@ type ApproachingDueDate struct {
 	DueDate string
 	// TimeZone is that of the assignee, or of the project while nobody knows it.
 	TimeZone string
+	// EventKey makes the notification one of its kind for each work item and due date.
+	EventKey string
 }
 
 // WaitingDigest is a member for whom notifications wait that are later than their latest digest.
@@ -56,34 +63,34 @@ type NotificationScheduleRepo interface {
 
 // NotificationScheduler creates what time brings about: notifications of approaching due dates
 // and the daily digests. Any number of them can run at once and stop at any point, because each
-// result is stored under a key of its own.
+// result is stored under a key of its own. Run is for one goroutine.
 type NotificationScheduler struct {
 	Repo     NotificationScheduleRepo
 	Notifier Notifier
 	Interval time.Duration
 	Logger   *slog.Logger
+
+	// round counts the rounds, and tried has the one in which an assignee was last told of a due
+	// date. Whoever is found again without a notification may not view it.
+	round int
+	tried map[ApproachingDueDate]int
 }
 
 // Run looks for work every Interval until ctx is done, then returns nil.
 func (s *NotificationScheduler) Run(ctx context.Context) error {
-	ticker := time.NewTicker(s.Interval)
-	defer ticker.Stop()
-	for {
+	s.tried = map[ApproachingDueDate]int{}
+	repeat(ctx, s.Interval, s.Logger, "notification round failed", func(ctx context.Context) error {
 		now := time.Now()
-		if err := errors.Join(s.notifyDue(ctx, now), s.recordDigests(ctx, now), s.Repo.PurgePushSubscriptions(ctx)); err != nil && ctx.Err() == nil {
-			s.Logger.Warn("notification round failed", "error", err)
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-		}
-	}
+		return errors.Join(s.notifyDue(ctx, now), s.recordDigests(ctx, now), s.Repo.PurgePushSubscriptions(ctx))
+	})
+	return nil
 }
 
 // notifyDue tells the assignees of open work items about due dates that are at most dueLead days
 // away in their time zone and not over.
 func (s *NotificationScheduler) notifyDue(ctx context.Context, now time.Time) error {
+	s.round++
+	maps.DeleteFunc(s.tried, func(_ ApproachingDueDate, round int) bool { return s.round-round >= dueRetryRounds })
 	// The local day of somebody is at most one away from that in UTC.
 	today := now.UTC()
 	from, to := today.AddDate(0, 0, -1).Format(time.DateOnly), today.AddDate(0, 0, dueLead+1).Format(time.DateOnly)
@@ -93,30 +100,51 @@ func (s *NotificationScheduler) notifyDue(ctx context.Context, now time.Time) er
 		if err != nil {
 			return err
 		}
-		for _, due := range found {
-			local := now.In(zoneOf(due.TimeZone))
-			if due.DueDate < local.Format(time.DateOnly) || due.DueDate > local.AddDate(0, 0, dueLead).Format(time.DateOnly) {
-				continue
+		if len(found) > 0 {
+			after = new(found[len(found)-1])
+		}
+		more := len(found) == scheduleBatch
+		due := slices.DeleteFunc(found, func(d ApproachingDueDate) bool {
+			_, tried := s.tried[d]
+			local := now.In(zoneOf(d.TimeZone))
+			return tried || d.DueDate < local.Format(time.DateOnly) || d.DueDate > local.AddDate(0, 0, dueLead).Format(time.DateOnly)
+		})
+		for len(due) > 0 {
+			// The assignees of a work item follow each other, and one call tells them all.
+			n := slices.IndexFunc(due, func(d ApproachingDueDate) bool { return d.EventKey != due[0].EventKey })
+			if n < 0 {
+				n = len(due)
 			}
-			source := NotificationSource{WorkspaceID: due.WorkspaceID, ItemID: due.ItemID, DueDate: due.DueDate}
-			if err := s.Notifier.Notify(ctx, source, due.eventKey(), claimsOf(DueNotification, []string{due.UserID}, DueDateField)); err != nil {
+			if err := s.notifyAssignees(ctx, due[:n]); err != nil {
 				if ctx.Err() != nil {
 					return err
 				}
-				// It waits for the next round and holds up no other.
-				s.Logger.Warn("due date not notified", "work_item_id", due.ItemID, "error", err)
+				// They wait for the next round and hold up no other.
+				s.Logger.Warn("due date not notified", "work_item_id", due[0].ItemID, "error", err)
 			}
+			due = due[n:]
 		}
-		if len(found) < scheduleBatch {
+		if !more {
 			return nil
 		}
-		after = &found[len(found)-1]
 	}
 }
 
-// eventKey makes the notification one of its kind for each due date. NotificationScheduleRepo
-// knows the key as well.
-func (d ApproachingDueDate) eventKey() string { return "due:" + d.ItemID + ":" + d.DueDate }
+// notifyAssignees tells the assignees of one work item about its due date.
+func (s *NotificationScheduler) notifyAssignees(ctx context.Context, due []ApproachingDueDate) error {
+	assignees := make([]string, len(due))
+	for i, d := range due {
+		assignees[i] = d.UserID
+	}
+	source := NotificationSource{WorkspaceID: due[0].WorkspaceID, ItemID: due[0].ItemID, DueDate: due[0].DueDate}
+	if err := s.Notifier.Notify(ctx, source, due[0].EventKey, claimsOf(DueNotification, assignees, DueDateField)); err != nil {
+		return err
+	}
+	for _, d := range due {
+		s.tried[d] = s.round
+	}
+	return nil
+}
 
 // recordDigests makes the digest of each member whose hour came and for whom something waits.
 // The digest has what arrived until that hour, however late the round is.

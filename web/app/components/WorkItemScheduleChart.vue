@@ -50,6 +50,8 @@ defineSlots<{
     isRefused: (itemId: string) => boolean;
   }): unknown;
   corner?(): unknown;
+  /** Says something about the days of a column in a row with `hasColumnTexts`. */
+  column?(props: { row: Row; span: DaySpan }): unknown;
   /** Says more about a work item without dates. */
   undated?(props: { item: WorkItem }): unknown;
   failure(): unknown;
@@ -76,7 +78,7 @@ const { failure, refusedFields, isLoading } = schedule;
 const frame = useTemplateRef("frame");
 const chart = useTemplateRef<TimeChartControl>("chart");
 const dates = useWorkItemReschedule(props.workspaceId, schedule);
-const { reschedule, refusals, saved, canEditDate, canReschedule, canMove } = dates;
+const { reschedule, isWaiting, refusals, saved, canEditDate, canReschedule, canMove } = dates;
 const describeDates = useItemDateTexts();
 const hasRefusal = (itemId: string): boolean => refusals.has(itemId);
 watch(failure, (current) => emit("failed", current));
@@ -182,6 +184,15 @@ const { pending, press, flush, drop } = useKeyboardDates((item, placeKey, change
   // The user went on, so the focus stays with them.
   else void reschedule(item, changes);
 });
+// What waits for another answer cannot be sent any more while the page closes.
+useEventListener(
+  () => (pending.value || isWaiting.value ? window : undefined),
+  "beforeunload",
+  (event) => {
+    flush();
+    if (isWaiting.value) event.preventDefault();
+  },
+);
 watch(pending, async (current) => {
   if (current) await revealBar(current.placeKey);
 });
@@ -349,6 +360,9 @@ defineExpose({
           @grab="grabBar"
         >
           <template #corner><slot name="corner" /></template>
+          <template #column="{ row, span }">
+            <slot name="column" :row="row" :span="span" />
+          </template>
           <template #name="{ row, isStacked }">
             <slot
               name="name"

@@ -1,3 +1,5 @@
+import { useEventListener } from "@vueuse/core";
+
 import type { ItemDates } from "~/utils/workItemSchedule";
 
 interface PendingDates {
@@ -21,7 +23,7 @@ interface KeyboardDates {
 /** How long to wait for another press, so that ten of them are one change. */
 const PAUSE_MS = 800;
 
-/** Changes dates day by day with keys, and saves once the user stops. */
+/** Changes dates day by day with keys, and saves once the user stops or leaves. */
 export function useKeyboardDates(
   save: (item: WorkItem, placeKey: string, changes: ItemDates) => void,
 ): KeyboardDates {
@@ -42,6 +44,11 @@ export function useKeyboardDates(
   }
 
   onScopeDispose(flush);
+  useEventListener(window, "pagehide", flush);
+  // A phone can end a page in the background without another word.
+  useEventListener(document, "visibilitychange", () => {
+    if (document.visibilityState === "hidden") flush();
+  });
 
   return {
     pending,

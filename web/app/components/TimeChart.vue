@@ -41,6 +41,8 @@ defineSlots<{
   name(props: { row: Row; isStacked: boolean }): unknown;
   /** Stands above the names, beside the days. */
   corner?(): unknown;
+  /** Says something about the days of a column in a row with `hasColumnTexts`. */
+  column?(props: { row: Row; span: DaySpan }): unknown;
 }>();
 
 const id = useId();
@@ -68,27 +70,20 @@ function placeSpan(span: DaySpan): { left: string; width: string } {
 
 /** The parts of the axis near the screen. */
 function listParts(unit: "column" | "heading"): DaySpan[] {
-  const parts = splitSpan(
-    props.range,
-    CHART_SCALES[props.scale][unit],
-    preferences.value.firstWeekday,
-  );
+  const parts = splitSpan(props.range, props.scale[unit], preferences.value.firstWeekday);
   return parts.filter((part) => hasCommonDay(part, shownDays.value));
 }
 const headings = computed(() =>
   listParts("heading").map((span) => ({
     span,
-    name:
-      CHART_SCALES[props.scale].heading === "year"
-        ? span.first.slice(0, 4)
-        : formatMonth(span.first),
+    name: props.scale.heading === "year" ? span.first.slice(0, 4) : formatMonth(span.first),
   })),
 );
 const columns = computed(() =>
   listParts("column").map((span) => ({
     span,
     name:
-      CHART_SCALES[props.scale].column === "month"
+      props.scale.column === "month"
         ? formatShortMonth(span.first)
         : String(Number(span.first.slice(-2))),
     isPresent: isInSpan(props.today, span),
@@ -293,6 +288,25 @@ defineExpose({
             >
               <slot name="name" :row="row" :is-stacked="sizes.isStacked" />
             </div>
+            <ul
+              v-if="row.hasColumnTexts"
+              class="absolute"
+              :style="{
+                left: `${sizes.nameWidth}px`,
+                top: `${sizes.nameHeight + ROW_PADDING}px`,
+                width: `${sizes.daysWidth}px`,
+                height: `${COLUMN_TEXTS_HEIGHT}px`,
+              }"
+            >
+              <li
+                v-for="{ span } in columns"
+                :key="span.first"
+                class="absolute inset-y-0"
+                :style="placeSpan(span)"
+              >
+                <slot name="column" :row="row" :span="span" />
+              </li>
+            </ul>
             <div
               class="absolute top-0 z-10"
               :style="{ left: `${sizes.nameWidth}px`, width: `${sizes.daysWidth}px` }"

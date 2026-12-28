@@ -1,12 +1,21 @@
 import type { DaySpan } from "./civilDays";
 import { addDays, countDays, endOfMonth, startOfMonth, startOfWeek } from "./civilDays";
 import type { Preferences } from "./preferences";
-import type { GanttScale } from "./savedViews";
+import type { GanttScale, TimelineScale } from "./savedViews";
 import type { WorkItem } from "./workItems";
 
-/** What a column of a chart over time stands for. */
-export type ChartScale = GanttScale;
-type TimeUnit = "day" | "week" | "month" | "quarter" | "year";
+export type TimeUnit = "day" | "week" | "month" | "quarter" | "year";
+
+/** How a chart over time divides its days. */
+export interface ChartScale {
+  /** What the columns are, and what stands above them. */
+  column: TimeUnit;
+  heading: TimeUnit;
+  /** How much the chart shows at once. */
+  period: TimeUnit;
+  /** The least width of a day in pixels. */
+  dayWidth: number;
+}
 
 /** A work item over its days. Without dates that the user may view, it has no bar. */
 export interface ChartBar {
@@ -22,6 +31,8 @@ export interface ChartRow {
   kind: "heading" | "bars";
   /** How many lines the bars take. */
   laneCount: number;
+  /** Whether a line above the bars says something about each column, with the slot `column`. */
+  hasColumnTexts?: boolean;
   bars: readonly ChartBar[];
 }
 
@@ -62,21 +73,17 @@ export interface BarPlace {
   goesOn: boolean;
 }
 
-export const CHART_SCALES: Record<
-  ChartScale,
-  {
-    /** What the columns are, and what stands above them. */
-    column: TimeUnit;
-    heading: TimeUnit;
-    /** How much the chart shows at once. */
-    period: TimeUnit;
-    /** The least width of a day in pixels. */
-    dayWidth: number;
-  }
-> = {
+export const GANTT_SCALES: Record<GanttScale, ChartScale> = {
   day: { column: "day", heading: "month", period: "month", dayWidth: 36 },
   week: { column: "week", heading: "month", period: "quarter", dayWidth: 14 },
   month: { column: "month", heading: "year", period: "year", dayWidth: 4 },
+};
+
+/** Here, the scale names the whole period, and each column is a part of it. */
+export const TIMELINE_SCALES: Record<TimelineScale, ChartScale> = {
+  week: { column: "day", heading: "month", period: "week", dayWidth: 44 },
+  month: { column: "week", heading: "month", period: "month", dayWidth: 20 },
+  quarter: { column: "month", heading: "year", period: "quarter", dayWidth: 6 },
 };
 
 const MONTHS_OF_QUARTER = 3;

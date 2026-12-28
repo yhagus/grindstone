@@ -50,6 +50,7 @@ const LANGUAGES = [
     oneDrawn: "Dependencies: 1",
     blockedFirst: "The one that reads “Blocked by” comes first",
     saveView: "Save changes",
+    list: "List",
   },
   {
     locale: "id-ID",
@@ -83,6 +84,7 @@ const LANGUAGES = [
     oneDrawn: "Ketergantungan: 1",
     blockedFirst: "Yang bertuliskan “Blocked by” lebih dahulu",
     saveView: "Simpan perubahan",
+    list: "Daftar",
   },
 ] as const;
 type Text = (typeof LANGUAGES)[number];
@@ -485,6 +487,71 @@ for (const text of LANGUAGES) {
       await keyboard.press("Tab");
       await page.getByRole("dialog").getByRole("button", { name: text.save }).click();
       await expect(barOf(page, "Print flyers")).toBeFocused();
+    });
+
+    test("saves the last key press of somebody who leaves at once", async ({ page, request }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const { listId } = await createWorkplace(request, workspace, owner, [], () => [
+        { title: "Print flyers", dueDate: "2026-03-10" },
+      ]);
+      const readDueDate = async () =>
+        (await readWorkItem(request, workspace, owner, "ATL-1")).dueDate;
+      const path = `/${workspace.slug}/lists/${listId}?view=gantt&gantt=day&date=2026-03-10`;
+      await openGantt(page, owner, text, path);
+      const flyers = barOf(page, "Print flyers");
+
+      await flyers.press("Shift+ArrowRight");
+      await page.reload();
+      await expect(barOf(page, "Print flyers", text.due("11 Mar 2026"))).toBeVisible();
+
+      // No click and no other focus comes before the change of the layout.
+      await flyers.press("Shift+ArrowRight");
+      await page.getByRole("button", { name: text.list, exact: true }).dispatchEvent("click");
+      await expect(chartOf(page)).toHaveCount(0);
+      await expect(page.getByText("12 Mar 2026")).toBeVisible();
+      await expect.poll(readDueDate).toBe("2026-03-12");
+
+      await page.goto(path);
+      await flyers.press("Shift+ArrowRight");
+      await page.close({ runBeforeUnload: true });
+      await expect.poll(readDueDate).toBe("2026-03-13");
+    });
+
+    test("asks before the tab closes while a change waits for the one before", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, ["user"]);
+      const workspace = await createWorkspace(request, owner);
+      const { listId } = await createWorkplace(request, workspace, owner, [], () => [
+        { title: "Print flyers", dueDate: "2026-03-10" },
+      ]);
+      await openGantt(
+        page,
+        owner,
+        text,
+        `/${workspace.slug}/lists/${listId}?view=gantt&gantt=day&date=2026-03-10`,
+      );
+      const { promise: released, resolve: release } = Promise.withResolvers<void>();
+      const held = page.waitForRequest((sent) => sent.method() === "PATCH");
+      await page.route(/\/work-items\/[^/]+$/, async (route) => {
+        if (route.request().method() === "PATCH") await released;
+        await route.continue();
+      });
+      const flyers = barOf(page, "Print flyers");
+      await flyers.press("Shift+ArrowRight");
+      await held;
+      await flyers.press("Shift+ArrowRight");
+      const question = page.waitForEvent("dialog");
+      await page.close({ runBeforeUnload: true });
+      expect((await question).type()).toBe("beforeunload");
+      await (await question).dismiss();
+      release();
+      await expect(barOf(page, "Print flyers", text.due("12 Mar 2026"))).toBeVisible();
+      await expect
+        .poll(async () => (await readWorkItem(request, workspace, owner, "ATL-1")).dueDate)
+        .toBe("2026-03-12");
     });
 
     test("leaves no trace of restricted work items and their links", async ({ page, request }) => {

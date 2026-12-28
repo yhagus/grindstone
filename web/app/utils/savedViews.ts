@@ -13,6 +13,8 @@ export type ViewLayout = SavedView["layout"];
 export type CalendarScale = "month" | "week";
 /** What a column of a Gantt stands for. */
 export type GanttScale = "day" | "week" | "month";
+/** How much a Timeline shows at once. */
+export type TimelineScale = "week" | "month" | "quarter";
 /** A kind of relationship that a Gantt draws, and which end of it comes first in time. */
 export type DrawnLink = components["schemas"]["SavedViewOptionsDrawnLink"];
 export type ViewVisibility = SavedView["visibility"];
@@ -38,6 +40,8 @@ export interface ViewState {
   ganttScale: GanttScale;
   /** `undefined` for the kinds that a Gantt draws by itself, and empty for none. */
   ganttLinks: readonly DrawnLink[] | undefined;
+  /** Counts only on a Timeline, like the one of a Calendar. */
+  timelineScale: TimelineScale;
 }
 
 /** What the tab shows that is not saved: every work item that is not archived. */
@@ -52,10 +56,18 @@ export const DEFAULT_VIEW: ViewState = {
   calendarScale: "month",
   ganttScale: "week",
   ganttLinks: undefined,
+  timelineScale: "month",
 };
 
-/** How a Board groups the work items until somebody chooses a field. */
-export const DEFAULT_BOARD_GROUP = "status";
+/** How a layout that always has groups makes them until somebody chooses a field. */
+export const DEFAULT_GROUPS = { board: "status", timeline: "assignees" } as const satisfies Partial<
+  Record<ViewLayout, string>
+>;
+
+/** Empty for a layout that needs no groups. */
+export function readDefaultGroup(layout: ViewLayout): string {
+  return layout === "board" || layout === "timeline" ? DEFAULT_GROUPS[layout] : "";
+}
 
 const LAYOUTS: Record<ViewLayout, true> = {
   list: true,
@@ -81,6 +93,7 @@ export interface ViewTexts {
   calendar: string;
   gantt: string;
   links: string;
+  timeline: string;
 }
 
 export const VIEW_TEXT_NAMES = [
@@ -94,6 +107,7 @@ export const VIEW_TEXT_NAMES = [
   "calendar",
   "gantt",
   "links",
+  "timeline",
 ] as const satisfies (keyof ViewTexts)[];
 
 export function writeView(state: ViewState): ViewTexts {
@@ -108,6 +122,7 @@ export function writeView(state: ViewState): ViewTexts {
     calendar: state.calendarScale,
     gantt: state.ganttScale,
     links: writeLinks(state.ganttLinks),
+    timeline: state.timelineScale,
   };
 }
 
@@ -129,6 +144,10 @@ export function readCalendarScale(text: string): CalendarScale {
 
 export function readGanttScale(text: string): GanttScale {
   return text === "day" || text === "month" ? text : DEFAULT_VIEW.ganttScale;
+}
+
+export function readTimelineScale(text: string): TimelineScale {
+  return text === "week" || text === "quarter" ? text : DEFAULT_VIEW.timelineScale;
 }
 
 function writeLinks(links: ViewState["ganttLinks"]): string {
@@ -170,6 +189,7 @@ export function findViewChanges(
     calendar: keep("calendar"),
     gantt: keep("gantt"),
     links: keep("links"),
+    timeline: keep("timeline"),
   };
 }
 
@@ -187,6 +207,7 @@ export function toViewState({ layout, definition }: SavedView): ViewState {
     calendarScale: readCalendarScale(definition.options?.calendar?.scale ?? ""),
     ganttScale: readGanttScale(definition.options?.gantt?.scale ?? ""),
     ganttLinks: definition.options?.gantt?.links,
+    timelineScale: readTimelineScale(definition.options?.timeline?.scale ?? ""),
   };
 }
 
@@ -207,20 +228,22 @@ export function toViewDefinition(state: ViewState, former?: ViewDefinition): Vie
 
 /** Holds a setting of a layout only once somebody chose it. */
 function toViewOptions(
-  { calendarScale, ganttScale, ganttLinks }: ViewState,
+  { calendarScale, ganttScale, ganttLinks, timelineScale }: ViewState,
   former: ViewDefinition["options"],
 ): ViewDefinition["options"] {
   const isCalendarKept = readCalendarScale(former?.calendar?.scale ?? "") === calendarScale;
   const isGanttKept =
     readGanttScale(former?.gantt?.scale ?? "") === ganttScale &&
     isSame(former?.gantt?.links, ganttLinks);
-  if (isCalendarKept && isGanttKept) return former;
+  const isTimelineKept = readTimelineScale(former?.timeline?.scale ?? "") === timelineScale;
+  if (isCalendarKept && isGanttKept && isTimelineKept) return former;
   return {
     ...former,
     calendar: isCalendarKept ? former?.calendar : { scale: calendarScale },
     gantt: isGanttKept
       ? former?.gantt
       : { scale: ganttScale, links: ganttLinks && [...ganttLinks] },
+    timeline: isTimelineKept ? former?.timeline : { scale: timelineScale },
   };
 }
 

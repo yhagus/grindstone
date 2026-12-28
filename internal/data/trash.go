@@ -247,6 +247,9 @@ func (w workspaceWriter) TrashWorkItems(ctx context.Context, d biz.Deletion, ids
 	if err := tx.Create(&row).Error; err != nil {
 		return nil, err
 	}
+	if err := noteItemsShowing(tx, d.WorkspaceID, ids...); err != nil {
+		return nil, err
+	}
 	return markWorkItems(tx, biz.ItemDeleted, "deletion_id = @deletion", "id = ANY(CAST(@ids AS uuid[]))",
 		map[string]any{"deletion": d.ID, "ids": anyOf(ids)}, d.WorkspaceID, d.DeletedBy, d.DeletedAt)
 }
@@ -255,6 +258,13 @@ func (w workspaceWriter) UntrashWorkItems(ctx context.Context, d biz.Deletion, a
 	tx := w.tx.WithContext(ctx)
 	recorded, err := markWorkItems(tx, biz.ItemRestored, "deletion_id = NULL", "deletion_id = @deletion", map[string]any{"deletion": d.ID}, d.WorkspaceID, actorID, at)
 	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(recorded))
+	for i, a := range recorded {
+		ids[i] = a.ItemID
+	}
+	if err := noteItemsShowing(tx, d.WorkspaceID, ids...); err != nil {
 		return nil, err
 	}
 	return recorded, tx.Where("id = ?", d.ID).Delete(&deletion{}).Error
@@ -354,6 +364,9 @@ func (w workspaceWriter) Purge(ctx context.Context, d biz.Deletion) error {
 			return err
 		}
 		if err := noteItemsBefore(ctx, tx, ids...); err != nil {
+			return err
+		}
+		if err := noteItemsShowing(tx, d.WorkspaceID, ids...); err != nil {
 			return err
 		}
 		if err := tx.Exec("DELETE FROM work_items WHERE deletion_id = ?", d.ID).Error; err != nil {

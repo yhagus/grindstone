@@ -4,6 +4,7 @@ import type { RouteLocationNormalized } from "vue-router";
 import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
 import { cycleMessages } from "~/messages/cycles";
+import { moduleMessages } from "~/messages/modules";
 import { projectMessages } from "~/messages/projects";
 import { workItemMessages } from "~/messages/workItems";
 
@@ -20,6 +21,7 @@ const router = useRouter();
 const messages = useMessages(projectMessages);
 const workItemTexts = useMessages(workItemMessages);
 const cycleTexts = useMessages(cycleMessages);
+const moduleTexts = useMessages(moduleMessages);
 const { project, isUnavailable, failure, reload } = useProjectAddress(props.workspace.id);
 useProjectAccess(project, isUnavailable, reload);
 
@@ -65,6 +67,11 @@ const screens = computed(() => {
       isOffered: openFeatures.includes("cycles"),
     },
     {
+      path: `${path}/modules`,
+      label: moduleTexts.value.title,
+      isOffered: openFeatures.includes("modules"),
+    },
+    {
       path: `${path}/members`,
       label: messages.value.members.title,
       isOffered: permissions.includes("membership.assign_roles"),
@@ -85,8 +92,12 @@ function isWithin(path: string): boolean {
 
 announceBreadcrumbs(() => {
   if (partOfProject.value && projectById.value) {
-    const path = `${toProjectPath(props.workspace.slug, partOfProject.value)}/cycles`;
-    return [{ label: nameEntry(projectById.value) }, { label: cycleTexts.value.title, path }];
+    const path = toProjectPath(props.workspace.slug, partOfProject.value);
+    const openPages = [
+      { label: cycleTexts.value.title, path: `${path}/cycles` },
+      { label: moduleTexts.value.title, path: `${path}/modules` },
+    ].filter((page) => isWithin(page.path));
+    return [{ label: nameEntry(projectById.value) }, ...openPages];
   }
   const [overview, ...others] = screens.value;
   if (!project.value || !overview) return [];
@@ -95,9 +106,10 @@ announceBreadcrumbs(() => {
   return [{ label: project.value.name, path: overview.path, icon }, ...current];
 });
 
-/** Another cycle has the same page, but everything on it is another. */
+/** Another cycle or module has the same page, but everything on it is another. */
 function toPageKey(projectId: string | undefined, page: RouteLocationNormalized): string {
-  return [projectId, String(page.name), page.params.cycle].filter(Boolean).join(":");
+  const { cycle, module } = page.params;
+  return [projectId, String(page.name), cycle, module].filter(Boolean).join(":");
 }
 
 /** Puts the current identifier in place of a former one. The rest of the link stays. */

@@ -107,6 +107,8 @@ const (
 	RestoreParentUnavailable Failure = "RESTORE_PARENT_UNAVAILABLE"
 	// AmbiguousPlace rejects a query in more than one of a project, a folder and a list.
 	AmbiguousPlace Failure = "AMBIGUOUS_PLACE"
+	// MisplacedMyWork rejects My Work together with a project, a folder or a list as one place.
+	MisplacedMyWork Failure = "MISPLACED_MY_WORK"
 	// MisplacedGroupLimit rejects a limit for each group in a query without groups, for one
 	// group and for a later page.
 	MisplacedGroupLimit Failure = "MISPLACED_GROUP_LIMIT"
@@ -438,6 +440,8 @@ const (
 	// ViewWithoutOwner rejects to end the sharing of a view whose owner left the workspace or
 	// is deleted, because nobody could find it then.
 	ViewWithoutOwner Failure = "VIEW_WITHOUT_OWNER"
+	// SharedMyWork rejects a shared view in My Work, where everybody has their own.
+	SharedMyWork Failure = "SHARED_MY_WORK"
 	// UnstorableDefinition rejects the definition of a saved view that is too long or that
 	// PostgreSQL cannot keep.
 	UnstorableDefinition Failure = "UNSTORABLE_DEFINITION"

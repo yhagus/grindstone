@@ -47,10 +47,12 @@ type SavedView struct {
 // where older views lack them.
 type SavedViewDefinition struct {
 	// Query and Archived are those of WorkItemFilter.
-	Query    string              `json:"query,omitempty"`
-	Archived bool                `json:"archived,omitempty"`
-	Filter   *WorkItemExpression `json:"filter,omitempty"`
-	Sorts    []WorkItemSort      `json:"sorts,omitempty"`
+	Query    string `json:"query,omitempty"`
+	Archived bool   `json:"archived,omitempty"`
+	// MyWork is that of WorkItemQuery.
+	MyWork MyWorkGroup         `json:"myWork,omitempty"`
+	Filter *WorkItemExpression `json:"filter,omitempty"`
+	Sorts  []WorkItemSort      `json:"sorts,omitempty"`
 	// GroupBy is empty for no groups.
 	GroupBy string `json:"groupBy,omitempty"`
 	// Properties are the fields to show in this order, nil for those that the layout shows
@@ -60,15 +62,23 @@ type SavedViewDefinition struct {
 	Options *ViewOptions `json:"options,omitempty"`
 }
 
-// ViewPlace is where a view is a tab. At most one ID is set, and none for the whole
+// ViewPlace is where a view is a tab. At most one member is set, and none for the whole
 // workspace.
-type ViewPlace struct{ ProjectID, FolderID, ListID string }
+type ViewPlace struct {
+	ProjectID, FolderID, ListID string
+	// MyWork is the page with the personal work of each member. It has only personal views.
+	MyWork bool
+}
 
-// canonical returns p with its IDs as PostgreSQL writes them, or AmbiguousPlace.
+// canonical returns p with its IDs as PostgreSQL writes them, or AmbiguousPlace or
+// MisplacedMyWork.
 func (p ViewPlace) canonical() (ViewPlace, error) {
-	p = ViewPlace{strings.ToLower(p.ProjectID), strings.ToLower(p.FolderID), strings.ToLower(p.ListID)}
+	p.ProjectID, p.FolderID, p.ListID = strings.ToLower(p.ProjectID), strings.ToLower(p.FolderID), strings.ToLower(p.ListID)
 	if severalPlaces(p.ProjectID, p.FolderID, p.ListID) {
 		return ViewPlace{}, AmbiguousPlace
+	}
+	if p.MyWork && p != (ViewPlace{MyWork: true}) {
+		return ViewPlace{}, MisplacedMyWork
 	}
 	return p, nil
 }
@@ -79,6 +89,9 @@ func (p ViewPlace) describe(details map[string]any) {
 		if id != "" {
 			details[key] = id
 		}
+	}
+	if p.MyWork {
+		details["my_work"] = true
 	}
 }
 

@@ -545,7 +545,7 @@ navigation of their own in each workspace, which ends with the membership.
 | `expandedBranches` | `[]` | The IDs of up to 500 different projects and folders that are open in the sidebar |
 
 - A list replaces the former one, and `[]` clears it.
-- The destinations are `home`, `inbox`, `projects`, `members`, `access` and `trash` for every member, `roles` for
+- The destinations are `home`, `inbox`, `my-work`, `projects`, `members`, `access` and `trash` for every member, `roles` for
   whoever may [read the roles](#roles-of-a-workspace), `workflows` for whoever may
   [read the workflows](#workflows), `work-item-settings` for whoever holds `work_item.configure`,
   `custom-fields` for whoever holds `field.manage`,
@@ -1135,7 +1135,8 @@ To show custom fields too, and to fill groups without one request for each, add 
   either is undated.
 - `itemIds` are 1 to 100 work items, and the query finds no others. One that does not match, that is gone or that the caller may not view is just
   missing. After a [live update](#live-updates) this tells which of the changed ones are in a view now.
-- Both narrow the query like `filter`: for `total`, `groups` and every page, and together with all other members.
+- `myWork` keeps one group of the [personal work](#my-work) of the caller.
+- These three narrow the query like `filter`: for `total`, `groups` and every page, and together with all other members.
 - `fields` are the keys of up to 50 custom fields. Each work item then has `customFields` with these as `GET …/work-items/{itemId}` shows
   them: `null` for no value, and none that the caller may not view there or that the list does not enable, unless it has a value. `editableFields` includes
   those of them that the caller may change. `references` names the work items in the values. The names of people are those of the members,
@@ -1150,9 +1151,34 @@ To show custom fields too, and to fill groups without one request for each, add 
   operator that the field does not have and a value that it cannot have. A wrong range fails on `schedule`, `schedule.from` or `schedule.to`.
 - `cursor` belongs to one caller and one query. Only `limit` and `fields` may differ. Any other one fails on `cursor`.
 
+#### My Work
+
+Everybody finds their own work of a workspace in eight groups, over all projects that they reach. `myWork` in a [query](#queries-of-work-items) names one, and
+every other member of the query works with it.
+
+| `myWork` | Finds |
+| --- | --- |
+| `today`, `overdue`, `upcoming`, `no_due_date` | Open work items that are assigned to the caller, by their due date |
+| `completed` | Completed and cancelled ones that are assigned to the caller |
+| `created` | Open ones that the caller created |
+| `subscribed` | Open ones that the caller [follows](#following-a-work-item) |
+| `delegated` | Open ones to which the caller assigned somebody else who is still assigned |
+
+- `GET /api/v1/workspaces/{workspaceId}/my-work/counts?timeZone=Asia/Jakarta` answers how many work items each group has: `today`, `overdue`, `upcoming`,
+  `noDueDate`, `created`, `subscribed`, `delegated` and `completed`.
+- A day begins at midnight in the time zone of the preferences, or in `timeZone` while they leave it to the device. So a work item can be in another group after midnight
+  without a [live update](#live-updates).
+- Open is what is neither completed nor cancelled. Archived work items are in no group, unless the query asks for them with `archived`.
+- A field that the caller may not view on a work item has no value there. With a hidden due date the work item is in `no_due_date`, and with hidden assignees only in
+  `created` and `subscribed`.
+- Whoever creates a work item assigned its first assignees, also the default one of the project. An assignee who stays through later edits keeps who assigned them. For
+  assignments from before this version the history tells it, as far as it knows.
+- To plan a work item for another day, [change](#work-items) its `dueDate`. Nothing in the [inbox](#inbox) changes the groups, except following a work item.
+- [Saved views](#saved-views) with `inMyWork` keep personal selections.
+
 #### Saved views
 
-A saved view is a tab over the work items of the workspace, a project, a folder or a list. It holds a
+A saved view is a tab over the work items of the workspace, a project, a folder or a list, or over [My Work](#my-work). It holds a
 [query](#queries-of-work-items) and how to show the result, never work items, and gives access to none. The paths follow
 `/api/v1/workspaces/{workspaceId}`.
 
@@ -1169,9 +1195,11 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 - The place is at most one of `projectId`, `folderId` and `listId`, and the workspace without them. It never changes, but a folder
   or list that moves takes its views along, and the access to them follows. A place that the caller does not reach
   answers 404, also when they can view a single work item there. Every member reaches the workspace.
+- `"inMyWork": true` instead of these, or `?inMyWork=true`, is the place of [My Work](#my-work). Every member has views of their own there, and a shared one
+  answers 400 `VALIDATION_FAILED` on `visibility`.
 - `visibility` is `personal` or `shared`, and `layout` is `list`, `board`, `calendar`, `spreadsheet`, `gantt` or `timeline`. Nobody but
   its owner can find a personal view, whatever they hold. `canEdit` says whether the caller may change the view.
-- `definition` has the members `query`, `archived`, `filter`, `sorts` and `groupBy` of a query, and `properties`, the keys of the fields to
+- `definition` has the members `query`, `archived`, `myWork`, `filter`, `sorts` and `groupBy` of a query, and `properties`, the keys of the fields to
   show in their order, which are those of a query. Without `properties` the layout decides. `me` and relative dates stay as they are, so a view means something
   else for each viewer. Send these members with the place to `work-item-query` to get its work items.
 - `options` in the definition has the settings of single layouts. Each member can be left out, and stays while the view has another layout:
@@ -1223,6 +1251,7 @@ reads those through the operations above, which apply its rights. Every message 
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
   one, and one message can stand for several changes. After a reconnect, read everything again.
+- Whoever begins to [follow](#following-a-work-item) a work item or stops gets it in `changed`, in all of their connections. Nobody else does.
 - Work items that get an estimate, or go into or out of a cycle or module, are in `changed`. A cycle that starts, closes or hands
   its work on is a `refresh`, because it changes what others count.
 - A work item is in `changed` as well when it shows another one that got a new title or key, went to the Trash or came back:

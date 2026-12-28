@@ -1,0 +1,208 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/progress.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// ModuleService groups the work of a project by deliverable.
+service ModuleService {
+  rpc ListModules(ListModulesRequest) returns (Modules) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/modules"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateModule(CreateModuleRequest) returns (ModuleView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/modules" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetModule(GetModuleRequest) returns (ModuleView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/modules/{module_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateModule(UpdateModuleRequest) returns (ModuleView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/modules/{module_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteModule(DeleteModuleRequest) returns (DeleteModuleResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/modules/{module_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ArchiveModule(ArchiveModuleRequest) returns (ModuleView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/modules/{module_id}/archive" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UnarchiveModule(UnarchiveModuleRequest) returns (ModuleView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/modules/{module_id}/unarchive" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListModuleItems(ListModuleItemsRequest) returns (ListModuleItemsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/modules/{module_id}/items"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc AddModuleItems(AddModuleItemsRequest) returns (ModuleView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/modules/{module_id}/items" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc RemoveModuleItem(RemoveModuleItemRequest) returns (RemoveModuleItemResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/modules/{module_id}/items/{item_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message ModuleView {
+  // Lists of their own, so that a field can be absent instead of empty.
+  message Members { repeated WorkItemView.Person values = 1; }
+  message Links { repeated ModuleLink values = 1; }
+  string id = 1;
+  string name = 2;
+  // Absent for a caller who reaches only a part of the project.
+  optional string description = 3;
+  // Absent for nobody.
+  optional WorkItemView.Person lead = 4;
+  // By name. Absent as the description is.
+  optional Members members = 5;
+  string status = 6;
+  // YYYY-MM-DD. Empty for none.
+  string start_date = 7;
+  // YYYY-MM-DD. Empty for none.
+  string due_date = 8;
+  // In their order. Absent as the description is.
+  optional Links links = 9;
+  // Absent unless the module is archived.
+  optional google.protobuf.Timestamp archived_at = 10;
+  // Whether the caller reaches only a part of the project.
+  bool is_limited = 11;
+  ItemProgress progress = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+// ModuleLink leads to something about a module.
+message ModuleLink {
+  string title = 1 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  // An http or https URL.
+  string url = 2 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+}
+// Modules are those of a project that the caller finds, by name.
+message Modules { repeated ModuleView items = 1; }
+
+message ListModulesRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  optional bool archived = 3;
+}
+// ModuleMemberIds are all members of a module.
+message ModuleMemberIds {
+  repeated string values = 1 [(buf.validate.field).repeated = {
+    max_items: 100
+    items: {
+      string: {uuid: true}
+    }
+  }];
+}
+// ModuleLinks are all links of a module, in their order.
+message ModuleLinks {
+  repeated ModuleLink values = 1 [(buf.validate.field).repeated.max_items = 50];
+}
+message CreateModuleRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 4 [(buf.validate.field).string.max_len = 50000];
+  // A member who can see the project. Empty for nobody. Without it the caller.
+  optional string lead_id = 5 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // Members who can see the project.
+  ModuleMemberIds member_ids = 6;
+  // BACKLOG when it is absent.
+  optional string status = 7 [(buf.validate.field).string = {in: ["BACKLOG", "PLANNED", "IN_PROGRESS", "PAUSED", "COMPLETED", "CANCELLED"]}];
+  // YYYY-MM-DD. Empty for none.
+  optional string start_date = 8 [(buf.validate.field).string.max_len = 10];
+  // YYYY-MM-DD, not before start_date. Empty for none.
+  optional string due_date = 9 [(buf.validate.field).string.max_len = 10];
+  ModuleLinks links = 10;
+}
+message GetModuleRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string module_id = 3;
+}
+message UpdateModuleRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string module_id = 3;
+  // updated_at of the ModuleView that the edit started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+  optional string name = 5 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 6 [(buf.validate.field).string.max_len = 50000];
+  // A member who can see the project. Empty for nobody.
+  optional string lead_id = 7 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // Replaces all members.
+  ModuleMemberIds member_ids = 8;
+  optional string status = 9 [(buf.validate.field).string = {in: ["BACKLOG", "PLANNED", "IN_PROGRESS", "PAUSED", "COMPLETED", "CANCELLED"]}];
+  // YYYY-MM-DD. Empty for none.
+  optional string start_date = 10 [(buf.validate.field).string.max_len = 10];
+  // YYYY-MM-DD, not before start_date. Empty for none.
+  optional string due_date = 11 [(buf.validate.field).string.max_len = 10];
+  // Replaces all links.
+  ModuleLinks links = 12;
+}
+message DeleteModuleRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string module_id = 3;
+}
+message DeleteModuleResponse {}
+message ArchiveModuleRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string module_id = 3;
+  // updated_at of the ModuleView that the change started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+}
+message UnarchiveModuleRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string module_id = 3;
+  // updated_at of the ModuleView that the change started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+}
+
+message ListModuleItemsRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string module_id = 3;
+  optional int32 page = 4 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 5 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListModuleItemsResponse {
+  // The newest first.
+  repeated WorkItemView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message AddModuleItemsRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string module_id = 3;
+  // Work items of the project, in any of its lists. One that the module has already stays.
+  repeated string item_ids = 4 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 100
+    items: {
+      string: {uuid: true}
+    }
+  }];
+}
+message RemoveModuleItemRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string module_id = 3;
+  string item_id = 4;
+}
+message RemoveModuleItemResponse {}

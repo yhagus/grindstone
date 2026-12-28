@@ -26,14 +26,6 @@ func findItemCycles(db *gorm.DB, itemIDs []string) ([]itemCycle, error) {
 	return found, err
 }
 
-// VisibleCycleItems implements biz.CycleReader.
-func (s *Store) VisibleCycleItems(ctx context.Context, actor biz.Actor, c biz.Cycle, offset, limit int) ([]biz.WorkItem, int, error) {
-	db := s.db.WithContext(ctx)
-	visible := db.Table("(?) AS listed", visibleCycleItems(db, actor, c.WorkspaceID).Where("cycles.id = ?", c.ID)).
-		Joins("JOIN work_items ON work_items.id = listed.item_id AND work_items.archived_at IS NULL").Session(&gorm.Session{})
-	return pageOfWorkItems(db, visible, offset, limit)
-}
-
 func (w workspaceWriter) CycleMembers(ctx context.Context, c biz.Cycle) ([]string, error) {
 	var ids []string
 	err := w.tx.WithContext(ctx).Table("cycle_memberships").Where("workspace_id = ? AND cycle_id = ? AND removed_at IS NULL", c.WorkspaceID, c.ID).Pluck("item_id", &ids).Error

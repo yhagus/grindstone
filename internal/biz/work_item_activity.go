@@ -92,6 +92,7 @@ var itemFieldValues = []struct {
 	{EstimateField, func(i WorkItem) any { return referenceValue(i.Estimate) }},
 	{LabelsField, func(i WorkItem) any { return referencesValue(i.Labels) }},
 	{CyclesField, func(i WorkItem) any { return referencesValue(i.cycleNames()) }},
+	{ModulesField, func(i WorkItem) any { return referencesValue(i.moduleNames()) }},
 	{AssigneesField, func(i WorkItem) any { return referencesValue(i.assigned()) }},
 	{PrimaryField, func(i WorkItem) any { return referenceValue(i.primary()) }},
 	{StartDateField, func(i WorkItem) any { return textValue(i.StartDate) }},

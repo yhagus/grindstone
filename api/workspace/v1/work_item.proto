@@ -97,6 +97,11 @@ message WorkItemView {
     string state = 3;
   }
   message Cycles { repeated Cycle values = 1; }
+  message Module {
+    string id = 1;
+    string name = 2;
+  }
+  message Modules { repeated Module values = 1; }
   message FieldKeys { repeated string values = 1; }
   // Transition is one that the caller holds a grant for from the present status. The work
   // item can still lack what it requires.
@@ -158,6 +163,8 @@ message WorkItemView {
   optional string estimate_label = 25;
   // Those that are planned or active, by their dates.
   optional Cycles cycles = 26;
+  // Those that are not archived, by name.
+  optional Modules modules = 27;
 }
 
 message GetWorkItemFormRequest {

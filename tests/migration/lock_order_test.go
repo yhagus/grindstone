@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"grindstone/internal/conf"
 	"grindstone/tests/support"
@@ -411,6 +412,47 @@ func testLockOrder(t *testing.T) {
 							meet(t, "cycles", planned.ID, end, change)
 						} else {
 							meet(t, "cycles", planned.ID, change, end)
+						}
+					})
+				}
+			}
+		})
+		// The user is in no other place of the project, so only this one makes a change wait for them.
+		t.Run("the end of an account that only a cycle or module names", func(t *testing.T) {
+			s := a.newWorkplace(t, fmt.Sprintf("named-host-%d", round), "NAMED")
+			p := s.project.ID
+			s.allowParallel(t, s.owner, p, true, 200, "")
+			for i, c := range []struct {
+				name string
+				// add returns the path of what names the user, and its revision.
+				add func(id string) (path string, updatedAt time.Time)
+			}{
+				{"owner", func(id string) (string, time.Time) {
+					c, _ := s.cycle(t, s.owner, p, "Cycle", "2027-01-01", "2027-01-31", `"ownerId":"`+id+`"`, 201, "")
+					return s.cyclePath(p, "/"+c.ID), c.UpdatedAt
+				}},
+				{"lead", func(id string) (string, time.Time) {
+					m, _ := s.module(t, s.owner, p, "Module", `"leadId":"`+id+`"`, 201, "")
+					return s.modulePath(p, "/"+m.ID), m.UpdatedAt
+				}},
+				{"member", func(id string) (string, time.Time) {
+					m, _ := s.module(t, s.owner, p, "Module", `"leadId":"","memberIds":["`+id+`"]`, 201, "")
+					return s.modulePath(p, "/"+m.ID), m.UpdatedAt
+				}},
+			} {
+				for _, deletionFirst := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s, deletion first %t", c.name, deletionFirst), func(t *testing.T) {
+						id, _ := s.member(t, fmt.Sprintf("named-%d-%t-%d", i, deletionFirst, round), s.roles(t)["Member"])
+						path, updatedAt := c.add(id)
+						end, change := request("DELETE", "users/"+id, "", a.token, 204), request("PATCH", path, `{"updatedAt":"`+written(updatedAt)+`","name":"Renamed"}`, s.owner, 200)
+						if deletionFirst {
+							meet(t, "users", id, end, change)
+						} else {
+							meet(t, "users", id, change, end)
+						}
+						b, _ := apiHTTP(t, a.base, "GET", path, "", s.owner, 200, "")
+						if strings.Contains(string(b), id) || !strings.Contains(string(b), `"name":"Renamed"`) {
+							t.Errorf("afterwards it is %s, want it renamed and without the user", b)
 						}
 					})
 				}

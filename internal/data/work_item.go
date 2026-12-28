@@ -139,6 +139,14 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 		item := &items[index[c.ItemID]]
 		item.Cycles = append(item.Cycles, biz.ItemCycle{NamedReference: biz.NamedReference{ID: c.CycleID, Name: c.Name}, State: c.State})
 	}
+	modules, err := findItemModules(fresh, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range modules {
+		item := &items[index[m.ItemID]]
+		item.Modules = append(item.Modules, biz.ItemModule{NamedReference: biz.NamedReference{ID: m.ModuleID, Name: m.Name}, Archived: m.IsArchived})
+	}
 	return items, nil
 }
 

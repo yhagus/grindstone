@@ -39,7 +39,7 @@ func (uc CycleUsecase) Cycles(ctx context.Context, actor Actor, workspaceID, pro
 		if err != nil {
 			return err
 		}
-		found, err = viewer.reached(ctx, r, cycles...)
+		found, err = reachedCycles(ctx, r, viewer, cycles...)
 		return err
 	})
 	if err != nil {
@@ -319,22 +319,11 @@ func cycleEvent(action AuditAction, workspaceID, projectID, id string) AuditEven
 		Details: map[string]any{"project_id": strings.ToLower(projectID), "cycle_id": strings.ToLower(id)}}
 }
 
-// manage runs change with the workspace and the users locked whom the project mentions or
-// people names, if the actor holds permission in the project.
+// manage runs change with the project that lockManaged returns.
 func (uc CycleUsecase) manage(ctx context.Context, actor Actor, workspaceID, projectID, permission string, people []string, change func(w CycleWriter, p Project) error) error {
 	return uc.Repo.WithCycleTransaction(ctx, func(w CycleWriter) error {
-		workspace, err := lockAround(ctx, w, actor, workspaceID, projectID, people...)
+		p, err := lockManaged(ctx, w, actor, workspaceID, projectID, permission, people...)
 		if err != nil {
-			return err
-		}
-		p, err := w.Project(ctx, workspace.ID, projectID)
-		if err != nil {
-			return err
-		}
-		if _, err := requireReached(ctx, w, actor, workspace.ID, p.ID, permission); err != nil {
-			return err
-		}
-		if err := p.requireActive(); err != nil {
 			return err
 		}
 		return change(w, p)

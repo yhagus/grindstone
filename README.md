@@ -889,6 +889,36 @@ A cycle is a period for which a project plans work. The paths follow
 - The other conflicts are 409 `CYCLE_CHANGED`, `CYCLE_NOT_PLANNED` for the start or deletion of a cycle that was started, `CYCLE_CLOSED`,
   `PROJECT_CHANGED` and `PROJECT_ARCHIVED`.
 
+#### Modules
+
+A module is a deliverable by which a project groups work, whatever the lists and cycles of the work items are. The paths follow
+`/api/v1/workspaces/{workspaceId}/projects/{projectId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/modules`, `GET …/modules/{moduleId}` | Reaching the project or a part of it | Lists the modules by name, only the archived ones with `?archived=true` and otherwise the others, or shows one |
+| `POST …/modules` with `{"name": "Payments", "description": "", "leadId": "<user ID>", "memberIds": ["<user ID>"], "status": "PLANNED", "startDate": "2027-01-04", "dueDate": "", "links": [{"title": "Brief", "url": "https://example.com"}]}` | `module.manage` | Adds a module. Only the name is required |
+| `PATCH …/modules/{moduleId}` with `{"updatedAt": "<updatedAt>", "status": "PAUSED"}` | `module.manage` | Changes the given fields. `memberIds` and `links` replace the whole list |
+| `POST …/modules/{moduleId}/archive` and `/unarchive` with `{"updatedAt": "<updatedAt>"}` | `module.manage` | Sets the module aside, or brings it back |
+| `DELETE …/modules/{moduleId}` | `module.manage` | Deletes the module, also an archived one, and leaves its work items |
+| `GET …/modules/{moduleId}/items` | As for the module | Lists its work items, the newest first |
+| `POST …/modules/{moduleId}/items` with `{"itemIds": ["<work item ID>"]}` | `work_item.edit_field` for `modules` on each | Adds up to 100 work items, all of them or none |
+| `DELETE …/modules/{moduleId}/items/{itemId}` | `work_item.edit_field` for `modules` | Takes the work item out |
+
+- `status` is `BACKLOG`, `PLANNED`, `IN_PROGRESS`, `PAUSED`, `COMPLETED` or `CANCELLED`. People set it, and the work items do not
+  change it. Both dates can be empty. A due date before the start answers 400 `VALIDATION_FAILED`, and so does a link that is no http
+  or https address. A module has up to 100 members and 50 links, and a project up to 200 modules that are not archived.
+- The lead and the members are members who can see the project. `leadId` is empty for nobody and the caller when it is absent.
+  Neither gives any authority, and leaving the workspace ends both.
+- A work item can be in several modules and counts in each. The modules of a work item are the field `modules` in grants, with
+  the rules of the field `cycles`. The work item shows those that are not archived.
+- An archived module stays readable. Every other change of it, also adding or removing work items, answers 409 `MODULE_ARCHIVED`,
+  except its deletion. Its work items stay as they are, and show it again after `/unarchive`.
+- A move within the project keeps the modules. A move to another project ends them, also the archived ones.
+- Somebody who reaches only a part of the project finds the modules with a work item whose modules they may view, with
+  `"isLimited": true` and without the description, members and links. Every other module is 404 `NOT_FOUND`.
+- The other conflicts are 409 `MODULE_CHANGED`, `PROJECT_ARCHIVED` and `WORK_ITEM_ARCHIVED`.
+
 #### Custom fields
 
 A workspace defines fields of its own for work items, and each project and list chooses among them. Another field needs
@@ -1083,7 +1113,7 @@ Up to 100 work items move together to another list of the workspace, all or none
 - A preview names in `statuses` and `types` what the destination does not have. The move sends a replacement for each in
   `statusReplacements` and `typeReplacements`, by the rule for the [effect of a status](#workflows). `fields` need a value in
   `fieldValues`, with `work_item.edit_field` for the key at the destination. A required field with a default gets that.
-- `discarded` names the labels and the open cycles of another project, an estimate in another scale than that of the destination, assignees who could not view the work item there, and values in custom fields
+- `discarded` names the labels, open cycles and modules of another project, an estimate in another scale than that of the destination, assignees who could not view the work item there, and values in custom fields
   that the destination does not enable. `hiddenDiscarded` counts the fields that the caller may not view. The move needs
   `"acceptDiscarded": true` for either. A type that the caller may not view counts as lost and becomes the first one offered.
 - 409 `MOVE_MAPPING_REQUIRED` names in `details` each member of the request that lacks a decision. The other conflicts are
@@ -1438,7 +1468,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, cycle, work item template, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, cycle, module, work item template, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -1449,7 +1479,7 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.start` with a `cycle_id`, and of refused changes of their work items, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.start` with a `cycle_id`, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

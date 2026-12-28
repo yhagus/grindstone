@@ -29,6 +29,7 @@ type Services struct {
 	EstimationScales   *service.EstimationScaleService
 	Progress           *service.ProgressService
 	Cycles             *service.CycleService
+	Modules            *service.ModuleService
 	ProjectWorkItems   *service.ProjectWorkItemService
 	CustomFields       *service.CustomFieldService
 	FieldActivations   *service.FieldActivationService

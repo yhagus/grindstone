@@ -1,4 +1,4 @@
-import { DEFAULT_BOARD_GROUP } from "./savedViews";
+import { DEFAULT_GROUPS } from "./savedViews";
 import type { ViewLayout } from "./savedViews";
 import type { StandardQueryFieldKey } from "./workItemQueryFields";
 import { readWorkItemValues, toWorkItemFieldKey } from "./workItems";
@@ -73,8 +73,8 @@ export function listStandardProperties(
   return standard.filter((key) => {
     if (key === "list") return !isOneList;
     // A layout over time says both dates by itself.
-    if (key === "due_date") return layout !== "calendar" && layout !== "gantt";
-    return key !== "status" || !isBoard || (groupBy !== "" && groupBy !== DEFAULT_BOARD_GROUP);
+    if (key === "due_date") return !["calendar", "gantt", "timeline"].includes(layout);
+    return key !== "status" || !isBoard || (groupBy !== "" && groupBy !== DEFAULT_GROUPS.board);
   });
 }
 

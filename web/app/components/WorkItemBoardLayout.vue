@@ -14,7 +14,7 @@ const emit = defineEmits<{
 }>();
 defineSlots<{ failure(): unknown; empty(): unknown }>();
 
-const groupKey = computed(() => props.groupBy || DEFAULT_BOARD_GROUP);
+const groupKey = computed(() => props.groupBy || DEFAULT_GROUPS.board);
 const control = useTemplateRef<WorkItemLayoutControl>("control");
 const columns = useTemplateRef("columns");
 

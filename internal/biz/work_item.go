@@ -30,6 +30,8 @@ type WorkItem struct {
 	// a former scale of the project is not here.
 	Estimate    NamedReference
 	Description string
+	// Cycles are those that have the work item and are not closed, by their dates.
+	Cycles []ItemCycle
 	// Labels and Assignees are ordered by name.
 	Labels    []NamedReference
 	Assignees []Assignee
@@ -99,11 +101,14 @@ const (
 	// EditWorkItemField is about it.
 	titleField = "title"
 	// StatusItemField is no field that anybody can be allowed to edit: its transitions are.
-	StatusItemField     = "status"
-	DescriptionField    = "description"
-	TypeItemField       = "type"
-	PriorityItemField   = "priority"
-	LabelsField         = "labels"
+	StatusItemField   = "status"
+	DescriptionField  = "description"
+	TypeItemField     = "type"
+	PriorityItemField = "priority"
+	LabelsField       = "labels"
+	// CyclesField needs EditWorkItemField for a change of the cycles that have the work item,
+	// which is an operation of its own.
+	CyclesField         = "cycles"
 	AssigneesField      = "assignees"
 	PrimaryField        = "primary_assignee"
 	StartDateField      = "start_date"
@@ -121,9 +126,9 @@ const (
 )
 
 // editableItemFields are the keys that EditWorkItemField can name for a change of the work
-// item itself, in the order in which people see them. Moving, which the key of the list
-// allows, is another operation.
-var editableItemFields = []string{titleField, DescriptionField, TypeItemField, PriorityItemField, EstimateField, LabelsField, AssigneesField, PrimaryField, StartDateField, DueDateField, ReviewLinkItemField}
+// item itself, in the order in which people see them. The cycles have operations of their own.
+// So has moving, which the key of the list allows.
+var editableItemFields = []string{titleField, DescriptionField, TypeItemField, PriorityItemField, EstimateField, LabelsField, CyclesField, AssigneesField, PrimaryField, StartDateField, DueDateField, ReviewLinkItemField}
 
 // WorkItemFilter chooses among the work items that somebody may view. Empty members
 // choose all.

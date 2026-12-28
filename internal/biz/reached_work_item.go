@@ -7,7 +7,9 @@ import (
 
 // counterparts names for each field that is judged together with another one the key of that:
 // a due date is not before the start date, and the primary assignee is among the assignees.
-var counterparts = map[string]string{StartDateField: DueDateField, DueDateField: StartDateField, AssigneesField: PrimaryField, PrimaryField: AssigneesField}
+// The cycles need a view of their own, because the answer to another one tells whether the
+// work item has an active one.
+var counterparts = map[string]string{CyclesField: CyclesField, StartDateField: DueDateField, DueDateField: StartDateField, AssigneesField: PrimaryField, PrimaryField: AssigneesField}
 
 // ReachedWorkItem is a work item with what the user who asked may do with it.
 type ReachedWorkItem struct {
@@ -38,6 +40,11 @@ func (i ReachedWorkItem) Views(key string) bool { return i.Viewable() && i.right
 func (i ReachedWorkItem) viewsCounterpart(key string) bool {
 	other, paired := counterparts[key]
 	return !paired || i.Views(other)
+}
+
+// edits reports whether the user may edit the standard field with key.
+func (i ReachedWorkItem) edits(key string) bool {
+	return i.rights.Permits(Action{Permission: EditWorkItemField, Target: key}) && i.viewsCounterpart(key)
 }
 
 // VisibleParent returns the parent, nil for none. Of one that the user may not view it only
@@ -109,7 +116,7 @@ func (i ReachedWorkItem) EditableFields() []string {
 		if key == EstimateField && i.EstimationScaleID == "" {
 			continue
 		}
-		if i.rights.Permits(Action{Permission: EditWorkItemField, Target: key}) && i.viewsCounterpart(key) {
+		if i.edits(key) {
 			editable = append(editable, key)
 		}
 	}

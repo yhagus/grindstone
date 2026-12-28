@@ -44,32 +44,12 @@
       "description": "FieldActivationService shows and changes which custom fields the work items of a\nproject or list have."
     },
     {
-      "name": "EstimationScaleService",
-      "description": "EstimationScaleService manages what the projects of a workspace can estimate work with."
-    },
-    {
-      "name": "WorkspaceService",
-      "description": "WorkspaceService creates workspaces and shows them to their members."
-    },
-    {
-      "name": "MembershipService",
-      "description": "MembershipService invites Staff users into workspaces and ends their\nmembership."
-    },
-    {
-      "name": "NavigationService",
-      "description": "NavigationService keeps how each member arranged the sidebar of a workspace."
-    },
-    {
       "name": "ProgressService",
       "description": "ProgressService shows how far work is."
     },
     {
-      "name": "WorkflowService",
-      "description": "WorkflowService manages the workflows that the projects and lists of a workspace\ncan use. TreeService tells which one a list has."
-    },
-    {
-      "name": "ProjectService",
-      "description": "ProjectService creates the projects of a workspace and shows each to those who\nmay see its content."
+      "name": "EstimationScaleService",
+      "description": "EstimationScaleService manages what the projects of a workspace can estimate work with."
     },
     {
       "name": "WorkItemTypeService",
@@ -86,6 +66,30 @@
     {
       "name": "WorkItemService",
       "description": "WorkItemService creates, finds and changes the work items of a workspace."
+    },
+    {
+      "name": "CycleService",
+      "description": "CycleService plans the work of a project in periods."
+    },
+    {
+      "name": "WorkspaceService",
+      "description": "WorkspaceService creates workspaces and shows them to their members."
+    },
+    {
+      "name": "MembershipService",
+      "description": "MembershipService invites Staff users into workspaces and ends their\nmembership."
+    },
+    {
+      "name": "NavigationService",
+      "description": "NavigationService keeps how each member arranged the sidebar of a workspace."
+    },
+    {
+      "name": "WorkflowService",
+      "description": "WorkflowService manages the workflows that the projects and lists of a workspace\ncan use. TreeService tells which one a list has."
+    },
+    {
+      "name": "ProjectService",
+      "description": "ProjectService creates the projects of a workspace and shows each to those who\nmay see its content."
     },
     {
       "name": "RelationshipKindService",
@@ -3368,6 +3372,523 @@
         ],
         "tags": [
           "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycle-settings": {
+      "get": {
+        "description": "Shows how a project plans its cycles. Answers 404 NOT_FOUND to anyone who does not reach the project.",
+        "operationId": "CycleService_GetCycleSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CycleSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CycleService"
+        ]
+      },
+      "put": {
+        "description": "Lets cycles of the project overlap and several be active, or ends that. Needs project.update there. Fails with 409 PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started, and with 409 PARALLEL_CYCLES_IN_USE for the end while cycles that are not closed overlap or several are active.",
+        "operationId": "CycleService_UpdateCycleSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CycleSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CycleServiceUpdateCycleSettingsBody"
+            }
+          }
+        ],
+        "tags": [
+          "CycleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles": {
+      "get": {
+        "description": "Lists the cycles of a project by their dates. A caller who reaches only a part of the project gets those with a work item of which they may view the cycles, with isLimited and without the description. The progress counts only such work items. Answers 404 NOT_FOUND to anyone who reaches nothing in the project.",
+        "operationId": "CycleService_ListCycles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/workspaceV1Cycles"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CycleService"
+        ]
+      },
+      "post": {
+        "description": "Plans a cycle. Needs cycle.manage in the project. Fails with 409 PROJECT_ARCHIVED, with 400 VALIDATION_FAILED on startDate or endDate for something that is no date and for an end before the start, on ownerId for somebody who cannot see the project and on name when the project has 200 cycles that are not closed, and with 409 CYCLES_OVERLAP when another cycle that is not closed has one of the days, unless the project allows parallel cycles.",
+        "operationId": "CycleService_CreateCycle",
+        "responses": {
+          "201": {
+            "description": "The cycle was planned.",
+            "schema": {
+              "$ref": "#/definitions/v1CycleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CycleServiceCreateCycleBody"
+            }
+          }
+        ],
+        "tags": [
+          "CycleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}": {
+      "get": {
+        "description": "Shows one cycle, as the list does. Answers 404 NOT_FOUND for one that the list leaves out.",
+        "operationId": "CycleService_GetCycle",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CycleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CycleService"
+        ]
+      },
+      "delete": {
+        "description": "Deletes a planned cycle. Its work items stay. Needs cycle.manage in the project. Fails with 409 CYCLE_NOT_PLANNED for one that was started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "CycleService_DeleteCycle",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CycleService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields of a planned or active cycle. Needs cycle.manage in the project. Fails with 409 CYCLE_CHANGED when the cycle changed after the edit started, with 409 CYCLE_CLOSED, and otherwise as the creation does.",
+        "operationId": "CycleService_UpdateCycle",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CycleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CycleServiceUpdateCycleBody"
+            }
+          }
+        ],
+        "tags": [
+          "CycleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/items": {
+      "get": {
+        "description": "Lists the work items of a cycle of which the caller may view the cycles, the newest first, without the archived ones. Descriptions and custom fields are left out. Answers 404 NOT_FOUND as for the cycle.",
+        "operationId": "CycleService_ListCycleItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListCycleItemsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Work items per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "CycleService"
+        ]
+      },
+      "post": {
+        "description": "Adds 1 to 100 work items of the project to a planned or active cycle, all of them or none, and tells their histories. One that the cycle has already stays there. Needs work_item.edit_field and work_item.view_field for cycles on each, and no right in the project. Fails with 400 VALIDATION_FAILED on itemIds for a work item of another project or one that the caller may not view, like for an unknown one, with 409 PROJECT_ARCHIVED, CYCLE_CLOSED or WORK_ITEM_ARCHIVED, and with 409 WORK_ITEM_IN_ACTIVE_CYCLE when the cycle is active and another active one has a work item, with conflictingItems in the detail.",
+        "operationId": "CycleService_AddCycleItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CycleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CycleServiceAddCycleItemsBody"
+            }
+          }
+        ],
+        "tags": [
+          "CycleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/items/{itemId}": {
+      "delete": {
+        "description": "Takes a work item out of a planned or active cycle and tells its history. Needs what adding it needs. Answers 404 NOT_FOUND for a work item that the cycle does not have or that the caller may not view. Fails with 409 PROJECT_ARCHIVED, CYCLE_CLOSED or WORK_ITEM_ARCHIVED.",
+        "operationId": "CycleService_RemoveCycleItem",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CycleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/start": {
+      "post": {
+        "description": "Makes a planned cycle active, whatever its dates are. Needs cycle.manage in the project. Fails with 409 CYCLE_NOT_PLANNED, with 409 CYCLE_ALREADY_ACTIVE while another cycle of a project without parallel cycles is active, with 409 WORK_ITEM_IN_ACTIVE_CYCLE when another active cycle has one of its work items, also one in the Trash, with conflictingItems in the detail, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "CycleService_StartCycle",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CycleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "CycleService"
         ]
       }
     },
@@ -7392,6 +7913,105 @@
         "updatedAt"
       ]
     },
+    "CycleServiceAddCycleItemsBody": {
+      "type": "object",
+      "properties": {
+        "itemIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Work items of the project, in any of its lists. One that the cycle has already stays."
+        }
+      },
+      "required": [
+        "itemIds"
+      ]
+    },
+    "CycleServiceCreateCycleBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "A member who can see the project, or empty for nobody. The caller when it is absent."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. The first day."
+        },
+        "endDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. The last day, not before the first."
+        }
+      },
+      "required": [
+        "name",
+        "startDate",
+        "endDate"
+      ]
+    },
+    "CycleServiceUpdateCycleBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the cycle that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "A member who can see the project, or empty for nobody."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. The first day."
+        },
+        "endDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. The last day, not before the first."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "CycleServiceUpdateCycleSettingsBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the project that the change started from. Send it exactly as received."
+        },
+        "allowsParallelCycles": {
+          "type": "boolean",
+          "description": "Whether cycles may overlap and several be active."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "allowsParallelCycles"
+      ]
+    },
     "EffectivePermissionsViewPermission": {
       "type": "object",
       "properties": {
@@ -7417,6 +8037,7 @@
             "workflow.manage",
             "work_item.configure",
             "field.manage",
+            "cycle.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -8514,6 +9135,7 @@
               "workflow.manage",
               "work_item.configure",
               "field.manage",
+              "cycle.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -8600,6 +9222,7 @@
               "workflow.manage",
               "work_item.configure",
               "field.manage",
+              "cycle.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -8935,11 +9558,11 @@
           "description": "status, or the key of a field. relationship in an entry that is linked or unlinked, and list, project and key in one that is moved."
         },
         "before": {
-          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         },
         "after": {
-          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
+          "description": "null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type, priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles and assignees. A custom field has its value, with {id, name} for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project. A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field. The names are those of the time of the change.",
           "x-nullable": true
         }
       },
@@ -9573,6 +10196,30 @@
         "type": "object",
         "$ref": "#/definitions/WorkItemViewAssignee"
       }
+    },
+    "WorkItemViewCycle": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "PLANNED",
+            "ACTIVE"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "state"
+      ]
     },
     "WorkItemViewFieldKeys": {
       "type": "array",
@@ -10490,6 +11137,93 @@
         "$ref": "#/definitions/v1CustomFieldView"
       }
     },
+    "v1CycleSettings": {
+      "type": "object",
+      "properties": {
+        "allowsParallelCycles": {
+          "type": "boolean",
+          "description": "Whether cycles may overlap and several be active."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the project. A change starts from it."
+        }
+      },
+      "description": "CycleSettings are how a project plans its cycles.",
+      "required": [
+        "allowsParallelCycles",
+        "updatedAt"
+      ]
+    },
+    "v1CycleView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "description": "Absent while isLimited is true."
+        },
+        "owner": {
+          "$ref": "#/definitions/WorkItemViewPerson",
+          "description": "Absent for nobody, and once the owner left the workspace."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. The first day."
+        },
+        "endDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. The last day, not before the first."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "PLANNED",
+            "ACTIVE",
+            "CLOSED"
+          ],
+          "description": "PLANNED until somebody starts the cycle."
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while the cycle is planned."
+        },
+        "isLimited": {
+          "type": "boolean",
+          "description": "Whether the caller reaches only a part of the project."
+        },
+        "progress": {
+          "$ref": "#/definitions/v1ItemProgress"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "startDate",
+        "endDate",
+        "state",
+        "isLimited",
+        "progress",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "v1EffectivePermissionsView": {
       "type": "object",
       "properties": {
@@ -11068,6 +11802,37 @@
             "$ref": "#/definitions/ListAssignableMembersResponseMember"
           },
           "description": "By name."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListCycleItemsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkItemView"
+          },
+          "description": "The newest first."
         },
         "total": {
           "type": "integer",
@@ -11966,6 +12731,7 @@
               "workflow.manage",
               "work_item.configure",
               "field.manage",
+              "cycle.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -12230,6 +12996,7 @@
               "workflow.manage",
               "work_item.configure",
               "field.manage",
+              "cycle.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -14343,7 +15110,7 @@
         },
         "editableFields": {
           "$ref": "#/definitions/WorkItemViewFieldKeys",
-          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields, which a list of work items leaves out. estimate is missing while the project does not estimate. With list the caller may move the work item to a list where they may create one."
+          "description": "The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, estimate, labels, cycles, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields, which a list of work items leaves out. estimate is missing while the project does not estimate. cycles are for the operations of a cycle, not for a change of the work item. With list the caller may move the work item to a list where they may create one."
         },
         "customFields": {
           "type": "object",
@@ -14367,6 +15134,10 @@
         "estimateLabel": {
           "type": "string",
           "description": "The label of the estimate. Empty and absent as estimate_id is."
+        },
+        "cycles": {
+          "$ref": "#/definitions/v1WorkItemViewCycles",
+          "description": "Those that are planned or active, by their dates."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
@@ -14383,6 +15154,13 @@
         "editableFields",
         "transitions"
       ]
+    },
+    "v1WorkItemViewCycles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/WorkItemViewCycle"
+      }
     },
     "v1WorkItemViewStatus": {
       "type": "object",
@@ -14709,6 +15487,7 @@
             "workflow.manage",
             "work_item.configure",
             "field.manage",
+            "cycle.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -14855,6 +15634,7 @@
             "workflow.manage",
             "work_item.configure",
             "field.manage",
+            "cycle.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -14991,6 +15771,13 @@
         "updatedAt"
       ]
     },
+    "workspaceV1Cycles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1CycleView"
+      }
+    },
     "ErrorResponse": {
       "type": "object",
       "properties": {
@@ -15052,6 +15839,13 @@
             "ESTIMATION_SCALE_NAME_TAKEN",
             "ESTIMATION_SCALE_IN_USE",
             "ESTIMATION_VALUE_IN_USE",
+            "CYCLE_CHANGED",
+            "CYCLES_OVERLAP",
+            "CYCLE_ALREADY_ACTIVE",
+            "CYCLE_NOT_PLANNED",
+            "CYCLE_CLOSED",
+            "WORK_ITEM_IN_ACTIVE_CYCLE",
+            "PARALLEL_CYCLES_IN_USE",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",
@@ -15100,13 +15894,13 @@
         },
         "details": {
           "type": "array",
-          "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise.",
+          "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise.",
           "items": {
             "type": "object",
             "properties": {
               "field": {
                 "type": "string",
-                "description": "Dotted path of the property. Always statusId for an unmet requirement, and confirmed for sub-items to accept."
+                "description": "Dotted path of the property. Always statusId for an unmet requirement, confirmed for sub-items to accept, and cycleId for work items in another active cycle."
               },
               "errors": {
                 "type": "array",
@@ -15189,6 +15983,51 @@
                     "type": "integer",
                     "format": "int32",
                     "description": "How many more there are."
+                  }
+                },
+                "required": [
+                  "items",
+                  "total",
+                  "hiddenCount"
+                ]
+              },
+              "conflictingItems": {
+                "type": "object",
+                "description": "The work items that another active cycle has. Present only for WORK_ITEM_IN_ACTIVE_CYCLE.",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "description": "The first 50 of which the caller may view the cycles, the oldest first.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "key": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "key",
+                        "title"
+                      ]
+                    }
+                  },
+                  "total": {
+                    "type": "integer",
+                    "format": "int32",
+                    "description": "How many of them the caller may know."
+                  },
+                  "hiddenCount": {
+                    "type": "integer",
+                    "format": "int32",
+                    "description": "How many more there are, also in the Trash."
                   }
                 },
                 "required": [

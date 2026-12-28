@@ -514,6 +514,73 @@ openapiOptions:
         description: >-
           Shows how far the work items of a project are that the caller may view, without the archived ones, by the effect of their
           status. Answers 404 NOT_FOUND to anyone who does not reach the project.
+    - method: api.workspace.v1.CycleService.ListCycles
+      option:
+        description: >-
+          Lists the cycles of a project by their dates. A caller who reaches only a part of the project gets those with a work item
+          of which they may view the cycles, with isLimited and without the description. The progress counts only such work
+          items. Answers 404 NOT_FOUND to anyone who reaches nothing in the project.
+    - method: api.workspace.v1.CycleService.CreateCycle
+      option:
+        description: >-
+          Plans a cycle. Needs cycle.manage in the project. Fails with 409 PROJECT_ARCHIVED, with 400 VALIDATION_FAILED on startDate
+          or endDate for something that is no date and for an end before the start, on ownerId for somebody who cannot see the
+          project and on name when the project has 200 cycles that are not closed, and with 409 CYCLES_OVERLAP when another cycle that is not
+          closed has one of the days, unless the project allows parallel cycles.
+        responses:
+          "201": {description: The cycle was planned., schema: {jsonSchema: {ref: .api.workspace.v1.CycleView}}}
+    - method: api.workspace.v1.CycleService.GetCycle
+      option:
+        description: Shows one cycle, as the list does. Answers 404 NOT_FOUND for one that the list leaves out.
+    - method: api.workspace.v1.CycleService.UpdateCycle
+      option:
+        description: >-
+          Changes the given fields of a planned or active cycle. Needs cycle.manage in the project. Fails with 409 CYCLE_CHANGED when
+          the cycle changed after the edit started, with 409 CYCLE_CLOSED, and otherwise as the creation does.
+    - method: api.workspace.v1.CycleService.DeleteCycle
+      option:
+        description: >-
+          Deletes a planned cycle. Its work items stay. Needs cycle.manage in the project. Fails with 409 CYCLE_NOT_PLANNED for one
+          that was started, and with 409 PROJECT_ARCHIVED.
+        responses: *empty
+    - method: api.workspace.v1.CycleService.StartCycle
+      option:
+        description: >-
+          Makes a planned cycle active, whatever its dates are. Needs cycle.manage in the project. Fails with 409 CYCLE_NOT_PLANNED,
+          with 409 CYCLE_ALREADY_ACTIVE while another cycle of a project without parallel cycles is active, with 409
+          WORK_ITEM_IN_ACTIVE_CYCLE when another active cycle has one of its work items, also one in the Trash, with conflictingItems in the detail, and with
+          409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.CycleService.ListCycleItems
+      option:
+        description: >-
+          Lists the work items of a cycle of which the caller may view the cycles, the newest first, without the archived ones.
+          Descriptions and custom fields are left out. Answers 404 NOT_FOUND as for the cycle.
+    - method: api.workspace.v1.CycleService.AddCycleItems
+      option:
+        description: >-
+          Adds 1 to 100 work items of the project to a planned or active cycle, all of them or none, and tells their histories. One
+          that the cycle has already stays there. Needs work_item.edit_field and work_item.view_field for cycles on each, and no
+          right in the project. Fails with 400 VALIDATION_FAILED on itemIds for a work item of another project or one that the
+          caller may not view, like for an unknown one, with 409 PROJECT_ARCHIVED, CYCLE_CLOSED or WORK_ITEM_ARCHIVED, and with 409
+          WORK_ITEM_IN_ACTIVE_CYCLE when the cycle is active and another active one has a work item, with conflictingItems in the
+          detail.
+    - method: api.workspace.v1.CycleService.RemoveCycleItem
+      option:
+        description: >-
+          Takes a work item out of a planned or active cycle and tells its history. Needs what adding it needs. Answers 404
+          NOT_FOUND for a work item that the cycle does not have or that the caller may not view. Fails with 409 PROJECT_ARCHIVED,
+          CYCLE_CLOSED or WORK_ITEM_ARCHIVED.
+        responses: *empty
+    - method: api.workspace.v1.CycleService.GetCycleSettings
+      option:
+        description: >-
+          Shows how a project plans its cycles. Answers 404 NOT_FOUND to anyone who does not reach the project.
+    - method: api.workspace.v1.CycleService.UpdateCycleSettings
+      option:
+        description: >-
+          Lets cycles of the project overlap and several be active, or ends that. Needs project.update there. Fails with 409
+          PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started, and with 409
+          PARALLEL_CYCLES_IN_USE for the end while cycles that are not closed overlap or several are active.
     - method: api.workspace.v1.ProjectWorkItemService.CreateLabel
       option:
         description: >-
@@ -1184,6 +1251,22 @@ openapiOptions:
       option: {jsonSchema: {required: [total, notStarted, inProgress, completed, cancelled]}}
     - message: api.workspace.v1.ItemProgress.Estimates
       option: {jsonSchema: {required: [unestimatedCount]}}
+    - message: api.workspace.v1.CycleView
+      option: {jsonSchema: {required: [id, name, startDate, endDate, state, isLimited, progress, createdAt, updatedAt]}}
+    - message: api.workspace.v1.CreateCycleRequest
+      option: {jsonSchema: {required: [name, startDate, endDate]}}
+    - message: api.workspace.v1.UpdateCycleRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ListCycleItemsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.AddCycleItemsRequest
+      option: {jsonSchema: {required: [itemIds]}}
+    - message: api.workspace.v1.CycleSettings
+      option: {jsonSchema: {required: [allowsParallelCycles, updatedAt]}}
+    - message: api.workspace.v1.UpdateCycleSettingsRequest
+      option: {jsonSchema: {required: [updatedAt, allowsParallelCycles]}}
+    - message: api.workspace.v1.WorkItemView.Cycle
+      option: {jsonSchema: {required: [id, name, state]}}
     - message: api.workspace.v1.RelationshipKindView
       option: {jsonSchema: {required: [id, name, inverseName, isDirectional, outwardKey, inwardKey, createdAt, updatedAt]}}
     - message: api.workspace.v1.CreateRelationshipKindRequest
@@ -1485,7 +1568,7 @@ openapiOptions:
       option: &workspacePermission
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
-          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, page.view, page.create,
+          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, page.view, page.create,
           comment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
@@ -1599,8 +1682,8 @@ openapiOptions:
       option:
         description: >-
           The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type,
-          priority, estimate, labels, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields,
-          which a list of work items leaves out. estimate is missing while the project does not estimate. With list the caller may move the work item to a list where they may create one.
+          priority, estimate, labels, cycles, assignees, primary_assignee, start_date, due_date, review_link, list and those of custom fields,
+          which a list of work items leaves out. estimate is missing while the project does not estimate. cycles are for the operations of a cycle, not for a change of the work item. With list the caller may move the work item to a list where they may create one.
     - field: api.workspace.v1.WorkItemForm.editable_fields
       option:
         description: >-
@@ -1678,7 +1761,7 @@ openapiOptions:
       option: &itemValue
         description: >-
           null for none. A string for title, key, description, start_date, due_date and review_link, {id, name} for status, type,
-          priority, estimate, primary_assignee, list and project, and an array of these for labels and assignees. A custom field has its value, with {id, name}
+          priority, estimate, primary_assignee, list and project, and an array of these for labels, cycles and assignees. A custom field has its value, with {id, name}
           for an option or user and {id, key, title} for a work item, or {isHidden: true} for one that the caller may not view, as for a list or project.
           A relationship is {id, name, item} with the kind as this work item reads it, and item is written like in a custom field.
           The names are those of the time of the change.
@@ -2044,6 +2127,54 @@ openapiOptions:
       option: {description: The updatedAt of the project that the change started from. Send it exactly as received.}
     - field: api.workspace.v1.SelectEstimationScaleRequest.scale_id
       option: {description: "A scale of the workspace, or empty for none."}
+    - field: api.workspace.v1.CycleView.state
+      option: {description: "PLANNED until somebody starts the cycle.", enum: [PLANNED, ACTIVE, CLOSED]}
+    - field: api.workspace.v1.WorkItemView.Cycle.state
+      option: {enum: [PLANNED, ACTIVE]}
+    - field: api.workspace.v1.CycleView.description
+      option: {description: "Absent while isLimited is true."}
+    - field: api.workspace.v1.CycleView.owner
+      option: {description: "Absent for nobody, and once the owner left the workspace."}
+    - field: api.workspace.v1.CycleView.start_date
+      option: &cycleStart {description: "YYYY-MM-DD. The first day."}
+    - field: api.workspace.v1.CycleView.end_date
+      option: &cycleEnd {description: "YYYY-MM-DD. The last day, not before the first."}
+    - field: api.workspace.v1.CycleView.is_limited
+      option: {description: Whether the caller reaches only a part of the project.}
+    - field: api.workspace.v1.CreateCycleRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.UpdateCycleRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.CreateCycleRequest.description
+      option: *itemDescription
+    - field: api.workspace.v1.UpdateCycleRequest.description
+      option: *itemDescription
+    - field: api.workspace.v1.CreateCycleRequest.start_date
+      option: *cycleStart
+    - field: api.workspace.v1.UpdateCycleRequest.start_date
+      option: *cycleStart
+    - field: api.workspace.v1.CreateCycleRequest.end_date
+      option: *cycleEnd
+    - field: api.workspace.v1.UpdateCycleRequest.end_date
+      option: *cycleEnd
+    - field: api.workspace.v1.CreateCycleRequest.owner_id
+      option: {description: "A member who can see the project, or empty for nobody. The caller when it is absent."}
+    - field: api.workspace.v1.UpdateCycleRequest.owner_id
+      option: {description: "A member who can see the project, or empty for nobody."}
+    - field: api.workspace.v1.UpdateCycleRequest.updated_at
+      option: {description: The updatedAt of the cycle that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.ListCycleItemsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListCycleItemsRequest.limit
+      option: {description: Work items per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.CycleSettings.updated_at
+      option: {description: The updatedAt of the project. A change starts from it.}
+    - field: api.workspace.v1.CycleSettings.allows_parallel_cycles
+      option: &parallelCycles {description: "Whether cycles may overlap and several be active."}
+    - field: api.workspace.v1.UpdateCycleSettingsRequest.allows_parallel_cycles
+      option: *parallelCycles
+    - field: api.workspace.v1.UpdateCycleSettingsRequest.updated_at
+      option: {description: The updatedAt of the project that the change started from. Send it exactly as received.}
     - field: api.workspace.v1.SelectWorkItemTypesRequest.updated_at
       option: {description: The updatedAt of the project that the change started from. Send it exactly as received.}
     - field: api.workspace.v1.SelectWorkItemTypesRequest.restricted
@@ -2387,6 +2518,72 @@ openapiOptions:
     - field: api.workspace.v1.GetProjectProgressRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.GetProjectProgressRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CycleView.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.Cycle.id
+      option: *uuid
+    - field: api.workspace.v1.ListCyclesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListCyclesRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CreateCycleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateCycleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetCycleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetCycleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetCycleRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCycleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCycleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCycleRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteCycleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteCycleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteCycleRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.StartCycleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.StartCycleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.StartCycleRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.ListCycleItemsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListCycleItemsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ListCycleItemsRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.AddCycleItemsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AddCycleItemsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.AddCycleItemsRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveCycleItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveCycleItemRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveCycleItemRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.GetCycleSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetCycleSettingsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCycleSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCycleSettingsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.AddCycleItemsRequest.item_ids
+      option: *uuid
+    - field: api.workspace.v1.RemoveCycleItemRequest.item_id
       option: *uuid
     - field: api.workspace.v1.WorkItemTypeView.id
       option: *uuid

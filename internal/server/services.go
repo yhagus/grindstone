@@ -28,6 +28,7 @@ type Services struct {
 	RelationshipKinds  *service.RelationshipKindService
 	EstimationScales   *service.EstimationScaleService
 	Progress           *service.ProgressService
+	Cycles             *service.CycleService
 	ProjectWorkItems   *service.ProjectWorkItemService
 	CustomFields       *service.CustomFieldService
 	FieldActivations   *service.FieldActivationService

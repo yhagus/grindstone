@@ -30,11 +30,73 @@ func testAttachmentCleanup(t *testing.T) {
 	t.Setenv("STORAGE_CLEANUP_INTERVAL", "1s")
 	t.Setenv("WORKER_CONCURRENCY", "1")
 	t.Run("what is left behind", func(t *testing.T) { testReclaimedFiles(t, store, gate) })
+	t.Run("a slow confirmation during a sweep", func(t *testing.T) { testSweepDuringConfirmation(t, store, gate) })
 	addr, _, _ := startServer(t, generousLimits...)
 	a := newRoleAdmin(t, addr)
+	t.Run("an upload after the cancellation", func(t *testing.T) { testUploadAfterCancellation(t, a, store) })
 	t.Run("a file that gets an owner in time", func(t *testing.T) { testReclaimLooksAgain(t, a, store, gate) })
 	t.Run("a confirmation during the cleanup", func(t *testing.T) { testConfirmationDuringCleanup(t, a, store, gate) })
 	t.Run("a purge during the cleanup", func(t *testing.T) { testPurgeDuringCleanup(t, a, store) })
+}
+
+// testSweepDuringConfirmation holds a confirmation between its copy and its commit for longer
+// than STORAGE_UPLOAD_EXPIRY, while the cleanup looks for objects without a record.
+func testSweepDuringConfirmation(t *testing.T, store support.Storage, gate *storageGate) {
+	addr, _, stop := startServer(t, append([]string{"STORAGE_UPLOAD_EXPIRY=1s", "REQUEST_TIMEOUT=30s"}, generousLimits...)...)
+	defer stop()
+	a := newRoleAdmin(t, addr)
+	s := a.newWorkplace(t, "sweep-racing", "SLOW")
+	item := s.newItem(t, s.list.ID, "Ship", "")
+	id := s.reserve(t, s.owner, item.ID, "slow.txt", 5, 201, "").ID
+	// The reservation lasts, so that only the copy is at stake.
+	a.state.BackdateReservation(t, id, -10*time.Minute)
+	s.relink(t, s.owner, item.ID, id, 200, "").send(t, "hello")
+
+	release := a.state.HoldRow(t, "workspaces", s.w.ID)
+	answer := make(chan string, 1)
+	go func() {
+		status, body, err := sendHTTP(t.Context(), a.base, "POST", s.path("work-items/"+item.ID+"/attachments/"+id+"/confirmation"), "", s.owner)
+		answer <- fmt.Sprintf("%d %s %v", status, body, err)
+	}()
+	a.state.AwaitBlocked(t, 1)
+	copies := storedKeys(t, store, "files/"+s.w.ID+"/")
+	if len(copies) != 1 {
+		t.Fatalf("the storage holds the copies %q, want one", copies)
+	}
+	time.Sleep(3 * time.Second) // The copy is older than the setting now.
+	// The worker has one slot, so the first search is over when the second one starts.
+	for range 2 {
+		arrived, resume := gate.hold(t, func(r *http.Request) bool { return r.Method == "GET" && r.URL.Query().Get("prefix") == "files/" })
+		<-arrived
+		resume()
+	}
+	release()
+	if got := <-answer; !strings.HasPrefix(got, "200 ") {
+		t.Fatalf("the confirmation = %s, want 200", got)
+	}
+	requireBytes(t, store, copies[0], "hello")
+	s.requireDownload(t, s.owner, item.ID, id, "hello")
+}
+
+// testUploadAfterCancellation writes with a link that outlives its upload.
+func testUploadAfterCancellation(t *testing.T, a identityAdmin, store support.Storage) {
+	s := a.newWorkplace(t, "reclaim-cancelled", "AFTER")
+	item := s.newItem(t, s.list.ID, "Ship", "")
+	u := s.reserve(t, s.owner, item.ID, "late.txt", 5, 201, "")
+	key := u.objectKey(t, store)
+	s.cancel(t, s.owner, item.ID, u.ID, 204, "")
+	u.send(t, "hello")
+
+	// A link lasts five minutes, so the record waits longer than that.
+	a.state.BackdateReservation(t, u.ID, 5*time.Minute+30*time.Second)
+	s.awaitCleanup(t, store)
+	requireBytes(t, store, key, "hello")
+	if got := a.state.StoredFiles(t, s.w.ID); !slices.Contains(got, "5 pending") {
+		t.Errorf("the files are %q, want the cancelled upload among them", got)
+	}
+	a.state.BackdateReservation(t, u.ID, 6*time.Minute+time.Second)
+	awaitGone(t, store, key)
+	support.Poll(t, reclaimLimit, "the removal of the record", func() bool { return len(a.state.StoredFiles(t, s.w.ID)) == 0 })
 }
 
 // storedObjects describes all objects of the store as the first part of the key and the bytes.
@@ -97,7 +159,7 @@ func awaitGone(t *testing.T, store support.Storage, key string) {
 }
 
 // testReclaimedFiles prepares files on a server that lets reservations last an hour. Another
-// one, which takes objects without a record for old after a second, cleans up.
+// one, which takes objects without a record for old after four seconds, cleans up.
 func testReclaimedFiles(t *testing.T, store support.Storage, gate *storageGate) {
 	addr, _, stop := startServer(t, append([]string{"STORAGE_CLEANUP_INTERVAL=24h"}, generousLimits...)...)
 	a := newRoleAdmin(t, addr)
@@ -106,9 +168,7 @@ func testReclaimedFiles(t *testing.T, store support.Storage, gate *storageGate) 
 	send := func(name string, size int) upload {
 		t.Helper()
 		u := s.reserve(t, s.owner, item.ID, name, size, 201, "")
-		if status := u.put(t, strings.Repeat("x", size)); status != 200 {
-			t.Fatalf("the upload of %s = %d, want 200", name, status)
-		}
+		u.send(t, strings.Repeat("x", size))
 		return u
 	}
 	incomplete := send("incomplete.txt", 100)
@@ -123,15 +183,13 @@ func testReclaimedFiles(t *testing.T, store support.Storage, gate *storageGate) 
 	deletion := s.discard(t, s.owner, "work_item", trashed.ID)
 	s.purge(t, s.owner, s.discard(t, s.owner, "work_item", purged.ID), 204, "")
 	// The link of a confirmed file still works, and a crash can leave a copy without a record.
-	if status := again.put(t, strings.Repeat("z", 400)); status != 200 {
-		t.Fatalf("the second upload = %d, want 200", status)
-	}
+	again.send(t, strings.Repeat("z", 400))
 	putObject(t, store, "files/"+s.w.ID+"/lost", strings.Repeat("l", 700))
 	putObject(t, store, "elsewhere/kept", strings.Repeat("k", 800))
 	stop()
 
 	gate.shut()
-	addr, _, stop = startServer(t, append([]string{"STORAGE_UPLOAD_EXPIRY=1s", "METRICS_ENABLED=true"}, generousLimits...)...)
+	addr, _, stop = startServer(t, append([]string{"STORAGE_UPLOAD_EXPIRY=1s", "REQUEST_TIMEOUT=2s", "METRICS_ENABLED=true"}, generousLimits...)...)
 	s.base = "http://" + addr
 	require := func(when string, available int64, files, objects []string) {
 		t.Helper()
@@ -221,7 +279,7 @@ func testSweptPages(t *testing.T, store support.Storage, gate *storageGate) {
 		})
 	}
 	sending.Wait()
-	time.Sleep(2 * time.Second) // All are old enough for one round.
+	time.Sleep(5 * time.Second) // All are old enough for one round.
 	pages := gate.furtherPages()
 	gate.open()
 	support.Poll(t, reclaimLimit, "the removal of 1001 objects", func() bool { return len(storedKeys(t, store, "uploads/lost-")) == 0 })
@@ -294,9 +352,7 @@ func testConfirmationDuringCleanup(t *testing.T, a identityAdmin, store support.
 	send := func(name string) upload {
 		t.Helper()
 		u := s.reserve(t, s.owner, item.ID, name, 5, 201, "")
-		if status := u.put(t, "hello"); status != 200 {
-			t.Fatalf("the upload = %d, want 200", status)
-		}
+		u.send(t, "hello")
 		return u
 	}
 	copying := func(r *http.Request) bool { return r.Header.Get("X-Amz-Copy-Source") != "" }
@@ -366,9 +422,7 @@ func testPurgeDuringCleanup(t *testing.T, a identityAdmin, store support.Storage
 		t.Run(name, func(t *testing.T) {
 			item := s.newItem(t, s.list.ID, "Ship", "")
 			u := s.reserve(t, s.owner, item.ID, "open.txt", 5, 201, "")
-			if status := u.put(t, "hello"); status != 200 {
-				t.Fatalf("the upload = %d, want 200", status)
-			}
+			u.send(t, "hello")
 			deletion := s.discard(t, s.owner, "work_item", item.ID)
 			purge := make(chan error, 1)
 			start := func() {

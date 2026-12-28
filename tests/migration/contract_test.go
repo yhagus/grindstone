@@ -1462,9 +1462,7 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "AttachmentService_ConfirmAttachment", request{token: owner, params: fileID}, 409, "ATTACHMENT_NOT_UPLOADED")
 	c.fail(t, "AttachmentService_CreateDownloadLink", request{token: owner, params: fileID}, 404, "NOT_FOUND")
 	c.ok(t, "AttachmentService_RenewUploadLink", request{token: owner, params: fileID})
-	if status := (upload{URL: field(t, reserved, "url"), Headers: map[string]string{"Content-Type": "text/plain"}}).put(t, "hello"); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	(upload{URL: field(t, reserved, "url"), Headers: map[string]string{"Content-Type": "text/plain"}}).send(t, "hello")
 	c.ok(t, "AttachmentService_ConfirmAttachment", request{token: owner, params: fileID})
 	c.ok(t, "AttachmentService_ListAttachments", request{token: owner, params: itemID})
 	c.ok(t, "AttachmentService_CreateDownloadLink", request{token: owner, params: fileID})

@@ -5,12 +5,19 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
 	"grindstone/internal/biz"
 	"grindstone/internal/conf"
 )
+
+// Limits returns what cfg lets members store.
+func Limits(cfg *conf.Config) biz.FileLimits {
+	return biz.FileLimits{MaxFileBytes: cfg.StorageMaxFileBytes, WorkspaceQuotaBytes: cfg.StorageWorkspaceQuotaBytes,
+		AllowedTypes: cfg.StorageAllowedTypes, UploadExpiry: time.Duration(cfg.StorageUploadExpirySeconds) * time.Second}
+}
 
 // NewDiagnostics builds the diagnostics that the API and the storage command share.
 func NewDiagnostics(cfg *conf.Config, logger *slog.Logger, usage biz.StorageUsageReader) biz.StorageDiagnosticsUsecase {
@@ -19,7 +26,7 @@ func NewDiagnostics(cfg *conf.Config, logger *slog.Logger, usage biz.StorageUsag
 		return diagnostics
 	}
 	diagnostics.Store = New(cfg)
-	diagnostics.Limits = biz.FileLimits{MaxFileBytes: cfg.StorageMaxFileBytes, WorkspaceQuotaBytes: cfg.StorageWorkspaceQuotaBytes}
+	diagnostics.Limits = Limits(cfg)
 	return diagnostics
 }
 

@@ -4,9 +4,12 @@ import (
 	"context"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 
 	"grindstone/tests/support"
 )
@@ -16,12 +19,88 @@ import (
 func testAttachmentRecovery(t *testing.T) {
 	store := startStorage(t)
 	gate := newStorageGate(t, store)
-	addr, _, _ := startServer(t, append([]string{"STORAGE_WORKSPACE_QUOTA_MB=1"}, generousLimits...)...)
+	addr, _, stop := startServer(t, append([]string{"STORAGE_WORKSPACE_QUOTA_MB=1"}, generousLimits...)...)
 	a := newRoleAdmin(t, addr)
 	t.Run("a folder", func(t *testing.T) { testFilesOfFolder(t, a) })
 	t.Run("a project", func(t *testing.T) { testFilesOfProject(t, a) })
 	t.Run("another folder", func(t *testing.T) { testFilesInAnotherFolder(t, a) })
 	t.Run("an interrupted upload", func(t *testing.T) { testRecoveredUpload(t, a, store, gate) })
+	t.Run("a cancellation without the store", func(t *testing.T) { testCancelWithoutStore(t, a, store, gate) })
+	var lost string
+	t.Run("a download without the store", func(t *testing.T) { lost = testDownloadWithoutStore(t, a, store, gate) })
+	logs := stop()
+	for _, want := range []string{"an object without a use stays in the storage", "object storage failed"} {
+		if !strings.Contains(logs, want) {
+			t.Errorf("the log lacks %q", want)
+		}
+	}
+	if !slices.ContainsFunc(strings.Split(logs, "\n"), func(line string) bool {
+		return strings.Contains(line, "level=ERROR") && strings.Contains(line, "a complete file has no object") && strings.Contains(line, "file_id="+lost)
+	}) {
+		t.Errorf("the log has no error about the lost file %s", lost)
+	}
+}
+
+// answerLimit is how long a request may take while the store does not answer, well below
+// REQUEST_TIMEOUT.
+const answerLimit = 6 * time.Second
+
+// testCancelWithoutStore cancels uploads whose bytes the server cannot remove.
+func testCancelWithoutStore(t *testing.T, a identityAdmin, store support.Storage, gate *storageGate) {
+	s := a.newWorkplace(t, "cancel-outage", "QUIT")
+	item := s.newItem(t, s.list.ID, "Ship", "")
+	refused, silent := s.reserve(t, s.owner, item.ID, "refused.txt", 5, 201, ""), s.reserve(t, s.owner, item.ID, "silent.txt", 5, 201, "")
+	refused.send(t, "hello")
+	silent.send(t, "hello")
+
+	gate.shut()
+	s.cancel(t, s.owner, item.ID, refused.ID, 204, "")
+	gate.open()
+	s.requireAvailable(t, item.ID, 1048571)
+
+	_, resume := gate.hold(t, func(r *http.Request) bool { return r.Method == "DELETE" })
+	started := time.Now()
+	s.cancel(t, s.owner, item.ID, silent.ID, 204, "")
+	if took := time.Since(started); took > answerLimit {
+		t.Errorf("the cancellation took %s, want a few seconds", took)
+	}
+	resume()
+	s.requireAvailable(t, item.ID, 1048576)
+	// Another attempt removes what the first one left.
+	s.cancel(t, s.owner, item.ID, refused.ID, 204, "")
+	if _, there := storedBytes(t, store, refused.objectKey(t, store)); there {
+		t.Error("the bytes are still there after another cancellation")
+	}
+}
+
+// testDownloadWithoutStore asks for links to bytes that nobody can get, and returns the ID of
+// the file that lost its bytes.
+func testDownloadWithoutStore(t *testing.T, a identityAdmin, store support.Storage, gate *storageGate) string {
+	s := a.newWorkplace(t, "download-outage", "DARK")
+	item := s.newItem(t, s.list.ID, "Ship", "")
+	file := s.attach(t, s.owner, item.ID, "notes.txt", "hello")
+
+	gate.shut()
+	s.downloadLink(t, s.owner, item.ID, file.ID, 503, "SERVICE_UNAVAILABLE")
+	s.downloadLink(t, s.owner, item.ID, unknownID, 404, "NOT_FOUND")
+	gate.open()
+	s.requireDownload(t, s.owner, item.ID, file.ID, "hello")
+
+	_, resume := gate.hold(t, func(r *http.Request) bool { return r.Method == "HEAD" })
+	started := time.Now()
+	s.downloadLink(t, s.owner, item.ID, file.ID, 503, "SERVICE_UNAVAILABLE")
+	if took := time.Since(started); took > answerLimit {
+		t.Errorf("the refusal took %s, want a few seconds", took)
+	}
+	resume()
+	s.requireDownload(t, s.owner, item.ID, file.ID, "hello")
+
+	key := a.state.ObjectKey(t, file.ID)
+	if _, err := store.Operator.DeleteObject(t.Context(), &s3.DeleteObjectInput{Bucket: &store.Bucket, Key: &key}); err != nil {
+		t.Fatal(err)
+	}
+	s.downloadLink(t, s.owner, item.ID, file.ID, 503, "SERVICE_UNAVAILABLE")
+	return a.state.FileOf(t, file.ID)
 }
 
 // requireNoDownload requires that the owner of token finds neither the file nor its work item.
@@ -161,9 +240,7 @@ func testRecoveredUpload(t *testing.T, a identityAdmin, store support.Storage, g
 	first := s.reserve(t, s.owner, item.ID, "bytes.txt", 100_000, 201, "")
 	first.begin(t, "100000", everyByte()[:50_000]).Close()
 	second := s.relink(t, s.owner, item.ID, first.ID, 200, "")
-	if status := second.put(t, everyByte()); status != 200 {
-		t.Fatalf("the second upload = %d, want 200", status)
-	}
+	second.send(t, everyByte())
 	// What is left of the reservation is one minute.
 	a.state.BackdateReservation(t, first.ID, -time.Minute)
 

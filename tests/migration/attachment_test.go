@@ -129,6 +129,14 @@ func (u upload) put(t *testing.T, body string) int {
 	return res.StatusCode
 }
 
+// send puts body where the link of u leads, which has to work.
+func (u upload) send(t *testing.T, body string) {
+	t.Helper()
+	if status := u.put(t, body); status != 200 {
+		t.Fatalf("the upload = %d, want 200", status)
+	}
+}
+
 // storedKeys lists the keys in the bucket that contain part.
 func storedKeys(t *testing.T, store support.Storage, part string) []string {
 	t.Helper()
@@ -168,9 +176,7 @@ func (u upload) place(t *testing.T, store support.Storage, contentType, body str
 func (s team) attach(t *testing.T, token, itemID, name, body string) attachment {
 	t.Helper()
 	u := s.reserve(t, token, itemID, name, len(body), 201, "")
-	if status := u.put(t, body); status != 200 {
-		t.Fatalf("the upload of %s = %d, want 200", name, status)
-	}
+	u.send(t, body)
 	return s.confirm(t, token, itemID, u.ID, 200, "")
 }
 
@@ -204,9 +210,7 @@ func testAttachedFile(t *testing.T, a identityAdmin, store support.Storage) stri
 	if got := s.attached(t, s.owner, item.ID); len(got.Items) != 0 {
 		t.Errorf("a pending file is listed: %+v", got.Items)
 	}
-	if status := reserved.put(t, "hello"); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	reserved.send(t, "hello")
 	if got := s.attached(t, s.owner, item.ID); len(got.Items) != 0 {
 		t.Errorf("an unconfirmed file is listed: %+v", got.Items)
 	}
@@ -241,9 +245,7 @@ func testAttachedFile(t *testing.T, a identityAdmin, store support.Storage) stri
 	}
 
 	// The link still works, but it does not lead to the confirmed bytes.
-	if status := reserved.put(t, "HELLO"); status != 200 {
-		t.Fatalf("the second upload = %d, want 200", status)
-	}
+	reserved.send(t, "HELLO")
 	s.confirm(t, s.owner, item.ID, reserved.ID, 200, "")
 	kept := storedKeys(t, store, "files/"+s.w.ID+"/")
 	if len(kept) != 1 {
@@ -286,9 +288,7 @@ func testRefusedBytes(t *testing.T, a identityAdmin, store support.Storage) {
 	}
 	s.confirm(t, s.owner, item.ID, late.ID, 409, "ATTACHMENT_NOT_UPLOADED")
 	s.requireAvailable(t, item.ID, 2097147)
-	if status := late.put(t, "hello"); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	late.send(t, "hello")
 	s.confirm(t, s.owner, item.ID, late.ID, 200, "")
 
 	// The confirmation does not rely on that.
@@ -316,9 +316,7 @@ func testForeignUploads(t *testing.T, a identityAdmin) {
 	item, other, outside := s.newItem(t, s.list.ID, "Here", ""), s.newItem(t, s.list.ID, "There", ""), foreign.newItem(t, foreign.list.ID, "Outside", "")
 	_, member := s.member(t, "attach-binding-member", s.roles(t)["Admin"])
 	u := s.reserve(t, s.owner, item.ID, "mine.txt", 5, 201, "")
-	if status := u.put(t, "hello"); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	u.send(t, "hello")
 	s.confirm(t, member, item.ID, u.ID, 404, "NOT_FOUND")
 	s.confirm(t, s.owner, other.ID, u.ID, 404, "NOT_FOUND")
 	s.confirm(t, s.owner, item.ID, unknownID, 404, "NOT_FOUND")
@@ -338,9 +336,7 @@ func testAttachmentRaces(t *testing.T, a identityAdmin, store support.Storage) {
 	item := s.newItem(t, s.list.ID, "Ship", "")
 	path := "work-items/" + item.ID + "/attachments"
 	u := s.reserve(t, s.owner, item.ID, "once.txt", 5, 201, "")
-	if status := u.put(t, "hello"); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	u.send(t, "hello")
 	events := a.state.CountEvents(t, "work_item.changed")
 	confirming := sent{"POST", path + "/" + u.ID + "/confirmation", ""}
 	if got := s.race(t, [2]sent{confirming, confirming}); got != [2]int{200, 200} {
@@ -438,9 +434,7 @@ func testAttachmentRights(t *testing.T, a identityAdmin) {
 
 	// The right counts at the confirmation too, and again for a complete file.
 	u := s.reserve(t, token, own.ID, "mine.txt", 5, 201, "")
-	if status := u.put(t, "hello"); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	u.send(t, "hello")
 	author := s.roles(t)["Author"]
 	s.replace(t, s.owner, s.w.ID, id, []workspaceRole{roles["Guest"]}, []workspaceRole{author}, 200, "")
 	seen = a.audited(t)
@@ -471,9 +465,7 @@ func testArchivedAttachments(t *testing.T, a identityAdmin) {
 	item := s.newItem(t, s.list.ID, "Ship", "")
 	s.attach(t, s.owner, item.ID, "kept.txt", "hello")
 	u := s.reserve(t, s.owner, item.ID, "open.txt", 5, 201, "")
-	if status := u.put(t, "hello"); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	u.send(t, "hello")
 	requireReadOnly := func(code string) {
 		t.Helper()
 		s.reserve(t, s.owner, item.ID, "no.txt", 5, 409, code)
@@ -503,9 +495,7 @@ func testFailedConfirmation(t *testing.T, a identityAdmin) {
 	s := a.newWorkplace(t, "attach-failing", "FAIL")
 	item := s.newItem(t, s.list.ID, "Ship", "")
 	u := s.reserve(t, s.owner, item.ID, "again.txt", 5, 201, "")
-	if status := u.put(t, "hello"); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	u.send(t, "hello")
 	before := s.itemState(t, item.ID)
 	for _, table := range []string{"work_item_activities", "outbox_events"} {
 		repair := a.state.FailRows(t, "INSERT", table)
@@ -535,18 +525,14 @@ func testExpiredUpload(t *testing.T) {
 	if u.LinkExpiresAt.After(u.ExpiresAt) {
 		t.Errorf("the link ends at %s, after the reservation at %s", u.LinkExpiresAt, u.ExpiresAt)
 	}
-	if status := u.put(t, strings.Repeat("x", size)); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	u.send(t, strings.Repeat("x", size))
 	time.Sleep(time.Until(u.ExpiresAt))
 	s.confirm(t, s.owner, item.ID, u.ID, 409, "ATTACHMENT_EXPIRED")
 	s.requireAttached(t, s.owner, item.ID)
 	s.requireAvailable(t, item.ID, 1048576)
 	// Its room is free for the next one, which counts for good.
 	next := s.reserve(t, s.owner, item.ID, "next.txt", size, 201, "")
-	if status := next.put(t, strings.Repeat("y", size)); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	next.send(t, strings.Repeat("y", size))
 	s.confirm(t, s.owner, item.ID, next.ID, 200, "")
 	time.Sleep(time.Until(next.ExpiresAt))
 	s.requireAvailable(t, item.ID, 0)
@@ -573,9 +559,7 @@ func testStorageOutage(t *testing.T, a identityAdmin, store support.Storage) str
 	s := a.newWorkplace(t, "attach-outage", "DOWN")
 	item := s.newItem(t, s.list.ID, "Ship", "")
 	u := s.reserve(t, s.owner, item.ID, "wait.txt", 5, 201, "")
-	if status := u.put(t, "hello"); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	u.send(t, "hello")
 	if err := store.Container.Stop(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}

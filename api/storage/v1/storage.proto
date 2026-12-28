@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package api.storage.v1;
+
+import "api/policy/v1/policy.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/storage/v1;storagev1";
+
+// StorageService tells Administrators how the object storage of the installation is doing.
+service StorageService {
+  rpc GetDiagnostics(GetDiagnosticsRequest) returns (GetDiagnosticsResponse) {
+    option (google.api.http) = {get: "/api/v1/storage/diagnostics"};
+    option (api.policy.v1.access) = {permission: "storage:read"};
+  }
+}
+
+message GetDiagnosticsRequest {}
+
+// GetDiagnosticsResponse counts files and names nothing in a workspace. All numbers are whole:
+// the JSON of Protobuf writes an int64 as a string, but a double as a number.
+message GetDiagnosticsResponse {
+  message Files {
+    double files = 1;
+    double bytes = 2;
+  }
+  // Usage follows from the records of the database.
+  message Usage {
+    // Confirmed files, whether or not a work item still has them.
+    Files complete = 1;
+    // Uploads whose reservation still runs.
+    Files pending = 2;
+    // What the next cleanup removes: complete files without an owner, and expired uploads.
+    Files reclaimable = 3;
+  }
+  message StorageLimits {
+    double max_file_bytes = 1;
+    double workspace_quota_bytes = 2;
+  }
+  message WorkspaceUsage {
+    string id = 1;
+    string name = 2;
+    // What counts for the quota: complete files and pending uploads.
+    double used_bytes = 3;
+  }
+  string status = 1;
+  // When the server asked the store.
+  google.protobuf.Timestamp checked_at = 2;
+  Usage usage = 3;
+  // Absent in an installation without object storage.
+  optional StorageLimits limits = 4;
+  // The ten that use most, the largest first.
+  repeated WorkspaceUsage workspaces = 5;
+}

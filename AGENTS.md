@@ -13,7 +13,7 @@ PostgreSQL through GORM. Redis holds revocations, throttles, cache and jobs.
 - `internal/service`: maps requests to operations and results to replies.
 - `internal/server`: transports, middleware, access checks and the mapping of failures to responses.
 - `cmd/server`: starts the API and the workers and wires everything by hand. `cmd/migrate` and
-  `cmd/seed` hold the database commands, `cmd/storage` prepares the bucket and `cmd/setup` the `.env`.
+  `cmd/seed` hold the database commands, `cmd/storage` prepares and checks the bucket and `cmd/setup` the `.env`.
   `cmd/healthcheck` answers for a running container and `cmd/queue` shows pending work.
 - `migrations/`: the numbered Goose SQL files.
 - `deploy/compose/dependencies.yaml`: the versions and settings of PostgreSQL, Redis and RustFS. Compose

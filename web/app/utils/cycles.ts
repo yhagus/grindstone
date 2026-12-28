@@ -1,6 +1,7 @@
 import type { components } from "../generated/api";
 import { isRefusal } from "./api";
-import type { Project } from "./projects";
+import { toProjectPath } from "./planning";
+import type { AddressedProject } from "./planning";
 
 /** A period for which a project plans work. */
 export type Cycle = components["schemas"]["v1CycleView"];
@@ -22,16 +23,6 @@ export interface CycleContent {
   endDate: string;
 }
 
-/**
- * The project whose plans a page shows. Of a project that the user reaches only in part, nothing but the
- * ID is known.
- */
-export type PlanningProject = Pick<Project, "id" | "permissions"> &
-  Partial<Pick<Project, "name" | "identifier" | "archivedAt" | "updatedAt">>;
-
-/** How many work items one request can add. */
-export const MOST_ADDED_ITEMS = 100;
-
 export function readCycleContent(cycle: Cycle): CycleContent {
   const { name, description = "", owner, startDate, endDate } = cycle;
   return { name, description, ownerId: owner?.id ?? "", startDate, endDate };
@@ -51,14 +42,6 @@ export function groupCycles(cycles: readonly Cycle[]): CycleGroup[] {
     const found = cycles.filter((cycle) => cycle.state === state);
     return { state, cycles: state === "CLOSED" ? found.toReversed() : found };
   }).filter((group) => group.cycles.length > 0);
-}
-
-/** What the address of a project needs. */
-type AddressedProject = Pick<PlanningProject, "id" | "identifier">;
-
-/** The address of a project. One that the user reaches only in part has its ID there. */
-export function toProjectPath(slug: string, { id, identifier }: AddressedProject): string {
-  return `/${slug}/projects/${identifier ?? id}`;
 }
 
 export function toCyclePath(slug: string, project: AddressedProject, cycleId: string): string {

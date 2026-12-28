@@ -193,7 +193,7 @@ func testTrash(t *testing.T, in *installation) {
 	kept, expired := deletion("Kept"), deletion("Expired")
 	in.state.BackdateDeletion(t, expired, 31*24*time.Hour)
 
-	release := in.state.HoldRow(t, "workspaces", workspaceID)
+	release := in.state.HoldRowNow(t, "workspaces", workspaceID)
 	cleaning := []string{"TRASH_CLEANUP_INTERVAL=1s", "WORKER_CONCURRENCY=1"}
 	replace(t, []string{"worker"}, cleaning...)
 	in.state.AwaitBlocked(t, 1)
@@ -253,10 +253,10 @@ func testNotifications(t *testing.T, in *installation) {
 	}
 
 	// The worker waits for the inbox, and then for the event that it wants to finish.
-	releaseInbox := in.state.HoldRow(t, "workspace_memberships", in.state.MembershipID(t, workspaceID, owner.ID))
+	releaseInbox := in.state.HoldRowNow(t, "workspace_memberships", in.state.MembershipID(t, workspaceID, owner.ID))
 	replace(t, []string{"worker"})
 	in.state.AwaitBlocked(t, 1)
-	releaseEvent := in.state.HoldRow(t, "outbox_events", event)
+	releaseEvent := in.state.HoldRowNow(t, "outbox_events", event)
 	releaseInbox()
 	support.Poll(t, deliveryLimit, "the notification", func() bool { return count() == 1 })
 	compose(t, "kill", "worker")

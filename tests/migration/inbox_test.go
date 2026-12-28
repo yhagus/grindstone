@@ -531,6 +531,8 @@ func testInboxExcerpts(t *testing.T, a identityAdmin) {
 	item := s.newItem(t, s.list.ID, "Ship", "")
 	s.follow(t, token, "PUT", item.ID, 200, "")
 	file := s.attach(t, s.owner, item.ID, "notes.txt", "hello")
+	// Delivered later, the news of the file would be above that of the comment.
+	s.settle(t)
 	for body, want := range map[string]string{
 		"[@Old name](mention:" + gone + ") see [an old name](attachment:" + file.ID + ")": "@… see notes.txt",
 		"> - one\n> - two\n\n```\nx := `[@Gone](mention:" + unknownID + ")`\n```\nend":    "one two x := `[@Gone](mention:" + unknownID + ")` end",

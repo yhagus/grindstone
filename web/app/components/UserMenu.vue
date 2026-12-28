@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ArrowLeftRight, CircleUser, Keyboard, Settings2 } from "@lucide/vue";
+import { ArrowLeftRight, BellRing, CircleUser, Keyboard, Settings2 } from "@lucide/vue";
 
 import { buttonVariants } from "~/components/ui/button";
 import { commandMessages } from "~/messages/commands";
 import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
+import { notificationSettingsMessages } from "~/messages/notificationSettings";
 import { preferenceMessages } from "~/messages/preferences";
 
 /** What belongs to the signed-in user in the dashboard of `identity`, and the way to their other one. */
@@ -18,7 +19,9 @@ const profile = useLoadedProfile();
 const dashboards = useMessages(dashboardMessages);
 const messages = useMessages(navigationMessages);
 const preferences = useMessages(preferenceMessages);
+const notifications = useMessages(notificationSettingsMessages);
 const commands = useMessages(commandMessages);
+const openWorkspace = useOpenWorkspace();
 const { showDialog, useDialogModel } = useFrameDialogs();
 const isPreferencesOpen = useDialogModel("preferences");
 
@@ -87,6 +90,16 @@ watch(problem, (reason) => {
           {{ preferences.title }}
         </Button>
       </PreferencesDialog>
+      <!-- They belong to a workspace, unlike the preferences. -->
+      <NuxtLink
+        v-if="openWorkspace"
+        :to="`/${openWorkspace.slug}/notification-settings`"
+        :class="buttonVariants({ variant: 'ghost', class: ITEM_CLASS })"
+        @click="close"
+      >
+        <BellRing aria-hidden="true" />
+        {{ notifications.title }}
+      </NuxtLink>
       <Button
         variant="ghost"
         :class="ITEM_CLASS"

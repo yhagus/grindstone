@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { CheckCheck } from "@lucide/vue";
+import { CheckCheck, Settings2 } from "@lucide/vue";
 
+import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
 import { inboxMessages } from "~/messages/inbox";
+import { notificationSettingsMessages } from "~/messages/notificationSettings";
 
 /** The notifications of the user in the workspace. `?view=` names one of the views. */
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
 const route = useRoute();
 const messages = useMessages(inboxMessages);
+const settings = useMessages(notificationSettingsMessages);
 const { describeApiError } = useApiErrorMessages();
 const { showDialog } = useFrameDialogs();
 const { counts } = useInboxCounts();
@@ -135,17 +138,26 @@ async function markAllRead(): Promise<void> {
         <h1 class="text-2xl font-semibold tracking-tight">{{ messages.title }}</h1>
         <p class="mt-1 text-sm text-muted-foreground">{{ messages.detail }}</p>
       </div>
-      <Button
-        v-if="entries?.length"
-        type="button"
-        variant="outline"
-        class="touch-target aria-disabled:opacity-50"
-        :aria-disabled="unreadCount === 0 || isBusy"
-        @click="markAllRead"
-      >
-        <CheckCheck aria-hidden="true" />
-        {{ messages.readAll }}
-      </Button>
+      <div class="flex flex-wrap gap-2">
+        <Button
+          v-if="entries?.length"
+          type="button"
+          variant="outline"
+          class="touch-target aria-disabled:opacity-50"
+          :aria-disabled="unreadCount === 0 || isBusy"
+          @click="markAllRead"
+        >
+          <CheckCheck aria-hidden="true" />
+          {{ messages.readAll }}
+        </Button>
+        <NuxtLink
+          :to="`/${workspace.slug}/notification-settings`"
+          :class="buttonVariants({ variant: 'outline', class: 'touch-target' })"
+        >
+          <Settings2 aria-hidden="true" />
+          {{ settings.title }}
+        </NuxtLink>
+      </div>
     </div>
     <InboxViewTabs :view="view" />
 

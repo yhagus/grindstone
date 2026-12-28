@@ -7,9 +7,11 @@ import {
   CornerDownLeft,
   Keyboard,
   LogOut,
+  NotebookPen,
   PanelLeft,
   Settings2,
   SlidersHorizontal,
+  SquarePen,
   SunMoon,
   X,
 } from "@lucide/vue";
@@ -20,6 +22,8 @@ import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
 import { preferenceMessages } from "~/messages/preferences";
 import { treeMessages } from "~/messages/tree";
+import { workItemCreationMessages } from "~/messages/workItemCreation";
+import { workItemMessages } from "~/messages/workItems";
 import { workItemViewMessages } from "~/messages/workItemView";
 
 type Workspace = components["schemas"]["v1WorkspaceView"];
@@ -69,6 +73,9 @@ export function useCommands(identity: DashboardIdentity): Commands {
   const { listActions } = useTreeActions();
   const workItemTexts = useMessages(workItemViewMessages);
   const workItems = useWorkItemNavigation();
+  const itemTexts = useMessages(workItemMessages);
+  const creationTexts = useMessages(workItemCreationMessages);
+  const { canCreate, openCreation } = useWorkItemCreation();
 
   const {
     data: workspaces,
@@ -148,6 +155,22 @@ export function useCommands(identity: DashboardIdentity): Commands {
   );
 
   const actions = computed<Command[]>(() => [
+    {
+      id: "create-work-item",
+      label: itemTexts.value.create.title,
+      icon: SquarePen,
+      scope: "workspace",
+      isAvailable: canCreate.value,
+      singleKey: "c",
+      run: () => openCreation(),
+    },
+    {
+      id: "work-item-drafts",
+      label: creationTexts.value.drafts.show,
+      icon: NotebookPen,
+      scope: "workspace",
+      run: () => navigateTo(toDraftsPath(openWorkspace.value?.slug ?? "")),
+    },
     {
       id: "toggle-sidebar",
       label: messages.value.toggleSidebar,

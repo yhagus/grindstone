@@ -14,11 +14,13 @@ interface WorkItemFieldErrors {
 
 /**
  * Explains why the API refused the values of a work item, beside the field it is about. `readValues` gives
- * the current ones, where there are custom fields.
+ * the current ones, where there are custom fields. `prefix` is what the API puts before the names of the
+ * fields, where they are part of something else such as a template.
  */
 export function useWorkItemFieldErrors(
   error: Readonly<Ref<unknown>>,
   readValues: () => WorkItemEdits = () => ({}),
+  prefix = "",
 ): WorkItemFieldErrors {
   const messages = useMessages(workItemMessages);
   const customFieldTexts = useMessages(customFieldMessages);
@@ -31,7 +33,11 @@ export function useWorkItemFieldErrors(
   });
 
   // The API names an entry of a list with its place, as in `labelIds[3]`.
-  const rejected = computed(() => rejectedFields(error.value).map((path) => path.split(/[.[]/)));
+  const rejected = computed(() =>
+    rejectedFields(error.value)
+      .filter((path) => path.startsWith(prefix))
+      .map((path) => path.slice(prefix.length).split(/[.[]/)),
+  );
   const fields = computed(() => {
     const names = rejected.value.map(([name]) => name);
     return keepFields(messages.value.invalid, (field) => names.includes(field));

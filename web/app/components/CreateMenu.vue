@@ -12,8 +12,9 @@ const props = defineProps<{ identity: DashboardIdentity }>();
 
 const messages = useMessages(navigationMessages);
 const { creations } = useNavigation(props.identity);
+const { canCreate } = useWorkItemCreation();
 
-const listId = useId();
+const contentId = useId();
 const menu = useTemplateRef("menu");
 const toggle = useTemplateRef("toggle");
 const { isExpanded, close, handleEscape, handleFocusOut } = useDropdown(menu, toggle);
@@ -21,7 +22,7 @@ const { isExpanded, close, handleEscape, handleFocusOut } = useDropdown(menu, to
 
 <template>
   <div
-    v-if="creations.length > 0"
+    v-if="creations.length > 0 || canCreate"
     ref="menu"
     class="relative"
     @keydown.esc="handleEscape"
@@ -31,7 +32,7 @@ const { isExpanded, close, handleEscape, handleFocusOut } = useDropdown(menu, to
       ref="toggle"
       type="button"
       :aria-expanded="isExpanded"
-      :aria-controls="listId"
+      :aria-controls="contentId"
       :class="buttonVariants({ size: 'sm', class: 'touch-target' })"
       @click="isExpanded = !isExpanded"
     >
@@ -40,11 +41,13 @@ const { isExpanded, close, handleEscape, handleFocusOut } = useDropdown(menu, to
     </button>
 
     <div
+      :id="contentId"
       class="absolute right-0 z-10 mt-2 w-56 rounded-md border bg-popover p-2 text-sm text-popover-foreground shadow-md"
       :class="{ hidden: !isExpanded }"
     >
+      <CreateWorkItemButton v-if="canCreate" @open="close" />
       <NavigationLinks
-        :id="listId"
+        v-if="creations.length > 0"
         :aria-label="messages.create"
         :links="creations"
         @click="close"

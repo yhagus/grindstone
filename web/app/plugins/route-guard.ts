@@ -7,6 +7,8 @@ declare module "#app" {
      * to the sign-in page, and every other session to its own start.
      */
     dashboard?: SessionIdentity;
+    /** Whether a page of a project also serves those who reach only a part of it. */
+    isOpenToPart?: boolean;
   }
 }
 

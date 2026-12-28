@@ -1,3 +1,4 @@
+import { cycleMessages } from "~/messages/cycles";
 import { subItemMessages } from "~/messages/subItems";
 import { workItemMessages } from "~/messages/workItems";
 
@@ -7,6 +8,7 @@ export function useWorkItemFieldNames(): {
   nameField(key: string): string | undefined;
 } {
   const messages = useMessages(workItemMessages);
+  const cycleTexts = useMessages(cycleMessages);
   const subItemTexts = useMessages(subItemMessages);
 
   return {
@@ -15,6 +17,8 @@ export function useWorkItemFieldNames(): {
       switch (key) {
         case "status":
           return fields.status;
+        case "cycles":
+          return cycleTexts.value.title;
         case "parent":
           return subItemTexts.value.parent.title;
         case "sub_items":

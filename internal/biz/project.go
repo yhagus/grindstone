@@ -25,6 +25,8 @@ type Project struct {
 	WorkflowID string
 	// EstimationScaleID is what the work items are estimated with, empty while they are not.
 	EstimationScaleID string
+	// AllowsParallelCycles lets cycles overlap and several be active.
+	AllowsParallelCycles bool
 	// FeatureSettings are what the project chose, see Features.
 	FeatureSettings []FeatureSetting
 	// CreatedBy is empty once the user is deleted.

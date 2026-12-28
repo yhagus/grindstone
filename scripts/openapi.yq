@@ -22,6 +22,7 @@
         "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
         "WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
         "ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
+        "CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
         "LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED",
         "RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
         "CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
@@ -34,11 +35,11 @@
     "message": {"type": "string"},
     "details": {
       "type": "array",
-      "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise.",
+      "description": "One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise.",
       "items": {
         "type": "object",
         "properties": {
-          "field": {"type": "string", "description": "Dotted path of the property. Always statusId for an unmet requirement, and confirmed for sub-items to accept."},
+          "field": {"type": "string", "description": "Dotted path of the property. Always statusId for an unmet requirement, confirmed for sub-items to accept, and cycleId for work items in another active cycle."},
           "errors": {"type": "array", "items": {"type": "string"}},
           "requirement": {
             "type": "object",
@@ -67,6 +68,24 @@
               },
               "total": {"type": "integer", "format": "int32", "description": "How many the caller may view."},
               "hiddenCount": {"type": "integer", "format": "int32", "description": "How many more there are."}
+            },
+            "required": ["items", "total", "hiddenCount"]
+          },
+          "conflictingItems": {
+            "type": "object",
+            "description": "The work items that another active cycle has. Present only for WORK_ITEM_IN_ACTIVE_CYCLE.",
+            "properties": {
+              "items": {
+                "type": "array",
+                "description": "The first 50 of which the caller may view the cycles, the oldest first.",
+                "items": {
+                  "type": "object",
+                  "properties": {"id": {"type": "string", "format": "uuid"}, "key": {"type": "string"}, "title": {"type": "string"}},
+                  "required": ["id", "key", "title"]
+                }
+              },
+              "total": {"type": "integer", "format": "int32", "description": "How many of them the caller may know."},
+              "hiddenCount": {"type": "integer", "format": "int32", "description": "How many more there are, also in the Trash."}
             },
             "required": ["items", "total", "hiddenCount"]
           }

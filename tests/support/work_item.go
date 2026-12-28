@@ -65,3 +65,9 @@ func (s *State) RenameCustomField(t *testing.T, workspaceID, from, to string) {
 		s.exec(t, "UPDATE "+table+" SET "+column+" = replace("+column+`::text, '"' || $2 || '"', '"' || $3 || '"')::jsonb WHERE workspace_id = $1`, workspaceID, from, to)
 	}
 }
+
+// CloseCycle ends a cycle without what a closure records.
+func (s *State) CloseCycle(t *testing.T, id string) {
+	t.Helper()
+	s.exec(t, "UPDATE cycles SET state = 'CLOSED' WHERE id = $1", id)
+}

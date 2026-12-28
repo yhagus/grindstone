@@ -1,12 +1,17 @@
 <script setup lang="ts">
+import type { RouteLocationNormalized } from "vue-router";
+
 import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
+import { cycleMessages } from "~/messages/cycles";
 import { projectMessages } from "~/messages/projects";
 import { workItemMessages } from "~/messages/workItems";
 
 /**
  * Finds the project at the address for every page in the directory [identifier], which receives it as the
- * property `project`, beside `workspace`.
+ * property `project`, beside `workspace`. The address can hold the ID of the project instead of its identifier.
+ * Only this way do those who reach just a folder of it find the pages with `isOpenToPart`, which then receive
+ * a `PlanningProject`: the API tells these users neither the name nor the identifier.
  */
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
@@ -14,24 +19,50 @@ const route = useRoute();
 const router = useRouter();
 const messages = useMessages(projectMessages);
 const workItemTexts = useMessages(workItemMessages);
+const cycleTexts = useMessages(cycleMessages);
 const { project, isUnavailable, failure, reload } = useProjectAddress(props.workspace.id);
 useProjectAccess(project, isUnavailable, reload);
 
+const { tree, isLoading: isTreeLoading } = useWorkspaceTree();
+const { nameEntry } = useTreeNames();
+/** The project whose ID is in the address, as the tree knows it. */
+const projectById = computed(() => {
+  if (!isUnavailable.value) return undefined;
+  const id = String(route.params.identifier).toLowerCase();
+  return tree.value?.projects.find((entry) => entry.id === id);
+});
+const partOfProject = computed<PlanningProject | undefined>(() => {
+  const { value: entry } = projectById;
+  if (!entry?.isPathOnly || !route.meta.isOpenToPart) return undefined;
+  return { id: entry.id, permissions: [] };
+});
+/** Only the tree tells whether the address holds an ID. */
+const isDeciding = computed(() => !tree.value && isTreeLoading.value);
+
 useHead({
-  title: () => (isUnavailable.value ? messages.value.unavailable.title : undefined),
+  title: () =>
+    isUnavailable.value && !partOfProject.value && !isDeciding.value
+      ? messages.value.unavailable.title
+      : undefined,
 });
 
 /** The pages of the project. `isOffered` only keeps the navigation short: each page explains itself. */
 const screens = computed(() => {
   if (!project.value) return [];
-  const { identifier, permissions, features } = project.value;
-  const path = `/${props.workspace.slug}/projects/${identifier}`;
+  const { permissions, features } = project.value;
+  const path = toProjectPath(props.workspace.slug, project.value);
+  const openFeatures = listOpenFeatures(features).map(({ key }) => key);
   return [
     { path, label: messages.value.overview.title, isOffered: true },
     {
       path: `${path}/work-items`,
       label: workItemTexts.value.project.title,
-      isOffered: listOpenFeatures(features).some(({ key }) => key === "work_items"),
+      isOffered: openFeatures.includes("work_items"),
+    },
+    {
+      path: `${path}/cycles`,
+      label: cycleTexts.value.title,
+      isOffered: openFeatures.includes("cycles"),
     },
     {
       path: `${path}/members`,
@@ -47,13 +78,27 @@ const screens = computed(() => {
 });
 const offeredScreens = computed(() => screens.value.filter(({ isOffered }) => isOffered));
 
+/** Whether the open page is the one at `path` or below it. */
+function isWithin(path: string): boolean {
+  return route.path === path || route.path.startsWith(`${path}/`);
+}
+
 announceBreadcrumbs(() => {
+  if (partOfProject.value && projectById.value) {
+    const path = `${toProjectPath(props.workspace.slug, partOfProject.value)}/cycles`;
+    return [{ label: nameEntry(projectById.value) }, { label: cycleTexts.value.title, path }];
+  }
   const [overview, ...others] = screens.value;
   if (!project.value || !overview) return [];
-  const current = others.filter(({ path }) => path === route.path);
+  const current = others.filter(({ path }) => isWithin(path));
   const icon = findTreeIcon("project", project.value.icon);
   return [{ label: project.value.name, path: overview.path, icon }, ...current];
 });
+
+/** Another cycle has the same page, but everything on it is another. */
+function toPageKey(projectId: string | undefined, page: RouteLocationNormalized): string {
+  return [projectId, String(page.name), page.params.cycle].filter(Boolean).join(":");
+}
 
 /** Puts the current identifier in place of a former one. The rest of the link stays. */
 async function showCurrentAddress(identifier: string): Promise<void> {
@@ -71,6 +116,15 @@ watch(
   },
   { immediate: true },
 );
+watch(
+  projectById,
+  (entry) => {
+    if (entry?.isPathOnly === false && entry.kind === "project") {
+      void showCurrentAddress(entry.identifier);
+    }
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -84,11 +138,18 @@ watch(
     <NuxtPage
       :workspace="workspace"
       :project="project"
-      :page-key="(page) => `${project?.id}:${String(page.name)}`"
+      :page-key="(page) => toPageKey(project?.id, page)"
     />
   </div>
 
-  <div v-else-if="isUnavailable" class="space-y-4">
+  <NuxtPage
+    v-else-if="partOfProject"
+    :workspace="workspace"
+    :project="partOfProject"
+    :page-key="(page) => toPageKey(partOfProject?.id, page)"
+  />
+
+  <div v-else-if="isUnavailable && !isDeciding" class="space-y-4">
     <h1 class="text-3xl font-semibold tracking-tight">{{ messages.unavailable.title }}</h1>
     <p class="text-lg text-muted-foreground">{{ messages.unavailable.detail }}</p>
     <NuxtLink

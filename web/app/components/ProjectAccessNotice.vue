@@ -6,7 +6,7 @@ import { workspaceMemberMessages } from "~/messages/workspaceMembers";
  * `<WorkspaceAccessNotice>` does for the workspace. Every page of a project with controls holds this. It
  * loads the project again, which takes the controls away.
  */
-const props = defineProps<{ workspaceId: string; project: Project }>();
+const props = defineProps<{ workspaceId: string; project: Pick<Project, "permissions"> }>();
 
 const messages = useMessages(workspaceMemberMessages);
 const profile = useLoadedProfile();

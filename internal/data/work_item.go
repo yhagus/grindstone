@@ -131,6 +131,14 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 		item := &items[index[l.ItemID]]
 		item.Labels = append(item.Labels, biz.NamedReference{ID: l.LabelID, Name: l.Name})
 	}
+	cycles, err := findItemCycles(fresh, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range cycles {
+		item := &items[index[c.ItemID]]
+		item.Cycles = append(item.Cycles, biz.ItemCycle{NamedReference: biz.NamedReference{ID: c.CycleID, Name: c.Name}, State: c.State})
+	}
 	return items, nil
 }
 
@@ -198,7 +206,12 @@ func visibleWorkItems(db *gorm.DB, actor biz.Actor, workspaceID string, matching
 // VisibleWorkItems implements biz.WorkItemSnapshot.
 func (s *Store) VisibleWorkItems(ctx context.Context, actor biz.Actor, workspaceID string, matching biz.WorkItemFilter, offset, limit int) ([]biz.WorkItem, int, error) {
 	db := s.db.WithContext(ctx)
-	visible := visibleWorkItems(db, actor, workspaceID, matching)
+	return pageOfWorkItems(db, visibleWorkItems(db, actor, workspaceID, matching), offset, limit)
+}
+
+// pageOfWorkItems returns limit of the rows of "work_items" that visible selects after
+// offset, the newest first, and how many there are. visible is a new session.
+func pageOfWorkItems(db, visible *gorm.DB, offset, limit int) ([]biz.WorkItem, int, error) {
 	var count int64
 	if err := visible.Count(&count).Error; err != nil {
 		return nil, 0, err

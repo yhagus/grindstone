@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
 import { customFieldMessages } from "~/messages/customFields";
+import { cycleMessages } from "~/messages/cycles";
 import { workItemMessages } from "~/messages/workItems";
 import { workItemViewMessages } from "~/messages/workItemView";
 
@@ -26,6 +27,7 @@ interface ShownProperty {
 const messages = useMessages(workItemMessages);
 const viewTexts = useMessages(workItemViewMessages);
 const fieldTexts = useMessages(customFieldMessages);
+const cycleTexts = useMessages(cycleMessages);
 const { formatDateTime } = useDates();
 const { tree } = useWorkspaceTree();
 const arrangementId = useId();
@@ -67,6 +69,7 @@ const properties = computed((): ShownProperty[] => {
     // Both dates are edited together.
     dates.length > 0 && { id: "start_date", label: dates.join(", ") },
     item.labelIds !== undefined && { id: "labels", label: fields.labelIds },
+    item.cycles !== undefined && { id: "cycles", label: cycleTexts.value.title },
     item.reviewLink !== undefined && { id: "review_link", label: fields.reviewLink },
     ...(customFields.value ?? []).map((customField) => ({
       id: customField.field.key,
@@ -177,6 +180,14 @@ const isArranging = ref(false);
         :labels="offered?.labels"
         :name-choice="nameChoice"
         @outdated="reload"
+      />
+      <WorkItemCyclesProperty
+        v-else-if="id === 'cycles'"
+        :key="`cycles:${item.id}:${item.projectId}`"
+        :workspace-id="workspace.id"
+        :workspace-slug="workspace.slug"
+        :open-item="openItem"
+        :item="item"
       />
       <WorkItemTextProperty
         v-else-if="id === 'review_link'"

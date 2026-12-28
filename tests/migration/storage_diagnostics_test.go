@@ -94,9 +94,7 @@ func TestStorageDiagnostics(t *testing.T) {
 	s, other := a.newWorkplace(t, "measured", "SIZE"), a.newWorkplace(t, "larger", "MORE")
 	item, purged := s.newItem(t, s.list.ID, "Confidential item", ""), s.newItem(t, s.list.ID, "Purged", "")
 	complete := s.reserve(t, s.owner, item.ID, "confidential.txt", 5, 201, "")
-	if status := complete.put(t, "hello"); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	complete.send(t, "hello")
 	s.confirm(t, s.owner, item.ID, complete.ID, 200, "")
 	pending := s.reserve(t, s.owner, item.ID, "pending.txt", 700, 201, "")
 	expired := s.reserve(t, s.owner, item.ID, "expired.txt", 900, 201, "")

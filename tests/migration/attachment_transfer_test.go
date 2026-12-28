@@ -150,9 +150,7 @@ func testInterruptedUpload(t *testing.T, a identityAdmin) []string {
 		t.Errorf("Cache-Control = %q, want no-store", got)
 	}
 	s.requireAvailable(t, item.ID, 2097147)
-	if status := second.put(t, "hello"); status != 200 {
-		t.Fatalf("the second upload = %d, want 200", status)
-	}
+	second.send(t, "hello")
 	s.confirm(t, s.owner, item.ID, second.ID, 200, "")
 	s.confirm(t, s.owner, item.ID, second.ID, 200, "")
 	s.requireAttached(t, s.owner, item.ID, "notes.txt")
@@ -239,7 +237,11 @@ func testCancelledUpload(t *testing.T, a identityAdmin, store support.Storage) {
 	kept := s.attach(t, s.owner, item.ID, "kept.txt", "hello")
 	u := s.reserve(t, s.owner, item.ID, "big.txt", 2097147, 201, "")
 	s.requireAvailable(t, item.ID, 0)
+	u.send(t, strings.Repeat("x", 2097147))
 	s.cancel(t, s.owner, item.ID, strings.ToUpper(u.ID), 204, "")
+	if _, there := storedBytes(t, store, u.objectKey(t, store)); there {
+		t.Error("the bytes of the cancelled upload are still there")
+	}
 	s.requireAvailable(t, item.ID, 2097147)
 	s.cancel(t, s.owner, item.ID, u.ID, 204, "")
 	s.relink(t, s.owner, item.ID, u.ID, 409, "ATTACHMENT_EXPIRED")
@@ -265,9 +267,7 @@ func testCancellationRaces(t *testing.T, a identityAdmin, store support.Storage)
 	item := s.newItem(t, s.list.ID, "Ship", "")
 	uploaded := func(name string) (confirming, cancelling sent) {
 		u := s.reserve(t, s.owner, item.ID, name, 5, 201, "")
-		if status := u.put(t, "hello"); status != 200 {
-			t.Fatalf("the upload = %d, want 200", status)
-		}
+		u.send(t, "hello")
 		path := "work-items/" + item.ID + "/attachments/" + u.ID
 		return sent{"POST", path + "/confirmation", ""}, sent{"DELETE", path, ""}
 	}
@@ -357,9 +357,7 @@ func testUploadsOfOthers(t *testing.T, a identityAdmin) {
 		})
 	}
 	s.requireAvailable(t, item.ID, 2097147)
-	if status := u.put(t, "hello"); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	u.send(t, "hello")
 	s.confirm(t, s.owner, item.ID, u.ID, 200, "")
 }
 
@@ -381,16 +379,12 @@ func testDownloadedBytes(t *testing.T, a identityAdmin) string {
 	s.downloadLink(t, s.owner, item.ID, u.ID, 404, "NOT_FOUND")
 	u.begin(t, "100000", body[:50_000]).Close()
 	s.confirm(t, s.owner, item.ID, u.ID, 409, "ATTACHMENT_NOT_UPLOADED")
-	if status := s.relink(t, s.owner, item.ID, u.ID, 200, "").put(t, body); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	s.relink(t, s.owner, item.ID, u.ID, 200, "").send(t, body)
 	// Bytes without a confirmation are not a file yet.
 	s.downloadLink(t, s.owner, item.ID, u.ID, 404, "NOT_FOUND")
 	s.confirm(t, s.owner, item.ID, u.ID, 200, "")
 	// The link of the upload still works, but changes nothing.
-	if status := u.put(t, strings.Repeat("x", 100_000)); status != 200 {
-		t.Fatalf("the late upload = %d, want 200", status)
-	}
+	u.send(t, strings.Repeat("x", 100_000))
 	s.confirm(t, s.owner, item.ID, u.ID, 200, "")
 	s.requireDownload(t, s.owner, item.ID, strings.ToUpper(u.ID), body)
 
@@ -489,9 +483,7 @@ func testDownloadEnd(t *testing.T, a identityAdmin) string {
 	item := s.newItem(t, s.list.ID, "Ship", "")
 	file := s.attach(t, s.owner, item.ID, "notes.txt", "hello")
 	delayed := s.reserve(t, s.owner, item.ID, "delayed.txt", 100_000, 201, "")
-	if status := delayed.put(t, everyByte()); status != 200 {
-		t.Fatalf("the upload = %d, want 200", status)
-	}
+	delayed.send(t, everyByte())
 	reader := s.role(t, "Reader", all("folder.view", "work_item.view")...)
 	id, token := s.member(t, "revoked-reader", reader)
 

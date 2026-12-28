@@ -1061,10 +1061,14 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
   The reservation still ends at `expiresAt`. A link fails with 409 `ATTACHMENT_EXPIRED` after that, and with
   `ATTACHMENT_COMPLETE` once the file is confirmed.
 - A cancelled upload frees its room at once, also in an archived work item or after the caller lost `attachment.create`.
-  Cancelling it again answers 204 too, until the [cleanup](#cleanup-of-the-object-storage) removes it. A completed file stays and answers 409 `ATTACHMENT_COMPLETE`.
+  The bytes that were sent go with it. What the store
+  does not remove at that moment, or gets through a link that still works, goes with the [cleanup](#cleanup-of-the-object-storage).
+  Cancelling it again answers 204 too, until then. A completed file stays and answers 409 `ATTACHMENT_COMPLETE`.
 - A download link works for 60 seconds, and a transfer that started by then may finish. Every link needs a view of the work item at that moment, so
   whoever loses it gets no more of them. The browser saves the file under its name instead of showing it. A file that
-  is not complete answers 404 `NOT_FOUND`, and an archived work item keeps its files readable.
+  is not complete answers 404 `NOT_FOUND`, and an archived work item keeps its files readable. While the store does not
+  answer, or when it lacks the bytes, there is no link but 503 `SERVICE_UNAVAILABLE`. The log then names the file by its ID,
+  with `a complete file has no object` for lost bytes.
 - Whoever has a link can use it. The replies with one carry `Cache-Control: no-store`, and the log never shows it.
 - A completed file adds one entry `attached` to the history. The work item keeps its `updatedAt`.
 - The copy happens within `REQUEST_TIMEOUT`. Raise that with `STORAGE_MAX_FILE_MB` when the store copies slowly.
@@ -1441,7 +1445,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `STORAGE_MAX_FILE_MB` | `100` | Largest attached file, 1–5000. 1 MB is 1048576 bytes |
 | `STORAGE_WORKSPACE_QUOTA_MB` | `10240` | Room for the files of each workspace, 1–1000000000 |
 | `STORAGE_ALLOWED_TYPES` | common images, PDF, text, CSV, Markdown, JSON, ZIP, office documents, MP4 and WebM | Comma-separated media types that members can attach, without wildcards. The type is what the browser says, not what the bytes hold |
-| `STORAGE_UPLOAD_EXPIRY` | `1h` | How long an upload keeps its room without a confirmation, and how old an object without a record has to be before the [cleanup](#cleanup-of-the-object-storage) removes it, 1s–24h |
+| `STORAGE_UPLOAD_EXPIRY` | `1h` | How long an upload keeps its room without a confirmation, and how old an object without a record has to be at least before the [cleanup](#cleanup-of-the-object-storage) removes it, 1s–24h |
 | `STORAGE_CLEANUP_INTERVAL` | `1h` | How often files without a use are [looked for](#cleanup-of-the-object-storage), 1s–24h |
 | `STORAGE_ACCESS_KEY` | required secret for storage | Object storage access key |
 | `STORAGE_SECRET_KEY` | required secret for storage | Object storage secret key |
@@ -1479,7 +1483,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` for a confirmation, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
@@ -1685,7 +1689,7 @@ ends with an error unless the storage is ready. Both name workspaces, but no fil
 | `status`, `checkedAt` | What the store answered just now. A store that is not ready is no failed request |
 | `usage.complete` | Confirmed files and their bytes |
 | `usage.pending` | Uploads on their way and the bytes reserved for them |
-| `usage.reclaimable` | What the next [cleanup](#cleanup-of-the-object-storage) removes. Confirmed files without a work item are in `complete` too |
+| `usage.reclaimable` | What the next [cleanup](#cleanup-of-the-object-storage) removes. An upload counts here six minutes after its reservation ended. Confirmed files without a work item are in `complete` too |
 | `limits` | The largest file and the quota of each workspace. Absent without the storage keys |
 | `workspaces` | The ten that use most of their quota in bytes, with `id`, `name` and `usedBytes` |
 
@@ -1932,17 +1936,16 @@ With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for w
 
 | What | Goes when | Its room in the quota |
 | --- | --- | --- |
-| An upload that nobody confirmed, with its reservation | A minute after the reservation ended | Free since the reservation ended |
+| An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
 | A confirmed file that no work item has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
-| An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` | It took none |
+| An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` and than twice `REQUEST_TIMEOUT` | It took none |
 
 Each file is a task in Redis that locks its record, looks again, removes the bytes and then the record. When the store
 does not answer, the record and its room stay as they are and the next round tries again. Repeated tasks do nothing.
 `jobs_total` counts the tasks as `file_reclaim` and the searches for objects without a record as `storage_sweep`.
 
-- Keep `STORAGE_UPLOAD_EXPIRY` well above `REQUEST_TIMEOUT`, and the clocks of the workers and the store in step. A
-  confirmation copies the bytes before it records them. With an expiry of a few seconds the cleanup could take a slow copy
-  for a lost one and remove the bytes of a file that is just being confirmed.
+- Keep the clocks of the workers and the store in step, and give the API and the workers the same `REQUEST_TIMEOUT`. A
+  confirmation copies the bytes before it records them, and only the age of a copy tells that it is lost.
 - Give each installation a bucket of its own. The cleanup removes the files of another one, because its own database
   does not name them. Objects outside `uploads/` and `files/` are left alone.
 - Files that an older copy of the database does not name are lost once a worker runs with it. Stop the workers while you

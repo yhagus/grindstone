@@ -12,10 +12,12 @@ import (
 const (
 	// unusedBatch is how many unused files the cleaner reads at once.
 	unusedBatch = 100
-	// reservationMargin is how long the cleanup leaves an expired reservation alone. A
-	// confirmation that was in time commits well within it, so it never waits for the storage
-	// with its workspace locked, also when the clocks of the processes differ a little.
-	reservationMargin = time.Minute
+	// reservationMargin is how long the cleanup leaves an expired reservation alone. The link
+	// of a cancelled or refused upload works for up to uploadLinkLifetime longer, and nothing
+	// but the record tells soon that what it writes has no use. The minute is for clocks that
+	// differ a little. A confirmation that was in time commits well within the margin too, so
+	// it never waits for the storage with its workspace locked.
+	reservationMargin = uploadLinkLifetime + time.Minute
 	// cleanupCallTimeout bounds each request to the storage, so a store that does not answer
 	// holds up neither a record nor the other work of the worker for long.
 	cleanupCallTimeout = 10 * time.Second
@@ -122,7 +124,7 @@ type FileCleanup struct {
 	Repo  FileCleanupRepo
 	Files ObjectCleaner
 	// OrphanAge is how old an object without a record has to be. A confirmation copies the
-	// bytes before it records them, so this must be longer than one takes.
+	// bytes before it records them, so this must be longer than the deadline of its request.
 	OrphanAge time.Duration
 	Logger    *slog.Logger
 	Jobs      JobRecorder // Optional.

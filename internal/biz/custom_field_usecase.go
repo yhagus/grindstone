@@ -244,5 +244,5 @@ func (uc CustomFieldUsecase) manage(ctx context.Context, actor Actor, workspaceI
 // field that grants name or anything else.
 func isStandardFieldKey(key string) bool {
 	return slices.Contains(editableItemFields, key) || slices.Contains(readableProperties, key) ||
-		slices.Contains([]string{KeyField, ParentField, SubItemsField, "relationships", "archived_at"}, key)
+		slices.Contains([]string{KeyField, ParentField, SubItemsField, StatusEffectField, "relationships", "archived_at"}, key)
 }

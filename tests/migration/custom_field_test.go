@@ -242,6 +242,7 @@ func testRefusedFields(t *testing.T, a identityAdmin) {
 		// An item shows something under each of these already.
 		{"the key of the status", define("status", "Team", "text", "{}"), []string{"key"}},
 		{"the key of the project", define("project", "Team", "text", "{}"), []string{"key"}},
+		{"the key of the effect of the status", define("status_effect", "Team", "text", "{}"), []string{"key"}},
 		{"the key of the key", define("key", "Team", "text", "{}"), []string{"key"}},
 		{"the key of the parent", define("parent", "Team", "text", "{}"), []string{"key"}},
 		{"the key of the sub-items", define("sub_items", "Team", "text", "{}"), []string{"key"}},

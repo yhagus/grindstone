@@ -1,5 +1,6 @@
 /**
- * Provides the shared API client as `$api` and the session, which signs its requests, as `$session`.
+ * Provides the shared API client as `$api`, the session, which signs its requests, as `$session` and the
+ * live connection, which the session authenticates, as `$live`.
  * Restores the session first, so that no page or route guard sees a signed-in user as signed out.
  */
 export default defineNuxtPlugin({
@@ -8,10 +9,17 @@ export default defineNuxtPlugin({
     const { apiBaseUrl } = useRuntimeConfig().public;
     const { locale } = useLocale();
     const options = { baseUrl: apiBaseUrl, locale };
-    const { session, restore, fetchWithSession } = createSession(createApiClient(options));
+    const { session, restore, fetchWithSession, authenticateSocket } = createSession(
+      createApiClient(options),
+    );
     await restore();
 
     const api = createApiClient({ ...options, customFetch: fetchWithSession });
-    return { provide: { api, session } };
+    const live = createLiveConnection({
+      address: toLiveAddress(apiBaseUrl),
+      session,
+      authenticate: authenticateSocket,
+    });
+    return { provide: { api, session, live } };
   },
 });

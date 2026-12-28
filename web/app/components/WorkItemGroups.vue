@@ -29,10 +29,12 @@ defineSlots<{
 
 const messages = useMessages(workItemViewMessages);
 const { groupBy, workspaceId, place } = props;
+const { noticeGone } = useWorkItemContext();
 const pages = useWorkItemPages(workspaceId, {
   readQuery: () => props.query,
   readGroupBy: () => groupBy,
   readFields: () => props.properties?.filter((key) => !isListedProperty(key)) ?? [],
+  onHeldGone: noticeGone,
 });
 const { parts, total, failure, refusedFields } = pages;
 watch(failure, (current) => emit("failed", current));

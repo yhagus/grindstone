@@ -163,7 +163,8 @@ watch(isUnavailable, (isStillUnavailable) => {
 
     <WorkItemTrashed v-else-if="trashed" :workspace="workspace" :item="trashed" />
 
-    <div v-else-if="isUnavailable" class="space-y-4">
+    <!-- It can take the place of what somebody is reading. -->
+    <div v-else-if="isUnavailable" role="alert" class="space-y-4">
       <h1 class="text-3xl font-semibold tracking-tight">
         {{ messages.details.unavailable.title }}
       </h1>

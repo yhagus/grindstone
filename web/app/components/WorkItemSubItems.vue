@@ -30,6 +30,7 @@ watch(
   () => props.item,
   () => void reload(),
 );
+useLiveItems(props.workspace.id, () => subItems.value?.items.map(({ id }) => id) ?? [], reload);
 const { changeParent, explainRefusal } = useParentChange(props.workspace.id);
 const { can } = useWorkItemRights(props.workspace.id, ["work_item.edit_sub_items"], () => [
   props.item,

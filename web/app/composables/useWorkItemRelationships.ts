@@ -34,6 +34,15 @@ export function useWorkItemRelationships(
       ),
   );
 
+  useLiveItems(
+    workspaceId,
+    () =>
+      answer.value?.groups.flatMap(({ relationships }) =>
+        relationships.map(({ item }) => item.id),
+      ) ?? [],
+    reload,
+  );
+
   async function change<Result>(send: () => Promise<Result>): Promise<Result> {
     try {
       return await openItem.changeBeside(send);

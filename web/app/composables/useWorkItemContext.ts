@@ -21,6 +21,8 @@ export interface WorkItemContext {
   canEditProperty(item: WorkItem, key: string): boolean;
   /** Shows a newer state of a work item everywhere on the page. */
   replaceItem(item: WorkItem): void;
+  /** Says that the work item that the user was at is no longer available, once its place is gone. */
+  noticeGone(item: WorkItem): void;
   /** Takes out a work item that is gone for the user, and moves the focus to the next one. */
   leaveOutItem(itemId: string): void;
   /** By ID, once they are loaded, which happens only while labels are visible. */

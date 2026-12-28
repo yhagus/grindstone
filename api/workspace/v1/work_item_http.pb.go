@@ -27,6 +27,7 @@ const OperationWorkItemServiceListAssignableMembers = "/api.workspace.v1.WorkIte
 const OperationWorkItemServiceListSubItems = "/api.workspace.v1.WorkItemService/ListSubItems"
 const OperationWorkItemServiceListWorkItemActivities = "/api.workspace.v1.WorkItemService/ListWorkItemActivities"
 const OperationWorkItemServiceListWorkItems = "/api.workspace.v1.WorkItemService/ListWorkItems"
+const OperationWorkItemServiceQueryWorkItems = "/api.workspace.v1.WorkItemService/QueryWorkItems"
 const OperationWorkItemServiceUnarchiveWorkItem = "/api.workspace.v1.WorkItemService/UnarchiveWorkItem"
 const OperationWorkItemServiceUpdateWorkItem = "/api.workspace.v1.WorkItemService/UpdateWorkItem"
 
@@ -44,6 +45,8 @@ type WorkItemServiceHTTPServer interface {
 	ListSubItems(context.Context, *ListSubItemsRequest) (*ListSubItemsResponse, error)
 	ListWorkItemActivities(context.Context, *ListWorkItemActivitiesRequest) (*ListWorkItemActivitiesResponse, error)
 	ListWorkItems(context.Context, *ListWorkItemsRequest) (*ListWorkItemsResponse, error)
+	// QueryWorkItems QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
+	QueryWorkItems(context.Context, *QueryWorkItemsRequest) (*QueryWorkItemsResponse, error)
 	// UnarchiveWorkItem UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.
 	UnarchiveWorkItem(context.Context, *UnarchiveWorkItemRequest) (*WorkItemView, error)
 	UpdateWorkItem(context.Context, *UpdateWorkItemRequest) (*WorkItemView, error)
@@ -54,6 +57,7 @@ func RegisterWorkItemServiceHTTPServer(s *http.Server, srv WorkItemServiceHTTPSe
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/lists/{list_id}/work-item-form", _WorkItemService_GetWorkItemForm0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/lists/{list_id}/assignable-members", _WorkItemService_ListAssignableMembers0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items", _WorkItemService_ListWorkItems0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-item-query", _WorkItemService_QueryWorkItems0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items", _WorkItemService_CreateWorkItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}", _WorkItemService_GetWorkItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-item-addresses/{key}", _WorkItemService_FindWorkItem0_HTTP_Handler(srv))
@@ -127,6 +131,28 @@ func _WorkItemService_ListWorkItems0_HTTP_Handler(srv WorkItemServiceHTTPServer)
 			return err
 		}
 		reply := out.(*ListWorkItemsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _WorkItemService_QueryWorkItems0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in QueryWorkItemsRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkItemServiceQueryWorkItems)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.QueryWorkItems(ctx, req.(*QueryWorkItemsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*QueryWorkItemsResponse)
 		return ctx.Result(200, reply)
 	}
 }
@@ -343,6 +369,8 @@ type WorkItemServiceHTTPClient interface {
 	ListSubItems(ctx context.Context, req *ListSubItemsRequest, opts ...http.CallOption) (rsp *ListSubItemsResponse, err error)
 	ListWorkItemActivities(ctx context.Context, req *ListWorkItemActivitiesRequest, opts ...http.CallOption) (rsp *ListWorkItemActivitiesResponse, err error)
 	ListWorkItems(ctx context.Context, req *ListWorkItemsRequest, opts ...http.CallOption) (rsp *ListWorkItemsResponse, err error)
+	// QueryWorkItems QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
+	QueryWorkItems(ctx context.Context, req *QueryWorkItemsRequest, opts ...http.CallOption) (rsp *QueryWorkItemsResponse, err error)
 	// UnarchiveWorkItem UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.
 	UnarchiveWorkItem(ctx context.Context, req *UnarchiveWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	UpdateWorkItem(ctx context.Context, req *UpdateWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
@@ -516,6 +544,24 @@ func (c *WorkItemServiceHTTPClientImpl) ListWorkItems(ctx context.Context, in *L
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// QueryWorkItems QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
+func (c *WorkItemServiceHTTPClientImpl) QueryWorkItems(ctx context.Context, in *QueryWorkItemsRequest, opts ...http.CallOption) (*QueryWorkItemsResponse, error) {
+	var out QueryWorkItemsResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/work-item-query"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationWorkItemServiceQueryWorkItems),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

@@ -1953,6 +1953,26 @@ export interface paths {
         patch: operations["WorkItemPriorityService_UpdateWorkItemPriority"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-item-query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
+         * @description Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy and group likewise, on projectId, folderId and listId for more than one place, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
+         */
+        post: operations["WorkItemService_QueryWorkItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-item-templates": {
         parameters: {
             query?: never;
@@ -2933,6 +2953,12 @@ export interface components {
             /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
             color?: string;
         };
+        QueryWorkItemsRequestSort: {
+            /** @description The key of a standard or custom field. */
+            field: string;
+            /** @description Work items without a value come last either way. */
+            descending?: boolean;
+        };
         ReceivedInvitationViewWorkspace: {
             /** Format: uuid */
             id: string;
@@ -2968,27 +2994,6 @@ export interface components {
              * @description The work item at the other end.
              */
             itemId: string;
-        };
-        /** @description Group holds the links of one kind in one direction. */
-        RelationshipsGroup: {
-            /** @description The outward_key or inward_key of the kind. */
-            key: string;
-            /** Format: uuid */
-            kindId: string;
-            /**
-             * @description Always outward for a kind that is not directional.
-             * @enum {string}
-             */
-            direction: "outward" | "inward";
-            /** @description The name or inverse_name of the kind. */
-            name: string;
-            /** @description The oldest first. */
-            relationships: components["schemas"]["v1RelationshipView"][];
-            /**
-             * Format: int32
-             * @description How many more there are with work items that the caller may not view.
-             */
-            hiddenCount: number;
         };
         RoleServiceUpdateRoleBody: {
             name?: string;
@@ -3249,6 +3254,38 @@ export interface components {
             templateId?: string;
             values?: components["schemas"]["v1SavedWorkItemValues"];
         };
+        /** @description Condition is about one field. */
+        WorkItemExpressionCondition: {
+            /** @description The key of a standard or custom field. */
+            field: string;
+            /**
+             * @description Choices and people have is_any_of and is_none_of, texts contains, does_not_contain, equals and does_not_equal, and a checkbox equals and does_not_equal. Numbers have equals, does_not_equal, between, less_than and greater_than, each also with _or_equal. Dates have equals, does_not_equal, between, before, after, on_or_before and on_or_after. A field that can lack a value also has is_empty and is_not_empty.
+             * @enum {string}
+             */
+            operator: "is_any_of" | "is_none_of" | "contains" | "does_not_contain" | "equals" | "does_not_equal" | "less_than" | "less_than_or_equal" | "greater_than" | "greater_than_or_equal" | "before" | "after" | "on_or_before" | "on_or_after" | "between" | "is_empty" | "is_not_empty";
+            /** @description As many as the operator needs. is_empty and is_not_empty need none. */
+            operands?: components["schemas"]["WorkItemExpressionOperand"][];
+        };
+        WorkItemExpressionNodes: components["schemas"]["v1WorkItemExpression"][];
+        /** @description Operand is what a field is compared with. It has exactly one of its members. */
+        WorkItemExpressionOperand: {
+            /** @description An ID, a text, a decimal number, a date as YYYY-MM-DD or a moment as RFC 3339 writes it. */
+            text?: string;
+            boolean?: boolean;
+            /** @description Whoever runs the query. Only true. */
+            me?: boolean;
+            relativeDate?: components["schemas"]["WorkItemExpressionRelativeDate"];
+        };
+        /** @description RelativeDate is a whole period around the day on which the query runs. */
+        WorkItemExpressionRelativeDate: {
+            /** @enum {string} */
+            unit: "day" | "week" | "month";
+            /**
+             * Format: int32
+             * @description How many units after the present one, before it when negative.
+             */
+            offset?: number;
+        };
         /** @description Dropped is a value that the draft or template has and the caller cannot set here now. */
         WorkItemFormDropped: {
             /** @description The key of the field, as in editable_fields, or status or parent. */
@@ -3379,6 +3416,40 @@ export interface components {
              * @description A draft of the caller that ends with the creation. The work item gets nothing from it.
              */
             draftId?: string;
+        };
+        WorkItemServiceQueryWorkItemsBody: {
+            /**
+             * Format: uuid
+             * @description At most one of projectId, folderId and listId.
+             */
+            projectId?: string;
+            /**
+             * Format: uuid
+             * @description With everything below it.
+             */
+            folderId?: string;
+            /** Format: uuid */
+            listId?: string;
+            /** @description A part of the title, or a whole key, in any case. */
+            query?: string;
+            /** @description Whether to find the archived work items instead of the others. Defaults to false. */
+            archived?: boolean;
+            filter?: components["schemas"]["v1WorkItemExpression"];
+            /** @description Those that are equal in all of them come the newest first. */
+            sorts?: components["schemas"]["QueryWorkItemsRequestSort"][];
+            /** @description The key of a field of choices, people, dates or a checkbox. */
+            groupBy?: string;
+            /** @description The value of one group, to get only its items. Empty for the group without a value. */
+            group?: string;
+            /**
+             * @description The IANA name of the time zone of the device. It counts while the preferences leave the
+             *     time zone to the device.
+             */
+            timeZone?: string;
+            /** @description nextCursor of the page before, with the same query. */
+            cursor?: string;
+            /** Format: int32 */
+            limit?: number;
         };
         WorkItemServiceUnarchiveWorkItemBody: {
             /**
@@ -4555,6 +4626,25 @@ export interface components {
             workItemCount?: number;
         };
         v1PropertyKeys: string[];
+        v1QueryWorkItemsResponse: {
+            /** @description As a list of work items shows them. */
+            items: components["schemas"]["v1WorkItemView"][];
+            /**
+             * Format: int32
+             * @description How many match on all pages, whatever group limits the items to.
+             */
+            total: number;
+            /** @description Every group of all pages, in the order of the field, the one without a value last. Empty without groupBy. */
+            groups: components["schemas"]["v1QueryWorkItemsResponseGroup"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
+        };
+        v1QueryWorkItemsResponseGroup: {
+            /** @description An ID, an option, an effect, a date, true or false. Empty for no value. */
+            value: string;
+            /** Format: int32 */
+            count: number;
+        };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
             /** Format: uuid */
@@ -4625,7 +4715,28 @@ export interface components {
              */
             canEdit: boolean;
             /** @description In the order of the kinds, outward before inward, without empty ones. */
-            groups: components["schemas"]["RelationshipsGroup"][];
+            groups: components["schemas"]["v1RelationshipsGroup"][];
+        };
+        /** @description Group holds the links of one kind in one direction. */
+        v1RelationshipsGroup: {
+            /** @description The outward_key or inward_key of the kind. */
+            key: string;
+            /** Format: uuid */
+            kindId: string;
+            /**
+             * @description Always outward for a kind that is not directional.
+             * @enum {string}
+             */
+            direction: "outward" | "inward";
+            /** @description The name or inverse_name of the kind. */
+            name: string;
+            /** @description The oldest first. */
+            relationships: components["schemas"]["v1RelationshipView"][];
+            /**
+             * Format: int32
+             * @description How many more there are with work items that the caller may not view.
+             */
+            hiddenCount: number;
         };
         v1ResendVerificationRequest: {
             /** Format: email */
@@ -5082,6 +5193,16 @@ export interface components {
             values: components["schemas"]["v1SavedWorkItemValues"];
             /** Format: date-time */
             updatedAt: string;
+        };
+        /**
+         * @description WorkItemExpression selects work items. It is a node of a tree with exactly one of its
+         *     members. The server checks it as a whole, and a refusal names the position of each wrong
+         *     condition, such as all.0.any.1.condition.operator.
+         */
+        v1WorkItemExpression: {
+            all?: components["schemas"]["WorkItemExpressionNodes"];
+            any?: components["schemas"]["WorkItemExpressionNodes"];
+            condition?: components["schemas"]["WorkItemExpressionCondition"];
         };
         /** @description WorkItemForm is what the caller can choose for a new work item in a list. */
         v1WorkItemForm: {
@@ -11152,6 +11273,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1WorkItemPriorityView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemService_QueryWorkItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkItemServiceQueryWorkItemsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1QueryWorkItemsResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

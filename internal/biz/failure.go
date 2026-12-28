@@ -105,6 +105,8 @@ const (
 	// RestoreParentUnavailable stops restoring something whose parent is in the
 	// Trash too. The actor can name another parent.
 	RestoreParentUnavailable Failure = "RESTORE_PARENT_UNAVAILABLE"
+	// AmbiguousPlace rejects a query in more than one of a project, a folder and a list.
+	AmbiguousPlace Failure = "AMBIGUOUS_PLACE"
 	// UnknownParent rejects a parent that is no folder the actor reaches in the
 	// workspace. It does not say why.
 	UnknownParent Failure = "UNKNOWN_PARENT"
@@ -463,6 +465,32 @@ const (
 	RateLimited Failure = "RATE_LIMITED"
 	// Unavailable reports that a dependency the operation needs is down.
 	Unavailable Failure = "SERVICE_UNAVAILABLE"
+)
+
+// The failures in a RefusedQuery.
+const (
+	// UnknownQueryField rejects a key that names no field, and one that the viewer may view
+	// nowhere. It does not say which.
+	UnknownQueryField Failure = "UNKNOWN_QUERY_FIELD"
+	// UnsupportedOperator rejects an operator that the field does not have.
+	UnsupportedOperator Failure = "UNSUPPORTED_OPERATOR"
+	// WrongOperandCount rejects more or fewer operands than the operator needs.
+	WrongOperandCount Failure = "WRONG_OPERAND_COUNT"
+	// InvalidOperand rejects what the field cannot be compared with, such as an option that
+	// it does not have.
+	InvalidOperand Failure = "INVALID_OPERAND"
+	// MalformedExpression rejects a node without exactly one member, and an empty group.
+	MalformedExpression Failure = "MALFORMED_EXPRESSION"
+	// ExpressionTooDeep rejects a group inside as many others as there can be.
+	ExpressionTooDeep Failure = "EXPRESSION_TOO_DEEP"
+	// ExpressionTooLarge rejects more conditions than an expression can have.
+	ExpressionTooLarge Failure = "EXPRESSION_TOO_LARGE"
+	// UnsortableField and UngroupableField reject a field that has no order or no groups.
+	UnsortableField  Failure = "UNSORTABLE_FIELD"
+	UngroupableField Failure = "UNGROUPABLE_FIELD"
+	// UnknownGroup rejects a value that no group of the field can have, and one without
+	// groups.
+	UnknownGroup Failure = "UNKNOWN_GROUP"
 )
 
 // EntryKind names a list of a request whose entries can be refused one by one.

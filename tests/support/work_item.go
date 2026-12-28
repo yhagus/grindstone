@@ -6,6 +6,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"grindstone/internal/biz"
+	"grindstone/internal/data"
 )
 
 // PlaceWorkItem puts a work item into another list of its project, or into another status,
@@ -78,4 +81,15 @@ func (s *State) CycleMemberships(t *testing.T, itemID string) []string {
 		t.Fatal(err)
 	}
 	return split(list)
+}
+
+// WorkItems returns the operations on work items as a worker calls them, without HTTP. They
+// can only read.
+func (s *State) WorkItems(t *testing.T) biz.WorkItemUsecase {
+	t.Helper()
+	store, err := data.NewStore(s.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return biz.WorkItemUsecase{Repo: store}
 }

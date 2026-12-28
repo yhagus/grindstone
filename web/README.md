@@ -291,7 +291,7 @@ A catalog is a short list that work items or workflows choose from: status categ
 
 ### Work items
 
-`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, and the page of a list its own. All three show `<WorkItemList>`, which keeps its search, its page and the choice between active and archived work items in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
+`/atlas/work-items` lists the work items of the workspace that the user can open, `/atlas/projects/ATL/work-items` those of a project, and the page of a list its own. All three show `<WorkItemList>`, which keeps its search, its filter, its order, its page and the choice between active and archived work items in the address. `/atlas/work-items/ATL-142` is the page of one, and a former key leads to the current address.
 
 A list opens a work item over its own page, with `?item=ATL-142` in the address. Link to that with `toOpenWorkItem()`.
 
@@ -320,6 +320,16 @@ To edit and create them:
 - `/atlas/work-items/drafts` lists the drafts of the user, with `useWorkItemDrafts()`.
 - `useAssignablePeople()` has the people who could be assigned in a list, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
 - `<WorkItemHistory>` shows the history, with the names of the time of each change.
+
+### Filters and queries
+
+`<WorkItemList>` always asks `POST …/work-item-query`, with or without a filter. `createCursorPages()` makes numbered pages of its cursors: each page starts right after the last item of the one before, so that nothing is shown twice or left out while others add work items. A page that opens from its address is found from the start, with one request for every five pages on the way.
+
+- `app/utils/workItemExpressions.ts` holds a filter without any interface: its type as the API takes and stores it, the tree that somebody edits, the address and the paths of a refusal. `app/utils/workItemQueryFields.ts` says which fields there are and how they compare. It repeats `internal/biz/work_item_query_field.go`, so change both.
+- `<WorkItemFilterBuilder>` edits an expression wherever one is needed. The model changes when the user applies the edit. Give it the paths that `readQueryProblems()` finds in a refusal, and it marks these conditions and moves the focus there. A condition about a field that is gone, or that the user may not view, stays with its key until the user repairs or removes it.
+- `<WorkItemSortFields>` edits the order, up to three fields.
+- `useQueryFieldChoices()` has what a condition can name. It asks for the statuses at one list for each workflow, because not every member may list the workflows.
+- `useWorkItemQueryAddress()` keeps both in the address: `?filter=` holds the expression as JSON, `?sort=priority,-due_date` the order.
 
 ### Work item settings
 

@@ -33,6 +33,9 @@ var fieldFailures = []struct {
 	{biz.ProjectLeadIneligible, "leadId", "Name a member who can see the project"},
 	{biz.ProjectAssigneeIneligible, "defaultAssigneeId", "Name a member who can see the project"},
 	{biz.UnknownFeatures, "features", "Name every feature once"},
+	{biz.AmbiguousPlace, "projectId", "Name at most one of a project, a folder and a list"},
+	{biz.AmbiguousPlace, "folderId", "Name at most one of a project, a folder and a list"},
+	{biz.AmbiguousPlace, "listId", "Name at most one of a project, a folder and a list"},
 	{biz.UnknownParent, "parentId", "Name a folder of the project that you can open"},
 	{biz.AmbiguousCategory, "isStarted", "Set at most one of the flags"},
 	{biz.AmbiguousCategory, "isCompleted", "Set at most one of the flags"},
@@ -139,6 +142,9 @@ func asViolations(err error) error {
 	if refused, ok := errors.AsType[biz.RefusedMoveValues](err); ok {
 		addRefusedValues(found, "fieldValues", biz.RefusedValues(refused))
 	}
+	if refused, ok := errors.AsType[biz.RefusedQuery](err); ok {
+		addQueryProblems(found, refused)
+	}
 	for _, f := range fieldFailures {
 		if errors.Is(err, f.failure) {
 			found.add(prefix+f.field, f.message)
@@ -165,6 +171,34 @@ func addRefusedValues(found violations, member string, refused biz.RefusedValues
 		} else {
 			found.add(member+"."+key, valueFailures[failure])
 		}
+	}
+}
+
+// queryParts are the paths of what a biz.QueryProblem can be about.
+var queryParts = map[biz.QueryPart]string{biz.FilterPart: "filter", biz.SortsPart: "sorts", biz.GroupByPart: "groupBy", biz.GroupPart: "group"}
+
+// queryFailures are what the client is told about a part of a query.
+var queryFailures = map[biz.Failure]string{
+	biz.UnknownQueryField:   "Name a field that you may view",
+	biz.UnsupportedOperator: "Name an operator that the field supports",
+	biz.WrongOperandCount:   "Name as many operands as the operator needs",
+	biz.InvalidOperand:      "Name a value that the field can be compared with",
+	biz.MalformedExpression: "Name exactly one of all, any and condition, with at least one entry",
+	biz.ExpressionTooDeep:   "Put a condition into at most 5 groups",
+	biz.ExpressionTooLarge:  "Name at most 100 conditions",
+	biz.UnsortableField:     "Name a field that has an order",
+	biz.UngroupableField:    "Name a field that has groups",
+	biz.UnknownGroup:        "Name the value of a group of the field in groupBy",
+}
+
+// addQueryProblems names the position of each problem in the request.
+func addQueryProblems(found violations, refused biz.RefusedQuery) {
+	for _, p := range refused {
+		path := queryParts[p.Part]
+		if p.Path != "" {
+			path += "." + p.Path
+		}
+		found.add(path, queryFailures[p.Failure])
 	}
 }
 

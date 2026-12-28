@@ -110,7 +110,10 @@ type record struct {
 	// views are the scopes of the places whose shared views changed.
 	views []string
 
-	wroteItems, wide, sessions bool
+	// sessionIDs are the sessions that the transaction names, if it does.
+	sessionIDs []string
+
+	wroteItems, wroteSessions, wide, anySession bool
 }
 
 // tableEffect says what a write to a table means for live connections.
@@ -123,8 +126,11 @@ const (
 	noEffect
 	// itemEffect is for parts of a work item. Its writer names the work item in the record.
 	itemEffect
-	// sessionEffect is for what decides whether a session can go on. A new row ends none.
+	// sessionEffect is for sessions. A new row ends none. Its writer can name the changed ones
+	// in the record, and otherwise each session counts as changed.
 	sessionEffect
+	// accountEffect is for what else decides whether a session can go on. A new row ends none.
+	accountEffect
 	// roleEffect is for roles, which count only in a workspace and not in the installation.
 	roleEffect
 )
@@ -142,8 +148,9 @@ var tableEffects = map[string]tableEffect{
 	"work_items": itemEffect, "work_item_assignees": itemEffect, "work_item_labels": itemEffect, "work_item_keys": itemEffect,
 	"work_item_field_values": itemEffect, "work_item_links": itemEffect,
 
-	"sessions": sessionEffect, "users": sessionEffect, "user_identities": sessionEffect, "user_provider_links": sessionEffect,
-	"sign_in_providers": sessionEffect, "sign_in_provider_identities": sessionEffect,
+	"sessions": sessionEffect,
+	"users":    accountEffect, "user_identities": accountEffect, "user_provider_links": accountEffect,
+	"sign_in_providers": accountEffect, "sign_in_provider_identities": accountEffect,
 
 	"roles": roleEffect, "role_permissions": roleEffect, "user_roles": roleEffect,
 }
@@ -170,8 +177,9 @@ func (r *record) read(statement string) {
 		case itemEffect:
 			r.wroteItems = true
 		case sessionEffect:
-			isNew := strings.EqualFold(write[2][:len("insert")], "insert") && !strings.Contains(strings.ToUpper(statement), "DO UPDATE")
-			r.sessions = r.sessions || !isNew
+			r.wroteSessions = r.wroteSessions || !onlyInserts(statement, write[2])
+		case accountEffect:
+			r.anySession = r.anySession || !onlyInserts(statement, write[2])
 		case roleEffect:
 			r.wide = r.wide || len(r.workspaces) > 0
 		case noEffect:
@@ -179,10 +187,17 @@ func (r *record) read(statement string) {
 	}
 }
 
-// change returns the record as connections learn of it, still without what decides about access
-// to the work items now.
+// onlyInserts reports whether the write, which begins with keyword, changes no row that was there.
+func onlyInserts(statement, keyword string) bool {
+	return strings.HasPrefix(strings.ToUpper(keyword), "INSERT") && !strings.Contains(strings.ToUpper(statement), "DO UPDATE")
+}
+
+// change returns the record as connections learn of it.
 func (r *record) change() biz.LiveChange {
-	c := biz.LiveChange{Sessions: r.sessions}
+	c := biz.LiveChange{Sessions: biz.SessionChange{IDs: r.sessionIDs}}
+	if r.anySession || r.wroteSessions && len(r.sessionIDs) == 0 {
+		c.Sessions = biz.SessionChange{All: true}
+	}
 	in := biz.WorkspaceChange{Wide: r.wide || r.wroteItems && len(r.items) == 0 || len(r.items) > biz.MaxLiveItems}
 	if !in.Wide {
 		in.Views = r.views
@@ -244,6 +259,10 @@ func (r *record) noteItems(ids ...string) {
 	}
 }
 
+// noteSessions names the sessions that the transaction changes. A transaction that names some has
+// to name all of them.
+func (r *record) noteSessions(ids ...string) { r.sessionIDs = append(r.sessionIDs, ids...) }
+
 func noteActivities(tx *gorm.DB, recorded []biz.RecordedActivity) {
 	ids := make([]string, len(recorded))
 	for i, a := range recorded {
@@ -260,7 +279,7 @@ func noteItemsBefore(ctx context.Context, tx *gorm.DB, ids ...string) error {
 	if len(r.items) > biz.MaxLiveItems {
 		return nil
 	}
-	placed, err := viewableItems(ctx, tx.Statement.ConnPool, ids)
+	placed, err := placedItems(ctx, tx.Statement.ConnPool, ids)
 	if err != nil {
 		return err
 	}
@@ -273,6 +292,25 @@ func noteItemsBefore(ctx context.Context, tx *gorm.DB, ids ...string) error {
 		}
 	}
 	return nil
+}
+
+// noteItemsShowing names the work items that show the title or key of one with ids: its sub-items, and
+// those that refer to it in a custom field. Call it when these get another title or key, or
+// come and go. Viewers of those named learn of a change even when they may not view the
+// one with ids, but not of which.
+func noteItemsShowing(tx *gorm.DB, workspaceID string, ids ...string) error {
+	r := recordOf(tx)
+	if len(ids) == 0 || len(r.items) > biz.MaxLiveItems {
+		return nil
+	}
+	var showing []string
+	// One more than can be named has the same effect as all of them.
+	err := tx.Raw(`SELECT id FROM work_items WHERE workspace_id = @workspace AND deletion_id IS NULL AND id IN (
+			SELECT id FROM work_items WHERE workspace_id = @workspace AND parent_id = ANY(CAST(@ids AS uuid[]))
+			UNION SELECT item_id FROM work_item_field_values WHERE workspace_id = @workspace AND other_item_id = ANY(CAST(@ids AS uuid[]))
+		) LIMIT @most`, map[string]any{"workspace": workspaceID, "ids": anyOf(ids), "most": biz.MaxLiveItems + 1}).Scan(&showing).Error
+	r.noteItems(showing...)
+	return err
 }
 
 // noteSharedView names the place of the view with id unless it is personal. Call it before a

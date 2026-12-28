@@ -21,7 +21,8 @@ type WorkItemPatch struct {
 	ExpectedStatusID string
 	// Confirmed accepts unfinished sub-items.
 	Confirmed bool
-	// along are the IDs of the work items that get StatusID in the same transaction.
+	// along are the IDs of the work items that get StatusID in the same transaction, as far as
+	// the actor may know about them.
 	along []string
 	// keptAssigneeIDs are those of AssigneeIDs who are assigned already and whom Assignees does
 	// not name.
@@ -135,6 +136,8 @@ type itemEdit struct {
 	custom []string
 	// changes are empty when after is the present state.
 	changes []FieldChange
+	// viewable is set when the actor may view the work item before the change.
+	viewable bool
 }
 
 // planEdit judges patch, which is canonical, for the work item with id and stores nothing.
@@ -180,13 +183,18 @@ func (uc WorkItemUsecase) planEdit(ctx context.Context, w WorkItemWriter, actor 
 		if err != nil {
 			return itemEdit{}, err
 		}
+		along := patch.along
+		if !before.Viewable() {
+			// The number of unfinished sub-items would tell which of them belong to it.
+			along = nil
+		}
 		after.Status, err = RequireTransition(ctx, w, actor, workspaceID, SubmittedTransition{Resource: before.resource(), ListID: before.ListID,
-			StatusID: before.Status.ID, ExpectedStatusID: patch.ExpectedStatusID, ToStatusID: *patch.StatusID, Item: after.transitionItem(relationships, subItems), Along: patch.along, Confirmed: patch.Confirmed})
+			StatusID: before.Status.ID, ExpectedStatusID: patch.ExpectedStatusID, ToStatusID: *patch.StatusID, Item: after.transitionItem(relationships, subItems), Along: along, Confirmed: patch.Confirmed})
 		if err != nil {
 			return itemEdit{}, err
 		}
 	}
-	return itemEdit{after: after, kind: kind, custom: custom, changes: itemChanges(before.WorkItem, after)}, nil
+	return itemEdit{after: after, kind: kind, custom: custom, changes: itemChanges(before.WorkItem, after), viewable: before.Viewable()}, nil
 }
 
 // saveEdits stores edits of the workspace that change something. The history of each work

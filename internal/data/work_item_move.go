@@ -49,6 +49,9 @@ func (w workspaceWriter) MoveWorkItems(ctx context.Context, to biz.Node, items [
 	if err := noteItemsBefore(ctx, tx, ids...); err != nil {
 		return err
 	}
+	if err := noteItemsShowing(tx, to.WorkspaceID, ids...); err != nil {
+		return err
+	}
 	document, err := json.Marshal(places)
 	if err != nil {
 		return err

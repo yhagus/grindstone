@@ -34,3 +34,10 @@ export function colorLuminance(color: string): number {
   }
   return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0);
 }
+
+/** The color for text on a fill that users chose. White only where it reaches 4.5:1. */
+export function findInk(fill: string): string {
+  const luminance = colorLuminance(fill);
+  if (luminance <= 1.05 / 4.5 - 0.05) return "#fff";
+  return luminance >= 0.25 ? "#202020" : "#000";
+}

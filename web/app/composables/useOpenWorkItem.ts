@@ -277,9 +277,11 @@ export function useOpenWorkItem(
         isAnythingChanged ||= message.type === "refresh" || !message.isFirst;
         reading.request();
       } else if (message.type === "work_items") {
-        const { id, parent } = item.value ?? { id: lostId, parent: undefined };
+        const { value: open } = item;
+        const id = open?.id ?? lostId;
         if (id !== undefined && message.removed.includes(id)) void lose(id);
-        const isNamed = [id, parent?.id].some(
+        // It shows the titles of the others.
+        const isNamed = [id, open?.parent?.id, open?.sourceComment?.itemId].some(
           (known) => known && [...message.changed, ...message.removed].includes(known),
         );
         if (!isNamed) return;

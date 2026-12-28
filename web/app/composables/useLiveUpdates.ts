@@ -60,19 +60,16 @@ export function useLiveItems(
 
 /**
  * Calls `read` when a message says that the discussion of the work item changed. `read` returns whether it
- * got an answer, and `countRequests` how many requests it takes. Whatever else can change what the user sees
- * there comes with the open work item.
+ * got an answer, and notes each request that it sends. `countRequests` estimates how many that will be. Whatever
+ * else can change what the user sees there comes with the open work item.
  */
 export function useLiveComments(
   workspaceId: string,
   readItem: () => { id: string },
-  read: () => Promise<boolean>,
+  read: (noteRequests: NoteRequests) => Promise<boolean>,
   countRequests: () => number = () => 1,
 ): void {
-  const reading = createLiveReading((noteRequests) => {
-    noteRequests(countRequests());
-    return read();
-  }, countRequests);
+  const reading = createLiveReading(read, countRequests);
   useLiveUpdates(workspaceId, (message) => {
     if (message.type === "comments" && message.changed.includes(readItem().id)) reading.request();
   });

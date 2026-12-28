@@ -10,16 +10,16 @@ export const commentMessages = defineMessages({
       earlier: "Show earlier replies",
       later: "Show later replies",
     },
-    thread: (author: string) => `Thread of ${author}`,
     comment: (author: string) => `Comment of ${author}`,
     edited: "edited",
     deleted: "This comment was deleted.",
     pinned: "Pinned",
-    resolved: "Resolved",
     resolvedBy: (person: string, date: string) => `Resolved by ${person}, ${date}`,
     link: {
       title: "Linked comment",
       close: "Show the whole discussion",
+      uploading: "A file is still on its way. It is not attached if you leave this thread now.",
+      leave: "Leave the thread",
       broken: "The linked comment is not available. The rest of the discussion is below.",
     },
     readOnly: {
@@ -120,16 +120,17 @@ export const commentMessages = defineMessages({
       earlier: "Tampilkan balasan sebelumnya",
       later: "Tampilkan balasan berikutnya",
     },
-    thread: (author: string) => `Utas ${author}`,
     comment: (author: string) => `Komentar ${author}`,
     edited: "diedit",
     deleted: "Komentar ini sudah dihapus.",
     pinned: "Disematkan",
-    resolved: "Selesai",
     resolvedBy: (person: string, date: string) => `Diselesaikan oleh ${person}, ${date}`,
     link: {
       title: "Komentar yang ditautkan",
       close: "Tampilkan seluruh diskusi",
+      uploading:
+        "Sebuah berkas masih dikirim. Berkas itu tidak terlampir jika Anda meninggalkan utas ini sekarang.",
+      leave: "Tinggalkan utas",
       broken: "Komentar yang ditautkan tidak tersedia. Diskusi lainnya ada di bawah.",
     },
     readOnly: {

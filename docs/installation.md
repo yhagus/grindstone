@@ -19,6 +19,7 @@ commands below remove theirs when they end.
 | `make deploy-db-migrate`, `make deploy-db-status` | Applies the migrations of the image, or lists them |
 | `make deploy-db-seed` | Creates the administrator, and the starting roles, status categories, work item types, priorities and kinds of relationships of workspaces that never received them. Keeps passwords and what was customized when repeated |
 | `make deploy-storage-init` | Creates the private bucket or corrects its settings |
+| `make deploy-storage-status` | Shows whether the API reaches the storage and what the files take. Fails unless the storage is ready |
 | `make deploy-queue-status` | Shows whether the queue runs and what waits for it |
 | `sh scripts/deploy.sh …` | Any other Docker Compose command on the deployment, such as `ps` or `logs -f api` |
 
@@ -217,6 +218,23 @@ A killed queue counts as running for up to ten seconds.
 the next start takes at once. After a crash or `kill`, work that was running waits up to five minutes and
 is then tried again. Nothing needs to be repeated by hand. A mail can arrive twice after a crash.
 
+## The storage
+
+The API stays ready while the storage is down: only transfers of files fail. `make deploy-storage-status` prints
+the status, and `Storage: ready` means that the API reaches the bucket. An Administrator can read the same at
+`/admin/storage` in the web application.
+
+| Output | Do |
+| --- | --- |
+| `Storage: ready` | Nothing. If browsers still cannot transfer files, check `STORAGE_PUBLIC_ENDPOINT`, the address they use |
+| `Storage: unreachable` | With local dependencies `sh scripts/deploy.sh start rustfs`, or `make up` when the container is gone. With your own, check the store and `STORAGE_ENDPOINT` |
+| `Storage: misconfigured` | Correct the keys, the region or the bucket in `.env` and run `make up`. For a missing bucket run `make deploy-storage-init` |
+| `Storage: not_configured` | Run `make setup`, which fills in the keys, then `make up` and `make deploy-storage-init`. With your own store, set its keys in `.env` first |
+
+[Storage diagnostics](../README.md#storage-diagnostics) explains the numbers, how to find a fault of the address for
+browsers and how a workspace gets room again. The limits are `STORAGE_MAX_FILE_MB` and `STORAGE_WORKSPACE_QUOTA_MB` in
+`.env`. Run `make up` after you change them.
+
 ## Data and secrets
 
 | Data | Default volume | Setting for a host path | Back it up |
@@ -279,7 +297,7 @@ Then sign in and run `make deploy-queue-status`. Try a restore before you depend
    priorities and kinds of relationships to workspaces that are older than these. Without the roles nobody can rename a workspace or invite into it.
 7. Run `make up`, which replaces the applications and keeps the dependencies.
 8. Verify: `sh scripts/deploy.sh ps --all`, `make deploy-db-status`, sign in,
-   `make deploy-queue-status` and open a file.
+   `make deploy-queue-status`, `make deploy-storage-status` and open a file.
 
 To go back, tag the previous images as `latest` again and run `make up`. That works only while they
 understand the new schema. If the release changed it in another way than adding to it, restore the backup.

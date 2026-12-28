@@ -27,6 +27,8 @@ const (
 	// history has an entry too.
 	ItemLinked   ActivityKind = "linked"
 	ItemUnlinked ActivityKind = "unlinked"
+	// ItemAttached is a completed file.
+	ItemAttached ActivityKind = "attached"
 	// ItemParentChanged is another parent, or a sub-item that came or went.
 	ItemParentChanged ActivityKind = "parent_changed"
 	// ItemMoved is another list, with everything that changed on the way.
@@ -52,8 +54,8 @@ type WorkItemActivity struct {
 
 // FieldChange is one field of a WorkItemActivity.
 type FieldChange struct {
-	// Field is the key that ViewWorkItemField names, one of shownItemFields, or
-	// RelationshipField.
+	// Field is the key that ViewWorkItemField names, one of shownItemFields,
+	// RelationshipField or AttachmentsField.
 	Field string
 	// FieldID is that of a custom field, and empty for any other one. A later field can have
 	// the same key.
@@ -217,8 +219,9 @@ func (uc WorkItemUsecase) Activities(ctx context.Context, actor Actor, workspace
 			page = page[:limit]
 		}
 		for n, e := range page {
-			// Everybody may know that something was linked. What it was comes below.
-			if e.Kind == ItemLinked || e.Kind == ItemUnlinked {
+			// Everybody may know that something was linked. What it was comes below. Whoever may
+			// view the work item sees its files.
+			if e.Kind == ItemLinked || e.Kind == ItemUnlinked || e.Kind == ItemAttached {
 				continue
 			}
 			page[n].Changes = slices.DeleteFunc(page[n].Changes, func(c FieldChange) bool { return !view.shows(c) })

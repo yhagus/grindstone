@@ -104,6 +104,7 @@ const (
 	AuditWorkItemUpdate              AuditAction = "work_item.update"
 	AuditWorkItemLink                AuditAction = "work_item.link"
 	AuditWorkItemUnlink              AuditAction = "work_item.unlink"
+	AuditWorkItemAttach              AuditAction = "work_item.attach"
 	AuditWorkItemChangeParent        AuditAction = "work_item.change_parent"
 	AuditWorkItemMove                AuditAction = "work_item.move"
 	AuditWorkItemArchive             AuditAction = "work_item.archive"

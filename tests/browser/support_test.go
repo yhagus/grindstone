@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -47,13 +48,16 @@ const (
 type site struct {
 	webURL string
 	apiURL string
+	// storageHost is where browsers transfer files. The server uses 127.0.0.1,
+	// so a link that it signed for its own address is noticed.
+	storageHost string
 	// secondAPIURL is a second replica of the API, for the group that has one.
 	secondAPIURL string
 }
 
 // app is the web application, served from a fresh static build and packaged as
 // its production image, with what the API needs to run: a migrated and seeded
-// database, Redis and Mailpit.
+// database, Redis, Mailpit and object storage.
 type app struct {
 	// ctx ends when the run is interrupted or about to time out.
 	ctx        context.Context
@@ -62,6 +66,9 @@ type app struct {
 	static     site
 	apiPort    *port // of static
 	mailpitURL string
+	storage    string // the built storage command, which prepares the bucket
+	// storagePort is the port of the object storage on this machine.
+	storagePort string
 }
 
 // setup checks the web tools first, then starts the infrastructure, builds
@@ -96,7 +103,7 @@ func setup(t *testing.T) *app {
 
 	webPort := reservePort(t)
 	a.apiPort = reservePort(t)
-	a.static = site{webURL: "http://localhost:" + webPort.number, apiURL: "http://localhost:" + a.apiPort.number}
+	a.static = site{webURL: "http://localhost:" + webPort.number, apiURL: "http://localhost:" + a.apiPort.number, storageHost: "localhost"}
 	for key, value := range db.Env {
 		t.Setenv(key, value)
 	}
@@ -116,8 +123,10 @@ func setup(t *testing.T) *app {
 	}
 	a.run(t, "make", "db-migrate")
 	a.run(t, "make", "db-seed")
-	a.server = filepath.Join(t.TempDir(), "server")
+	a.server, a.storage = filepath.Join(t.TempDir(), "server"), filepath.Join(t.TempDir(), "storage")
 	a.run(t, "go", "build", "-o", a.server, "./cmd/server")
+	a.run(t, "go", "build", "-o", a.storage, "./cmd/storage")
+	a.startStorage(t)
 	a.openRegistration(t)
 	a.serveWeb(t, webPort)
 	imageBuilt()
@@ -154,6 +163,37 @@ func (a *app) startRedis(t *testing.T) string {
 	return addr
 }
 
+// startStorage runs an object store without a bucket until t ends and points
+// the servers at it. prepareStorage makes it usable for a site.
+func (a *app) startStorage(t *testing.T) {
+	t.Helper()
+	store := support.StartStorage(t)
+	for key, value := range store.Env {
+		t.Setenv(key, value)
+	}
+	endpoint, err := url.Parse(store.Env["STORAGE_ENDPOINT"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.storagePort = endpoint.Port()
+	t.Setenv("STORAGE_ENDPOINT", "http://127.0.0.1:"+a.storagePort)
+}
+
+// prepareStorage lets the pages of s, and no others, transfer files. It
+// returns the setting that makes a server sign links for the host of s.
+func (a *app) prepareStorage(t *testing.T, s site) string {
+	t.Helper()
+	public := "STORAGE_PUBLIC_ENDPOINT=" + a.storageURL(s)
+	var out buffer
+	if err := start(t, &out, []string{public, "WEB_APP_URL=" + s.webURL}, a.storage, "init").wait(a.ctx, t); err != nil {
+		t.Fatalf("storage init: %v\n%s", err, &out)
+	}
+	return public
+}
+
+// storageURL is the address of the object storage in the links for s.
+func (a *app) storageURL(s site) string { return "http://" + s.storageHost + ":" + a.storagePort }
+
 // serveWeb builds the web application for the address of the API and serves
 // the result until t ends. It removes the earlier build first, so a failed one
 // cannot leave it in place, and its own at the end, because nobody should
@@ -179,7 +219,7 @@ func (a *app) serveWeb(t *testing.T, on *port) {
 // serveStatic runs the API that the static build was made for.
 func (a *app) serveStatic(t *testing.T, g group) site {
 	t.Helper()
-	a.serveAPI(t, g.name, a.apiPort, g.settings...)
+	a.serveAPI(t, g.name, a.apiPort, append([]string{a.prepareStorage(t, a.static)}, g.settings...)...)
 	return a.static
 }
 
@@ -237,6 +277,10 @@ func (a *app) runSpecs(t *testing.T, g group, s site) {
 	specs := start(t, t.Output(), []string{
 		"E2E_WEB_URL=" + s.webURL, "E2E_API_URL=" + s.apiURL, "E2E_MAILPIT_URL=" + a.mailpitURL,
 		"E2E_ADMIN_EMAIL=" + adminEmail, "E2E_ADMIN_PASSWORD=" + adminPassword,
+		"E2E_STORAGE_URL=" + a.storageURL(s),
+		// Without a locale in UTF-8, Chromium on Linux saves no file under a
+		// name beyond ASCII.
+		"LC_ALL=C.UTF-8",
 		"E2E_SECOND_API_URL=" + s.secondAPIURL,
 	}, "pnpm", "--dir", "web", "test:e2e", "--output="+filepath.Base(results)+"/"+g.name, g.specs)
 	if err := specs.wait(a.ctx, t); err != nil {

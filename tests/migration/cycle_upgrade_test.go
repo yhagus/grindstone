@@ -10,7 +10,7 @@ import (
 // before cycles through the migration, its rollback with everything in use and the migration
 // again.
 func TestCycleUpgrade(t *testing.T) {
-	const migration = "00020_cycles.sql"
+	const migration = "00021_cycles.sql"
 	state := startUpgrade(t, "admin@example.test", adminPassword)
 	migrate := olderMigrations(t, migration)
 	rollBack := migrateAll(t, migration)

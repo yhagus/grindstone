@@ -8,7 +8,7 @@ import (
 // TestCycleClosureUpgrade takes a project with an active cycle from before closures through
 // the migration and closes the cycle, after a rollback that lost the results of another one.
 func TestCycleClosureUpgrade(t *testing.T) {
-	const migration = "00022_cycle_closure.sql"
+	const migration = "00023_cycle_closure.sql"
 	state := startUpgrade(t, "admin@example.test", adminPassword)
 	migrate := olderMigrations(t, migration)
 	rollBack := migrateAll(t, migration)

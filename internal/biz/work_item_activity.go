@@ -145,7 +145,7 @@ func itemChanges(before, after WorkItem) []FieldChange {
 
 // activityWriter adds to the history of work items.
 type activityWriter interface {
-	InsertActivity(ctx context.Context, a WorkItemActivity) error
+	InsertActivities(ctx context.Context, activities []WorkItemActivity) error
 }
 
 // ActivityView says which entries of a history a reader may see. An entry about nothing
@@ -339,8 +339,18 @@ func (uc WorkItemUsecase) recordItemActivity(ctx context.Context, w WorkItemWrit
 	if err != nil {
 		return err
 	}
-	if err := w.InsertActivity(ctx, a); err != nil {
+	return uc.recordActivities(ctx, w, i.WorkspaceID, []WorkItemActivity{a})
+}
+
+// recordActivities adds activities, all of one workspace, to the history of their work items
+// and announces them.
+func (uc WorkItemUsecase) recordActivities(ctx context.Context, w WorkItemWriter, workspaceID string, activities []WorkItemActivity) error {
+	if err := w.InsertActivities(ctx, activities); err != nil {
 		return err
 	}
-	return announceActivities(ctx, w, uc.Outbox, i.WorkspaceID, []RecordedActivity{{a.ID, a.ItemID}})
+	recorded := make([]RecordedActivity, len(activities))
+	for n, a := range activities {
+		recorded[n] = RecordedActivity{a.ID, a.ItemID}
+	}
+	return announceActivities(ctx, w, uc.Outbox, workspaceID, recorded)
 }

@@ -65,17 +65,29 @@ func changeValue(value any) any {
 	}
 }
 
-func (w workspaceWriter) InsertActivity(ctx context.Context, a biz.WorkItemActivity) error {
-	fields, documents := make([]string, len(a.Changes)), make([]changeDocument, len(a.Changes))
-	for i, c := range a.Changes {
-		fields[i], documents[i] = c.Identity(), changeDocument{Field: c.Field, FieldID: c.FieldID, Before: changeValue(c.Before), After: changeValue(c.After)}
+type workItemActivity struct {
+	ID, WorkspaceID, ItemID string
+	Kind                    biz.ActivityKind
+	ActorID                 *string
+	At                      time.Time
+	// Fields is an array as anyOf writes it, and Changes a list of changeDocument as JSON.
+	Fields, Changes string
+}
+
+func (w workspaceWriter) InsertActivities(ctx context.Context, activities []biz.WorkItemActivity) error {
+	rows := make([]workItemActivity, len(activities))
+	for n, a := range activities {
+		fields, documents := make([]string, len(a.Changes)), make([]changeDocument, len(a.Changes))
+		for i, c := range a.Changes {
+			fields[i], documents[i] = c.Identity(), changeDocument{Field: c.Field, FieldID: c.FieldID, Before: changeValue(c.Before), After: changeValue(c.After)}
+		}
+		changes, err := json.Marshal(documents)
+		if err != nil {
+			return err
+		}
+		rows[n] = workItemActivity{ID: a.ID, WorkspaceID: a.WorkspaceID, ItemID: a.ItemID, Kind: a.Kind, ActorID: nullable(a.Actor.ID), At: a.At, Fields: anyOf(fields), Changes: string(changes)}
 	}
-	changes, err := json.Marshal(documents)
-	if err != nil {
-		return err
-	}
-	return w.tx.WithContext(ctx).Exec(`INSERT INTO work_item_activities(id, workspace_id, item_id, kind, actor_id, at, fields, changes)
-		VALUES (?, ?, ?, ?, ?, ?, ?::text[], ?::jsonb)`, a.ID, a.WorkspaceID, a.ItemID, a.Kind, nullable(a.Actor.ID), a.At, anyOf(fields), string(changes)).Error
+	return w.tx.WithContext(ctx).CreateInBatches(&rows, 1000).Error
 }
 
 // Activities implements biz.WorkItemSnapshot.

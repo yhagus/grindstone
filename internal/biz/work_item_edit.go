@@ -154,7 +154,7 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 		if err := w.UpdateWorkItem(ctx, after); err != nil {
 			return err
 		}
-		if err := w.SaveFieldValues(ctx, after, custom); err != nil {
+		if err := w.SaveFieldValues(ctx, workspace.ID, ChangedValues{after, custom}); err != nil {
 			return err
 		}
 		if err := uc.recordItemActivity(ctx, w, kind, after, actor, changes); err != nil {

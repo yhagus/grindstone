@@ -164,29 +164,33 @@ func (w workspaceWriter) ItemReferences(ctx context.Context, actor biz.Actor, wo
 	return (&Store{db: w.tx}).ItemReferences(ctx, actor, workspaceID, ids)
 }
 
-func (w workspaceWriter) SaveFieldValues(ctx context.Context, i biz.WorkItem, keys []string) error {
-	if len(keys) == 0 {
+func (w workspaceWriter) SaveFieldValues(ctx context.Context, workspaceID string, changes ...biz.ChangedValues) error {
+	var ids, keys []string
+	var rows []workItemFieldValue
+	for _, c := range changes {
+		for _, key := range c.Keys {
+			ids, keys = append(ids, c.Item.ID), append(keys, key)
+		}
+		for _, v := range c.Item.CustomFields {
+			if !slices.Contains(c.Keys, v.Field.Key) {
+				continue
+			}
+			added, err := newFieldValueRows(c.Item, v)
+			if err != nil {
+				return err
+			}
+			rows = append(rows, added...)
+		}
+	}
+	if len(ids) == 0 {
 		return nil
 	}
 	tx := w.tx.WithContext(ctx)
-	err := tx.Where("item_id = ? AND field_id IN (SELECT id FROM custom_fields WHERE workspace_id = ? AND key IN ?)", i.ID, i.WorkspaceID, keys).
-		Delete(&workItemFieldValue{}).Error
+	err := tx.Exec(`DELETE FROM work_item_field_values USING unnest(?::uuid[], ?::text[]) AS replaced(item_id, key), custom_fields
+		WHERE custom_fields.workspace_id = ? AND custom_fields.key = replaced.key
+		AND work_item_field_values.item_id = replaced.item_id AND work_item_field_values.field_id = custom_fields.id`, anyOf(ids), anyOf(keys), workspaceID).Error
 	if err != nil {
 		return err
-	}
-	var rows []workItemFieldValue
-	for _, v := range i.CustomFields {
-		if !slices.Contains(keys, v.Field.Key) {
-			continue
-		}
-		added, err := newFieldValueRows(i, v)
-		if err != nil {
-			return err
-		}
-		rows = append(rows, added...)
-	}
-	if len(rows) == 0 {
-		return nil
 	}
 	return tx.CreateInBatches(&rows, 1000).Error
 }

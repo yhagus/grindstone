@@ -321,7 +321,7 @@ func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 		if err := w.InsertWorkItem(ctx, created); err != nil {
 			return err
 		}
-		if err := w.SaveFieldValues(ctx, created, created.customKeys()); err != nil {
+		if err := w.SaveFieldValues(ctx, workspace.ID, ChangedValues{created, created.customKeys()}); err != nil {
 			return err
 		}
 		if draft.ID != "" {

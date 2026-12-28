@@ -1,6 +1,11 @@
 /** How long to wait for more messages, so that several changes at once lead to one read. */
 const MERGE_MS = 150;
 const RETRY_MS = 10_000;
+/**
+ * How long to wait for the message about a change of the user's own. It usually comes at once, but the API sends
+ * it apart from the answer, so on a busy server it can come much later.
+ */
+const OWN_MESSAGE_MS = 2000;
 
 /** Tells that a read sends `count` requests, or that many more. */
 export type NoteRequests = (count: number) => void;
@@ -8,8 +13,13 @@ export type NoteRequests = (count: number) => void;
 export interface LiveReading {
   /** Reads soon, once for all calls until then. */
   request(): void;
-  /** The same after a change of the user's own, which waits only for the message about it. */
+  /**
+   * The same after a change of the user's own. The message about it asks for a read too, so this waits for that
+   * one, and reads without it only when it does not come.
+   */
   requestOwn(): void;
+  /** The same for what the user waits for and no message is about. */
+  requestNow(): void;
   /** The same after a read of the caller's own that got no answer. */
   retry(): void;
   /** Tells that a read has begun anyway, so that the one that was requested is not needed. */
@@ -38,6 +48,7 @@ export function createLiveReading(
   let allowedAt = 0;
   /** Whether the user waits for it. */
   let isOwn = false;
+  let isAwaitingMessage = false;
   let isMissed = false;
   let isDisposed = false;
 
@@ -56,6 +67,7 @@ export function createLiveReading(
     dueAt = Infinity;
     isMissed = false;
     isOwn = false;
+    isAwaitingMessage = false;
     if (taken > 0) returnRequests(taken);
     taken = 0;
     planned = 0;
@@ -79,6 +91,12 @@ export function createLiveReading(
       return;
     }
     schedule(shortestDelay);
+  }
+
+  function requestForUser(delay: number): void {
+    if (isDisposed) return;
+    isOwn = true;
+    schedule(delay);
   }
 
   async function run(): Promise<void> {
@@ -123,12 +141,16 @@ export function createLiveReading(
   });
 
   return {
-    request: () => request(),
-    requestOwn() {
-      if (isDisposed) return;
-      isOwn = true;
+    request() {
+      if (!isAwaitingMessage) return request();
+      isAwaitingMessage = false;
       schedule(MERGE_MS);
     },
+    requestOwn() {
+      requestForUser(OWN_MESSAGE_MS);
+      isAwaitingMessage = true;
+    },
+    requestNow: () => requestForUser(MERGE_MS),
     retry: () => request(RETRY_MS),
     settle,
   };

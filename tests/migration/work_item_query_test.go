@@ -37,6 +37,9 @@ func testQueriedWorkItems(t *testing.T) {
 	t.Run("cycles", func(t *testing.T) { testQueriedCycles(t, a) })
 	t.Run("modules", func(t *testing.T) { testQueriedModules(t, a) })
 	t.Run("hidden planning", func(t *testing.T) { testHiddenPlanning(t, a) })
+	t.Run("planned work", func(t *testing.T) { testFilteredPlanning(t, a) })
+	t.Run("planned work out of reach", func(t *testing.T) { testPlanningOutOfReach(t, a) })
+	t.Run("lost rights to planned work", func(t *testing.T) { testPlanningRightsLost(t, a) })
 }
 
 // itemMatches is a page of a query. Groups cover all pages.

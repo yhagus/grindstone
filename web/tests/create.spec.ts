@@ -4,6 +4,7 @@ import { createUser } from "./support/accounts";
 import { findFaintParts } from "./support/contrast";
 import { PHONE } from "./support/navigation";
 import { submitSignInForm } from "./support/signIn";
+import { addMemberWith } from "./support/workspaceRoles";
 import { createUserWithPermission, createWorkspace } from "./support/workspaces";
 
 const LANGUAGES = [
@@ -14,6 +15,7 @@ const LANGUAGES = [
     navigation: "Staff navigation",
     menu: "Menu",
     create: "Create",
+    project: "Project",
     workspace: "Workspace",
     createTitle: "Create a workspace",
   },
@@ -24,6 +26,7 @@ const LANGUAGES = [
     navigation: "Navigasi Staf",
     menu: "Menu",
     create: "Buat",
+    project: "Proyek",
     workspace: "Ruang kerja",
     createTitle: "Buat ruang kerja baru",
   },
@@ -41,17 +44,20 @@ for (const text of LANGUAGES) {
       const header = page.getByRole("banner");
       const create = header.getByRole("button", { name: text.create, exact: true });
       const entries = header.getByRole("list", { name: text.create }).getByRole("link");
+      const workspace = entries.filter({ hasText: text.workspace });
 
       await create.press("Enter");
-      await expect(entries).toHaveText([text.workspace]);
+      await expect(entries).toHaveText([text.project, text.workspace]);
       await page.keyboard.press("Tab");
-      await expect(entries).toBeFocused();
+      await expect(entries.first()).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(workspace).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(entries).toHaveCount(0);
       await expect(create).toBeFocused();
 
       await create.click();
-      await entries.click();
+      await workspace.click();
       await expect(page).toHaveURL("/workspaces/new");
       await expect(page.getByRole("heading", { name: text.createTitle })).toBeVisible();
       await expect(entries).toHaveCount(0);
@@ -69,8 +75,8 @@ for (const text of LANGUAGES) {
         const drawer = page.getByRole("dialog", { name: text.navigation });
 
         const entries = drawer.getByRole("list", { name: text.create }).getByRole("link");
-        await expect(entries).toHaveText([text.workspace]);
-        await entries.tap();
+        await expect(entries).toHaveText([text.project, text.workspace]);
+        await entries.filter({ hasText: text.workspace }).tap();
 
         await expect(page).toHaveURL("/workspaces/new");
         await expect(drawer).toBeHidden();
@@ -80,18 +86,20 @@ for (const text of LANGUAGES) {
 }
 
 test("offers no creation to those who may create nothing", async ({ page, request }) => {
+  const owner = await createUser(request, ["user"]);
   const member = await createUser(request, ["user"]);
-  const { slug } = await createWorkspace(request, member);
-  await page.goto(`/${slug}`);
+  const workspace = await createWorkspace(request, owner);
+  await addMemberWith(request, workspace, owner, member, ["workspace.update"]);
+  await page.goto(`/${workspace.slug}`);
   await submitSignInForm(page, member);
   await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Create", exact: true })).toHaveCount(0);
 
   await page.setViewportSize(PHONE);
   await page.getByRole("button", { name: "Menu" }).click();
   const drawer = page.getByRole("dialog", { name: "Staff navigation" });
-  await expect(drawer.getByRole("link", { name: "Settings" })).toBeVisible();
+  await expect(drawer.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
   await expect(drawer.getByRole("list", { name: "Create" })).toHaveCount(0);
 });
 

@@ -48,8 +48,12 @@ export function useAccessPlaces(
 
   return {
     places,
-    assignerPermissions: computed(() =>
-      places.value.some(({ canAssign }) => canAssign) ? ["membership.assign_roles"] : [],
-    ),
+    // Lists load again with every new value of this, so a change of the workspace itself must not lead to one.
+    assignerPermissions: computed(() => {
+      const isAssigner =
+        can("membership.assign_roles") ||
+        (tree.value && listInTree(tree.value).some(({ canAssign }) => canAssign));
+      return isAssigner ? ["membership.assign_roles"] : [];
+    }),
   };
 }

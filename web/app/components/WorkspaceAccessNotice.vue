@@ -34,7 +34,12 @@ const text = computed(() => {
 useRefusedAccess(props.workspace.id, userId, async () => {
   const previous = { isOwner: isOwner.value, permissions: permissions.value };
   await Promise.all([reloadWorkspace(), reloadPermissions()]);
-  before.value = previous;
+  // Another refusal can come after the one that is explained. By then the user has less than before that.
+  const explained = text.value ? before.value : undefined;
+  before.value = {
+    isOwner: previous.isOwner || (explained?.isOwner ?? false),
+    permissions: [...previous.permissions, ...(explained?.permissions ?? [])],
+  };
   // The control that had the focus is gone.
   await nextTick();
   notice.value?.focus();

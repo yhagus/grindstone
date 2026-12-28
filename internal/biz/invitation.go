@@ -113,7 +113,7 @@ func (uc InvitationUsecase) Issue(ctx context.Context, issuerID, email string) (
 		return Invitation{}, "", err
 	}
 	event.TargetID = id.String()
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond) // The answer has the times as they are stored.
 	invitation := Invitation{ID: id.String(), Email: NormalizeEmail(email), CreatedBy: issuerID, CreatedAt: now, ExpiresAt: now.Add(uc.TTL)}
 	token, digest := NewOpaqueToken()
 	replaced, err := uc.Repo.AddInvitation(ctx, invitation, digest)

@@ -205,7 +205,6 @@ async function markAllRead(): Promise<void> {
           <InboxEntryRow
             v-if="entry.notifications[0]"
             :chosen="chosenKeys.has(entry.groupKey)"
-            :workspace-id="workspace.id"
             :workspace-slug="workspace.slug"
             :entry="entry"
             :latest="entry.notifications[0]"

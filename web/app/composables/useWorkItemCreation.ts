@@ -6,6 +6,8 @@ export interface CreationRequest {
   values?: Partial<NewWorkItem>;
   /** A draft of the user to go on with. It has its own list and values. */
   draftId?: string;
+  /** A comment to make the work item of. It gives the title and the description. */
+  source?: ConversionSource;
 }
 
 /** A work item that this tab created, for the lists that are on the page. */

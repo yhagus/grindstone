@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { estimationMessages } from "~/messages/estimation";
 import { workItemSettingsMessages } from "~/messages/workItemSettings";
 
 /** What people can choose for a work item, without controls. */
@@ -6,9 +7,12 @@ const props = defineProps<{
   types: readonly WorkItemType[];
   priorities: readonly WorkItemPriority[];
   labels: readonly ProjectLabel[];
+  /** Absent while the project does not estimate. */
+  estimates?: readonly { id: string; name: string }[];
 }>();
 
 const messages = useMessages(workItemSettingsMessages);
+const estimationTexts = useMessages(estimationMessages);
 const idPrefix = useId();
 
 const groups = computed<
@@ -16,7 +20,7 @@ const groups = computed<
     id: string;
     title: string;
     iconKind?: IconKind;
-    entries: readonly (CatalogEntry & CatalogContent)[];
+    entries: readonly ({ id: string } & CatalogContent)[];
   }[]
 >(() => [
   {
@@ -32,11 +36,23 @@ const groups = computed<
     entries: props.priorities,
   },
   { id: "labels", title: messages.value.labels.title, entries: props.labels },
+  ...(props.estimates
+    ? [
+        {
+          id: "estimates",
+          title: estimationTexts.value.project.title,
+          entries: props.estimates,
+        },
+      ]
+    : []),
 ]);
 </script>
 
 <template>
-  <div class="grid gap-6 rounded-md border p-4 sm:grid-cols-3">
+  <div
+    class="grid gap-6 rounded-md border p-4"
+    :class="estimates ? 'sm:grid-cols-2' : 'sm:grid-cols-3'"
+  >
     <section
       v-for="{ id, title, iconKind, entries } in groups"
       :key="id"

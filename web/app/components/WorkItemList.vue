@@ -6,7 +6,7 @@ import { workItemFilterMessages } from "~/messages/workItemFilters";
 import { workItemMoveMessages } from "~/messages/workItemMoves";
 import { workItemMessages } from "~/messages/workItems";
 import { workItemViewMessages } from "~/messages/workItemViews";
-import type { WorkItemLayoutControl } from "~/utils/workItemLayouts";
+import type { WorkItemLayoutControl, WorkItemPlace } from "~/utils/workItemLayouts";
 
 /**
  * The work items that the user may view: those of a list, of a folder with everything below it, of a project or
@@ -87,6 +87,8 @@ const emptyText = computed(() => {
 });
 
 const failure = shallowRef<unknown>();
+/** The custom fields that the API does not show to the user. */
+const refusedFields = shallowRef<readonly string[]>([]);
 // Another layout loads anew, and what the former one ran into is no longer true.
 watch([layout, groupBy], () => {
   failure.value = undefined;
@@ -99,7 +101,9 @@ const refusedText = computed(() => {
 });
 const brokenProperties = computed(() => {
   const broken = open.value ? listBrokenProperties(open.value) : [];
-  return broken.filter((key) => shown.properties?.includes(key));
+  return [...new Set([...broken, ...refusedFields.value])].filter((key) =>
+    shown.properties?.includes(key),
+  );
 });
 const brokenParts = computed(() => {
   const { filter = [], sorts: refusedSorts = [], groupBy: isGroupRefused } = problems.value ?? {};
@@ -121,7 +125,11 @@ const frame = useTemplateRef("frame");
 const layoutControl = useTemplateRef<WorkItemLayoutControl>("layoutControl");
 const tabs = useTemplateRef("tabs");
 const openFrame = useTemplateRef("openFrame");
-const items = shallowRef<readonly WorkItem[]>([]);
+const places = shallowRef<readonly WorkItemPlace[]>([]);
+/** Each work item once, also when it is in several groups. */
+const items = computed(() => [
+  ...new Map(places.value.map(({ item }) => [item.id, item])).values(),
+]);
 const selection = useWorkItemSelection(props.workspace.id, items);
 const { chosen, isChosen, isFull, setChosen } = selection;
 const rights = useWorkItemRights(props.workspace.id, Object.values(TASK_PERMISSIONS), () => [
@@ -136,34 +144,74 @@ const selectable = computed(() =>
       Object.values(TASK_PERMISSIONS).some((permission) => rights.can(permission, item)),
   ),
 );
+const selectableIds = computed(() => new Set(selectable.value.map(({ id }) => id)));
 
-function canChoose(item: WorkItem): boolean {
-  return isChosen(item.id) || selectable.value.includes(item);
+/** The link of the work item at that place, which has the focus while the keyboard is there. */
+function findLink(placeKey: string): HTMLElement | null | undefined {
+  return frame.value?.querySelector<HTMLElement>(
+    `[data-place="${CSS.escape(placeKey)}"] [data-item-id]`,
+  );
 }
 
-function focusItem(itemId: string | undefined): void {
-  const link = frame.value?.querySelector<HTMLElement>(`[data-item-id="${itemId}"]`);
-  if (link) link.focus();
-  else document.getElementById("main-content")?.focus({ preventScroll: true });
-}
-
-const { openKey, selectedId, select, navigation } = useWorkItemBrowsing(
+const { openKey, selectedKey, select, returnToPlace, navigation } = useWorkItemBrowsing(
   props.workspace.id,
-  items,
-  focusItem,
+  places,
+  {
+    hasMoreAfter: (placeKey) => layoutControl.value?.hasMoreAfter(placeKey) ?? false,
+    loadMoreAfter: async (placeKey) => layoutControl.value?.loadMoreAfter(placeKey),
+    async revealPlace(placeKey) {
+      await layoutControl.value?.revealPlace?.(placeKey);
+      findLink(placeKey)?.scrollIntoView({ block: "nearest" });
+    },
+    async focusPlace(placeKey) {
+      if (placeKey) await layoutControl.value?.revealPlace?.(placeKey);
+      const link = placeKey && findLink(placeKey);
+      const isRevealed = layoutControl.value?.revealPlace !== undefined;
+      if (link) link.focus({ preventScroll: isRevealed });
+      else document.getElementById("main-content")?.focus({ preventScroll: true });
+    },
+  },
 );
+const heldKey = useHeldPlace(frame, () => (openKey.value ? selectedKey.value : undefined));
+watch([heldKey, layoutControl], ([key, control]) => control?.holdPlace?.(key));
 
 const labels = shallowRef<ReadonlyMap<string, FieldChoice>>(new Map());
+const describeCustomValue = shallowRef<DescribeCustomValue>(() => undefined);
+const { customFields, nameProperty, describeProperty } = useWorkItemPropertyTexts(
+  props.workspace.id,
+  { catalog, labels, findPlaceName, describeCustomValue },
+);
+const shownCustomFields = computed(
+  () => customFields.value?.filter(({ key }) => shown.properties?.includes(key)) ?? [],
+);
+
+function canEditProperty(item: WorkItem, key: string): boolean {
+  const project = tree.value?.find(item.projectId);
+  const isInArchive =
+    Boolean(item.archivedAt) ||
+    Boolean(tree.value && project && findArchivedProject(tree.value, project));
+  return !isInArchive && isEditableProperty(item, key);
+}
+
 provideWorkItemContext({
-  isSelected: (itemId) => itemId === selectedId.value,
+  workspace: computed(() => props.workspace),
+  isSelected: (placeKey) => placeKey === selectedKey.value,
   select,
-  canChoose,
+  canChoose: (item) => isChosen(item.id) || selectableIds.value.has(item.id),
   isChosen,
   isFull,
   setChosen,
   catalog,
   labels,
-  findPlaceName,
+  nameProperty,
+  describeProperty,
+  canEditProperty,
+  replaceItem: (item) => layoutControl.value?.replaceItem(item),
+  async leaveOutItem(itemId) {
+    layoutControl.value?.forgetItem(itemId);
+    await nextTick();
+    await returnToPlace();
+  },
   statuses: computed(() => workflow?.value?.workflow?.statuses ?? []),
 });
 
@@ -274,6 +322,13 @@ function askAboutView(task: ViewTask): void {
         :workspace-id="workspace.id"
         :place="place"
       />
+      <WorkItemCustomValueLoader
+        v-if="shownCustomFields.length > 0"
+        v-model="describeCustomValue"
+        :workspace-id="workspace.id"
+        :fields="shownCustomFields"
+        :items="items"
+      />
       <component
         :is="WORK_ITEM_LAYOUTS[layout]"
         ref="layoutControl"
@@ -284,8 +339,9 @@ function askAboutView(task: ViewTask): void {
         :group-by="groupBy"
         :properties="properties"
         :is-refused="problems !== undefined"
-        @shown="items = $event"
+        @shown="places = $event"
         @failed="failure = $event"
+        @refused="refusedFields = $event"
       >
         <template #failure>
           <Alert variant="destructive">
@@ -315,7 +371,8 @@ function askAboutView(task: ViewTask): void {
       :item-key="openKey"
       :presentation="navigation.presentation"
       :navigation="navigation"
-      @changed="layoutControl?.checkAgain()"
+      @changed="layoutControl?.replaceItem($event)"
+      @gone="layoutControl?.forgetItem($event)"
     />
     <LeaveConfirmation :is-edited="hasUnsavedEdits" :detail="moveTexts.unsavedChoices" />
   </div>

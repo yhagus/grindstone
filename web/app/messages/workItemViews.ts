@@ -145,8 +145,15 @@ export const workItemViewMessages = defineMessages({
       remove: (name: string) => `Hide ${name}`,
       reset: "Use the standard properties",
       unavailable: "This field is no longer available to you. Hide it.",
-      notListed: "A list of work items does not show the values of this field yet.",
       value: (field: string, value: string) => `${field}: ${value}`,
+    },
+    rows: {
+      item: "Work item",
+      choice: "Choice",
+      loading: "Loading more work items",
+      close: "Close",
+      unsaved: "Your input is not saved yet. Save it, or discard it to close this.",
+      gone: "This work item is no longer available to you.",
     },
   },
   id: {
@@ -281,8 +288,15 @@ export const workItemViewMessages = defineMessages({
       remove: (name: string) => `Sembunyikan ${name}`,
       reset: "Gunakan properti standar",
       unavailable: "Bidang ini tidak lagi tersedia untuk Anda. Sembunyikan bidang ini.",
-      notListed: "Daftar item kerja belum menampilkan nilai bidang ini.",
       value: (field: string, value: string) => `${field}: ${value}`,
+    },
+    rows: {
+      item: "Item kerja",
+      choice: "Pilihan",
+      loading: "Memuat item kerja lainnya",
+      close: "Tutup",
+      unsaved: "Isian Anda belum disimpan. Simpan atau buang dahulu untuk menutup ini.",
+      gone: "Item kerja ini tidak lagi tersedia untuk Anda.",
     },
   },
 });

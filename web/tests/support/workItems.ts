@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import type { components } from "../../app/generated/api";
 import { asUser } from "./accounts";
@@ -145,6 +145,77 @@ export async function createList(
   });
 }
 
+/** Lets everybody with the preset role Owner move work items of the list from one status to another. */
+export async function allowTransition(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  owner: Account,
+  listId: string,
+  [fromStatusId, toStatusId]: [string | undefined, string | undefined],
+): Promise<void> {
+  await asUser(request, owner, async (headers) => {
+    const root = `${apiUrl}/api/v1/workspaces/${id}`;
+    const list = await request.get(`${root}/lists/${listId}/workflow`, { headers });
+    const { workflow } = await list.json();
+    const url = `${root}/workflows/${workflow.id}`;
+    const data = { updatedAt: workflow.updatedAt, fromStatusId, toStatusId };
+    const creation = await request.post(`${url}/transitions`, { headers, data });
+    expect(creation.status()).toBe(200);
+    const { transitions }: Schemas["v1WorkflowView"] = await creation.json();
+
+    const roles = await request.get(`${root}/roles?limit=100`, { headers });
+    const { items }: Schemas["v1ListWorkspaceRolesResponse"] = await roles.json();
+    const change = {
+      roleId: items.find(({ name }) => name === "Owner")?.id,
+      transitionId: transitions.find(
+        (step) => step.fromStatusId === fromStatusId && step.toStatusId === toStatusId,
+      )?.id,
+      conditions: ["ALL"],
+      expectedConditions: [],
+    };
+    const grant = await request.put(`${url}/grants`, { headers, data: { changes: [change] } });
+    expect(grant.status()).toBe(200);
+  });
+}
+
+/** How many work items `createManyWorkItems()` asks the API for at the same time. */
+const CREATED_AT_ONCE = 10;
+
+/** Creates many work items quickly. Which of them gets which key is up to chance. */
+export async function createManyWorkItems(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  owner: Account,
+  items: readonly Schemas["WorkItemServiceCreateWorkItemBody"][],
+): Promise<void> {
+  await asUser(request, owner, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${id}/work-items`;
+    for (let start = 0; start < items.length; start += CREATED_AT_ONCE) {
+      const batch = items.slice(start, start + CREATED_AT_ONCE);
+      const answers = await Promise.all(batch.map((data) => request.post(url, { headers, data })));
+      expect(answers.map((answer) => answer.status())).toEqual(batch.map(() => 201));
+    }
+  });
+}
+
+/** Changes the work item with the key as somebody else would while a page is open. */
+export async function changeWorkItem(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  actor: Account,
+  key: string,
+  changes: Omit<Schemas["WorkItemServiceUpdateWorkItemBody"], "updatedAt">,
+): Promise<void> {
+  await asUser(request, actor, async (headers) => {
+    const root = `${apiUrl}/api/v1/workspaces/${id}`;
+    const answer = await request.get(`${root}/work-item-addresses/${key}`, { headers });
+    const item: Schemas["v1WorkItemView"] = await answer.json();
+    const data = { ...changes, updatedAt: item.updatedAt };
+    const change = await request.patch(`${root}/work-items/${item.id}`, { headers, data });
+    expect(change.status()).toBe(200);
+  });
+}
+
 /** Creates one more work item, as somebody else would while a page is open. */
 export async function createWorkItem(
   request: APIRequestContext,
@@ -156,4 +227,22 @@ export async function createWorkItem(
     const url = `${apiUrl}/api/v1/workspaces/${id}/work-items`;
     expect((await request.post(url, { headers, data: item })).status()).toBe(201);
   });
+}
+
+/**
+ * Scrolls a List from the top until `last` is there, as somebody with a wheel does, and returns each text of
+ * `shown` in the order in which it appeared. Only the rows near the screen are on the page, none of them twice.
+ */
+export async function scrollThrough(page: Page, shown: Locator, last: string): Promise<string[]> {
+  const seen: string[] = [];
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(async () => {
+    const texts = await shown.allInnerTexts();
+    expect(new Set(texts).size).toBe(texts.length);
+    expect(texts.length).toBeLessThan(80);
+    seen.push(...texts.filter((text) => !seen.includes(text)));
+    await page.mouse.wheel(0, 300);
+    expect(seen).toContain(last);
+  }).toPass({ intervals: [30], timeout: 30_000 });
+  return seen;
 }

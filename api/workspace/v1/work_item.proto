@@ -562,6 +562,8 @@ message WorkItemChanges {
   WorkItemLabelIds remove_label_ids = 15;
   WorkItemAssigneeIds add_assignee_ids = 16;
   WorkItemAssigneeIds remove_assignee_ids = 17;
+  // A value of the scale of the project of each work item. Empty for none.
+  optional string estimate_id = 18 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
 }
 message UpdateWorkItemsRequest {
   // Item is a work item as the caller saw it.

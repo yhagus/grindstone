@@ -17075,6 +17075,10 @@
         },
         "removeAssigneeIds": {
           "$ref": "#/definitions/v1WorkItemAssigneeIds"
+        },
+        "estimateId": {
+          "type": "string",
+          "description": "A value of the scale of the project of each work item. Empty for none."
         }
       },
       "description": "WorkItemChanges are what several work items get. Only the fields that are present change."

@@ -1930,8 +1930,10 @@ type WorkItemChanges struct {
 	RemoveLabelIds    *WorkItemLabelIds    `protobuf:"bytes,15,opt,name=remove_label_ids,json=removeLabelIds,proto3" json:"remove_label_ids,omitempty"`
 	AddAssigneeIds    *WorkItemAssigneeIds `protobuf:"bytes,16,opt,name=add_assignee_ids,json=addAssigneeIds,proto3" json:"add_assignee_ids,omitempty"`
 	RemoveAssigneeIds *WorkItemAssigneeIds `protobuf:"bytes,17,opt,name=remove_assignee_ids,json=removeAssigneeIds,proto3" json:"remove_assignee_ids,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// A value of the scale of the project of each work item. Empty for none.
+	EstimateId    *string `protobuf:"bytes,18,opt,name=estimate_id,json=estimateId,proto3,oneof" json:"estimate_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WorkItemChanges) Reset() {
@@ -2081,6 +2083,13 @@ func (x *WorkItemChanges) GetRemoveAssigneeIds() *WorkItemAssigneeIds {
 		return x.RemoveAssigneeIds
 	}
 	return nil
+}
+
+func (x *WorkItemChanges) GetEstimateId() string {
+	if x != nil && x.EstimateId != nil {
+		return *x.EstimateId
+	}
+	return ""
 }
 
 type UpdateWorkItemsRequest struct {
@@ -4621,7 +4630,7 @@ const file_api_workspace_v1_work_item_proto_rawDesc = "" +
 	"\x13_expected_status_idB\f\n" +
 	"\n" +
 	"_confirmedB\x0e\n" +
-	"\f_estimate_id\"\xfa\x0f\n" +
+	"\f_estimate_id\"\xf0\x10\n" +
 	"\x0fWorkItemChanges\x12%\n" +
 	"\x05title\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xf4\x03H\x00R\x05title\x88\x01\x01\x12&\n" +
@@ -4646,7 +4655,10 @@ const file_api_workspace_v1_work_item_proto_rawDesc = "" +
 	"\radd_label_ids\x18\x0e \x01(\v2\".api.workspace.v1.WorkItemLabelIdsR\vaddLabelIds\x12L\n" +
 	"\x10remove_label_ids\x18\x0f \x01(\v2\".api.workspace.v1.WorkItemLabelIdsR\x0eremoveLabelIds\x12O\n" +
 	"\x10add_assignee_ids\x18\x10 \x01(\v2%.api.workspace.v1.WorkItemAssigneeIdsR\x0eaddAssigneeIds\x12U\n" +
-	"\x13remove_assignee_ids\x18\x11 \x01(\v2%.api.workspace.v1.WorkItemAssigneeIdsR\x11removeAssigneeIds\x1aW\n" +
+	"\x13remove_assignee_ids\x18\x11 \x01(\v2%.api.workspace.v1.WorkItemAssigneeIdsR\x11removeAssigneeIds\x12d\n" +
+	"\vestimate_id\x18\x12 \x01(\tB>\xbaH;r927^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$H\n" +
+	"R\n" +
+	"estimateId\x88\x01\x01\x1aW\n" +
 	"\x11CustomFieldsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +
 	"\x05value\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x05value:\x028\x01:\x81\x05\xbaH\xfd\x04\x1a\x9a\x01\n" +
@@ -4665,7 +4677,8 @@ const file_api_workspace_v1_work_item_proto_rawDesc = "" +
 	"\n" +
 	"_status_idB\f\n" +
 	"\n" +
-	"_confirmed\"\xe0\x03\n" +
+	"_confirmedB\x0e\n" +
+	"\f_estimate_id\"\xe0\x03\n" +
 	"\x16UpdateWorkItemsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\xa3\x01\n" +
 	"\x05items\x18\x02 \x03(\v2-.api.workspace.v1.UpdateWorkItemsRequest.ItemB^\xbaH[\xba\x01Q\n" +

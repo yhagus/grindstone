@@ -28,6 +28,7 @@ import {
   createPlace,
   trashAndRestoreWorkItem,
 } from "./support/itemLifecycle";
+import { blockLiveLine } from "./support/liveUpdates";
 import { savePreferences } from "./support/preferences";
 import { holdAnswer, readCache } from "./support/session";
 import { submitSignInForm } from "./support/signIn";
@@ -162,6 +163,8 @@ for (const text of ATTACHMENT_LANGUAGES) {
       request,
     }) => {
       const { owner, place, item } = await createItem(request);
+      // A live message would show the file before anybody can try again.
+      await blockLiveLine(page);
       await openItem(page, owner, place.workspace.slug, text);
       const { files, uploads, choose, entries } = attachmentsOf(page, text);
       const requests = watchUploads(page);
@@ -342,6 +345,8 @@ for (const text of ATTACHMENT_LANGUAGES) {
 
 test("shows the truth when the user cancels during the confirmation", async ({ page, request }) => {
   const { owner, place } = await createItem(request);
+  // A live message would show the file before anybody can cancel.
+  await blockLiveLine(page);
   await openItem(page, owner, place.workspace.slug);
   const { section, files, uploads, choose, entries } = attachmentsOf(page);
   const confirmation = await holdAnswer(page, CONFIRMATIONS);
@@ -380,6 +385,27 @@ test("keeps what the user types while a confirmation takes its time", async ({ p
   await expect(page.getByRole("heading", { name: "Ship it soon" })).toBeAttached();
 });
 
+test("shows a file that somebody else attaches while the work item is open", async ({
+  page,
+  request,
+}) => {
+  const { owner, place, item } = await createItem(request);
+  const member = await createUser(request, ["user"]);
+  await addMemberWith(request, place.workspace, owner, member, [
+    grantOf("work_item.view"),
+    grantOf("work_item.view_field"),
+  ]);
+  await openItem(page, member, place.workspace.slug);
+  const { files, entries } = attachmentsOf(page);
+  await expect(files).toHaveCount(0);
+
+  await attachFile(request, place, item, textFile("notes.txt"));
+
+  await expect(files).toHaveCount(1);
+  await expect(files).toContainText("notes.txt");
+  await expect(entries).toHaveCount(1);
+});
+
 test("says when the storage does not answer, and does not send the bytes again", async ({
   page,
   request,
@@ -403,7 +429,9 @@ test("says when the storage does not answer, and does not send the bytes again",
 test("takes dropped files, also without a type from the browser", async ({ page, request }) => {
   const { owner, place } = await createItem(request);
   await openItem(page, owner, place.workspace.slug);
-  const { section, files, uploads } = attachmentsOf(page);
+  const { section, files, uploads, choose } = attachmentsOf(page);
+  // Nothing takes files before the section is loaded.
+  await expect(choose).toBeVisible();
   const typeless = { mimeType: "", buffer: Buffer.from("# Plan") };
 
   await dropFiles(page, section.getByRole("group", { name: "Attachments" }), [

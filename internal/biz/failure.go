@@ -107,6 +107,9 @@ const (
 	RestoreParentUnavailable Failure = "RESTORE_PARENT_UNAVAILABLE"
 	// AmbiguousPlace rejects a query in more than one of a project, a folder and a list.
 	AmbiguousPlace Failure = "AMBIGUOUS_PLACE"
+	// MisplacedGroupLimit rejects a limit for each group in a query without groups, for one
+	// group and for a later page.
+	MisplacedGroupLimit Failure = "MISPLACED_GROUP_LIMIT"
 	// UnknownParent rejects a parent that is no folder the actor reaches in the
 	// workspace. It does not say why.
 	UnknownParent Failure = "UNKNOWN_PARENT"

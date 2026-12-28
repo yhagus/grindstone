@@ -566,11 +566,12 @@ openapiOptions:
           Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing.
           Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item
           counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item
-          that they may not view. Send nextCursor as cursor with the same query for the next page. Fails with 400
+          that they may not view. With fields, the work items have the values of these custom fields. With groupLimit, every group
+          comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400
           VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist,
           that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a
-          value that it cannot have. It fails on sorts.0.field, groupBy and group likewise, on projectId, folderId and listId for more than one
-          place, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
+          value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one
+          place, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
     - method: api.workspace.v1.WorkItemService.CreateWorkItem
       option:
         description: >-
@@ -1292,6 +1293,8 @@ openapiOptions:
       option: {jsonSchema: {required: [items, total, groups]}}
     - message: api.workspace.v1.QueryWorkItemsResponse.Group
       option: {jsonSchema: {required: [value, count]}}
+    - message: api.workspace.v1.QueryWorkItemsResponse.Reference
+      option: {jsonSchema: {required: [id, key, title]}}
     - message: api.workspace.v1.WorkItemExpression.Condition
       option: {jsonSchema: {required: [field, operator]}}
     - message: api.workspace.v1.WorkItemExpression.RelativeDate
@@ -1631,7 +1634,7 @@ openapiOptions:
         description: >-
           Values by the key of the custom field, in the form of defaultValue in a field configuration and null for none. It has
           each field that the list enables and each other one with a value, as far as the caller may view them. Work items that
-          the caller may not view are left out of a value. Absent in a list of work items.
+          the caller may not view are left out of a value. In a list of work items only a query has them, those among its fields.
     - field: api.workspace.v1.CreateWorkItemRequest.custom_fields
       option: &customValues
         description: >-
@@ -2563,6 +2566,20 @@ openapiOptions:
       option: {description: "The key of a field of choices, people, dates or a checkbox."}
     - field: api.workspace.v1.QueryWorkItemsRequest.cursor
       option: {description: "nextCursor of the page before, with the same query."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.fields
+      option: {description: "The keys of up to 50 custom fields whose values to show in the work items. They can differ from page to page."}
+    - field: api.workspace.v1.QueryWorkItemsRequest.group_limit
+      option: {description: "How many work items to show at the start of each group, instead of items. Needs groupBy, and neither group nor cursor. limit counts for nothing then."}
+    - field: api.workspace.v1.QueryWorkItemsResponse.items
+      option: {description: As a list of work items shows them. Empty with groupLimit.}
+    - field: api.workspace.v1.QueryWorkItemsResponse.references
+      option: {description: "The work items to which the shown values of custom fields refer, each once. The caller may view all of them. Absent without fields."}
+    - field: api.workspace.v1.QueryWorkItemsResponse.Reference.id
+      option: *uuid
+    - field: api.workspace.v1.QueryWorkItemsResponse.Group.items
+      option: {description: "The first work items with groupLimit, in the first 50 groups. Absent in any other group."}
+    - field: api.workspace.v1.QueryWorkItemsResponse.Group.next_cursor
+      option: {description: "The cursor for the rest of the group, with the same query and the value as group. Absent when nothing follows."}
     - field: api.workspace.v1.QueryWorkItemsResponse.groups
       option: {description: "Every group of all pages, in the order of the field, the one without a value last. Empty without groupBy."}
     - field: api.workspace.v1.WorkItemExpression.Condition.operator

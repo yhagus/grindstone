@@ -17,6 +17,7 @@ export const COMMAND_LANGUAGES = [
       "Go to": [
         "Home",
         "Inbox",
+        "My Work",
         "Work items",
         "Projects",
         "Members",
@@ -95,6 +96,7 @@ export const COMMAND_LANGUAGES = [
       Buka: [
         "Beranda",
         "Kotak masuk",
+        "Pekerjaan Saya",
         "Item kerja",
         "Proyek",
         "Anggota",

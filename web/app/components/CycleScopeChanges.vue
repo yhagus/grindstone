@@ -67,7 +67,13 @@ const changes = computed(() => {
         <p v-if="count === 0" class="text-muted-foreground">{{ none }}</p>
         <ul v-else :aria-labelledby="`${id}-${key}`" class="space-y-2">
           <li v-for="item in items" :key="item.id">
+            <!-- Nobody can open a work item in the Trash. -->
+            <template v-if="item.isTrashed">
+              <span class="wrap-anywhere">{{ nameWorkItem(item) }}</span>
+              <span class="text-muted-foreground"> · {{ messages.results.isTrashed }}</span>
+            </template>
             <NuxtLink
+              v-else
               :to="toWorkItemPath(workspaceSlug, item.key)"
               class="inline-flex touch-target items-center rounded-sm wrap-anywhere underline-offset-4 hover:underline"
             >

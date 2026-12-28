@@ -2,12 +2,12 @@
 import { workItemMessages } from "~/messages/workItems";
 
 /**
- * Chooses the assignees of a work item in the list and which of them is the primary one. Each part is
- * offered only with the right to edit it. `known` has the names of those who are assigned already.
+ * Chooses the assignees of a work item in the list and which of them is the primary one. Without a list, it
+ * offers every member of the workspace. Each part is offered only with the right to edit it. `known` has the names of those who are assigned already.
  */
 const props = defineProps<{
   workspaceId: string;
-  listId: string;
+  listId?: string;
   canEditAssignees: boolean;
   canEditPrimary: boolean;
   known?: readonly { id: string; name: string }[];

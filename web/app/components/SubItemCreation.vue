@@ -113,7 +113,7 @@ async function handleCreated(created: WorkItem): Promise<void> {
           :list-id="list.id"
           :parent-id="item.id"
           :send-in-turn="sendInTurn"
-          @created="handleCreated"
+          :finish="handleCreated"
         />
         <RowAction
           :label="hasInput ? messages.create.discard : itemTexts.create.close"

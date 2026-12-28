@@ -65,7 +65,6 @@ const LANGUAGES = [
     broken: "Parts of this view no longer work for you",
     brokenParts: /: filter, order, groups, properties\./,
     copy: "Repair a copy",
-    unavailableLayout: /^This view uses the layout Timeline, which is not available yet\./,
     group: "Group",
     groupBy: "Group by",
     noGroups: "No groups",
@@ -132,7 +131,6 @@ const LANGUAGES = [
     broken: "Sebagian dari tampilan ini tidak lagi berfungsi untuk Anda",
     brokenParts: /: filter, urutan, grup, properti\./,
     copy: "Perbaiki salinan",
-    unavailableLayout: /^Tampilan ini memakai tata letak Linimasa, yang belum tersedia\./,
     group: "Grup",
     groupBy: "Kelompokkan menurut",
     noGroups: "Tanpa grup",
@@ -692,19 +690,6 @@ for (const text of LANGUAGES) {
 
       await page.goto(`${path}?group=due_date&view=board`);
       await expect(shownKeys(groupOf(page, "5 Jan 2026"))).toHaveText(["ATL-1"]);
-    });
-
-    test("opens a view whose layout is not there yet as a list", async ({ page, request }) => {
-      const owner = await createUser(request, ["user"]);
-      const workspace = await createWorkspace(request, owner);
-      await createWorkplace(request, workspace, owner, [], () => [{ title: "Pay by card" }]);
-      const { id } = await createView(request, workspace, owner, {
-        name: "Plan",
-        layout: "timeline",
-      });
-      await signInAndOpen(page, owner, text, `/${workspace.slug}/work-items?tab=${id}`);
-      await expect(page.getByText(text.unavailableLayout)).toBeVisible();
-      await expect(shownKeys(page.getByRole("main"))).toHaveText(["ATL-1"]);
     });
 
     test.describe("by touch on a phone", () => {

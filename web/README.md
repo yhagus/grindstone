@@ -357,7 +357,7 @@ The first tab of a page of work items shows everything and is not saved. The oth
 Each layout is a component in `WORK_ITEM_LAYOUTS` of `app/utils/workItemLayouts.ts`. To add one:
 
 1. Write a component that takes `WorkItemLayoutProps`, sends `shown`, `failed` and `refused`, has the slots `failure` and `empty`, and exposes `WorkItemLayoutControl`. The element around each work item has its place as `data-place`. `<WorkItemListLayout>` is an example.
-2. Register it in `WORK_ITEM_LAYOUTS`. Its name and icon are there already, and the switch above the work items offers it from then on. Until then, a view with this layout shows a List and says why.
+2. Register it in `WORK_ITEM_LAYOUTS`. Its name and icon are there already, and the switch above the work items offers it from then on.
 
 A layout loads its work items with `useWorkItemPages()`, usually through `<WorkItemGroups>`, which also names the groups. The module holds each work item once and every group as a list of IDs:
 
@@ -395,13 +395,20 @@ The Gantt is `<WorkItemGantt>`: a row for each work item, below its group if the
 - `listDependencies()` in `app/utils/workItemDependencies.ts` says which end comes first. Without a choice in the view, these are the kinds with the fixed keys `blocks` and `depends_on`. An order is contradicted when the second work item starts before the last day of the first one. That gets another line, a sign and a text, and nobody is kept from it.
 - `<WorkItemDependencies>` lists them for one work item, for fingers and screen readers too. The bar has the same as its description.
 
+The Timeline is `<WorkItemTimeline>`: a row for each value of the field that groups the work items, which are the assignees until somebody chooses another one, and a row for those without a value. The view keeps the scale in `definition.options.timeline`. A week has a column for each day, a month for each week and a quarter for each month.
+
+- `listTimelineRows()` in `app/utils/workItemTimeline.ts` puts bars on the same days into lanes and counts the work items of each row in each column. One with several assignees counts for each of them, and once in the first row, which is about all.
+- The numbers come only from what the API shows to the user. There are none while something loads, and `≥` or `?` stands where more work items exist than are loaded. The number of the whole period is that of the API.
+- A work item whose assignees the user may not view is in the row without a value. Somebody who may view them nowhere gets that row alone, because the API refuses to group by them.
+- Moving a bar changes dates and never the row. `<WorkItemTimelineItems>` lists a row with a button for the dates of each work item, for whoever does not drag.
+
 A chart over time has three parts, of which another layout writes only the outer one:
 
 - `<TimeChart>` draws `ChartRow`s from `app/utils/timeChart.ts` with bars over days. A row can have several bars, each in a lane. `useTimeChartWindow()` decides which rows and days are on the page. The slot `name` names a row, beside the days or above its bars on a narrow screen.
 - `<WorkItemScheduleChart>` puts the list of work items without dates beside it and changes dates: by dragging a bar or one of its ends, with `useKeyboardDates()` and with the editor. It exposes the whole `WorkItemLayoutControl`, which the layout hands on with `passLayoutControl()`.
-- The layout calls `useWorkItemSchedule()`, with `readGroupBy` for groups, makes the rows and names them. For another scale, add it to `CHART_SCALES`.
+- The layout calls `useWorkItemSchedule()`, with `readGroupBy` for groups, makes the rows and names them. `useChartPeriod()` has the shown period, its title and the way to the next one. The scales are in `GANTT_SCALES` and `TIMELINE_SCALES`. A row with `hasColumnTexts` has a line above its bars for the slot `column`.
 
-On a bar, Shift with the left or right arrow moves both dates by a day, Alt and Shift only the due date, and Ctrl and Shift only the start date. Presses in quick succession are saved together after a pause, and Escape takes them back until then. F2 opens the editor, and Enter the work item.
+On a bar, Shift with the left or right arrow moves both dates by a day, Alt and Shift only the due date, and Ctrl and Shift only the start date. Presses in quick succession are saved together after a pause, or at once when the user leaves, and Escape takes them back until then. The browser asks before it closes a tab in which a change still waits for the answer to the one before. F2 opens the editor, and Enter the work item.
 
 These parts are for every layout that shows work items over time:
 

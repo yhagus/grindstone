@@ -199,7 +199,7 @@ test("catches up in the lines of the Gantt that changed while nobody saw the tab
   const team = await createTeam(request, { startDate: "2026-03-10", dueDate: "2026-03-12" });
   const { page, line } = await openTeam(browser, team, "?view=gantt&date=2026-03-10");
   const chart = page.getByRole("region", { name: "Gantt" });
-  await expect(chart.getByRole("link", { name: /^Secret plan, / })).toBeVisible();
+  await expect(chart.getByRole("link", { name: /^ATL-\d+: Secret plan, / })).toBeVisible();
   await leaveTab(page);
   const before = line.received.length;
   await linkWorkItems(request, team.workspace, team.owner, ["ATL-1", "Blocks", "ATL-2"]);

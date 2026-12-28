@@ -898,6 +898,7 @@ A cycle is a period for which a project plans work. The paths follow
   well, and nothing that is in the Trash at that moment.
 - `scope` counts what came and went after the start. A work item that came and left again is in `added` and in `removed`.
   `initialCount` and `added` without `removed` are what the cycle has. A transfer after the closure removes nothing.
+  `isTrashed` marks one that is in the Trash now, as in the results.
 - In `workload` a work item with several assignees counts in full for each of them. Those whose assignees the caller may not view are in no
   share, and an estimate that the caller may not view is in no sum.
 - A transfer takes the work items that were neither completed nor cancelled at the closure and are not so now. It leaves behind and only counts

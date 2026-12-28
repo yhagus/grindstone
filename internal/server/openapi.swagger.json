@@ -8739,12 +8739,17 @@
         },
         "title": {
           "type": "string"
+        },
+        "isTrashed": {
+          "type": "boolean",
+          "description": "Whether the work item is in the Trash now, where nobody can open it."
         }
       },
       "required": [
         "id",
         "key",
-        "title"
+        "title",
+        "isTrashed"
       ]
     },
     "CycleReportWorkload": {

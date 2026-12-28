@@ -271,7 +271,7 @@ var (
 		"cycle": *cycleView, "transfer?": *object(map[string]shape{"transferredCount": integer, "hiddenCount": integer, "skippedCount": integer}),
 	})
 	cycleScopeChange = object(map[string]shape{
-		"count": integer, "estimate?": text, "items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})),
+		"count": integer, "estimate?": text, "items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text, "isTrashed": boolean})),
 	})
 	cycleReportView = object(map[string]shape{
 		"scaleName?": text,

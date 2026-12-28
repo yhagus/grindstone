@@ -112,7 +112,11 @@ _Avoid_ Issue, ticket, task
 
 _Avoid_ Sprint
 
-**Cycle Snapshot** — The record of a cycle's results at closure, using the reporting rules in effect at that time.
+**Cycle Snapshot** — The record of a cycle's results at closure, using the reporting rules in effect at that time. It holds the facts about every work item that the cycle had since its start.
+
+**Scope Change** — A work item that came into a cycle or left it after the start. Work carried forward after closure is no scope change of the closed cycle.
+
+**Carryover** — The transfer of a closed cycle's unfinished work items to a later cycle of the same project. It happens once and keeps their membership in the closed cycle.
 
 **Module** — A project deliverable or functional area that groups work items across lists, folders and cycles. A work item can contribute to multiple modules.
 

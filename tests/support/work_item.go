@@ -1,6 +1,7 @@
 package support
 
 import (
+	"database/sql"
 	"strings"
 	"testing"
 
@@ -66,8 +67,15 @@ func (s *State) RenameCustomField(t *testing.T, workspaceID, from, to string) {
 	}
 }
 
-// CloseCycle ends a cycle without what a closure records.
-func (s *State) CloseCycle(t *testing.T, id string) {
+// CycleMemberships returns every time that the work item was in a cycle, by the dates of the
+// cycles, as "Name open" or "Name ended".
+func (s *State) CycleMemberships(t *testing.T, itemID string) []string {
 	t.Helper()
-	s.exec(t, "UPDATE cycles SET state = 'CLOSED' WHERE id = $1", id)
+	var list sql.NullString
+	err := s.db.QueryRowContext(t.Context(), `SELECT string_agg(cycles.name || CASE WHEN removed_at IS NULL THEN ' open' ELSE ' ended' END, ',' ORDER BY cycles.start_date, added_at)
+		FROM cycle_memberships JOIN cycles ON cycles.id = cycle_id WHERE item_id = $1`, itemID).Scan(&list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return split(list)
 }

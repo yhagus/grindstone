@@ -99,11 +99,12 @@ func (v itemSetViewer) progress(ctx context.Context, r itemSetReader) (func(id s
 	if err != nil {
 		return nil, err
 	}
+	measure := scale.measure()
 	tallies, err := r.TallyItemSets(ctx, v.actor, v.project.WorkspaceID, v.project.ID, v.field)
 	if err != nil {
 		return nil, err
 	}
-	return func(id string) ItemProgress { return tallies[id].Progress(scale) }, nil
+	return func(id string) ItemProgress { return tallies[id].Progress(measure) }, nil
 }
 
 // page returns limit of the work items of the item set with id, which the user finds, after

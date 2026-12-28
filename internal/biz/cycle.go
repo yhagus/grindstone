@@ -2,6 +2,7 @@ package biz
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -31,6 +32,8 @@ type Cycle struct {
 	State              CycleState
 	// StartedAt is nil while the cycle is planned.
 	StartedAt *time.Time
+	// Snapshot is nil until the cycle is closed.
+	Snapshot  *CycleSnapshot
 	CreatedAt time.Time
 	// UpdatedAt is later after every change of the cycle itself, so it tells two states
 	// apart. Another work item is no such change.
@@ -93,8 +96,11 @@ type ReachedCycle struct {
 	// Limited is set for a user who reaches only a part of the project. Leave out the
 	// description then.
 	Limited bool
-	// Progress is about the work items whose cycles the user may view.
+	// Progress is about the work items whose cycles the user may view. In a closed cycle it is
+	// that of the closure.
 	Progress ItemProgress
+	// TransferredTo is the cycle that took the unfinished work, if the user finds it.
+	TransferredTo NamedReference
 }
 
 // CycleSettings are how a project plans its cycles.
@@ -111,12 +117,17 @@ type cycleReader interface {
 	Cycles(ctx context.Context, workspaceID, projectID string) ([]Cycle, error)
 	// Cycle returns the cycle with id of the project, or NotFound.
 	Cycle(ctx context.Context, workspaceID, projectID, id string) (Cycle, error)
+	// TallySnapshots adds up, by the ID of the cycle, the work items that the closed cycles of
+	// the project had at their closure, with the facts of then. It counts those of which the
+	// actor may view the cycles now, also in the archive and the Trash.
+	TallySnapshots(ctx context.Context, actor Actor, workspaceID, projectID string) (map[string]ItemTally, error)
 }
 
 // CycleReader reads the cycles of a project with their work items at one moment.
 type CycleReader interface {
 	memberWorkspaceReader
 	cycleReader
+	cycleReportReader
 	itemSetPageReader
 }
 
@@ -133,6 +144,7 @@ type CycleWriter interface {
 	peopleLocker
 	cycleReader
 	cycleItemWriter
+	cycleClosureWriter
 	// InsertCycle stores c, which is planned.
 	InsertCycle(ctx context.Context, c Cycle) error
 	// UpdateCycle stores the name, description, owner and dates of c and makes its UpdatedAt
@@ -158,13 +170,33 @@ func newCycle(c Cycle) (Cycle, error) {
 	return c, nil
 }
 
-// reachCycles returns how the actor finds the cycles of the project, as reachItemSets does.
-func reachCycles(ctx context.Context, r cycleReader, actor Actor, workspaceID, projectID string) (itemSetViewer, error) {
-	return reachItemSets(ctx, r, actor, workspaceID, projectID, CyclesField)
+// cycleViewer is an itemSetViewer for cycles.
+type cycleViewer struct {
+	itemSetViewer
+	// results are what the closed cycles came to, by their ID. One without a work item for the
+	// user is missing.
+	results map[string]ItemTally
+}
+
+// reachCycles returns how the actor finds the cycles of the project, as reachItemSets does. A
+// closed cycle has the work items of its closure.
+func reachCycles(ctx context.Context, r cycleReader, actor Actor, workspaceID, projectID string) (cycleViewer, error) {
+	sets, err := reachItemSets(ctx, r, actor, workspaceID, projectID, CyclesField)
+	if err != nil {
+		return cycleViewer{}, err
+	}
+	viewer := cycleViewer{itemSetViewer: sets}
+	if viewer.results, err = r.TallySnapshots(ctx, actor, workspaceID, sets.project.ID); err != nil {
+		return cycleViewer{}, err
+	}
+	if viewer.limited {
+		viewer.visible = slices.AppendSeq(viewer.visible, maps.Keys(viewer.results))
+	}
+	return viewer, nil
 }
 
 // findCycle returns the cycle with id, or NotFound unless the user finds it.
-func findCycle(ctx context.Context, r cycleReader, viewer itemSetViewer, id string) (Cycle, error) {
+func findCycle(ctx context.Context, r cycleReader, viewer cycleViewer, id string) (Cycle, error) {
 	c, err := r.Cycle(ctx, viewer.project.WorkspaceID, viewer.project.ID, id)
 	if err != nil {
 		return Cycle{}, err
@@ -176,16 +208,26 @@ func findCycle(ctx context.Context, r cycleReader, viewer itemSetViewer, id stri
 }
 
 // reachedCycles returns those of cycles that the user finds, with how far each is for them.
-func reachedCycles(ctx context.Context, r cycleReader, viewer itemSetViewer, cycles ...Cycle) ([]ReachedCycle, error) {
+func reachedCycles(ctx context.Context, r cycleReader, viewer cycleViewer, cycles ...Cycle) ([]ReachedCycle, error) {
 	progress, err := viewer.progress(ctx, r)
 	if err != nil {
 		return nil, err
 	}
 	var found []ReachedCycle
 	for _, c := range cycles {
-		if viewer.finds(c.ID) {
-			found = append(found, ReachedCycle{Cycle: c, Limited: viewer.limited, Progress: progress(c.ID)})
+		if !viewer.finds(c.ID) {
+			continue
 		}
+		reached := ReachedCycle{Cycle: c, Limited: viewer.limited}
+		if c.Snapshot == nil {
+			reached.Progress = progress(c.ID)
+		} else {
+			reached.Progress = viewer.results[c.ID].Progress(c.Snapshot.Measure)
+			if to := c.Snapshot.TransferredTo; to.ID != "" && viewer.finds(to.ID) {
+				reached.TransferredTo = to
+			}
+		}
+		found = append(found, reached)
 	}
 	return found, nil
 }

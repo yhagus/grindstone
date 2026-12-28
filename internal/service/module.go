@@ -104,7 +104,7 @@ func moduleView(m biz.ReachedModule) *v1.ModuleView {
 	view := &v1.ModuleView{Id: m.ID, Name: m.Name, Status: string(m.Status), StartDate: m.StartDate, DueDate: m.DueDate, IsLimited: m.Limited,
 		Progress: itemProgressView(m.Progress), CreatedAt: timestamppb.New(m.CreatedAt), UpdatedAt: timestamppb.New(m.UpdatedAt)}
 	if m.Lead.ID != "" {
-		view.Lead = &v1.WorkItemView_Person{Id: m.Lead.ID, Name: m.Lead.Name}
+		view.Lead = personView(m.Lead)
 	}
 	if m.ArchivedAt != nil {
 		view.ArchivedAt = timestamppb.New(*m.ArchivedAt)
@@ -114,7 +114,7 @@ func moduleView(m biz.ReachedModule) *v1.ModuleView {
 	}
 	view.Description, view.Members, view.Links = &m.Description, &v1.ModuleView_Members{}, &v1.ModuleView_Links{}
 	for _, member := range m.Members {
-		view.Members.Values = append(view.Members.Values, &v1.WorkItemView_Person{Id: member.ID, Name: member.Name})
+		view.Members.Values = append(view.Members.Values, personView(member))
 	}
 	for _, l := range m.Links {
 		view.Links.Values = append(view.Links.Values, &v1.ModuleLink{Title: l.Title, Url: l.URL})

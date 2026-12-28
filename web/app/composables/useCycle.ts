@@ -15,8 +15,14 @@ interface LoadedCycle {
   load(): Promise<Cycle>;
   change(updatedAt: string, edits: Partial<CycleContent>): Promise<Cycle>;
   start(): Promise<Cycle>;
+  /** Closes it for good. Its unfinished work goes to the destination, if there is one. */
+  close(destinationId?: string): Promise<CycleClosure>;
+  /** Moves the unfinished work of a closed cycle, which is possible once. */
+  transfer(destinationId: string): Promise<CycleClosure>;
   remove(): Promise<void>;
   loadItems(page: number): Promise<components["schemas"]["v1ListCycleItemsResponse"]>;
+  /** The work items of a closed cycle as they were at the closure. */
+  loadResults(page: number): Promise<components["schemas"]["v1ListCycleResultsResponse"]>;
 }
 
 /** One cycle of a project. Everyone who calls this for the same one shares the answer. */
@@ -56,12 +62,32 @@ export function useCycle(workspaceId: string, projectId: string, cycleId: string
           params,
         }),
       ),
+    close: (destinationId) =>
+      unwrap(
+        $api.POST("/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/close", {
+          params,
+          body: { destinationId },
+        }),
+      ),
+    transfer: (destinationId) =>
+      unwrap(
+        $api.POST(
+          "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/transfer",
+          { params, body: { destinationId } },
+        ),
+      ),
     async remove() {
       await unwrap($api.DELETE(path, { params }));
     },
     loadItems: (page) =>
       unwrap(
         $api.GET("/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/items", {
+          params: { ...params, query: { page } },
+        }),
+      ),
+    loadResults: (page) =>
+      unwrap(
+        $api.GET("/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}/results", {
           params: { ...params, query: { page } },
         }),
       ),

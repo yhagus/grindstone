@@ -40,9 +40,12 @@ func (w workspaceWriter) ActiveElsewhere(ctx context.Context, c biz.Cycle, ids [
 	return found, err
 }
 
+// afterStart is the first moment after the start of a cycle, NULL while it is planned.
+const afterStart = "cycles.started_at + interval '1 microsecond'"
+
 func (w workspaceWriter) AddCycleItems(ctx context.Context, c biz.Cycle, ids []string, actorID string, at time.Time) error {
 	return w.tx.WithContext(ctx).Exec(`INSERT INTO cycle_memberships (workspace_id, cycle_id, item_id, is_active, added_at, added_by)
-		SELECT cycles.workspace_id, cycles.id, added.item_id, cycles.is_active, ?, ? FROM cycles, unnest(?::uuid[]) AS added (item_id)
+		SELECT cycles.workspace_id, cycles.id, added.item_id, cycles.is_active, GREATEST(?::timestamptz, `+afterStart+`), ? FROM cycles, unnest(?::uuid[]) AS added (item_id)
 		WHERE cycles.workspace_id = ? AND cycles.id = ?`, at, actorID, anyOf(ids), c.WorkspaceID, c.ID).Error
 }
 
@@ -58,7 +61,8 @@ func (w workspaceWriter) LeaveCycles(ctx context.Context, workspaceID string, id
 // endCycleMemberships ends the memberships of the workspace that query selects and that nobody
 // ended yet.
 func endCycleMemberships(query *gorm.DB, workspaceID, actorID string, at time.Time) error {
-	// The clock of another server can have been ahead when the work item came.
+	// The clock of another server can have been ahead when the work item came or the cycle
+	// started.
 	return query.Table("cycle_memberships").Where("workspace_id = ? AND removed_at IS NULL", workspaceID).
-		Updates(map[string]any{"removed_at": gorm.Expr("GREATEST(?::timestamptz, added_at)", at), "removed_by": actorID}).Error
+		Updates(map[string]any{"removed_at": gorm.Expr("GREATEST(?::timestamptz, added_at, (SELECT "+afterStart+" FROM cycles WHERE cycles.id = cycle_id))", at), "removed_by": actorID}).Error
 }

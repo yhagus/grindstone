@@ -519,7 +519,7 @@ openapiOptions:
         description: >-
           Lists the cycles of a project by their dates. A caller who reaches only a part of the project gets those with a work item
           of which they may view the cycles, with isLimited and without the description. The progress counts only such work
-          items. Answers 404 NOT_FOUND to anyone who reaches nothing in the project.
+          items. That of a closed cycle is the one of its closure, whatever changed since then. Answers 404 NOT_FOUND to anyone who reaches nothing in the project.
     - method: api.workspace.v1.CycleService.CreateCycle
       option:
         description: >-
@@ -550,11 +550,44 @@ openapiOptions:
           with 409 CYCLE_ALREADY_ACTIVE while another cycle of a project without parallel cycles is active, with 409
           WORK_ITEM_IN_ACTIVE_CYCLE when another active cycle has one of its work items, also one in the Trash, with conflictingItems in the detail, and with
           409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.CycleService.CloseCycle
+      option:
+        description: >-
+          Closes an active cycle, whatever its dates are, and keeps a snapshot of its work items with the facts of this moment. With a
+          destinationId it also transfers the unfinished work as the transfer does, in one change. A repeated closure changes nothing and
+          answers as the first one did, and with a destinationId after a closure without one it does the transfer. Needs cycle.manage in
+          the project. Fails with 409 CYCLE_NOT_ACTIVE for a planned cycle, with 409 PROJECT_ARCHIVED, and otherwise as the transfer
+          does.
+    - method: api.workspace.v1.CycleService.TransferCycle
+      option:
+        description: >-
+          Puts the unfinished work of a closed cycle into another cycle of the project, once, and tells the histories of the work items.
+          It takes what was neither completed nor cancelled at the closure and is not so now. It leaves behind what is archived, in the
+          Trash, in another project or in another active cycle. What the destination has already stays there once. The closed cycle keeps
+          its work items and results. A repeated transfer to the same cycle changes nothing. Needs cycle.manage in the project, and no
+          right for the work items. Fails with 409 CYCLE_NOT_CLOSED, with 409 PROJECT_ARCHIVED, with 409 CYCLE_ALREADY_TRANSFERRED for
+          another destination than the first one, and with 400 VALIDATION_FAILED on destinationId for a cycle that the project does not
+          have, that is closed or that does not start after this one starts.
+    - method: api.workspace.v1.CycleService.GetCycleReport
+      option:
+        description: >-
+          Compares the plan of a cycle with its delivery: the workload by assignee and what came and went after the start. An open cycle
+          is reported from its work items as they are now, without archived ones, and a closed cycle from the snapshot of its closure,
+          with archived ones and those in the Trash. It counts only work items of which the caller may view the cycles now. Somebody who
+          may not view the estimates or assignees of a work item finds it in no number that comes from them. Answers 404 NOT_FOUND as for
+          the cycle.
+    - method: api.workspace.v1.CycleService.ListCycleResults
+      option:
+        description: >-
+          Lists the work items that a closed cycle had at its closure as they were then, the newest first. It leaves out those of which
+          the caller may not view the cycles now, and those purged since. Fails with 409 CYCLE_NOT_CLOSED. Answers 404 NOT_FOUND as for
+          the cycle.
     - method: api.workspace.v1.CycleService.ListCycleItems
       option:
         description: >-
-          Lists the work items of a cycle of which the caller may view the cycles, the newest first, without the archived ones.
-          Descriptions and custom fields are left out. Answers 404 NOT_FOUND as for the cycle.
+          Lists the work items of a cycle of which the caller may view the cycles, the newest first, without the archived ones. Those of
+          a closed cycle are shown as they are now, and its results as they were. Descriptions and custom fields are left out. Answers
+          404 NOT_FOUND as for the cycle.
     - method: api.workspace.v1.CycleService.AddCycleItems
       option:
         description: >-
@@ -1315,6 +1348,30 @@ openapiOptions:
       option: {jsonSchema: {required: [unestimatedCount]}}
     - message: api.workspace.v1.CycleView
       option: {jsonSchema: {required: [id, name, startDate, endDate, state, isLimited, progress, createdAt, updatedAt]}}
+    - message: api.workspace.v1.CycleView.Destination
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.TransferCycleRequest
+      option: {jsonSchema: {required: [destinationId]}}
+    - message: api.workspace.v1.CycleClosure
+      option: {jsonSchema: {required: [cycle]}}
+    - message: api.workspace.v1.CycleClosure.Transfer
+      option: {jsonSchema: {required: [transferredCount, hiddenCount, skippedCount]}}
+    - message: api.workspace.v1.CycleReport.Workload
+      option: {jsonSchema: {required: [people, unassigned]}}
+    - message: api.workspace.v1.CycleReport.Workload.Share
+      option: {jsonSchema: {required: [person, progress]}}
+    - message: api.workspace.v1.CycleReport.Scope
+      option: {jsonSchema: {required: [initialCount, added, removed]}}
+    - message: api.workspace.v1.CycleReport.Scope.Change
+      option: {jsonSchema: {required: [count, items]}}
+    - message: api.workspace.v1.CycleReport.Scope.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.CycleResult
+      option: {jsonSchema: {required: [id, key, title, status, isAdded, isTransferred, isTrashed]}}
+    - message: api.workspace.v1.CycleResult.Status
+      option: {jsonSchema: {required: [name, color, category, effect]}}
+    - message: api.workspace.v1.ListCycleResultsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.CreateCycleRequest
       option: {jsonSchema: {required: [name, startDate, endDate]}}
     - message: api.workspace.v1.UpdateCycleRequest
@@ -2219,6 +2276,62 @@ openapiOptions:
       option: &cycleStart {description: "YYYY-MM-DD. The first day."}
     - field: api.workspace.v1.CycleView.end_date
       option: &cycleEnd {description: "YYYY-MM-DD. The last day, not before the first."}
+    - field: api.workspace.v1.CycleView.closed_at
+      option: {description: "Absent until the cycle is closed."}
+    - field: api.workspace.v1.CycleView.transferred_to
+      option: {description: "The cycle that took the unfinished work. Absent without a transfer, once that cycle is deleted, and for a caller who does not find it."}
+    - field: api.workspace.v1.CloseCycleRequest.destination_id
+      option: {format: uuid, description: "The cycle that takes the unfinished work. Leave it out to transfer nothing now."}
+    - field: api.workspace.v1.TransferCycleRequest.destination_id
+      option: {format: uuid, description: "A cycle of the project that is not closed and starts after this one starts."}
+    - field: api.workspace.v1.CycleClosure.transfer
+      option: {description: "Absent while nobody transferred the work."}
+    - field: api.workspace.v1.CycleClosure.Transfer.transferred_count
+      option: {description: "The unfinished work items that the destination has since the transfer."}
+    - field: api.workspace.v1.CycleClosure.Transfer.hidden_count
+      option: {description: "Those among transferredCount that the caller may not view."}
+    - field: api.workspace.v1.CycleClosure.Transfer.skipped_count
+      option: {description: "Those that were unfinished at the closure and stayed behind, also ones that the caller may not view."}
+    - field: api.workspace.v1.CycleReport.workload
+      option: {description: "Absent when the caller may view the assignees of none of the work items, also when there are none."}
+    - field: api.workspace.v1.CycleReport.scale_name
+      option: {description: "The estimation scale. Absent when the report has no estimates for the caller."}
+    - field: api.workspace.v1.CycleReport.scope
+      option: {description: "Absent while the cycle is planned."}
+    - field: api.workspace.v1.CycleReport.Workload.people
+      option: {description: "By name. A work item with several assignees counts in full for each of them, so the shares can add up to more than the progress of the cycle."}
+    - field: api.workspace.v1.CycleReport.Workload.unassigned
+      option: {description: "The work items without an assignee."}
+    - field: api.workspace.v1.CycleReport.Scope.initial_count
+      option: {description: "The work items that the cycle had when it started."}
+    - field: api.workspace.v1.CycleReport.Scope.initial_estimate
+      option: {description: "The sum of their estimates as they are now, or at the closure. It has the rules of estimate in added."}
+    - field: api.workspace.v1.CycleReport.Scope.added
+      option: {description: "What came after the start, also when it left again. initialCount and the count of added without that of removed are what the cycle has."}
+    - field: api.workspace.v1.CycleReport.Scope.removed
+      option: {description: "What left after the start. A transfer after the closure removes nothing."}
+    - field: api.workspace.v1.CycleReport.Scope.Change.estimate
+      option: {description: "The sum of the estimates as a decimal string, also of cancelled work items. Absent for a scale without amounts and when the caller may view none of the estimates."}
+    - field: api.workspace.v1.CycleReport.Scope.Change.items
+      option: {description: "The first 50, the oldest first."}
+    - field: api.workspace.v1.CycleResult.Status.effect
+      option: *categoryEffect
+    - field: api.workspace.v1.CycleResult.Status.category
+      option: {description: "The name of the status category at the closure."}
+    - field: api.workspace.v1.CycleResult.estimate_label
+      option: {description: "Empty for none. Absent when the project did not estimate at the closure, or when the caller may not view the estimate."}
+    - field: api.workspace.v1.CycleResult.assignees
+      option: {description: "The assignees at the closure with their names of then, by name. Absent when the caller may not view them."}
+    - field: api.workspace.v1.CycleResult.is_added
+      option: {description: "Whether the work item came after the start of the cycle."}
+    - field: api.workspace.v1.CycleResult.is_transferred
+      option: {description: "Whether the unfinished work item went to transferredTo."}
+    - field: api.workspace.v1.CycleResult.is_trashed
+      option: {description: "Whether the work item is in the Trash now, where nobody can open it."}
+    - field: api.workspace.v1.ListCycleResultsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListCycleResultsRequest.limit
+      option: {description: Work items per page from 1 to 100. Defaults to 20.}
     - field: api.workspace.v1.CycleView.is_limited
       option: {description: Whether the caller reaches only a part of the project.}
     - field: api.workspace.v1.CreateCycleRequest.name
@@ -2666,6 +2779,36 @@ openapiOptions:
     - field: api.workspace.v1.GetProjectProgressRequest.project_id
       option: *uuid
     - field: api.workspace.v1.CycleView.id
+      option: *uuid
+    - field: api.workspace.v1.CycleView.Destination.id
+      option: *uuid
+    - field: api.workspace.v1.CloseCycleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CloseCycleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CloseCycleRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.TransferCycleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.TransferCycleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.TransferCycleRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.GetCycleReportRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetCycleReportRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetCycleReportRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.ListCycleResultsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListCycleResultsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ListCycleResultsRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.CycleReport.Scope.Item.id
+      option: *uuid
+    - field: api.workspace.v1.CycleResult.id
       option: *uuid
     - field: api.workspace.v1.WorkItemView.Cycle.id
       option: *uuid

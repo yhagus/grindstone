@@ -2,6 +2,8 @@
 import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
 import { commonMessages } from "~/messages/common";
+import { cycleClosureMessages } from "~/messages/cycleClosure";
+import { cycleReportMessages } from "~/messages/cycleReports";
 import { cycleMessages } from "~/messages/cycles";
 
 const props = defineProps<{
@@ -11,6 +13,8 @@ const props = defineProps<{
 definePageMeta({ isOpenToPart: true });
 
 const messages = useMessages(cycleMessages);
+const closureTexts = useMessages(cycleClosureMessages);
+const reportTexts = useMessages(cycleReportMessages);
 const common = useMessages(commonMessages);
 const { formatCalendarDate, formatDateTime } = useDates();
 const { describeCycleRefusal } = useCycleRefusals();
@@ -19,29 +23,71 @@ const detailsId = useId();
 const progressId = useId();
 
 const cycleId = String(useRoute().params.cycle);
-const { cycle, isUnavailable, failure, reload, show, load, change, start, remove, loadItems } =
-  useCycle(props.workspace.id, props.project.id, cycleId);
+const {
+  cycle,
+  isUnavailable,
+  failure,
+  reload,
+  show,
+  load,
+  change,
+  start,
+  close,
+  transfer,
+  remove,
+  loadItems,
+  loadResults,
+} = useCycle(props.workspace.id, props.project.id, cycleId);
+const {
+  report,
+  failure: reportFailure,
+  reload: reloadReport,
+} = useCycleReport(props.workspace.id, props.project.id, cycleId);
 const membership = useCycleMembership(props.workspace.id, props.project.id);
-onScopeDispose(onTabReturn(() => void reload()));
+onScopeDispose(onTabReturn(() => void reloadAll()));
+
+/** The numbers of the cycle and its report belong together. */
+async function reloadAll(): Promise<void> {
+  await Promise.all([reload(), reloadReport()]);
+}
+
 useHead({
   title: () => (isUnavailable.value ? messages.value.page.unavailable.title : cycle.value?.name),
 });
 
 const listPath = computed(() => `${toProjectPath(props.workspace.slug, props.project)}/cycles`);
-const isOpen = computed(() => !props.project.archivedAt && cycle.value?.state !== "CLOSED");
-const canManage = computed(
-  () => isOpen.value && props.project.permissions.includes("cycle.manage"),
+const isClosed = computed(() => cycle.value?.state === "CLOSED");
+const isOpen = computed(() => !props.project.archivedAt && !isClosed.value);
+const mayManage = computed(
+  () => !props.project.archivedAt && props.project.permissions.includes("cycle.manage"),
 );
+const canManage = computed(() => mayManage.value && !isClosed.value);
+/** What the user can do about the end of the cycle. The unfinished work can move only once. */
+const closureTask = computed<CycleClosureTask | undefined>(() => {
+  if (!mayManage.value || !cycle.value) return undefined;
+  if (cycle.value.state === "ACTIVE") return "close";
+  return isClosed.value && !cycle.value.transferredTo ? "transfer" : undefined;
+});
 
-const details = computed(() => {
+const details = computed<{ name: string; value: string; to?: string }[]>(() => {
   if (!cycle.value) return [];
-  const { startDate, endDate, owner, startedAt } = cycle.value;
+  const { startDate, endDate, owner, startedAt, closedAt, transferredTo } = cycle.value;
   const { dates, fields, period, nobody, startedAt: startedName } = messages.value;
   const days = period(formatCalendarDate(startDate), formatCalendarDate(endDate));
   return [
     { name: dates, value: days },
     { name: fields.owner, value: owner?.name ?? nobody },
     ...(startedAt ? [{ name: startedName, value: formatDateTime(startedAt) }] : []),
+    ...(closedAt ? [{ name: messages.value.closedAt, value: formatDateTime(closedAt) }] : []),
+    ...(transferredTo
+      ? [
+          {
+            name: messages.value.transferredTo,
+            value: transferredTo.name,
+            to: toCyclePath(props.workspace.slug, props.project, transferredTo.id),
+          },
+        ]
+      : []),
   ];
 });
 
@@ -65,9 +111,62 @@ async function handleStart(): Promise<void> {
   }
   await show(started);
   notice.value = messages.value.start.started(started.name);
+  void reloadReport();
   await nextTick();
   heading.value?.focus();
 }
+
+const results = useTemplateRef("results");
+/** Whether this tab closes the cycle, and not another one. */
+let isClosingHere = false;
+
+function sendClosure(destinationId: string | undefined): Promise<CycleClosure> {
+  return destinationId !== undefined && closureTask.value === "transfer"
+    ? transfer(destinationId)
+    : close(destinationId);
+}
+
+function describeClosure({ cycle: closed, transfer: moved }: CycleClosure): string {
+  const { outcome } = closureTexts.value;
+  const parts = isClosed.value ? [] : [outcome.closed(closed.name)];
+  if (moved) {
+    const { transferredCount, hiddenCount, skippedCount } = moved;
+    const destination = closed.transferredTo?.name ?? outcome.otherCycle;
+    parts.push(outcome.transferred(transferredCount, destination));
+    if (hiddenCount > 0) parts.push(outcome.hidden(hiddenCount));
+    if (skippedCount > 0) parts.push(outcome.skipped(skippedCount));
+  } else if (countUnfinishedItems(closed.progress) > 0) {
+    parts.push(outcome.notTransferred);
+  }
+  return parts.join(" ");
+}
+
+async function handleClosure(closure: CycleClosure): Promise<void> {
+  const outcome = describeClosure(closure);
+  isClosingHere = true;
+  await show(closure.cycle);
+  await nextTick();
+  isClosingHere = false;
+  notice.value = outcome;
+  heading.value?.focus();
+  await Promise.all([reloadReport(), results.value?.checkAgain()]);
+}
+
+/** Somebody was faster. The page then shows what the cycle is now. */
+async function handleOvertaken(refusal: unknown): Promise<void> {
+  await Promise.all([reloadAll(), results.value?.checkAgain()]);
+  await nextTick();
+  notice.value = describeCycleRefusal(refusal);
+  heading.value?.focus();
+}
+
+watch(
+  () => cycle.value?.state,
+  (state, previous) => {
+    if (state !== "CLOSED" || previous === undefined || isClosingHere) return;
+    notice.value = messages.value.page.closedMeanwhile(cycle.value?.name ?? "");
+  },
+);
 
 async function handleRemoval(): Promise<void> {
   try {
@@ -128,9 +227,25 @@ function isIncluded({ cycles }: WorkItem): boolean {
       </div>
       <ProjectAccessNotice :workspace-id="workspace.id" :project="project" />
       <p role="status" :class="notice ? 'text-sm wrap-anywhere' : 'sr-only'">{{ notice }}</p>
-      <div v-if="canManage && !isEditing" class="flex flex-wrap items-start gap-2">
+      <div
+        v-if="mayManage && !(canManage && isEditing)"
+        class="flex flex-wrap items-start gap-2 empty:hidden"
+      >
         <CycleStart v-if="cycle.state === 'PLANNED'" :name="cycle.name" :start="handleStart" />
+        <CycleClosure
+          v-if="closureTask"
+          :key="closureTask"
+          :task="closureTask"
+          :cycle="cycle"
+          :workspace-id="workspace.id"
+          :project-id="project.id"
+          :list-path="listPath"
+          :send="sendClosure"
+          @done="handleClosure"
+          @overtaken="handleOvertaken"
+        />
         <button
+          v-if="canManage"
           ref="editTrigger"
           type="button"
           :class="buttonVariants({ variant: 'outline', size: 'sm', class: 'touch-target' })"
@@ -171,9 +286,18 @@ function isIncluded({ cycles }: WorkItem): boolean {
     <section :aria-labelledby="detailsId" class="space-y-4">
       <h2 :id="detailsId" class="text-xl font-semibold">{{ messages.page.details }}</h2>
       <dl class="grid max-w-xl gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
-        <template v-for="{ name, value } in details" :key="name">
+        <template v-for="{ name, value, to } in details" :key="name">
           <dt class="text-muted-foreground max-sm:-mb-2">{{ name }}</dt>
-          <dd class="wrap-anywhere">{{ value }}</dd>
+          <dd class="wrap-anywhere">
+            <NuxtLink
+              v-if="to"
+              :to="to"
+              class="inline-flex touch-target items-center rounded-sm font-medium underline underline-offset-4"
+            >
+              {{ value }}
+            </NuxtLink>
+            <template v-else>{{ value }}</template>
+          </dd>
         </template>
       </dl>
     </section>
@@ -181,12 +305,42 @@ function isIncluded({ cycles }: WorkItem): boolean {
     <section :aria-labelledby="progressId" class="space-y-4">
       <div class="space-y-1">
         <h2 :id="progressId" class="text-xl font-semibold">{{ messages.page.progress }}</h2>
-        <p class="text-sm text-muted-foreground">{{ messages.page.progressDetail }}</p>
+        <p class="max-w-3xl text-sm text-muted-foreground">
+          {{ isClosed ? messages.page.recordedDetail : messages.page.progressDetail }}
+        </p>
       </div>
       <ItemProgressSummary :progress="cycle.progress" />
     </section>
 
+    <LoadFailure v-if="reportFailure" :error="reportFailure" @retry="reloadReport" />
+    <p v-else-if="!report" role="status" class="text-sm text-muted-foreground">
+      {{ reportTexts.loading }}
+    </p>
+    <template v-else>
+      <CycleWorkload
+        :workload="report.workload"
+        :scale-name="report.scaleName"
+        :has-items="cycle.progress.total > 0"
+        :is-recorded="isClosed"
+      />
+      <CycleScopeChanges
+        v-if="report.scope"
+        :scope="report.scope"
+        :unit="cycle.progress.estimates?.unit"
+        :workspace-slug="workspace.slug"
+        :is-recorded="isClosed"
+      />
+    </template>
+
+    <CycleResults
+      v-if="isClosed"
+      ref="results"
+      :workspace-slug="workspace.slug"
+      :name="`workspace:${workspace.id}:cycle:${cycle.id}:results`"
+      :load="loadResults"
+    />
     <PlannedItems
+      v-else
       :workspace="workspace"
       :project-id="project.id"
       :plan-name="cycle.name"
@@ -199,7 +353,7 @@ function isIncluded({ cycles }: WorkItem): boolean {
       :add="(itemIds) => membership.add(cycleId, itemIds)"
       :remove="(itemId) => membership.remove(cycleId, itemId)"
       :explain="describeCycleRefusal"
-      @changed="reload"
+      @changed="reloadAll"
     >
       <template #refusal="{ error }">
         <ConflictingWorkItems :error="error" />

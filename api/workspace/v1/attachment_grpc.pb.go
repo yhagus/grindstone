@@ -19,9 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AttachmentService_ListAttachments_FullMethodName   = "/api.workspace.v1.AttachmentService/ListAttachments"
-	AttachmentService_CreateAttachment_FullMethodName  = "/api.workspace.v1.AttachmentService/CreateAttachment"
-	AttachmentService_ConfirmAttachment_FullMethodName = "/api.workspace.v1.AttachmentService/ConfirmAttachment"
+	AttachmentService_ListAttachments_FullMethodName    = "/api.workspace.v1.AttachmentService/ListAttachments"
+	AttachmentService_CreateAttachment_FullMethodName   = "/api.workspace.v1.AttachmentService/CreateAttachment"
+	AttachmentService_ConfirmAttachment_FullMethodName  = "/api.workspace.v1.AttachmentService/ConfirmAttachment"
+	AttachmentService_RenewUploadLink_FullMethodName    = "/api.workspace.v1.AttachmentService/RenewUploadLink"
+	AttachmentService_CancelUpload_FullMethodName       = "/api.workspace.v1.AttachmentService/CancelUpload"
+	AttachmentService_CreateDownloadLink_FullMethodName = "/api.workspace.v1.AttachmentService/CreateDownloadLink"
 )
 
 // AttachmentServiceClient is the client API for AttachmentService service.
@@ -34,6 +37,9 @@ type AttachmentServiceClient interface {
 	ListAttachments(ctx context.Context, in *ListAttachmentsRequest, opts ...grpc.CallOption) (*Attachments, error)
 	CreateAttachment(ctx context.Context, in *CreateAttachmentRequest, opts ...grpc.CallOption) (*AttachmentUpload, error)
 	ConfirmAttachment(ctx context.Context, in *ConfirmAttachmentRequest, opts ...grpc.CallOption) (*AttachmentView, error)
+	RenewUploadLink(ctx context.Context, in *RenewUploadLinkRequest, opts ...grpc.CallOption) (*AttachmentUpload, error)
+	CancelUpload(ctx context.Context, in *CancelUploadRequest, opts ...grpc.CallOption) (*CancelUploadResponse, error)
+	CreateDownloadLink(ctx context.Context, in *CreateDownloadLinkRequest, opts ...grpc.CallOption) (*AttachmentDownload, error)
 }
 
 type attachmentServiceClient struct {
@@ -74,6 +80,36 @@ func (c *attachmentServiceClient) ConfirmAttachment(ctx context.Context, in *Con
 	return out, nil
 }
 
+func (c *attachmentServiceClient) RenewUploadLink(ctx context.Context, in *RenewUploadLinkRequest, opts ...grpc.CallOption) (*AttachmentUpload, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AttachmentUpload)
+	err := c.cc.Invoke(ctx, AttachmentService_RenewUploadLink_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *attachmentServiceClient) CancelUpload(ctx context.Context, in *CancelUploadRequest, opts ...grpc.CallOption) (*CancelUploadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelUploadResponse)
+	err := c.cc.Invoke(ctx, AttachmentService_CancelUpload_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *attachmentServiceClient) CreateDownloadLink(ctx context.Context, in *CreateDownloadLinkRequest, opts ...grpc.CallOption) (*AttachmentDownload, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AttachmentDownload)
+	err := c.cc.Invoke(ctx, AttachmentService_CreateDownloadLink_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AttachmentServiceServer is the server API for AttachmentService service.
 // All implementations must embed UnimplementedAttachmentServiceServer
 // for forward compatibility.
@@ -84,6 +120,9 @@ type AttachmentServiceServer interface {
 	ListAttachments(context.Context, *ListAttachmentsRequest) (*Attachments, error)
 	CreateAttachment(context.Context, *CreateAttachmentRequest) (*AttachmentUpload, error)
 	ConfirmAttachment(context.Context, *ConfirmAttachmentRequest) (*AttachmentView, error)
+	RenewUploadLink(context.Context, *RenewUploadLinkRequest) (*AttachmentUpload, error)
+	CancelUpload(context.Context, *CancelUploadRequest) (*CancelUploadResponse, error)
+	CreateDownloadLink(context.Context, *CreateDownloadLinkRequest) (*AttachmentDownload, error)
 	mustEmbedUnimplementedAttachmentServiceServer()
 }
 
@@ -102,6 +141,15 @@ func (UnimplementedAttachmentServiceServer) CreateAttachment(context.Context, *C
 }
 func (UnimplementedAttachmentServiceServer) ConfirmAttachment(context.Context, *ConfirmAttachmentRequest) (*AttachmentView, error) {
 	return nil, status.Error(codes.Unimplemented, "method ConfirmAttachment not implemented")
+}
+func (UnimplementedAttachmentServiceServer) RenewUploadLink(context.Context, *RenewUploadLinkRequest) (*AttachmentUpload, error) {
+	return nil, status.Error(codes.Unimplemented, "method RenewUploadLink not implemented")
+}
+func (UnimplementedAttachmentServiceServer) CancelUpload(context.Context, *CancelUploadRequest) (*CancelUploadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelUpload not implemented")
+}
+func (UnimplementedAttachmentServiceServer) CreateDownloadLink(context.Context, *CreateDownloadLinkRequest) (*AttachmentDownload, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateDownloadLink not implemented")
 }
 func (UnimplementedAttachmentServiceServer) mustEmbedUnimplementedAttachmentServiceServer() {}
 func (UnimplementedAttachmentServiceServer) testEmbeddedByValue()                           {}
@@ -178,6 +226,60 @@ func _AttachmentService_ConfirmAttachment_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AttachmentService_RenewUploadLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RenewUploadLinkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AttachmentServiceServer).RenewUploadLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AttachmentService_RenewUploadLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AttachmentServiceServer).RenewUploadLink(ctx, req.(*RenewUploadLinkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AttachmentService_CancelUpload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelUploadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AttachmentServiceServer).CancelUpload(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AttachmentService_CancelUpload_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AttachmentServiceServer).CancelUpload(ctx, req.(*CancelUploadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AttachmentService_CreateDownloadLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateDownloadLinkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AttachmentServiceServer).CreateDownloadLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AttachmentService_CreateDownloadLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AttachmentServiceServer).CreateDownloadLink(ctx, req.(*CreateDownloadLinkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AttachmentService_ServiceDesc is the grpc.ServiceDesc for AttachmentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -196,6 +298,18 @@ var AttachmentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConfirmAttachment",
 			Handler:    _AttachmentService_ConfirmAttachment_Handler,
+		},
+		{
+			MethodName: "RenewUploadLink",
+			Handler:    _AttachmentService_RenewUploadLink_Handler,
+		},
+		{
+			MethodName: "CancelUpload",
+			Handler:    _AttachmentService_CancelUpload_Handler,
+		},
+		{
+			MethodName: "CreateDownloadLink",
+			Handler:    _AttachmentService_CreateDownloadLink_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

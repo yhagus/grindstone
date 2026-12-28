@@ -2,7 +2,7 @@
 
 // Package browser_test runs the Playwright specs in web/tests against the
 // static web build or the production image of the web application, the built
-// server, the selected database, Redis and Mailpit. It also checks over HTTP
+// server, the selected database, Redis, Mailpit and object storage. It also checks over HTTP
 // what no browser shows. It fails, never skips, when a web tool is missing.
 package browser_test
 
@@ -46,8 +46,8 @@ var groups = []group{
 	{name: "local-mail", specs: `web/tests/(session|local-mail/[^/]+)\.spec\.ts$`, settings: []string{"MAIL_MODE=local", "SMTP_ADDR="}},
 	{name: "short-access-token", specs: `web/tests/short-access-token/[^/]+\.spec\.ts$`, settings: []string{"ACCESS_TOKEN_TTL=3s"}},
 	{name: "two-providers", specs: `web/tests/two-providers/[^/]+\.spec\.ts$`, serve: (*app).serveTwoProviders},
-	{name: "one-origin", specs: `web/tests/(browser-origin|session|session-tabs)\.spec\.ts$`, serve: (*app).serveOneOrigin},
-	{name: "split-hosts", specs: `web/tests/(browser-origin|session|session-tabs)\.spec\.ts$`, serve: (*app).serveSplitHosts},
+	{name: "one-origin", specs: `web/tests/(browser-origin|session|session-tabs|attachment-transfer)\.spec\.ts$`, serve: (*app).serveOneOrigin},
+	{name: "split-hosts", specs: `web/tests/(browser-origin|session|session-tabs|attachment-transfer)\.spec\.ts$`, serve: (*app).serveSplitHosts},
 	// Production marks the refresh cookie Secure. Chromium accepts that over
 	// plain HTTP from localhost, which a local installation relies on.
 	{name: "one-origin-production", specs: `web/tests/browser-origin\.spec\.ts$`, serve: (*app).serveOneOrigin,

@@ -41,8 +41,10 @@ type Notification struct {
 	IsRead     bool   `protobuf:"varint,8,opt,name=is_read,json=isRead,proto3" json:"is_read,omitempty"`
 	IsArchived bool   `protobuf:"varint,9,opt,name=is_archived,json=isArchived,proto3" json:"is_archived,omitempty"`
 	// Absent unless it is set aside until then.
-	SnoozedUntil  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=snoozed_until,json=snoozedUntil,proto3,oneof" json:"snoozed_until,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	SnoozedUntil *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=snoozed_until,json=snoozedUntil,proto3,oneof" json:"snoozed_until,omitempty"`
+	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The date as YYYY-MM-DD that a notification of the kind due is about. Absent for others.
+	DueDate       *string `protobuf:"bytes,13,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -152,6 +154,13 @@ func (x *Notification) GetCreatedAt() *timestamppb.Timestamp {
 		return x.CreatedAt
 	}
 	return nil
+}
+
+func (x *Notification) GetDueDate() string {
+	if x != nil && x.DueDate != nil {
+		return *x.DueDate
+	}
+	return ""
 }
 
 // InboxEntry is the notifications of a view that belong together: those about one thread, or
@@ -962,7 +971,7 @@ var File_api_workspace_v1_inbox_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\n" +
-	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xea\a\n" +
+	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\b\n" +
 	"\fNotification\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12@\n" +
@@ -977,7 +986,8 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\rsnoozed_until\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampH\x04R\fsnoozedUntil\x88\x01\x01\x129\n" +
 	"\n" +
-	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x1a>\n" +
+	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1e\n" +
+	"\bdue_date\x18\r \x01(\tH\x05R\adueDate\x88\x01\x01\x1a>\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
@@ -1001,7 +1011,8 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\n" +
 	"\b_commentB\t\n" +
 	"\a_changeB\x10\n" +
-	"\x0e_snoozed_until\"\xa8\x01\n" +
+	"\x0e_snoozed_untilB\v\n" +
+	"\t_due_date\"\xa8\x01\n" +
 	"\n" +
 	"InboxEntry\x12\x1b\n" +
 	"\tgroup_key\x18\x01 \x01(\tR\bgroupKey\x12\x14\n" +

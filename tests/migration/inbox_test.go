@@ -88,7 +88,7 @@ type notification struct {
 		Fields                    []struct{ Key, Name string }
 		StatusBefore, StatusAfter string
 	}
-	Excerpt            string
+	Excerpt, DueDate   string
 	IsRead, IsArchived bool
 	SnoozedUntil       *time.Time
 	CreatedAt          time.Time

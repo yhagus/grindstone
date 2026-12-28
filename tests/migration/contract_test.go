@@ -7,6 +7,7 @@ import (
 	"maps"
 	"math"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"slices"
@@ -409,9 +410,19 @@ var (
 			"actor?": *object(map[string]shape{"id": id, "name": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 			"comment?": *object(map[string]shape{"id": id, "threadId": id}),
 			"change?":  *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
-			"excerpt":  text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant,
+			"excerpt":  text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant, "dueDate?": text,
 		})),
 	}))})
+	eventDeliveries = arrayOf(*object(map[string]shape{
+		"event": oneOf("assignments", "mentions", "replies", "status_changes", "due_dates", "followed_items"), "inbox": boolean,
+		"email": oneOf("off", "immediate", "daily"), "push": oneOf("off", "immediate"),
+	}))
+	quietHours               = object(map[string]shape{"from": text, "until": text})
+	notificationSettingsView = object(map[string]shape{
+		"channels": *object(map[string]shape{"email": boolean, "push": boolean, "pushPublicKey?": text}), "events": eventDeliveries,
+		"projects":    arrayOf(*object(map[string]shape{"projectId": id, "name": text, "events": eventDeliveries})),
+		"quietHours?": *quietHours, "digestHour": integer, "timeZone": text,
+	})
 	attachmentsView = object(map[string]shape{
 		"items": arrayOf(*attachmentView), "canAdd": boolean,
 		"limits?": *object(map[string]shape{"maxFileBytes": integer, "allowedTypes": arrayOf(text), "availableBytes": integer}),
@@ -526,7 +537,7 @@ var (
 			"AUTH_EMAIL_NOT_VERIFIED", "AUTH_REGISTRATION_CLOSED", "AUTH_FORBIDDEN",
 			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "AUTH_IDENTITY_UNAVAILABLE",
 			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
-			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE",
+			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE", "PUSH_UNAVAILABLE",
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
@@ -600,7 +611,10 @@ var operations = map[string]operation{
 	"AuthService_UpdateProfile": {method: "PATCH", path: "/api/v1/auth/me", status: 200, reply: userView,
 		request: object(map[string]shape{"name": text})},
 
-	"PreferencesService_GetPreferences": {method: "GET", path: "/api/v1/auth/me/preferences", status: 200, reply: preferencesView},
+	"PushService_SavePushSubscription": {method: "PUT", path: "/api/v1/auth/push-subscription", status: 204,
+		request: object(map[string]shape{"endpoint": text, "keys": *object(map[string]shape{"p256dh": text, "auth": text})})},
+	"PushService_DeletePushSubscription": {method: "DELETE", path: "/api/v1/auth/push-subscription", status: 204},
+	"PreferencesService_GetPreferences":  {method: "GET", path: "/api/v1/auth/me/preferences", status: 200, reply: preferencesView},
 	"PreferencesService_UpdatePreferences": {method: "PATCH", path: "/api/v1/auth/me/preferences", status: 200, reply: preferencesView,
 		request: object(map[string]shape{
 			"theme?": oneOf("system", "light", "dark"), "accent?": oneOf("black", "indigo", "violet", "blue", "teal", "green", "orange", "rose"),
@@ -770,6 +784,11 @@ var operations = map[string]operation{
 			"snooze?": *object(map[string]shape{"until?": instant})})},
 	"InboxService_MarkInboxRead": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/inbox/read-all", status: 200, reply: inboxCounted,
 		request: object(map[string]shape{"view?": inboxView, "until": instant})},
+	"NotificationSettingsService_GetNotificationSettings": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/notification-settings", status: 200, reply: notificationSettingsView},
+	"NotificationSettingsService_UpdateNotificationSettings": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/notification-settings", status: 200, reply: notificationSettingsView,
+		request: object(map[string]shape{"events?": eventDeliveries, "quietHours?": *object(map[string]shape{"hours?": *quietHours}), "digestHour?": integer, "timeZone?": text})},
+	"NotificationSettingsService_ReplaceProjectNotificationSettings": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/notification-settings/projects/{projectId}", status: 200,
+		reply: notificationSettingsView, request: object(map[string]shape{"events": eventDeliveries})},
 	"RelationshipService_ListRelationships": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 200, reply: relationshipsView},
 	"RelationshipService_QueryWorkItemLinks": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-link-query", status: 200,
 		reply:   new(arrayOf(*object(map[string]shape{"id": id, "kindId": id, "fromId": id, "toId": id, "canDelete": boolean}))),
@@ -1029,7 +1048,7 @@ func testContract(t *testing.T) {
 	}
 	t.Run("live invitations", testInvitationResponses)
 	startStorage(t)
-	addr, _, _ := startServer(t, "SMTP_ADDR="+smtp, "EMAIL_VERIFICATION_ENABLED=true", "THROTTLE_LIMIT=100000",
+	addr, _, _ := startServer(t, "SMTP_ADDR="+smtp, "EMAIL_VERIFICATION_ENABLED=true", "VAPID_PRIVATE_KEY="+vapidKey, "THROTTLE_LIMIT=100000",
 		"AUTH_THROTTLE_LOGIN=1000/1m", "AUTH_THROTTLE_REGISTER=1000/1m", "AUTH_THROTTLE_MAIL=1000/1m", "AUTH_THROTTLE_RESET=1000/1m")
 	base := "http://" + addr
 	t.Run("published description", func(t *testing.T) { testDescription(t, base) })
@@ -1294,6 +1313,10 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "AuthService_GetProfile", request{token: first})
 	c.fail(t, "AuthService_GetProfile", request{}, 401, "AUTH_UNAUTHENTICATED")
 	c.ok(t, "AuthService_UpdateProfile", request{token: first, body: `{"name":"Renamed"}`})
+	subscription := request{token: first, body: (&pushService{Server: &httptest.Server{URL: "https://push.example"}, browser: newBrowser(t), secret: []byte("sixteen byte key")}).subscription("/contract")}
+	c.ok(t, "PushService_SavePushSubscription", subscription)
+	c.fail(t, "PushService_SavePushSubscription", request{token: first}, 400, "VALIDATION_FAILED", "endpoint", "keys")
+	c.ok(t, "PushService_DeletePushSubscription", request{token: first})
 	c.ok(t, "PreferencesService_GetPreferences", request{token: first})
 	c.ok(t, "PreferencesService_UpdatePreferences", request{token: first, body: `{"theme":"dark","timeZone":"Asia/Jakarta"}`})
 	c.fail(t, "PreferencesService_UpdatePreferences", request{token: first, body: `{"theme":"sepia","timeZone":"nowhere"}`}, 400, "VALIDATION_FAILED", "theme", "timeZone")
@@ -2125,6 +2148,14 @@ func testResponses(t *testing.T, base, inbox string) {
 		`"],"groupKeys":["` + field(t, entry, "groupKey") + `"],"view":"all","until":"` + asOf + `","isRead":false,"isArchived":false,"snooze":{"until":"2999-01-01T00:00:00Z"}}`})
 	c.ok(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?view=snoozed"})
 	c.fail(t, "InboxService_UpdateInbox", request{token: owner, params: workspaceID, body: `{"notificationIds":["other"],"snooze":{}}`}, 400, "VALIDATION_FAILED", "notificationIds")
+	c.ok(t, "NotificationSettingsService_GetNotificationSettings", request{token: owner, params: workspaceID})
+	c.fail(t, "NotificationSettingsService_GetNotificationSettings", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "NotificationSettingsService_UpdateNotificationSettings", request{token: owner, params: workspaceID,
+		body: `{"events":[{"event":"mentions","inbox":true,"email":"daily","push":"immediate"}],"quietHours":{"hours":{"from":"22:00","until":"07:00"}},"digestHour":9,"timeZone":"Asia/Jakarta"}`})
+	c.fail(t, "NotificationSettingsService_UpdateNotificationSettings", request{token: owner, params: workspaceID, body: `{"digestHour":24}`}, 400, "VALIDATION_FAILED", "digestHour")
+	c.ok(t, "NotificationSettingsService_ReplaceProjectNotificationSettings", request{token: owner, params: []string{workspaceID[0], field(t, told, "projectId")},
+		body: `{"events":[{"event":"mentions","inbox":false,"email":"off","push":"off"}]}`})
+	c.fail(t, "NotificationSettingsService_ReplaceProjectNotificationSettings", request{token: owner, params: []string{workspaceID[0], unknown}, body: `{"events":[]}`}, 404, "NOT_FOUND")
 	c.fail(t, "UserService_DeleteUser", request{token: admin, params: []string{field(t, guest, "id")}}, 409, "WORKSPACE_OWNER_PROTECTED")
 	c.ok(t, "RoleService_DeleteRole", request{token: admin, params: roleID})
 

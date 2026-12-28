@@ -1518,7 +1518,8 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `reply` | Those who wrote in the thread and follow the work item |
 | `status` | Those who follow a work item that got another status |
 | `subscribed` | Those who follow a work item, for any other change, comment or resolved thread |
-| `due`, `reminder` | Nobody yet |
+| `due` | Whoever is assigned to an open work item, when its due date [comes near](#approaching-due-dates) |
+| `reminder` | Nobody yet |
 
 One event gives one person at most one notification, of the first kind in this table that concerns them. Nobody hears of what they did themselves.
 
@@ -1539,8 +1540,54 @@ One event gives one person at most one notification, of the first kind in this t
   Without access to the source the notification is in no list and no count. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
   work item or the membership.
 - The access counts at the delivery as well: whoever has none then gets nothing, also not later.
-- Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. `deliveryOf` there decides where it goes.
+- Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. The [notification settings](#notification-settings)
+  of the recipient decide there where it goes.
 - Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `comments` and `refresh`, which can change what an entry shows or whether it is there.
+
+#### Notification settings
+
+Every member chooses for each workspace how they hear of events. Without a choice everything arrives in the inbox and nothing leaves the application.
+
+| Operation | Does |
+| --- | --- |
+| `GET /api/v1/workspaces/{workspaceId}/notification-settings` | Shows the choices with their defaults, and the `channels` that the installation offers |
+| `PATCH …/notification-settings` with `{"events": [], "quietHours": {"hours": {"from": "22:00", "until": "07:00"}}, "digestHour": 8, "timeZone": "Asia/Jakarta"}` | Changes the given parts. `"quietHours": {}` ends the quiet hours |
+| `PUT …/notification-settings/projects/{projectId}` with `{"events": []}` | Replaces the choices for one project. An empty list ends them |
+
+A choice is `{"event": "mentions", "inbox": true, "email": "daily", "push": "immediate"}`:
+
+| `event` | `kind` in the inbox |
+| --- | --- |
+| `assignments` | `assigned_item`, `assigned_comment` |
+| `mentions` | `mention` |
+| `replies` | `reply` |
+| `status_changes` | `status` |
+| `due_dates` | `due` |
+| `followed_items` | `subscribed` |
+
+- A choice for a project comes before the one for the workspace. The kind that an event has for somebody decides alone: whoever mutes `mentions` hears nothing of a mention, also on a work
+  item that they follow.
+- `inbox: false` mutes the events: no notification is stored, so mail and push have nothing to carry, and nothing is made up for later.
+- `email` is `off`, `immediate` or `daily`, and `push` is `off` or `immediate`. `channels.email` is true with `MAIL_MODE=smtp` and `channels.push` with a
+  [key for push](#browser-push). A choice for a channel that is not offered is kept without effect.
+- Quiet hours pass midnight when they end before they begin. Mail and push messages that would leave at once wait until the hours are over. The inbox fills as always, and the digest leaves at its hour.
+- Hours and days are in the time zone of the [preferences](#preferences). While those leave it to the device, the last `timeZone` that a client sent here counts, and then UTC. Clients send that
+  of the device with each change. The language of mail and push follows the same order, with the `Accept-Language` header of that change.
+- Reminders have no choice. They always arrive in the inbox, and only there. Approval requests become a group of their own with Spec 14: see `NotificationEvents` in
+  `internal/biz/notification_settings.go`.
+
+Mail and push messages are outbox events that name the notification and nothing else. A worker checks when each leaves whether the recipient is still a member with an enabled Staff identity, may
+view the source, wants the channel and has the notification unread, neither archived nor snoozed. Otherwise the event ends as `expired`. They contain the key of the work item, who did what and a link, and
+mail also the title, but never text of a comment or description.
+
+The daily digest is one mail for each member, workspace and local day, made at `digestHour`. It has what arrived since the one before, by work item, as far as the same conditions hold when it is
+sent, and it is not sent when nothing is left. Changing the hour brings no second one on the same day.
+
+##### Approaching due dates
+
+Every `NOTIFICATION_INTERVAL` a worker looks for open work items that are due tomorrow or today in the time zone of an assignee, or in that of the project while nobody knows it. So the notification comes at
+the start of the day before the due date, or as soon as a nearer date or a new assignee appears. Each assignee gets one for each date. Another date starts anew, and the notification of the former date
+disappears. Archived projects are left out.
 
 #### Sub-items
 
@@ -1904,11 +1951,15 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `WORKER_CONCURRENCY` | `10` | Background jobs a worker process runs at once, 1–1000 |
 | `OUTBOX_DISPATCH_INTERVAL` | `1s` | How often pending events are handed to Redis, 1s–1h |
 | `TRASH_CLEANUP_INTERVAL` | `1h` | How often expired deletions are looked for, 1s–24h |
+| `NOTIFICATION_INTERVAL` | `1m` | How often [due dates](#approaching-due-dates) and [digests](#notification-settings) are looked for, 1s–1h |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
 | `MAIL_FROM` | `Starter <no-reply@example.test>` | Sender of every mail |
 | `WEB_APP_URL` | `http://localhost:8000` | Frontend that mailed links open, and the only origin whose pages may transfer files |
+| `VAPID_PRIVATE_KEY` | empty (off) | Turns on [browser push](#browser-push): 32 random bytes in hex |
+| `VAPID_SUBJECT` | empty (`MAIL_FROM`) | Where push services reach you, a `mailto:` or `https:` URL |
+| `PUSH_ALLOWED_NETWORKS` | empty | CIDR prefixes of private networks that push messages may go to |
 | `STORAGE_ENDPOINT` | `http://127.0.0.1:9000` | Object storage as the server reaches it |
 | `STORAGE_PUBLIC_ENDPOINT` | `http://localhost:9000` | Object storage as browsers reach it, in signed links |
 | `STORAGE_REGION` | `us-east-1` | Region of the object storage |
@@ -1937,7 +1988,7 @@ loopback address such as a database proxy, or `postgres:5432` with
 `DB_BUNDLED=true`; a local or example host in `WEB_APP_URL`, or in
 `CORS_ORIGINS` other than the origin of `WEB_APP_URL`; Mailpit on a loopback `SMTP_ADDR`, and
 an example domain (`example.test`, `example.com`, `localhost`) in
-`MAIL_FROM` or `SEED_ADMIN_EMAIL`. With `MAIL_MODE=local` the rules for
+`MAIL_FROM`, `SEED_ADMIN_EMAIL` or, with a key for push, `VAPID_SUBJECT`. With `MAIL_MODE=local` the rules for
 `WEB_APP_URL`, `SMTP_ADDR`, `MAIL_FROM` and `SEED_ADMIN_EMAIL` do not apply,
 because no mail leaves the installation.
 
@@ -2001,7 +2052,7 @@ implements those ports.
 ## Mail
 
 Workers send verification, password reset and password change mail over
-SMTP. In development the Compose profile `mail` runs Mailpit, which captures
+SMTP, and the [notifications](#notification-settings) that members chose to get by mail. In development the Compose profile `mail` runs Mailpit, which captures
 every message at http://localhost:8025 instead of delivering it. For a real provider set
 SMTP_ADDR (host:port), SMTP_USERNAME and SMTP_PASSWORD; the connection
 upgrades with STARTTLS when the server offers it, and credentials are
@@ -2042,6 +2093,25 @@ The worker logs mail that an operation asks for as undeliverable and erases it,
 so it is not sent later either. An empty `SMTP_ADDR` alone does not select this
 mode: the server then refuses to start.
 
+
+## Browser push
+
+Members can get notifications in a browser that is closed. The messages leave through the push service of the browser maker, so this is off until you set `VAPID_PRIVATE_KEY`, for example to the output of
+`openssl rand -hex 32`. Keep the key: browsers subscribe for it, and with another one each has to subscribe again. The API and the worker need the same.
+
+A client subscribes with `channels.pushPublicKey` of the [notification settings](#notification-settings) as `applicationServerKey` and sends the `endpoint` and `keys` of `PushSubscription.toJSON()` to
+`PUT /api/v1/auth/push-subscription`. `DELETE` on the same path ends the subscription. It belongs to the session: a sign-out, a revocation and the end of the session take it along, and
+another session that brings the same endpoint takes it over. An endpoint that answers 404 or 410 is removed.
+
+The service worker gets JSON that only the browser can decrypt:
+
+`{"title": "ATL-142", "body": "Ada mentioned you", "language": "en", "url": "https://…/acme/work-items/ATL-142?comment=…", "tag": "<notification ID>"}`
+
+A push service keeps a message for a day. A message that is sent again has the same `Topic` and `tag`, so one replaces the other.
+
+The endpoint is an address that a client chooses. The worker therefore connects only over https, follows no redirect, uses no proxy, and refuses loopback, private and other special addresses
+after the name is resolved. `PUSH_ALLOWED_NETWORKS` makes exceptions, such as for a push service in your own network. Messages are encrypted and signed by
+[webpush-go](https://github.com/SherClockHolmes/webpush-go), which needs only modules that the server has already.
 
 ## Creating a migration
 
@@ -2393,6 +2463,9 @@ the change, and register a `biz.OutboxHandler` for its kind in `newWorker` in
 effect under the event ID. `cmd/server/fixture.go` is an example that only
 `tests/queue` builds, with the tag `eventfixture`. An external system can deduplicate only if it accepts that
 ID: SMTP does not, so a crash at the wrong moment sends a mail twice.
+
+An event whose recipient has [quiet hours](#notification-settings) goes back to `pending` until they end and keeps its attempts. `make queue-status` counts it among those that wait
+for their next attempt.
 
 ### Cleanup of the Trash
 

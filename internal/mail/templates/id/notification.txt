@@ -1,0 +1,7 @@
+Halo {{.Name}},
+
+{{with index .Items 0}}{{(index .Lines 0).Text}}: {{.Key}} {{.Title}}
+
+{{(index .Lines 0).Link}}{{end}}
+
+Anda memilih email ini dalam pengaturan notifikasi {{.Workspace}}.

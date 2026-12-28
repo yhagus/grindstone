@@ -178,6 +178,10 @@ _Avoid_ Saved search
 
 **Notification** — A message to one person about one event that concerns them. It has its own read, snoozed and archived state, apart from the work.
 
+**Digest** — One mail a day with the unread notifications of a person in a workspace, for the events they chose for it.
+
+**Quiet Hours** — The part of each day in which nothing interrupts a person outside the application. What would leave then waits until they end, while the Inbox goes on.
+
 **Subscription** — A person's choice to get the updates of a work item in their Inbox. Taking part in the work starts it, and unfollowing ends it.
 
 **My Work** — A personal view of work items across the projects a person can access in one workspace. It groups those assigned to them by due date, and shows what they created, follow, delegated and completed.

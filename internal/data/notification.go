@@ -66,15 +66,21 @@ func (s *Store) InsertNotifications(ctx context.Context, workspaceID string, not
 			}
 			about := n.Source
 			// The clock is read after the wait for the lock.
-			created := tx.Exec(`INSERT INTO notifications(id, workspace_id, user_id, kind, event_key, group_key, item_id, comment_id, activity_id, reminder_id, change, fields, actor_id, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], (SELECT id FROM users WHERE id = ? FOR KEY SHARE), clock_timestamp())
+			created := tx.Exec(`INSERT INTO notifications(id, workspace_id, user_id, kind, event_key, group_key, item_id, comment_id, activity_id, reminder_id, change, fields, due_date, email, actor_id, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?::date, ?, (SELECT id FROM users WHERE id = ? FOR KEY SHARE), clock_timestamp())
 				ON CONFLICT (user_id, event_key) DO NOTHING`, n.ID, workspaceID, n.UserID, n.Kind, n.EventKey, n.GroupKey, nullable(about.ItemID), nullable(about.CommentID),
-				nullable(about.ActivityID), nullable(about.ReminderID), nullable(string(about.Change)), anyOf(n.Fields), nullable(about.ActorID))
+				nullable(about.ActivityID), nullable(about.ReminderID), nullable(string(about.Change)), anyOf(n.Fields), nullable(about.DueDate), n.Email, nullable(about.ActorID))
 			if created.Error != nil {
 				return created.Error
 			}
-			if created.RowsAffected > 0 {
-				recordOf(tx).noteInboxes(n.UserID)
+			if created.RowsAffected == 0 {
+				continue
+			}
+			recordOf(tx).noteInboxes(n.UserID)
+			if len(n.Deliveries) > 0 {
+				if err := (outboxWriter{tx}).InsertOutboxEvents(ctx, n.Deliveries); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -163,7 +169,8 @@ func reachedNotifications(db *gorm.DB, actor biz.Actor, workspaceID string) (*go
 		CROSS JOIN LATERAL (SELECT ?::text[] || ARRAY[`+strings.Join(viewed, ", ")+`]::text[] AS fields) AS seen
 		WHERE notification.workspace_id = ? AND notification.user_id = ?
 			AND (notification.item_id IS NULL OR item.id IS NOT NULL AND (notification.fields = '{}' OR notification.fields && array_remove(seen.fields, NULL)))
-			AND (notification.comment_id IS NULL OR EXISTS (SELECT FROM work_item_comments WHERE id = notification.comment_id AND deleted_at IS NULL))`,
+			AND (notification.comment_id IS NULL OR EXISTS (SELECT FROM work_item_comments WHERE id = notification.comment_id AND deleted_at IS NULL))
+			AND (notification.due_date IS NULL OR EXISTS (SELECT FROM work_items WHERE id = notification.item_id AND due_date = notification.due_date))`,
 		VisibleRecords(db, actor, workspaceID, access), anyOf(shown), workspaceID, actor.UserID), nil
 }
 
@@ -172,6 +179,7 @@ type inboxRow struct {
 	ID, Kind, GroupKey    string
 	ActorID, ActorName    *string
 	ItemID, Key, Title    *string
+	ProjectID, DueOn      *string
 	CommentID, ThreadID   *string
 	Change                *string
 	SeenFields            string
@@ -187,6 +195,7 @@ type inboxRow struct {
 func (row inboxRow) entity() biz.InboxNotification {
 	n := biz.InboxNotification{ID: row.ID, Kind: biz.NotificationKind(row.Kind), Actor: biz.NamedReference{ID: valueOf(row.ActorID), Name: valueOf(row.ActorName)},
 		Item: biz.ItemReference{ID: valueOf(row.ItemID), Key: valueOf(row.Key), Title: valueOf(row.Title)}, CommentID: valueOf(row.CommentID), ThreadID: valueOf(row.ThreadID),
+		ProjectID: valueOf(row.ProjectID), DueDate: valueOf(row.DueOn),
 		Change: biz.ActivityKind(valueOf(row.Change)), StatusBefore: valueOf(row.StatusBefore), StatusAfter: valueOf(row.StatusAfter), Text: valueOf(row.Text),
 		SnoozedUntil: row.AsleepUntil, IsRead: row.ReadAt != nil, IsArchived: row.ArchivedAt != nil, CreatedAt: row.CreatedAt}
 	if row.SeenFields != "" {
@@ -206,6 +215,12 @@ func (s *Store) InboxEntries(ctx context.Context, actor biz.Actor, workspaceID s
 	if page.Until != nil {
 		chosen = chosen.Where("surfaced_at <= ?::timestamptz", *page.Until)
 	}
+	if page.NotificationID != "" {
+		chosen = chosen.Where("id = ?", page.NotificationID)
+	}
+	if page.Digest != nil {
+		chosen = chosen.Where("email = ? AND created_at > ?::timestamptz AND created_at <= ?::timestamptz", biz.DailyDelivery, page.Digest.Since, page.Digest.Until)
+	}
 	numbered := db.Table("(?) AS chosen", chosen).Select(`chosen.*, row_number() OVER (PARTITION BY group_key ORDER BY surfaced_at DESC, id DESC) AS place,
 		count(*) OVER (PARTITION BY group_key) AS total, count(*) FILTER (WHERE read_at IS NULL) OVER (PARTITION BY group_key) AS unread`)
 	heads := db.Table("numbered").Select("group_key, surfaced_at, id").Where("place = 1")
@@ -214,7 +229,7 @@ func (s *Store) InboxEntries(ctx context.Context, actor biz.Actor, workspaceID s
 	}
 	var rows []inboxRow
 	err = db.Raw(`WITH numbered AS (?), heads AS (?)
-		SELECT numbered.*, CASE WHEN numbered.snoozed_until > CURRENT_TIMESTAMP THEN numbered.snoozed_until END AS asleep_until, actor.name AS actor_name, item.key, item.title, COALESCE(comment.root_id, comment.id) AS thread_id,
+		SELECT numbered.*, CASE WHEN numbered.snoozed_until > CURRENT_TIMESTAMP THEN numbered.snoozed_until END AS asleep_until, actor.name AS actor_name, item.key, item.title, described.project_id, to_char(numbered.due_date, 'YYYY-MM-DD') AS due_on, COALESCE(comment.root_id, comment.id) AS thread_id,
 			CASE WHEN comment.id IS NOT NULL THEN comment.body WHEN numbered.kind = @mention THEN described.description END AS text,
 			status.before ->> 'name' AS status_before, status.after ->> 'name' AS status_after
 		FROM heads JOIN numbered ON numbered.group_key = heads.group_key AND numbered.place <= @latest

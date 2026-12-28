@@ -1,0 +1,3 @@
+{{define "body"}}<p>Halo {{.Name}},</p>
+{{with index .Items 0}}<p>{{(index .Lines 0).Text}}: <a href="{{(index .Lines 0).Link}}">{{.Key}} {{.Title}}</a></p>{{end}}{{end}}
+{{define "footer"}}Anda memilih email ini dalam pengaturan notifikasi {{.Workspace}}.{{end}}

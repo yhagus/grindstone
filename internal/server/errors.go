@@ -32,6 +32,8 @@ var fieldFailures = []struct {
 	{biz.WorkspaceOwnerRequired, "ownerEmail", "Name the owner"},
 	{biz.UnknownFavorite, "favorites", "Unknown favorite"},
 	{biz.UnknownTimeZone, "timeZone", "Unknown time zone"},
+	{biz.InvalidPushEndpoint, "endpoint", "Name the https address of the subscription"},
+	{biz.InvalidPushKeys, "keys", "Name the keys of the subscription"},
 	{biz.ProjectLeadIneligible, "leadId", "Name a member who can see the project"},
 	{biz.ProjectAssigneeIneligible, "defaultAssigneeId", "Name a member who can see the project"},
 	{biz.UnknownFeatures, "features", "Name every feature once"},
@@ -256,7 +258,7 @@ func describe(err error) problem {
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.LastAdministrator, biz.RoleProtected,
-		biz.RegistrationModeUnavailable, biz.SignInProviderRequired, biz.InvitationUnavailable,
+		biz.RegistrationModeUnavailable, biz.SignInProviderRequired, biz.InvitationUnavailable, biz.PushUnavailable,
 		biz.WorkspaceChanged, biz.WorkspaceOwnerIneligible, biz.WorkspaceSlugReserved, biz.WorkspaceSlugTaken,
 		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed,
 		biz.WorkspaceSuccessorIneligible, biz.RoleChanged, biz.RoleInUse, biz.AssignmentsChanged,

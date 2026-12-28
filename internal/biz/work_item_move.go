@@ -86,7 +86,7 @@ type workItemMover interface {
 // planMove returns what m means, apart from the decisions in it. The preview and the move
 // both start here, so they cannot disagree. It returns what requireMovable and
 // findNewItemPlace do, WorkItemChanged, ProjectArchived for either end, WorkItemArchived, ListWithoutWorkflow,
-// InvalidMoveTarget and what addSubItems does, in this order.
+// InvalidMoveTarget and what addSubItems and requireParentsUnarchived do, in this order.
 func planMove(ctx context.Context, r moveReader, actor Actor, workspaceID string, m WorkItemMove) (movePlan, error) {
 	p := movePlan{actor: actor}
 	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
@@ -125,7 +125,29 @@ func planMove(ctx context.Context, r moveReader, actor Actor, workspaceID string
 	if err := p.addSubItems(ctx, r); err != nil {
 		return movePlan{}, err
 	}
+	if err := p.requireParentsUnarchived(ctx, r); err != nil {
+		return movePlan{}, err
+	}
 	return p, p.weigh(ctx, r)
+}
+
+// requireParentsUnarchived returns WorkItemArchived when the move would take a sub-item from
+// an archived work item that stays, because that is read only.
+func (p *movePlan) requireParentsUnarchived(ctx context.Context, r movedItemReader) error {
+	var left []string
+	for _, i := range p.items {
+		if i.ProjectID != p.to.project.ID && i.Parent.ID != "" && !p.moves(i.Parent.ID) {
+			left = append(left, i.Parent.ID)
+		}
+	}
+	if len(left) == 0 {
+		return nil
+	}
+	parents, err := r.DetailedWorkItems(ctx, p.to.list.WorkspaceID, left)
+	if err != nil {
+		return err
+	}
+	return requireUnarchived(parents...)
 }
 
 // addSubItems adds what is below the work items of p that leave their project. It returns

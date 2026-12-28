@@ -1710,6 +1710,83 @@ export interface paths {
         patch: operations["WorkItemTypeService_UpdateWorkItemType"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-item-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the saved views of a project, folder or list, or of the workspace without any of them: the shared ones and the personal ones of the caller. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over work items and gives access to none. Run its definition as a query, which finds only what the caller may view. Answers 404 NOT_FOUND for a place that the caller does not reach. */
+        get: operations["SavedViewService_ListSavedViews"];
+        put?: never;
+        /** @description Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400 VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field, definition.groupBy and definition.properties.0. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED. */
+        post: operations["SavedViewService_CreateSavedView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-views/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * ReplaceSavedViewOrder arranges the tabs of one place for the caller alone.
+         * @description Arranges the views of a place for the caller alone, and returns them as the list does. The last change counts. An ID that is no view that the caller finds there is left out, and a view that ids does not name comes last.
+         */
+        put: operations["SavedViewService_ReplaceSavedViewOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns a view as it was saved. problems names the positions in it that the caller cannot use now, such as a field that was deleted or that they may view nowhere, which read the same. The query of the definition fails while there are any in its filter, sorts or groupBy. Answers 404 NOT_FOUND for a personal view of somebody else, like an unknown one. */
+        get: operations["SavedViewService_GetSavedView"];
+        put?: never;
+        post?: never;
+        /** @description Deletes a view for everybody. Needs what a change of the view does, and fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["SavedViewService_DeleteSavedView"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace. */
+        patch: operations["SavedViewService_UpdateSavedView"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * DuplicateSavedView makes a personal view of the caller that is independent of the first.
+         * @description Adds a personal view of the caller to the same place, which is like the first one and independent of it. Whoever finds a view may duplicate it. Fails with 400 VALIDATION_FAILED on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.
+         */
+        post: operations["SavedViewService_DuplicateSavedView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-items": {
         parameters: {
             query?: never;
@@ -2446,6 +2523,56 @@ export interface components {
             name?: string;
             description?: string;
             permissions?: components["schemas"]["v1Permissions"];
+        };
+        SavedViewServiceCreateSavedViewBody: {
+            /**
+             * Format: uuid
+             * @description At most one of projectId, folderId and listId.
+             */
+            projectId?: string;
+            /** Format: uuid */
+            folderId?: string;
+            /** Format: uuid */
+            listId?: string;
+            name: string;
+            /**
+             * @description Defaults to personal.
+             * @enum {string}
+             */
+            visibility?: "personal" | "shared";
+            /** @enum {string} */
+            layout: "list" | "board" | "calendar" | "spreadsheet" | "gantt" | "timeline";
+            definition?: components["schemas"]["v1SavedViewDefinition"];
+        };
+        SavedViewServiceDuplicateSavedViewBody: {
+            /** @description That of the first view without one. */
+            name?: string;
+        };
+        SavedViewServiceReplaceSavedViewOrderBody: {
+            /**
+             * Format: uuid
+             * @description At most one of projectId, folderId and listId.
+             */
+            projectId?: string;
+            /** Format: uuid */
+            folderId?: string;
+            /** Format: uuid */
+            listId?: string;
+            ids: string[];
+        };
+        /** @description UpdateSavedViewRequest changes the fields that are present. */
+        SavedViewServiceUpdateSavedViewBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the view that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            /** @enum {string} */
+            visibility?: "personal" | "shared";
+            /** @enum {string} */
+            layout?: "list" | "board" | "calendar" | "spreadsheet" | "gantt" | "timeline";
+            definition?: components["schemas"]["v1SavedViewDefinition"];
         };
         StatusCategoryServiceArrangeStatusCategoriesBody: {
             ids: components["schemas"]["v1StatusCategoryIds"];
@@ -3523,6 +3650,8 @@ export interface components {
             limit: number;
         };
         v1ListRolesResponse: components["schemas"]["v1RoleView"][];
+        /** @description In the order of the caller. Those that they did not arrange come last, the oldest first. */
+        v1ListSavedViewsResponse: components["schemas"]["v1SavedView"][];
         v1ListScopeAssignmentsResponse: {
             items: components["schemas"]["v1ScopeAssignmentView"][];
             /** Format: int32 */
@@ -3979,6 +4108,45 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        v1SavedView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * @description personal or shared.
+             * @enum {string}
+             */
+            visibility: "personal" | "shared";
+            owner?: components["schemas"]["WorkItemViewPerson"];
+            /** @description The place is at most one of projectId, folderId and listId, and the workspace when all are empty. */
+            projectId: string;
+            folderId: string;
+            listId: string;
+            /** @enum {string} */
+            layout: "list" | "board" | "calendar" | "spreadsheet" | "gantt" | "timeline";
+            definition: components["schemas"]["v1SavedViewDefinition"];
+            /** @description The positions that the caller cannot use now, such as definition.filter.all.0.condition.field. */
+            problems: string[];
+            /** @description Whether the caller may change and delete the view. */
+            canEdit: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show
+         *     the result. Settings that only one layout has go into an optional message of their own, which
+         *     older views lack.
+         */
+        v1SavedViewDefinition: {
+            /** @description A part of the title, or a whole key, in any case. */
+            query?: string;
+            archived?: boolean;
+            filter?: components["schemas"]["v1WorkItemExpression"];
+            sorts?: components["schemas"]["QueryWorkItemsRequestSort"][];
+            /** @description The key of a field of choices, people, dates or a checkbox. Empty for no groups. */
+            groupBy?: string;
+            properties?: components["schemas"]["v1PropertyKeys"];
         };
         /**
          * @description SavedWorkItemValues are what a draft or a template holds for a new work item, as
@@ -4815,7 +4983,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. Absent otherwise. */
             details?: {
@@ -9701,6 +9869,246 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1WorkItemTypeView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_ListSavedViews: {
+        parameters: {
+            query?: {
+                /** @description At most one of projectId, folderId and listId. */
+                projectId?: string;
+                folderId?: string;
+                listId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListSavedViewsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_CreateSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedViewServiceCreateSavedViewBody"];
+            };
+        };
+        responses: {
+            /** @description The view was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SavedView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_ReplaceSavedViewOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedViewServiceReplaceSavedViewOrderBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListSavedViewsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_GetSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SavedView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_DeleteSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The view was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_UpdateSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedViewServiceUpdateSavedViewBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SavedView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_DuplicateSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SavedViewServiceDuplicateSavedViewBody"];
+            };
+        };
+        responses: {
+            /** @description The copy was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SavedView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

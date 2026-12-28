@@ -336,7 +336,7 @@ func testCycleOverlaps(t *testing.T, a identityAdmin) {
 		"failure CYCLE_ALREADY_ACTIVE "+s.w.ID+` {"cycle_id": "`+first.ID+`", "project_id": "`+other.ID+`"}`)
 
 	// A closed cycle is a record. Its dates bind nobody, and nobody changes it.
-	a.state.CloseCycle(t, second.ID)
+	s.closeCycle(t, s.owner, other.ID, second, "", 200, "")
 	s.newCycle(t, other.ID, "Again", "2027-03-01", "2027-03-31")
 	s.startCycle(t, s.owner, other.ID, first.ID, 200, "")
 	closed := s.readCycle(t, s.owner, other.ID, second.ID, 200, "")

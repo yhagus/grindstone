@@ -78,7 +78,7 @@ var workItemAccess = RecordAccess{
 }
 
 // findWorkItems returns the work items for which the condition on "record" holds, the
-// newest first.
+// newest first. They have to be of one workspace.
 func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, error) {
 	var rows []currentWorkItem
 	err := db.Table(storedWorkItems+" AS record").
@@ -134,7 +134,7 @@ func findWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.WorkItem, 
 		item := &items[index[l.ItemID]]
 		item.Labels = append(item.Labels, biz.NamedReference{ID: l.LabelID, Name: l.Name})
 	}
-	cycles, err := findItemCycles(fresh, ids)
+	cycles, err := findItemCycles(fresh, items[0].WorkspaceID, ids)
 	if err != nil {
 		return nil, err
 	}

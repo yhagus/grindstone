@@ -81,7 +81,7 @@ type workItemMover interface {
 	LeaveCycles(ctx context.Context, workspaceID string, ids []string, actorID string, at time.Time) error
 	// MoveWorkItems puts items into the list, as they are to be afterwards except for their
 	// custom fields. Their assignees have to be among the present ones, and they lose the
-	// labels of another project. In another project each gets its former key there, or else the
+	// labels and modules of another project. In another project each gets its former key there, or else the
 	// next one. Their other keys keep leading to them.
 	MoveWorkItems(ctx context.Context, to Node, items []WorkItem) error
 }

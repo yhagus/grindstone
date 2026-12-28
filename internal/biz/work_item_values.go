@@ -182,15 +182,21 @@ func (v WorkItemValues) schedule(i *WorkItem) error {
 	}
 	replace(&i.StartDate, v.StartDate)
 	replace(&i.DueDate, v.DueDate)
+	return requireDates(i.StartDate, i.DueDate)
+}
+
+// requireDates returns InvalidStartDate, InvalidDueDate or both joined unless each of the two is
+// empty or a date, and the due date is not before the start.
+func requireDates(start, due string) error {
 	var refused error
-	if !isDate(i.StartDate) {
+	if !isDate(start) {
 		refused = InvalidStartDate
 	}
-	if !isDate(i.DueDate) {
+	if !isDate(due) {
 		refused = errors.Join(refused, InvalidDueDate)
 	}
 	// Dates in this form have the order of their texts.
-	if refused == nil && i.StartDate != "" && i.DueDate != "" && i.DueDate < i.StartDate {
+	if refused == nil && start != "" && due != "" && due < start {
 		return InvalidDueDate
 	}
 	return refused

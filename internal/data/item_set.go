@@ -13,6 +13,7 @@ import (
 var itemSetMembers = map[string]string{
 	biz.CyclesField: `SELECT cycles.workspace_id, cycles.project_id, cycles.id AS set_id, cycle_memberships.item_id
 		FROM cycle_memberships JOIN cycles ON cycles.id = cycle_memberships.cycle_id WHERE cycle_memberships.removed_at IS NULL`,
+	biz.ModulesField: "SELECT workspace_id, project_id, module_id AS set_id, item_id FROM module_items",
 }
 
 // visibleSetItems selects set_id and item_id of the work items in item sets of which the actor
@@ -28,7 +29,7 @@ func visibleSetItems(db *gorm.DB, actor biz.Actor, workspaceID, field string) *g
 		Where("member.workspace_id = ?", workspaceID)
 }
 
-// VisibleItemSets implements biz.CycleReader.
+// VisibleItemSets implements biz.CycleReader and biz.ModuleReader.
 func (s *Store) VisibleItemSets(ctx context.Context, actor biz.Actor, workspaceID, projectID, field string) ([]string, error) {
 	db := s.db.WithContext(ctx)
 	var ids []string
@@ -36,13 +37,13 @@ func (s *Store) VisibleItemSets(ctx context.Context, actor biz.Actor, workspaceI
 	return ids, err
 }
 
-// TallyItemSets implements biz.CycleReader.
+// TallyItemSets implements biz.CycleReader and biz.ModuleReader.
 func (s *Store) TallyItemSets(ctx context.Context, actor biz.Actor, workspaceID, projectID, field string) (map[string]biz.ItemTally, error) {
 	db := s.db.WithContext(ctx)
 	return tallyItems(db, actor, workspaceID, visibleSetItems(db, actor, workspaceID, field).Where("member.project_id = ?", projectID))
 }
 
-// VisibleSetItems implements biz.CycleReader.
+// VisibleSetItems implements biz.CycleReader and biz.ModuleReader.
 func (s *Store) VisibleSetItems(ctx context.Context, actor biz.Actor, workspaceID, field, id string, offset, limit int) ([]biz.WorkItem, int, error) {
 	db := s.db.WithContext(ctx)
 	visible := db.Table("(?) AS listed", visibleSetItems(db, actor, workspaceID, field).Where("member.set_id = ?", id)).

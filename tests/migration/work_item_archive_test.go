@@ -272,7 +272,7 @@ func testFailedArchives(t *testing.T, a identityAdmin) {
 }
 
 // testLargeArchive archives a work item above more sub-items than a statement can have
-// parameters. They are archived already, so that only the look at them is large.
+// parameters, and looks at what a move of all of them would take. They are archived already, so that only the look at them is large.
 func testLargeArchive(t *testing.T, a identityAdmin) {
 	s := a.newWorkplace(t, "shelf-large", "MANY")
 	parent := s.newItem(t, s.list.ID, "Parent", "")
@@ -283,4 +283,6 @@ func testLargeArchive(t *testing.T, a identityAdmin) {
 	if n := a.state.CountEvents(t, "work_item.changed"); n != events+2 {
 		t.Errorf("the two changes left %d events, want one of the parent for each", n-events)
 	}
+	lab, _ := s.team.project(t, s.owner, "LAB", selects(s.flow.ID), 201, "")
+	s.foreseeMove(t, s.owner, s.team.list(t, lab, "There", "").ID, 200, "", parent)
 }

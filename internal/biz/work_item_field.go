@@ -24,6 +24,13 @@ type ItemFieldValue struct {
 	Items []ItemReference
 }
 
+// ChangedValues names the custom fields of a work item, by key, in which it has other values
+// than the stored ones.
+type ChangedValues struct {
+	Item WorkItem
+	Keys []string
+}
+
 // itemValue is value for a work item, where the order of several IDs means nothing. It
 // returns them sorted, so that equal values are the same.
 func (f CustomField) itemValue(ctx context.Context, raw FieldValue, references fieldReferences) (FieldValue, error) {

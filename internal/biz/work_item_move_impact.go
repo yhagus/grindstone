@@ -9,6 +9,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 )
 
 // MoveImpact is what a move of work items to another list asks for and takes away. The
@@ -87,7 +88,10 @@ type movePlan struct {
 	// access is what the actor holds in the workspace.
 	access AccessState
 	to     newItemPlace
+	// items are in the order of their creation, and moving has their IDs. add keeps the two
+	// alike.
 	items  []movingItem
+	moving map[string]bool
 	impact MoveImpact
 }
 
@@ -102,8 +106,15 @@ type movingItem struct {
 }
 
 // moves reports whether the work item with id is among those of p.
-func (p movePlan) moves(id string) bool {
-	return slices.ContainsFunc(p.items, func(i movingItem) bool { return i.ID == id })
+func (p movePlan) moves(id string) bool { return p.moving[id] }
+
+// add makes items, none of which is there yet, part of p.
+func (p *movePlan) add(items []movingItem) {
+	p.items = append(p.items, items...)
+	slices.SortFunc(p.items, func(a, b movingItem) int { return strings.Compare(a.ID, b.ID) })
+	for _, i := range items {
+		p.moving[i.ID] = true
+	}
 }
 
 // leaving returns the IDs of the work items of p that go to another project.

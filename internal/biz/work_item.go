@@ -317,9 +317,10 @@ type WorkItemWriter interface {
 	// custom fields, and makes UpdatedAt later. Call it with the users locked whom
 	// PeopleAround returns, and those newly assigned.
 	UpdateWorkItem(ctx context.Context, i WorkItem) error
-	// SaveFieldValues makes the values of i its only ones in the custom fields with keys.
-	// Lock the users to whom they refer first, as for UpdateWorkItem.
-	SaveFieldValues(ctx context.Context, i WorkItem, keys []string) error
+	// SaveFieldValues makes the values of each work item, all of the workspace, its only ones
+	// in the custom fields that it names. Lock the users to whom they refer first, as for
+	// UpdateWorkItem.
+	SaveFieldValues(ctx context.Context, workspaceID string, changes ...ChangedValues) error
 	activityWriter
 	OutboxWriter
 }

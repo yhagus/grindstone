@@ -88,7 +88,7 @@ type workItemMover interface {
 // findNewItemPlace do, WorkItemChanged, ProjectArchived for either end, WorkItemArchived, ListWithoutWorkflow,
 // InvalidMoveTarget and what addSubItems and requireParentsUnarchived do, in this order.
 func planMove(ctx context.Context, r moveReader, actor Actor, workspaceID string, m WorkItemMove) (movePlan, error) {
-	p := movePlan{actor: actor}
+	p := movePlan{actor: actor, moving: map[string]bool{}}
 	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
 	if err != nil {
 		return movePlan{}, err
@@ -101,9 +101,11 @@ func planMove(ctx context.Context, r moveReader, actor Actor, workspaceID string
 		return movePlan{}, NotFound
 	}
 	p.access = state
-	if p.items, err = requireMovable(state, actor, named); err != nil {
+	movable, err := requireMovable(state, actor, named)
+	if err != nil {
 		return movePlan{}, err
 	}
+	p.add(movable)
 	var unavailable error
 	p.to, unavailable = findNewItemPlace(ctx, r, actor, workspaceID, m.ListID, NewWorkItem{})
 	if unavailable != nil && !errors.Is(unavailable, ProjectArchived) && !errors.Is(unavailable, ListWithoutWorkflow) {
@@ -173,8 +175,7 @@ func (p *movePlan) addSubItems(ctx context.Context, r moveReader) error {
 	if len(visible) < len(items) {
 		return MoveHiddenSubItems
 	}
-	p.items = append(p.items, added...)
-	slices.SortFunc(p.items, func(a, b movingItem) int { return strings.Compare(a.ID, b.ID) })
+	p.add(added)
 	return nil
 }
 
@@ -269,14 +270,15 @@ func (uc WorkItemUsecase) Move(ctx context.Context, actor Actor, workspaceID str
 		if err := w.MoveWorkItems(ctx, p.to.list, after); err != nil {
 			return err
 		}
+		values := make([]ChangedValues, len(after))
 		for n, i := range p.items {
-			var keys []string
+			values[n].Item = after[n]
 			for _, c := range customChanges(i.WorkItem, after[n]) {
-				keys = append(keys, c.Field)
+				values[n].Keys = append(values[n].Keys, c.Field)
 			}
-			if err := w.SaveFieldValues(ctx, after[n], keys); err != nil {
-				return err
-			}
+		}
+		if err := w.SaveFieldValues(ctx, workspace.ID, values...); err != nil {
+			return err
 		}
 		if err := uc.recordMove(ctx, w, actor, p, after); err != nil {
 			return err
@@ -328,8 +330,9 @@ func readMoved(ctx context.Context, w WorkItemWriter, actor Actor, workspaceID s
 // recordMove tells the history of the work items of p, which are now like after, and of the
 // parents that they left. One entry of a work item has everything that changed.
 func (uc WorkItemUsecase) recordMove(ctx context.Context, w WorkItemWriter, actor Actor, p movePlan, after []WorkItem) error {
+	workspaceID := p.to.list.WorkspaceID
 	places := map[string]itemPlace{}
-	stored, err := w.WorkItems(ctx, p.to.list.WorkspaceID, workItemIDs(after))
+	stored, err := w.WorkItems(ctx, workspaceID, workItemIDs(after))
 	if err != nil {
 		return err
 	}
@@ -337,10 +340,17 @@ func (uc WorkItemUsecase) recordMove(ctx context.Context, w WorkItemWriter, acto
 	for _, i := range stored {
 		keys[i.ID] = i.Key
 	}
+	var activities []WorkItemActivity
+	record := func(kind ActivityKind, i WorkItem, changes []FieldChange) error {
+		a, err := newItemActivity(kind, i, actor, changes)
+		activities = append(activities, a)
+		return err
+	}
+	var left []string
 	for n, was := range p.items {
 		from, known := places[was.ListID]
 		if !known {
-			if from, err = findItemPlace(ctx, w, was.WorkspaceID, was.ListID); err != nil {
+			if from, err = findItemPlace(ctx, w, workspaceID, was.ListID); err != nil {
 				return err
 			}
 			places[was.ListID] = from
@@ -349,20 +359,21 @@ func (uc WorkItemUsecase) recordMove(ctx context.Context, w WorkItemWriter, acto
 		if key := keys[was.ID]; key != was.Key {
 			changes = append(changes, FieldChange{Field: KeyField, Before: was.Key, After: key})
 		}
-		if err := uc.recordItemActivity(ctx, w, ItemMoved, after[n], actor, append(changes, itemChanges(was.WorkItem, after[n])...)); err != nil {
+		if err := record(ItemMoved, after[n], append(changes, itemChanges(was.WorkItem, after[n])...)); err != nil {
 			return err
 		}
 		if was.Parent.ID == after[n].Parent.ID {
 			continue
 		}
-		if err := w.TouchWorkItems(ctx, was.WorkspaceID, was.Parent.ID); err != nil {
-			return err
-		}
-		if err := uc.recordSubItem(ctx, w, actor, WorkItem{ID: was.Parent.ID, WorkspaceID: was.WorkspaceID}, FieldChange{Field: SubItemsField, Before: was.reference()}); err != nil {
+		left = append(left, was.Parent.ID)
+		if err := record(ItemParentChanged, WorkItem{ID: was.Parent.ID, WorkspaceID: workspaceID}, []FieldChange{{Field: SubItemsField, Before: was.reference()}}); err != nil {
 			return err
 		}
 	}
-	return nil
+	if err := w.TouchWorkItems(ctx, workspaceID, left...); err != nil {
+		return err
+	}
+	return uc.recordActivities(ctx, w, workspaceID, activities)
 }
 
 func workItemIDs(items []WorkItem) []string {

@@ -65,21 +65,26 @@ func (m Module) requireUnarchived() error {
 }
 
 // requirePeople returns ProjectLeadIneligible or ModuleMemberIneligible unless the lead and
-// members of m are eligible in p, as requireEligible describes. Those of before may stay, also
+// members of m are eligible in p, as eligiblePeople describes. Those of before may stay, also
 // when they lost access since.
-func (m Module) requirePeople(ctx context.Context, r accessReader, p Project, before Module) error {
-	if m.Lead.ID != before.Lead.ID {
-		if err := requireEligible(ctx, r, p, m.Lead.ID, ProjectLeadIneligible); err != nil {
-			return err
-		}
+func (m Module) requirePeople(ctx context.Context, r staffReader, p Project, before Module) error {
+	stays := func(member NamedReference) bool {
+		return slices.ContainsFunc(before.Members, func(b NamedReference) bool { return b.ID == member.ID })
 	}
-	for _, member := range m.Members {
-		if slices.ContainsFunc(before.Members, func(b NamedReference) bool { return b.ID == member.ID }) {
-			continue
-		}
-		if err := requireEligible(ctx, r, p, member.ID, ModuleMemberIneligible); err != nil {
-			return err
-		}
+	joining := slices.DeleteFunc(slices.Clone(m.Members), stays)
+	newLead := m.Lead.ID != "" && m.Lead.ID != before.Lead.ID
+	if !newLead && len(joining) == 0 {
+		return nil
+	}
+	eligible, err := eligiblePeople(ctx, r, p)
+	if err != nil {
+		return err
+	}
+	if newLead && !eligible(m.Lead.ID) {
+		return ProjectLeadIneligible
+	}
+	if slices.ContainsFunc(joining, func(member NamedReference) bool { return !eligible(member.ID) }) {
+		return ModuleMemberIneligible
 	}
 	return nil
 }
@@ -124,6 +129,7 @@ type ModuleWriter interface {
 	peopleLocker
 	moduleReader
 	moduleItemWriter
+	staffReader
 	// InsertModule stores m, which is not archived.
 	InsertModule(ctx context.Context, m Module) error
 	// UpdateModule stores everything about m but its archiving and makes its UpdatedAt later.
@@ -150,16 +156,21 @@ func reachModules(ctx context.Context, r moduleReader, actor Actor, workspaceID,
 	return reachItemSets(ctx, r, actor, workspaceID, projectID, ModulesField)
 }
 
-// findModule returns the module with id, or NotFound unless the user finds it.
-func findModule(ctx context.Context, r moduleReader, viewer itemSetViewer, id string) (Module, error) {
+// reachModule returns the module with id and how the actor finds the modules of the project. It
+// returns NotFound unless they find this one.
+func reachModule(ctx context.Context, r moduleReader, actor Actor, workspaceID, projectID, id string) (itemSetViewer, Module, error) {
+	viewer, err := reachModules(ctx, r, actor, workspaceID, projectID)
+	if err != nil {
+		return itemSetViewer{}, Module{}, err
+	}
 	m, err := r.Module(ctx, viewer.project.WorkspaceID, viewer.project.ID, id)
 	if err != nil {
-		return Module{}, err
+		return itemSetViewer{}, Module{}, err
 	}
 	if !viewer.finds(m.ID) {
-		return Module{}, NotFound
+		return itemSetViewer{}, Module{}, NotFound
 	}
-	return m, nil
+	return viewer, m, nil
 }
 
 // reachedModules returns those of modules that the user finds, with how far each is for them.
@@ -179,11 +190,7 @@ func reachedModules(ctx context.Context, r moduleReader, viewer itemSetViewer, m
 
 // readModule returns the module with id as the actor finds it, or NotFound.
 func readModule(ctx context.Context, r moduleReader, actor Actor, workspaceID, projectID, id string) (ReachedModule, error) {
-	viewer, err := reachModules(ctx, r, actor, workspaceID, projectID)
-	if err != nil {
-		return ReachedModule{}, err
-	}
-	m, err := findModule(ctx, r, viewer, id)
+	viewer, m, err := reachModule(ctx, r, actor, workspaceID, projectID, id)
 	if err != nil {
 		return ReachedModule{}, err
 	}

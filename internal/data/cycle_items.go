@@ -17,11 +17,11 @@ type itemCycle struct {
 
 // findItemCycles returns the cycles that have the work items with ids and are not closed, by
 // their dates.
-func findItemCycles(db *gorm.DB, itemIDs []string) ([]itemCycle, error) {
+func findItemCycles(db *gorm.DB, workspaceID string, itemIDs []string) ([]itemCycle, error) {
 	var found []itemCycle
 	err := db.Table("cycle_memberships AS membership").Select("membership.item_id, cycles.id AS cycle_id, cycles.name, cycles.state").
 		Joins("JOIN cycles ON cycles.id = membership.cycle_id AND cycles.state <> ?", biz.CycleEnded).
-		Where("membership.item_id = ANY(?::uuid[]) AND membership.removed_at IS NULL", anyOf(itemIDs)).
+		Where("membership.workspace_id = ? AND membership.item_id = ANY(?::uuid[]) AND membership.removed_at IS NULL", workspaceID, anyOf(itemIDs)).
 		Order("cycles.start_date, cycles.end_date, cycles.id").Scan(&found).Error
 	return found, err
 }

@@ -17,15 +17,9 @@ type ModuleUsecase struct {
 	Audit  *Auditor
 }
 
-// read runs find on one snapshot, with the ID of the workspace if the actor is a member.
+// read is readAsMember for a snapshot of modules.
 func (uc ModuleUsecase) read(ctx context.Context, actor Actor, workspaceID string, find func(r ModuleReader, workspaceID string) error) error {
-	return uc.Repo.WithModuleReader(ctx, func(r ModuleReader) error {
-		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
-		if err != nil {
-			return err
-		}
-		return find(r, workspace.ID)
-	})
+	return readAsMember(ctx, uc.Repo.WithModuleReader, actor, workspaceID, find)
 }
 
 // Modules returns the modules of the project that the actor finds, by name. They are the
@@ -291,13 +285,7 @@ func moduleEvent(action AuditAction, workspaceID, projectID, id string) AuditEve
 		Details: map[string]any{"project_id": strings.ToLower(projectID), "module_id": strings.ToLower(id)}}
 }
 
-// manage runs change with the project that lockManaged returns for ManageModules.
+// manage is changeManaged for modules and ManageModules.
 func (uc ModuleUsecase) manage(ctx context.Context, actor Actor, workspaceID, projectID string, people []string, change func(w ModuleWriter, p Project) error) error {
-	return uc.Repo.WithModuleTransaction(ctx, func(w ModuleWriter) error {
-		p, err := lockManaged(ctx, w, actor, workspaceID, projectID, ManageModules, people...)
-		if err != nil {
-			return err
-		}
-		return change(w, p)
-	})
+	return changeManaged(ctx, uc.Repo.WithModuleTransaction, actor, workspaceID, projectID, ManageModules, people, change)
 }

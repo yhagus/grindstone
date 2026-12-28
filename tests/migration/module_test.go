@@ -260,11 +260,14 @@ func testModulePeople(t *testing.T, a identityAdmin) {
 	s.assign(t, p.ID, stayingID, admin)
 	outsideID, _ := s.member(t, "module-outside", s.roles(t)["Member"])
 	stranger := a.create(t, "module-stranger").ID
+	disabledID, _ := s.member(t, "module-disabled")
+	s.assign(t, p.ID, disabledID, admin)
+	a.state.SetIdentityEnabled(t, disabledID, "staff", false)
 	m, _ := s.module(t, leader, p.ID, "Led", `"memberIds":["`+leaderID+`","`+stayingID+`"]`, 201, "")
 	if m.Lead == nil || m.Lead.ID != leaderID {
 		t.Errorf("the lead is %+v, want the creator", m.Lead)
 	}
-	for _, id := range []string{outsideID, stranger, unknownID} {
+	for _, id := range []string{outsideID, stranger, disabledID, unknownID} {
 		for member, field := range map[string]string{`"leadId":"` + id + `"`: "leadId", `"memberIds":["` + stayingID + `","` + id + `"]`: "memberIds"} {
 			_, b := s.module(t, s.owner, p.ID, "New", member, 400, "VALIDATION_FAILED")
 			requireField(t, b, field)

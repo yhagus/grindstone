@@ -216,7 +216,8 @@ const (
 	// EstimationValueInUse stops deleting a value that a work item has, also one in the
 	// Trash, and giving it another amount.
 	EstimationValueInUse Failure = "ESTIMATION_VALUE_IN_USE"
-	// UnknownEstimationValue rejects an ID that the scale does not have, or has only once.
+	// UnknownEstimationValue rejects an ID that the scale does not have, and one that a
+	// request names twice.
 	UnknownEstimationValue Failure = "UNKNOWN_ESTIMATION_VALUE"
 	// EstimationLabelTaken rejects a label that an earlier value of the scale has.
 	EstimationLabelTaken Failure = "ESTIMATION_LABEL_TAKEN"

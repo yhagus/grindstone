@@ -889,7 +889,10 @@ A cycle is a period for which a project plans work. The paths follow
   `itemIds`, and an archived one 409 `WORK_ITEM_ARCHIVED`. A move within the project keeps the cycles. A move to another project ends them.
 - The progress is that of the [estimation](#estimation), for the work items of the cycle whose cycles the caller may view.
 - Somebody who reaches only a part of the project finds the cycles with a work item whose cycles they may view, with `"isLimited": true`
-  and without the description. Every other cycle is 404 `NOT_FOUND`.
+  and without the description. Every other cycle is 404 `NOT_FOUND`. A part is a folder, or a work item that the project has now. A
+  closed cycle keeps work that moved to another project, but whoever sees it only there finds nothing of the former project.
+- `items` of a closed cycle is the present state: work items as they are now, without those that somebody archived, deleted or
+  purged since the closure, and with one that came back from the Trash. `results` is the history: what the cycle had at its closure, as it was then.
 - The closure copies the facts about each work item: key, title, status, category with its effect, estimate and assignees, and whether it
   was there at the start. `progress`, the report and the results of a closed cycle come from these copies, so no later change of a
   status, category, scale, estimate or name alters them. Only a purge of a work item takes its facts away. Who may see the
@@ -1030,7 +1033,9 @@ A work item belongs to one list and has a key that is unique in its project, suc
 - The conflicts are 409 `STATUS_CHANGED` when the work item left `expectedStatusId`, and `WORK_ITEM_CHANGED`. Every change adds one entry to the history and an outbox event of the kind
   `work_item.changed`, in the same transaction. Entries hold the names of their time. A change of a field that the reader
   may not view now is left out. What a deleted custom field held is only there for those who may view every field, also
-  when another field has its key now. The [audit trail](#audit-records) records only the refused attempts.
+  when another field has its key now. Work items, lists and projects that the reader may not view now appear as `{"isHidden": true}`, and
+  so do the cycles and modules of a former project of which they reach nothing. A deleted one is hidden unless they reach a part of every
+  project that had the work item. The [audit trail](#audit-records) records only the refused attempts.
 - A key is never given twice, whatever is purged, and a former identifier of the project works in it too.
 - `POST …/work-items/{itemId}/archive` and `/unarchive` with `{"updatedAt": "<updatedAt>"}` set a work item aside and end that, with
   `work_item.archive` on it and each sub-item that comes along, as in the [Trash](#trash). What was archived earlier keeps its
@@ -1102,7 +1107,7 @@ unless it is the last page. The next page is the same request with that as `curs
   their groups, and `total` counts it once. `group` with the `value` of one shows only its items, and leaves `total` and `groups` as they are.
 - `estimate` takes the ID of a value of an estimation scale. Only an estimate in the present scale of the project counts, so there is none
   while the project does not estimate. `cycles` and `modules` take the IDs of those that have the work item now, also of closed cycles and
-  archived modules. With several IDs `is_any_of` finds a work item once, whatever number of them has it.
+  archived modules, but only of the project where the work item is. A closed cycle of a former project does not count. With several IDs `is_any_of` finds a work item once, whatever number of them has it.
 - A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and
   every count. So does a reference to a work item that they may not view.
 - 400 `VALIDATION_FAILED` names everything that is wrong at its position, such as `filter.all.1.any.0.condition.field`. A field that
@@ -1287,7 +1292,9 @@ follow `/api/v1/workspaces/{workspaceId}`.
   `custom_field` in a [custom field](#custom-fields) of the workspace, which gives it the `name`. `relationship` needs
   one that the work item reads with that key of a [kind](#work-item-types-and-priorities) of the workspace, whoever may view
   the other work item, and `review_link` an absolute http or https URL, which nobody opens. `children_finished` needs every
-  sub-item completed or cancelled. Blank values do not count.
+  sub-item completed or cancelled. Blank values do not count. A workflow can serve projects that lack a required field: a custom field
+  that the list does not enable, or `estimate` while the project does not estimate. There the requirement stays, so it refuses the
+  transition, and the check and the refusal name the field.
 - `childrenPolicy` decides about unfinished sub-items when a work item enters a completed status from one that is not:
   `allow` proceeds, `warn` needs `"confirmed": true` and `block` refuses. A new workflow warns. The requirement
   `children_finished` refuses whatever the policy says and whatever was confirmed.

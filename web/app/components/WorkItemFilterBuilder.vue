@@ -56,8 +56,9 @@ function focusProblem(): void {
 }
 
 function apply(): void {
-  // Nobody asks the API again about the same filter.
-  if (!isEdited.value) return focusProblem();
+  // Nobody asks the API again about the same filter. A link can hold one without conditions, which has to go.
+  const isWithoutConditions = expression.value && edited.value.nodes.length === 0;
+  if (!isEdited.value && !isWithoutConditions) return focusProblem();
   isAwaitingAnswer = true;
   applied.value = edited.value;
   expression.value = toExpression(edited.value);
@@ -90,7 +91,7 @@ async function clear(): Promise<void> {
     <div class="flex flex-wrap items-center gap-2">
       <Button type="submit" class="touch-target">{{ messages.apply }}</Button>
       <Button
-        v-if="edited.nodes.length > 0"
+        v-if="expression || edited.nodes.length > 0"
         type="button"
         variant="outline"
         class="touch-target"

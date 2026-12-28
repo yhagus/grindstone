@@ -85,6 +85,7 @@ var fieldFailures = []struct {
 	{biz.InvalidModuleLink, "url", "Name an http or https address"},
 	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
+	{biz.CommentAssigneeIneligible, "userId", "Name a member who can see the work item"},
 	{biz.UnknownThread, "threadId", "Name the comment that started a thread of the work item"},
 	{biz.UnknownCursor, "cursor", "Name the nextCursor of a page"},
 	{biz.InvalidInverseName, "inverseName", "Name the other direction of a directional kind differently, and leave it out for another one"},

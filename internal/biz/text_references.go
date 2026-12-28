@@ -1,6 +1,7 @@
 package biz
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -31,6 +32,36 @@ type indentedParagraphParser struct{ parser.BlockParser }
 // CanAcceptIndentedLine implements parser.BlockParser.
 func (indentedParagraphParser) CanAcceptIndentedLine() bool { return true }
 
+// linkSpan is where the label of a link ends in the source, and where the whole link does.
+type linkSpan struct{ labelEnd, end int }
+
+// linkSpanAttribute is the attribute of a link or an image that holds its linkSpan.
+const linkSpanAttribute = "span"
+
+// spanningLinkParser is parser.NewLinkParser for links that know their linkSpan.
+type spanningLinkParser struct{ parser.InlineParser }
+
+// Parse implements parser.InlineParser.
+func (p spanningLinkParser) Parse(parent ast.Node, block text.Reader, pc parser.Context) ast.Node {
+	_, bracket := block.PeekLine()
+	n := p.InlineParser.Parse(parent, block, pc)
+	switch n.(type) {
+	case *ast.Link, *ast.Image:
+		// The reader can be at the start of the next line already.
+		_, next := block.Position()
+		end := bytes.LastIndexByte(block.Source()[:next.Start], ')') + 1
+		n.SetAttributeString(linkSpanAttribute, linkSpan{bracket.Start, end})
+	}
+	return n
+}
+
+// CloseBlock implements parser.CloseBlocker, which the link parser needs at the end of a block.
+func (p spanningLinkParser) CloseBlock(parent ast.Node, block text.Reader, pc parser.Context) {
+	if closer, closes := p.InlineParser.(parser.CloseBlocker); closes {
+		closer.CloseBlock(parent, block, pc)
+	}
+}
+
 // textParser reads the restricted Markdown of a work item. It has to find every reference that
 // a client shows as one, so it lacks what is only text there: code by indentation, HTML and
 // links whose address stands elsewhere in the text.
@@ -46,7 +77,7 @@ var textParser = parser.NewParser(
 	),
 	parser.WithInlineParsers(
 		util.Prioritized(parser.NewCodeSpanParser(), 100),
-		util.Prioritized(parser.NewLinkParser(), 200),
+		util.Prioritized(spanningLinkParser{parser.NewLinkParser()}, 200),
 		util.Prioritized(parser.NewAutoLinkParser(), 300),
 		util.Prioritized(parser.NewEmphasisParser(), 400),
 		util.Prioritized(extension.NewStrikethroughParser(), 500),
@@ -102,6 +133,74 @@ func referenceIn(n ast.Node, source []byte) (scheme, id string) {
 		}
 	}
 	return "", ""
+}
+
+// span is a part of a text.
+type span struct{ start, end int }
+
+// linkMarks returns the parts of the source that make the reference n a link, which are around its
+// label.
+func linkMarks(n ast.Node, source []byte) [2]span {
+	if auto, is := n.(*ast.AutoLink); is {
+		closing := auto.Pos() + 1 + len(auto.Label(source))
+		return [2]span{{auto.Pos(), auto.Pos() + 1}, {closing, closing + 1}}
+	}
+	opening := len("[")
+	if _, is := n.(*ast.Image); is {
+		opening = len("![")
+	}
+	value, _ := n.AttributeString(linkSpanAttribute)
+	whole, _ := value.(linkSpan)
+	return [2]span{{n.Pos(), n.Pos() + opening}, {whole.labelEnd, whole.end}}
+}
+
+// withoutReferences returns the text with the label in place of each reference that lost names by
+// its scheme and ID.
+func withoutReferences(markdown string, lost func(scheme, id string) bool) string {
+	source := []byte(markdown)
+	var marks []span
+	// The visitor returns no error.
+	_ = ast.Walk(textParser.Parse(text.NewReader(source)), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if scheme, id := referenceIn(n, source); entering && scheme != "" && lost(scheme, id) {
+			around := linkMarks(n, source)
+			marks = append(marks, around[:]...)
+		}
+		return ast.WalkContinue, nil
+	})
+	slices.SortFunc(marks, func(a, b span) int { return a.start - b.start })
+	var kept strings.Builder
+	from := 0
+	for _, m := range marks {
+		kept.WriteString(markdown[from:m.start])
+		from = m.end
+	}
+	kept.WriteString(markdown[from:])
+	return kept.String()
+}
+
+// withoutLostReferences returns the description of i with the label in place of each reference that
+// does not lead anywhere from i. The label of one can become part of another reference, so it takes
+// several rounds. A text that is nested deeper on purpose keeps some, which require refuses.
+func withoutLostReferences(ctx context.Context, r textReferenceReader, i WorkItem) (string, error) {
+	description := i.Description
+	for range 5 {
+		refs := referencesIn(description)
+		found, err := refs.resolve(ctx, r, i)
+		if err != nil {
+			return "", err
+		}
+		if len(found.mentions) == len(refs.mentions) && len(found.attachments) == len(refs.attachments) {
+			break
+		}
+		description = withoutReferences(description, func(scheme, id string) bool {
+			known := found.mentions
+			if scheme == attachmentScheme {
+				known = found.attachments
+			}
+			return !slices.ContainsFunc(known, func(k NamedReference) bool { return k.ID == id })
+		})
+	}
+	return description, nil
 }
 
 // addedReferences returns the references of after that before does not have.

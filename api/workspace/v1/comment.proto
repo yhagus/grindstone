@@ -6,6 +6,7 @@ import "api/policy/v1/policy.proto";
 import "api/workspace/v1/work_item.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "api/workspace/v1;workspacev1";
@@ -63,6 +64,29 @@ service CommentService {
     option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/resolution"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // AssignComment asks one person to follow a comment up, instead of whoever was asked before.
+  rpc AssignComment(AssignCommentRequest) returns (CommentView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UnassignComment(UnassignCommentRequest) returns (CommentView) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // CompleteCommentAssignment says that the follow-up is done, whatever becomes of the thread.
+  rpc CompleteCommentAssignment(CompleteCommentAssignmentRequest) returns (CommentView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment/completion"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ReopenCommentAssignment(ReopenCommentAssignmentRequest) returns (CommentView) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/assignment/completion"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ConvertComment creates a work item from a comment, once for each conversion key.
+  rpc ConvertComment(ConvertCommentRequest) returns (WorkItemView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/comments/{comment_id}/work-items" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
 }
 
 // CommentView is one comment. A deleted one, which only stays while it has replies, has an
@@ -73,6 +97,20 @@ message CommentView {
     int32 count = 2;
     // Whether the caller is among them.
     bool is_mine = 3;
+  }
+  // Assignment is who has to follow the comment up.
+  message Assignment {
+    WorkItemView.Person assignee = 1;
+    // Absent once the account is deleted.
+    optional WorkItemView.Person assigned_by = 2;
+    google.protobuf.Timestamp assigned_at = 3;
+    // Absent while the follow-up is open.
+    optional google.protobuf.Timestamp completed_at = 4;
+  }
+  message ConvertedItem {
+    string id = 1;
+    string key = 2;
+    string title = 3;
   }
   string id = 1;
   // The comment that started the thread, which is this one unless it is a reply.
@@ -95,6 +133,17 @@ message CommentView {
   google.protobuf.Timestamp created_at = 13;
   // Changes with the body alone.
   google.protobuf.Timestamp updated_at = 14;
+  // Absent unless the comment is assigned.
+  optional Assignment assignment = 15;
+  // The work items that were created from the comment and that the caller may view, the oldest
+  // conversion first.
+  repeated ConvertedItem converted_items = 16;
+  // Whether the caller may assign the comment and end an assignment.
+  bool can_assign = 17;
+  // Whether the caller may complete and reopen the assignment.
+  bool can_complete = 18;
+  // Whether the caller may create a work item from the comment, wherever they may create one.
+  bool can_convert = 19;
 }
 // CommentReplies are some replies of a thread, the oldest first.
 message CommentReplies {
@@ -201,4 +250,66 @@ message ReopenCommentThreadRequest {
   string workspace_id = 1;
   string item_id = 2;
   string comment_id = 3;
+}
+message AssignCommentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+  // Somebody who may view the work item.
+  string user_id = 4 [(buf.validate.field).string.uuid = true];
+}
+message UnassignCommentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+}
+message CompleteCommentAssignmentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+}
+message ReopenCommentAssignmentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+}
+// ConvertCommentRequest describes the work item as CreateWorkItemRequest does.
+message ConvertCommentRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string comment_id = 3;
+  // Made by the client for one conversion. A repeated request with it answers the work item of the
+  // first one, whatever else it says.
+  string conversion_key = 4 [(buf.validate.field).string.uuid = true];
+  string list_id = 5 [(buf.validate.field).string.uuid = true];
+  string title = 6 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  optional string status_id = 7 [(buf.validate.field).string.uuid = true];
+  optional string type_id = 8 [(buf.validate.field).string.uuid = true];
+  // Empty for none. Without it the least urgent one.
+  optional string priority_id = 9 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item
+  // becomes its label.
+  optional string description = 10 [(buf.validate.field).string.max_len = 50000];
+  WorkItemLabelIds label_ids = 11;
+  // Empty for nobody. Without it the default assignee of the project.
+  WorkItemAssigneeIds assignees = 12;
+  // One of assignees. Empty for none.
+  optional string primary_assignee_id = 13 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // YYYY-MM-DD. Empty for none.
+  optional string start_date = 14 [(buf.validate.field).string.max_len = 10];
+  // YYYY-MM-DD, not before start_date. Empty for none.
+  optional string due_date = 15 [(buf.validate.field).string.max_len = 10];
+  // An http or https URL. Empty for none.
+  optional string review_link = 16 [(buf.validate.field).string.max_len = 2048];
+  // Values by the key of a custom field. Null and an empty list are none.
+  map<string, google.protobuf.Value> custom_fields = 17 [(buf.validate.field).map = {
+    max_pairs: 200
+    keys: {
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    }
+  }];
+  // A work item of the same project, in any list. Empty for none.
+  optional string parent_id = 18 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // A value of the scale of the project. Empty for none.
+  optional string estimate_id = 19 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
 }

@@ -62,7 +62,7 @@ export function useWorkItemRights(
       if (permission !== "work_item.delete" && findArchivedProject(tree.value, list)) return false;
       if (permission === "work_item.edit_sub_items" && item.archivedAt) return false;
       if (list.permissions.includes(permission)) return true;
-      const held = readHeldPermissions(list.containerId ?? "");
+      const held = readHeldPermissions(list.containerId ?? "") ?? [];
       const conditions = held.find(({ name }) => name === permission)?.conditions ?? [];
       return conditions.some((condition) => isMet(condition, item));
     },

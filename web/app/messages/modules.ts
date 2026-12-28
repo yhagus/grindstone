@@ -32,7 +32,7 @@ const invalid = defineMessages<Record<keyof ModuleContent, string>>({
     links: "Give every link a title of up to 200 characters and an address.",
   },
   id: {
-    name: "Masukkan nama sepanjang paling banyak 100 karakter. Jika nama Anda sudah sesuai, proyek ini sudah memiliki 200 modul yang belum diarsipkan, yaitu jumlah terbanyak yang dimungkinkan.",
+    name: "Masukkan nama sepanjang paling banyak 100 karakter. Jika nama yang dimasukkan sudah sesuai, proyek ini sudah memiliki 200 modul yang belum diarsipkan, yaitu jumlah terbanyak yang dimungkinkan.",
     description: "Masukkan deskripsi sepanjang paling banyak 50.000 karakter.",
     status: "Pilih status.",
     leadId: "Pilih orang yang dapat membuka proyek ini.",
@@ -64,9 +64,6 @@ export const moduleMessages = defineMessages({
     until: (due: string) => `Until ${due}`,
     noDates: "No dates",
     ledBy: (name: string) => `Lead: ${name}`,
-    completedOf: (completed: number, total: number) =>
-      `${completed} of ${total} work items completed`,
-    noItems: "No work items",
     fields: {
       name: "Name",
       description: "Description (optional)",
@@ -171,9 +168,6 @@ export const moduleMessages = defineMessages({
     until: (due: string) => `Sampai ${due}`,
     noDates: "Tanpa tanggal",
     ledBy: (name: string) => `Penanggung jawab: ${name}`,
-    completedOf: (completed: number, total: number) =>
-      `${completed} dari ${total} item kerja selesai`,
-    noItems: "Tidak ada item kerja",
     fields: {
       name: "Nama",
       description: "Deskripsi (opsional)",

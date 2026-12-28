@@ -7,19 +7,23 @@ interface PlaceAnswer {
   userId: string;
   /** The tree for which it was asked. Absent when there was no verdict, so that the next one asks again. */
   tree?: WorkspaceTree;
-  held: readonly HeldPermission[];
+  /** `undefined` until the first answer about this user. */
+  held?: readonly HeldPermission[];
 }
+
+/** What the user holds in the place with this ID, or `undefined` until that is known. */
+export type ReadHeldPermissions = (placeId: string) => readonly HeldPermission[] | undefined;
 
 /**
  * What the roles of the user allow in the projects and folders that `readPlaces` gives, with the conditions
- * under which each permission counts. Everyone in the workspace shares one answer for each place, which
- * follows the tree, because roles can have changed whenever that is loaded again. Returns what is held in the
- * place with an ID.
+ * under which each permission counts. `readPlaces` can add places by what is held in others. Everyone in the
+ * workspace shares one answer for each place, which follows the tree, because roles can have changed whenever
+ * that is loaded again. Returns what is held in the place with an ID.
  */
 export function usePlacePermissions(
   workspaceId: string,
-  readPlaces: () => readonly TreeEntry[],
-): (placeId: string) => readonly HeldPermission[] {
+  readPlaces: (readHeld: ReadHeldPermissions) => readonly TreeEntry[],
+): ReadHeldPermissions {
   const { $api } = useNuxtApp();
   const { tree } = useWorkspaceTree();
   const profile = useLoadedProfile();
@@ -64,19 +68,24 @@ export function usePlacePermissions(
     const asked: PlaceAnswer = {
       userId,
       tree: tree.value,
-      held: isSameUser ? known.held : [],
+      held: isSameUser ? known.held : undefined,
     };
     answers.set(place.id, asked);
     const held = await ask(place, userId);
     // Somebody asked again meanwhile.
     if (answers.get(place.id) !== asked) return;
-    answers.set(place.id, held ? { ...asked, held } : { ...asked, tree: undefined });
+    answers.set(
+      place.id,
+      held ? { ...asked, held } : { ...asked, tree: undefined, held: asked.held ?? [] },
+    );
   }
+
+  const readHeld: ReadHeldPermissions = (placeId) => answers.get(placeId)?.held;
 
   watch(
     [
       () =>
-        readPlaces()
+        readPlaces(readHeld)
           .map(({ id }) => id)
           .join(),
       tree,
@@ -84,10 +93,10 @@ export function usePlacePermissions(
     ],
     ([, , userId]) => {
       if (!userId) return;
-      for (const place of readPlaces()) void load(place, userId);
+      for (const place of readPlaces(readHeld)) void load(place, userId);
     },
     { immediate: true },
   );
 
-  return (placeId) => answers.get(placeId)?.held ?? [];
+  return readHeld;
 }

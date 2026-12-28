@@ -5,27 +5,14 @@ import { statusCategoryMessages } from "~/messages/statusCategories";
 /** How far a set of work items is, such as those of a project: their numbers and the sum of their estimates. */
 const props = defineProps<{ progress: ItemProgress }>();
 
-const { locale } = useLocale();
 const messages = useMessages(estimationMessages);
 const categoryTexts = useMessages(statusCategoryMessages);
+const { describeSum } = useEstimateSums();
 
 const counts = computed(() => countByEffect(props.progress));
 const estimates = computed(() => {
   const { estimates: known } = props.progress;
-  if (!known) return undefined;
-  const { unit = "none", total, completed, unestimatedCount } = known;
-  const texts = messages.value.progress;
-  const sum =
-    total === undefined || completed === undefined
-      ? undefined
-      : {
-          name: texts.estimated[unit],
-          text: texts.completedOf(
-            formatAmount(locale.value, completed),
-            formatAmount(locale.value, total),
-          ),
-        };
-  return { sum, unestimatedCount };
+  return known && { sum: describeSum(known), unestimatedCount: known.unestimatedCount };
 });
 </script>
 

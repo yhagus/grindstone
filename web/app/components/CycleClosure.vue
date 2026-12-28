@@ -140,7 +140,7 @@ onBeforeUnmount(() => {
         <DialogDescription>{{ texts.detail }}</DialogDescription>
       </div>
       <div class="space-y-1 text-sm">
-        <p class="font-medium">{{ messages.unfinished(unfinished) }}</p>
+        <p class="font-medium">{{ texts.unfinished(unfinished) }}</p>
         <p class="text-muted-foreground">{{ messages.hidden }}</p>
       </div>
       <LoadFailure v-if="failure" :error="failure" @retry="reload" />

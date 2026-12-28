@@ -87,6 +87,12 @@ func (w workspaceWriter) WorkflowWithStatus(ctx context.Context, workspaceID, id
 	return w.Workflow(ctx, workspaceID, workflowIDs[0])
 }
 
+func (w workspaceWriter) CountWorkItemTemplates(ctx context.Context, workspaceID, projectID string) (int, error) {
+	var count int64
+	err := w.tx.WithContext(ctx).Model(&workItemTemplate{}).Where("workspace_id = ? AND project_id IS NOT DISTINCT FROM ?::uuid", workspaceID, nullable(projectID)).Count(&count).Error
+	return int(count), err
+}
+
 func (w workspaceWriter) InsertWorkItemTemplate(ctx context.Context, t biz.WorkItemTemplate) error {
 	return w.tx.WithContext(ctx).Create(&workItemTemplate{ID: t.ID, WorkspaceID: t.WorkspaceID, ProjectID: nullable(t.ProjectID), Name: t.Name, Description: t.Description,
 		ItemValues: newSavedValuesDocument(t.Values)}).Error

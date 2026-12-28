@@ -23,8 +23,6 @@ func (s *WorkItemDraftService) ListWorkItemDrafts(ctx context.Context, in *v1.Li
 	}
 	out := &v1.ListWorkItemDraftsResponse{}
 	for _, d := range drafts {
-		// Both can be long, and a list does not show them.
-		d.Values.Description, d.Values.CustomFields = nil, nil
 		view, err := workItemDraftReply(d, nil)
 		if err != nil {
 			return nil, err

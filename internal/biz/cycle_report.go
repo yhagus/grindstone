@@ -165,11 +165,7 @@ func divideWork(tallies []WorkloadTally, m *EstimateMeasure) *CycleWorkload {
 // view the cycles now. It returns CycleNotClosed.
 func (uc CycleUsecase) Results(ctx context.Context, actor Actor, workspaceID, projectID, id string, offset, limit int) (page []CycleResult, total int, err error) {
 	err = uc.read(ctx, actor, workspaceID, func(r CycleReader, workspaceID string) error {
-		viewer, err := reachCycles(ctx, r, actor, workspaceID, projectID)
-		if err != nil {
-			return err
-		}
-		c, err := findCycle(ctx, r, viewer, id)
+		_, c, err := reachCycle(ctx, r, actor, workspaceID, projectID, id)
 		if err != nil {
 			return err
 		}

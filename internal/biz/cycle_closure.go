@@ -154,21 +154,15 @@ func (uc CycleUsecase) transfer(ctx context.Context, w CycleWriter, actor Actor,
 	if err != nil {
 		return err
 	}
-	var added []WorkItem
-	for _, i := range items {
-		if !slices.Contains(members, i.ID) {
-			// The work item does not show a closed cycle, but its history tells where it comes from.
-			i.Cycles = append([]ItemCycle{{NamedReference{from.ID, from.Name}, from.State}}, i.Cycles...)
-			added = append(added, i)
-		}
+	for n, i := range items {
+		// The work item does not show a closed cycle, but its history tells where it comes from.
+		items[n].Cycles = append([]ItemCycle{{NamedReference{from.ID, from.Name}, from.State}}, i.Cycles...)
 	}
-	if len(added) > 0 {
-		if err := w.AddCycleItems(ctx, to, workItemIDs(added), actor.UserID, time.Now().UTC()); err != nil {
-			return err
-		}
-		if err := recordItemSets(ctx, w, uc.Outbox, actor, added); err != nil {
-			return err
-		}
+	err = addSetItems(ctx, w, uc.Outbox, actor, items, members, func(added []string) error {
+		return w.AddCycleItems(ctx, to, added, actor.UserID, time.Now().UTC())
+	})
+	if err != nil {
+		return err
 	}
 	return w.RecordTransfer(ctx, from, to, workItemIDs(items))
 }

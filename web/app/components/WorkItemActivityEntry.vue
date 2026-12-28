@@ -38,6 +38,11 @@ const relationship = computed(() => {
   const link = readActivityRelationship(change?.after ?? change?.before);
   return link && { name: link.name, item: describeParts("relationship", link.item) };
 });
+/** The name of the file that this entry is about, if it is about one. */
+const attachedFile = computed(() => {
+  if (props.entry.kind !== "attached") return undefined;
+  return describeParts("attachments", readActivityValue(props.entry.changes[0]?.after));
+});
 const changes = computed(() =>
   props.entry.changes.map(({ field, before, after }) => ({
     field,
@@ -99,6 +104,7 @@ function describeChange(field: string, before: string, after: string): string {
     <p v-if="relationship" class="wrap-anywhere">
       <span class="font-medium">{{ relationship.name }}</span> {{ relationship.item }}
     </p>
+    <p v-else-if="attachedFile" class="font-medium wrap-anywhere">{{ attachedFile }}</p>
     <ul v-else-if="changes.length > 0" class="space-y-1">
       <li v-for="{ field, name, before, after } in changes" :key="field" class="wrap-anywhere">
         <span class="font-medium">{{ name }}</span>

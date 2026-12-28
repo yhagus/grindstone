@@ -1212,6 +1212,49 @@ every member:
 - A link is there only when the caller may view both work items and neither is in the Trash. Nothing tells of the others, not even a number, and
   an unknown ID is ignored. The other end can be in another project or archived. A [query](#queries-of-work-items) with `itemIds` shows it.
 
+#### Attachments
+
+A work item can have files, whose bytes are in the [object storage](#object-storage). The browser sends them there itself.
+The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/attachments` | `work_item.view` | Lists the completed files, the newest first, and the `limits` for the next one |
+| `POST …/attachments` with `{"name": "notes.txt", "contentType": "text/plain", "sizeBytes": 5}` | `work_item.view` and `attachment.create` | Reserves room for a file and answers with a link for it |
+| `POST …/attachments/{attachmentId}/confirmation` | The same, for one's own upload | Checks what arrived and shows the file to everybody |
+| `POST …/attachments/{attachmentId}/upload-link` | The same, for one's own upload | Answers with another link, to try the transfer again |
+| `DELETE …/attachments/{attachmentId}` | `work_item.view`, for one's own upload | Cancels an upload that is not complete |
+| `POST …/attachments/{attachmentId}/download-link` | `work_item.view` | Answers with a link for the bytes of a completed file |
+
+- Send the bytes to `url` with a PUT request and the given `headers` before `linkExpiresAt`, at most five minutes later. The
+  store refuses another type or size. Confirm before `expiresAt`, which `STORAGE_UPLOAD_EXPIRY` decides.
+- The confirmation keeps a copy that no link can change. A second one answers with the same file and changes nothing.
+- `limits` holds `maxFileBytes`, `allowedTypes` and the `availableBytes` of the workspace. It is absent when the caller cannot
+  add a file, which `canAdd` tells, and in an installation without object storage. Adding answers 503 `SERVICE_UNAVAILABLE` there.
+- A file counts for the quota of its workspace from the reservation on, and as long as its bytes are stored. A
+  reservation that expires or fails the check stops counting at once.
+- Files stay with their work item when it moves, is archived or lies in the [Trash](#trash). Who sees them follows from the
+  work item as it is now. After a purge the [cleanup](#cleanup-of-the-object-storage) removes them, and then their room is free.
+- A reservation fails with 400 `ATTACHMENT_TYPE_NOT_ALLOWED` or `ATTACHMENT_TOO_LARGE`, and with 409 `ATTACHMENT_QUOTA_EXCEEDED` or, for
+  more than 200 files of a work item, `ATTACHMENT_LIMIT`. A confirmation fails with 409 `ATTACHMENT_NOT_UPLOADED` while the
+  file is not there, `ATTACHMENT_MISMATCH` for another size or type, which ends the reservation, and `ATTACHMENT_EXPIRED`.
+  Both fail with 409 `PROJECT_ARCHIVED` or `WORK_ITEM_ARCHIVED`.
+- To try an interrupted transfer again, ask for another link instead of another reservation, so the work item gets one file.
+  The reservation still ends at `expiresAt`. A link fails with 409 `ATTACHMENT_EXPIRED` after that, and with
+  `ATTACHMENT_COMPLETE` once the file is confirmed.
+- A cancelled upload frees its room at once, also in an archived work item or after the caller lost `attachment.create`.
+  The bytes that were sent go with it. What the store
+  does not remove at that moment, or gets through a link that still works, goes with the [cleanup](#cleanup-of-the-object-storage).
+  Cancelling it again answers 204 too, until then. A completed file stays and answers 409 `ATTACHMENT_COMPLETE`.
+- A download link works for 60 seconds, and a transfer that started by then may finish. Every link needs a view of the work item at that moment, so
+  whoever loses it gets no more of them. The browser saves the file under its name instead of showing it. A file that
+  is not complete answers 404 `NOT_FOUND`, and an archived work item keeps its files readable. While the store does not
+  answer, or when it lacks the bytes, there is no link but 503 `SERVICE_UNAVAILABLE`. The log then names the file by its ID,
+  with `a complete file has no object` for lost bytes.
+- Whoever has a link can use it. The replies with one carry `Cache-Control: no-store`, and the log never shows it.
+- A completed file adds one entry `attached` to the history. The work item keeps its `updatedAt`.
+- The copy happens within `REQUEST_TIMEOUT`. Raise that with `STORAGE_MAX_FILE_MB` when the store copies slowly.
+
 #### Sub-items
 
 A work item can be nested below another one of its project, in any list and at any depth. Each keeps its own key, list,
@@ -1423,6 +1466,7 @@ docker compose exec web sh /app/scripts/web-container.sh pnpm generate:api
 | `make up`, `make down`, `make deploy-…` | Run a [deployment](docs/installation.md) |
 | `make queue-status` | Show whether a worker runs and what waits for it |
 | `make storage-init` | Create the [storage bucket](#object-storage) if needed and make it private |
+| `make storage-status` | Show whether the server reaches the storage and [what the files take](#storage-diagnostics). Fails unless the storage is ready |
 | `make build` | Build every command into `bin/` |
 | `make web-check` | Check the format, lint rules and types of the web application |
 | `make web-build` | Build the web application into `web/.output/public` |
@@ -1489,10 +1533,7 @@ the behavior is wrong. For example, after creating a user, compare the
 response with the email you sent, not with what the server's own mapping
 function returns.
 
-Two entry points are still missing. No operation issues storage links yet, so
-`tests/storage` requests them from a fixture that calls `internal/storage`.
-When the attachment operations exist, test the links through those instead.
-No operation on work items changes several parts such as relationships and sub-items at
+One entry point is still missing. No operation on work items changes several parts such as relationships and sub-items at
 once, filters by hidden fields or works in the background, so `tests/migration` checks
 these against a server built with the tag `resourcefixture`. Its operations are in
 `cmd/server/internal/resourcefixture`, and the test creates their tables.
@@ -1583,6 +1624,11 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `STORAGE_PUBLIC_ENDPOINT` | `http://localhost:9000` | Object storage as browsers reach it, in signed links |
 | `STORAGE_REGION` | `us-east-1` | Region of the object storage |
 | `STORAGE_BUCKET` | `grindstone` | Bucket for private files |
+| `STORAGE_MAX_FILE_MB` | `100` | Largest attached file, 1–5000. 1 MB is 1048576 bytes |
+| `STORAGE_WORKSPACE_QUOTA_MB` | `10240` | Room for the files of each workspace, 1–1000000000 |
+| `STORAGE_ALLOWED_TYPES` | common images, PDF, text, CSV, Markdown, JSON, ZIP, office documents, MP4 and WebM | Comma-separated media types that members can attach, without wildcards. The type is what the browser says, not what the bytes hold |
+| `STORAGE_UPLOAD_EXPIRY` | `1h` | How long an upload keeps its room without a confirmation, and how old an object without a record has to be at least before the [cleanup](#cleanup-of-the-object-storage) removes it, 1s–24h |
+| `STORAGE_CLEANUP_INTERVAL` | `1h` | How often files without a use are [looked for](#cleanup-of-the-object-storage), 1s–24h |
 | `STORAGE_ACCESS_KEY` | required secret for storage | Object storage access key |
 | `STORAGE_SECRET_KEY` | required secret for storage | Object storage secret key |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | empty (off) | OTLP/HTTP collector for traces |
@@ -1591,7 +1637,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `METRICS_ALLOWED_NETWORKS` | `127.0.0.0/8,::1/128` | CIDR prefixes that may scrape without the token |
 
 Every command checks the `STORAGE_*` settings once one of the two keys is set.
-Only `make storage-init` needs them so far. Production refuses a local
+Without the keys the server runs, but nobody can attach a file. Production refuses a local
 `STORAGE_PUBLIC_ENDPOINT`, except with `MAIL_MODE=local`.
 
 The generated `.env` enables metrics for the observability profile and
@@ -1619,7 +1665,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
@@ -1815,6 +1861,42 @@ directory to its user, `10001`. After you restore a copy, give the files in it t
 that user too. The data survives a replaced container and `docker compose down`,
 but `docker compose down --volumes` deletes the volume. The console is off.
 
+### Storage diagnostics
+
+`GET /api/v1/storage/diagnostics` shows an Administrator with the permission `storage:read` how the storage is
+doing. The web application shows it at `/admin/storage`. `make storage-status`, or `/app/storage status` in the production image, prints the same without a browser and
+ends with an error unless the storage is ready. Both name workspaces, but no file, work item, link or key.
+
+| Field | Holds |
+| --- | --- |
+| `status`, `checkedAt` | What the store answered just now. A store that is not ready is no failed request |
+| `usage.complete` | Confirmed files and their bytes |
+| `usage.pending` | Uploads on their way and the bytes reserved for them |
+| `usage.reclaimable` | What the next [cleanup](#cleanup-of-the-object-storage) removes. An upload counts here six minutes after its reservation ended. Confirmed files without a work item are in `complete` too |
+| `limits` | The largest file and the quota of each workspace. Absent without the storage keys |
+| `workspaces` | The ten that use most of their quota in bytes, with `id`, `name` and `usedBytes` |
+
+The numbers come from PostgreSQL, so an outage of the store does not change them. The server asks the store once
+and waits three seconds at most:
+
+| `status` | Means | Do |
+| --- | --- | --- |
+| `ready` | The server reaches the bucket at `STORAGE_ENDPOINT` with its keys | Nothing. If transfers still fail in browsers, see below |
+| `unreachable` | No answer at `STORAGE_ENDPOINT`, or one that the store cannot work now | Start the store, or correct the address or the network. Lists of files keep working, and transfers continue without a restart of the server |
+| `misconfigured` | The store refuses the keys or has no such bucket | Compare `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_REGION` and `STORAGE_BUCKET` with the store, and the clocks of both. Restart the server after a change. For a missing bucket run `make storage-init` |
+| `not_configured` | The storage keys are empty, so nobody can add a file | Run `make setup`, or set the keys of your store, and restart the server |
+
+The cause is in the log as `object storage failed`, without a key or a link. The command prints it too.
+
+The status is about `STORAGE_ENDPOINT` only. When it is `ready` and browsers still cannot transfer files, the
+fault is at `STORAGE_PUBLIC_ENDPOINT`: its address, its certificate, a proxy in front of it or the cross-origin
+rules. Step 2 of [Checking a store](#checking-a-store) finds out which.
+
+A workspace whose quota is used up gets room again when uploads expire, and when deleted work items are purged from
+the [Trash](#trash) and the [cleanup](#cleanup-of-the-object-storage) has removed their files. A work item in the Trash
+keeps its room. To give every workspace more, raise `STORAGE_WORKSPACE_QUOTA_MB` and restart the server. A lower
+limit removes nothing: it only refuses new files.
+
 ### Checking a store
 
 `go test -count=1 ./tests/storage` checks the RustFS version that Compose pins,
@@ -1925,8 +2007,8 @@ are missing, it prints what to run.
 
 `make test-feature` also runs the Playwright specs in `web/tests` in
 Chromium. `tests/browser` builds the web application, serves the static
-files and starts the API with its worker, the database, Redis and Mailpit,
-all on free ports. It also builds the production image of the web application
+files and starts the API with its worker, the database, Redis, Mailpit and
+object storage, all on free ports. It also builds the production image of the web application
 and repeats the sign-in journey through it, with one address and with a host
 each for the application and the API. It installs nothing: without Node.js,
 pnpm, the web dependencies or the pinned Chromium it fails and prints what to
@@ -1961,6 +2043,11 @@ The tests with a host each use names below `localhost`, such as
 `app.grindstone.localhost`. Chromium finds them by itself, but the specs also
 need them from the system: when a spec reports `ENOTFOUND`, add
 `127.0.0.1 app.grindstone.localhost api.grindstone.localhost` to `/etc/hosts`.
+
+Browsers transfer files at `E2E_STORAGE_URL`, another name than the
+`127.0.0.1` that the API uses: `localhost`, or `files.grindstone.localhost` with
+a host each. The bucket accepts the pages of the group that runs. Transfer files
+from the page, not from the spec, so the system need not know that name.
 
 `make tests-check` also reads `web/tests`. It rejects assertions that
 cannot fail, such as `expect(name).toBe(name)`, with the rule in
@@ -2025,6 +2112,29 @@ and hands their IDs to Redis. The task locks the workspace, checks again and pur
 repeated task therefore does nothing, and a lost one is replaced in the next round. An archived project is no
 deletion and never expires. `jobs_total` counts the tasks as `trash_purge`.
 
+### Cleanup of the object storage
+
+With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for what nobody needs in the
+[object storage](#object-storage):
+
+| What | Goes when | Its room in the quota |
+| --- | --- | --- |
+| An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
+| A confirmed file that no work item has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
+| An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` and than twice `REQUEST_TIMEOUT` | It took none |
+
+Each file is a task in Redis that locks its record, looks again, removes the bytes and then the record. When the store
+does not answer, the record and its room stay as they are and the next round tries again. Repeated tasks do nothing.
+`jobs_total` counts the tasks as `file_reclaim` and the searches for objects without a record as `storage_sweep`.
+
+- Keep the clocks of the workers and the store in step, and give the API and the workers the same `REQUEST_TIMEOUT`. A
+  confirmation copies the bytes before it records them, and only the age of a copy tells that it is lost.
+- Give each installation a bucket of its own. The cleanup removes the files of another one, because its own database
+  does not name them. Objects outside `uploads/` and `files/` are left alone.
+- Files that an older copy of the database does not name are lost once a worker runs with it. Stop the workers while you
+  restore a backup, and start them when the database and the bucket belong together again. The same holds after a rollback
+  of the migration that added attachments.
+
 ### Redis and queued work
 
 The Redis container writes every change to an append-only file, so queued jobs
@@ -2036,5 +2146,5 @@ policy `volatile-lru` evicts only keys with a lifetime, which jobs do not have.
 A Redis of your own needs persistence and the policy `volatile-lru` or
 `noeviction`. A worker logs `Redis can evict queued jobs` when it finds an
 `allkeys-` policy. An evicted job is not lost, because its event returns to the
-queue, but only after five minutes. A purge returns in the next round of the cleanup.
+queue, but only after five minutes. A purge or a cleanup of the storage returns in the next round.
 

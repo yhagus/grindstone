@@ -138,13 +138,7 @@ watch(isUnavailable, (isStillUnavailable) => {
           name="description"
           :title="messages.fields.description"
         >
-          <WorkItemTextProperty field="description" :open-item="openItem">
-            <template #reading>
-              <p class="text-sm wrap-anywhere whitespace-pre-line">
-                {{ item.description || messages.none }}
-              </p>
-            </template>
-          </WorkItemTextProperty>
+          <WorkItemDescription :workspace-id="workspace.id" :open-item="openItem" :item="item" />
         </WorkItemSection>
         <WorkItemProperties
           :workspace="workspace"

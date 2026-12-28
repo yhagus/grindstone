@@ -27,6 +27,11 @@ export type EstimationScaleContent = CatalogContent & {
 /** How far a set of work items is, such as those of a project. */
 export type ItemProgress = components["schemas"]["v1ItemProgress"];
 
+/** How many work items people still count on. */
+export function countWantedItems({ total, cancelled }: ItemProgress): number {
+  return total - cancelled;
+}
+
 /** How many scales a workspace can have, and values a scale. */
 export const MOST_ESTIMATION_SCALES = 50;
 export const MOST_ESTIMATION_VALUES = 50;

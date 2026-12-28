@@ -30,18 +30,8 @@ type ReminderDispatcher struct {
 
 // Run looks for due reminders every Interval until ctx is done, then returns nil.
 func (d *ReminderDispatcher) Run(ctx context.Context) error {
-	ticker := time.NewTicker(d.Interval)
-	defer ticker.Stop()
-	for {
-		if err := d.deliverDue(ctx); err != nil && ctx.Err() == nil {
-			d.Logger.Warn("reminder dispatch failed", "error", err)
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-		}
-	}
+	repeat(ctx, d.Interval, d.Logger, "reminder dispatch failed", d.deliverDue)
+	return nil
 }
 
 // deliverDue delivers what is due. One that fails waits for the next round and holds up no

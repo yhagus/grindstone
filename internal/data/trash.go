@@ -168,6 +168,7 @@ func (w workspaceWriter) DeletionWorkspace(ctx context.Context, id string) (stri
 }
 
 func (w workspaceWriter) LockWorkspaceForCleanup(ctx context.Context, id string) error {
+	recordOf(w.tx).noteWorkspace(id)
 	return w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Take(&workspace{}).Error
 }
 
@@ -337,6 +338,7 @@ func endParents(tx *gorm.DB, condition string, args map[string]any, workspaceID,
 			FROM freed WHERE work_items.id = freed.id
 			RETURNING freed.*
 		)`+insertActivities("changed", fields, changes), args).Scan(&recorded).Error
+	noteActivities(tx, recorded)
 	return recorded, err
 }
 
@@ -347,6 +349,13 @@ func endParents(tx *gorm.DB, condition string, args map[string]any, workspaceID,
 func (w workspaceWriter) Purge(ctx context.Context, d biz.Deletion) error {
 	tx := w.tx.WithContext(ctx)
 	if d.Kind == biz.TrashedWorkItem {
+		var ids []string
+		if err := tx.Model(&workItem{}).Where("deletion_id = ?", d.ID).Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		if err := noteItemsBefore(ctx, tx, ids...); err != nil {
+			return err
+		}
 		if err := tx.Exec("DELETE FROM work_items WHERE deletion_id = ?", d.ID).Error; err != nil {
 			return err
 		}

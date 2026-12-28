@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"time"
 
 	"grindstone/internal/biz"
@@ -31,7 +32,13 @@ func run() error {
 		return errors.New("check database configuration")
 	}
 	defer pool.Close()
-	store, err := data.NewStore(pool)
+	cache := data.OpenRedis(cfg.RedisAddr)
+	defer cache.Close()
+	// People may be watching a workspace that receives its presets now. Without Redis, or
+	// without a server that listens, the seed works all the same.
+	publisher := data.NewPublisher(pool, cache, slog.Default())
+	defer publisher.Close()
+	store, err := data.NewStore(pool, publisher)
 	if err != nil {
 		return errors.New("cannot open database")
 	}

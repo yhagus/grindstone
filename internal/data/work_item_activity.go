@@ -178,7 +178,8 @@ func (w workspaceWriter) ReplaceStatuses(ctx context.Context, m biz.StatusMappin
 	}
 	fields, changes := changedField("jsonb_build_object('id', from_id, 'name', from_name)", "jsonb_build_object('id', to_id, 'name', to_name)")
 	var recorded []biz.RecordedActivity
-	err = w.tx.WithContext(ctx).Raw(`WITH mapped AS (
+	tx := w.tx.WithContext(ctx)
+	err = tx.Raw(`WITH mapped AS (
 			SELECT * FROM jsonb_to_recordset(CAST(@statuses AS jsonb)) AS status(from_id uuid, from_name text, to_id uuid, to_name text)
 		), moved AS (
 			UPDATE work_items SET status_id = mapped.to_id, `+laterUpdate+`
@@ -187,5 +188,6 @@ func (w workspaceWriter) ReplaceStatuses(ctx context.Context, m biz.StatusMappin
 			RETURNING work_items.id, mapped.*
 		)`+insertActivities("moved", fields, changes), map[string]any{"statuses": string(document), "at": m.At, "workspace": m.WorkspaceID, "lists": anyOf(m.ListIDs),
 		"kind": biz.StatusReplaced, "actor": m.ActorID, "field": biz.StatusItemField}).Scan(&recorded).Error
+	noteActivities(tx, recorded)
 	return recorded, err
 }

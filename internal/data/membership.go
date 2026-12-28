@@ -187,6 +187,9 @@ func (w workspaceWriter) LockReceivedInvitation(ctx context.Context, id, userID 
 	if err != nil {
 		return biz.WorkspaceInvitation{}, err
 	}
+	if locked.ID != "" {
+		recordOf(tx).noteWorkspace(locked.ID)
+	}
 	// A query of its own sees the invitation as the lock leaves it.
 	var row workspaceInvitation
 	err = receivedInvitations(tx, userID).Where("workspace_invitations.id = ?", id).Take(&row).Error

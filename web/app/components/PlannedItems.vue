@@ -1,31 +1,26 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
 import { plannedItemMessages } from "~/messages/plannedItems";
+import { workItemMessages } from "~/messages/workItems";
 
 /**
  * The work items of something with which a project plans, such as a cycle, from any of its lists. They open
- * over the page as in every list. Whoever may edit the field with `fieldKey` of a work item can add it and take
- * it out. Each of these changes the work item, not the plan.
+ * over the page as in every list. `fieldKey` names the field of a work item that holds the plan. Whoever may
+ * edit it can add the work item and take it out. Each of these changes the work item, not the plan. The address
+ * keeps the filter and the order.
  */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
   projectId: string;
+  planId: string;
   planName: string;
   /** The key of the loaded data. */
   name: string;
-  load: (page: number) => Promise<{
-    items: WorkItem[];
-    total: number;
-    page: number;
-    limit: number;
-  }>;
-  /** Stands in for the list when it is empty. */
+  /** Stands in for the list when the plan has no work items. */
   empty: string;
-  fieldKey: WorkItemFieldKey;
+  fieldKey: "cycles" | "modules";
   /** Whether the plan takes changes at all. */
   isOpen: boolean;
-  /** Whether the plan has the work item already. */
-  isIncluded: (item: WorkItem) => boolean;
   /** Adds all of the work items or none. */
   add: (itemIds: readonly string[]) => Promise<unknown>;
   remove: (itemId: string) => Promise<void>;
@@ -37,6 +32,7 @@ const emit = defineEmits<{ changed: [] }>();
 defineSlots<{ refusal?(props: { error: unknown }): unknown }>();
 
 const messages = useMessages(plannedItemMessages);
+const itemTexts = useMessages(workItemMessages);
 const { tree } = useWorkspaceTree();
 const { entries: types } = useWorkItemTypes(props.workspace.id);
 const { entries: priorities } = useWorkItemPriorities(props.workspace.id);
@@ -48,8 +44,22 @@ const catalog = computed(() => {
   return new Map(choices.map((entry) => [entry.id, entry]));
 });
 
+const { expression, isUnreadable, sorts } = useWorkItemQueryAddress();
+const { load, failure, problems } = useWorkItemQuery(
+  props.workspace.id,
+  () => ({
+    place: { projectId: props.projectId },
+    search: "",
+    isArchived: false,
+    expression: expression.value,
+    sorts: sorts.value,
+  }),
+  { field: props.fieldKey, operator: "is_any_of", operands: [{ text: props.planId }] },
+);
+
 const frame = useTemplateRef("frame");
 const pages = useTemplateRef("pages");
+const addition = useTemplateRef("addition");
 const openFrame = useTemplateRef("openFrame");
 const items = shallowRef<readonly WorkItem[]>([]);
 
@@ -75,7 +85,7 @@ function isEditable(item: WorkItem): boolean {
 
 async function refresh(): Promise<void> {
   emit("changed");
-  await pages.value?.checkAgain();
+  await Promise.all([pages.value?.checkAgain(), addition.value?.checkAgain()]);
 }
 
 /** Sends a change of the work items. When one of them is open, that takes its turn with the edits there. */
@@ -123,11 +133,14 @@ async function addAll(itemIds: readonly string[]): Promise<void> {
   <section ref="frame" tabindex="-1" :aria-labelledby="titleId" class="space-y-4 outline-none">
     <h2 :id="titleId" class="text-xl font-semibold">{{ messages.title }}</h2>
     <PlannedItemsAddition
+      ref="addition"
       :workspace-id="workspace.id"
       :project-id="projectId"
+      :plan-id="planId"
       :plan-name="planName"
       :can-add="isOpen && mayEditSome"
-      :is-offered="(item) => isEditable(item) && !isIncluded(item)"
+      :field-key="fieldKey"
+      :find-list-name="findListName"
       :add="addAll"
       :explain="explain"
     >
@@ -136,14 +149,30 @@ async function addAll(itemIds: readonly string[]): Promise<void> {
     <p role="status" :class="outcome ? 'text-sm wrap-anywhere' : 'sr-only'">{{ outcome }}</p>
     <p v-if="problem" role="alert" class="text-sm text-destructive">{{ problem }}</p>
 
+    <WorkItemQueryControls
+      v-model:expression="expression"
+      v-model:sorts="sorts"
+      :workspace-id="workspace.id"
+      :place="{ projectId }"
+      :problems="problems"
+      has-fixed-condition
+    />
+    <WorkItemFilterUnreadable v-if="isUnreadable" @drop="expression = undefined" />
     <PagedList
       ref="pages"
       :name="name"
       :load="load"
-      :empty="empty"
+      :empty="expression ? itemTexts.list.noMatch.active : empty"
       refresh-on-return
       @shown="items = $event"
+      @failed="failure = $event"
     >
+      <template v-if="problems" #failure><WorkItemQueryRefusal /></template>
+      <template #summary="{ total }">
+        <p v-if="expression && total > 0" role="status" class="text-sm text-muted-foreground">
+          {{ itemTexts.list.total(total) }}
+        </p>
+      </template>
       <template #rows="{ items: rows }">
         <WorkItemCollection v-slot="{ item }" :items="rows">
           <div

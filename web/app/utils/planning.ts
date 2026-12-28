@@ -7,9 +7,6 @@ import type { Project } from "./projects";
 export type PlanningProject = Pick<Project, "id" | "permissions"> &
   Partial<Pick<Project, "name" | "identifier" | "archivedAt" | "updatedAt">>;
 
-/** How many work items one request can add. */
-export const MOST_ADDED_ITEMS = 100;
-
 /** What the address of a project needs. */
 export type AddressedProject = Pick<PlanningProject, "id" | "identifier">;
 

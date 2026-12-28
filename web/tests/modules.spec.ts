@@ -43,7 +43,6 @@ const LANGUAGES = [
     items: "Work items",
     addItems: "Add work items",
     search: "Search by title or key",
-    choose: (item: string) => `Choose ${item}`,
     addChosen: "Add chosen work items",
     itemsAdded: "2 work items are added.",
     completed: (total: number) => `0 of ${total} work items completed`,
@@ -87,7 +86,6 @@ const LANGUAGES = [
     items: "Item kerja",
     addItems: "Tambahkan item kerja",
     search: "Cari menurut judul atau kunci",
-    choose: (item: string) => `Pilih ${item}`,
     addChosen: "Tambahkan yang dipilih",
     itemsAdded: "2 item kerja sudah ditambahkan.",
     completed: (total: number) => `0 dari ${total} item kerja selesai`,
@@ -209,9 +207,11 @@ for (const text of LANGUAGES) {
       await items.getByRole("button", { name: text.addItems }).click();
       const search = items.getByRole("searchbox", { name: text.search });
       await search.fill("write");
-      await items.getByRole("button", { name: text.choose("WEB-1: Write the copy") }).click();
+      await search.press("Enter");
+      await items.getByRole("checkbox", { name: "WEB-1: Write the copy" }).check();
       await search.fill("photos");
-      await items.getByRole("button", { name: text.choose("WEB-2: Take the photos") }).click();
+      await search.press("Enter");
+      await items.getByRole("checkbox", { name: "WEB-2: Take the photos" }).check();
       await items.getByRole("button", { name: text.addChosen }).click();
       await expect(items.getByText(text.itemsAdded)).toBeVisible();
       await expect(items.getByRole("link")).toHaveText(["Take the photos", "Write the copy"]);

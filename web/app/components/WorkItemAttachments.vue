@@ -40,7 +40,7 @@ const notice = computed(() => {
 });
 
 /** Several files can arrive shortly after each other, and each has to be read out. */
-function handleAttached(name: string): void {
+function handleAttached({ name }: RichTextName): void {
   const earlier = outcome.value?.kind === "attached" ? outcome.value.names : [];
   announce({ kind: "attached", names: [...earlier, name] });
 }

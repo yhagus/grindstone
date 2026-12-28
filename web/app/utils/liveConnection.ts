@@ -3,6 +3,8 @@ import type { Session } from "./session";
 /** What a listener hears about its workspace. It never carries values: ask the API for those. */
 export type LiveMessage =
   | { type: "work_items"; changed: readonly string[]; removed: readonly string[] }
+  /** The discussions of these work items changed, and nothing else about them. */
+  | { type: "comments"; changed: readonly string[] }
   /** A shared saved view changed. */
   | { type: "views" }
   /** Anything can have changed, the rights of the user included. */
@@ -349,6 +351,8 @@ function readMessage(data: unknown): ReceivedMessage | undefined {
         changed: readNames(changed) ?? [],
         removed: readNames(removed) ?? [],
       };
+    case "comments":
+      return { type, workspaceId, changed: readNames(changed) ?? [] };
     case "views":
     case "refresh":
     case "subscribed":

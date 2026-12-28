@@ -65,6 +65,8 @@ const knownPeople = computed(() => {
   return defaultAssignee ? [...people, defaultAssignee] : people;
 });
 
+const { dropStaleReferences } = useNewDescription(props.workspaceId, () => props.listId);
+
 /** Whether the creation is on its way. Nobody types meanwhile, because the answer empties the form. */
 const isSending = ref(false);
 
@@ -87,8 +89,9 @@ async function sendCreation(send: () => Promise<WorkItem>): Promise<WorkItem> {
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (props.isLocked) return;
   const params = { path: { workspaceId: props.workspaceId } };
+  const description = dropStaleReferences(content.value.description);
   const body = {
-    ...toWorkItemCreation(props.listId, props.form, content.value),
+    ...toWorkItemCreation(props.listId, props.form, { ...content.value, description }),
     parentId: parentId.value,
     draftId: props.draftId,
   };

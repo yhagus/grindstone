@@ -38,6 +38,13 @@ export interface OngoingUpload extends AttachmentUpload {
   reserving: Promise<unknown>;
 }
 
+/** The steps in which leaving would interrupt an upload. After a failure, there is nothing left to interrupt. */
+const RUNNING_STEPS: readonly UploadState["step"][] = ["waiting", "sending", "confirming"];
+
+export function isUploadRunning({ step }: UploadState): boolean {
+  return RUNNING_STEPS.includes(step);
+}
+
 /** What came of an attempt to cancel. "unknown" leaves the upload there, as failed. */
 export type CancelOutcome = "cancelled" | "attached" | "unknown";
 

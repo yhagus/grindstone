@@ -63,6 +63,16 @@ export interface RichTextName {
   name: string;
 }
 
+/** The names that the API gives for what a text refers to, as `<RichText>` takes them. */
+export function toRichTextNames(
+  entries: readonly ({ name: string } & ({ userId: string } | { attachmentId: string }))[] = [],
+): RichTextName[] {
+  return entries.map((entry) => ({
+    id: "userId" in entry ? entry.userId : entry.attachmentId,
+    name: entry.name,
+  }));
+}
+
 /** Something to choose for a text, in the list beside the cursor. */
 export interface RichTextOption extends RichTextName {
   detail?: string;
@@ -382,4 +392,65 @@ function isSameMarks(
 /** How many characters the API counts in `text`. */
 export function countCharacters(text: string): number {
   return Array.from(text).length;
+}
+
+/** Says which references of a text may stay. */
+export type ReferenceFilter = (kind: "mention" | "attachment", id: string) => boolean;
+
+/** A reference as the editor writes it, or as somebody types it. */
+const WRITTEN_REFERENCE = new RegExp(
+  `\\[(?:\\\\.|[^\\]\\\\])*\\]\\((mention|attachment):(${UUID})\\)`,
+  "gi",
+);
+
+/** Whether `text` refers to anybody or anything that `isKept` refuses. What stands in code refers to nothing. */
+export function hasOtherReferences(text: string, isKept: ReferenceFilter): boolean {
+  return listReferences(listNodes(parseRichText(text, "description"))).some(
+    ({ kind, id }) => !isKept(kind, id),
+  );
+}
+
+/** Puts the words of `describe` in the place of the references that `isKept` refuses. */
+export function replaceOtherReferences(
+  text: string,
+  isKept: ReferenceFilter,
+  describe: (kind: "mention" | "attachment") => string,
+): string {
+  const { blocks, after } = parseRichText(text, "description");
+  const written = blocks.map(({ node, source, before }) => {
+    const refused = listReferences([node]).filter(({ kind, id }) => !isKept(kind, id));
+    if (refused.length === 0) return before + source;
+    const isRefused = (id: string): boolean =>
+      refused.some((reference) => reference.id === id.toLowerCase());
+    return (
+      before +
+      source.replace(WRITTEN_REFERENCE, (reference, kind: string, id: string) => {
+        if (!isRefused(id)) return reference;
+        return describe(kind.toLowerCase() === "mention" ? "mention" : "attachment");
+      })
+    );
+  });
+  return written.join("") + after;
+}
+
+function listReferences(
+  blocks: readonly RichTextBlock[],
+): { kind: "mention" | "attachment"; id: string }[] {
+  return blocks.flatMap((block) => {
+    switch (block.type) {
+      case "horizontalRule":
+        return [];
+      case "blockquote":
+        return listReferences(block.content);
+      case "bulletList":
+      case "taskList":
+      case "orderedList":
+        return block.content.flatMap(({ content }) => listReferences(content));
+      default:
+        return (block.content ?? []).flatMap((node) => {
+          if (node.type === "mention") return { kind: node.type, id: node.attrs.userId };
+          return node.type === "attachment" ? { kind: node.type, id: node.attrs.attachmentId } : [];
+        });
+    }
+  });
 }

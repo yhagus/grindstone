@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
 
-import { createUser } from "./support/accounts";
+import { asAdministrator, asUser, createUser, findUserId } from "./support/accounts";
 import type { Account } from "./support/accounts";
 import {
   attachFile,
@@ -13,6 +13,7 @@ import {
   textFile,
 } from "./support/attachments";
 import { findFaintParts } from "./support/contrast";
+import { apiUrl } from "./support/environment";
 import { createItemIn, createPlace } from "./support/itemLifecycle";
 import type { WorkPlace } from "./support/itemLifecycle";
 import { PHONE } from "./support/navigation";
@@ -27,10 +28,9 @@ import {
 import type { RichTextText } from "./support/richText";
 import { submitSignInForm } from "./support/signIn";
 import { changeWorkItem, readWorkItem } from "./support/workItems";
-import { addMemberWith, grantOf } from "./support/workspaceRoles";
+import { addMemberWith, assignRoles, grantOf } from "./support/workspaceRoles";
 
-/** Somebody who is in no workspace of the test. */
-const STRANGER = "0b7e1c52-6a3f-4d18-9c40-2f5a8e6d7b91";
+const READER = [grantOf("folder.view"), grantOf("work_item.view"), grantOf("work_item.view_field")];
 
 /** Text from before descriptions had formatting, with much that means something in Markdown. */
 const PLAIN_TEXT = [
@@ -55,6 +55,26 @@ async function createDescribed(request: APIRequestContext, description: string) 
   const item = await createItemIn(request, place, "Ship it");
   if (description) await changeWorkItem(request, place.workspace, owner, "ATL-1", { description });
   return { owner, place, item };
+}
+
+/** The same with a description that mentions "Secret Agent", who may no longer view the work item. */
+async function createMentioningFormer(
+  request: APIRequestContext,
+  describe: (formerId: string) => string,
+) {
+  const created = await createDescribed(request, "");
+  const { owner, place } = created;
+  const former = await createUser(request, ["user"], "Secret Agent");
+  await addMemberWith(request, place.workspace, owner, former, READER);
+  const formerId = await readUserId(request, former);
+  const description = describe(formerId);
+  await changeWorkItem(request, place.workspace, owner, "ATL-1", { description });
+  await assignRoles(request, place.workspace, owner, former, []);
+  return { ...created, formerId };
+}
+
+function readUserId(request: APIRequestContext, account: Account): Promise<string> {
+  return asAdministrator(request, (headers) => findUserId(request, headers, account));
 }
 
 async function openItem(
@@ -155,16 +175,12 @@ for (const text of RICH_TEXT_LANGUAGES) {
       page,
       request,
     }) => {
-      const { owner, place } = await createDescribed(
+      const { owner, place, formerId } = await createMentioningFormer(
         request,
-        `Ask [@Secret Agent](mention:${STRANGER})`,
+        (id) => `Ask [@Secret Agent](mention:${id})`,
       );
       const ada = await createUser(request, ["user"]);
-      await addMemberWith(request, place.workspace, owner, ada, [
-        grantOf("folder.view"),
-        grantOf("work_item.view"),
-        grantOf("work_item.view_field"),
-      ]);
+      await addMemberWith(request, place.workspace, owner, ada, READER);
       await openItem(page, owner, place, text);
       const { editor } = descriptionOf(page, text);
       await expect(editor).toHaveText(`Ask ${text.someone}`);
@@ -189,7 +205,7 @@ for (const text of RICH_TEXT_LANGUAGES) {
       const saved = await readDescription(request, place);
       expect(saved).toMatch(
         new RegExp(
-          `^Ask \\[@Secret Agent\\]\\(mention:${STRANGER}\\) or \\[@${ada.name}\\]\\(mention:[0-9a-f-]{36}\\) today$`,
+          `^Ask \\[@Secret Agent\\]\\(mention:${formerId}\\) or \\[@${ada.name}\\]\\(mention:[0-9a-f-]{36}\\) today$`,
         ),
       );
       await expect(page.getByText("Secret Agent")).toHaveCount(0);
@@ -199,19 +215,12 @@ for (const text of RICH_TEXT_LANGUAGES) {
       page,
       request,
     }) => {
-      const { owner, place, item } = await createDescribed(
-        request,
-        `Old [secret.txt](attachment:${STRANGER}) `,
-      );
+      const { owner, place, item } = await createDescribed(request, "See ");
       const reader = await createUser(request, ["user"]);
-      await addMemberWith(request, place.workspace, owner, reader, [
-        grantOf("folder.view"),
-        grantOf("work_item.view"),
-        grantOf("work_item.view_field"),
-      ]);
+      await addMemberWith(request, place.workspace, owner, reader, READER);
       await openItem(page, owner, place, text);
       const { editor, control } = descriptionOf(page, text);
-      await expect(editor).toHaveText(`Old ${text.file} `);
+      await expect(editor).toHaveText("See ");
       const words = ATTACHMENT_LANGUAGES.find(({ locale }) => locale === text.locale);
       const { choose, files } = attachmentsOf(page, words);
       await chooseFiles(page, choose, [textFile("notes.txt")]);
@@ -226,15 +235,13 @@ for (const text of RICH_TEXT_LANGUAGES) {
       await saveDescription(page, text);
       const [attached] = (await readAttachments(request, place, item)).items;
       expect(await readDescription(request, place)).toBe(
-        `Old [secret.txt](attachment:${STRANGER}) [notes.txt](attachment:${attached?.id})`,
+        `See [notes.txt](attachment:${attached?.id})`,
       );
 
       await page.context().clearCookies();
       await openItem(page, reader, place, text);
       await expect(page.getByRole("heading", { name: "Ship it" })).toBeVisible();
       const description = page.getByRole("region", { name: text.description });
-      await expect(description).toContainText(`Old ${text.file}`);
-      await expect(description).not.toContainText("secret.txt");
       await expect(editor).toHaveCount(0);
       const download = description.getByRole("button", { name: text.download("notes.txt") });
       const saved = await saveFile(page, download);
@@ -306,11 +313,7 @@ test("shows formatting, and markup as text, to somebody who may only read", asyn
   ].join("\n");
   const { owner, place } = await createDescribed(request, markdown);
   const reader = await createUser(request, ["user"]);
-  await addMemberWith(request, place.workspace, owner, reader, [
-    grantOf("folder.view"),
-    grantOf("work_item.view"),
-    grantOf("work_item.view_field"),
-  ]);
+  await addMemberWith(request, place.workspace, owner, reader, READER);
   await openItem(page, reader, place);
   const description = page.getByRole("region", { name: "Description" });
 
@@ -337,32 +340,45 @@ test("shows the names that the API resolves, in place of those in the text", asy
   page,
   request,
 }) => {
-  const { owner, place } = await createDescribed(
-    request,
-    `Ask [@Former Name](mention:${STRANGER}) about [old.txt](attachment:${STRANGER})`,
-  );
-  // TODO: write both references through the API once it resolves them, without this answer.
+  const { owner, place, item } = await createDescribed(request, "");
+  const ben = await createUser(request, ["user"], "Ben Carter");
+  await addMemberWith(request, place.workspace, owner, ben, READER);
+  await attachFile(request, place, item, textFile("new.txt"));
+  const [file] = (await readAttachments(request, place, item)).items;
+  const benId = await readUserId(request, ben);
+  await changeWorkItem(request, place.workspace, owner, "ATL-1", {
+    description: `Ask [@Former Name](mention:${benId}) about [old.txt](attachment:${file?.id})`,
+  });
+  await openItem(page, ben, place);
+  const description = page.getByRole("region", { name: "Description" });
+  await expect(description).toContainText("Ask @Ben Carter about new.txt");
+
+  // The API names only what the user may see now.
   await page.route("**/work-item-addresses/ATL-1", async (route) => {
     const response = await route.fetch();
     const json = {
       ...(await response.json()),
-      descriptionMentions: [{ userId: STRANGER, name: "Current Name" }],
-      descriptionAttachments: [{ attachmentId: STRANGER, name: "new.txt" }],
+      descriptionMentions: [],
+      descriptionAttachments: [],
     };
     await route.fulfill({ response, json });
   });
-  await openItem(page, owner, place);
-  await expect(descriptionOf(page).editor).toHaveText("Ask @Current Name about new.txt");
+  await page.reload();
+  await expect(description).toContainText("Ask someone about file");
+  await expect(description).not.toContainText("old.txt");
 });
 
 test("keeps an edit after somebody else changed the description", async ({ page, request }) => {
-  const { owner, place } = await createDescribed(request, "First");
+  const { owner, place, formerId } = await createMentioningFormer(
+    request,
+    (id) => `[@Secret Agent](mention:${id})`,
+  );
   await openItem(page, owner, place);
   const { editor } = descriptionOf(page);
   await editor.press("ControlOrMeta+End");
   await editor.pressSequentially(" mine");
   await changeWorkItem(request, place.workspace, owner, "ATL-1", {
-    description: "**Theirs** [@Secret Agent](mention:" + STRANGER + ")",
+    description: `**Theirs** [@Secret Agent](mention:${formerId})`,
   });
   const group = page.getByRole("group", { name: "Description", exact: true });
   const alert = group.getByRole("alert");
@@ -370,7 +386,7 @@ test("keeps an edit after somebody else changed the description", async ({ page,
   await expect(alert.locator("strong")).toHaveText("Theirs");
   await expect(alert).toContainText("Theirs someone");
   await expect(alert).not.toContainText("Secret Agent");
-  await expect(editor).toHaveText("First mine");
+  await expect(editor).toHaveText("someone mine");
   expect(await findFaintParts(page, "[role=alert]")).toEqual([]);
 
   await alert.getByRole("button", { name: "Discard my input" }).click();
@@ -443,6 +459,34 @@ test("creates a work item with a formatted description, also from a draft", asyn
   );
 });
 
+test("creates a work item from a draft whose references are out of date", async ({
+  page,
+  request,
+}) => {
+  const { owner, place, formerId } = await createMentioningFormer(request, () => "");
+  const values = {
+    title: "Write the copy",
+    description: `# Ask\n\n- [@Secret Agent](mention:${formerId}) about [old.txt](attachment:${formerId})`,
+  };
+  await asUser(request, owner, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${place.workspace.id}/work-item-drafts`;
+    const creation = await request.post(url, { headers, data: { listId: place.listId, values } });
+    expect(creation.status(), await creation.text()).toBe(201);
+  });
+  await page.goto(`/${place.workspace.slug}/work-items/drafts`);
+  await submitSignInForm(page, owner);
+  await page.getByRole("button", { name: /^Continue/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(descriptionOf(dialog).editor).toHaveText("Asksomeone about file");
+  await expect(
+    dialog.getByText(/^This text mentions somebody who cannot view this list/),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Create work item" }).click();
+  await expect(page.getByText("ATL-2 is created.").first()).toBeVisible();
+  const { description } = await readWorkItem(request, place.workspace, owner, "ATL-2");
+  expect(description).toBe("# Ask\n\n- someone about file");
+});
+
 test("fills in a formatted description from a template", async ({ page, request }) => {
   const owner = await createUser(request, ["user"]);
   const place = await createPlace(request, owner);
@@ -493,9 +537,9 @@ test("reaches every control with the arrow keys and leaves with Tab", async ({ p
 for (const theme of ["light", "dark"] as const) {
   test(`fits a phone and stays readable in the ${theme} theme`, async ({ page, request }) => {
     await page.setViewportSize(PHONE);
-    const { owner, place, item } = await createDescribed(
+    const { owner, place, item } = await createMentioningFormer(
       request,
-      `> Quote with \`code\`\n\n### Small\n\n[@X](mention:${STRANGER}) https://example.com/a`,
+      (id) => `> Quote with \`code\`\n\n### Small\n\n[@X](mention:${id}) https://example.com/a`,
     );
     await savePreferences(request, owner, { theme });
     await attachFile(request, place, item, textFile("notes.txt"));

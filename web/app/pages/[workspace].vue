@@ -63,7 +63,10 @@ watch(
   <!-- Another workspace starts its pages afresh, so that nothing of the previous one stays, and so does
        another folder or list. A page with pages of its own, which is the second record of the route,
        stays while these change. -->
-  <NuxtPage v-if="workspace" :workspace="workspace" :page-key="toPageKey" />
+  <div v-if="workspace">
+    <NuxtPage :workspace="workspace" :page-key="toPageKey" />
+    <WorkItemCreationDialog :key="workspace.id" :workspace="workspace" />
+  </div>
 
   <div v-else-if="isUnavailable" class="space-y-4">
     <h1 class="text-3xl font-semibold tracking-tight">{{ messages.unavailable.title }}</h1>

@@ -88,6 +88,12 @@ async function retry(): Promise<void> {
         :project="project"
         :settings="workItemSettings"
       />
+      <WorkItemTemplateSettings
+        v-if="workItemSettings"
+        :key="`templates:${project.id}`"
+        :workspace="workspace"
+        :project="{ id: project.id, settings: workItemSettings }"
+      />
       <FieldSettings
         :key="project.id"
         :workspace-id="workspace.id"

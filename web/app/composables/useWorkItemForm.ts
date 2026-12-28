@@ -7,12 +7,24 @@ interface LoadedWorkItemForm {
   reload(): Promise<void>;
 }
 
-/** What the user can choose for a new work item in a list, for whoever may create one there. */
-export function useWorkItemForm(workspaceId: string, listId: string): LoadedWorkItemForm {
+/**
+ * What the user can choose for a new work item in a list, for whoever may create one there. With `start`,
+ * the form also has the values of that draft or template, as far as they can be set there.
+ */
+export function useWorkItemForm(
+  workspaceId: string,
+  listId: string,
+  start?: FormStart,
+): LoadedWorkItemForm {
   const { $api } = useNuxtApp();
-  const params = { path: { workspaceId, listId } };
+  const query = {
+    templateId: start?.kind === "template" ? start.id : undefined,
+    draftId: start?.kind === "draft" ? start.id : undefined,
+  };
+  const params = { path: { workspaceId, listId }, query };
+  const startKey = start ? `:${start.kind}:${start.id}:${start.revision}` : "";
   const { answer, failure, reload } = useSharedAnswer(
-    `workspace:${workspaceId}:list:${listId}:work-item-form`,
+    `workspace:${workspaceId}:list:${listId}:work-item-form${startKey}`,
     () =>
       unwrap(
         $api.GET("/api/v1/workspaces/{workspaceId}/lists/{listId}/work-item-form", { params }),

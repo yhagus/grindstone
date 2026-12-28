@@ -14,6 +14,10 @@ Modules group work by deliverable or functional area independently of the folder
 
 Record the results using the [status category behavior](0007-reuse-workflows-and-configure-status-categories.md#statuses-and-categories) in effect at closure. Transferring unfinished items to another cycle preserves their contribution to the original cycle's history.
 
+The snapshot copies the facts about each work item instead of totals, because the totals depend on who looks. It includes archived items and those that left the cycle after its start, and leaves out what is in the Trash at closure. A later deletion, archiving or move changes only who may see an item's facts. A purge removes them.
+
+Carry unfinished work forward once, to a cycle that starts later. An item goes along if it is still unfinished, in the project, neither archived nor in the Trash, and in no other active cycle. Managing cycles is enough for that, so items hidden from the person who closes the cycle move too and are reported only as a number.
+
 For example, January closes with 25 completed items. In February, the team changes the Delivered category to count as work in progress. The January report still shows 25 completed items. Live reports use the new definition.
 
 The snapshot preserves the historical facts. [Current viewer permissions](0014-evaluate-reports-with-viewer-permissions.md#access-to-results) determine which of those facts a person can see, including in totals and exports.

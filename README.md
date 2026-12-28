@@ -863,7 +863,11 @@ A cycle is a period for which a project plans work. The paths follow
 | `PATCH …/cycles/{cycleId}` with `{"updatedAt": "<updatedAt>", "endDate": "2027-01-22"}` | `cycle.manage` | Changes the given fields |
 | `DELETE …/cycles/{cycleId}` | `cycle.manage` | Deletes a cycle that nobody started |
 | `POST …/cycles/{cycleId}/start` | `cycle.manage` | Makes a planned cycle active, whatever its dates are |
-| `GET …/cycles/{cycleId}/items` | As for the cycle | Lists its work items, the newest first |
+| `POST …/cycles/{cycleId}/close` with `{"destinationId": "<cycle ID>"}` or without a body | `cycle.manage` | Closes an active cycle and records its results. With a destination it transfers the unfinished work too |
+| `POST …/cycles/{cycleId}/transfer` with `{"destinationId": "<cycle ID>"}` | `cycle.manage` | Puts the unfinished work of a closed cycle into another one, once |
+| `GET …/cycles/{cycleId}/report` | As for the cycle | Shows the workload by assignee and the changes of the scope since the start |
+| `GET …/cycles/{cycleId}/results` | As for the cycle | Lists the work items of a closed cycle as they were at its closure, the newest first |
+| `GET …/cycles/{cycleId}/items` | As for the cycle | Lists its work items as they are now, the newest first |
 | `POST …/cycles/{cycleId}/items` with `{"itemIds": ["<work item ID>"]}` | `work_item.edit_field` for `cycles` on each | Adds up to 100 work items, all of them or none |
 | `DELETE …/cycles/{cycleId}/items/{itemId}` | `work_item.edit_field` for `cycles` | Takes the work item out |
 | `GET …/cycle-settings` | Reaching the project | Shows `allowsParallelCycles` with the `updatedAt` of the project |
@@ -886,7 +890,25 @@ A cycle is a period for which a project plans work. The paths follow
 - The progress is that of the [estimation](#estimation), for the work items of the cycle whose cycles the caller may view.
 - Somebody who reaches only a part of the project finds the cycles with a work item whose cycles they may view, with `"isLimited": true`
   and without the description. Every other cycle is 404 `NOT_FOUND`.
-- The other conflicts are 409 `CYCLE_CHANGED`, `CYCLE_NOT_PLANNED` for the start or deletion of a cycle that was started, `CYCLE_CLOSED`,
+- The closure copies the facts about each work item: key, title, status, category with its effect, estimate and assignees, and whether it
+  was there at the start. `progress`, the report and the results of a closed cycle come from these copies, so no later change of a
+  status, category, scale, estimate or name alters them. Only a purge of a work item takes its facts away. Who may see the
+  facts is decided by the rights of now, also for work items in the Trash, in the archive or in another project.
+- Before the closure the same report comes from the work items as they are, without archived ones. The closure records archived ones as
+  well, and nothing that is in the Trash at that moment.
+- `scope` counts what came and went after the start. A work item that came and left again is in `added` and in `removed`.
+  `initialCount` and `added` without `removed` are what the cycle has. A transfer after the closure removes nothing.
+- In `workload` a work item with several assignees counts in full for each of them. Those whose assignees the caller may not view are in no
+  share, and an estimate that the caller may not view is in no sum.
+- A transfer takes the work items that were neither completed nor cancelled at the closure and are not so now. It leaves behind and only counts
+  what is archived, in the Trash, in another project or in another active cycle. What the destination has already stays there
+  once. The caller needs no right for the work items. `transfer` in the answer counts all of them and how many are hidden from the caller.
+- The destination is a cycle of the project that is not closed and starts after the closed one starts. Any other answers 400
+  `VALIDATION_FAILED` on `destinationId`, and then the cycle is not closed either.
+- A repeated closure or transfer answers as the first one did and changes nothing. A closure that names a destination after one without it
+  does the transfer. Another destination answers 409 `CYCLE_ALREADY_TRANSFERRED`, until the cycle that got the work is deleted.
+- The other conflicts are 409 `CYCLE_CHANGED`, `CYCLE_NOT_ACTIVE` for the closure of a planned cycle, `CYCLE_NOT_CLOSED` for the transfer or
+  results of a cycle that is not closed, `CYCLE_NOT_PLANNED` for the start or deletion of a cycle that was started, `CYCLE_CLOSED`,
   `PROJECT_CHANGED` and `PROJECT_ARCHIVED`.
 
 #### Modules
@@ -1479,7 +1501,7 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, and of their relationships and parents, such as `work_item.link` with an `other_item_id` and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.start` with a `cycle_id`, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

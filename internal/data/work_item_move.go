@@ -17,7 +17,7 @@ func (s *Store) DetailedWorkItems(ctx context.Context, workspaceID string, ids [
 		return nil, err
 	}
 	slices.Reverse(items)
-	return items, fillCustomFields(db, items)
+	return items, fillCustomFields(db, items, nil)
 }
 
 func (w workspaceWriter) DetailedWorkItems(ctx context.Context, workspaceID string, ids []string) ([]biz.WorkItem, error) {

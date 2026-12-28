@@ -140,11 +140,12 @@ message WorkItemView {
   google.protobuf.Timestamp updated_at = 18;
   // Absent unless the work item is archived.
   optional google.protobuf.Timestamp archived_at = 19;
-  // The keys of the fields that the caller may edit. In a list of work items without the
-  // custom ones.
+  // The keys of the fields that the caller may edit. In a list of work items only a query
+  // names custom ones, those among its fields.
   optional FieldKeys editable_fields = 20;
   // The values of the custom fields by key, null for none. It has every field that the list
-  // enables and every other one with a value. Absent in a list of work items.
+  // enables and every other one with a value. In a list of work items only a query has them,
+  // those among its fields.
   optional google.protobuf.Struct custom_fields = 21;
   // In the order of the statuses that they lead to.
   optional Transitions transitions = 22;
@@ -316,14 +317,32 @@ message QueryWorkItemsRequest {
   // next_cursor of the page before, with the same query.
   optional string cursor = 12 [(buf.validate.field).string.max_len = 40000];
   optional int32 limit = 13 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // The keys of the custom fields to show in the work items. They do not matter to a cursor.
+  repeated string fields = 14 [(buf.validate.field).repeated.max_items = 50];
+  // How many of the first work items to show in each group, instead of items. It needs
+  // group_by, and neither group nor cursor.
+  optional int32 group_limit = 15 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
 }
 message QueryWorkItemsResponse {
+  // A list of its own, so that a group without it differs from an empty one.
+  message Items { repeated WorkItemView values = 1; }
   message Group {
     // An ID, an option, an effect, a date, true or false. Empty for no value.
     string value = 1;
     int32 count = 2;
+    // The first ones with group_limit, in the first 50 groups. Absent in any other.
+    optional Items items = 3;
+    // The cursor for the rest of the group, with the same query and value as group. Absent
+    // without a rest and without items.
+    optional string next_cursor = 4;
   }
-  // As a list of work items shows them.
+  message Reference {
+    string id = 1;
+    string key = 2;
+    string title = 3;
+  }
+  message References { repeated Reference values = 1; }
+  // As a list of work items shows them. Empty with group_limit.
   repeated WorkItemView items = 1;
   // How many match on all pages, whatever group limits the items to.
   int32 total = 2;
@@ -331,6 +350,9 @@ message QueryWorkItemsResponse {
   repeated Group groups = 3;
   // Absent on the last page.
   optional string next_cursor = 4;
+  // The work items that the shown values of custom fields refer to, each once. Absent
+  // without fields.
+  optional References references = 5;
 }
 
 message WorkItemLabelIds {

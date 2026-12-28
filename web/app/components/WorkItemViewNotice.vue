@@ -4,7 +4,7 @@ import { CircleAlert, Info, TriangleAlert } from "@lucide/vue";
 import { workItemViewMessages } from "~/messages/workItemViews";
 
 /** A part of a view that the user cannot use now. */
-type BrokenPart = "filter" | "sorts" | "groupBy" | "properties";
+type BrokenPart = "filter" | "sorts" | "groupBy" | "properties" | "links";
 
 /**
  * Says what is special about the view on the page: that it is gone, that parts of it no longer work, that its

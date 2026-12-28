@@ -3,6 +3,7 @@ import type { Component } from "vue";
 
 import WorkItemBoardLayout from "~/components/WorkItemBoardLayout.vue";
 import WorkItemCalendarLayout from "~/components/WorkItemCalendarLayout.vue";
+import WorkItemGanttLayout from "~/components/WorkItemGanttLayout.vue";
 import WorkItemListLayout from "~/components/WorkItemListLayout.vue";
 import WorkItemSpreadsheetLayout from "~/components/WorkItemSpreadsheetLayout.vue";
 import type { QueryPlace } from "~/composables/useQueryFieldChoices";
@@ -75,6 +76,7 @@ export const WORK_ITEM_LAYOUTS: Partial<Record<ViewLayout, Component>> = {
   board: WorkItemBoardLayout,
   calendar: WorkItemCalendarLayout,
   spreadsheet: WorkItemSpreadsheetLayout,
+  gantt: WorkItemGanttLayout,
 };
 
 export const LAYOUT_ICONS: Record<ViewLayout, Component> = {

@@ -53,8 +53,11 @@ export function useSavedViews(workspaceId: string, place: QueryPlace): SavedView
     `workspace:${workspaceId}:views:${place.listId ?? place.folderId ?? place.projectId ?? ""}`,
     load,
   );
-  onScopeDispose(onTabReturn(() => void reload()));
-  useLiveReload(workspaceId, reload, { isReadAtStart: true, alsoAfter: "views" });
+  useLiveReload(workspaceId, reload, {
+    isReadAtStart: true,
+    isReadOnReturn: true,
+    alsoAfter: "views",
+  });
 
   return {
     views: answer,

@@ -17,7 +17,7 @@ useHead({ title: () => messages.value.drafts.title });
 announceBreadcrumbs(() => [
   { label: messages.value.drafts.title, path: toDraftsPath(props.workspace.slug) },
 ]);
-onScopeDispose(onTabReturn(() => void reload()));
+useReadOnReturn(() => reload());
 
 function nameDraft({ values }: WorkItemDraft): string {
   return values.title?.trim() || messages.value.drafts.untitled;

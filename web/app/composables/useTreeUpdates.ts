@@ -25,16 +25,16 @@ export function useTreeUpdates(): void {
   const { reload, isOutdated } = useWorkspaceTree();
   const { problem, reportProblem, clearNotice } = useTreeNotice();
 
-  function check(): void {
-    if (workspace.value) void reload();
+  async function check(): Promise<void> {
+    if (workspace.value) await reload();
   }
 
   watch([() => route.params.workspace, () => route.path], ([address], [previousAddress]) => {
     // Another workspace loads its tree anyway.
-    if (address === previousAddress) check();
+    if (address === previousAddress) void check();
   });
 
-  onScopeDispose(onTabReturn(check));
+  useReadOnReturn(check);
 
   watch(isOutdated, (isStillOutdated) => {
     if (!isStillOutdated && problem.value?.kind === "not-refreshed") clearNotice();
@@ -53,7 +53,7 @@ export function useTreeUpdates(): void {
       }
       if (schemaPath === TREE_PATH) return;
       const refusal = await readRefusal(response);
-      if (isRefusal(refusal, "NOT_FOUND") || isRefusal(refusal, "AUTH_FORBIDDEN")) check();
+      if (isRefusal(refusal, "NOT_FOUND") || isRefusal(refusal, "AUTH_FORBIDDEN")) void check();
     },
   };
   $api.use(changeCheck);

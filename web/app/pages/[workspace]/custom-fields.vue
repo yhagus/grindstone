@@ -23,7 +23,7 @@ const { entries: fields, failure: fieldsFailure, reload: reloadFields } = catalo
 const failure = computed(() => fieldsFailure.value ?? permissionsFailure.value);
 const canManage = computed(() => can("field.manage"));
 
-onScopeDispose(onTabReturn(() => void reloadFields()));
+useReadOnReturn(() => reloadFields());
 
 async function retry(): Promise<void> {
   await Promise.all([reloadFields(), reloadPermissions()]);

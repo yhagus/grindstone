@@ -35,7 +35,7 @@ const {
   failure: workItemSettingsFailure,
   reload: reloadWorkItemSettings,
 } = useProjectWorkItemSettings(props.workspace.id, props.project.id);
-onScopeDispose(onTabReturn(() => void reloadWorkItemSettings()));
+useReadOnReturn(reloadWorkItemSettings, 2);
 
 const { tree } = useWorkspaceTree();
 const treeEntry = computed(() => {

@@ -19,7 +19,7 @@ const explainDraftRefusal = useDraftRefusals();
 const { openDialog, showDialog, closeDialog, returnFocus } = useFrameDialogs();
 const request = useCreationRequest();
 const creation = useWorkItemCreationSession(props.workspace.id);
-const { session, isActive, hasInput, isCreating, outcome } = creation;
+const { session, isActive, hasInput, isCreating, isSavingDraft, outcome } = creation;
 const leaving = useTemplateRef("leaving");
 
 const isShown = computed(() => isActive.value && openDialog.value === "create-work-item");
@@ -60,7 +60,7 @@ watch(isActive, (isStillActive) => {
 /** Returns whether nothing is left that the user would lose. */
 async function close(): Promise<boolean> {
   // Without the answer, nobody knows whether the input is still needed.
-  if (isCreating.value) return false;
+  if (isCreating.value || isSavingDraft.value) return false;
   if (hasInput.value) return (await leaving.value?.ask()) ?? false;
   creation.end();
   return true;

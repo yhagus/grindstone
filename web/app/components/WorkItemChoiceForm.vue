@@ -39,11 +39,7 @@ const chosen = shallowRef<WorkItem>();
 const wasTried = ref(false);
 
 const hasInput = computed(() => chosen.value !== undefined);
-const isInputLost = computed(() => !props.canEdit && hasInput.value);
 reportUnsavedEdits(hasInput);
-watch(isInputLost, (isLost) => {
-  if (isLost) void revealSection();
-});
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   const sent = chosen.value;
@@ -56,6 +52,11 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   }
   // The user may have gone on while the request was on its way.
   if (chosen.value === sent) await close();
+});
+// While the choice is on its way, nobody knows whether it is lost.
+const isInputLost = computed(() => !props.canEdit && hasInput.value && !isSubmitting.value);
+watch(isInputLost, (isLost) => {
+  if (isLost) void revealSection();
 });
 const problem = computed(
   () => error.value && (props.explain(error.value) ?? describeApiError(error.value)),
@@ -148,7 +149,7 @@ async function handleSubmit(event: Event): Promise<void> {
       </form>
     </template>
     <LostInput
-      v-else-if="chosen"
+      v-else-if="isInputLost && chosen"
       :detail="texts.permissionLost"
       :input="nameWorkItem(chosen)"
       :discard-label="messages.discardInput"

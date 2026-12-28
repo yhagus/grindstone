@@ -113,6 +113,8 @@ type record struct {
 	discussions []string
 	// inboxes are the IDs of the users whose notifications changed.
 	inboxes []string
+	// subscriptions are those that began or ended.
+	subscriptions []biz.SubscriptionChange
 
 	// sessionIDs are the sessions that the transaction names, if it does.
 	sessionIDs []string
@@ -146,7 +148,7 @@ var tableEffects = map[string]tableEffect{
 	"audit_events": noEffect, "outbox_events": noEffect, "verification_tokens": noEffect, "spent_refresh_tokens": noEffect,
 	"installation_settings": noEffect, "invitations": noEffect, "workspace_invitations": noEffect, "workspace_invitation_roles": noEffect,
 	"user_preferences": noEffect, "workspace_navigations": noEffect, "work_item_displays": noEffect,
-	// Only the subscriber sees the one, and noteInboxes describes the other.
+	// noteSubscriptions and noteInboxes describe these.
 	"work_item_subscriptions": noEffect, "notifications": noEffect,
 	"work_item_drafts": noEffect, "work_item_templates": noEffect,
 	// The work items and places in the Trash change as well.
@@ -224,8 +226,14 @@ func (r *record) change() biz.LiveChange {
 			}
 			in.Items = append(in.Items, i)
 		}
+		for _, s := range r.subscriptions {
+			// The subscriber learns of a changed work item anyway.
+			if !slices.Contains(r.items, s.ItemID) {
+				in.Subscriptions = append(in.Subscriptions, s)
+			}
+		}
 	}
-	if !in.Wide && len(in.Items) == 0 && len(in.Views) == 0 && len(in.Discussions) == 0 && len(in.Inboxes) == 0 {
+	if !in.Wide && len(in.Items)+len(in.Views)+len(in.Discussions)+len(in.Inboxes)+len(in.Subscriptions) == 0 {
 		return c
 	}
 	if len(r.workspaces) == 0 {
@@ -288,6 +296,14 @@ func (r *record) noteInboxes(userIDs ...string) {
 		if !slices.Contains(r.inboxes, id) {
 			r.inboxes = append(r.inboxes, id)
 		}
+	}
+}
+
+// noteSubscriptions names the users who began to follow the work item in the transaction, or
+// stopped.
+func (r *record) noteSubscriptions(itemID string, userIDs ...string) {
+	for _, id := range userIDs {
+		r.subscriptions = append(r.subscriptions, biz.SubscriptionChange{ItemID: itemID, UserID: id})
 	}
 }
 

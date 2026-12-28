@@ -13,7 +13,7 @@ import "google/protobuf/timestamp.proto";
 option go_package = "api/workspace/v1;workspacev1";
 
 // SavedViewService keeps the tabs over the work items of a workspace, a project, a folder or a
-// list. A tab holds how to find and show work items, and never the work items themselves.
+// list, and those of My Work. A tab holds how to find and show work items, and never the work items themselves.
 service SavedViewService {
   rpc ListSavedViews(ListSavedViewsRequest) returns (ListSavedViewsResponse) {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-item-views"};
@@ -67,6 +67,8 @@ message SavedView {
   // Whether the caller may change and delete the view.
   bool can_edit = 11;
   google.protobuf.Timestamp updated_at = 12;
+  // Whether the place is My Work of the caller, instead of any above.
+  bool in_my_work = 13;
 }
 
 // SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show
@@ -84,6 +86,8 @@ message SavedViewDefinition {
   optional PropertyKeys properties = 6;
   // Absent when no layout has a setting.
   optional SavedViewOptions options = 7;
+  // my_work of the query. Absent for none.
+  optional string my_work = 8 [(buf.validate.field).string = {in: ["today", "overdue", "upcoming", "no_due_date", "created", "subscribed", "delegated", "completed"]}];
 }
 
 // SavedViewOptions has a message for each layout with settings of its own. They stay while
@@ -145,6 +149,8 @@ message ListSavedViewsRequest {
   optional string project_id = 2 [(buf.validate.field).string.uuid = true];
   optional string folder_id = 3 [(buf.validate.field).string.uuid = true];
   optional string list_id = 4 [(buf.validate.field).string.uuid = true];
+  // True for My Work, without the three above. Its views are personal.
+  optional bool in_my_work = 5;
 }
 message ListSavedViewsResponse {
   // In the order of the caller. Those that they did not arrange come last, the oldest first.
@@ -165,6 +171,8 @@ message CreateSavedViewRequest {
   optional string visibility = 6 [(buf.validate.field).string = {in: ["personal", "shared"]}];
   string layout = 7 [(buf.validate.field).string = {in: ["list", "board", "calendar", "spreadsheet", "gantt", "timeline"]}];
   SavedViewDefinition definition = 8;
+  // True for My Work, without the three above. Its views are personal.
+  optional bool in_my_work = 9;
 }
 message ReplaceSavedViewOrderRequest {
   string workspace_id = 1;
@@ -179,6 +187,8 @@ message ReplaceSavedViewOrderRequest {
       string: {uuid: true}
     }
   }];
+  // True for My Work, without the three above. Its views are personal.
+  optional bool in_my_work = 6;
 }
 message GetSavedViewRequest {
   string workspace_id = 1;

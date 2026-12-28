@@ -206,7 +206,7 @@ func (uc WorkItemUsecase) saveEdits(ctx context.Context, w WorkItemWriter, actor
 		if len(e.changes) == 0 {
 			continue
 		}
-		if err := w.UpdateWorkItem(ctx, e.after); err != nil {
+		if err := w.UpdateWorkItem(ctx, e.after, actor.UserID); err != nil {
 			return err
 		}
 		a, err := newItemActivity(e.kind, e.after, actor, e.changes)

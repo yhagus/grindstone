@@ -161,6 +161,12 @@ db-status:
 storage-init:
 	go run ./cmd/storage init
 
+# Shows whether the server reaches the storage and what the files take. Fails
+# unless the storage is ready.
+.PHONY: storage-status
+storage-status:
+	go run ./cmd/storage status
+
 # Move a PostgreSQL 16 database to the pinned version, on the host with Docker.
 # docs/postgresql-upgrade.md explains the steps.
 .PHONY: db-backup db-restore
@@ -192,7 +198,7 @@ up:
 down:
 	$(DEPLOY) down
 
-.PHONY: deploy-db-migrate deploy-db-status deploy-db-seed deploy-storage-init deploy-queue-status
+.PHONY: deploy-db-migrate deploy-db-status deploy-db-seed deploy-storage-init deploy-storage-status deploy-queue-status
 deploy-db-migrate:
 	$(DEPLOY_RUN) /app/migrate api up
 
@@ -204,6 +210,9 @@ deploy-db-seed:
 
 deploy-storage-init:
 	$(DEPLOY_RUN) /app/storage api init
+
+deploy-storage-status:
+	$(DEPLOY_RUN) /app/storage api status
 
 deploy-queue-status:
 	$(DEPLOY_RUN) /app/queue api status

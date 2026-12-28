@@ -1216,6 +1216,7 @@ docker compose exec web sh /app/scripts/web-container.sh pnpm generate:api
 | `make up`, `make down`, `make deploy-…` | Run a [deployment](docs/installation.md) |
 | `make queue-status` | Show whether a worker runs and what waits for it |
 | `make storage-init` | Create the [storage bucket](#object-storage) if needed and make it private |
+| `make storage-status` | Show whether the server reaches the storage and [what the files take](#storage-diagnostics). Fails unless the storage is ready |
 | `make build` | Build every command into `bin/` |
 | `make web-check` | Check the format, lint rules and types of the web application |
 | `make web-build` | Build the web application into `web/.output/public` |
@@ -1608,6 +1609,42 @@ RustFS keeps its data in the volume `storage-data`. To keep it elsewhere, set
 directory to its user, `10001`. After you restore a copy, give the files in it to
 that user too. The data survives a replaced container and `docker compose down`,
 but `docker compose down --volumes` deletes the volume. The console is off.
+
+### Storage diagnostics
+
+`GET /api/v1/storage/diagnostics` shows an Administrator with the permission `storage:read` how the storage is
+doing. `make storage-status`, or `/app/storage status` in the production image, prints the same without a browser and
+ends with an error unless the storage is ready. Both name workspaces, but no file, work item, link or key.
+
+| Field | Holds |
+| --- | --- |
+| `status`, `checkedAt` | What the store answered just now. A store that is not ready is no failed request |
+| `usage.complete` | Confirmed files and their bytes |
+| `usage.pending` | Uploads on their way and the bytes reserved for them |
+| `usage.reclaimable` | What the next [cleanup](#cleanup-of-the-object-storage) removes. Confirmed files without a work item are in `complete` too |
+| `limits` | The largest file and the quota of each workspace. Absent without the storage keys |
+| `workspaces` | The ten that use most of their quota in bytes, with `id`, `name` and `usedBytes` |
+
+The numbers come from PostgreSQL, so an outage of the store does not change them. The server asks the store once
+and waits three seconds at most:
+
+| `status` | Means | Do |
+| --- | --- | --- |
+| `ready` | The server reaches the bucket at `STORAGE_ENDPOINT` with its keys | Nothing. If transfers still fail in browsers, see below |
+| `unreachable` | No answer at `STORAGE_ENDPOINT`, or one that the store cannot work now | Start the store, or correct the address or the network. Lists of files keep working, and transfers continue without a restart of the server |
+| `misconfigured` | The store refuses the keys or has no such bucket | Compare `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_REGION` and `STORAGE_BUCKET` with the store, and the clocks of both. Restart the server after a change. For a missing bucket run `make storage-init` |
+| `not_configured` | The storage keys are empty, so nobody can add a file | Run `make setup`, or set the keys of your store, and restart the server |
+
+The cause is in the log as `object storage failed`, without a key or a link. The command prints it too.
+
+The status is about `STORAGE_ENDPOINT` only. When it is `ready` and browsers still cannot transfer files, the
+fault is at `STORAGE_PUBLIC_ENDPOINT`: its address, its certificate, a proxy in front of it or the cross-origin
+rules. Step 2 of [Checking a store](#checking-a-store) finds out which.
+
+A workspace whose quota is used up gets room again when uploads expire, and when deleted work items are purged from
+the [Trash](#trash) and the [cleanup](#cleanup-of-the-object-storage) has removed their files. A work item in the Trash
+keeps its room. To give every workspace more, raise `STORAGE_WORKSPACE_QUOTA_MB` and restart the server. A lower
+limit removes nothing: it only refuses new files.
 
 ### Checking a store
 

@@ -177,7 +177,7 @@ func (s *QueueServer) Start() error {
 		case reclaimTask:
 			run, name, attr = s.tasks.Reclaim, "storage.reclaim", "storage.file_id"
 		case sweepTask:
-			run, name, attr = nil, "storage.sweep", "storage.file_id"
+			run, name, attr = nil, "storage.sweep", "" // It is about no single file.
 			if s.tasks.Sweep != nil {
 				run = func(ctx context.Context, _ string) error { return s.tasks.Sweep(ctx) }
 			}
@@ -187,8 +187,11 @@ func (s *QueueServer) Start() error {
 		if run == nil {
 			return fmt.Errorf("no object storage for task %q: %w", t.Type(), asynq.SkipRetry)
 		}
-		ctx, span := telemetry.Tracer().Start(ctx, name, trace.WithSpanKind(trace.SpanKindConsumer),
-			trace.WithAttributes(attribute.String("messaging.system", "asynq"), attribute.String(attr, id)))
+		attributes := []attribute.KeyValue{attribute.String("messaging.system", "asynq")}
+		if attr != "" {
+			attributes = append(attributes, attribute.String(attr, id))
+		}
+		ctx, span := telemetry.Tracer().Start(ctx, name, trace.WithSpanKind(trace.SpanKindConsumer), trace.WithAttributes(attributes...))
 		defer span.End()
 		// asynq drops a task whose own context ends without waiting for it, so
 		// interrupt only the work itself.

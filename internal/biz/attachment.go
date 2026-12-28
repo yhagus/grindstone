@@ -331,15 +331,7 @@ func (uc AttachmentUsecase) Relink(ctx context.Context, actor Actor, workspaceID
 	if uc.Files == nil {
 		return AttachmentUpload{}, Unavailable
 	}
-	var a Attachment
-	err = uc.Items.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
-		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
-		if err != nil {
-			return err
-		}
-		_, a, err = findUpload(ctx, r, actor, workspace.ID, itemID, id)
-		return err
-	})
+	a, err := uc.readUpload(ctx, actor, workspaceID, itemID, id)
 	if err != nil {
 		return AttachmentUpload{}, err
 	}
@@ -482,15 +474,7 @@ func (uc AttachmentUsecase) Confirm(ctx context.Context, actor Actor, workspaceI
 	if uc.Files == nil {
 		return Attachment{}, Unavailable
 	}
-	var a Attachment
-	err = uc.Items.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
-		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
-		if err != nil {
-			return err
-		}
-		_, a, err = findUpload(ctx, r, actor, workspace.ID, itemID, id)
-		return err
-	})
+	a, err := uc.readUpload(ctx, actor, workspaceID, itemID, id)
 	if err != nil {
 		return Attachment{}, err
 	}
@@ -508,6 +492,19 @@ func (uc AttachmentUsecase) Confirm(ctx context.Context, actor Actor, workspaceI
 	settled, err := uc.settle(ctx, actor, workspaceID, a, key, refusal)
 	uc.removeLeftovers(ctx, a.File, key, settled, err)
 	return settled, err
+}
+
+// readUpload is findUpload in a snapshot of its own, for a member of the workspace.
+func (uc AttachmentUsecase) readUpload(ctx context.Context, actor Actor, workspaceID, itemID, id string) (a Attachment, err error) {
+	err = uc.Items.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		_, a, err = findUpload(ctx, r, actor, workspace.ID, itemID, id)
+		return err
+	})
+	return a, err
 }
 
 // takeUpload copies what the browser sent for f to a key that no link can write, and

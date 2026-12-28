@@ -3,12 +3,14 @@ import { CheckCheck } from "@lucide/vue";
 
 import type { components } from "~/generated/api";
 import { inboxMessages } from "~/messages/inbox";
+import { reminderMessages } from "~/messages/reminders";
 
 /** The notifications of the user in the workspace. `?view=` names one of the views. */
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
 const route = useRoute();
 const messages = useMessages(inboxMessages);
+const reminderTexts = useMessages(reminderMessages);
 const { describeApiError } = useApiErrorMessages();
 const { showDialog } = useFrameDialogs();
 const { counts } = useInboxCounts();
@@ -148,6 +150,10 @@ async function markAllRead(): Promise<void> {
       </Button>
     </div>
     <InboxViewTabs :view="view" />
+    <template v-if="view === 'reminders'">
+      <ScheduledReminders :workspace="workspace" />
+      <h2 class="pt-4 text-base font-semibold">{{ reminderTexts.arrived }}</h2>
+    </template>
 
     <p role="status" class="sr-only">{{ outcome }}</p>
     <p role="status" class="text-sm text-muted-foreground empty:hidden">

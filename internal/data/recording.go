@@ -113,7 +113,8 @@ type record struct {
 	discussions []string
 	// inboxes are the IDs of the users whose notifications changed.
 	inboxes []string
-	// subscriptions are those that began or ended.
+	// subscriptions are those that began or ended, and the time entries that changed with their
+	// person.
 	subscriptions []biz.SubscriptionChange
 
 	// sessionIDs are the sessions that the transaction names, if it does.
@@ -151,6 +152,8 @@ var tableEffects = map[string]tableEffect{
 	// noteSubscriptions and noteInboxes describe these.
 	"work_item_subscriptions": noEffect, "notifications": noEffect, "reminders": noEffect,
 	"notification_settings": noEffect, "notification_choices": noEffect, "push_subscriptions": noEffect,
+	// noteTime describes these.
+	"time_entries": noEffect, "time_entry_intervals": noEffect,
 	"work_item_drafts": noEffect, "work_item_templates": noEffect,
 	// The work items and places in the Trash change as well.
 	"deletions": noEffect, "work_item_activities": noEffect,
@@ -305,6 +308,15 @@ func (r *record) noteInboxes(userIDs ...string) {
 func (r *record) noteSubscriptions(itemID string, userIDs ...string) {
 	for _, id := range userIDs {
 		r.subscriptions = append(r.subscriptions, biz.SubscriptionChange{ItemID: itemID, UserID: id})
+	}
+}
+
+// noteTime tells the user, and nobody else, to read the work item again, because their time on it
+// changed. Others would learn of hours that they may not view. userID is empty for a deleted
+// account.
+func (r *record) noteTime(itemID, userID string) {
+	if userID != "" {
+		r.noteSubscriptions(itemID, userID)
 	}
 }
 

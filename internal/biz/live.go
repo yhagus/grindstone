@@ -58,12 +58,13 @@ type WorkspaceChange struct {
 	Discussions []string `json:"discussions,omitempty"`
 	// Inboxes are the IDs of the users whose notifications changed. Only they learn of it.
 	Inboxes []string `json:"inboxes,omitempty"`
-	// Subscriptions are those that began or ended. Only the subscriber learns of it, as of a
-	// change of the work item.
+	// Subscriptions are those that began or ended, and the time entries that changed, with the
+	// user whom it concerns. Only they learn of it, as of a change of the work item.
 	Subscriptions []SubscriptionChange `json:"subscriptions,omitempty"`
 }
 
-// SubscriptionChange says that a user began to follow a work item, or stopped.
+// SubscriptionChange says that a user began to follow a work item or stopped, or that their time
+// on it changed.
 type SubscriptionChange struct {
 	ItemID string `json:"itemId"`
 	UserID string `json:"userId"`

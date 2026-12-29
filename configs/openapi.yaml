@@ -659,6 +659,60 @@ openapiOptions:
           the comment as well.
         responses:
           "201": {description: "The work item was created, by this request or by an earlier one with the key.", schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemView}}}
+    - method: api.workspace.v1.TimeEntryService.ListTimeEntries
+      option:
+        description: >-
+          Lists the time that people spent on a work item, the newest entry first: that of the caller, and that of others with time_entry.view_others. recordedSeconds
+          adds up no more than these entries on all pages, and nothing tells of others. Timers count there once they are stopped. Needs work_item.view.
+          Answers 404 NOT_FOUND for a work item that the caller may not view.
+    - method: api.workspace.v1.TimeEntryService.ListOpenTimers
+      option:
+        description: >-
+          Lists the running and paused timers of the caller in the workspace, the running one first, so that a client can show them again after a reload. At most one runs. A
+          timer on a work item that the caller may no longer view is missing.
+    - method: api.workspace.v1.TimeEntryService.CreateTimeEntry
+      option:
+        description: >-
+          Records time that the caller worked. Needs work_item.view and time_entry.create. Fails with 400 VALIDATION_FAILED on intervals for times that do not end after
+          their start, overlap each other or are not over, and with 409 PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or TIME_TRACKING_DISABLED.
+        responses:
+          "201": {description: The time was recorded., schema: {jsonSchema: {ref: .api.workspace.v1.TimeEntryView}}}
+    - method: api.workspace.v1.TimeEntryService.StartTimer
+      option:
+        description: >-
+          Starts a timer of the caller. The server measures it. Needs work_item.view and time_entry.create. Fails with 409 TIMER_ALREADY_OPEN while the caller has a running
+          or paused timer on the work item, TIMER_ALREADY_RUNNING while another one of theirs runs in the workspace, and PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or
+          TIME_TRACKING_DISABLED. A timer pauses when its work item is archived, deleted or moved to a project that does not track time, when its project stops tracking, and
+          when its person leaves the workspace.
+        responses:
+          "201": {description: The timer runs., schema: {jsonSchema: {ref: .api.workspace.v1.TimeEntryView}}}
+    - method: api.workspace.v1.TimeEntryService.PauseTimer
+      option:
+        description: >-
+          Pauses a timer of the caller. The pause does not count. Fails with 403 AUTH_FORBIDDEN for the timer of somebody else, and with 409 TIMER_NOT_RUNNING,
+          TIME_ENTRY_CHANGED, PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.TimeEntryService.ResumeTimer
+      option:
+        description: >-
+          Runs a paused timer of the caller again. Needs time_entry.create. Fails with 403 AUTH_FORBIDDEN for the timer of somebody else, and with 409 TIMER_NOT_PAUSED,
+          TIMER_ALREADY_RUNNING, TIME_ENTRY_CHANGED, PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or TIME_TRACKING_DISABLED.
+    - method: api.workspace.v1.TimeEntryService.StopTimer
+      option:
+        description: >-
+          Records the time of a running or paused timer, also when the project no longer tracks time. Stopping a recorded entry again answers with it and changes
+          nothing, whatever updatedAt and description say. The person of the timer may do it, and with time_entry.view_others and time_entry.edit_others anybody. Fails with 409 TIME_ENTRY_CHANGED,
+          PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.TimeEntryService.UpdateTimeEntry
+      option:
+        description: >-
+          Corrects the description of an entry, or all its intervals, also when the project no longer tracks time. Needs time_entry.create for one's own entry, and time_entry.view_others and
+          time_entry.edit_others for any other, which is 404 NOT_FOUND without the first. Fails with 409 TIME_ENTRY_CHANGED when it changed after the correction started,
+          TIMER_NOT_STOPPED for the intervals of an open timer, and otherwise as the creation does.
+    - method: api.workspace.v1.TimeEntryService.DeleteTimeEntry
+      option:
+        description: >-
+          Deletes an entry or an open timer. Needs what a correction needs. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+        responses: *empty
     - method: api.workspace.v1.WorkItemService.FollowWorkItem
       option:
         description: >-
@@ -1610,7 +1664,7 @@ openapiOptions:
     - message: api.workspace.v1.ProjectView
       option:
         jsonSchema:
-          required: [id, name, identifier, description, icon, visibility, leadId, defaultAssigneeId, timeZone, workflowId, features, permissions, createdAt, updatedAt]
+          required: [id, name, identifier, description, icon, visibility, leadId, defaultAssigneeId, timeZone, workflowId, features, permissions, createdAt, updatedAt, timeTracking]
     - message: api.workspace.v1.ProjectView.Feature
       option: {jsonSchema: {required: [key, enabled, available]}}
     - message: api.workspace.v1.ListProjectsResponse
@@ -1767,6 +1821,28 @@ openapiOptions:
       option: {jsonSchema: {required: [body]}}
     - message: api.workspace.v1.UpdateCommentRequest
       option: {jsonSchema: {required: [updatedAt, body]}}
+    - message: api.workspace.v1.TimeEntryView
+      option: {jsonSchema: {required: [id, description, source, state, intervals, elapsedSeconds, canEdit, canPause, canResume, canStop, createdAt, updatedAt]}}
+    - message: api.workspace.v1.TimeEntryView.Interval
+      option: {jsonSchema: {required: [startedAt]}}
+    - message: api.workspace.v1.OpenTimer
+      option: {jsonSchema: {required: [item, entry]}}
+    - message: api.workspace.v1.OpenTimer.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.ListTimeEntriesResponse
+      option: {jsonSchema: {required: [items, recordedSeconds, ownRecordedSeconds, isTracking, canTrack]}}
+    - message: api.workspace.v1.TimeSpan
+      option: {jsonSchema: {required: [startedAt, endedAt]}}
+    - message: api.workspace.v1.CreateTimeEntryRequest
+      option: {jsonSchema: {required: [description, intervals]}}
+    - message: api.workspace.v1.PauseTimerRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ResumeTimerRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.StopTimerRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.UpdateTimeEntryRequest
+      option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.WorkItemSubscription
       option: {jsonSchema: {required: [isFollowing]}}
     - message: api.workspace.v1.Notification
@@ -2155,7 +2231,7 @@ openapiOptions:
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, page.view, page.create,
-          comment.create, comment.moderate, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
       option: *workspacePermission
@@ -3773,6 +3849,98 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.CreateCommentRequest.thread_id
       option: *uuid
+    - field: api.workspace.v1.ListTimeEntriesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListTimeEntriesRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimeEntryRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimeEntryRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.StartTimerRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.StartTimerRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.PauseTimerRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PauseTimerRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.PauseTimerRequest.entry_id
+      option: *uuid
+    - field: api.workspace.v1.ResumeTimerRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ResumeTimerRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ResumeTimerRequest.entry_id
+      option: *uuid
+    - field: api.workspace.v1.StopTimerRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.StopTimerRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.StopTimerRequest.entry_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTimeEntryRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTimeEntryRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTimeEntryRequest.entry_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteTimeEntryRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteTimeEntryRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteTimeEntryRequest.entry_id
+      option: *uuid
+    - field: api.workspace.v1.ListOpenTimersRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.TimeEntryView.id
+      option: *uuid
+    - field: api.workspace.v1.OpenTimer.Item.id
+      option: *uuid
+    - field: api.workspace.v1.TimeEntryView.person
+      option: {description: Whose time it is. Absent once the account is deleted.}
+    - field: api.workspace.v1.TimeEntryView.description
+      option: {description: Plain text. Empty only for a timer that nobody described.}
+    - field: api.workspace.v1.TimeEntryView.source
+      option: {enum: [manual, timer]}
+    - field: api.workspace.v1.TimeEntryView.state
+      option: {enum: [running, paused, recorded], description: Only a recorded entry counts in totals.}
+    - field: api.workspace.v1.TimeEntryView.intervals
+      option: {description: "When the person worked, the earliest first and without the pauses, in whole seconds. Empty times count nothing."}
+    - field: api.workspace.v1.TimeEntryView.Interval.ended_at
+      option: {description: Absent while the timer runs.}
+    - field: api.workspace.v1.TimeEntryView.elapsed_seconds
+      option: {description: "The sum of the intervals, for a running timer up to the moment of this reply."}
+    - field: api.workspace.v1.TimeEntryView.can_edit
+      option: {description: Whether the caller may correct the entry and delete it.}
+    - field: api.workspace.v1.ListTimeEntriesRequest.limit
+      option: {description: Entries per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListTimeEntriesResponse.recorded_seconds
+      option: {description: "What all recorded entries add up to that the caller may view, whatever the page."}
+    - field: api.workspace.v1.ListTimeEntriesResponse.own_recorded_seconds
+      option: {description: What the caller recorded.}
+    - field: api.workspace.v1.ListTimeEntriesResponse.is_tracking
+      option: {description: Whether the project tracks time. The entries stay readable without it.}
+    - field: api.workspace.v1.ListTimeEntriesResponse.can_track
+      option: {description: Whether the caller may enter time and start a timer on the work item now.}
+    - field: api.workspace.v1.CreateTimeEntryRequest.description
+      option: {description: "Plain text, up to 1000 characters."}
+    - field: api.workspace.v1.CreateTimeEntryRequest.intervals
+      option: {description: "1 to 100 times that end after their start, do not overlap and are over. Fractions of a second are dropped."}
+    - field: api.workspace.v1.UpdateTimeEntryRequest.intervals
+      option: {description: "All times of the entry, instead of the former ones, as in the creation."}
+    - field: api.workspace.v1.PauseTimerRequest.updated_at
+      option: {description: The updatedAt of the entry that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.ResumeTimerRequest.updated_at
+      option: {description: The updatedAt of the entry that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.StopTimerRequest.updated_at
+      option: {description: The updatedAt of the entry that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.UpdateTimeEntryRequest.updated_at
+      option: {description: The updatedAt of the entry that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.ProjectView.time_tracking
+      option: {description: Whether people record the time that they spend on the work items.}
+    - field: api.workspace.v1.UpdateProjectRequest.time_tracking
+      option: {description: "Lets people record time, or ends that. Then nobody starts a timer or enters time, and running timers pause."}
     - field: api.workspace.v1.TextMention.user_id
       option: *uuid
     - field: api.workspace.v1.TextAttachment.attachment_id

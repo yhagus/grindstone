@@ -14,7 +14,7 @@ type project struct {
 	ID, WorkspaceID, Name, Description, Icon, TimeZone string
 	LeadID, DefaultAssigneeID, WorkflowID, CreatedBy   *string
 	EstimationScaleID                                  *string
-	AllowsParallelCycles                               bool
+	AllowsParallelCycles, TimeTracking                 bool
 	Features                                           []featureDocument `gorm:"serializer:json"`
 	ArchivedAt                                         *time.Time
 	CreatedAt, UpdatedAt                               time.Time
@@ -50,7 +50,7 @@ func (current currentProject) entity() biz.Project {
 	row := current.Project
 	p := biz.Project{ID: row.ID, WorkspaceID: row.WorkspaceID, Name: row.Name, Description: row.Description, Identifier: current.Identifier,
 		Icon: row.Icon, Private: current.Restricted, LeadID: valueOf(row.LeadID), DefaultAssigneeID: valueOf(row.DefaultAssigneeID),
-		TimeZone: row.TimeZone, WorkflowID: valueOf(row.WorkflowID), EstimationScaleID: valueOf(row.EstimationScaleID), AllowsParallelCycles: row.AllowsParallelCycles, CreatedBy: valueOf(row.CreatedBy), ArchivedAt: row.ArchivedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+		TimeZone: row.TimeZone, WorkflowID: valueOf(row.WorkflowID), EstimationScaleID: valueOf(row.EstimationScaleID), AllowsParallelCycles: row.AllowsParallelCycles, TimeTracking: row.TimeTracking, CreatedBy: valueOf(row.CreatedBy), ArchivedAt: row.ArchivedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 	for _, f := range row.Features {
 		p.FeatureSettings = append(p.FeatureSettings, biz.FeatureSetting(f))
 	}
@@ -172,11 +172,16 @@ func (w workspaceWriter) UpdateProject(ctx context.Context, p biz.Project) error
 	}
 	row := project{Name: p.Name, Description: p.Description, Icon: p.Icon, TimeZone: p.TimeZone,
 		LeadID: nullable(p.LeadID), DefaultAssigneeID: nullable(p.DefaultAssigneeID), WorkflowID: nullable(p.WorkflowID),
-		Features: featureDocuments(p.FeatureSettings), ArchivedAt: p.ArchivedAt}
+		Features: featureDocuments(p.FeatureSettings), TimeTracking: p.TimeTracking, ArchivedAt: p.ArchivedAt}
 	stored := tx.Model(&project{}).Where("workspace_id = ? AND id = ?", p.WorkspaceID, p.ID)
 	if err := stored.Session(&gorm.Session{}).
-		Select("name", "description", "icon", "time_zone", "lead_id", "default_assignee_id", "workflow_id", "features", "archived_at").UpdateColumns(&row).Error; err != nil {
+		Select("name", "description", "icon", "time_zone", "lead_id", "default_assignee_id", "workflow_id", "features", "time_tracking", "archived_at").UpdateColumns(&row).Error; err != nil {
 		return err
+	}
+	if !p.TimeTracking || p.ArchivedAt != nil {
+		if err := pauseTimers(tx, "entry.item_id IN (SELECT id FROM work_items WHERE project_id = @project)", map[string]any{"project": p.ID}); err != nil {
+			return err
+		}
 	}
 	return stored.Session(&gorm.Session{}).UpdateColumn("updated_at", nextUpdate()).Error
 }

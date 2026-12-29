@@ -27,6 +27,8 @@ type Project struct {
 	EstimationScaleID string
 	// AllowsParallelCycles lets cycles overlap and several be active.
 	AllowsParallelCycles bool
+	// TimeTracking lets people record the time that they spend on the work items.
+	TimeTracking bool
 	// FeatureSettings are what the project chose, see Features.
 	FeatureSettings []FeatureSetting
 	// CreatedBy is empty once the user is deleted.
@@ -124,7 +126,8 @@ type ProjectWriter interface {
 	InsertProject(ctx context.Context, p Project) error
 	// UpdateProject stores p, except whether it is private, and makes its
 	// identifier the current one, keeping the former. It fails as InsertProject
-	// does. Call it with the users locked whom PeopleAround returns.
+	// does. The running timers in a project that is archived or does not track time pause. Call
+	// it with the users locked whom PeopleAround returns.
 	UpdateProject(ctx context.Context, p Project) error
 	nodeInserter
 }

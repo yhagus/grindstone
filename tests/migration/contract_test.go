@@ -176,7 +176,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "comment.moderate", "attachment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "attachment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -216,7 +216,7 @@ var (
 		"id": id, "name": text, "identifier": text, "description": text, "icon": text, "visibility": projectVisibility,
 		"leadId": text, "defaultAssigneeId": text, "timeZone": text, "workflowId": text,
 		"features":    projectFeatures,
-		"permissions": arrayOf(workspacePermission), "archivedAt?": instant, "createdAt": instant, "updatedAt": instant, "workItemCount?": integer,
+		"permissions": arrayOf(workspacePermission), "archivedAt?": instant, "createdAt": instant, "updatedAt": instant, "workItemCount?": integer, "timeTracking": boolean,
 	})
 	projectPage = object(map[string]shape{
 		"items": arrayOf(*projectView), "total": integer, "page": integer, "limit": integer,
@@ -401,8 +401,18 @@ var (
 		"resolvedBy?": *object(map[string]shape{"id": id, "name": text}), "canPin": boolean, "canResolve": boolean,
 	})
 	commentThreadsView = object(map[string]shape{"items": arrayOf(*commentThreadView), "nextCursor?": text, "canComment": boolean})
-	inboxView          = oneOf("all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived")
-	inboxCounted       = object(map[string]shape{"all": integer, "unread": integer, "mentions": integer, "replies": integer, "assignedComments": integer, "assignedWorkItems": integer,
+	timeEntryView      = object(map[string]shape{
+		"id": id, "person?": *object(map[string]shape{"id": id, "name": text}), "description": text, "source": oneOf("manual", "timer"), "state": oneOf("running", "paused", "recorded"),
+		"intervals": arrayOf(*object(map[string]shape{"startedAt": instant, "endedAt?": instant})), "elapsedSeconds": integer,
+		"canEdit": boolean, "canPause": boolean, "canResume": boolean, "canStop": boolean, "createdAt": instant, "updatedAt": instant,
+	})
+	timeSpans       = arrayOf(*object(map[string]shape{"startedAt": instant, "endedAt": instant}))
+	timeEntriesView = object(map[string]shape{
+		"items": arrayOf(*timeEntryView), "nextCursor?": text, "recordedSeconds": integer, "ownRecordedSeconds": integer, "isTracking": boolean, "canTrack": boolean,
+	})
+	openTimers   = arrayOf(*object(map[string]shape{"item": *object(map[string]shape{"id": id, "key": text, "title": text}), "entry": *timeEntryView}))
+	inboxView    = oneOf("all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived")
+	inboxCounted = object(map[string]shape{"all": integer, "unread": integer, "mentions": integer, "replies": integer, "assignedComments": integer, "assignedWorkItems": integer,
 		"reminders": integer, "snoozed": integer, "archived": integer})
 	reminderView = object(map[string]shape{"id": id, "note": text, "localTime": text, "timeZone": text, "remindAt": instant, "createdAt": instant,
 		"source?": *object(map[string]shape{"kind": oneOf("work_item", "comment"), "isAvailable": boolean, "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
@@ -551,6 +561,7 @@ var (
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
 			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
+			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
@@ -764,7 +775,23 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"body": text, "threadId?": id})},
 	"CommentService_UpdateComment": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", status: 200, reply: commentView,
 		request: object(map[string]shape{"updatedAt": instant, "body": text})},
-	"CommentService_DeleteComment":         {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", status: 204},
+	"CommentService_DeleteComment": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", status: 204},
+	"TimeEntryService_ListTimeEntries": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries", status: 200, reply: timeEntriesView,
+		query: map[string]shape{"cursor": text, "limit": integer}},
+	"TimeEntryService_ListOpenTimers": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/timers", status: 200, reply: new(openTimers)},
+	"TimeEntryService_CreateTimeEntry": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries", status: 201, reply: timeEntryView,
+		request: object(map[string]shape{"description": text, "intervals": timeSpans})},
+	"TimeEntryService_StartTimer": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/timers", status: 201, reply: timeEntryView,
+		request: object(map[string]shape{"description?": text})},
+	"TimeEntryService_PauseTimer": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}/pause", status: 200, reply: timeEntryView,
+		request: object(map[string]shape{"updatedAt": instant})},
+	"TimeEntryService_ResumeTimer": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}/resume", status: 200, reply: timeEntryView,
+		request: object(map[string]shape{"updatedAt": instant})},
+	"TimeEntryService_StopTimer": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}/stop", status: 200, reply: timeEntryView,
+		request: object(map[string]shape{"updatedAt": instant, "description?": text})},
+	"TimeEntryService_UpdateTimeEntry": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}", status: 200, reply: timeEntryView,
+		request: object(map[string]shape{"updatedAt": instant, "description?": text, "intervals?": timeSpans})},
+	"TimeEntryService_DeleteTimeEntry":     {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}", status: 204},
 	"CommentService_AddCommentReaction":    {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
 	"CommentService_RemoveCommentReaction": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
 	"CommentService_PinCommentThread":      {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
@@ -997,7 +1024,7 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "identifier?": text, "description?": text, "icon?": text,
 			"visibility?": projectVisibility, "leadId?": text, "defaultAssigneeId?": text, "timeZone?": text, "workflowId?": text,
 			"statusReplacements?": statusReplacements, "impactRevision?": text,
-			"features?": arrayOf(*object(map[string]shape{"key": featureKey, "enabled": boolean}))})},
+			"features?": arrayOf(*object(map[string]shape{"key": featureKey, "enabled": boolean})), "timeTracking?": boolean})},
 
 	"WorkItemDisplayService_GetWorkItemDisplay":     {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-display", status: 200, reply: workItemDisplay},
 	"WorkItemDisplayService_ReplaceWorkItemDisplay": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-item-display", status: 200, reply: workItemDisplay, request: workItemDisplay},
@@ -1914,6 +1941,36 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "CommentService_UnpinCommentThread", request{token: owner, params: commentID})
 	c.ok(t, "CommentService_DeleteComment", request{token: owner, params: commentID})
 	c.fail(t, "CommentService_DeleteComment", request{token: owner, params: commentID}, 404, "NOT_FOUND")
+	// Time on the work item, by hand and with a timer.
+	entering := request{token: owner, params: itemID, body: `{"description":"Call","intervals":[{"startedAt":"2026-03-02T09:00:00Z","endedAt":"2026-03-02T09:30:00Z"}]}`}
+	c.fail(t, "TimeEntryService_CreateTimeEntry", request{token: owner, params: itemID}, 400, "VALIDATION_FAILED", "description", "intervals")
+	c.fail(t, "TimeEntryService_CreateTimeEntry", entering, 409, "TIME_TRACKING_DISABLED")
+	c.fail(t, "TimeEntryService_StartTimer", request{token: owner, params: itemID, body: `{}`}, 409, "TIME_TRACKING_DISABLED")
+	timedProject := []string{itemID[0], field(t, item, "projectId")}
+	timed, _ := c.ok(t, "ProjectService_GetProject", request{token: owner, params: timedProject})
+	c.ok(t, "ProjectService_UpdateProject", request{token: owner, params: timedProject, body: `{"updatedAt":"` + field(t, timed, "updatedAt") + `","timeTracking":true}`})
+	c.ok(t, "TimeEntryService_CreateTimeEntry", entering)
+	clocked, _ := c.ok(t, "TimeEntryService_StartTimer", request{token: owner, params: itemID, body: `{"description":"Review"}`})
+	entryID := append(slices.Clone(itemID), field(t, clocked, "id"))
+	clocking := func(entry any) request {
+		return request{token: owner, params: entryID, body: `{"updatedAt":"` + field(t, entry, "updatedAt") + `"}`}
+	}
+	c.fail(t, "TimeEntryService_StartTimer", request{token: owner, params: itemID, body: `{}`}, 409, "TIMER_ALREADY_OPEN")
+	c.fail(t, "TimeEntryService_ResumeTimer", clocking(clocked), 409, "TIMER_NOT_PAUSED")
+	c.fail(t, "TimeEntryService_PauseTimer", request{token: owner, params: entryID}, 400, "VALIDATION_FAILED", "updatedAt")
+	held, _ := c.ok(t, "TimeEntryService_PauseTimer", clocking(clocked))
+	c.fail(t, "TimeEntryService_PauseTimer", clocking(held), 409, "TIMER_NOT_RUNNING")
+	c.fail(t, "TimeEntryService_ResumeTimer", clocking(clocked), 409, "TIME_ENTRY_CHANGED")
+	c.ok(t, "TimeEntryService_ListOpenTimers", request{token: owner, params: itemID[:1]})
+	continued, _ := c.ok(t, "TimeEntryService_ResumeTimer", clocking(held))
+	c.ok(t, "TimeEntryService_ListTimeEntries", request{token: owner, params: itemID, query: "?limit=1"})
+	c.fail(t, "TimeEntryService_ListTimeEntries", request{token: owner, params: itemID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	spans := `","intervals":[{"startedAt":"2026-03-02T09:00:00Z","endedAt":"2026-03-02T09:30:00Z"}]}`
+	c.fail(t, "TimeEntryService_UpdateTimeEntry", request{token: owner, params: entryID, body: `{"updatedAt":"` + field(t, continued, "updatedAt") + spans}, 409, "TIMER_NOT_STOPPED")
+	ended, _ := c.ok(t, "TimeEntryService_StopTimer", clocking(continued))
+	c.ok(t, "TimeEntryService_UpdateTimeEntry", request{token: owner, params: entryID, body: `{"updatedAt":"` + field(t, ended, "updatedAt") + spans})
+	c.ok(t, "TimeEntryService_DeleteTimeEntry", request{token: owner, params: entryID})
+	c.fail(t, "TimeEntryService_DeleteTimeEntry", request{token: owner, params: entryID}, 404, "NOT_FOUND")
 	abandoned, _ := c.ok(t, "AttachmentService_CreateAttachment", attaching)
 	abandonedID := append(slices.Clone(itemID), field(t, abandoned, "id"))
 	c.ok(t, "AttachmentService_CancelUpload", request{token: owner, params: abandonedID})

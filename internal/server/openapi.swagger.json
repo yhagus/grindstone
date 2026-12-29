@@ -149,6 +149,10 @@
       "description": "StatusCategoryService manages the categories that group the statuses of a\nworkspace for its reports."
     },
     {
+      "name": "TimeEntryService",
+      "description": "TimeEntryService records the time that people spend on the work items of a workspace, by hand\nor with a timer. The server alone measures a timer."
+    },
+    {
       "name": "TrashService",
       "description": "TrashService deletes projects, folders, lists and work items, brings them back and\nremoves them for good."
     },
@@ -6564,6 +6568,39 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/timers": {
+      "get": {
+        "summary": "ListOpenTimers lists the running and paused timers of the caller in the whole workspace.",
+        "description": "Lists the running and paused timers of the caller in the workspace, the running one first, so that a client can show them again after a reload. At most one runs. A timer on a work item that the caller may no longer view is missing.",
+        "operationId": "TimeEntryService_ListOpenTimers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListOpenTimersResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/transfer-ownership": {
       "post": {
         "description": "Makes another member the owner, as the owner, who stays a member. While the workspace has its owner preset, the successor receives it and the former owner the member preset instead. Fails with 409 WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and 404 NOT_FOUND for anyone who is not a member.",
@@ -9788,6 +9825,410 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries": {
+      "get": {
+        "description": "Lists the time that people spent on a work item, the newest entry first: that of the caller, and that of others with time_entry.view_others. recordedSeconds adds up no more than these entries on all pages, and nothing tells of others. Timers count there once they are stopped. Needs work_item.view. Answers 404 NOT_FOUND for a work item that the caller may not view.",
+        "operationId": "TimeEntryService_ListTimeEntries",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTimeEntriesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "description": "Entries per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      },
+      "post": {
+        "description": "Records time that the caller worked. Needs work_item.view and time_entry.create. Fails with 400 VALIDATION_FAILED on intervals for times that do not end after their start, overlap each other or are not over, and with 409 PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or TIME_TRACKING_DISABLED.",
+        "operationId": "TimeEntryService_CreateTimeEntry",
+        "responses": {
+          "201": {
+            "description": "The time was recorded.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServiceCreateTimeEntryBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}": {
+      "delete": {
+        "description": "Deletes an entry or an open timer. Needs what a correction needs. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "TimeEntryService_DeleteTimeEntry",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      },
+      "patch": {
+        "description": "Corrects the description of an entry, or all its intervals, also when the project no longer tracks time. Needs time_entry.create for one's own entry, and time_entry.view_others and time_entry.edit_others for any other, which is 404 NOT_FOUND without the first. Fails with 409 TIME_ENTRY_CHANGED when it changed after the correction started, TIMER_NOT_STOPPED for the intervals of an open timer, and otherwise as the creation does.",
+        "operationId": "TimeEntryService_UpdateTimeEntry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServiceUpdateTimeEntryBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}/pause": {
+      "post": {
+        "description": "Pauses a timer of the caller. The pause does not count. Fails with 403 AUTH_FORBIDDEN for the timer of somebody else, and with 409 TIMER_NOT_RUNNING, TIME_ENTRY_CHANGED, PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "TimeEntryService_PauseTimer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServicePauseTimerBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}/resume": {
+      "post": {
+        "description": "Runs a paused timer of the caller again. Needs time_entry.create. Fails with 403 AUTH_FORBIDDEN for the timer of somebody else, and with 409 TIMER_NOT_PAUSED, TIMER_ALREADY_RUNNING, TIME_ENTRY_CHANGED, PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or TIME_TRACKING_DISABLED.",
+        "operationId": "TimeEntryService_ResumeTimer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServiceResumeTimerBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}/stop": {
+      "post": {
+        "summary": "StopTimer records the time. Stopping again changes nothing.",
+        "description": "Records the time of a running or paused timer, also when the project no longer tracks time. Stopping a recorded entry again answers with it and changes nothing, whatever updatedAt and description say. The person of the timer may do it, and with time_entry.view_others and time_entry.edit_others anybody. Fails with 409 TIME_ENTRY_CHANGED, PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "TimeEntryService_StopTimer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServiceStopTimerBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/timers": {
+      "post": {
+        "description": "Starts a timer of the caller. The server measures it. Needs work_item.view and time_entry.create. Fails with 409 TIMER_ALREADY_OPEN while the caller has a running or paused timer on the work item, TIMER_ALREADY_RUNNING while another one of theirs runs in the workspace, and PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or TIME_TRACKING_DISABLED. A timer pauses when its work item is archived, deleted or moved to a project that does not track time, when its project stops tracking, and when its person leaves the workspace.",
+        "operationId": "TimeEntryService_StartTimer",
+        "responses": {
+          "201": {
+            "description": "The timer runs.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServiceStartTimerBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/unarchive": {
       "post": {
         "summary": "UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.",
@@ -11368,6 +11809,9 @@
             "page.create",
             "comment.create",
             "comment.moderate",
+            "time_entry.create",
+            "time_entry.view_others",
+            "time_entry.edit_others",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -12376,6 +12820,10 @@
         "impactRevision": {
           "type": "string",
           "description": "That of the WorkflowImpact that the caller saw."
+        },
+        "timeTracking": {
+          "type": "boolean",
+          "description": "Lets people record time, or ends that. Then nobody starts a timer or enters time, and running timers pause."
         }
       },
       "required": [
@@ -13101,6 +13549,115 @@
         "updatedAt"
       ]
     },
+    "TimeEntryServiceCreateTimeEntryBody": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Plain text, up to 1000 characters."
+        },
+        "intervals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TimeSpan"
+          },
+          "description": "1 to 100 times that end after their start, do not overlap and are over. Fractions of a second are dropped."
+        }
+      },
+      "required": [
+        "description",
+        "intervals"
+      ]
+    },
+    "TimeEntryServicePauseTimerBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the entry that the change started from. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "TimeEntryServiceResumeTimerBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the entry that the change started from. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "TimeEntryServiceStartTimerBody": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "TimeEntryServiceStopTimerBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the entry that the change started from. Send it exactly as received."
+        },
+        "description": {
+          "type": "string",
+          "description": "Absent for the present one."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "TimeEntryServiceUpdateTimeEntryBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the entry that the change started from. Send it exactly as received."
+        },
+        "description": {
+          "type": "string"
+        },
+        "intervals": {
+          "$ref": "#/definitions/v1TimeSpans",
+          "description": "All times of the entry, instead of the former ones, as in the creation."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "TimeEntryViewInterval": {
+      "type": "object",
+      "properties": {
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while the timer runs."
+        }
+      },
+      "required": [
+        "startedAt"
+      ]
+    },
     "TransitionCheckViewRequirement": {
       "type": "object",
       "properties": {
@@ -13258,6 +13815,9 @@
               "page.create",
               "comment.create",
               "comment.moderate",
+              "time_entry.create",
+              "time_entry.view_others",
+              "time_entry.edit_others",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -13348,6 +13908,9 @@
               "page.create",
               "comment.create",
               "comment.moderate",
+              "time_entry.create",
+              "time_entry.view_others",
+              "time_entry.edit_others",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -17101,6 +17664,13 @@
         "$ref": "#/definitions/v1SessionView"
       }
     },
+    "v1ListOpenTimersResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1OpenTimer"
+      }
+    },
     "v1ListPermissionsResponse": {
       "type": "array",
       "items": {
@@ -17354,6 +17924,48 @@
         "limit",
         "hiddenCount",
         "finishedCount"
+      ]
+    },
+    "v1ListTimeEntriesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TimeEntryView"
+          },
+          "description": "Those that the caller may view, the newest first."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent on the last page."
+        },
+        "recordedSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "What all recorded entries add up to that the caller may view, whatever the page."
+        },
+        "ownRecordedSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "What the caller recorded."
+        },
+        "isTracking": {
+          "type": "boolean",
+          "description": "Whether the project tracks time. The entries stay readable without it."
+        },
+        "canTrack": {
+          "type": "boolean",
+          "description": "Whether the caller may enter time and start a timer on the work item now."
+        }
+      },
+      "required": [
+        "items",
+        "recordedSeconds",
+        "ownRecordedSeconds",
+        "isTracking",
+        "canTrack"
       ]
     },
     "v1ListTrashResponse": {
@@ -18081,6 +18693,9 @@
               "page.create",
               "comment.create",
               "comment.moderate",
+              "time_entry.create",
+              "time_entry.view_others",
+              "time_entry.edit_others",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -18317,6 +18932,42 @@
         "timeZone"
       ]
     },
+    "v1OpenTimer": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/definitions/v1OpenTimerItem"
+        },
+        "entry": {
+          "$ref": "#/definitions/v1TimeEntryView"
+        }
+      },
+      "description": "OpenTimer is a running or paused timer of the caller with its work item.",
+      "required": [
+        "item",
+        "entry"
+      ]
+    },
+    "v1OpenTimerItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
+      ]
+    },
     "v1Permissions": {
       "type": "array",
       "items": {
@@ -18537,6 +19188,9 @@
               "page.create",
               "comment.create",
               "comment.moderate",
+              "time_entry.create",
+              "time_entry.view_others",
+              "time_entry.edit_others",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -18572,6 +19226,10 @@
           "type": "integer",
           "format": "int32",
           "description": "The work items in the project that the caller may view, without the archived ones. Absent in lists of projects and after a change."
+        },
+        "timeTracking": {
+          "type": "boolean",
+          "description": "Whether people record the time that they spend on the work items."
         }
       },
       "required": [
@@ -18588,7 +19246,8 @@
         "features",
         "permissions",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "timeTracking"
       ]
     },
     "v1PropertyKeys": {
@@ -19625,6 +20284,114 @@
       "items": {
         "type": "object",
         "$ref": "#/definitions/v1TextMention"
+      }
+    },
+    "v1TimeEntryView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "person": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Whose time it is. Absent once the account is deleted."
+        },
+        "description": {
+          "type": "string",
+          "description": "Plain text. Empty only for a timer that nobody described."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "timer"
+          ],
+          "description": "manual or timer."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "running",
+            "paused",
+            "recorded"
+          ],
+          "description": "Only a recorded entry counts in totals."
+        },
+        "intervals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TimeEntryViewInterval"
+          },
+          "description": "When the person worked, the earliest first and without the pauses, in whole seconds. Empty times count nothing."
+        },
+        "elapsedSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The sum of the intervals, for a running timer up to the moment of this reply."
+        },
+        "canEdit": {
+          "type": "boolean",
+          "description": "Whether the caller may correct the entry and delete it."
+        },
+        "canPause": {
+          "type": "boolean"
+        },
+        "canResume": {
+          "type": "boolean"
+        },
+        "canStop": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "TimeEntryView is work of one person on one work item.",
+      "required": [
+        "id",
+        "description",
+        "source",
+        "state",
+        "intervals",
+        "elapsedSeconds",
+        "canEdit",
+        "canPause",
+        "canResume",
+        "canStop",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1TimeSpan": {
+      "type": "object",
+      "properties": {
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "TimeSpan is a time in which somebody worked, in whole seconds.",
+      "required": [
+        "startedAt",
+        "endedAt"
+      ]
+    },
+    "v1TimeSpans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1TimeSpan"
       }
     },
     "v1TokenPair": {
@@ -21716,6 +22483,9 @@
             "page.create",
             "comment.create",
             "comment.moderate",
+            "time_entry.create",
+            "time_entry.view_others",
+            "time_entry.edit_others",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -21866,6 +22636,9 @@
             "page.create",
             "comment.create",
             "comment.moderate",
+            "time_entry.create",
+            "time_entry.view_others",
+            "time_entry.edit_others",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -22090,6 +22863,13 @@
             "MODULE_ARCHIVED",
             "COMMENT_CHANGED",
             "REMINDER_DELIVERED",
+            "TIME_ENTRY_CHANGED",
+            "TIME_TRACKING_DISABLED",
+            "TIMER_ALREADY_OPEN",
+            "TIMER_ALREADY_RUNNING",
+            "TIMER_NOT_RUNNING",
+            "TIMER_NOT_PAUSED",
+            "TIMER_NOT_STOPPED",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",

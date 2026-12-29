@@ -194,6 +194,8 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 			UNION SELECT created_by FROM items
 			UNION SELECT user_id FROM work_item_assignees WHERE item_id IN (SELECT id FROM items)
 			UNION SELECT user_id FROM work_item_field_values WHERE item_id IN (SELECT id FROM items)
+			-- A change can pause the running timers.
+			UNION SELECT user_id FROM time_entries WHERE state = 'running' AND item_id IN (SELECT id FROM items)
 			UNION SELECT owner_id FROM project_cycles
 			UNION SELECT lead_id FROM modules WHERE project_id IN (SELECT id FROM project)
 			UNION SELECT user_id FROM module_members WHERE module_id IN (SELECT id FROM modules WHERE project_id IN (SELECT id FROM project))
@@ -205,13 +207,14 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				JOIN custom_fields ON custom_fields.id = field_activations.field_id AND custom_fields.type IN ('user', 'users')
 				CROSS JOIN jsonb_array_elements_text(CASE jsonb_typeof(default_value) WHEN 'array' THEN default_value ELSE jsonb_build_array(default_value) END) AS entry(id)
 				WHERE field_activations.project_id IN (SELECT id FROM project) AND default_value IS NOT NULL
-			-- Only a purge touches the history, the comments, the subscriptions, the reminders, the notifications and the views that are there.
+			-- Only a purge touches the history, the comments, the recorded time, the subscriptions, the reminders, the notifications and the views that are there.
 			UNION SELECT actor_id FROM work_item_activities WHERE item_id IN (SELECT id FROM items)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.user_id FROM (
 					SELECT unnest(ARRAY[author_id, resolved_by]) AS user_id, item_id FROM work_item_comments WHERE workspace_id = @workspace
 					UNION ALL SELECT comment_reactions.user_id, item_id FROM comment_reactions JOIN work_item_comments ON work_item_comments.id = comment_id WHERE workspace_id = @workspace
 					UNION ALL SELECT unnest(ARRAY[assignee_id, assigned_by]), item_id FROM comment_assignments WHERE workspace_id = @workspace
+					UNION ALL SELECT user_id, item_id FROM time_entries WHERE workspace_id = @workspace
 				) AS concerned
 				WHERE concerned.item_id IN (SELECT id FROM items) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.user_id FROM (
@@ -270,6 +273,9 @@ func (w workspaceWriter) TrashWorkItems(ctx context.Context, d biz.Deletion, ids
 	if err := noteItemsShowing(tx, d.WorkspaceID, ids...); err != nil {
 		return nil, err
 	}
+	if err := pauseTimers(tx, onItems, map[string]any{"ids": anyOf(ids)}); err != nil {
+		return nil, err
+	}
 	return markWorkItems(tx, biz.ItemDeleted, "deletion_id = @deletion", "id = ANY(CAST(@ids AS uuid[]))",
 		map[string]any{"deletion": d.ID, "ids": anyOf(ids)}, d.WorkspaceID, d.DeletedBy, d.DeletedAt)
 }
@@ -310,6 +316,9 @@ func (w workspaceWriter) Trash(ctx context.Context, d biz.Deletion) error {
 	}
 	// What went to the Trash before keeps its own deletion.
 	if err := tx.Exec("UPDATE work_items SET deletion_id = ? WHERE project_id = ? AND list_id = ANY(?::uuid[]) AND deletion_id IS NULL", d.ID, d.ProjectID, anyOf(nodes)).Error; err != nil {
+		return err
+	}
+	if err := pauseTimers(tx, "entry.item_id IN (SELECT id FROM work_items WHERE deletion_id = @deletion)", map[string]any{"deletion": d.ID}); err != nil {
 		return err
 	}
 	return tx.Exec("UPDATE access_scopes SET trashed = true WHERE workspace_id = ? AND id = ANY(?::uuid[])", d.WorkspaceID, anyOf(append(nodes, d.ResourceID))).Error

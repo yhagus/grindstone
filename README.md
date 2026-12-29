@@ -545,10 +545,11 @@ navigation of their own in each workspace, which ends with the membership.
 | `expandedBranches` | `[]` | The IDs of up to 500 different projects and folders that are open in the sidebar |
 
 - A list replaces the former one, and `[]` clears it.
-- The destinations are `home`, `inbox`, `my-work`, `projects`, `members`, `access` and `trash` for every member, `roles` for
+- The destinations are `home`, `inbox`, `my-work`, `projects`, `timesheets`, `members`, `access` and `trash` for every member, `roles` for
   whoever may [read the roles](#roles-of-a-workspace), `workflows` for whoever may
   [read the workflows](#workflows), `work-item-settings` for whoever holds `work_item.configure`,
   `custom-fields` for whoever holds `field.manage`,
+  `recurring-work-items` for whoever holds `recurring_work_item.manage` anywhere,
   and `settings` for whoever holds `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
 - A project, folder or list can be a favorite of whoever can open it. A list follows the
   folder or project it is in, also after a move.

@@ -125,8 +125,9 @@ func (x *Reminder) GetCreatedAt() *timestamppb.Timestamp {
 type ReminderTarget struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	ItemId *string                `protobuf:"bytes,1,opt,name=item_id,json=itemId,proto3,oneof" json:"item_id,omitempty"`
-	// A comment of the work item.
+	// A comment on the work item or page.
 	CommentId     *string `protobuf:"bytes,2,opt,name=comment_id,json=commentId,proto3,oneof" json:"comment_id,omitempty"`
+	PageId        *string `protobuf:"bytes,3,opt,name=page_id,json=pageId,proto3,oneof" json:"page_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -171,6 +172,13 @@ func (x *ReminderTarget) GetItemId() string {
 func (x *ReminderTarget) GetCommentId() string {
 	if x != nil && x.CommentId != nil {
 		return *x.CommentId
+	}
+	return ""
+}
+
+func (x *ReminderTarget) GetPageId() string {
+	if x != nil && x.PageId != nil {
+		return *x.PageId
 	}
 	return ""
 }
@@ -549,8 +557,10 @@ type Reminder_Source struct {
 	// Whether the caller can reach it now. Without it there is nothing but the kind.
 	IsAvailable bool `protobuf:"varint,2,opt,name=is_available,json=isAvailable,proto3" json:"is_available,omitempty"`
 	// The work item, or the one of the comment.
-	Item          *Reminder_Source_Item    `protobuf:"bytes,3,opt,name=item,proto3,oneof" json:"item,omitempty"`
-	Comment       *Reminder_Source_Comment `protobuf:"bytes,4,opt,name=comment,proto3,oneof" json:"comment,omitempty"`
+	Item    *Reminder_Source_Item    `protobuf:"bytes,3,opt,name=item,proto3,oneof" json:"item,omitempty"`
+	Comment *Reminder_Source_Comment `protobuf:"bytes,4,opt,name=comment,proto3,oneof" json:"comment,omitempty"`
+	// The page, or the one of the comment.
+	Page          *Reminder_Source_RemindedPage `protobuf:"bytes,5,opt,name=page,proto3,oneof" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -609,6 +619,13 @@ func (x *Reminder_Source) GetItem() *Reminder_Source_Item {
 func (x *Reminder_Source) GetComment() *Reminder_Source_Comment {
 	if x != nil {
 		return x.Comment
+	}
+	return nil
+}
+
+func (x *Reminder_Source) GetPage() *Reminder_Source_RemindedPage {
+	if x != nil {
+		return x.Page
 	}
 	return nil
 }
@@ -673,6 +690,58 @@ func (x *Reminder_Source_Item) GetTitle() string {
 	return ""
 }
 
+type Reminder_Source_RemindedPage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Reminder_Source_RemindedPage) Reset() {
+	*x = Reminder_Source_RemindedPage{}
+	mi := &file_api_workspace_v1_reminder_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Reminder_Source_RemindedPage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Reminder_Source_RemindedPage) ProtoMessage() {}
+
+func (x *Reminder_Source_RemindedPage) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_reminder_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Reminder_Source_RemindedPage.ProtoReflect.Descriptor instead.
+func (*Reminder_Source_RemindedPage) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_reminder_proto_rawDescGZIP(), []int{0, 0, 1}
+}
+
+func (x *Reminder_Source_RemindedPage) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Reminder_Source_RemindedPage) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
 type Reminder_Source_Comment struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -686,7 +755,7 @@ type Reminder_Source_Comment struct {
 
 func (x *Reminder_Source_Comment) Reset() {
 	*x = Reminder_Source_Comment{}
-	mi := &file_api_workspace_v1_reminder_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_reminder_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -698,7 +767,7 @@ func (x *Reminder_Source_Comment) String() string {
 func (*Reminder_Source_Comment) ProtoMessage() {}
 
 func (x *Reminder_Source_Comment) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_reminder_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_reminder_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -711,7 +780,7 @@ func (x *Reminder_Source_Comment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Reminder_Source_Comment.ProtoReflect.Descriptor instead.
 func (*Reminder_Source_Comment) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_reminder_proto_rawDescGZIP(), []int{0, 0, 1}
+	return file_api_workspace_v1_reminder_proto_rawDescGZIP(), []int{0, 0, 2}
 }
 
 func (x *Reminder_Source_Comment) GetId() string {
@@ -739,7 +808,7 @@ var File_api_workspace_v1_reminder_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_reminder_proto_rawDesc = "" +
 	"\n" +
-	"\x1fapi/workspace/v1/reminder.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9d\x05\n" +
+	"\x1fapi/workspace/v1/reminder.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa5\x06\n" +
 	"\bReminder\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x1d\n" +
@@ -749,32 +818,41 @@ const file_api_workspace_v1_reminder_proto_rawDesc = "" +
 	"\tremind_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bremindAt\x12>\n" +
 	"\x06source\x18\x06 \x01(\v2!.api.workspace.v1.Reminder.SourceH\x00R\x06source\x88\x01\x01\x129\n" +
 	"\n" +
-	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x1a\xf1\x02\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x1a\xf9\x03\n" +
 	"\x06Source\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12!\n" +
 	"\fis_available\x18\x02 \x01(\bR\visAvailable\x12?\n" +
 	"\x04item\x18\x03 \x01(\v2&.api.workspace.v1.Reminder.Source.ItemH\x00R\x04item\x88\x01\x01\x12H\n" +
-	"\acomment\x18\x04 \x01(\v2).api.workspace.v1.Reminder.Source.CommentH\x01R\acomment\x88\x01\x01\x1a>\n" +
+	"\acomment\x18\x04 \x01(\v2).api.workspace.v1.Reminder.Source.CommentH\x01R\acomment\x88\x01\x01\x12G\n" +
+	"\x04page\x18\x05 \x01(\v2..api.workspace.v1.Reminder.Source.RemindedPageH\x02R\x04page\x88\x01\x01\x1a>\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\x1aP\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x1a4\n" +
+	"\fRemindedPage\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x1aP\n" +
 	"\aComment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x18\n" +
 	"\aexcerpt\x18\x03 \x01(\tR\aexcerptB\a\n" +
 	"\x05_itemB\n" +
 	"\n" +
-	"\b_commentB\t\n" +
-	"\a_source\"\xf0\x01\n" +
+	"\b_commentB\a\n" +
+	"\x05_pageB\t\n" +
+	"\a_source\"\xac\x03\n" +
 	"\x0eReminderTarget\x12&\n" +
 	"\aitem_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\x06itemId\x88\x01\x01\x12,\n" +
 	"\n" +
-	"comment_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x01R\tcommentId\x88\x01\x01:m\xbaHj\x1ah\n" +
-	"\x17reminder_target.comment\x12!name the work item of the comment\x1a*!has(this.comment_id) || has(this.item_id)B\n" +
+	"comment_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x01R\tcommentId\x88\x01\x01\x12&\n" +
+	"\apage_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\x06pageId\x88\x01\x01:\xf4\x01\xbaH\xf0\x01\x1a\x85\x01\n" +
+	"\x17reminder_target.comment\x12)name the work item or page of the comment\x1a?!has(this.comment_id) || has(this.item_id) || has(this.page_id)\x1af\n" +
+	"\x17reminder_target.subject\x12!name either a work item or a page\x1a(!has(this.item_id) || !has(this.page_id)B\n" +
 	"\n" +
 	"\b_item_idB\r\n" +
-	"\v_comment_id\"\x9b\x01\n" +
+	"\v_comment_idB\n" +
+	"\n" +
+	"\b_page_id\"\x9b\x01\n" +
 	"\x14ListRemindersRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12%\n" +
 	"\x06cursor\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\x00R\x06cursor\x88\x01\x01\x12$\n" +
@@ -834,43 +912,45 @@ func file_api_workspace_v1_reminder_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_reminder_proto_rawDescData
 }
 
-var file_api_workspace_v1_reminder_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_api_workspace_v1_reminder_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_api_workspace_v1_reminder_proto_goTypes = []any{
-	(*Reminder)(nil),                // 0: api.workspace.v1.Reminder
-	(*ReminderTarget)(nil),          // 1: api.workspace.v1.ReminderTarget
-	(*ListRemindersRequest)(nil),    // 2: api.workspace.v1.ListRemindersRequest
-	(*ListRemindersResponse)(nil),   // 3: api.workspace.v1.ListRemindersResponse
-	(*CreateReminderRequest)(nil),   // 4: api.workspace.v1.CreateReminderRequest
-	(*UpdateReminderRequest)(nil),   // 5: api.workspace.v1.UpdateReminderRequest
-	(*CancelReminderRequest)(nil),   // 6: api.workspace.v1.CancelReminderRequest
-	(*CancelReminderResponse)(nil),  // 7: api.workspace.v1.CancelReminderResponse
-	(*Reminder_Source)(nil),         // 8: api.workspace.v1.Reminder.Source
-	(*Reminder_Source_Item)(nil),    // 9: api.workspace.v1.Reminder.Source.Item
-	(*Reminder_Source_Comment)(nil), // 10: api.workspace.v1.Reminder.Source.Comment
-	(*timestamppb.Timestamp)(nil),   // 11: google.protobuf.Timestamp
+	(*Reminder)(nil),                     // 0: api.workspace.v1.Reminder
+	(*ReminderTarget)(nil),               // 1: api.workspace.v1.ReminderTarget
+	(*ListRemindersRequest)(nil),         // 2: api.workspace.v1.ListRemindersRequest
+	(*ListRemindersResponse)(nil),        // 3: api.workspace.v1.ListRemindersResponse
+	(*CreateReminderRequest)(nil),        // 4: api.workspace.v1.CreateReminderRequest
+	(*UpdateReminderRequest)(nil),        // 5: api.workspace.v1.UpdateReminderRequest
+	(*CancelReminderRequest)(nil),        // 6: api.workspace.v1.CancelReminderRequest
+	(*CancelReminderResponse)(nil),       // 7: api.workspace.v1.CancelReminderResponse
+	(*Reminder_Source)(nil),              // 8: api.workspace.v1.Reminder.Source
+	(*Reminder_Source_Item)(nil),         // 9: api.workspace.v1.Reminder.Source.Item
+	(*Reminder_Source_RemindedPage)(nil), // 10: api.workspace.v1.Reminder.Source.RemindedPage
+	(*Reminder_Source_Comment)(nil),      // 11: api.workspace.v1.Reminder.Source.Comment
+	(*timestamppb.Timestamp)(nil),        // 12: google.protobuf.Timestamp
 }
 var file_api_workspace_v1_reminder_proto_depIdxs = []int32{
-	11, // 0: api.workspace.v1.Reminder.remind_at:type_name -> google.protobuf.Timestamp
+	12, // 0: api.workspace.v1.Reminder.remind_at:type_name -> google.protobuf.Timestamp
 	8,  // 1: api.workspace.v1.Reminder.source:type_name -> api.workspace.v1.Reminder.Source
-	11, // 2: api.workspace.v1.Reminder.created_at:type_name -> google.protobuf.Timestamp
+	12, // 2: api.workspace.v1.Reminder.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 3: api.workspace.v1.ListRemindersResponse.items:type_name -> api.workspace.v1.Reminder
 	1,  // 4: api.workspace.v1.CreateReminderRequest.source:type_name -> api.workspace.v1.ReminderTarget
 	1,  // 5: api.workspace.v1.UpdateReminderRequest.source:type_name -> api.workspace.v1.ReminderTarget
 	9,  // 6: api.workspace.v1.Reminder.Source.item:type_name -> api.workspace.v1.Reminder.Source.Item
-	10, // 7: api.workspace.v1.Reminder.Source.comment:type_name -> api.workspace.v1.Reminder.Source.Comment
-	2,  // 8: api.workspace.v1.ReminderService.ListReminders:input_type -> api.workspace.v1.ListRemindersRequest
-	4,  // 9: api.workspace.v1.ReminderService.CreateReminder:input_type -> api.workspace.v1.CreateReminderRequest
-	5,  // 10: api.workspace.v1.ReminderService.UpdateReminder:input_type -> api.workspace.v1.UpdateReminderRequest
-	6,  // 11: api.workspace.v1.ReminderService.CancelReminder:input_type -> api.workspace.v1.CancelReminderRequest
-	3,  // 12: api.workspace.v1.ReminderService.ListReminders:output_type -> api.workspace.v1.ListRemindersResponse
-	0,  // 13: api.workspace.v1.ReminderService.CreateReminder:output_type -> api.workspace.v1.Reminder
-	0,  // 14: api.workspace.v1.ReminderService.UpdateReminder:output_type -> api.workspace.v1.Reminder
-	7,  // 15: api.workspace.v1.ReminderService.CancelReminder:output_type -> api.workspace.v1.CancelReminderResponse
-	12, // [12:16] is the sub-list for method output_type
-	8,  // [8:12] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	11, // 7: api.workspace.v1.Reminder.Source.comment:type_name -> api.workspace.v1.Reminder.Source.Comment
+	10, // 8: api.workspace.v1.Reminder.Source.page:type_name -> api.workspace.v1.Reminder.Source.RemindedPage
+	2,  // 9: api.workspace.v1.ReminderService.ListReminders:input_type -> api.workspace.v1.ListRemindersRequest
+	4,  // 10: api.workspace.v1.ReminderService.CreateReminder:input_type -> api.workspace.v1.CreateReminderRequest
+	5,  // 11: api.workspace.v1.ReminderService.UpdateReminder:input_type -> api.workspace.v1.UpdateReminderRequest
+	6,  // 12: api.workspace.v1.ReminderService.CancelReminder:input_type -> api.workspace.v1.CancelReminderRequest
+	3,  // 13: api.workspace.v1.ReminderService.ListReminders:output_type -> api.workspace.v1.ListRemindersResponse
+	0,  // 14: api.workspace.v1.ReminderService.CreateReminder:output_type -> api.workspace.v1.Reminder
+	0,  // 15: api.workspace.v1.ReminderService.UpdateReminder:output_type -> api.workspace.v1.Reminder
+	7,  // 16: api.workspace.v1.ReminderService.CancelReminder:output_type -> api.workspace.v1.CancelReminderResponse
+	13, // [13:17] is the sub-list for method output_type
+	9,  // [9:13] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_reminder_proto_init() }
@@ -891,7 +971,7 @@ func file_api_workspace_v1_reminder_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_reminder_proto_rawDesc), len(file_api_workspace_v1_reminder_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

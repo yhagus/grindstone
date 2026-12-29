@@ -102,7 +102,8 @@ func PublicKey(cfg *conf.Config) string {
 // message is what the service worker of the web application gets. It says no more than the inbox
 // shows at a glance, because a locked screen can show it.
 type message struct {
-	// Title is the key of the work item, and Body says what happened in Language.
+	// Title is the key of the work item, or the word for a page, whose title would tell what it is about.
+	// Body says what happened in Language.
 	Title    string       `json:"title"`
 	Body     string       `json:"body"`
 	Language biz.Language `json:"language"`
@@ -122,8 +123,12 @@ func (s *Sender) Push(ctx context.Context, m biz.PushMessage) error {
 	if err != nil {
 		return err
 	}
+	title := n.Item.Key
+	if n.Page.ID != "" {
+		title = notice.PageWord(m.Language)
+	}
 	links := notice.Links{Base: s.webAppURL, Slug: m.WorkspaceSlug}
-	content, err := json.Marshal(message{Title: n.Item.Key, Body: text, Language: m.Language, URL: links.Notification(n), Tag: n.ID})
+	content, err := json.Marshal(message{Title: title, Body: text, Language: m.Language, URL: links.Notification(n), Tag: n.ID})
 	if err != nil {
 		return err
 	}

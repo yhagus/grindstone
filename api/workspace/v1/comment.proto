@@ -89,7 +89,7 @@ service CommentService {
   }
 }
 
-// CommentView is one comment. A deleted one, which only stays while it has replies, has an
+// CommentView is one comment on a work item or a page. A deleted one, which only stays while it has replies, has an
 // empty body and neither an author nor reactions.
 message CommentView {
   message Reaction {
@@ -119,9 +119,9 @@ message CommentView {
   optional WorkItemView.Person author = 3;
   // Markdown. mention:<user ID> and attachment:<attachment ID> are targets of its links.
   string body = 4;
-  // The people whom the body mentions and who may view the work item now.
+  // The people whom the body mentions and who may view the work item or page now.
   repeated TextMention mentions = 5;
-  // The files of the work item to which the body refers.
+  // The files of the work item or page to which the body refers.
   repeated TextAttachment attachments = 6;
   // Those that somebody chose, in a fixed order.
   repeated Reaction reactions = 7;
@@ -153,6 +153,26 @@ message CommentReplies {
   // Leads to the replies after these. Absent without any, and on a page that previous_cursor led to.
   optional string next_cursor = 3;
 }
+// PagePassage is a piece of the text of a page to which a thread or a work item refers.
+message PagePassage {
+  // Whereabouts tell where the passage is in the content of the page at one revision.
+  message Whereabouts {
+    int32 revision = 1;
+    // Positions around the passage as the editor counts them, where the first block begins at 0.
+    int32 from = 2;
+    int32 to = 3;
+    // The same as Yjs relative positions, in the form of Y.encodeRelativePosition.
+    bytes start = 4;
+    bytes end = 5;
+    // The first 1000 characters of the passage as it is now, with a line for each block.
+    string text = 6;
+  }
+  string id = 1;
+  // The first 1000 characters of what somebody selected. It stays when the page changes.
+  string quote = 2;
+  // Absent once the text is gone from the page.
+  optional Whereabouts place = 3;
+}
 message CommentThread {
   CommentView comment = 1;
   // The latest replies, or those around the comment that the caller asked for.
@@ -167,6 +187,8 @@ message CommentThread {
   bool can_pin = 7;
   // Whether the caller may resolve and reopen the thread.
   bool can_resolve = 8;
+  // Absent for a thread about the whole page, and on a work item.
+  optional PagePassage passage = 9;
 }
 
 message ListCommentThreadsRequest {
@@ -181,7 +203,7 @@ message ListCommentThreadsResponse {
   repeated CommentThread items = 1;
   // Absent on the last page.
   optional string next_cursor = 2;
-  // Whether the caller may comment on the work item now.
+  // Whether the caller may comment on the work item or page now.
   bool can_comment = 3;
 }
 message GetCommentThreadRequest {

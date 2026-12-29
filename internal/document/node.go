@@ -22,6 +22,7 @@ const maxDepth = 200
 type parent interface {
 	Length() uint64
 	Range(func(uint64, any) bool)
+	ygo.SharedType
 	InsertXmlElement(*ygo.TransactionMut, uint64, string) *ygo.XmlElement
 	InsertXmlText(*ygo.TransactionMut, uint64) *ygo.XmlText
 }

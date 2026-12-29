@@ -380,12 +380,17 @@ func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChang
 		itemIDs[i] = item.ID
 	}
 	itemIDs = append(itemIDs, c.Discussions...)
-	for _, s := range c.Subscriptions {
-		itemIDs = append(itemIDs, s.ItemID)
-	}
 	pageIDs := make([]string, len(c.Pages))
 	for i, page := range c.Pages {
 		pageIDs[i] = page.ID
+	}
+	pageIDs = append(pageIDs, c.PageDiscussions...)
+	for _, s := range c.Subscriptions {
+		if s.PageID != "" {
+			pageIDs = append(pageIDs, s.PageID)
+		} else {
+			itemIDs = append(itemIDs, s.ItemID)
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, liveReadTimeout)
 	defer cancel()

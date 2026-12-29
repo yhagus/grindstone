@@ -28,6 +28,14 @@ type PageDocument interface {
 	// Content returns what an editor shows. The error wraps ErrInvalidPageContent when that is
 	// not even a tree of nodes. PageNode.Validate checks the rest.
 	Content() (PageNode, error)
+	// Anchors returns what follows everything between two positions, one for each piece of text and
+	// each node without content there. Positions count as in PageSpan.
+	Anchors(from, to int) ([]PageAnchor, error)
+	// Spans returns where the anchors are now, without those whose block is gone or that the document
+	// does not know. One whose text alone is gone has an empty span.
+	Spans(anchors []PageAnchor) []PageSpan
+	// Mentions returns the nodes that mention somebody.
+	Mentions() []PageMention
 }
 
 // PageEdit is what a change added to a PageDocument.

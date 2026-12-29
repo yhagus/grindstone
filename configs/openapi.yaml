@@ -684,7 +684,7 @@ openapiOptions:
       option:
         description: >-
           Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that
-          it repeats the first counts. source names a work item that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with
+          it repeats the first counts. source names a work item or a page that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with
           400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source.
         responses:
           "201": {description: The reminder was set., schema: {jsonSchema: {ref: .api.workspace.v1.Reminder}}}
@@ -1415,6 +1415,129 @@ openapiOptions:
           and a transfer that started by then may finish. Needs page.view now. Answers 404 NOT_FOUND for a file that is not
           complete or belongs to another page, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not
           answer and when it lacks the bytes.
+    - method: api.workspace.v1.PageCommentService.ListPageCommentThreads
+      option:
+        description: >-
+          Lists the discussion of a page: the pinned threads first, and otherwise the newest first, each with its 5 latest replies. A thread about a selected
+          text has a passage, which tells where that text is now. Needs page.view. canComment and the other rights take into account that nothing changes while
+          the project is archived. Answers 404 NOT_FOUND for a page that the caller may not view.
+    - method: api.workspace.v1.PageCommentService.GetPageCommentThread
+      option:
+        description: >-
+          Shows the thread of a comment: with up to 10 replies on each side of the comment when it is a reply, and with the latest replies when it started the
+          thread. Needs page.view.
+    - method: api.workspace.v1.PageCommentService.ListPageCommentReplies
+      option:
+        description: >-
+          Lists replies of a thread, the oldest first. previousCursor of a page leads to the ones before it, and nextCursor to the ones after it. Needs
+          page.view. Answers 404 NOT_FOUND for a comment that did not start a thread.
+    - method: api.workspace.v1.PageCommentService.CreatePageComment
+      option:
+        description: >-
+          Starts a thread, or replies in the one of threadId. passage makes a new thread be about a selected text, which it follows while the page changes.
+          Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on body when it mentions somebody who cannot view the page or refers to something
+          else than a completed file of it, on threadId for something else than the start of a thread there, on passage when the stored page has no text between
+          the two positions, and with 409 PROJECT_ARCHIVED.
+        responses:
+          "201": {description: "The comment was written.", schema: {jsonSchema: {ref: .api.workspace.v1.CommentView}}}
+    - method: api.workspace.v1.PageCommentService.UpdatePageComment
+      option:
+        description: >-
+          Gives a comment another body. Needs page.comment for one's own comment, and for any other comment.moderate in the folder or project, page.delete on a
+          private or restricted page, or to own the page. References that the body had already may stay. Fails with 409 COMMENT_CHANGED when the body changed
+          after the edit started, and otherwise as the creation does.
+    - method: api.workspace.v1.PageCommentService.DeletePageComment
+      option:
+        description: >-
+          Deletes a comment with its text and reactions. The replies in its thread stay below an empty comment with isDeleted, which goes with the last of them.
+          Needs what an edit needs. Fails with 409 PROJECT_ARCHIVED.
+        responses: *empty
+    - method: api.workspace.v1.PageCommentService.AddPageCommentReaction
+      option:
+        description: >-
+          Adds a reaction of the caller to a comment. Repeating it changes nothing. Needs page.view and page.comment. Fails with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.RemovePageCommentReaction
+      option:
+        description: >-
+          Takes a reaction of the caller away. Repeating it changes nothing. Needs what adding it needs, and fails like that.
+    - method: api.workspace.v1.PageCommentService.PinPageCommentThread
+      option:
+        description: >-
+          Puts a thread before those that are not pinned. Repeating it changes nothing. Needs comment.moderate in the folder or project, page.delete on a
+          private or restricted page, or to own the page. Answers 404 NOT_FOUND for a reply and a deleted comment. Fails with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.UnpinPageCommentThread
+      option:
+        description: >-
+          Puts a pinned thread back among the others. Repeating it changes nothing. Needs what pinning needs, and fails like that.
+    - method: api.workspace.v1.PageCommentService.ResolvePageCommentThread
+      option:
+        description: >-
+          Marks a thread as resolved. Repeating it changes nothing. The thread still takes replies. Needs page.comment for a thread that the caller started, and
+          for any other comment.moderate in the folder or project, page.delete on a private or restricted page, or to own the page. Fails with 409
+          PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.ReopenPageCommentThread
+      option:
+        description: >-
+          Opens a resolved thread again. Repeating it changes nothing. Needs what resolving needs, and fails like that.
+    - method: api.workspace.v1.PageCommentService.AssignPageComment
+      option:
+        description: >-
+          Asks one person to follow the comment up, instead of whoever was asked before, and tells them in their inbox. They follow the page then, unless they
+          stopped. Repeating it changes nothing. Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on userId for anybody but a member with an
+          enabled Staff identity who may view the page, without telling why, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.UnassignPageComment
+      option:
+        description: >-
+          Ends the assignment of a comment. Without one it changes nothing. Needs page.view and page.comment. Fails with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.CompletePageCommentAssignment
+      option:
+        description: >-
+          Marks the assignment of a comment as done. The thread and the notification stay as they are. Repeating it changes nothing. Needs page.view, and
+          page.comment or to be the assignee. Answers 404 NOT_FOUND for a comment without an assignment. Fails with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.ReopenPageCommentAssignment
+      option:
+        description: >-
+          Opens a completed assignment again. Repeating it changes nothing. Needs what completing needs, and fails like that.
+    - method: api.workspace.v1.PageCommentService.ConvertPageComment
+      option:
+        description: >-
+          Creates a work item from a comment and links the two. Needs page.view, page.comment there or to be the assignee, and everything that the creation of a
+          work item needs in the list, whose checks and failures apply. Without a description the new work item gets the body of the comment, which needs
+          work_item.edit_field for the description. A reference that leads nowhere at the new work item, such as one to a file, becomes its label. Repeating the
+          request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view
+          that. Another key creates another work item. The assignment, the thread and the notifications stay as they are, and a failure changes nothing. Fails
+          with 409 PROJECT_ARCHIVED for the page as well.
+        responses:
+          "201": {description: "The work item was created, by this request or by an earlier one with the key.", schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemView}}}
+    - method: api.workspace.v1.PageCommentService.CreatePageWorkItem
+      option:
+        description: >-
+          Creates a work item from a selected text of the page, which leads back from the work item to the page while the reader may view that. Needs page.view
+          and everything that the creation of a work item needs in the list, whose checks and failures apply. The page and its text stay as they are. A
+          reference in the description that leads nowhere at the new work item becomes its label. Repeating the request with its conversionKey, also at the same
+          time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Fails with 400 VALIDATION_FAILED on passage
+          when the stored page has no text between the two positions.
+        responses:
+          "201": {description: "The work item was created, by this request or by an earlier one with the key.", schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemView}}}
+    - method: api.workspace.v1.PageCommentService.GetPagePassage
+      option:
+        description: >-
+          Tells where a text of the page is now, to which a thread or a work item refers. Needs page.view. Answers 404 NOT_FOUND for the ID of a thread about
+          the whole page.
+    - method: api.workspace.v1.PageCommentService.GetPageSubscription
+      option:
+        description: >-
+          Tells whether the caller follows the page. Needs page.view.
+    - method: api.workspace.v1.PageCommentService.FollowPage
+      option:
+        description: >-
+          Gives the caller the news of the discussion of a page in their inbox. Whoever creates the page, comments on it, is assigned to a comment or is
+          mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs page.view.
+    - method: api.workspace.v1.PageCommentService.UnfollowPage
+      option:
+        description: >-
+          Ends the news and replies of a page for the caller, until they follow it again. Assignments and mentions still arrive. Repeating it changes nothing.
+          Needs page.view.
     - method: api.workspace.v1.PageTemplateService.ListPageTemplates
       option:
         description: >-
@@ -1989,6 +2112,34 @@ openapiOptions:
       option: {jsonSchema: {required: [body]}}
     - message: api.workspace.v1.UpdateCommentRequest
       option: {jsonSchema: {required: [updatedAt, body]}}
+    - message: api.workspace.v1.PagePassage
+      option: {jsonSchema: {required: [id, quote]}}
+    - message: api.workspace.v1.PagePassage.Whereabouts
+      option: {jsonSchema: {required: [revision, from, to, start, end, text]}}
+    - message: api.workspace.v1.PageSelection
+      option: {jsonSchema: {required: [start, end]}}
+    - message: api.workspace.v1.CreatePageCommentRequest
+      option: {jsonSchema: {required: [body]}}
+    - message: api.workspace.v1.UpdatePageCommentRequest
+      option: {jsonSchema: {required: [updatedAt, body]}}
+    - message: api.workspace.v1.AssignPageCommentRequest
+      option: {jsonSchema: {required: [userId]}}
+    - message: api.workspace.v1.ConvertPageCommentRequest
+      option: {jsonSchema: {required: [conversionKey, listId, title]}}
+    - message: api.workspace.v1.CreatePageWorkItemRequest
+      option: {jsonSchema: {required: [passage, conversionKey, listId, title]}}
+    - message: api.workspace.v1.PageSubscription
+      option: {jsonSchema: {required: [isFollowing]}}
+    - message: api.workspace.v1.WorkItemView.SourcePage
+      option: {jsonSchema: {required: [id, title]}}
+    - message: api.workspace.v1.WorkItemView.SourcePage.Comment
+      option: {jsonSchema: {required: [id, threadId]}}
+    - message: api.workspace.v1.WorkItemView.SourcePage.Passage
+      option: {jsonSchema: {required: [id, quote]}}
+    - message: api.workspace.v1.Notification.NotifiedPage
+      option: {jsonSchema: {required: [id, title]}}
+    - message: api.workspace.v1.Reminder.Source.RemindedPage
+      option: {jsonSchema: {required: [id, title]}}
     - message: api.workspace.v1.WorkItemSubscription
       option: {jsonSchema: {required: [isFollowing]}}
     - message: api.workspace.v1.Notification
@@ -3984,7 +4135,7 @@ openapiOptions:
       option:
         description: >-
           assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a
-          work item that the caller follows.
+          work item, or news of the discussion of a page, that the caller follows.
         enum: [assignments, mentions, replies, status_changes, due_dates, followed_items]
     - field: api.workspace.v1.EventDelivery.inbox
       option: {description: "False mutes the events. Then no channel carries them."}
@@ -4017,18 +4168,18 @@ openapiOptions:
         description: >-
           assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date
           of a work item that is assigned to them. status is another status and
-          subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
+          subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first.
         enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder]
     - field: api.workspace.v1.Notification.actor
       option: {description: "Absent once the account is deleted, and for what nobody did."}
     - field: api.workspace.v1.Notification.item
-      option: {description: "The work item with its present key and title. Absent for a reminder that stands alone."}
+      option: {description: "The work item with its present key and title. Absent for a reminder, and for what is about a page."}
     - field: api.workspace.v1.Notification.comment
       option: {description: The comment to open. Absent for what is about none.}
     - field: api.workspace.v1.Notification.excerpt
       option:
         description: >-
-          Up to 200 characters of the comment, or of the description that mentions the caller, as it is now and without formatting. Empty for any other notification.
+          Up to 200 characters of the comment, or of the description or page that mentions the caller, as it is now and without formatting. Empty for any other notification.
     - field: api.workspace.v1.Notification.change
       option: {description: The entry in the history of the work item that it is about. Absent for a reminder.}
     - field: api.workspace.v1.Notification.Change.kind
@@ -4050,9 +4201,9 @@ openapiOptions:
     - field: api.workspace.v1.Reminder.source
       option: {description: What the reminder is about. Absent when it stands alone.}
     - field: api.workspace.v1.Reminder.Source.kind
-      option: {enum: [work_item, comment]}
+      option: {enum: [work_item, page, comment]}
     - field: api.workspace.v1.Reminder.Source.is_available
-      option: {description: "False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent."}
+      option: {description: "False while the caller cannot reach it: without access, in the Trash or deleted. Then item, page and comment are absent."}
     - field: api.workspace.v1.ListRemindersRequest.limit
       option: {description: Reminders per page from 1 to 100. Defaults to 20.}
     - field: api.workspace.v1.CreateReminderRequest.local_time
@@ -4175,7 +4326,7 @@ openapiOptions:
       option: &commentBody
         description: >-
           Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>)
-          refers to a completed file of the work item. HTML in it is text.
+          refers to a completed file of the work item or page. HTML in it is text.
     - field: api.workspace.v1.CreateCommentRequest.body
       option: *commentBody
     - field: api.workspace.v1.UpdateCommentRequest.body
@@ -4183,9 +4334,9 @@ openapiOptions:
     - field: api.workspace.v1.CommentView.author
       option: {description: Absent once the account or the comment is deleted.}
     - field: api.workspace.v1.CommentView.mentions
-      option: {description: "Those whom the body mentions and who may view the work item now, by their present names. Show no name for any other mention in the body."}
+      option: {description: "Those whom the body mentions and who may view the work item or page now, by their present names. Show no name for any other mention in the body."}
     - field: api.workspace.v1.CommentView.attachments
-      option: {description: "The files of the work item to which the body refers."}
+      option: {description: "The files of the work item or page to which the body refers."}
     - field: api.workspace.v1.CommentView.is_deleted
       option: {description: Whether only the place of the comment is left for its replies.}
     - field: api.workspace.v1.UpdateCommentRequest.updated_at
@@ -4266,6 +4417,220 @@ openapiOptions:
       option: {description: Threads per page from 1 to 100. Defaults to 20.}
     - field: api.workspace.v1.ListCommentRepliesRequest.limit
       option: {description: Replies per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListPageCommentThreadsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageCommentThreadsRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageCommentThreadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageCommentRepliesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageCommentRepliesRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageCommentRepliesRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageCommentRequest.thread_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageCommentRequest.body
+      option: *commentBody
+    - field: api.workspace.v1.UpdatePageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageCommentRequest.body
+      option: *commentBody
+    - field: api.workspace.v1.DeletePageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AddPageCommentReactionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AddPageCommentReactionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.AddPageCommentReactionRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AddPageCommentReactionRequest.reaction
+      option: *commentReaction
+    - field: api.workspace.v1.RemovePageCommentReactionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RemovePageCommentReactionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.RemovePageCommentReactionRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.RemovePageCommentReactionRequest.reaction
+      option: *commentReaction
+    - field: api.workspace.v1.PinPageCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PinPageCommentThreadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.PinPageCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinPageCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinPageCommentThreadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinPageCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ResolvePageCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ResolvePageCommentThreadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ResolvePageCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentThreadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AssignPageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AssignPageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.AssignPageCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AssignPageCommentRequest.user_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignPageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignPageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignPageCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.CompletePageCommentAssignmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CompletePageCommentAssignmentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CompletePageCommentAssignmentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentAssignmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentAssignmentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentAssignmentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.conversion_key
+      option: {format: uuid, description: "Made by the client for one creation. A repeated request with it answers the work item of the first one, whatever else it says."}
+    - field: api.workspace.v1.ConvertPageCommentRequest.title
+      option: *itemTitle
+    - field: api.workspace.v1.ConvertPageCommentRequest.assignees
+      option: *itemAssignees
+    - field: api.workspace.v1.ConvertPageCommentRequest.custom_fields
+      option: *customValues
+    - field: api.workspace.v1.CreatePageWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageWorkItemRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageWorkItemRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageWorkItemRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageWorkItemRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageWorkItemRequest.conversion_key
+      option: {format: uuid, description: "Made by the client for one creation. A repeated request with it answers the work item of the first one, whatever else it says."}
+    - field: api.workspace.v1.CreatePageWorkItemRequest.title
+      option: *itemTitle
+    - field: api.workspace.v1.CreatePageWorkItemRequest.assignees
+      option: *itemAssignees
+    - field: api.workspace.v1.CreatePageWorkItemRequest.custom_fields
+      option: *customValues
+    - field: api.workspace.v1.GetPagePassageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPagePassageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPagePassageRequest.passage_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageSubscriptionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageSubscriptionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.FollowPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.FollowPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UnfollowPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnfollowPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.description
+      option: {maxLength: 50000, description: "Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item becomes its label."}
+    - field: api.workspace.v1.CreatePageWorkItemRequest.description
+      option: {maxLength: 50000, description: "Markdown. A reference that leads nowhere at the new work item becomes its label."}
+    - field: api.workspace.v1.UpdatePageCommentRequest.updated_at
+      option: {description: The updatedAt of the comment that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.ListPageCommentThreadsRequest.limit
+      option: {description: Threads per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListPageCommentRepliesRequest.limit
+      option: {description: Replies per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.CreatePageCommentRequest.passage
+      option: {description: "The selected text that a new thread is about. Leave it out for the whole page and in a reply."}
+    - field: api.workspace.v1.PageSelection.start
+      option: {description: "One end of the selection in the Yjs document of the page: the bytes of Y.encodeRelativePosition in Base64. The two can come in either order, but the server has to have stored the text."}
+    - field: api.workspace.v1.PageSelection.end
+      option: {description: "The other end, like start."}
+    - field: api.workspace.v1.PagePassage.id
+      option: *uuid
+    - field: api.workspace.v1.PagePassage.quote
+      option: {description: "The first 1000 characters of what somebody selected, as plain text. A mention in it is @… and another reference …. It stays when the page changes."}
+    - field: api.workspace.v1.PagePassage.place
+      option: {description: "Where the text is now. Absent once it is gone from the page."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.revision
+      option: {description: "The revision of the content to which from and to belong."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.from
+      option: {description: "The position before the passage in the document of the editor, where the first block begins at 0."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.to
+      option: {description: "The position after the passage."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.start
+      option: {description: "The position before the passage for an open editor, as Y.encodeRelativePosition writes it, in Base64."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.end
+      option: {description: "The position after the passage, like start."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.text
+      option: {description: "The first 1000 characters of the passage as it is now."}
+    - field: api.workspace.v1.CommentThread.passage
+      option: {description: "The text of the page that the thread is about. Absent for one about the whole page, and on a work item."}
+    - field: api.workspace.v1.WorkItemView.SourcePage.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourcePage.Comment.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourcePage.Comment.thread_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourcePage.Passage.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.source_page
+      option: {description: "The page from which the work item was created, with the comment there or the text that somebody selected. Absent for any other one, when the caller may not view the page, and in a list of work items."}
+    - field: api.workspace.v1.Notification.NotifiedPage.id
+      option: *uuid
+    - field: api.workspace.v1.Reminder.Source.RemindedPage.id
+      option: *uuid
+    - field: api.workspace.v1.ReminderTarget.page_id
+      option: *uuid
+    - field: api.workspace.v1.Notification.page
+      option: {description: "The page with its present title, also for a comment there. Absent for anything else. A mention without a comment is in the text of the page."}
     - field: api.workspace.v1.WorkItemView.description_mentions
       option: {description: "Those whom the description mentions and who may view the work item now, by their present names. Absent as the description is."}
     - field: api.workspace.v1.WorkItemView.description_attachments

@@ -27,7 +27,7 @@ var texts = func() map[biz.Language]*template.Template {
 
 var indonesianMonths = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 
-// Text says what happened in one line, without naming the work item and without quoting it.
+// Text says what happened in one line, without naming the work item or page and without quoting it.
 func Text(language biz.Language, n biz.InboxNotification) (string, error) {
 	var text strings.Builder
 	err := texts[language.OrDefault()].Execute(&text, struct{ Kind, Actor, Change, StatusBefore, StatusAfter, Due string }{
@@ -36,6 +36,14 @@ func Text(language biz.Language, n biz.InboxNotification) (string, error) {
 		return "", fmt.Errorf("render notification: %w", err)
 	}
 	return strings.TrimSpace(text.String()), nil
+}
+
+// PageWord is what a page is called.
+func PageWord(language biz.Language) string {
+	if language == biz.Indonesian {
+		return "Halaman"
+	}
+	return "Page"
 }
 
 // date writes a day that is given as YYYY-MM-DD.
@@ -62,12 +70,17 @@ func (l Links) Item(i biz.ItemReference) string {
 // Page returns the address of the page with id.
 func (l Links) Page(id string) string { return l.Base + "/" + l.Slug + "/pages/" + id }
 
-// Notification returns the address of what the notification is about: a comment or a work item.
+// Notification returns the address of what the notification is about: a work item or a page, or a
+// comment there. A comment leads to the text of the page that its thread is about.
 func (l Links) Notification(n biz.InboxNotification) string {
-	if n.CommentID == "" {
-		return l.Item(n.Item)
+	about := l.Item(n.Item)
+	if n.Page.ID != "" {
+		about = l.Page(n.Page.ID)
 	}
-	return l.Item(n.Item) + "?" + url.Values{"comment": {n.CommentID}}.Encode()
+	if n.CommentID == "" {
+		return about
+	}
+	return about + "?" + url.Values{"comment": {n.CommentID}}.Encode()
 }
 
 // Inbox returns the address of the inbox.

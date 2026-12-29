@@ -26,7 +26,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// CommentView is one comment. A deleted one, which only stays while it has replies, has an
+// CommentView is one comment on a work item or a page. A deleted one, which only stays while it has replies, has an
 // empty body and neither an author nor reactions.
 type CommentView struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -37,9 +37,9 @@ type CommentView struct {
 	Author *WorkItemView_Person `protobuf:"bytes,3,opt,name=author,proto3,oneof" json:"author,omitempty"`
 	// Markdown. mention:<user ID> and attachment:<attachment ID> are targets of its links.
 	Body string `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
-	// The people whom the body mentions and who may view the work item now.
+	// The people whom the body mentions and who may view the work item or page now.
 	Mentions []*TextMention `protobuf:"bytes,5,rep,name=mentions,proto3" json:"mentions,omitempty"`
-	// The files of the work item to which the body refers.
+	// The files of the work item or page to which the body refers.
 	Attachments []*TextAttachment `protobuf:"bytes,6,rep,name=attachments,proto3" json:"attachments,omitempty"`
 	// Those that somebody chose, in a fixed order.
 	Reactions []*CommentView_Reaction `protobuf:"bytes,7,rep,name=reactions,proto3" json:"reactions,omitempty"`
@@ -292,6 +292,69 @@ func (x *CommentReplies) GetNextCursor() string {
 	return ""
 }
 
+// PagePassage is a piece of the text of a page to which a thread or a work item refers.
+type PagePassage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The first 1000 characters of what somebody selected. It stays when the page changes.
+	Quote string `protobuf:"bytes,2,opt,name=quote,proto3" json:"quote,omitempty"`
+	// Absent once the text is gone from the page.
+	Place         *PagePassage_Whereabouts `protobuf:"bytes,3,opt,name=place,proto3,oneof" json:"place,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PagePassage) Reset() {
+	*x = PagePassage{}
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PagePassage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PagePassage) ProtoMessage() {}
+
+func (x *PagePassage) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PagePassage.ProtoReflect.Descriptor instead.
+func (*PagePassage) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PagePassage) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PagePassage) GetQuote() string {
+	if x != nil {
+		return x.Quote
+	}
+	return ""
+}
+
+func (x *PagePassage) GetPlace() *PagePassage_Whereabouts {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
 type CommentThread struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Comment *CommentView           `protobuf:"bytes,1,opt,name=comment,proto3" json:"comment,omitempty"`
@@ -306,14 +369,16 @@ type CommentThread struct {
 	ResolvedBy *WorkItemView_Person `protobuf:"bytes,6,opt,name=resolved_by,json=resolvedBy,proto3,oneof" json:"resolved_by,omitempty"`
 	CanPin     bool                 `protobuf:"varint,7,opt,name=can_pin,json=canPin,proto3" json:"can_pin,omitempty"`
 	// Whether the caller may resolve and reopen the thread.
-	CanResolve    bool `protobuf:"varint,8,opt,name=can_resolve,json=canResolve,proto3" json:"can_resolve,omitempty"`
+	CanResolve bool `protobuf:"varint,8,opt,name=can_resolve,json=canResolve,proto3" json:"can_resolve,omitempty"`
+	// Absent for a thread about the whole page, and on a work item.
+	Passage       *PagePassage `protobuf:"bytes,9,opt,name=passage,proto3,oneof" json:"passage,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CommentThread) Reset() {
 	*x = CommentThread{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[2]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -325,7 +390,7 @@ func (x *CommentThread) String() string {
 func (*CommentThread) ProtoMessage() {}
 
 func (x *CommentThread) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[2]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -338,7 +403,7 @@ func (x *CommentThread) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommentThread.ProtoReflect.Descriptor instead.
 func (*CommentThread) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{2}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CommentThread) GetComment() *CommentView {
@@ -397,6 +462,13 @@ func (x *CommentThread) GetCanResolve() bool {
 	return false
 }
 
+func (x *CommentThread) GetPassage() *PagePassage {
+	if x != nil {
+		return x.Passage
+	}
+	return nil
+}
+
 type ListCommentThreadsRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -410,7 +482,7 @@ type ListCommentThreadsRequest struct {
 
 func (x *ListCommentThreadsRequest) Reset() {
 	*x = ListCommentThreadsRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[3]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -422,7 +494,7 @@ func (x *ListCommentThreadsRequest) String() string {
 func (*ListCommentThreadsRequest) ProtoMessage() {}
 
 func (x *ListCommentThreadsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[3]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -435,7 +507,7 @@ func (x *ListCommentThreadsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommentThreadsRequest.ProtoReflect.Descriptor instead.
 func (*ListCommentThreadsRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{3}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListCommentThreadsRequest) GetWorkspaceId() string {
@@ -472,7 +544,7 @@ type ListCommentThreadsResponse struct {
 	Items []*CommentThread `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
 	// Absent on the last page.
 	NextCursor *string `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
-	// Whether the caller may comment on the work item now.
+	// Whether the caller may comment on the work item or page now.
 	CanComment    bool `protobuf:"varint,3,opt,name=can_comment,json=canComment,proto3" json:"can_comment,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -480,7 +552,7 @@ type ListCommentThreadsResponse struct {
 
 func (x *ListCommentThreadsResponse) Reset() {
 	*x = ListCommentThreadsResponse{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -492,7 +564,7 @@ func (x *ListCommentThreadsResponse) String() string {
 func (*ListCommentThreadsResponse) ProtoMessage() {}
 
 func (x *ListCommentThreadsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -505,7 +577,7 @@ func (x *ListCommentThreadsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommentThreadsResponse.ProtoReflect.Descriptor instead.
 func (*ListCommentThreadsResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{4}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListCommentThreadsResponse) GetItems() []*CommentThread {
@@ -540,7 +612,7 @@ type GetCommentThreadRequest struct {
 
 func (x *GetCommentThreadRequest) Reset() {
 	*x = GetCommentThreadRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -552,7 +624,7 @@ func (x *GetCommentThreadRequest) String() string {
 func (*GetCommentThreadRequest) ProtoMessage() {}
 
 func (x *GetCommentThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -565,7 +637,7 @@ func (x *GetCommentThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommentThreadRequest.ProtoReflect.Descriptor instead.
 func (*GetCommentThreadRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{5}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetCommentThreadRequest) GetWorkspaceId() string {
@@ -604,7 +676,7 @@ type ListCommentRepliesRequest struct {
 
 func (x *ListCommentRepliesRequest) Reset() {
 	*x = ListCommentRepliesRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -616,7 +688,7 @@ func (x *ListCommentRepliesRequest) String() string {
 func (*ListCommentRepliesRequest) ProtoMessage() {}
 
 func (x *ListCommentRepliesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -629,7 +701,7 @@ func (x *ListCommentRepliesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommentRepliesRequest.ProtoReflect.Descriptor instead.
 func (*ListCommentRepliesRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{6}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListCommentRepliesRequest) GetWorkspaceId() string {
@@ -680,7 +752,7 @@ type CreateCommentRequest struct {
 
 func (x *CreateCommentRequest) Reset() {
 	*x = CreateCommentRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -692,7 +764,7 @@ func (x *CreateCommentRequest) String() string {
 func (*CreateCommentRequest) ProtoMessage() {}
 
 func (x *CreateCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -705,7 +777,7 @@ func (x *CreateCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCommentRequest.ProtoReflect.Descriptor instead.
 func (*CreateCommentRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{7}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateCommentRequest) GetWorkspaceId() string {
@@ -750,7 +822,7 @@ type UpdateCommentRequest struct {
 
 func (x *UpdateCommentRequest) Reset() {
 	*x = UpdateCommentRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[8]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -762,7 +834,7 @@ func (x *UpdateCommentRequest) String() string {
 func (*UpdateCommentRequest) ProtoMessage() {}
 
 func (x *UpdateCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[8]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -775,7 +847,7 @@ func (x *UpdateCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCommentRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCommentRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{8}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateCommentRequest) GetWorkspaceId() string {
@@ -824,7 +896,7 @@ type DeleteCommentRequest struct {
 
 func (x *DeleteCommentRequest) Reset() {
 	*x = DeleteCommentRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -836,7 +908,7 @@ func (x *DeleteCommentRequest) String() string {
 func (*DeleteCommentRequest) ProtoMessage() {}
 
 func (x *DeleteCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -849,7 +921,7 @@ func (x *DeleteCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCommentRequest.ProtoReflect.Descriptor instead.
 func (*DeleteCommentRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{9}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeleteCommentRequest) GetWorkspaceId() string {
@@ -881,7 +953,7 @@ type DeleteCommentResponse struct {
 
 func (x *DeleteCommentResponse) Reset() {
 	*x = DeleteCommentResponse{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -893,7 +965,7 @@ func (x *DeleteCommentResponse) String() string {
 func (*DeleteCommentResponse) ProtoMessage() {}
 
 func (x *DeleteCommentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -906,7 +978,7 @@ func (x *DeleteCommentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCommentResponse.ProtoReflect.Descriptor instead.
 func (*DeleteCommentResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{10}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{11}
 }
 
 type AddCommentReactionRequest struct {
@@ -921,7 +993,7 @@ type AddCommentReactionRequest struct {
 
 func (x *AddCommentReactionRequest) Reset() {
 	*x = AddCommentReactionRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[11]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -933,7 +1005,7 @@ func (x *AddCommentReactionRequest) String() string {
 func (*AddCommentReactionRequest) ProtoMessage() {}
 
 func (x *AddCommentReactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[11]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -946,7 +1018,7 @@ func (x *AddCommentReactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddCommentReactionRequest.ProtoReflect.Descriptor instead.
 func (*AddCommentReactionRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{11}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *AddCommentReactionRequest) GetWorkspaceId() string {
@@ -989,7 +1061,7 @@ type RemoveCommentReactionRequest struct {
 
 func (x *RemoveCommentReactionRequest) Reset() {
 	*x = RemoveCommentReactionRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[12]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1001,7 +1073,7 @@ func (x *RemoveCommentReactionRequest) String() string {
 func (*RemoveCommentReactionRequest) ProtoMessage() {}
 
 func (x *RemoveCommentReactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[12]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1014,7 +1086,7 @@ func (x *RemoveCommentReactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveCommentReactionRequest.ProtoReflect.Descriptor instead.
 func (*RemoveCommentReactionRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{12}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RemoveCommentReactionRequest) GetWorkspaceId() string {
@@ -1056,7 +1128,7 @@ type PinCommentThreadRequest struct {
 
 func (x *PinCommentThreadRequest) Reset() {
 	*x = PinCommentThreadRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[13]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1068,7 +1140,7 @@ func (x *PinCommentThreadRequest) String() string {
 func (*PinCommentThreadRequest) ProtoMessage() {}
 
 func (x *PinCommentThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[13]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1081,7 +1153,7 @@ func (x *PinCommentThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinCommentThreadRequest.ProtoReflect.Descriptor instead.
 func (*PinCommentThreadRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{13}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PinCommentThreadRequest) GetWorkspaceId() string {
@@ -1116,7 +1188,7 @@ type UnpinCommentThreadRequest struct {
 
 func (x *UnpinCommentThreadRequest) Reset() {
 	*x = UnpinCommentThreadRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1128,7 +1200,7 @@ func (x *UnpinCommentThreadRequest) String() string {
 func (*UnpinCommentThreadRequest) ProtoMessage() {}
 
 func (x *UnpinCommentThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1141,7 +1213,7 @@ func (x *UnpinCommentThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinCommentThreadRequest.ProtoReflect.Descriptor instead.
 func (*UnpinCommentThreadRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{14}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UnpinCommentThreadRequest) GetWorkspaceId() string {
@@ -1176,7 +1248,7 @@ type ResolveCommentThreadRequest struct {
 
 func (x *ResolveCommentThreadRequest) Reset() {
 	*x = ResolveCommentThreadRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[15]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1188,7 +1260,7 @@ func (x *ResolveCommentThreadRequest) String() string {
 func (*ResolveCommentThreadRequest) ProtoMessage() {}
 
 func (x *ResolveCommentThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[15]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1201,7 +1273,7 @@ func (x *ResolveCommentThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveCommentThreadRequest.ProtoReflect.Descriptor instead.
 func (*ResolveCommentThreadRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{15}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ResolveCommentThreadRequest) GetWorkspaceId() string {
@@ -1236,7 +1308,7 @@ type ReopenCommentThreadRequest struct {
 
 func (x *ReopenCommentThreadRequest) Reset() {
 	*x = ReopenCommentThreadRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[16]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1248,7 +1320,7 @@ func (x *ReopenCommentThreadRequest) String() string {
 func (*ReopenCommentThreadRequest) ProtoMessage() {}
 
 func (x *ReopenCommentThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[16]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1261,7 +1333,7 @@ func (x *ReopenCommentThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReopenCommentThreadRequest.ProtoReflect.Descriptor instead.
 func (*ReopenCommentThreadRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{16}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReopenCommentThreadRequest) GetWorkspaceId() string {
@@ -1298,7 +1370,7 @@ type AssignCommentRequest struct {
 
 func (x *AssignCommentRequest) Reset() {
 	*x = AssignCommentRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[17]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1310,7 +1382,7 @@ func (x *AssignCommentRequest) String() string {
 func (*AssignCommentRequest) ProtoMessage() {}
 
 func (x *AssignCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[17]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1323,7 +1395,7 @@ func (x *AssignCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignCommentRequest.ProtoReflect.Descriptor instead.
 func (*AssignCommentRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{17}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AssignCommentRequest) GetWorkspaceId() string {
@@ -1365,7 +1437,7 @@ type UnassignCommentRequest struct {
 
 func (x *UnassignCommentRequest) Reset() {
 	*x = UnassignCommentRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[18]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1377,7 +1449,7 @@ func (x *UnassignCommentRequest) String() string {
 func (*UnassignCommentRequest) ProtoMessage() {}
 
 func (x *UnassignCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[18]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1390,7 +1462,7 @@ func (x *UnassignCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnassignCommentRequest.ProtoReflect.Descriptor instead.
 func (*UnassignCommentRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{18}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UnassignCommentRequest) GetWorkspaceId() string {
@@ -1425,7 +1497,7 @@ type CompleteCommentAssignmentRequest struct {
 
 func (x *CompleteCommentAssignmentRequest) Reset() {
 	*x = CompleteCommentAssignmentRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[19]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1437,7 +1509,7 @@ func (x *CompleteCommentAssignmentRequest) String() string {
 func (*CompleteCommentAssignmentRequest) ProtoMessage() {}
 
 func (x *CompleteCommentAssignmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[19]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1450,7 +1522,7 @@ func (x *CompleteCommentAssignmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteCommentAssignmentRequest.ProtoReflect.Descriptor instead.
 func (*CompleteCommentAssignmentRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{19}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CompleteCommentAssignmentRequest) GetWorkspaceId() string {
@@ -1485,7 +1557,7 @@ type ReopenCommentAssignmentRequest struct {
 
 func (x *ReopenCommentAssignmentRequest) Reset() {
 	*x = ReopenCommentAssignmentRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[20]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1497,7 +1569,7 @@ func (x *ReopenCommentAssignmentRequest) String() string {
 func (*ReopenCommentAssignmentRequest) ProtoMessage() {}
 
 func (x *ReopenCommentAssignmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[20]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1510,7 +1582,7 @@ func (x *ReopenCommentAssignmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReopenCommentAssignmentRequest.ProtoReflect.Descriptor instead.
 func (*ReopenCommentAssignmentRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{20}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ReopenCommentAssignmentRequest) GetWorkspaceId() string {
@@ -1575,7 +1647,7 @@ type ConvertCommentRequest struct {
 
 func (x *ConvertCommentRequest) Reset() {
 	*x = ConvertCommentRequest{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[21]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1659,7 @@ func (x *ConvertCommentRequest) String() string {
 func (*ConvertCommentRequest) ProtoMessage() {}
 
 func (x *ConvertCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[21]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,7 +1672,7 @@ func (x *ConvertCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConvertCommentRequest.ProtoReflect.Descriptor instead.
 func (*ConvertCommentRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{21}
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ConvertCommentRequest) GetWorkspaceId() string {
@@ -1748,7 +1820,7 @@ type CommentView_Reaction struct {
 
 func (x *CommentView_Reaction) Reset() {
 	*x = CommentView_Reaction{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[22]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1760,7 +1832,7 @@ func (x *CommentView_Reaction) String() string {
 func (*CommentView_Reaction) ProtoMessage() {}
 
 func (x *CommentView_Reaction) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[22]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1812,7 +1884,7 @@ type CommentView_Assignment struct {
 
 func (x *CommentView_Assignment) Reset() {
 	*x = CommentView_Assignment{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[23]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1824,7 +1896,7 @@ func (x *CommentView_Assignment) String() string {
 func (*CommentView_Assignment) ProtoMessage() {}
 
 func (x *CommentView_Assignment) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[23]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1879,7 +1951,7 @@ type CommentView_ConvertedItem struct {
 
 func (x *CommentView_ConvertedItem) Reset() {
 	*x = CommentView_ConvertedItem{}
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[24]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1891,7 +1963,7 @@ func (x *CommentView_ConvertedItem) String() string {
 func (*CommentView_ConvertedItem) ProtoMessage() {}
 
 func (x *CommentView_ConvertedItem) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_comment_proto_msgTypes[24]
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1924,6 +1996,94 @@ func (x *CommentView_ConvertedItem) GetKey() string {
 func (x *CommentView_ConvertedItem) GetTitle() string {
 	if x != nil {
 		return x.Title
+	}
+	return ""
+}
+
+// Whereabouts tell where the passage is in the content of the page at one revision.
+type PagePassage_Whereabouts struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Revision int32                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	// Positions around the passage as the editor counts them, where the first block begins at 0.
+	From int32 `protobuf:"varint,2,opt,name=from,proto3" json:"from,omitempty"`
+	To   int32 `protobuf:"varint,3,opt,name=to,proto3" json:"to,omitempty"`
+	// The same as Yjs relative positions, in the form of Y.encodeRelativePosition.
+	Start []byte `protobuf:"bytes,4,opt,name=start,proto3" json:"start,omitempty"`
+	End   []byte `protobuf:"bytes,5,opt,name=end,proto3" json:"end,omitempty"`
+	// The first 1000 characters of the passage as it is now, with a line for each block.
+	Text          string `protobuf:"bytes,6,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PagePassage_Whereabouts) Reset() {
+	*x = PagePassage_Whereabouts{}
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PagePassage_Whereabouts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PagePassage_Whereabouts) ProtoMessage() {}
+
+func (x *PagePassage_Whereabouts) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_comment_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PagePassage_Whereabouts.ProtoReflect.Descriptor instead.
+func (*PagePassage_Whereabouts) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{2, 0}
+}
+
+func (x *PagePassage_Whereabouts) GetRevision() int32 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *PagePassage_Whereabouts) GetFrom() int32 {
+	if x != nil {
+		return x.From
+	}
+	return 0
+}
+
+func (x *PagePassage_Whereabouts) GetTo() int32 {
+	if x != nil {
+		return x.To
+	}
+	return 0
+}
+
+func (x *PagePassage_Whereabouts) GetStart() []byte {
+	if x != nil {
+		return x.Start
+	}
+	return nil
+}
+
+func (x *PagePassage_Whereabouts) GetEnd() []byte {
+	if x != nil {
+		return x.End
+	}
+	return nil
+}
+
+func (x *PagePassage_Whereabouts) GetText() string {
+	if x != nil {
+		return x.Text
 	}
 	return ""
 }
@@ -1989,7 +2149,19 @@ const file_api_workspace_v1_comment_proto_rawDesc = "" +
 	"\vnext_cursor\x18\x03 \x01(\tH\x01R\n" +
 	"nextCursor\x88\x01\x01B\x12\n" +
 	"\x10_previous_cursorB\x0e\n" +
-	"\f_next_cursor\"\xab\x03\n" +
+	"\f_next_cursor\"\x8f\x02\n" +
+	"\vPagePassage\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05quote\x18\x02 \x01(\tR\x05quote\x12D\n" +
+	"\x05place\x18\x03 \x01(\v2).api.workspace.v1.PagePassage.WhereaboutsH\x00R\x05place\x88\x01\x01\x1a\x89\x01\n" +
+	"\vWhereabouts\x12\x1a\n" +
+	"\brevision\x18\x01 \x01(\x05R\brevision\x12\x12\n" +
+	"\x04from\x18\x02 \x01(\x05R\x04from\x12\x0e\n" +
+	"\x02to\x18\x03 \x01(\x05R\x02to\x12\x14\n" +
+	"\x05start\x18\x04 \x01(\fR\x05start\x12\x10\n" +
+	"\x03end\x18\x05 \x01(\fR\x03end\x12\x12\n" +
+	"\x04text\x18\x06 \x01(\tR\x04textB\b\n" +
+	"\x06_place\"\xf5\x03\n" +
 	"\rCommentThread\x127\n" +
 	"\acomment\x18\x01 \x01(\v2\x1d.api.workspace.v1.CommentViewR\acomment\x12:\n" +
 	"\areplies\x18\x02 \x01(\v2 .api.workspace.v1.CommentRepliesR\areplies\x12\x1f\n" +
@@ -2002,9 +2174,12 @@ const file_api_workspace_v1_comment_proto_rawDesc = "" +
 	"resolvedBy\x88\x01\x01\x12\x17\n" +
 	"\acan_pin\x18\a \x01(\bR\x06canPin\x12\x1f\n" +
 	"\vcan_resolve\x18\b \x01(\bR\n" +
-	"canResolveB\x0e\n" +
+	"canResolve\x12<\n" +
+	"\apassage\x18\t \x01(\v2\x1d.api.workspace.v1.PagePassageH\x02R\apassage\x88\x01\x01B\x0e\n" +
 	"\f_resolved_atB\x0e\n" +
-	"\f_resolved_by\"\xb9\x01\n" +
+	"\f_resolved_byB\n" +
+	"\n" +
+	"\b_passage\"\xb9\x01\n" +
 	"\x19ListCommentThreadsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12%\n" +
@@ -2185,106 +2360,110 @@ func file_api_workspace_v1_comment_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_comment_proto_rawDescData
 }
 
-var file_api_workspace_v1_comment_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_api_workspace_v1_comment_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_api_workspace_v1_comment_proto_goTypes = []any{
 	(*CommentView)(nil),                      // 0: api.workspace.v1.CommentView
 	(*CommentReplies)(nil),                   // 1: api.workspace.v1.CommentReplies
-	(*CommentThread)(nil),                    // 2: api.workspace.v1.CommentThread
-	(*ListCommentThreadsRequest)(nil),        // 3: api.workspace.v1.ListCommentThreadsRequest
-	(*ListCommentThreadsResponse)(nil),       // 4: api.workspace.v1.ListCommentThreadsResponse
-	(*GetCommentThreadRequest)(nil),          // 5: api.workspace.v1.GetCommentThreadRequest
-	(*ListCommentRepliesRequest)(nil),        // 6: api.workspace.v1.ListCommentRepliesRequest
-	(*CreateCommentRequest)(nil),             // 7: api.workspace.v1.CreateCommentRequest
-	(*UpdateCommentRequest)(nil),             // 8: api.workspace.v1.UpdateCommentRequest
-	(*DeleteCommentRequest)(nil),             // 9: api.workspace.v1.DeleteCommentRequest
-	(*DeleteCommentResponse)(nil),            // 10: api.workspace.v1.DeleteCommentResponse
-	(*AddCommentReactionRequest)(nil),        // 11: api.workspace.v1.AddCommentReactionRequest
-	(*RemoveCommentReactionRequest)(nil),     // 12: api.workspace.v1.RemoveCommentReactionRequest
-	(*PinCommentThreadRequest)(nil),          // 13: api.workspace.v1.PinCommentThreadRequest
-	(*UnpinCommentThreadRequest)(nil),        // 14: api.workspace.v1.UnpinCommentThreadRequest
-	(*ResolveCommentThreadRequest)(nil),      // 15: api.workspace.v1.ResolveCommentThreadRequest
-	(*ReopenCommentThreadRequest)(nil),       // 16: api.workspace.v1.ReopenCommentThreadRequest
-	(*AssignCommentRequest)(nil),             // 17: api.workspace.v1.AssignCommentRequest
-	(*UnassignCommentRequest)(nil),           // 18: api.workspace.v1.UnassignCommentRequest
-	(*CompleteCommentAssignmentRequest)(nil), // 19: api.workspace.v1.CompleteCommentAssignmentRequest
-	(*ReopenCommentAssignmentRequest)(nil),   // 20: api.workspace.v1.ReopenCommentAssignmentRequest
-	(*ConvertCommentRequest)(nil),            // 21: api.workspace.v1.ConvertCommentRequest
-	(*CommentView_Reaction)(nil),             // 22: api.workspace.v1.CommentView.Reaction
-	(*CommentView_Assignment)(nil),           // 23: api.workspace.v1.CommentView.Assignment
-	(*CommentView_ConvertedItem)(nil),        // 24: api.workspace.v1.CommentView.ConvertedItem
-	nil,                                      // 25: api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry
-	(*WorkItemView_Person)(nil),              // 26: api.workspace.v1.WorkItemView.Person
-	(*TextMention)(nil),                      // 27: api.workspace.v1.TextMention
-	(*TextAttachment)(nil),                   // 28: api.workspace.v1.TextAttachment
-	(*timestamppb.Timestamp)(nil),            // 29: google.protobuf.Timestamp
-	(*WorkItemLabelIds)(nil),                 // 30: api.workspace.v1.WorkItemLabelIds
-	(*WorkItemAssigneeIds)(nil),              // 31: api.workspace.v1.WorkItemAssigneeIds
-	(*structpb.Value)(nil),                   // 32: google.protobuf.Value
-	(*WorkItemView)(nil),                     // 33: api.workspace.v1.WorkItemView
+	(*PagePassage)(nil),                      // 2: api.workspace.v1.PagePassage
+	(*CommentThread)(nil),                    // 3: api.workspace.v1.CommentThread
+	(*ListCommentThreadsRequest)(nil),        // 4: api.workspace.v1.ListCommentThreadsRequest
+	(*ListCommentThreadsResponse)(nil),       // 5: api.workspace.v1.ListCommentThreadsResponse
+	(*GetCommentThreadRequest)(nil),          // 6: api.workspace.v1.GetCommentThreadRequest
+	(*ListCommentRepliesRequest)(nil),        // 7: api.workspace.v1.ListCommentRepliesRequest
+	(*CreateCommentRequest)(nil),             // 8: api.workspace.v1.CreateCommentRequest
+	(*UpdateCommentRequest)(nil),             // 9: api.workspace.v1.UpdateCommentRequest
+	(*DeleteCommentRequest)(nil),             // 10: api.workspace.v1.DeleteCommentRequest
+	(*DeleteCommentResponse)(nil),            // 11: api.workspace.v1.DeleteCommentResponse
+	(*AddCommentReactionRequest)(nil),        // 12: api.workspace.v1.AddCommentReactionRequest
+	(*RemoveCommentReactionRequest)(nil),     // 13: api.workspace.v1.RemoveCommentReactionRequest
+	(*PinCommentThreadRequest)(nil),          // 14: api.workspace.v1.PinCommentThreadRequest
+	(*UnpinCommentThreadRequest)(nil),        // 15: api.workspace.v1.UnpinCommentThreadRequest
+	(*ResolveCommentThreadRequest)(nil),      // 16: api.workspace.v1.ResolveCommentThreadRequest
+	(*ReopenCommentThreadRequest)(nil),       // 17: api.workspace.v1.ReopenCommentThreadRequest
+	(*AssignCommentRequest)(nil),             // 18: api.workspace.v1.AssignCommentRequest
+	(*UnassignCommentRequest)(nil),           // 19: api.workspace.v1.UnassignCommentRequest
+	(*CompleteCommentAssignmentRequest)(nil), // 20: api.workspace.v1.CompleteCommentAssignmentRequest
+	(*ReopenCommentAssignmentRequest)(nil),   // 21: api.workspace.v1.ReopenCommentAssignmentRequest
+	(*ConvertCommentRequest)(nil),            // 22: api.workspace.v1.ConvertCommentRequest
+	(*CommentView_Reaction)(nil),             // 23: api.workspace.v1.CommentView.Reaction
+	(*CommentView_Assignment)(nil),           // 24: api.workspace.v1.CommentView.Assignment
+	(*CommentView_ConvertedItem)(nil),        // 25: api.workspace.v1.CommentView.ConvertedItem
+	(*PagePassage_Whereabouts)(nil),          // 26: api.workspace.v1.PagePassage.Whereabouts
+	nil,                                      // 27: api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry
+	(*WorkItemView_Person)(nil),              // 28: api.workspace.v1.WorkItemView.Person
+	(*TextMention)(nil),                      // 29: api.workspace.v1.TextMention
+	(*TextAttachment)(nil),                   // 30: api.workspace.v1.TextAttachment
+	(*timestamppb.Timestamp)(nil),            // 31: google.protobuf.Timestamp
+	(*WorkItemLabelIds)(nil),                 // 32: api.workspace.v1.WorkItemLabelIds
+	(*WorkItemAssigneeIds)(nil),              // 33: api.workspace.v1.WorkItemAssigneeIds
+	(*structpb.Value)(nil),                   // 34: google.protobuf.Value
+	(*WorkItemView)(nil),                     // 35: api.workspace.v1.WorkItemView
 }
 var file_api_workspace_v1_comment_proto_depIdxs = []int32{
-	26, // 0: api.workspace.v1.CommentView.author:type_name -> api.workspace.v1.WorkItemView.Person
-	27, // 1: api.workspace.v1.CommentView.mentions:type_name -> api.workspace.v1.TextMention
-	28, // 2: api.workspace.v1.CommentView.attachments:type_name -> api.workspace.v1.TextAttachment
-	22, // 3: api.workspace.v1.CommentView.reactions:type_name -> api.workspace.v1.CommentView.Reaction
-	29, // 4: api.workspace.v1.CommentView.created_at:type_name -> google.protobuf.Timestamp
-	29, // 5: api.workspace.v1.CommentView.updated_at:type_name -> google.protobuf.Timestamp
-	23, // 6: api.workspace.v1.CommentView.assignment:type_name -> api.workspace.v1.CommentView.Assignment
-	24, // 7: api.workspace.v1.CommentView.converted_items:type_name -> api.workspace.v1.CommentView.ConvertedItem
+	28, // 0: api.workspace.v1.CommentView.author:type_name -> api.workspace.v1.WorkItemView.Person
+	29, // 1: api.workspace.v1.CommentView.mentions:type_name -> api.workspace.v1.TextMention
+	30, // 2: api.workspace.v1.CommentView.attachments:type_name -> api.workspace.v1.TextAttachment
+	23, // 3: api.workspace.v1.CommentView.reactions:type_name -> api.workspace.v1.CommentView.Reaction
+	31, // 4: api.workspace.v1.CommentView.created_at:type_name -> google.protobuf.Timestamp
+	31, // 5: api.workspace.v1.CommentView.updated_at:type_name -> google.protobuf.Timestamp
+	24, // 6: api.workspace.v1.CommentView.assignment:type_name -> api.workspace.v1.CommentView.Assignment
+	25, // 7: api.workspace.v1.CommentView.converted_items:type_name -> api.workspace.v1.CommentView.ConvertedItem
 	0,  // 8: api.workspace.v1.CommentReplies.items:type_name -> api.workspace.v1.CommentView
-	0,  // 9: api.workspace.v1.CommentThread.comment:type_name -> api.workspace.v1.CommentView
-	1,  // 10: api.workspace.v1.CommentThread.replies:type_name -> api.workspace.v1.CommentReplies
-	29, // 11: api.workspace.v1.CommentThread.resolved_at:type_name -> google.protobuf.Timestamp
-	26, // 12: api.workspace.v1.CommentThread.resolved_by:type_name -> api.workspace.v1.WorkItemView.Person
-	2,  // 13: api.workspace.v1.ListCommentThreadsResponse.items:type_name -> api.workspace.v1.CommentThread
-	29, // 14: api.workspace.v1.UpdateCommentRequest.updated_at:type_name -> google.protobuf.Timestamp
-	30, // 15: api.workspace.v1.ConvertCommentRequest.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
-	31, // 16: api.workspace.v1.ConvertCommentRequest.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
-	25, // 17: api.workspace.v1.ConvertCommentRequest.custom_fields:type_name -> api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry
-	26, // 18: api.workspace.v1.CommentView.Assignment.assignee:type_name -> api.workspace.v1.WorkItemView.Person
-	26, // 19: api.workspace.v1.CommentView.Assignment.assigned_by:type_name -> api.workspace.v1.WorkItemView.Person
-	29, // 20: api.workspace.v1.CommentView.Assignment.assigned_at:type_name -> google.protobuf.Timestamp
-	29, // 21: api.workspace.v1.CommentView.Assignment.completed_at:type_name -> google.protobuf.Timestamp
-	32, // 22: api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry.value:type_name -> google.protobuf.Value
-	3,  // 23: api.workspace.v1.CommentService.ListCommentThreads:input_type -> api.workspace.v1.ListCommentThreadsRequest
-	5,  // 24: api.workspace.v1.CommentService.GetCommentThread:input_type -> api.workspace.v1.GetCommentThreadRequest
-	6,  // 25: api.workspace.v1.CommentService.ListCommentReplies:input_type -> api.workspace.v1.ListCommentRepliesRequest
-	7,  // 26: api.workspace.v1.CommentService.CreateComment:input_type -> api.workspace.v1.CreateCommentRequest
-	8,  // 27: api.workspace.v1.CommentService.UpdateComment:input_type -> api.workspace.v1.UpdateCommentRequest
-	9,  // 28: api.workspace.v1.CommentService.DeleteComment:input_type -> api.workspace.v1.DeleteCommentRequest
-	11, // 29: api.workspace.v1.CommentService.AddCommentReaction:input_type -> api.workspace.v1.AddCommentReactionRequest
-	12, // 30: api.workspace.v1.CommentService.RemoveCommentReaction:input_type -> api.workspace.v1.RemoveCommentReactionRequest
-	13, // 31: api.workspace.v1.CommentService.PinCommentThread:input_type -> api.workspace.v1.PinCommentThreadRequest
-	14, // 32: api.workspace.v1.CommentService.UnpinCommentThread:input_type -> api.workspace.v1.UnpinCommentThreadRequest
-	15, // 33: api.workspace.v1.CommentService.ResolveCommentThread:input_type -> api.workspace.v1.ResolveCommentThreadRequest
-	16, // 34: api.workspace.v1.CommentService.ReopenCommentThread:input_type -> api.workspace.v1.ReopenCommentThreadRequest
-	17, // 35: api.workspace.v1.CommentService.AssignComment:input_type -> api.workspace.v1.AssignCommentRequest
-	18, // 36: api.workspace.v1.CommentService.UnassignComment:input_type -> api.workspace.v1.UnassignCommentRequest
-	19, // 37: api.workspace.v1.CommentService.CompleteCommentAssignment:input_type -> api.workspace.v1.CompleteCommentAssignmentRequest
-	20, // 38: api.workspace.v1.CommentService.ReopenCommentAssignment:input_type -> api.workspace.v1.ReopenCommentAssignmentRequest
-	21, // 39: api.workspace.v1.CommentService.ConvertComment:input_type -> api.workspace.v1.ConvertCommentRequest
-	4,  // 40: api.workspace.v1.CommentService.ListCommentThreads:output_type -> api.workspace.v1.ListCommentThreadsResponse
-	2,  // 41: api.workspace.v1.CommentService.GetCommentThread:output_type -> api.workspace.v1.CommentThread
-	1,  // 42: api.workspace.v1.CommentService.ListCommentReplies:output_type -> api.workspace.v1.CommentReplies
-	0,  // 43: api.workspace.v1.CommentService.CreateComment:output_type -> api.workspace.v1.CommentView
-	0,  // 44: api.workspace.v1.CommentService.UpdateComment:output_type -> api.workspace.v1.CommentView
-	10, // 45: api.workspace.v1.CommentService.DeleteComment:output_type -> api.workspace.v1.DeleteCommentResponse
-	0,  // 46: api.workspace.v1.CommentService.AddCommentReaction:output_type -> api.workspace.v1.CommentView
-	0,  // 47: api.workspace.v1.CommentService.RemoveCommentReaction:output_type -> api.workspace.v1.CommentView
-	2,  // 48: api.workspace.v1.CommentService.PinCommentThread:output_type -> api.workspace.v1.CommentThread
-	2,  // 49: api.workspace.v1.CommentService.UnpinCommentThread:output_type -> api.workspace.v1.CommentThread
-	2,  // 50: api.workspace.v1.CommentService.ResolveCommentThread:output_type -> api.workspace.v1.CommentThread
-	2,  // 51: api.workspace.v1.CommentService.ReopenCommentThread:output_type -> api.workspace.v1.CommentThread
-	0,  // 52: api.workspace.v1.CommentService.AssignComment:output_type -> api.workspace.v1.CommentView
-	0,  // 53: api.workspace.v1.CommentService.UnassignComment:output_type -> api.workspace.v1.CommentView
-	0,  // 54: api.workspace.v1.CommentService.CompleteCommentAssignment:output_type -> api.workspace.v1.CommentView
-	0,  // 55: api.workspace.v1.CommentService.ReopenCommentAssignment:output_type -> api.workspace.v1.CommentView
-	33, // 56: api.workspace.v1.CommentService.ConvertComment:output_type -> api.workspace.v1.WorkItemView
-	40, // [40:57] is the sub-list for method output_type
-	23, // [23:40] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	26, // 9: api.workspace.v1.PagePassage.place:type_name -> api.workspace.v1.PagePassage.Whereabouts
+	0,  // 10: api.workspace.v1.CommentThread.comment:type_name -> api.workspace.v1.CommentView
+	1,  // 11: api.workspace.v1.CommentThread.replies:type_name -> api.workspace.v1.CommentReplies
+	31, // 12: api.workspace.v1.CommentThread.resolved_at:type_name -> google.protobuf.Timestamp
+	28, // 13: api.workspace.v1.CommentThread.resolved_by:type_name -> api.workspace.v1.WorkItemView.Person
+	2,  // 14: api.workspace.v1.CommentThread.passage:type_name -> api.workspace.v1.PagePassage
+	3,  // 15: api.workspace.v1.ListCommentThreadsResponse.items:type_name -> api.workspace.v1.CommentThread
+	31, // 16: api.workspace.v1.UpdateCommentRequest.updated_at:type_name -> google.protobuf.Timestamp
+	32, // 17: api.workspace.v1.ConvertCommentRequest.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
+	33, // 18: api.workspace.v1.ConvertCommentRequest.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
+	27, // 19: api.workspace.v1.ConvertCommentRequest.custom_fields:type_name -> api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry
+	28, // 20: api.workspace.v1.CommentView.Assignment.assignee:type_name -> api.workspace.v1.WorkItemView.Person
+	28, // 21: api.workspace.v1.CommentView.Assignment.assigned_by:type_name -> api.workspace.v1.WorkItemView.Person
+	31, // 22: api.workspace.v1.CommentView.Assignment.assigned_at:type_name -> google.protobuf.Timestamp
+	31, // 23: api.workspace.v1.CommentView.Assignment.completed_at:type_name -> google.protobuf.Timestamp
+	34, // 24: api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry.value:type_name -> google.protobuf.Value
+	4,  // 25: api.workspace.v1.CommentService.ListCommentThreads:input_type -> api.workspace.v1.ListCommentThreadsRequest
+	6,  // 26: api.workspace.v1.CommentService.GetCommentThread:input_type -> api.workspace.v1.GetCommentThreadRequest
+	7,  // 27: api.workspace.v1.CommentService.ListCommentReplies:input_type -> api.workspace.v1.ListCommentRepliesRequest
+	8,  // 28: api.workspace.v1.CommentService.CreateComment:input_type -> api.workspace.v1.CreateCommentRequest
+	9,  // 29: api.workspace.v1.CommentService.UpdateComment:input_type -> api.workspace.v1.UpdateCommentRequest
+	10, // 30: api.workspace.v1.CommentService.DeleteComment:input_type -> api.workspace.v1.DeleteCommentRequest
+	12, // 31: api.workspace.v1.CommentService.AddCommentReaction:input_type -> api.workspace.v1.AddCommentReactionRequest
+	13, // 32: api.workspace.v1.CommentService.RemoveCommentReaction:input_type -> api.workspace.v1.RemoveCommentReactionRequest
+	14, // 33: api.workspace.v1.CommentService.PinCommentThread:input_type -> api.workspace.v1.PinCommentThreadRequest
+	15, // 34: api.workspace.v1.CommentService.UnpinCommentThread:input_type -> api.workspace.v1.UnpinCommentThreadRequest
+	16, // 35: api.workspace.v1.CommentService.ResolveCommentThread:input_type -> api.workspace.v1.ResolveCommentThreadRequest
+	17, // 36: api.workspace.v1.CommentService.ReopenCommentThread:input_type -> api.workspace.v1.ReopenCommentThreadRequest
+	18, // 37: api.workspace.v1.CommentService.AssignComment:input_type -> api.workspace.v1.AssignCommentRequest
+	19, // 38: api.workspace.v1.CommentService.UnassignComment:input_type -> api.workspace.v1.UnassignCommentRequest
+	20, // 39: api.workspace.v1.CommentService.CompleteCommentAssignment:input_type -> api.workspace.v1.CompleteCommentAssignmentRequest
+	21, // 40: api.workspace.v1.CommentService.ReopenCommentAssignment:input_type -> api.workspace.v1.ReopenCommentAssignmentRequest
+	22, // 41: api.workspace.v1.CommentService.ConvertComment:input_type -> api.workspace.v1.ConvertCommentRequest
+	5,  // 42: api.workspace.v1.CommentService.ListCommentThreads:output_type -> api.workspace.v1.ListCommentThreadsResponse
+	3,  // 43: api.workspace.v1.CommentService.GetCommentThread:output_type -> api.workspace.v1.CommentThread
+	1,  // 44: api.workspace.v1.CommentService.ListCommentReplies:output_type -> api.workspace.v1.CommentReplies
+	0,  // 45: api.workspace.v1.CommentService.CreateComment:output_type -> api.workspace.v1.CommentView
+	0,  // 46: api.workspace.v1.CommentService.UpdateComment:output_type -> api.workspace.v1.CommentView
+	11, // 47: api.workspace.v1.CommentService.DeleteComment:output_type -> api.workspace.v1.DeleteCommentResponse
+	0,  // 48: api.workspace.v1.CommentService.AddCommentReaction:output_type -> api.workspace.v1.CommentView
+	0,  // 49: api.workspace.v1.CommentService.RemoveCommentReaction:output_type -> api.workspace.v1.CommentView
+	3,  // 50: api.workspace.v1.CommentService.PinCommentThread:output_type -> api.workspace.v1.CommentThread
+	3,  // 51: api.workspace.v1.CommentService.UnpinCommentThread:output_type -> api.workspace.v1.CommentThread
+	3,  // 52: api.workspace.v1.CommentService.ResolveCommentThread:output_type -> api.workspace.v1.CommentThread
+	3,  // 53: api.workspace.v1.CommentService.ReopenCommentThread:output_type -> api.workspace.v1.CommentThread
+	0,  // 54: api.workspace.v1.CommentService.AssignComment:output_type -> api.workspace.v1.CommentView
+	0,  // 55: api.workspace.v1.CommentService.UnassignComment:output_type -> api.workspace.v1.CommentView
+	0,  // 56: api.workspace.v1.CommentService.CompleteCommentAssignment:output_type -> api.workspace.v1.CommentView
+	0,  // 57: api.workspace.v1.CommentService.ReopenCommentAssignment:output_type -> api.workspace.v1.CommentView
+	35, // 58: api.workspace.v1.CommentService.ConvertComment:output_type -> api.workspace.v1.WorkItemView
+	42, // [42:59] is the sub-list for method output_type
+	25, // [25:42] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_comment_proto_init() }
@@ -2298,17 +2477,18 @@ func file_api_workspace_v1_comment_proto_init() {
 	file_api_workspace_v1_comment_proto_msgTypes[2].OneofWrappers = []any{}
 	file_api_workspace_v1_comment_proto_msgTypes[3].OneofWrappers = []any{}
 	file_api_workspace_v1_comment_proto_msgTypes[4].OneofWrappers = []any{}
-	file_api_workspace_v1_comment_proto_msgTypes[6].OneofWrappers = []any{}
+	file_api_workspace_v1_comment_proto_msgTypes[5].OneofWrappers = []any{}
 	file_api_workspace_v1_comment_proto_msgTypes[7].OneofWrappers = []any{}
-	file_api_workspace_v1_comment_proto_msgTypes[21].OneofWrappers = []any{}
-	file_api_workspace_v1_comment_proto_msgTypes[23].OneofWrappers = []any{}
+	file_api_workspace_v1_comment_proto_msgTypes[8].OneofWrappers = []any{}
+	file_api_workspace_v1_comment_proto_msgTypes[22].OneofWrappers = []any{}
+	file_api_workspace_v1_comment_proto_msgTypes[24].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_comment_proto_rawDesc), len(file_api_workspace_v1_comment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

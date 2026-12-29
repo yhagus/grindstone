@@ -242,17 +242,18 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 			UNION SELECT actor_id FROM work_item_activities WHERE item_id IN (SELECT id FROM items)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.user_id FROM (
-					SELECT unnest(ARRAY[author_id, resolved_by]) AS user_id, item_id FROM work_item_comments WHERE workspace_id = @workspace
-					UNION ALL SELECT comment_reactions.user_id, item_id FROM comment_reactions JOIN work_item_comments ON work_item_comments.id = comment_id WHERE workspace_id = @workspace
-					UNION ALL SELECT unnest(ARRAY[assignee_id, assigned_by]), item_id FROM comment_assignments WHERE workspace_id = @workspace
+					SELECT unnest(ARRAY[author_id, resolved_by]) AS user_id, COALESCE(item_id, page_id) AS subject_id FROM work_item_comments WHERE workspace_id = @workspace
+					UNION ALL SELECT comment_reactions.user_id, COALESCE(item_id, page_id) FROM comment_reactions JOIN work_item_comments ON work_item_comments.id = comment_id WHERE workspace_id = @workspace
+					UNION ALL SELECT unnest(ARRAY[assignee_id, assigned_by]), COALESCE(item_id, page_id) FROM comment_assignments WHERE workspace_id = @workspace
 				) AS concerned
-				WHERE concerned.item_id IN (SELECT id FROM items) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+				WHERE concerned.subject_id IN (SELECT id FROM items UNION ALL SELECT id FROM pages WHERE project_id IN (SELECT id FROM project)) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.user_id FROM (
-					SELECT user_id, item_id FROM work_item_subscriptions WHERE workspace_id = @workspace
-					UNION ALL SELECT user_id, item_id FROM reminders WHERE workspace_id = @workspace
-					UNION ALL SELECT unnest(ARRAY[user_id, actor_id]), item_id FROM notifications WHERE workspace_id = @workspace
+					SELECT user_id, item_id AS subject_id FROM work_item_subscriptions WHERE workspace_id = @workspace
+					UNION ALL SELECT user_id, page_id FROM page_subscriptions WHERE workspace_id = @workspace
+					UNION ALL SELECT user_id, COALESCE(item_id, page_id) FROM reminders WHERE workspace_id = @workspace
+					UNION ALL SELECT unnest(ARRAY[user_id, actor_id]), COALESCE(item_id, page_id) FROM notifications WHERE workspace_id = @workspace
 				) AS concerned
-				WHERE concerned.item_id IN (SELECT id FROM items) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+				WHERE concerned.subject_id IN (SELECT id FROM items UNION ALL SELECT id FROM pages WHERE project_id IN (SELECT id FROM project)) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT user_id FROM page_visits WHERE workspace_id = @workspace AND page_id IN (SELECT id FROM pages WHERE project_id IN (SELECT id FROM project))
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.id FROM (

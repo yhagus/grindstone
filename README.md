@@ -1319,7 +1319,7 @@ gives a right. The paths follow `/api/v1/workspaces/{workspaceId}`.
 #### Recurring work items
 
 A schedule gives a list new work items, each with its own key, status and history. It needs `recurring_work_item.manage` at the list, which the presets Owner and Admin hold.
-The paths follow `/api/v1/workspaces/{workspaceId}`. Nothing creates the work items yet.
+The paths follow `/api/v1/workspaces/{workspaceId}`.
 
 | Operation | Permission besides | Does |
 | --- | --- | --- |
@@ -1331,6 +1331,8 @@ The paths follow `/api/v1/workspaces/{workspaceId}`. Nothing creates the work it
 | `POST …/recurring-work-items/{scheduleId}/pause` with `{"updatedAt": "<updatedAt>"}` | | Pauses it. Everything else about it stays |
 | `POST …/recurring-work-items/{scheduleId}/resume` with `{"updatedAt": "<updatedAt>"}` | Creating the work item | Goes on with the next date from now |
 | `DELETE …/recurring-work-items/{scheduleId}` | | Deletes it. Its work items stay |
+| `GET …/recurring-work-items/{scheduleId}/occurrences?limit=20&cursor=<nextCursor>` | | Shows what became of its dates, the latest first |
+| `POST …/recurring-work-items/{scheduleId}/occurrences/{occurrenceId}/retry` | | Tries a failed date again and answers with the result |
 
 - A `recurrence` has a `pattern` and what that needs, and nothing else:
 
@@ -1352,6 +1354,25 @@ The paths follow `/api/v1/workspaces/{workspaceId}`. Nothing creates the work it
 - An edit, a pause and a resume of a former state answer 409 `RECURRING_WORK_ITEM_CHANGED`. To pause a paused schedule or to resume one that runs changes nothing.
 - A schedule stays when its list goes to the Trash, with `isAvailable` false, and can get another list. It goes when the list is purged. In an archived project it can only be paused. A list has up to 100.
 - The [audit trail](#audit-records) records every change.
+
+Every `RECURRENCE_DISPATCH_INTERVAL` each worker looks in PostgreSQL for schedules that are due. It locks the workspace, looks again, and stores the work item, its first history entry, the
+occurrence and the next date in one transaction. So several workers and restarts create each work item once. When no worker ran for a while, every date that passed gets its own, the oldest first.
+
+- A work item is created with the access of the `responsible` person at that moment and under the rules of an ordinary creation. Its history begins with `created_by_schedule`, and it shows the schedule in `sourceSchedule`:
+  the name and date of that time, for whoever may view the work item, and an `id` as long as the schedule exists, for whoever manages it.
+- An occurrence is `created` with its `item`, or `failed` with a `failure`. A failure leaves no work item and takes no key, and the schedule goes on with its next date. `item` is missing once the work item is deleted and for callers who may not view it.
+
+  | `reason` | Repair |
+  | --- | --- |
+  | `RESPONSIBLE_DELETED`, `RESPONSIBLE_NOT_MEMBER` | Somebody else saves the schedule and becomes responsible. The second one is also about a missing Staff identity |
+  | `PERMISSION_LOST` | Give the responsible person the rights to manage schedules in the list and to create the work item with every value, or have somebody else save the schedule |
+  | `LIST_UNAVAILABLE` | Restore the list from the Trash, or choose another one |
+  | `PROJECT_ARCHIVED` | Unarchive the project |
+  | `LIST_WITHOUT_WORKFLOW` | Choose a workflow for the list or the project |
+  | `VALUES_REFUSED` | Change the values in `fields`. `isMissing` is a required field without a value. `hasHiddenFields` says that there are fields that the caller or the responsible person may not view |
+
+- A retry uses the schedule as it is now, and its responsible person stays. It answers 200 also when it fails again. A date that got its work item keeps it, so a second retry creates nothing. While the schedule is paused, a retry answers 409 `RECURRING_WORK_ITEM_PAUSED`.
+- A fault such as a lost database connection is no failure of the schedule. It leaves nothing, and the next round tries again.
 
 #### Changes of several work items
 
@@ -2090,6 +2111,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `OUTBOX_DISPATCH_INTERVAL` | `1s` | How often pending events are handed to Redis, 1s–1h |
 | `TRASH_CLEANUP_INTERVAL` | `1h` | How often expired deletions are looked for, 1s–24h |
 | `REMINDER_DISPATCH_INTERVAL` | `1s` | How often [reminders](#reminders) that are due are looked for, 1s–1h |
+| `RECURRENCE_DISPATCH_INTERVAL` | `1s` | How often [recurring work items](#recurring-work-items) that are due are looked for, 1s–1h |
 | `NOTIFICATION_INTERVAL` | `1m` | How often [due dates](#approaching-due-dates) and [digests](#notification-settings) are looked for, 1s–1h |
 | `TIMESHEET_EXPORT_TTL` | `7d` | How long the file of a [timesheet](#timesheets) stays |
 | `TIMESHEET_MAX_ROWS` | `20000` | Rows of the largest [timesheet](#timesheets), 1–100000. A worker generates one file at a time, and a PDF of 20000 rows takes some 200 MB of memory |

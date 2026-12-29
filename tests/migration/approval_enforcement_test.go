@@ -632,7 +632,7 @@ func testRequiredSteps(t *testing.T, a identityAdmin) {
 	_, b = g.resubmit(t, g.dev, i.ID, r.ID, 1, `,"steps":[`+reviewStep(1, g.w.OwnerID)+`]`, 400, "VALIDATION_FAILED")
 	requireFields(t, b, "steps")
 	g.requireReview(t, i.ID, r.ID, `1 rejected: rejected (gate-steps-ada rejected "No"), closed`)
-	// Neither the reviewers who ask nor anybody else can decide in their place.
+	// Whoever asks is no reviewer, and here nobody could replace ada.
 	asked, _ := g.resubmit(t, g.dev, i.ID, r.ID, 1, "", 201, "")
 	if asked.Submission.String() != "2 pending: open, waiting" || asked.Submission.Steps[0].Reviewers[0].ID != g.adaID || !asked.Submission.IsRequired {
 		t.Errorf("the submission is %+v, want the steps of the transition", asked.Submission)
@@ -655,12 +655,15 @@ func testRequiredSteps(t *testing.T, a identityAdmin) {
 	i, _ = g.editItem(t, g.dev, i, `"description":"Changed"`, 200, "")
 	g.requireReview(t, i.ID, loose.ID, "1 approved: approved (gate-steps-ada approved)")
 
-	// An approval of the free kind does not count once the transition requires one.
+	// An approval of the free kind does not count once the transition requires one, and nobody has to finish it.
+	unfinished, _ := g.requestApproval(t, g.dev, i.ID, requesting(free, reviewStep(1, g.adaID)), 201, "")
 	g.flow = g.require(t, g.reread(t, g.flow), free, needsApproval([]string{reviewStep(1, g.bobID)}))
 	b = g.refuseSubmission(t, g.dev, i, free, "", 409, "TRANSITION_REQUIREMENTS_UNMET")
 	if got := standings(t, b); got != "approval missing" {
 		t.Errorf("the refusal says %q, want a missing approval", got)
 	}
+	g.requireReview(t, i.ID, unfinished.ID, "1 invalidated: closed")
+	g.requireReview(t, i.ID, loose.ID, "1 approved: approved (gate-steps-ada approved)")
 	g.flow = g.require(t, g.reread(t, g.flow), free)
 	second, _ := g.requestApproval(t, g.dev, i.ID, requesting(free, reviewStep(1, g.adaID)), 201, "")
 	i, _ = g.submit(t, g.dev, i, free, "", 200, "")

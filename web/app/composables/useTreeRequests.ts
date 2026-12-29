@@ -7,6 +7,8 @@ export interface NewPage {
   title: string;
   /** `private` is for the user alone. */
   visibility: "inherited" | "private";
+  /** What the page starts with. Without it, the page is empty. */
+  templateId?: string;
 }
 
 interface EntryChanges {
@@ -163,7 +165,8 @@ export function toParentId(container: TreeEntry): string {
   return container.kind === "project" ? "" : container.id;
 }
 
-function toPagePlace({ kind, id }: TreeEntry): Pick<SavedPage, "parentKind" | "parentId"> {
+/** How the API names the project, folder or page that holds a page. */
+export function toPagePlace({ kind, id }: TreeEntry): Pick<SavedPage, "parentKind" | "parentId"> {
   if (kind === "list") throw new Error("A list holds no pages");
   return { parentKind: kind, parentId: id };
 }

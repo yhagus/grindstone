@@ -157,8 +157,8 @@ the dates come from the Go module proxy.
   saved state by as much.
 - **Checks query each connection separately**, and one Redis channel serves all documents. Both suit a
   small installation.
-- **One update for a revoked reader may be on its way** between the change and the signal, which took
-  milliseconds in the tests.
+- **A revoked reader may still receive an update** in the moment between the change and its signal, or until
+  the next check when the signal is lost. I did not measure that moment.
 - Large documents, hundreds of participants, long sessions and slow networks were not measured.
 
 ## Recommendation for the integrated design

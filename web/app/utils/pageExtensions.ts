@@ -6,6 +6,8 @@ import type { Schema } from "@tiptap/pm/model";
 import { StarterKit } from "@tiptap/starter-kit";
 import * as Y from "yjs";
 
+import { listPageNodes } from "./pageNodes.ts";
+import type { PageNodeTexts } from "./pageNodes.ts";
 import { isLinkAddress } from "./richText.ts";
 
 /** Where the text stands in the Yjs document of a page. The API reads it there. */
@@ -30,12 +32,18 @@ const PageLink = Link.extend({
   },
 });
 
+const ENGLISH_TEXTS: PageNodeTexts = {
+  describeTask: (text) => text || "Empty task",
+  describeToggle: (isOpen) => (isOpen ? "Close the section" : "Open the section"),
+};
+
 /**
  * Everything that a page can contain, with the keys and the Markdown to type for it. `pageNodes` and
  * `pageMarks` in `internal/biz/page_schema.go` have to allow it first: the API refuses anything else. Node.js
- * can import this file, so it uses nothing from Vue or Nuxt.
+ * can import this file, so it uses nothing from Vue or Nuxt: `<PageTextEditor>` adds what draws the nodes.
+ * `texts` matter only to an editor that somebody sees.
  */
-export function listPageExtensions(): Extensions {
+export function listPageExtensions(texts: PageNodeTexts = ENGLISH_TEXTS): Extensions {
   return [
     StarterKit.configure({
       // Yjs has a history of its own, which leaves the edits of others alone.
@@ -56,6 +64,7 @@ export function listPageExtensions(): Extensions {
     Code.extend({ excludes: "code", priority: 50 }),
     // Edits that come together can leave an item that starts with something else than a paragraph.
     ListItem.extend({ content: "block+" }),
+    ...listPageNodes(texts),
   ];
 }
 

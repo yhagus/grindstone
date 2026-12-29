@@ -135,7 +135,7 @@ func (u *PageUpkeep) Settle(ctx context.Context, pageID string) error {
 }
 
 // followPassages stores where the passages are on the page, so that they are still found after more changes. It
-// leaves alone those whose text is gone, because somebody can bring it back.
+// keeps the trace of those whose text is gone, because somebody can bring it back, but asks for more of it then.
 //
 // Another worker can do so at the same time for a later revision. It keeps what that one stored: a trace that
 // changed since passages were read is not replaced.
@@ -144,11 +144,17 @@ func (u *PageUpkeep) followPassages(ctx context.Context, page openPage, passages
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		_, next, found, err := page.locate(p.PassageTrace)
+		place, next, found, err := page.locate(p.PassageTrace)
 		if err != nil {
 			return err
 		}
-		if !found || next.equal(p.PassageTrace) {
+		if found {
+			next = page.complete(place, next)
+		} else {
+			next = p.PassageTrace
+			next.KnownBy = missingKnownBy(next.KnownBy)
+		}
+		if next.equal(p.PassageTrace) {
 			continue
 		}
 		if err := u.Repo.UpdatePassageTrace(ctx, p.ID, p.PassageTrace, next); err != nil {
@@ -156,6 +162,15 @@ func (u *PageUpkeep) followPassages(ctx context.Context, page openPage, passages
 		}
 	}
 	return nil
+}
+
+// missingKnownBy returns the PassageTrace.KnownBy of a passage that is gone. Whoever brings its text back brings what
+// stood around it too, while a similar text can be written at any time.
+func missingKnownBy(knownBy int) int {
+	if knownBy == 0 {
+		return 0
+	}
+	return 2
 }
 
 // compact stores the snapshot once it is certain that it holds the same content.

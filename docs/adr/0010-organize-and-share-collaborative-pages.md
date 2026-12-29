@@ -53,4 +53,7 @@ Pages and work items support threaded replies, reactions, mentions, attachments,
 Whoever may comment on a page need not be able to edit it, so a discussion leaves no mark in the document. It keeps positions of the document's own replication format, which follow
 the text, and beside them the words of the passage with what stands around them, because the editor writes a paragraph anew when somebody splits it. A place is only shown when it is certain:
 the same words elsewhere on the page are not the passage, so what stood on one side has to be whole and the nearest word on the other side the same. Spaces and the ends of blocks do not count.
+That is not enough where a similar sentence would pass for the passage once somebody deletes the passage. So the application also notes, while it knows the place, whether another place with the same words
+could come to look like it. Then both sides have to be whole, and if even that would not tell them apart, only the positions count. It asks for both sides as well once it noticed that a text is gone, because a similar
+one can be written later. This loses a passage now and then, for example a repeated table row that somebody splits, which is better than a discussion beside a text that it is not about.
 Otherwise the discussion says that its text is gone and shows what was selected. A work item from a selection names the passage and never copies its text by itself: the readers of the two differ.

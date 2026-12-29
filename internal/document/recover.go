@@ -20,7 +20,7 @@ func Recover(r biz.PageReplacement, late biz.PageUpdate, earlier func() ([]biz.P
 		return biz.PageRecovery{}, fmt.Errorf("%w: %v", biz.ErrMalformedUpdate, err)
 	}
 	// The same document without the replacement and with it.
-	without, with := &document{doc: ygo.NewDoc()}, &document{doc: ygo.NewDoc()}
+	without, with := open(), open()
 	for _, load := range []func() error{
 		func() error { return without.Load(r.Before) },
 		func() error { return with.Load(r.Before) },

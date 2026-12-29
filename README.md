@@ -783,7 +783,8 @@ last step 1. The document of the client keeps what was refused.
 - An awareness state keeps its `cursor` only. The server adds `user` with the `id`, `name` and `color` of the session, so nobody can pose as another.
   There are no profile pictures. Raise the clock of the own state after a reconnect, or the others ignore it. Readers take part too.
 - A client ID belongs for good to whoever wrote under it first on a page. Yjs would take the edits of a second one for repeats and drop them.
-- `biz.pageNodes` and `biz.pageMarks` list the nodes, marks and attributes that a page can have. An extension of the editor needs an entry there first.
+- `biz.pageNodes` and `biz.pageMarks` list the nodes, marks and attributes that a page can have. An extension of the editor needs an entry there first,
+  and one in `kinds` of the [page editor tests](#page-editor-tests).
 - Join the keystrokes of about 50 ms into one update. Each is a transaction.
 
 | Close code | Meaning | What a client does |
@@ -2570,7 +2571,7 @@ production image need neither and leave `web/` out. Among the root Make
 targets, `generate`, `generate-check`, `tests-check`, `web-check` and
 `web-build` use them, and therefore `check` and `ci`. So do `test`,
 `test-feature`, `test-race` and `cover`, which run the
-[browser tests](#browser-tests). In local development, `dev` and `dev-web`
+[browser tests](#browser-tests) and the [page editor tests](#page-editor-tests). In local development, `dev` and `dev-web`
 use them too. In Docker development, the web container has its own.
 
 The application starts with these pages:
@@ -2676,6 +2677,23 @@ from the page, not from the spec, so the system need not know that name.
 cannot fail, such as `expect(name).toBe(name)`, with the rule in
 `scripts/web-tests-plugin.mjs`. [Reviewing tests](#reviewing-tests) applies
 to these specs too.
+
+### Page editor tests
+
+`tests/editor` shows that the editor of the web application and the API understand each other when people
+[write on pages](#writing-on-pages). It starts the built server with PostgreSQL and Redis, and a Node.js process for each tab.
+`tests/editor/client.mjs` loads `web/app/utils/pageSession.ts` and `pageExtensions.ts` there as they are, with a Tiptap editor. It needs
+Docker, Node.js, pnpm and the web dependencies, but no Chromium, and prints what to run when one is missing. One area alone:
+
+```sh
+go test -count=1 -v -run '^TestEditor$/^access$' ./tests/editor
+```
+
+[jsdom](https://github.com/jsdom/jsdom) in Node.js stands in for the browser. It has no layout, no input methods and no clipboard, and the script imitates
+what the Vue components and `web/app/utils/session.ts` add. So these tests say nothing about how a page looks, about the toolbar,
+cursors, focus or a screen reader, or about any browser. That remains for the [browser tests](#browser-tests).
+
+Each node, mark and attribute of the editor needs an entry in `kinds` in `tests/editor/content_test.go`. The suite fails for one without.
 
 ### Verification
 

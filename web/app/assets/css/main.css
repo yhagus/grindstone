@@ -320,14 +320,14 @@
   p {
     min-height: 1.5em;
   }
-  :is(h1, h2, h3) {
+  :is(h1, h2, h3, h4, h5, h6) {
     font-size: 0.875rem;
     font-weight: 700;
   }
   h1 {
     font-size: 1rem;
   }
-  h3 {
+  :is(h3, h4, h5, h6) {
     color: var(--muted-foreground);
     font-weight: 600;
   }
@@ -418,4 +418,54 @@
     color: var(--muted-foreground);
     font-weight: 400;
   }
+}
+
+/*
+ * The cursor of somebody else on a page. `--person` is their color, which is dark enough for white text and
+ * therefore too dark for a thin line on the dark theme.
+ */
+.page-cursor {
+  position: relative;
+  margin-inline: -1px;
+  border-left: 2px solid light-dark(var(--person), color-mix(in oklab, var(--person), white 45%));
+  pointer-events: none;
+}
+.page-cursor-name {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  z-index: 5;
+  overflow: hidden;
+  max-width: 10rem;
+  border: 1px solid light-dark(transparent, rgb(255 255 255 / 40%));
+  border-radius: 4px;
+  background: var(--person);
+  padding-inline: 4px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-style: normal;
+  line-height: 1rem;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+}
+/* At the right edge, the name goes to the other side of the cursor. */
+@supports (position-try-fallbacks: flip-inline) {
+  .page-cursor {
+    position: static;
+    anchor-name: --page-cursor;
+    anchor-scope: --page-cursor;
+  }
+  .page-cursor-name {
+    inset: auto;
+    position-anchor: --page-cursor;
+    position-area: top span-right;
+    position-try-fallbacks: flip-inline;
+  }
+}
+.page-selection {
+  background: color-mix(in srgb, var(--person), transparent 82%);
+  box-shadow: inset 0 -2px light-dark(var(--person), color-mix(in oklab, var(--person), white 45%));
 }

@@ -1,0 +1,505 @@
+package biz
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// ApprovalUsecase holds the approval requests of work items. Everything needs a view of the work
+// item where it is now: without one it is NotFound, like a request that does not exist. A change
+// returns Forbidden without the right for it, ProjectArchived and WorkItemArchived while the work
+// item is set aside, and ApprovalChanged when the named submission is not the latest one or not in the
+// state that the change needs.
+//
+// RequestApproval covers the requests of everybody. A decision needs no permission: only whoever is a
+// reviewer of the open step at that moment can make it. No change here gives the work item another
+// UpdatedAt.
+//
+// The history of the work item tells who requested, granted, rejected and withdrew an approval. The
+// audit trail records refused changes.
+type ApprovalUsecase struct {
+	Items WorkItemUsecase
+}
+
+// read opens the work item in a snapshot, for a member of the workspace.
+func (uc ApprovalUsecase) read(ctx context.Context, actor Actor, workspaceID, itemID string, take func(r WorkItemSnapshot, d discussion) error) error {
+	// A review needs the same of the work item as a discussion.
+	return CommentUsecase(uc).read(ctx, actor, workspaceID, itemID, take)
+}
+
+// change opens the work item for a change of its requests, and records a refused one with action.
+func (uc ApprovalUsecase) change(ctx context.Context, actor Actor, action AuditAction, workspaceID, itemID, requestID string, make func(w WorkItemWriter, d discussion) error) error {
+	details := map[string]any{"item_id": strings.ToLower(itemID)}
+	if requestID != "" {
+		details["request_id"] = strings.ToLower(requestID)
+	}
+	err := uc.Items.Repo.WithWorkItemTransaction(ctx, func(w WorkItemWriter) error {
+		workspace, err := LockForChange(ctx, w, actor, workspaceID)
+		if err != nil {
+			return err
+		}
+		d, err := openDiscussion(ctx, w, actor, workspace.ID, itemID)
+		if err != nil {
+			return err
+		}
+		return make(w, d)
+	})
+	uc.Items.auditRefusal(ctx, AuditEvent{Action: action, TargetType: TargetWorkspace, TargetID: workspaceID, Details: details}, err)
+	return err
+}
+
+func (d discussion) requestsApprovals() bool { return d.rights.Allows(RequestApproval) }
+
+// approvalRequest returns the request with id of the work item, or NotFound.
+func (d discussion) approvalRequest(ctx context.Context, r approvalReader, id string) (ApprovalRequest, error) {
+	found, err := r.ApprovalRequests(ctx, d.item.WorkspaceID, ApprovalQuery{IDs: []string{strings.ToLower(id)}})
+	if err != nil {
+		return ApprovalRequest{}, err
+	}
+	if len(found) == 0 || found[0].ItemID != d.item.ID {
+		return ApprovalRequest{}, NotFound
+	}
+	return found[0], nil
+}
+
+// approvalDetailReader reads what a reader of requests sees besides them.
+type approvalDetailReader interface {
+	navigationReader
+	staffReader
+}
+
+// approvalViewer shows the requests of one work item to one user.
+type approvalViewer struct {
+	discussion
+	panel approvalPanel
+	// readsRoles is set when the user may know every role of the workspace.
+	readsRoles bool
+}
+
+func (d discussion) approvalViewer(ctx context.Context, r approvalDetailReader) (approvalViewer, error) {
+	state, err := r.ActorWorkspaceAccess(ctx, d.actor, d.item.WorkspaceID)
+	if err != nil {
+		return approvalViewer{}, err
+	}
+	panel, err := readPanel(ctx, r, d.item)
+	return approvalViewer{d, panel, d.requestsApprovals() || state.readsRoles(d.actor.UserID)}, err
+}
+
+func (v approvalViewer) reached(r ApprovalRequest) ReachedApproval {
+	return ReachedApproval{ApprovalRequest: r, Submission: v.submission(r, r.Latest),
+		Decidable:     r.awaits(v.actor.UserID, v.rights),
+		Withdrawable:  v.changeable && r.Latest.State == SubmissionPending && v.withdraws(r),
+		Resubmittable: r.Current && r.resubmittable() && v.requestsApprovals()}
+}
+
+// withdraws reports whether the actor may withdraw r, whatever its state.
+func (d discussion) withdraws(r ApprovalRequest) bool {
+	return d.requestsApprovals() || r.askedBy(d.actor.UserID)
+}
+
+// submission returns s, which belongs to r, as the user sees it.
+func (v approvalViewer) submission(r ApprovalRequest, s ApprovalSubmission) ReachedSubmission {
+	shown := ReachedSubmission{ApprovalSubmission: s}
+	for i, step := range s.Steps {
+		seen := ReachedStep{Threshold: step.Threshold, State: s.stepState(i)}
+		for _, reviewer := range step.Reviewers {
+			_, eligible := v.panel.rights[reviewer.ID]
+			seen.Reviewers = append(seen.Reviewers, ReachedReviewer{reviewer, eligible && !r.askedBy(reviewer.ID)})
+		}
+		for _, role := range step.Roles {
+			holds := slices.ContainsFunc(v.rights.Roles, func(held WorkspaceRole) bool { return held.ID == role.ID })
+			if v.readsRoles || holds {
+				seen.Roles = append(seen.Roles, ReachedRole{NamedReference: role})
+			} else {
+				seen.Roles = append(seen.Roles, ReachedRole{NamedReference: NamedReference{ID: role.ID}, Hidden: true})
+			}
+		}
+		for _, d := range s.Decisions {
+			if d.Step == i {
+				seen.Decisions = append(seen.Decisions, d)
+			}
+		}
+		shown.Steps = append(shown.Steps, seen)
+	}
+	return shown
+}
+
+// approvalView returns the request with id as it is now.
+func (d discussion) approvalView(ctx context.Context, r interface {
+	approvalReader
+	approvalDetailReader
+}, id string) (ReachedApproval, error) {
+	found, err := d.approvalRequest(ctx, r, id)
+	if err != nil {
+		return ReachedApproval{}, err
+	}
+	viewer, err := d.approvalViewer(ctx, r)
+	if err != nil {
+		return ReachedApproval{}, err
+	}
+	return viewer.reached(found), nil
+}
+
+// ApprovalRequests is a page of the requests of a work item.
+type ApprovalRequests struct {
+	Items []ReachedApproval
+	// More is set when there are older ones.
+	More bool
+	// Requestable reports whether the actor may request an approval now.
+	Requestable bool
+}
+
+// Requests returns limit requests of the work item, the newest first, after the one with the ID after, or
+// from the newest one when that is empty. It returns UnknownCursor when after is no request of it.
+func (uc ApprovalUsecase) Requests(ctx context.Context, actor Actor, workspaceID, itemID, after string, limit int) (page ApprovalRequests, err error) {
+	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d discussion) error {
+		found, err := r.ApprovalRequests(ctx, d.item.WorkspaceID, ApprovalQuery{ItemID: d.item.ID, After: strings.ToLower(after), Limit: limit + 1})
+		if err != nil {
+			return err
+		}
+		page.Requestable = d.changeable && d.requestsApprovals()
+		if len(found) == 0 {
+			return nil
+		}
+		if page.More = len(found) > limit; page.More {
+			found = found[:limit]
+		}
+		viewer, err := d.approvalViewer(ctx, r)
+		if err != nil {
+			return err
+		}
+		for _, request := range found {
+			page.Items = append(page.Items, viewer.reached(request))
+		}
+		return nil
+	})
+	if err != nil {
+		return ApprovalRequests{}, err
+	}
+	return page, nil
+}
+
+// Request returns the request with id of the work item.
+func (uc ApprovalUsecase) Request(ctx context.Context, actor Actor, workspaceID, itemID, id string) (found ReachedApproval, err error) {
+	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d discussion) error {
+		found, err = d.approvalView(ctx, r, id)
+		return err
+	})
+	return found, err
+}
+
+// Submissions returns limit submissions of the request with id with numbers below before, or the latest
+// ones when that is 0, the latest first, and whether there are more.
+func (uc ApprovalUsecase) Submissions(ctx context.Context, actor Actor, workspaceID, itemID, id string, before, limit int) (page []ReachedSubmission, more bool, err error) {
+	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d discussion) error {
+		request, err := d.approvalRequest(ctx, r, id)
+		if err != nil {
+			return err
+		}
+		found, err := r.ApprovalSubmissions(ctx, request.ID, before, limit+1)
+		if err != nil {
+			return err
+		}
+		if more = len(found) > limit; more {
+			found = found[:limit]
+		}
+		viewer, err := d.approvalViewer(ctx, r)
+		if err != nil {
+			return err
+		}
+		for _, s := range found {
+			page = append(page, viewer.submission(request, s))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	return page, more, nil
+}
+
+// ApprovalReviewers are those whom somebody can choose as reviewers of a work item.
+type ApprovalReviewers struct {
+	// People are a page of the people, by name, and Total how many there are.
+	People []Member
+	Total  int
+	Roles  []ApprovalRole
+}
+
+// Reviewers returns the roles that the actor can choose and limit of the people after offset. query is a
+// part of their name or address in any case. It needs RequestApproval.
+func (uc ApprovalUsecase) Reviewers(ctx context.Context, actor Actor, workspaceID, itemID, query string, offset, limit int) (offered ApprovalReviewers, err error) {
+	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d discussion) error {
+		if !d.requestsApprovals() {
+			return Forbidden
+		}
+		panel, err := readPanel(ctx, r, d.item, actor.UserID)
+		if err != nil {
+			return err
+		}
+		matching, err := r.StaffMembers(ctx, d.item.WorkspaceID, query)
+		if err != nil {
+			return err
+		}
+		matching = slices.DeleteFunc(matching, func(m Member) bool { _, found := panel.rights[m.UserID]; return !found })
+		offered = ApprovalReviewers{Total: len(matching), Roles: panel.roles()}
+		start := min(offset, len(matching))
+		offered.People = matching[start:min(start+limit, len(matching))]
+		return nil
+	})
+	return offered, err
+}
+
+// NewApproval describes a request to make.
+type NewApproval struct {
+	// FromStatusID is the status that the requester saw.
+	FromStatusID, ToStatusID string
+	// Steps need no names.
+	Steps []ApprovalStep
+}
+
+// Create requests an approval and tells the reviewers of the first step. It needs RequestApproval. It
+// returns StatusChanged when the work item left FromStatusID, UnavailableTransition, a RefusedQuery
+// with everything that is wrong with the steps, and ApprovalOpen while another request for the
+// transition is pending.
+func (uc ApprovalUsecase) Create(ctx context.Context, actor Actor, workspaceID, itemID string, n NewApproval) (saved ReachedApproval, err error) {
+	n.FromStatusID, n.ToStatusID = strings.ToLower(n.FromStatusID), strings.ToLower(n.ToStatusID)
+	err = uc.change(ctx, actor, AuditApprovalRequest, workspaceID, itemID, "", func(w WorkItemWriter, d discussion) error {
+		if err := d.require(ctx, w, d.requestsApprovals()); err != nil {
+			return err
+		}
+		if d.item.Status.ID != n.FromStatusID {
+			return StatusChanged
+		}
+		leading, err := w.TransitionsFrom(ctx, d.item.WorkspaceID, []string{n.FromStatusID})
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(leading, func(t Transition) bool { return t.ToStatusID == n.ToStatusID }) {
+			return UnavailableTransition
+		}
+		id, err := uuid.NewV7()
+		if err != nil {
+			return err
+		}
+		at, requester := time.Now().UTC().Truncate(time.Microsecond), NamedReference{ID: actor.UserID}
+		r := ApprovalRequest{ID: id.String(), WorkspaceID: d.item.WorkspaceID, ItemID: d.item.ID, From: NamedReference{ID: n.FromStatusID}, To: NamedReference{ID: n.ToStatusID},
+			Requester: requester, CreatedAt: at}
+		if err := d.requireSubmittable(ctx, w, r, n.Steps); err != nil {
+			return err
+		}
+		r.Latest = ApprovalSubmission{Number: 1, State: SubmissionPending, Steps: n.Steps, SubmittedBy: requester, SubmittedAt: at}
+		if err := w.InsertApprovalRequest(ctx, r); err != nil {
+			return err
+		}
+		saved, err = uc.submitted(ctx, w, d, r)
+		return err
+	})
+	return saved, err
+}
+
+// requireSubmittable returns nil when the actor can submit r with these steps.
+func (d discussion) requireSubmittable(ctx context.Context, w WorkItemWriter, r ApprovalRequest, steps []ApprovalStep) error {
+	panel, err := readPanel(ctx, w, d.item, r.Requester.ID, d.actor.UserID)
+	if err != nil {
+		return err
+	}
+	if refused := panel.problems(steps); len(refused) > 0 {
+		return refused
+	}
+	open, err := w.PendingApproval(ctx, r.ItemID, r.From.ID, r.To.ID)
+	if err == nil && open {
+		return ApprovalOpen
+	}
+	return err
+}
+
+// submitted tells the history and the first reviewers about the latest submission of r, and returns r.
+func (uc ApprovalUsecase) submitted(ctx context.Context, w WorkItemWriter, d discussion, r ApprovalRequest) (ReachedApproval, error) {
+	if err := uc.Items.recordItemActivity(ctx, w, ApprovalRequested, d.item, d.actor, nil); err != nil {
+		return ReachedApproval{}, err
+	}
+	if err := uc.announce(ctx, w, ApprovalOpenedEvent, r.event()); err != nil {
+		return ReachedApproval{}, err
+	}
+	return d.approvalView(ctx, w, r.ID)
+}
+
+// event returns what an outbox event tells about the open step of r.
+func (r ApprovalRequest) event() ApprovalEvent {
+	return ApprovalEvent{WorkspaceID: r.WorkspaceID, ItemID: r.ItemID, RequestID: r.ID, Submission: r.Latest.Number, Step: r.Latest.openStep()}
+}
+
+func (uc ApprovalUsecase) announce(ctx context.Context, w OutboxWriter, kind string, about ApprovalEvent) error {
+	payload, err := json.Marshal(about)
+	if err != nil {
+		return err
+	}
+	return uc.Items.Outbox.RecordAll(ctx, w, []OutboxMessage{{Kind: kind, Payload: payload}})
+}
+
+// Resubmit starts another review for the request with id, after the submission with that number was
+// rejected or withdrawn. Without steps it asks for those of that submission again. It fails as Create
+// does, and nobody decides who requested or submitted it.
+func (uc ApprovalUsecase) Resubmit(ctx context.Context, actor Actor, workspaceID, itemID, id string, submission int, steps []ApprovalStep) (saved ReachedApproval, err error) {
+	err = uc.change(ctx, actor, AuditApprovalResubmit, workspaceID, itemID, id, func(w WorkItemWriter, d discussion) error {
+		r, err := d.approvalRequest(ctx, w, id)
+		if err != nil {
+			return err
+		}
+		if err := d.require(ctx, w, d.requestsApprovals()); err != nil {
+			return err
+		}
+		if r.Latest.Number != submission || !r.resubmittable() {
+			return ApprovalChanged
+		}
+		if !r.Current {
+			return StatusChanged
+		}
+		if len(steps) == 0 {
+			steps = r.Latest.Steps
+		}
+		if err := d.requireSubmittable(ctx, w, r, steps); err != nil {
+			return err
+		}
+		r.Latest = ApprovalSubmission{Number: submission + 1, State: SubmissionPending, Steps: steps, SubmittedBy: NamedReference{ID: actor.UserID},
+			SubmittedAt: time.Now().UTC().Truncate(time.Microsecond)}
+		if err := w.InsertApprovalSubmission(ctx, r); err != nil {
+			return err
+		}
+		saved, err = uc.submitted(ctx, w, d, r)
+		return err
+	})
+	return saved, err
+}
+
+// Withdraw ends the pending submission with that number without a result. It needs RequestApproval, or
+// to be who asked.
+func (uc ApprovalUsecase) Withdraw(ctx context.Context, actor Actor, workspaceID, itemID, id string, submission int) (saved ReachedApproval, err error) {
+	err = uc.change(ctx, actor, AuditApprovalWithdraw, workspaceID, itemID, id, func(w WorkItemWriter, d discussion) error {
+		r, err := d.approvalRequest(ctx, w, id)
+		if err != nil {
+			return err
+		}
+		if err := d.require(ctx, w, d.withdraws(r)); err != nil {
+			return err
+		}
+		if r.Latest.Number != submission || r.Latest.State != SubmissionPending {
+			return ApprovalChanged
+		}
+		r.Latest.close(SubmissionWithdrawn, time.Now().UTC())
+		if err := w.CloseApproval(ctx, r); err != nil {
+			return err
+		}
+		if err := uc.Items.recordItemActivity(ctx, w, ApprovalWithdrawn, d.item, actor, nil); err != nil {
+			return err
+		}
+		saved, err = d.approvalView(ctx, w, r.ID)
+		return err
+	})
+	return saved, err
+}
+
+// NewDecision is what a reviewer decides about a submission.
+type NewDecision struct {
+	// Submission and Step are those that the reviewer saw.
+	Submission, Step int
+	Outcome          ApprovalOutcome
+	// Reason is needed for a rejection, and refused for an approval.
+	Reason string
+}
+
+// Decide records the decision of the actor in the open step of the request with id. The step is over with
+// enough approvals, and then the next one opens or the submission is approved. One rejection ends the
+// submission. It returns MisplacedReason, ApprovalDecided when the actor decided in the step before,
+// Forbidden unless they are a reviewer of the step now, ApprovalStepNotOpen for a later step, and
+// StatusChanged when the work item or its workflow left the transition.
+func (uc ApprovalUsecase) Decide(ctx context.Context, actor Actor, workspaceID, itemID, id string, n NewDecision) (saved ReachedApproval, err error) {
+	n.Reason = strings.TrimSpace(n.Reason)
+	if (n.Outcome == Reject) != (n.Reason != "") {
+		return ReachedApproval{}, MisplacedReason
+	}
+	err = uc.change(ctx, actor, AuditApprovalDecide, workspaceID, itemID, id, func(w WorkItemWriter, d discussion) error {
+		r, err := d.approvalRequest(ctx, w, id)
+		if err != nil {
+			return err
+		}
+		if err := d.requireDecision(ctx, w, r, n); err != nil {
+			return err
+		}
+		r.Latest.decide(ApprovalDecision{Step: n.Step, Reviewer: NamedReference{ID: actor.UserID}, Outcome: n.Outcome, Reason: n.Reason, At: time.Now().UTC().Truncate(time.Microsecond)})
+		if err := w.InsertApprovalDecision(ctx, r); err != nil {
+			return err
+		}
+		if err := uc.decided(ctx, w, d, r, n.Step); err != nil {
+			return err
+		}
+		saved, err = d.approvalView(ctx, w, r.ID)
+		return err
+	})
+	return saved, err
+}
+
+// requireDecision returns nil when the actor can make the decision about r now.
+func (d discussion) requireDecision(ctx context.Context, w WorkItemWriter, r ApprovalRequest, n NewDecision) error {
+	latest := r.Latest
+	if n.Submission != latest.Number {
+		return ApprovalChanged
+	}
+	if n.Step >= len(latest.Steps) {
+		return UnknownApprovalStep
+	}
+	if latest.decidedBy(d.actor.UserID, n.Step) {
+		return ApprovalDecided
+	}
+	if latest.State != SubmissionPending {
+		return ApprovalChanged
+	}
+	reviews := !r.askedBy(d.actor.UserID) && latest.Steps[n.Step].admits(d.actor.UserID, d.rights)
+	if err := d.require(ctx, w, reviews); err != nil {
+		return err
+	}
+	switch open := latest.openStep(); {
+	case n.Step > open:
+		return ApprovalStepNotOpen
+	case n.Step < open:
+		return ApprovalChanged
+	case !r.Current:
+		return StatusChanged
+	}
+	return nil
+}
+
+// decided follows up the last decision of r, which was about the step: it closes the submission or opens
+// the next step.
+func (uc ApprovalUsecase) decided(ctx context.Context, w WorkItemWriter, d discussion, r ApprovalRequest, step int) error {
+	event, change := r.event(), ActivityKind("")
+	switch r.Latest.State {
+	case SubmissionPending:
+		if event.Step == step {
+			return nil
+		}
+		return uc.announce(ctx, w, ApprovalOpenedEvent, event)
+	case SubmissionApproved:
+		change = ApprovalGranted
+	case SubmissionRejected:
+		change = ApprovalRejected
+	default:
+		return errors.New("a decision left a submission " + string(r.Latest.State))
+	}
+	if err := w.CloseApproval(ctx, r); err != nil {
+		return err
+	}
+	if err := uc.Items.recordItemActivity(ctx, w, change, d.item, d.actor, nil); err != nil {
+		return err
+	}
+	event.Step, event.ActorID, event.Change = step, d.actor.UserID, change
+	event.RecipientIDs = canonicalIDs([]string{r.Requester.ID, r.Latest.SubmittedBy.ID})
+	return uc.announce(ctx, w, ApprovalDecidedEvent, event)
+}

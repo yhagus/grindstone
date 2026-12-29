@@ -71,6 +71,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterWorkItemDraftServiceHTTPServer(srv, services.WorkItemDrafts)
 	workspacev1.RegisterSavedViewServiceHTTPServer(srv, services.SavedViews)
 	workspacev1.RegisterAutomationServiceHTTPServer(srv, services.Automations)
+	workspacev1.RegisterApprovalServiceHTTPServer(srv, services.Approvals)
 	workspacev1.RegisterWorkItemTemplateServiceHTTPServer(srv, services.WorkItemTemplates)
 	workspacev1.RegisterWorkItemMoveServiceHTTPServer(srv, services.WorkItemMoves)
 	workspacev1.RegisterWorkflowServiceHTTPServer(srv, services.Workflows)
@@ -129,7 +130,7 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		w.Header().Set("Cache-Control", "no-store")
 	}
 	switch value.(type) {
-	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.EstimationScaleView, *workspacev1.RelationshipKindView, *workspacev1.RelationshipView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.CommentView, *workspacev1.Reminder, *workspacev1.WorkItemDraftView, *workspacev1.WorkItemTemplateView, *workspacev1.SavedView, *workspacev1.AutomationRule:
+	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.EstimationScaleView, *workspacev1.RelationshipKindView, *workspacev1.RelationshipView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.CommentView, *workspacev1.Reminder, *workspacev1.WorkItemDraftView, *workspacev1.WorkItemTemplateView, *workspacev1.SavedView, *workspacev1.AutomationRule, *workspacev1.ApprovalRequestView:
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}

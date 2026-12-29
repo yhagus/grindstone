@@ -455,6 +455,30 @@ const (
 	// AutomationRuleChanged rejects an edit of an automation rule that changed after the edit
 	// started.
 	AutomationRuleChanged Failure = "AUTOMATION_RULE_CHANGED"
+	// ApprovalChanged rejects a change of an approval request whose latest submission is another one or
+	// in another state than the change needs.
+	ApprovalChanged Failure = "APPROVAL_CHANGED"
+	// ApprovalOpen rejects a second pending request for the same transition of a work item.
+	ApprovalOpen Failure = "APPROVAL_OPEN"
+	// ApprovalStepNotOpen rejects a decision before the earlier steps are over.
+	ApprovalStepNotOpen Failure = "APPROVAL_STEP_NOT_OPEN"
+	// ApprovalDecided rejects a second decision of a reviewer in the same step.
+	ApprovalDecided Failure = "APPROVAL_ALREADY_DECIDED"
+	// UnavailableTransition is about a status to which the workflow does not lead from the present one.
+	UnavailableTransition Failure = "UNAVAILABLE_TRANSITION"
+	// UnknownApprovalStep is about a step that the submission does not have.
+	UnknownApprovalStep Failure = "UNKNOWN_APPROVAL_STEP"
+	// MisplacedReason is about a rejection without a reason and an approval with one.
+	MisplacedReason Failure = "MISPLACED_REASON"
+	// ReviewerIneligible is about somebody who asks for the approval, is no member with an enabled Staff
+	// identity or may not view the work item, without telling which.
+	ReviewerIneligible Failure = "REVIEWER_INELIGIBLE"
+	// ReviewerRoleUnavailable is about a role that no reviewer holds where the work item is, whether it
+	// exists or not.
+	ReviewerRoleUnavailable Failure = "REVIEWER_ROLE_UNAVAILABLE"
+	// ThresholdOutOfReach is about a step that needs more approvals than there are people who could
+	// decide in it now.
+	ThresholdOutOfReach Failure = "THRESHOLD_OUT_OF_REACH"
 	// MissingGrant is about a part of an automation rule that its own grants do not cover.
 	MissingGrant Failure = "MISSING_GRANT"
 	// UnknownReference is about an ID in an automation rule that belongs to nothing in the

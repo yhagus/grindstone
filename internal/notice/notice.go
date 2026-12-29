@@ -60,8 +60,11 @@ func (l Links) Item(i biz.ItemReference) string {
 	return l.Base + "/" + l.Slug + "/work-items/" + i.Key
 }
 
-// Notification returns the address of what the notification is about: a comment or a work item.
+// Notification returns the address of what the notification is about: a comment, an approval request or a work item.
 func (l Links) Notification(n biz.InboxNotification) string {
+	if n.Approval != nil {
+		return l.Item(n.Item) + "?" + url.Values{"approval": {n.Approval.RequestID}}.Encode()
+	}
 	if n.CommentID == "" {
 		return l.Item(n.Item)
 	}

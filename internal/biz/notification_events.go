@@ -17,6 +17,8 @@ func (n Notifier) Handlers() map[string]OutboxHandler {
 		CommentEditedEvent:   handlerOf(n.commentEdited),
 		CommentResolvedEvent: handlerOf(n.commentResolved),
 		CommentAssignedEvent: handlerOf(n.commentAssigned),
+		ApprovalOpenedEvent:  handlerOf(n.approvalOpened),
+		ApprovalDecidedEvent: handlerOf(n.approvalDecided),
 		// Its notifications went with the comment.
 		CommentDeletedEvent: func(context.Context, OutboxEvent) error { return nil },
 	}
@@ -121,6 +123,8 @@ func (n Notifier) workItemChanged(ctx context.Context, eventID string, about Wor
 		return nil // What concerns anybody comes with the event of the comment.
 	case CommentAssigned, CommentUnassigned, CommentAssignmentCompleted, CommentAssignmentReopened, CommentConverted:
 		return nil // Only an assignee hears of a follow-up, by the event of the comment.
+	case ApprovalRequested, ApprovalGranted, ApprovalRejected, ApprovalWithdrawn:
+		return nil // Reviewers and who asked hear of a review, by the event of the request.
 	}
 	var claims []NotificationClaim
 	var assigned, mentions, moved []string
@@ -233,4 +237,41 @@ func (n Notifier) commentResolved(ctx context.Context, eventID string, about Com
 		return err
 	}
 	return n.Notify(ctx, about.source(ThreadResolved), eventID, claimsOf(SubscribedNotification, followers))
+}
+
+// approvalOpened asks everybody who can review the step now to decide, unless it is over already.
+func (n Notifier) approvalOpened(ctx context.Context, eventID string, about ApprovalEvent) error {
+	var submitterID string
+	var reviewers []string
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) error {
+		found, err := r.ApprovalRequests(ctx, about.WorkspaceID, ApprovalQuery{IDs: []string{about.RequestID}})
+		if err != nil {
+			return err
+		}
+		if len(found) == 0 {
+			return NotFound
+		}
+		request := found[0]
+		if latest := request.Latest; latest.State != SubmissionPending || latest.Number != about.Submission || latest.openStep() != about.Step {
+			return nil
+		}
+		i, err := r.WorkItem(ctx, about.WorkspaceID, about.ItemID)
+		if err != nil {
+			return err
+		}
+		panel, err := readPanel(ctx, r, i, request.Requester.ID, request.Latest.SubmittedBy.ID)
+		submitterID, reviewers = request.Latest.SubmittedBy.ID, panel.reviewers(request.Latest.Steps[about.Step])
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	source := about.source(ApprovalRequested, submitterID)
+	source.Step = &about.Step
+	return n.Notify(ctx, source, eventID, claimsOf(ReviewNotification, reviewers))
+}
+
+// approvalDecided tells those who asked for the approval.
+func (n Notifier) approvalDecided(ctx context.Context, eventID string, about ApprovalEvent) error {
+	return n.Notify(ctx, about.source(about.Change, about.ActorID), eventID, claimsOf(ReviewedNotification, about.RecipientIDs))
 }

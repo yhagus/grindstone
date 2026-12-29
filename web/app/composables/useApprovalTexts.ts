@@ -1,8 +1,8 @@
 import { approvalMessages } from "~/messages/approvals";
 import { workItemMessages } from "~/messages/workItems";
 
-/** An icon with its colors and words, for `<AutomationMark>`. */
-interface ApprovalMark extends ApprovalLook {
+/** An icon with its colors and words, for `<StateMark>`. */
+interface ApprovalMark extends StateLook {
   text: string;
 }
 
@@ -57,14 +57,14 @@ export function useApprovalTexts(): ApprovalTexts {
       );
     },
     describeSubmission(state) {
-      const look = SUBMISSION_LOOKS[state] ?? UNKNOWN_APPROVAL_LOOK;
+      const look = SUBMISSION_LOOKS[state] ?? UNKNOWN_STATE_LOOK;
       return {
         ...look,
         text: messages.value.submissionStates[state] ?? messages.value.unknownState,
       };
     },
     describeStep(state) {
-      const look = STEP_LOOKS[state] ?? UNKNOWN_APPROVAL_LOOK;
+      const look = STEP_LOOKS[state] ?? UNKNOWN_STATE_LOOK;
       return { ...look, text: messages.value.stepStates[state] ?? messages.value.unknownState };
     },
     yourTurn: computed(() => ({ ...YOUR_TURN_LOOK, text: messages.value.yourTurn })),

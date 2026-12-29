@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from "vue";
 
-/** A state of a rule or of what it did, with an icon and words, so that no color says it alone. */
+/** A state of an automation rule, of a run or of an approval, with an icon and words, so that no color says it alone. */
 defineProps<{ icon: Component; text: string; colors: string; isInProgress?: boolean }>();
 </script>
 

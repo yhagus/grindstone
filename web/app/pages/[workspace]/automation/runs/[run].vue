@@ -77,7 +77,7 @@ announceBreadcrumbs(() => {
       >
         <!-- It is read out when a run in progress comes to its end. -->
         <div role="status" class="space-y-2">
-          <AutomationMark
+          <StateMark
             :icon="outcome.icon"
             :text="outcome.label"
             :colors="outcome.colors"

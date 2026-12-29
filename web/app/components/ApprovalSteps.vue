@@ -27,7 +27,7 @@ function isUndecided({ state }: ApprovalStep): boolean {
     <li v-for="(step, index) in steps" :key="index" class="space-y-1 border-l pl-3">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p class="font-medium">{{ messages.step.title(index + 1) }}</p>
-        <AutomationMark v-bind="describeStep(step.state)" />
+        <StateMark v-bind="describeStep(step.state)" />
         <p class="text-muted-foreground">
           {{ messages.step.approvals(countGiven(step), step.threshold) }}
         </p>

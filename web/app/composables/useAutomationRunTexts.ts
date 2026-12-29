@@ -1,7 +1,7 @@
 import { automationRunMessages } from "~/messages/automationRuns";
 
-/** What came of something, as `<AutomationMark>` shows it, with a sentence that explains it. */
-export interface DescribedOutcome extends RunStateLook {
+/** What came of something, as `<StateMark>` shows it, with a sentence that explains it. */
+export interface DescribedOutcome extends StateLook {
   label: string;
   detail: string;
 }

@@ -3,7 +3,12 @@
  * A named group of radio buttons. `options` holds the text of each value, in the order shown. The slot
  * puts something before the text of an option.
  */
-defineProps<{ name: string; options: Record<Value, string>; hint?: string; compact?: boolean }>();
+defineProps<{
+  name: string;
+  options: Partial<Record<Value, string>>;
+  hint?: string;
+  compact?: boolean;
+}>();
 defineSlots<{ default?(props: { value: string }): unknown }>();
 const model = defineModel<Value>({ required: true });
 

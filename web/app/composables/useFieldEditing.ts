@@ -15,7 +15,7 @@ export function useFieldEditing(
     const project = tree.value?.find(projectId);
     if (!tree.value || !project) return [];
     return listBranch(tree.value, project).filter(
-      (entry) => !entry.isPathOnly && entry.kind !== "list",
+      ({ isPathOnly, kind }) => !isPathOnly && (kind === "project" || kind === "folder"),
     );
   });
 

@@ -57,13 +57,14 @@ const DEFAULT_ICONS: Record<IconKind, Component> = {
   project: FolderKanban,
   folder: Folder,
   list: List,
+  page: FileText,
   work_item: SquareCheck,
   work_item_type: CircleDot,
   work_item_priority: Circle,
 };
 
 /**
- * The icons that users can give to a project, folder, list, work item type or priority. The API stores the
+ * The icons that users can give to a project, folder, list, page, work item type or priority. The API stores the
  * names, so keep each for good. A name is made of small letters, digits and hyphens.
  */
 export const TREE_ICONS: Record<string, TreeIconEntry> = {

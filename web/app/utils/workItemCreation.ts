@@ -66,8 +66,9 @@ export function findListToOffer(
 
   const open = lists.find(({ id }) => id === openEntry.id);
   if (open) return open;
-  // Of a list where the user may not create anything, its project is the closest place.
-  const place = openEntry.kind === "list" ? tree.find(openEntry.projectId) : openEntry;
+  // A page holds no lists, and in this one the user may not create anything: the project is the closest place.
+  const isWithoutLists = openEntry.kind === "list" || openEntry.kind === "page";
+  const place = isWithoutLists ? tree.find(openEntry.projectId) : openEntry;
   const idsThere = new Set(place ? listBranch(tree, place).map(({ id }) => id) : []);
   const listsThere = lists.filter(({ id }) => idsThere.has(id));
   return listsThere.find((list) => list === last) ?? listsThere[0] ?? last;

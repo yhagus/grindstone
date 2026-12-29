@@ -25,13 +25,14 @@ export function useLiveUpdates(
  */
 export function useLiveWorkspace(workspaceId: string): void {
   const nuxtApp = useNuxtApp();
-  const { reload: reloadTree } = useWorkspaceTree();
+  const { reload: reloadTree, hidePages } = useWorkspaceTree();
   const { loseAccess } = useWorkspaceAddress();
-  useLiveUpdates(workspaceId, ({ type }) => {
-    if (type === "refused") void loseAccess();
+  useLiveUpdates(workspaceId, (message) => {
+    if (message.type === "refused") void loseAccess();
+    if (message.type === "pages") hidePages(message.removed);
   });
   useLiveReload(workspaceId, () => nuxtApp.runWithContext(reloadOpenWorkspace), { requests: 2 });
-  useLiveReload(workspaceId, reloadTree, { isReadAtStart: true });
+  useLiveReload(workspaceId, reloadTree, { isReadAtStart: true, alsoAfter: "pages" });
 }
 
 /**

@@ -55,7 +55,11 @@ export default defineNuxtConfig({
   },
 
   css: ["~/assets/css/main.css"],
-  vite: { plugins: [tailwindcss()] },
+  vite: {
+    plugins: [tailwindcss()],
+    // Two copies of Yjs in one page do not recognize the documents of each other.
+    resolve: { dedupe: ["yjs", "y-protocols", "lib0"] },
+  },
 
   // Check the types of the tests and scripts too. They run in Node.js, outside the application.
   typescript: {

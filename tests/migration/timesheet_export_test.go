@@ -284,6 +284,38 @@ func testTimesheetWords(t *testing.T, a identityAdmin) {
 	}
 }
 
+// testTimesheetSeparators opens a CSV file as spreadsheet programs do whose lists are separated by
+// something else than a comma.
+func testTimesheetSeparators(t *testing.T, a identityAdmin) {
+	s := a.newTimedWorkplace(t, "sheet-separators", "LIST")
+	s.project, _ = s.patch(t, s.owner, s.project, `"name":"Build;=1+1"`, 200, "")
+	ada, token := s.member(t, "sheet-separators-ada", s.roles(t)["Member"])
+	apiHTTP(t, a.base, "PATCH", "users/"+ada, `{"name":"Ada; @SUM(A1)"}`, a.token, 200, "")
+	titles := []string{`Ship;=HYPERLINK("https://evil.test")`, `Cut;"=1+1;+2`, "Tab\t=1+1", "Plan; a = b, c-d"}
+	for _, title := range titles {
+		i := s.newItem(t, s.list.ID, "Item", "")
+		s.editItem(t, s.owner, i, `"title":`+jsonOf(title), 200, "")
+		s.enterTime(t, token, i.ID, "Work", span("2026-03-02T09:00:00Z", 15), 201, "")
+	}
+
+	_, body := s.exported(t, s.owner, "csv", "")
+	rows := contents(t, "csv", body)
+	for _, want := range []string{"2026-03-02|Ada; '@SUM(A1)|Build;'=1+1|1", "Ada; '@SUM(A1)|1", "Build;'=1+1|1",
+		`LIST-1|Ship;'=HYPERLINK("https://evil.test")|Build;'=1+1|0.25|0.25|||`, `LIST-2|Cut;"'=1+1;'+2|Build;'=1+1|0.25|0.25|||`,
+		"LIST-3|Tab =1+1|Build;'=1+1|0.25|0.25|||", "LIST-4|Plan; a = b, c-d|Build;'=1+1|0.25|0.25|||"} {
+		requireRows(t, "the CSV file", rows, want)
+	}
+	for _, separator := range []string{";", "\t"} {
+		for line := range strings.Lines(strings.TrimPrefix(body, "\ufeff")) {
+			for cell := range strings.SplitSeq(line, separator) {
+				if strings.IndexAny(strings.TrimLeft(cell, ` "`), "=+-@") == 0 {
+					t.Errorf("with %q as the separator %q has the formula %q", separator, line, cell)
+				}
+			}
+		}
+	}
+}
+
 // testTimesheetFileAccess takes rights away before the file is asked for, generated and read.
 func testTimesheetFileAccess(t *testing.T, a identityAdmin) {
 	s := a.newTimedWorkplace(t, "sheet-access", "GATE")
@@ -413,7 +445,7 @@ func testTimesheetExpiry(t *testing.T, a identityAdmin, store support.Storage) {
 		t.Errorf("the kept file answers %d, want 200", res.StatusCode)
 	}
 
-	// No worker comes back to an old export.
+	// An export waits as long as something holds its worker up, and is ready afterwards.
 	release := s.state.HoldTable(t, "timesheet_export_items")
 	s.enterTime(t, s.owner, s.newItem(t, s.list.ID, "Ship", "").ID, "Work", span("2026-03-02T09:00:00Z", 30), 201, "")
 	stuck := s.export(t, s.owner, `"format":"pdf",`+inMarch, 201, "")

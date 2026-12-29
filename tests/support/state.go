@@ -129,6 +129,31 @@ func (s *State) AgeRuns(t *testing.T, itemID string) {
 	s.exec(t, "UPDATE automation_runs SET happened_at = happened_at - interval '1 day' WHERE item_id = $1", itemID)
 }
 
+// HoldAttempts keeps a worker from recording how its attempt at the only run about the work item ended.
+// Call purge to delete the work item instead, and the run with it.
+func (s *State) HoldAttempts(t *testing.T, itemID string) (purge func()) {
+	t.Helper()
+	tx, err := s.db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback() }) // Does nothing after purge.
+	exec := func(query string) {
+		t.Helper()
+		if _, err := tx.ExecContext(t.Context(), query, itemID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("SELECT 1 FROM automation_run_attempts WHERE run_id = (SELECT id FROM automation_runs WHERE item_id = $1) FOR UPDATE")
+	return func() {
+		t.Helper()
+		exec("DELETE FROM work_items WHERE id = $1")
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // LoseLastAttempt makes the first attempt of the only run about the work item, which failed, the
 // last one of its event, as if the worker had been killed in it.
 func (s *State) LoseLastAttempt(t *testing.T, eventID, itemID string) {

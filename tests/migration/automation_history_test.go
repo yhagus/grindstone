@@ -604,6 +604,28 @@ func testRunPages(t *testing.T, a identityAdmin) {
 	h.runs(t, h.owner, "automation-rules/"+other.ID, "cursor="+next, 400, "VALIDATION_FAILED")
 	h.runs(t, h.owner, "work-items/"+items[0].ID, "cursor="+next, 400, "VALIDATION_FAILED")
 	h.runs(t, h.owner, of, "limit=101", 400, "VALIDATION_FAILED")
+
+	// Runs that the reader may not know do not end a page, however many there are.
+	closed, _ := h.team.project(t, h.owner, "CLOSED", selects(h.flow.ID), 201, "")
+	hidden := h.team.list(t, closed, "List", "")
+	for range 12 {
+		h.newItem(t, hidden.ID, "Hidden", "")
+	}
+	h.newItem(t, h.list.ID, "Four", "")
+	manager := h.role(t, "Manager", all("folder.view", "work_item.view", "work_item.view_field", "automation.manage")...)
+	readerID, reader := h.member(t, "history-pages-manager", manager)
+	h.assign(t, closed.ID, readerID, h.role(t, "Nothing", all("folder.view")...))
+	titles, cursor := []string{}, ""
+	for range 4 {
+		page, next := h.runs(t, reader, of, "limit=1"+cursor, 200, "")
+		for _, r := range page {
+			titles = append(titles, r.WorkItem.Title)
+		}
+		cursor = "&cursor=" + next
+	}
+	if want := []string{"Four", "Three", "Two", "Uno"}; !slices.Equal(titles, want) || cursor != "&cursor=" {
+		t.Errorf("the reader finds the runs about %q before %q, want %q and no more", titles, cursor, want)
+	}
 }
 
 // testLiveRuns announces runs to those who may see rules around the work item, and to nobody else.

@@ -251,12 +251,17 @@ const (
 	ItemReferenceKind ReferenceKind = "work_item"
 )
 
+// RuleQuery chooses the rules for which each member holds. One that is nil holds for all.
+type RuleQuery struct {
+	IDs, PlaceIDs []string
+	Triggers      []TriggerKind
+}
+
 // automationReader reads rules. It does not ask whether anybody may see them.
 type automationReader interface {
-	// AutomationRulesAt returns the rules of the places with these IDs, the oldest first, or
-	// every rule of the workspace when placeIDs is nil. The rules of places in the Trash are
-	// among them.
-	AutomationRulesAt(ctx context.Context, workspaceID string, placeIDs []string) ([]AutomationRule, error)
+	// AutomationRules returns the rules of the workspace that q chooses, the oldest first. The rules
+	// of places in the Trash are among them.
+	AutomationRules(ctx context.Context, workspaceID string, q RuleQuery) ([]AutomationRule, error)
 }
 
 // ruleItemReader finds what a rule is about.

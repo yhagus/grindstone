@@ -714,6 +714,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListAutomationRuleRuns shows what became of the events that a rule waited for.
+         * @description Shows the runs of a rule, the newest first, also once the rule is deleted. Send nextCursor as cursor for the next page. Needs automation.view or automation.manage at the place of the rule. A run about a work item that the caller may not view now is left out, and so is one that another value of a field started which they may not view there. Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this history.
+         */
+        get: operations["AutomationService_ListAutomationRuleRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetAutomationRun returns one run in full, to which an AutomationSource leads.
+         * @description Returns a run in full: the rule as it was, what led to it, the result of every action and every attempt. Needs automation.view or automation.manage at the place of the rule or at the work item. Answers 404 NOT_FOUND for a run that the histories leave out.
+         */
+        get: operations["AutomationService_GetAutomationRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/custom-fields": {
         parameters: {
             query?: never;
@@ -2659,6 +2699,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListWorkItemAutomationRuns shows what every rule did, or did not do, about a work item.
+         * @description Shows the runs of every rule about a work item, the newest first. Needs automation.view or automation.manage at its list and a view of the work item. A rule from a place where the caller may not see any is hidden. Everything else is as for the runs of a rule.
+         */
+        get: operations["AutomationService_ListWorkItemAutomationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comment-threads": {
         parameters: {
             query?: never;
@@ -3273,6 +3333,79 @@ export interface components {
              * @description What is left of the quota of the workspace.
              */
             availableBytes: number;
+        };
+        /** @description Action is what became of the action at the same position of the definition. */
+        AutomationRunDetailsAction: {
+            /**
+             * @description Whether the result would tell something that the caller may not view. Nothing else is there
+             *     then.
+             */
+            isHidden: boolean;
+            /**
+             * @description pending, done, failed or skipped, the last for the reason of the run.
+             * @enum {string}
+             */
+            state?: "pending" | "done" | "failed" | "skipped";
+            /** @description The code of the refusal, or attempts_exhausted. */
+            reason?: string;
+            /**
+             * Format: int32
+             * @description The number of the attempt that took it, absent without an effect.
+             */
+            attempt?: number;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        /** @description Attempt is one time that a worker took up the run. */
+        AutomationRunDetailsAttempt: {
+            /** Format: int32 */
+            number: number;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Absent while it goes on, and for one that was lost.
+             */
+            finishedAt?: string;
+            /**
+             * @description finished ended the run. error and interrupted, which is the regular end of a worker, are followed by another attempt while there is one left, and so is lost, whose worker was killed.
+             * @enum {string}
+             */
+            outcome: "running" | "finished" | "error" | "interrupted" | "lost";
+            /**
+             * Format: int32
+             * @description The position of the action that it did not get past.
+             */
+            stoppedAtAction?: number;
+        };
+        /** @description Cause is a run that led to this one. */
+        AutomationRunDetailsCause: {
+            /** @description Whether the caller may not see it. Nothing else is there then. */
+            isHidden: boolean;
+            /** Format: uuid */
+            runId?: string;
+            /** Format: uuid */
+            ruleId?: string;
+            /** @description The name of the rule at that time. */
+            ruleName?: string;
+        };
+        /** @description Rule is the rule as it was at the event. */
+        AutomationRunRule: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Whether the rule comes from a place where the caller may not see any. Then it has nothing
+             *     but its ID and, if they reach that, its place.
+             */
+            isHidden: boolean;
+            name?: string;
+            place?: components["schemas"]["v1AutomationRulePlace"];
+            isDeleted: boolean;
+            /**
+             * Format: date-time
+             * @description updated_at of the AutomationRule at the event.
+             */
+            updatedAt?: string;
         };
         AutomationServiceCreateAutomationRuleBody: {
             /**
@@ -5162,6 +5295,65 @@ export interface components {
              */
             id?: string;
             name?: string;
+        };
+        /** @description AutomationRun is one execution of a rule about one event of a work item. */
+        v1AutomationRun: {
+            /** Format: uuid */
+            id: string;
+            rule: components["schemas"]["AutomationRunRule"];
+            workItem: components["schemas"]["v1AutomationMatchesItem"];
+            /**
+             * Format: uuid
+             * @description The automation identity that acted.
+             */
+            identityId?: string;
+            trigger?: components["schemas"]["v1AutomationEvent"];
+            /**
+             * Format: uuid
+             * @description The entry in the history of the work item that is the event.
+             */
+            activityId: string;
+            /** Format: date-time */
+            happenedAt: string;
+            initiator?: components["schemas"]["v1WorkItemViewPerson"];
+            /**
+             * @description failed has an action that was refused, or gave up after the last attempt. skipped did not take every action, for its reason. withheld is one whose outcome would tell the caller about a field that they may not view on the work item.
+             * @enum {string}
+             */
+            state: "pending" | "done" | "failed" | "skipped" | "withheld";
+            /**
+             * @description Absent unless the run was skipped or gave up. rule_disabled and excluded can also be from the moment of the event, and loop and chain_limit always are: loop is a rule that ran in the chain before, and chain_limit a chain that got too long or spread too far. attempts_exhausted is an error that lasted through every attempt.
+             * @enum {string}
+             */
+            reason?: "rule_deleted" | "rule_disabled" | "rule_changed" | "rule_broken" | "missing_grant" | "excluded" | "out_of_place" | "work_item_unavailable" | "conditions_not_met" | "loop" | "chain_limit" | "attempts_exhausted";
+            /**
+             * Format: date-time
+             * @description Absent while it is pending or withheld.
+             */
+            finishedAt?: string;
+        };
+        v1AutomationRunDetails: {
+            run: components["schemas"]["v1AutomationRun"];
+            definition?: components["schemas"]["v1AutomationDefinition"];
+            /** @description As in AutomationRule. */
+            withheld: string[];
+            /**
+             * @description The rules that led to this run, the first one first. Empty when the event was the change of a
+             *     person.
+             */
+            chain: components["schemas"]["AutomationRunDetailsCause"][];
+            actions: components["schemas"]["AutomationRunDetailsAction"][];
+            /** @description Empty while the state is withheld. */
+            attempts: components["schemas"]["AutomationRunDetailsAttempt"][];
+        };
+        v1AutomationRunPage: {
+            /** @description The newest first. */
+            items: components["schemas"]["v1AutomationRun"][];
+            /**
+             * Format: uuid
+             * @description Absent on the last page.
+             */
+            nextCursor?: string;
         };
         /**
          * @description AutomationSource says which automation rule did something, and who caused that. It stays when
@@ -9543,6 +9735,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1AutomationMatches"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ListAutomationRuleRuns: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description 20 without a choice. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRunPage"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_GetAutomationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRunDetails"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -15167,6 +15428,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1PreviewAutomationEventResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ListWorkItemAutomationRuns: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description 20 without a choice. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRunPage"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

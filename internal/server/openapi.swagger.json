@@ -53,10 +53,6 @@
       "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     },
     {
-      "name": "AutomationService",
-      "description": "AutomationService keeps the rules that act on work items after an event. A rule belongs to a\nworkspace, a project, a folder or a list and applies there and below. It acts with its own\ngrants, whoever caused the event."
-    },
-    {
       "name": "CustomFieldService",
       "description": "CustomFieldService shows and changes the custom fields that a workspace defines."
     },
@@ -83,6 +79,10 @@
     {
       "name": "WorkItemService",
       "description": "WorkItemService creates, finds and changes the work items of a workspace."
+    },
+    {
+      "name": "AutomationService",
+      "description": "AutomationService keeps the rules that act on work items after an event. A rule belongs to a\nworkspace, a project, a folder or a list and applies there and below. It acts with its own\ngrants, whoever caused the event."
     },
     {
       "name": "CommentService",
@@ -2153,6 +2153,102 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/runs": {
+      "get": {
+        "summary": "ListAutomationRuleRuns shows what became of the events that a rule waited for.",
+        "description": "Shows the runs of a rule, the newest first, also once the rule is deleted. Send nextCursor as cursor for the next page. Needs automation.view or automation.manage at the place of the rule. A run about a work item that the caller may not view now is left out, and so is one that another value of a field started which they may not view there. Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this history.",
+        "operationId": "AutomationService_ListAutomationRuleRuns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRunPage"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "description": "20 without a choice.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}": {
+      "get": {
+        "summary": "GetAutomationRun returns one run in full, to which an AutomationSource leads.",
+        "description": "Returns a run in full: the rule as it was, what led to it, the result of every action and every attempt. Needs automation.view or automation.manage at the place of the rule or at the work item. Answers 404 NOT_FOUND for a run that the histories leave out.",
+        "operationId": "AutomationService_GetAutomationRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRunDetails"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -9236,6 +9332,62 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-runs": {
+      "get": {
+        "summary": "ListWorkItemAutomationRuns shows what every rule did, or did not do, about a work item.",
+        "description": "Shows the runs of every rule about a work item, the newest first. Needs automation.view or automation.manage at its list and a view of the work item. A rule from a place where the caller may not see any is hidden. Everything else is as for the runs of a rule.",
+        "operationId": "AutomationService_ListWorkItemAutomationRuns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRunPage"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "description": "20 without a choice.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comment-threads": {
       "get": {
         "description": "Lists the discussion of a work item: the pinned threads first, and otherwise the newest first, each with its 5 latest replies. Needs work_item.view there. canComment and the other rights take into account that nothing changes while the work item or its project is archived. Answers 404 NOT_FOUND for a work item that the caller may not view.",
@@ -11265,6 +11417,141 @@
         "maxFileBytes",
         "allowedTypes",
         "availableBytes"
+      ]
+    },
+    "AutomationRunDetailsAction": {
+      "type": "object",
+      "properties": {
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the result would tell something that the caller may not view. Nothing else is there\nthen."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "done",
+            "failed",
+            "skipped"
+          ],
+          "description": "pending, done, failed or skipped, the last for the reason of the run."
+        },
+        "reason": {
+          "type": "string",
+          "description": "The code of the refusal, or attempts_exhausted."
+        },
+        "attempt": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of the attempt that took it, absent without an effect."
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "Action is what became of the action at the same position of the definition.",
+      "required": [
+        "isHidden"
+      ]
+    },
+    "AutomationRunDetailsAttempt": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while it goes on, and for one that was lost."
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "running",
+            "finished",
+            "error",
+            "interrupted",
+            "lost"
+          ],
+          "description": "finished ended the run. error and interrupted, which is the regular end of a worker, are followed by another attempt while there is one left, and so is lost, whose worker was killed."
+        },
+        "stoppedAtAction": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The position of the action that it did not get past."
+        }
+      },
+      "description": "Attempt is one time that a worker took up the run.",
+      "required": [
+        "number",
+        "startedAt",
+        "outcome"
+      ]
+    },
+    "AutomationRunDetailsCause": {
+      "type": "object",
+      "properties": {
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the caller may not see it. Nothing else is there then."
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ruleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ruleName": {
+          "type": "string",
+          "description": "The name of the rule at that time."
+        }
+      },
+      "description": "Cause is a run that led to this one.",
+      "required": [
+        "isHidden"
+      ]
+    },
+    "AutomationRunRule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the rule comes from a place where the caller may not see any. Then it has nothing\nbut its ID and, if they reach that, its place."
+        },
+        "name": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/definitions/v1AutomationRulePlace",
+          "description": "Where it is now."
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the AutomationRule at the event."
+        }
+      },
+      "description": "Rule is the rule as it was at the event.",
+      "required": [
+        "id",
+        "isHidden",
+        "isDeleted"
       ]
     },
     "AutomationServiceCreateAutomationRuleBody": {
@@ -16188,6 +16475,156 @@
       "description": "Place is where the rule belongs, or a branch below that it leaves out.",
       "required": [
         "kind"
+      ]
+    },
+    "v1AutomationRun": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "rule": {
+          "$ref": "#/definitions/AutomationRunRule"
+        },
+        "workItem": {
+          "$ref": "#/definitions/v1AutomationMatchesItem"
+        },
+        "identityId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The automation identity that acted."
+        },
+        "trigger": {
+          "$ref": "#/definitions/v1AutomationEvent",
+          "description": "What the rule waited for. Absent while the rule is hidden or the trigger is withheld."
+        },
+        "activityId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The entry in the history of the work item that is the event."
+        },
+        "happenedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "initiator": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Who caused the event, or the first one of the chain. Absent once the account is deleted."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "done",
+            "failed",
+            "skipped",
+            "withheld"
+          ],
+          "description": "failed has an action that was refused, or gave up after the last attempt. skipped did not take every action, for its reason. withheld is one whose outcome would tell the caller about a field that they may not view on the work item."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "rule_deleted",
+            "rule_disabled",
+            "rule_changed",
+            "rule_broken",
+            "missing_grant",
+            "excluded",
+            "out_of_place",
+            "work_item_unavailable",
+            "conditions_not_met",
+            "loop",
+            "chain_limit",
+            "attempts_exhausted"
+          ],
+          "description": "Absent unless the run was skipped or gave up. rule_disabled and excluded can also be from the moment of the event, and loop and chain_limit always are: loop is a rule that ran in the chain before, and chain_limit a chain that got too long or spread too far. attempts_exhausted is an error that lasted through every attempt."
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while it is pending or withheld."
+        }
+      },
+      "description": "AutomationRun is one execution of a rule about one event of a work item.",
+      "required": [
+        "id",
+        "rule",
+        "workItem",
+        "activityId",
+        "happenedAt",
+        "state"
+      ]
+    },
+    "v1AutomationRunDetails": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "$ref": "#/definitions/v1AutomationRun"
+        },
+        "definition": {
+          "$ref": "#/definitions/v1AutomationDefinition",
+          "description": "As it was at the event. Absent while the rule is hidden."
+        },
+        "withheld": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "As in AutomationRule."
+        },
+        "chain": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/AutomationRunDetailsCause"
+          },
+          "description": "The rules that led to this run, the first one first. Empty when the event was the change of a\nperson."
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/AutomationRunDetailsAction"
+          }
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/AutomationRunDetailsAttempt"
+          },
+          "description": "Empty while the state is withheld."
+        }
+      },
+      "required": [
+        "run",
+        "withheld",
+        "chain",
+        "actions",
+        "attempts"
+      ]
+    },
+    "v1AutomationRunPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationRun"
+          },
+          "description": "The newest first."
+        },
+        "nextCursor": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent on the last page."
+        }
+      },
+      "required": [
+        "items"
       ]
     },
     "v1AutomationSource": {

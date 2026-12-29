@@ -21,9 +21,12 @@ const OperationAutomationServiceCreateAutomationRule = "/api.workspace.v1.Automa
 const OperationAutomationServiceDeleteAutomationRule = "/api.workspace.v1.AutomationService/DeleteAutomationRule"
 const OperationAutomationServiceExcludeFromAutomationRule = "/api.workspace.v1.AutomationService/ExcludeFromAutomationRule"
 const OperationAutomationServiceGetAutomationRule = "/api.workspace.v1.AutomationService/GetAutomationRule"
+const OperationAutomationServiceGetAutomationRun = "/api.workspace.v1.AutomationService/GetAutomationRun"
 const OperationAutomationServiceIncludeInAutomationRule = "/api.workspace.v1.AutomationService/IncludeInAutomationRule"
 const OperationAutomationServiceListAutomationMatches = "/api.workspace.v1.AutomationService/ListAutomationMatches"
+const OperationAutomationServiceListAutomationRuleRuns = "/api.workspace.v1.AutomationService/ListAutomationRuleRuns"
 const OperationAutomationServiceListAutomationRules = "/api.workspace.v1.AutomationService/ListAutomationRules"
+const OperationAutomationServiceListWorkItemAutomationRuns = "/api.workspace.v1.AutomationService/ListWorkItemAutomationRuns"
 const OperationAutomationServicePreviewAutomationEvent = "/api.workspace.v1.AutomationService/PreviewAutomationEvent"
 const OperationAutomationServicePreviewAutomationRule = "/api.workspace.v1.AutomationService/PreviewAutomationRule"
 const OperationAutomationServiceUpdateAutomationRule = "/api.workspace.v1.AutomationService/UpdateAutomationRule"
@@ -34,11 +37,17 @@ type AutomationServiceHTTPServer interface {
 	// ExcludeFromAutomationRule ExcludeFromAutomationRule keeps a rule away from one branch below its place.
 	ExcludeFromAutomationRule(context.Context, *ExcludeFromAutomationRuleRequest) (*AutomationRule, error)
 	GetAutomationRule(context.Context, *GetAutomationRuleRequest) (*AutomationRule, error)
+	// GetAutomationRun GetAutomationRun returns one run in full, to which an AutomationSource leads.
+	GetAutomationRun(context.Context, *GetAutomationRunRequest) (*AutomationRunDetails, error)
 	IncludeInAutomationRule(context.Context, *IncludeInAutomationRuleRequest) (*AutomationRule, error)
 	// ListAutomationMatches ListAutomationMatches finds the work items of a saved rule.
 	ListAutomationMatches(context.Context, *ListAutomationMatchesRequest) (*AutomationMatches, error)
+	// ListAutomationRuleRuns ListAutomationRuleRuns shows what became of the events that a rule waited for.
+	ListAutomationRuleRuns(context.Context, *ListAutomationRuleRunsRequest) (*AutomationRunPage, error)
 	// ListAutomationRules ListAutomationRules returns the rules that apply in one place, also those from above.
 	ListAutomationRules(context.Context, *ListAutomationRulesRequest) (*ListAutomationRulesResponse, error)
+	// ListWorkItemAutomationRuns ListWorkItemAutomationRuns shows what every rule did, or did not do, about a work item.
+	ListWorkItemAutomationRuns(context.Context, *ListWorkItemAutomationRunsRequest) (*AutomationRunPage, error)
 	// PreviewAutomationEvent PreviewAutomationEvent tells what each rule would do about an event of one work item.
 	PreviewAutomationEvent(context.Context, *PreviewAutomationEventRequest) (*PreviewAutomationEventResponse, error)
 	// PreviewAutomationRule PreviewAutomationRule finds the work items of a rule that nobody saved.
@@ -58,6 +67,9 @@ func RegisterAutomationServiceHTTPServer(s *http.Server, srv AutomationServiceHT
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/exclusions", _AutomationService_ExcludeFromAutomationRule0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/exclusions", _AutomationService_IncludeInAutomationRule0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/automation-preview", _AutomationService_PreviewAutomationEvent0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/runs", _AutomationService_ListAutomationRuleRuns0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/automation-runs", _AutomationService_ListWorkItemAutomationRuns0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/automation-runs/{run_id}", _AutomationService_GetAutomationRun0_HTTP_Handler(srv))
 }
 
 func _AutomationService_ListAutomationRules0_HTTP_Handler(srv AutomationServiceHTTPServer) func(ctx http.Context) error {
@@ -280,17 +292,89 @@ func _AutomationService_PreviewAutomationEvent0_HTTP_Handler(srv AutomationServi
 	}
 }
 
+func _AutomationService_ListAutomationRuleRuns0_HTTP_Handler(srv AutomationServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListAutomationRuleRunsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAutomationServiceListAutomationRuleRuns)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListAutomationRuleRuns(ctx, req.(*ListAutomationRuleRunsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*AutomationRunPage)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AutomationService_ListWorkItemAutomationRuns0_HTTP_Handler(srv AutomationServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListWorkItemAutomationRunsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAutomationServiceListWorkItemAutomationRuns)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListWorkItemAutomationRuns(ctx, req.(*ListWorkItemAutomationRunsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*AutomationRunPage)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AutomationService_GetAutomationRun0_HTTP_Handler(srv AutomationServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetAutomationRunRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAutomationServiceGetAutomationRun)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetAutomationRun(ctx, req.(*GetAutomationRunRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*AutomationRunDetails)
+		return ctx.Result(200, reply)
+	}
+}
+
 type AutomationServiceHTTPClient interface {
 	CreateAutomationRule(ctx context.Context, req *CreateAutomationRuleRequest, opts ...http.CallOption) (rsp *AutomationRule, err error)
 	DeleteAutomationRule(ctx context.Context, req *DeleteAutomationRuleRequest, opts ...http.CallOption) (rsp *DeleteAutomationRuleResponse, err error)
 	// ExcludeFromAutomationRule ExcludeFromAutomationRule keeps a rule away from one branch below its place.
 	ExcludeFromAutomationRule(ctx context.Context, req *ExcludeFromAutomationRuleRequest, opts ...http.CallOption) (rsp *AutomationRule, err error)
 	GetAutomationRule(ctx context.Context, req *GetAutomationRuleRequest, opts ...http.CallOption) (rsp *AutomationRule, err error)
+	// GetAutomationRun GetAutomationRun returns one run in full, to which an AutomationSource leads.
+	GetAutomationRun(ctx context.Context, req *GetAutomationRunRequest, opts ...http.CallOption) (rsp *AutomationRunDetails, err error)
 	IncludeInAutomationRule(ctx context.Context, req *IncludeInAutomationRuleRequest, opts ...http.CallOption) (rsp *AutomationRule, err error)
 	// ListAutomationMatches ListAutomationMatches finds the work items of a saved rule.
 	ListAutomationMatches(ctx context.Context, req *ListAutomationMatchesRequest, opts ...http.CallOption) (rsp *AutomationMatches, err error)
+	// ListAutomationRuleRuns ListAutomationRuleRuns shows what became of the events that a rule waited for.
+	ListAutomationRuleRuns(ctx context.Context, req *ListAutomationRuleRunsRequest, opts ...http.CallOption) (rsp *AutomationRunPage, err error)
 	// ListAutomationRules ListAutomationRules returns the rules that apply in one place, also those from above.
 	ListAutomationRules(ctx context.Context, req *ListAutomationRulesRequest, opts ...http.CallOption) (rsp *ListAutomationRulesResponse, err error)
+	// ListWorkItemAutomationRuns ListWorkItemAutomationRuns shows what every rule did, or did not do, about a work item.
+	ListWorkItemAutomationRuns(ctx context.Context, req *ListWorkItemAutomationRunsRequest, opts ...http.CallOption) (rsp *AutomationRunPage, err error)
 	// PreviewAutomationEvent PreviewAutomationEvent tells what each rule would do about an event of one work item.
 	PreviewAutomationEvent(ctx context.Context, req *PreviewAutomationEventRequest, opts ...http.CallOption) (rsp *PreviewAutomationEventResponse, err error)
 	// PreviewAutomationRule PreviewAutomationRule finds the work items of a rule that nobody saved.
@@ -373,6 +457,23 @@ func (c *AutomationServiceHTTPClientImpl) GetAutomationRule(ctx context.Context,
 	return &out, nil
 }
 
+// GetAutomationRun GetAutomationRun returns one run in full, to which an AutomationSource leads.
+func (c *AutomationServiceHTTPClientImpl) GetAutomationRun(ctx context.Context, in *GetAutomationRunRequest, opts ...http.CallOption) (*AutomationRunDetails, error) {
+	var out AutomationRunDetails
+	pattern := "/api/v1/workspaces/{workspace_id}/automation-runs/{run_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAutomationServiceGetAutomationRun),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *AutomationServiceHTTPClientImpl) IncludeInAutomationRule(ctx context.Context, in *IncludeInAutomationRuleRequest, opts ...http.CallOption) (*AutomationRule, error) {
 	var out AutomationRule
 	pattern := "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/exclusions"
@@ -406,6 +507,23 @@ func (c *AutomationServiceHTTPClientImpl) ListAutomationMatches(ctx context.Cont
 	return &out, nil
 }
 
+// ListAutomationRuleRuns ListAutomationRuleRuns shows what became of the events that a rule waited for.
+func (c *AutomationServiceHTTPClientImpl) ListAutomationRuleRuns(ctx context.Context, in *ListAutomationRuleRunsRequest, opts ...http.CallOption) (*AutomationRunPage, error) {
+	var out AutomationRunPage
+	pattern := "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/runs"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAutomationServiceListAutomationRuleRuns),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // ListAutomationRules ListAutomationRules returns the rules that apply in one place, also those from above.
 func (c *AutomationServiceHTTPClientImpl) ListAutomationRules(ctx context.Context, in *ListAutomationRulesRequest, opts ...http.CallOption) (*ListAutomationRulesResponse, error) {
 	var out ListAutomationRulesResponse
@@ -414,6 +532,23 @@ func (c *AutomationServiceHTTPClientImpl) ListAutomationRules(ctx context.Contex
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationAutomationServiceListAutomationRules),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListWorkItemAutomationRuns ListWorkItemAutomationRuns shows what every rule did, or did not do, about a work item.
+func (c *AutomationServiceHTTPClientImpl) ListWorkItemAutomationRuns(ctx context.Context, in *ListWorkItemAutomationRunsRequest, opts ...http.CallOption) (*AutomationRunPage, error) {
+	var out AutomationRunPage
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/automation-runs"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAutomationServiceListWorkItemAutomationRuns),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

@@ -56,6 +56,8 @@ type WorkspaceChange struct {
 	Views []string `json:"views,omitempty"`
 	// Discussions are the IDs of the work items whose comments changed, and nothing else.
 	Discussions []string `json:"discussions,omitempty"`
+	// Runs are the IDs of the work items about which a run of an automation rule began or went on.
+	Runs []string `json:"runs,omitempty"`
 	// Inboxes are the IDs of the users whose notifications changed. Only they learn of it.
 	Inboxes []string `json:"inboxes,omitempty"`
 	// Subscriptions are those that began or ended. Only the subscriber learns of it, as of a
@@ -71,7 +73,7 @@ type SubscriptionChange struct {
 
 // concerns reports whether c can mean something to the user. What is private to others does not.
 func (c WorkspaceChange) concerns(userID string) bool {
-	return c.Wide || len(c.Items)+len(c.Views)+len(c.Discussions) > 0 || slices.Contains(c.Inboxes, userID) ||
+	return c.Wide || len(c.Items)+len(c.Views)+len(c.Discussions)+len(c.Runs) > 0 || slices.Contains(c.Inboxes, userID) ||
 		slices.ContainsFunc(c.Subscriptions, func(s SubscriptionChange) bool { return s.UserID == userID })
 }
 
@@ -126,11 +128,11 @@ func (c LiveChange) Merge(next LiveChange) LiveChange {
 }
 
 func (c WorkspaceChange) merge(next WorkspaceChange) WorkspaceChange {
-	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems || len(c.Inboxes)+len(next.Inboxes) > maxMergedItems ||
+	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems || len(c.Runs)+len(next.Runs) > maxMergedItems || len(c.Inboxes)+len(next.Inboxes) > maxMergedItems ||
 		len(c.Subscriptions)+len(next.Subscriptions) > maxMergedItems {
 		return WorkspaceChange{Wide: true}
 	}
-	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Views: slices.Concat(c.Views, next.Views), Discussions: slices.Concat(c.Discussions, next.Discussions),
+	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Views: slices.Concat(c.Views, next.Views), Discussions: slices.Concat(c.Discussions, next.Discussions), Runs: slices.Concat(c.Runs, next.Runs),
 		Inboxes: slices.Concat(c.Inboxes, next.Inboxes), Subscriptions: slices.Concat(c.Subscriptions, next.Subscriptions)}
 }
 
@@ -148,6 +150,9 @@ const (
 	// LiveComments names work items whose discussion to read again. Nothing else about them
 	// changed.
 	LiveComments LiveEventKind = "comments"
+	// LiveRuns names work items whose history of automation runs to read again, and with it that of
+	// their rules.
+	LiveRuns LiveEventKind = "automation_runs"
 	// LiveInbox says that the notifications or the reminders of the viewer changed. Nobody else gets it.
 	LiveInbox LiveEventKind = "inbox"
 	// LiveRefresh says that anything can have changed, the rights of the viewer included.
@@ -159,7 +164,7 @@ type LiveEvent struct {
 	Kind LiveEventKind
 	// WorkspaceID is spelled as the viewer spelled it.
 	WorkspaceID string
-	// Changed is for LiveWorkItems and LiveComments, and Removed only for the first. The viewer
+	// Changed is for LiveWorkItems, LiveComments and LiveRuns, and Removed only for the first. The viewer
 	// may view the former and could view the latter before.
 	Changed, Removed []string
 }
@@ -176,6 +181,9 @@ func liveEvents(state AccessState, items map[string]PlacedItem, userID string, c
 		events = append(events, e)
 	}
 	if e := commentEvent(state, items, userID, c.Discussions); len(e.Changed) > 0 {
+		events = append(events, e)
+	}
+	if e := runEvent(state, items, userID, c.Runs); len(e.Changed) > 0 {
 		events = append(events, e)
 	}
 	for _, scopeID := range c.Views {
@@ -206,6 +214,19 @@ func commentEvent(state AccessState, items map[string]PlacedItem, userID string,
 			event.Changed = append(event.Changed, id)
 		}
 	}
+	return event
+}
+
+// runEvent names those of the work items with ids, which had a run of an automation rule, that the
+// user may view now while they may see the rules of a place around them.
+func runEvent(state AccessState, items map[string]PlacedItem, userID string, ids []string) LiveEvent {
+	event := commentEvent(state, items, userID, ids)
+	event.Kind = LiveRuns
+	event.Changed = slices.DeleteFunc(event.Changed, func(id string) bool {
+		return !slices.ContainsFunc(state.path(RulePlace{ScopeID: items[id].ScopeID}), func(scopeID string) bool {
+			return state.Decide(userID, scopeID).viewsAutomations()
+		})
+	})
 	return event
 }
 

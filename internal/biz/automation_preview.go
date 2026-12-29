@@ -215,7 +215,7 @@ func (uc AutomationUsecase) PreviewEvent(ctx context.Context, actor Actor, works
 		if e.Kind == OnStatusEntered && e.FromStatusID == "" {
 			e.FromStatusID = item.Status.ID
 		}
-		if !decision.Allows(ViewAutomations) && !decision.Allows(ManageAutomations) {
+		if !decision.viewsAutomations() {
 			return Forbidden
 		}
 		place := RulePlace{Kind: ListPlace, ID: item.ListID, ScopeID: item.ScopeID}
@@ -270,11 +270,7 @@ func (f foresight) outcome(ctx context.Context, rule AutomationRule, shown Reach
 	case !rule.Definition.Trigger.startedBy(f.event):
 		return RuleOtherEvent, nil
 	}
-	hidden := false
-	rule.Definition.Filter.eachCondition("", func(c WorkItemCondition, _ string) {
-		hidden = hidden || !f.fields[c.Field].open && !f.decision.Permits(Action{Permission: ViewWorkItemField, Target: c.Field})
-	})
-	if hidden {
+	if !f.decision.viewsFilter(rule.Definition.Filter, f.fields) {
 		return RuleOutcomeWithheld, nil
 	}
 	chosen, err := rule.chooses(ctx, f.reader, f.fields, f.now, f.item.ID, rule.actor())
@@ -294,6 +290,16 @@ func (f foresight) outcome(ctx context.Context, rule AutomationRule, shown Reach
 	default:
 		return RuleConditionsNotMet, nil
 	}
+}
+
+// viewsFilter reports whether d, which is about one work item, lets the user view every field there
+// that the filter names. Otherwise the result of the filter would tell them about a hidden one.
+func (d Decision) viewsFilter(filter *WorkItemExpression, fields map[string]QueryField) bool {
+	views := true
+	filter.eachCondition("", func(c WorkItemCondition, _ string) {
+		views = views && (fields[c.Field].open || d.Permits(Action{Permission: ViewWorkItemField, Target: c.Field}))
+	})
+	return views
 }
 
 // disputed returns the outcome where the rule and the actor judge the filter differently.

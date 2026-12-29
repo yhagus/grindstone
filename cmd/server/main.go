@@ -232,11 +232,12 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	notifier := biz.Notifier{Repo: store, Outbox: outbox, Channels: channels}
 	maps.Copy(handlers, notifier.Handlers())
 	maps.Copy(handlers, external.Handlers())
-	maps.Copy(handlers, biz.AutomationRunner{Repo: store, Items: biz.WorkItemUsecase{Repo: store, Outbox: outbox}}.Handlers())
+	automations := biz.AutomationRunner{Repo: store, Items: biz.WorkItemUsecase{Repo: store, Outbox: outbox}}
+	maps.Copy(handlers, automations.Handlers())
 	for _, kind := range mail.Kinds() {
 		handlers[kind] = send
 	}
-	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Handlers: handlers, Logger: logger, Jobs: jobs}
+	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Handlers: handlers, GiveUps: automations.GiveUps(), Logger: logger, Jobs: jobs}
 	dispatcher := &biz.OutboxDispatcher{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.OutboxDispatchIntervalSeconds) * time.Second}
 	expiry := &biz.TrashExpiry{Trash: trash, Logger: logger, Jobs: jobs}

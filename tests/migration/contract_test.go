@@ -487,6 +487,20 @@ var (
 	automationMatches = object(map[string]shape{
 		"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "total": integer, "withheld": arrayOf(text), "problems": arrayOf(text),
 	})
+	automationRunView = object(map[string]shape{
+		"id": id, "rule": *object(map[string]shape{"id": id, "isHidden": boolean, "name?": text, "place?": *automationPlace, "isDeleted": boolean, "updatedAt?": instant}),
+		"workItem": *object(map[string]shape{"id": id, "key": text, "title": text}), "identityId?": id, "trigger?": *automationEvent, "activityId": id, "happenedAt": instant,
+		"initiator?": *object(map[string]shape{"id": id, "name": text}), "state": oneOf("pending", "done", "failed", "skipped", "withheld"),
+		"reason?":     oneOf("rule_deleted", "rule_disabled", "rule_changed", "rule_broken", "missing_grant", "excluded", "out_of_place", "work_item_unavailable", "conditions_not_met", "loop", "chain_limit", "attempts_exhausted"),
+		"finishedAt?": instant,
+	})
+	automationRunPage    = object(map[string]shape{"items": arrayOf(*automationRunView), "nextCursor?": id})
+	automationRunDetails = object(map[string]shape{
+		"run": *automationRunView, "definition?": *automationDefinition, "withheld": arrayOf(text),
+		"chain":    arrayOf(*object(map[string]shape{"isHidden": boolean, "runId?": id, "ruleId?": id, "ruleName?": text})),
+		"actions":  arrayOf(*object(map[string]shape{"isHidden": boolean, "state?": oneOf("pending", "done", "failed", "skipped"), "reason?": text, "attempt?": integer, "finishedAt?": instant})),
+		"attempts": arrayOf(*object(map[string]shape{"number": integer, "startedAt": instant, "finishedAt?": instant, "outcome": oneOf("running", "finished", "error", "interrupted", "lost"), "stoppedAtAction?": integer})),
+	})
 	replacedChoice = func(kind string) shape {
 		return arrayOf(*object(map[string]shape{kind: id, "name": text, "items": integer, "replacementIds": arrayOf(id)}))
 	}
@@ -965,6 +979,11 @@ var operations = map[string]operation{
 	"AutomationService_PreviewAutomationEvent": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-preview", status: 200,
 		reply:   new(arrayOf(*object(map[string]shape{"rule": *automationRuleView, "outcome": oneOf("matched", "disabled", "excluded", "broken", "other_event", "conditions_not_met", "withheld")}))),
 		request: object(map[string]shape{"event": *automationEvent})},
+	"AutomationService_ListAutomationRuleRuns": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/runs", status: 200, reply: automationRunPage,
+		query: map[string]shape{"cursor": id, "limit": integer}},
+	"AutomationService_ListWorkItemAutomationRuns": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-runs", status: 200, reply: automationRunPage,
+		query: map[string]shape{"cursor": id, "limit": integer}},
+	"AutomationService_GetAutomationRun": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}", status: 200, reply: automationRunDetails},
 	"WorkItemTemplateService_ListWorkItemTemplates": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-templates", status: 200, reply: new(arrayOf(*workItemTemplateView)),
 		query: map[string]shape{"listId": id}},
 	"WorkItemTemplateService_CreateWorkItemTemplate": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-templates", status: 201, reply: workItemTemplateView,
@@ -1908,6 +1927,21 @@ func testResponses(t *testing.T, base, inbox string) {
 	revisingRule := request{token: owner, params: handoffID, body: changing(handoff, `"name":"Off","enabled":false,`+automationGrants)}
 	c.ok(t, "AutomationService_UpdateAutomationRule", revisingRule)
 	c.fail(t, "AutomationService_UpdateAutomationRule", revisingRule, 409, "AUTOMATION_RULE_CHANGED")
+	retitling, _ := c.ok(t, "WorkItemService_GetWorkItem", request{token: owner, params: itemID})
+	greeting, _ := c.ok(t, "AutomationService_CreateAutomationRule", request{token: owner, params: workspaceID, body: `{"name":"Greeting","definition":{"trigger":{"kind":"field.changed","field":"description"},"actions":[{"kind":"comment","text":"Hello"}]},` + automationGrants + `}`})
+	greetingID := []string{workspaceID[0], field(t, greeting, "id")}
+	for _, description := range []string{"Longer", "Longest"} {
+		retitling, _ = c.ok(t, "WorkItemService_UpdateWorkItem", request{token: owner, params: itemID, body: changing(retitling, `"description":"`+description+`"`)})
+	}
+	greeted, _ := c.ok(t, "AutomationService_ListAutomationRuleRuns", request{token: owner, params: greetingID, query: "?limit=1"})
+	c.ok(t, "AutomationService_ListAutomationRuleRuns", request{token: owner, params: greetingID, query: "?cursor=" + field(t, greeted, "nextCursor")})
+	c.fail(t, "AutomationService_ListAutomationRuleRuns", request{token: owner, params: greetingID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	c.fail(t, "AutomationService_ListAutomationRuleRuns", request{token: owner, params: greetingID, query: "?cursor=" + unknown}, 400, "VALIDATION_FAILED", "cursor")
+	c.ok(t, "AutomationService_ListWorkItemAutomationRuns", request{token: owner, params: itemID, query: "?limit=1"})
+	c.fail(t, "AutomationService_ListWorkItemAutomationRuns", request{token: owner, params: itemID, query: "?cursor=" + unknown}, 400, "VALIDATION_FAILED", "cursor")
+	c.ok(t, "AutomationService_GetAutomationRun", request{token: owner, params: []string{workspaceID[0], field(t, greeted, "nextCursor")}})
+	c.fail(t, "AutomationService_GetAutomationRun", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "AutomationService_DeleteAutomationRule", request{token: owner, params: greetingID})
 	c.ok(t, "AutomationService_DeleteAutomationRule", request{token: owner, params: handoffID})
 	c.fail(t, "AutomationService_DeleteAutomationRule", request{token: owner, params: handoffID}, 404, "NOT_FOUND")
 	c.fail(t, "AutomationService_IncludeInAutomationRule", request{token: owner, params: handoffID, query: "?listId=" + itemListID[1]}, 404, "NOT_FOUND")

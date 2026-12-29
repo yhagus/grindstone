@@ -106,7 +106,11 @@ _Avoid_ Issue, ticket, task
 
 **Children Policy** — What a workflow does when a work item is completed while some of its sub-items are unfinished: allow, warn or block. A sub-item is finished when it is completed or cancelled.
 
-**Recurring Work Item** — Work that repeats on a schedule. Each occurrence is an independent work item with its own key, status and history.
+**Recurring Work Item** — Work that repeats in a list on a schedule. Each occurrence is an independent work item with its own key, status and history.
+
+**Schedule** — When a recurring work item is due: a pattern of dates, a start, perhaps an end, a time of day and the time zone in which these count. It can be paused.
+
+**Responsible Person** — Who last saved or resumed a recurring work item. It creates work items with their access.
 
 ### Planning and reporting
 

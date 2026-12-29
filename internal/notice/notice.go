@@ -3,6 +3,7 @@
 package notice
 
 import (
+	"cmp"
 	"embed"
 	"fmt"
 	"net/url"
@@ -31,7 +32,7 @@ var indonesianMonths = [...]string{"Januari", "Februari", "Maret", "April", "Mei
 func Text(language biz.Language, n biz.InboxNotification) (string, error) {
 	var text strings.Builder
 	err := texts[language.OrDefault()].Execute(&text, struct{ Kind, Actor, Change, StatusBefore, StatusAfter, Due string }{
-		string(n.Kind), n.Actor.Name, string(n.Change), n.StatusBefore, n.StatusAfter, date(language, n.DueDate)})
+		string(n.Kind), cmp.Or(n.Actor.Name, n.Automation.RuleName), string(n.Change), n.StatusBefore, n.StatusAfter, date(language, n.DueDate)})
 	if err != nil {
 		return "", fmt.Errorf("render notification: %w", err)
 	}

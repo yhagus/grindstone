@@ -20,6 +20,7 @@ type workItemComment struct {
 	CreatedAt, UpdatedAt            time.Time
 	DeletedAt, PinnedAt, ResolvedAt *time.Time
 	ResolvedBy                      *string
+	AutomationRunID                 *string
 }
 
 type commentReaction struct{ CommentID, UserID, Reaction string }
@@ -28,6 +29,7 @@ type commentReaction struct{ CommentID, UserID, Reaction string }
 type readComment struct {
 	Comment                  workItemComment `gorm:"embedded"`
 	AuthorName, ResolverName *string
+	Source                   automationSource `gorm:"embedded"`
 	ReplyCount               int
 	// The assignment has no AssigneeID without one.
 	AssigneeID, AssigneeName, AssignedBy, AssignerName *string
@@ -46,17 +48,18 @@ func (row readComment) entity() biz.Comment {
 			AssignedBy: biz.NamedReference{ID: valueOf(row.AssignedBy), Name: valueOf(row.AssignerName)}, AssignedAt: *row.AssignedAt, CompletedAt: row.CompletedAt}
 	}
 	return biz.Comment{ID: c.ID, WorkspaceID: c.WorkspaceID, ItemID: c.ItemID, ThreadID: threadID, Author: biz.NamedReference{ID: valueOf(c.AuthorID), Name: valueOf(row.AuthorName)},
-		Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, DeletedAt: c.DeletedAt, ReplyCount: row.ReplyCount, Assignment: assignment,
+		Automation: row.Source.of(c.AutomationRunID), Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, DeletedAt: c.DeletedAt, ReplyCount: row.ReplyCount, Assignment: assignment,
 		CommentThreadState: biz.CommentThreadState{PinnedAt: c.PinnedAt, ResolvedAt: c.ResolvedAt, ResolvedBy: biz.NamedReference{ID: valueOf(c.ResolvedBy), Name: valueOf(row.ResolverName)}}}
 }
 
 // comments selects comments as "comment".
 func comments(db *gorm.DB) *gorm.DB {
 	return db.Table("work_item_comments AS comment").
-		Select(`comment.*, author.name AS author_name, resolver.name AS resolver_name,
+		Select(`comment.*, author.name AS author_name, resolver.name AS resolver_name, ` + sourceColumns + `,
 			assignment.assignee_id, assignee.name AS assignee_name, assignment.assigned_by, assigner.name AS assigner_name, assignment.assigned_at, assignment.completed_at,
 			(SELECT count(*) FROM work_item_comments AS reply WHERE reply.root_id = comment.id) AS reply_count`).
 		Joins("LEFT JOIN users AS author ON author.id = comment.author_id").
+		Joins(sourceJoins("comment")).
 		Joins("LEFT JOIN users AS resolver ON resolver.id = comment.resolved_by").
 		Joins("LEFT JOIN comment_assignments AS assignment ON assignment.comment_id = comment.id").
 		Joins("LEFT JOIN users AS assignee ON assignee.id = assignment.assignee_id").
@@ -187,12 +190,15 @@ func (w workspaceWriter) PeopleAroundComment(ctx context.Context, workspaceID, i
 func (w workspaceWriter) InsertComment(ctx context.Context, c biz.Comment) error {
 	tx := w.tx.WithContext(ctx)
 	recordOf(tx).noteDiscussion(c.ItemID)
-	row := workItemComment{ID: c.ID, WorkspaceID: c.WorkspaceID, ItemID: c.ItemID, AuthorID: nullable(c.Author.ID), Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+	row := workItemComment{ID: c.ID, WorkspaceID: c.WorkspaceID, ItemID: c.ItemID, AuthorID: nullable(c.Author.ID), AutomationRunID: nullable(c.Automation.RunID), Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
 	if c.ThreadID != c.ID {
 		row.RootID = &c.ThreadID
 	}
 	if err := tx.Create(&row).Error; err != nil {
 		return err
+	}
+	if c.Author.ID == "" {
+		return nil
 	}
 	return follow(tx, c.WorkspaceID, c.ItemID, c.Author.ID)
 }
@@ -222,7 +228,7 @@ func (w workspaceWriter) EmptyComment(ctx context.Context, c biz.Comment) error 
 	if err := w.dropNotifications(ctx, c); err != nil {
 		return err
 	}
-	return w.updateComment(ctx, c, map[string]any{"body": "", "author_id": nil, "pinned_at": nil, "deleted_at": c.DeletedAt, "updated_at": nextUpdate()})
+	return w.updateComment(ctx, c, map[string]any{"body": "", "author_id": nil, "automation_run_id": nil, "pinned_at": nil, "deleted_at": c.DeletedAt, "updated_at": nextUpdate()})
 }
 
 // dropNotifications deletes the notifications about c and tells their recipients.

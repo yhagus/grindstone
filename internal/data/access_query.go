@@ -63,12 +63,17 @@ func (a RecordAccess) metConditions() string {
 
 // visible returns whether id, which is SQL, belongs to a record that the actor may view. Use
 // it in the values of a for VisibleRecords, to leave out a reference to any other record. It
-// looks up one record at a time, because PostgreSQL misjudges how many a join would find. The
-// identity of a rule of a list also refers to the records beside its list, where its grants are.
+// looks up one record at a time, because PostgreSQL misjudges how many a join would find.
 func (a RecordAccess) visible(id string) string {
 	return `EXISTS (SELECT FROM ` + a.Table + ` AS other
 		JOIN rights ON rights.scope_id = other.scope_id
-		WHERE other.id = ` + id + ` AND other.workspace_id = @workspace AND rights.view && ` + strings.ReplaceAll(a.metConditions(), "record.", "other.") + `)`
+		WHERE other.id = ` + id + ` AND other.workspace_id = @workspace AND rights.view && ` + strings.ReplaceAll(a.metConditions()+a.confined(), "record.", "other.") + `)`
+}
+
+// confined returns the condition, after an AND, that keeps the identity of a rule of a list to the
+// records in that list. It holds for everybody else.
+func (a RecordAccess) confined() string {
+	return " AND NOT EXISTS (SELECT FROM held WHERE held.list_id IS NOT NULL AND held.list_id IS DISTINCT FROM " + cmp.Or(a.List, "NULL") + ")"
 }
 
 // VisibleRecords selects the records of the workspace that the actor may view:
@@ -119,7 +124,7 @@ func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAc
 		where = " AND (" + a.Where + ")"
 	}
 	if from.confined {
-		where += " AND NOT EXISTS (SELECT FROM held WHERE held.list_id IS NOT NULL AND held.list_id IS DISTINCT FROM " + cmp.Or(a.List, "NULL") + ")"
+		where += a.confined()
 	}
 	return tx.Raw(`WITH RECURSIVE scopes AS (
 			`+scopes+`

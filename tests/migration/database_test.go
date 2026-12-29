@@ -119,6 +119,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("work item templates", testWorkItemTemplates)
 	t.Run("saved views", testSavedViews)
 	t.Run("automation rules", testAutomationRules)
+	t.Run("automation runs", testAutomationRuns)
 	t.Run("found work items", testFoundWorkItems)
 	t.Run("queried work items", testQueriedWorkItems)
 	t.Run("field activations", testFieldActivations)

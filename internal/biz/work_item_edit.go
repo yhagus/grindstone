@@ -111,11 +111,7 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 		if err != nil {
 			return err
 		}
-		e, err := uc.planEdit(ctx, w, actor, workspace.ID, id, patch, event.Details)
-		if err != nil {
-			return err
-		}
-		if err := uc.saveEdits(ctx, w, actor, workspace.ID, e); err != nil {
+		if err := uc.edit(ctx, w, actor, workspace.ID, id, patch, event.Details); err != nil {
 			return err
 		}
 		// The change can take away what allowed it, such as an assignment.
@@ -126,6 +122,16 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 		return ReachedWorkItem{}, err
 	}
 	return saved, nil
+}
+
+// edit is Update for a patch that is canonical, with everybody locked whom the change concerns.
+// attempt is as planEdit takes it.
+func (uc WorkItemUsecase) edit(ctx context.Context, w WorkItemWriter, actor Actor, workspaceID, id string, patch WorkItemPatch, attempt map[string]any) error {
+	e, err := uc.planEdit(ctx, w, actor, workspaceID, id, patch, attempt)
+	if err != nil {
+		return err
+	}
+	return uc.saveEdits(ctx, w, actor, workspaceID, e)
 }
 
 // itemEdit is a permitted change of a work item before it is stored.
@@ -206,7 +212,7 @@ func (uc WorkItemUsecase) saveEdits(ctx context.Context, w WorkItemWriter, actor
 		if len(e.changes) == 0 {
 			continue
 		}
-		if err := w.UpdateWorkItem(ctx, e.after, actor.UserID); err != nil {
+		if err := w.UpdateWorkItem(ctx, e.after, actor.person()); err != nil {
 			return err
 		}
 		a, err := newItemActivity(e.kind, e.after, actor, e.changes)
@@ -221,7 +227,7 @@ func (uc WorkItemUsecase) saveEdits(ctx context.Context, w WorkItemWriter, actor
 	if err := w.SaveFieldValues(ctx, workspaceID, values...); err != nil {
 		return err
 	}
-	return uc.recordActivities(ctx, w, workspaceID, activities)
+	return uc.recordActivities(ctx, w, workspaceID, actor, activities)
 }
 
 // readForChange returns the work item with id and what the actor may do with it, also when

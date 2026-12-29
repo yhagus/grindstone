@@ -90,6 +90,7 @@ type workItemActivity struct {
 	ID, WorkspaceID, ItemID string
 	Kind                    biz.ActivityKind
 	ActorID                 *string
+	AutomationRunID         *string
 	At                      time.Time
 	// Fields is an array as anyOf writes it, and Changes a list of changeDocument as JSON.
 	Fields, Changes string
@@ -106,7 +107,7 @@ func (w workspaceWriter) InsertActivities(ctx context.Context, activities []biz.
 		if err != nil {
 			return err
 		}
-		rows[n] = workItemActivity{ID: a.ID, WorkspaceID: a.WorkspaceID, ItemID: a.ItemID, Kind: a.Kind, ActorID: nullable(a.Actor.ID), At: a.At, Fields: anyOf(fields), Changes: string(changes)}
+		rows[n] = workItemActivity{ID: a.ID, WorkspaceID: a.WorkspaceID, ItemID: a.ItemID, Kind: a.Kind, ActorID: nullable(a.Actor.ID), AutomationRunID: nullable(a.Automation.RunID), At: a.At, Fields: anyOf(fields), Changes: string(changes)}
 	}
 	return w.tx.WithContext(ctx).CreateInBatches(&rows, 1000).Error
 }
@@ -140,11 +141,13 @@ func findActivities(query *gorm.DB) ([]biz.WorkItemActivity, error) {
 	var rows []struct {
 		ID, WorkspaceID, ItemID, Kind string
 		ActorID, ActorName            *string
+		AutomationRunID               *string
+		Source                        automationSource `gorm:"embedded"`
 		At                            time.Time
 		Changes                       string
 	}
-	err := query.Select("entry.id, entry.workspace_id, entry.item_id, entry.kind, entry.actor_id, users.name AS actor_name, entry.at, entry.changes").
-		Joins("LEFT JOIN users ON users.id = entry.actor_id").Scan(&rows).Error
+	err := query.Select("entry.id, entry.workspace_id, entry.item_id, entry.kind, entry.actor_id, users.name AS actor_name, entry.at, entry.changes, entry.automation_run_id, " + sourceColumns).
+		Joins("LEFT JOIN users ON users.id = entry.actor_id").Joins(sourceJoins("entry")).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +158,7 @@ func findActivities(query *gorm.DB) ([]biz.WorkItemActivity, error) {
 			return nil, err
 		}
 		entries[i] = biz.WorkItemActivity{ID: row.ID, WorkspaceID: row.WorkspaceID, ItemID: row.ItemID, Kind: biz.ActivityKind(row.Kind),
-			Actor: biz.NamedReference{ID: valueOf(row.ActorID), Name: valueOf(row.ActorName)}, At: row.At}
+			Actor: biz.NamedReference{ID: valueOf(row.ActorID), Name: valueOf(row.ActorName)}, Automation: row.Source.of(row.AutomationRunID), At: row.At}
 		for _, c := range changes {
 			entries[i].Changes = append(entries[i].Changes, biz.FieldChange(c))
 		}

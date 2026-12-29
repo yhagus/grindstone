@@ -151,6 +151,8 @@ var tableEffects = map[string]tableEffect{
 	// noteSubscriptions and noteInboxes describe these.
 	"work_item_subscriptions": noEffect, "notifications": noEffect, "reminders": noEffect,
 	"notification_settings": noEffect, "notification_choices": noEffect, "push_subscriptions": noEffect,
+	// No open view shows the runs of rules. What a rule changes counts like any other change.
+	"automation_runs": noEffect, "automation_run_actions": noEffect, "automation_run_attempts": noEffect,
 	"work_item_drafts": noEffect, "work_item_templates": noEffect,
 	// The work items and places in the Trash change as well.
 	"deletions": noEffect, "work_item_activities": noEffect,

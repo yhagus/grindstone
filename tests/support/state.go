@@ -105,6 +105,30 @@ func (s *State) holdLock(t *testing.T, lock func(tx *sql.Tx) error) (release fun
 	}
 }
 
+// HoldInserts makes everybody wait who adds a row to the table, in a transaction with its earlier
+// statements done. Call release to let them go on.
+func (s *State) HoldInserts(t *testing.T, table string) (release func()) {
+	t.Helper()
+	s.exec(t, "CREATE OR REPLACE FUNCTION hold_row() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock_shared(4711); RETURN NEW; END $$")
+	s.exec(t, "CREATE TRIGGER held_insert BEFORE INSERT ON "+table+" FOR EACH ROW EXECUTE FUNCTION hold_row()")
+	end := s.holdLock(t, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), "SELECT pg_advisory_xact_lock(4711)")
+		return err
+	})
+	return func() {
+		t.Helper()
+		end()
+		s.exec(t, "DROP TRIGGER held_insert ON "+table)
+	}
+}
+
+// AgeRuns makes the events of the automation runs about the work item a day older, as if the
+// runs had waited since yesterday.
+func (s *State) AgeRuns(t *testing.T, itemID string) {
+	t.Helper()
+	s.exec(t, "UPDATE automation_runs SET happened_at = happened_at - interval '1 day' WHERE item_id = $1", itemID)
+}
+
 // AwaitBlocked waits until n transactions wait for a lock.
 func (s *State) AwaitBlocked(t *testing.T, n int) {
 	t.Helper()

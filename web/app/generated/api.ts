@@ -4401,13 +4401,13 @@ export interface components {
             enabled: boolean;
             roles: components["schemas"]["v1UserViewRole"][];
         };
-        /** @description Actor is who made a change. */
+        /** @description Actor is who made a change: a user, or the automation identity of a rule. */
         WorkItemActivityActor: {
             /** @enum {string} */
-            kind: "user";
+            kind: "user" | "automation";
             /**
              * Format: uuid
-             * @description Absent, like the name, once the account is deleted.
+             * @description Absent, like the name, once the account is deleted. A rule keeps both.
              */
             id?: string;
             name?: string;
@@ -5163,6 +5163,24 @@ export interface components {
             id?: string;
             name?: string;
         };
+        /**
+         * @description AutomationSource says which automation rule did something, and who caused that. It stays when
+         *     the rule is deleted.
+         */
+        v1AutomationSource: {
+            /** Format: uuid */
+            identityId: string;
+            /** Format: uuid */
+            ruleId: string;
+            /** @description The name of the rule at that time. It stays when the rule is deleted. */
+            ruleName: string;
+            /**
+             * Format: uuid
+             * @description The one execution of the rule to which this belongs.
+             */
+            runId: string;
+            initiator?: components["schemas"]["v1WorkItemViewPerson"];
+        };
         v1BranchIds: string[];
         v1ChangePasswordRequest: {
             currentPassword: string;
@@ -5261,6 +5279,7 @@ export interface components {
             canComplete: boolean;
             /** @description Whether the caller may create a work item from the comment, in a list where they may create one. */
             canConvert: boolean;
+            automation?: components["schemas"]["v1AutomationSource"];
         };
         /** @description Assignment is who has to follow the comment up. */
         v1CommentViewAssignment: {
@@ -6169,10 +6188,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
+             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
              * @enum {string}
              */
-            kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder";
+            kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder" | "automation";
             actor?: components["schemas"]["v1WorkItemViewPerson"];
             item?: components["schemas"]["v1NotificationItem"];
             comment?: components["schemas"]["v1NotificationComment"];
@@ -6191,6 +6210,7 @@ export interface components {
             reminder?: components["schemas"]["v1Reminder"];
             /** @description The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one. */
             dueDate?: string;
+            automation?: components["schemas"]["v1AutomationSource"];
         };
         /** @description Change is an entry in the history of the work item. */
         v1NotificationChange: {
@@ -7008,6 +7028,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             changes: components["schemas"]["WorkItemActivityFieldChange"][];
+            automation?: components["schemas"]["v1AutomationSource"];
         };
         v1WorkItemAssigneeIds: string[];
         /** @description WorkItemChanges are what several work items get. Only the fields that are present change. */

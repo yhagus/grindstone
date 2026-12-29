@@ -232,6 +232,7 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	notifier := biz.Notifier{Repo: store, Outbox: outbox, Channels: channels}
 	maps.Copy(handlers, notifier.Handlers())
 	maps.Copy(handlers, external.Handlers())
+	maps.Copy(handlers, biz.AutomationRunner{Repo: store, Items: biz.WorkItemUsecase{Repo: store, Outbox: outbox}}.Handlers())
 	for _, kind := range mail.Kinds() {
 		handlers[kind] = send
 	}

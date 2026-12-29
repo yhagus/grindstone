@@ -114,6 +114,9 @@ export const workItemMessages = defineMessages({
       createdAt: "Created",
       updatedAt: "Last changed",
       fromComment: "Created from a comment on",
+      /** The name of the schedule and `scheduledFor` follow. */
+      fromSchedule: "Created on the schedule",
+      scheduledFor: (moment: string, offset: string) => `for ${moment} (UTC${offset})`,
       deletedUser: "A deleted user",
       openLink: "Open the review link",
       progress: { idle: "", saving: "Saving", saved: "All changes are saved." },
@@ -136,6 +139,7 @@ export const workItemMessages = defineMessages({
       none: "There is nothing that you may view.",
       kinds: {
         created: "created the work item",
+        created_by_schedule: "created the work item on a schedule",
         updated: "changed the work item",
         transitioned: "moved the work item to another status",
         status_replaced: "replaced the status, because the workflow changed",
@@ -294,6 +298,8 @@ export const workItemMessages = defineMessages({
       createdAt: "Dibuat",
       updatedAt: "Terakhir diubah",
       fromComment: "Dibuat dari komentar pada",
+      fromSchedule: "Dibuat sesuai jadwal",
+      scheduledFor: (moment: string, offset: string) => `untuk ${moment} (UTC${offset})`,
       deletedUser: "Pengguna yang sudah dihapus",
       openLink: "Buka tautan tinjauan",
       progress: { idle: "", saving: "Menyimpan", saved: "Semua perubahan sudah disimpan." },
@@ -316,6 +322,7 @@ export const workItemMessages = defineMessages({
       none: "Tidak ada yang dapat Anda lihat.",
       kinds: {
         created: "membuat item kerja",
+        created_by_schedule: "membuat item kerja sesuai jadwal",
         updated: "mengubah item kerja",
         transitioned: "memindahkan item kerja ke status lain",
         status_replaced: "mengganti status, karena alur kerjanya berubah",

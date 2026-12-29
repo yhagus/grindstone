@@ -62,7 +62,7 @@ export function findReservation({ progress }: AttachmentUpload): string | undefi
  */
 export async function completeUpload(
   upload: OngoingUpload,
-  attachments: WorkItemAttachments,
+  attachments: OwnerAttachments,
 ): Promise<void> {
   const { signal } = upload.controller;
   let { progress } = upload;
@@ -75,7 +75,7 @@ export async function completeUpload(
 
 async function sendBytes(
   upload: OngoingUpload,
-  attachments: WorkItemAttachments,
+  attachments: OwnerAttachments,
 ): Promise<Extract<UploadProgress, { reached: "transfer" }>> {
   const { signal } = upload.controller;
   upload.state = { step: "sending", sentShare: 0 };
@@ -93,8 +93,8 @@ async function sendBytes(
 
 function reserveLink(
   upload: OngoingUpload,
-  attachments: WorkItemAttachments,
-): ReturnType<WorkItemAttachments["reserve"]> {
+  attachments: OwnerAttachments,
+): ReturnType<OwnerAttachments["reserve"]> {
   const reservationId = findReservation(upload);
   if (reservationId) return attachments.renewLink(reservationId);
   const reserving = attachments.reserve(upload.file, upload.contentType).then((link) => {
@@ -108,7 +108,7 @@ function reserveLink(
 async function confirm(
   upload: OngoingUpload,
   before: Extract<UploadProgress, { reached: "transfer" | "confirmation" }>,
-  attachments: WorkItemAttachments,
+  attachments: OwnerAttachments,
 ): Promise<void> {
   const { reservationId } = before;
   upload.state = { step: "confirming" };
@@ -142,7 +142,7 @@ export function noteFailure(upload: OngoingUpload, reason: unknown): void {
 /** Stops the upload and tells the API, which alone knows whether a confirmation came first. */
 export async function cancelUpload(
   upload: OngoingUpload,
-  attachments: WorkItemAttachments,
+  attachments: OwnerAttachments,
 ): Promise<CancelOutcome> {
   upload.controller.abort(new Error("The upload is cancelled"));
   upload.state = { step: "cancelling" };

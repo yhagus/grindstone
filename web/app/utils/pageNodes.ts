@@ -36,8 +36,8 @@ export type AttachmentNodeName = (typeof ATTACHMENT_NODES)[number];
 export const REFERENCE_NODES = ["mention", "pageReference", "workItemReference"] as const;
 export type ReferenceNodeName = (typeof REFERENCE_NODES)[number];
 
-/** The largest table that a paste or a shortcut makes. The API takes more, but each cell costs time. */
-const MOST_COLUMNS = 100;
+/** How many rows or columns a pasted cell can cover. The API takes more, but each one costs time. */
+const MOST_COVERED = 100;
 /** What the API takes as the width of an image or video, in pixels. */
 const MOST_WIDTH = 10_000;
 /** The API takes an ID only in the form in which it writes it. */
@@ -49,14 +49,17 @@ function readCount(element: HTMLElement, attribute: string, most: number): numbe
   return Number.isInteger(count) && count >= 1 && count <= most ? count : undefined;
 }
 
-/** A pasted cell keeps what it covers, but no width: the columns of a page find theirs by themselves. */
-function restrictCell(attributes: Attributes | undefined): Attributes {
-  const countCovered = (name: "colspan" | "rowspan"): Attributes => ({
+function countCovered(name: "colspan" | "rowspan"): Attributes {
+  return {
     [name]: {
       default: 1,
-      parseHTML: (element) => readCount(element, name, MOST_COLUMNS) ?? 1,
+      parseHTML: (element) => readCount(element, name, MOST_COVERED) ?? 1,
     },
-  });
+  };
+}
+
+/** A pasted cell keeps what it covers, but no width: the columns of a page find theirs by themselves. */
+function restrictCell(attributes: Attributes | undefined): Attributes {
   return {
     ...attributes,
     ...countCovered("colspan"),
@@ -187,7 +190,8 @@ function createAttachmentNode(name: AttachmentNodeName): Node {
     name,
     group: "block",
     atom: true,
-    draggable: true,
+    // A drag on a video moves its position.
+    draggable: name !== "video",
     addAttributes: () => ({
       attachmentId: {
         default: null,

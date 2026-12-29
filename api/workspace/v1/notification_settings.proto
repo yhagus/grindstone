@@ -28,7 +28,7 @@ service NotificationSettingsService {
 // EventDelivery is how the caller hears of one group of events.
 message EventDelivery {
   string event = 1 [(buf.validate.field).string = {
-    in: ["assignments", "mentions", "replies", "status_changes", "due_dates", "followed_items"]
+    in: ["assignments", "mentions", "replies", "status_changes", "due_dates", "approvals", "followed_items"]
   }];
   // False mutes the events. Then nothing arrives by mail or push either.
   optional bool inbox = 2 [(buf.validate.field).required = true];

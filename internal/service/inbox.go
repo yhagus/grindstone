@@ -86,6 +86,12 @@ func notificationView(n biz.InboxNotification) *v1.Notification {
 	if n.CommentID != "" {
 		view.Comment = &v1.Notification_Comment{Id: n.CommentID, ThreadId: n.ThreadID}
 	}
+	if a := n.Approval; a != nil {
+		view.Approval = &v1.Notification_Approval{RequestId: a.RequestID, Submission: int32(a.Submission), State: string(a.State), FromStatus: a.From, ToStatus: a.To, CanDecide: a.Decidable}
+		if a.Step != nil {
+			view.Approval.Step = new(int32(*a.Step))
+		}
+	}
 	if n.Reminder != nil {
 		view.Reminder = reminderView(*n.Reminder)
 	}

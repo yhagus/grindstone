@@ -45,14 +45,6 @@
       "description": "StorageService tells Administrators how the object storage of the installation is doing."
     },
     {
-      "name": "AttachmentService",
-      "description": "AttachmentService attaches private files to the work items of a workspace. The browser\nsends the bytes to the object storage itself, through a link for one object."
-    },
-    {
-      "name": "WorkspaceRoleService",
-      "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
-    },
-    {
       "name": "CustomFieldService",
       "description": "CustomFieldService shows and changes the custom fields that a workspace defines."
     },
@@ -79,6 +71,18 @@
     {
       "name": "WorkItemService",
       "description": "WorkItemService creates, finds and changes the work items of a workspace."
+    },
+    {
+      "name": "ApprovalService",
+      "description": "ApprovalService asks chosen reviewers whether a work item may take a transition. The use case\nchecks who may do what on the work item."
+    },
+    {
+      "name": "AttachmentService",
+      "description": "AttachmentService attaches private files to the work items of a workspace. The browser\nsends the bytes to the object storage itself, through a link for one object."
+    },
+    {
+      "name": "WorkspaceRoleService",
+      "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     },
     {
       "name": "AutomationService",
@@ -8971,6 +8975,434 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests": {
+      "get": {
+        "description": "Lists the approval requests of a work item, the newest first, each with its latest submission. Send nextCursor as cursor for the next page. Needs work_item.view. Fails with 400 VALIDATION_FAILED on cursor for anything but a request of the work item.",
+        "operationId": "ApprovalService_ListApprovalRequests",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListApprovalRequestsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      },
+      "post": {
+        "description": "Asks reviewers whether the work item may take a transition from its present status, notifies those of the first step and tells the history of the work item. The answer moves nothing by itself. Needs work_item.view and approval.request. Fails with 409 STATUS_CHANGED when the work item is not in fromStatusId, 409 APPROVAL_OPEN while another request for the transition is pending, 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on toStatusId unless the workflow leads there, on a member of userIds who asks or cannot see the work item, on a member of roleIds that nobody else holds there, and on a threshold above the number of people who could decide in the step now.",
+        "operationId": "ApprovalService_CreateApprovalRequest",
+        "responses": {
+          "201": {
+            "description": "The approval was requested.",
+            "schema": {
+              "$ref": "#/definitions/v1ApprovalRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ApprovalServiceCreateApprovalRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}": {
+      "get": {
+        "description": "Returns an approval request with its latest submission. Needs work_item.view.",
+        "operationId": "ApprovalService_GetApprovalRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ApprovalRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/decisions": {
+      "post": {
+        "description": "Approves the open step, or rejects the submission, which ends it. Enough approvals of different people open the next step or approve the submission. Needs work_item.view and no other permission: the caller has to be a reviewer of the step now, by name or by a role that they hold where the work item is, and gets 403 AUTH_FORBIDDEN otherwise and for what they requested or submitted themselves. Fails with 409 APPROVAL_ALREADY_DECIDED for a second decision in a step, 409 APPROVAL_STEP_NOT_OPEN before the earlier steps are over, 409 APPROVAL_CHANGED when the step is over or submission is not the pending one, 409 STATUS_CHANGED once the work item or its workflow left the transition, 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on reason.",
+        "operationId": "ApprovalService_DecideApprovalRequest",
+        "responses": {
+          "201": {
+            "description": "The decision counts.",
+            "schema": {
+              "$ref": "#/definitions/v1ApprovalRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ApprovalServiceDecideApprovalRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/submissions": {
+      "get": {
+        "description": "Lists every submission of an approval request with the decisions about it, the latest first. Send nextCursor as cursor for the next page. Needs work_item.view.",
+        "operationId": "ApprovalService_ListApprovalSubmissions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListApprovalSubmissionsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      },
+      "post": {
+        "summary": "ResubmitApprovalRequest starts the review anew and keeps the former submissions.",
+        "description": "Starts another review after a rejection or withdrawal, with the steps of the latest submission unless the request names others. The former submissions stay with their decisions. Fails with 409 APPROVAL_CHANGED unless submission is the latest one and rejected or withdrawn. Needs what the creation needs, and otherwise fails like that.",
+        "operationId": "ApprovalService_ResubmitApprovalRequest",
+        "responses": {
+          "201": {
+            "description": "The request was submitted again.",
+            "schema": {
+              "$ref": "#/definitions/v1ApprovalRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ApprovalServiceResubmitApprovalRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/withdrawal": {
+      "put": {
+        "description": "Ends the pending submission without a result. Needs work_item.view, and approval.request or to be who asked. Fails with 409 APPROVAL_CHANGED unless submission is the pending one, and with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "ApprovalService_WithdrawApprovalRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ApprovalRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ApprovalServiceWithdrawApprovalRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-reviewers": {
+      "get": {
+        "summary": "ListApprovalReviewers offers whom the caller can name as reviewers of the work item.",
+        "description": "Offers the reviewers that the caller can choose for a work item: a page of the other people who may view it, by name, and every role that one of them holds where it is. Needs work_item.view and approval.request.",
+        "operationId": "ApprovalService_ListApprovalReviewers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListApprovalReviewersResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "query",
+            "description": "A part of the name or the email address of a person, in any case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/archive": {
       "post": {
         "summary": "ArchiveWorkItem sets a work item aside with every sub-item that is not archived yet.",
@@ -11368,6 +11800,168 @@
     }
   },
   "definitions": {
+    "ApprovalServiceCreateApprovalRequestBody": {
+      "type": "object",
+      "properties": {
+        "fromStatusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The status that the caller saw."
+        },
+        "toStatusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ApprovalStepDefinition"
+          },
+          "description": "In the order in which they open."
+        }
+      },
+      "required": [
+        "fromStatusId",
+        "toStatusId",
+        "steps"
+      ]
+    },
+    "ApprovalServiceDecideApprovalRequestBody": {
+      "type": "object",
+      "properties": {
+        "submission": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of the submission that the caller saw."
+        },
+        "step": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The position of the step in the submission, from 0."
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "rejected"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "description": "Needed for a rejection, and refused with an approval."
+        }
+      },
+      "required": [
+        "submission",
+        "step",
+        "decision"
+      ]
+    },
+    "ApprovalServiceResubmitApprovalRequestBody": {
+      "type": "object",
+      "properties": {
+        "submission": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of the latest one that the caller saw."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ApprovalStepDefinition"
+          },
+          "description": "Empty for the steps of the latest one."
+        }
+      },
+      "required": [
+        "submission"
+      ]
+    },
+    "ApprovalServiceWithdrawApprovalRequestBody": {
+      "type": "object",
+      "properties": {
+        "submission": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of the submission that the caller saw."
+        }
+      },
+      "required": [
+        "submission"
+      ]
+    },
+    "ApprovalSubmissionStep": {
+      "type": "object",
+      "properties": {
+        "threshold": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "open",
+            "approved",
+            "rejected",
+            "closed"
+          ],
+          "description": "A waiting step opens when the one before is approved, and a closed one got no result because the submission ended before."
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/StepReviewer"
+          }
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ApprovalSubmissionStepRole"
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/StepDecision"
+          },
+          "description": "The first one first."
+        }
+      },
+      "required": [
+        "threshold",
+        "state",
+        "reviewers",
+        "roles",
+        "decisions"
+      ]
+    },
+    "ApprovalSubmissionStepRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent when it is hidden, and once the role is deleted."
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Set for a caller who may neither request approvals here nor read the roles, and does not hold it."
+        }
+      },
+      "required": [
+        "id",
+        "isHidden"
+      ]
+    },
     "AttachmentServiceCreateAttachmentBody": {
       "type": "object",
       "properties": {
@@ -12260,6 +12854,7 @@
             "comment.create",
             "comment.moderate",
             "attachment.create",
+            "approval.request",
             "work_item.view",
             "work_item.view_field",
             "work_item.edit_field",
@@ -13009,6 +13604,55 @@
         "id",
         "kind",
         "pathOnly"
+      ]
+    },
+    "NotificationApproval": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "submission": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of the submission."
+        },
+        "step": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The position of the step to review, from 0. Absent unless the kind is approval_requested."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "withdrawn"
+          ],
+          "description": "That of the submission."
+        },
+        "fromStatus": {
+          "type": "string",
+          "description": "The names of the statuses between which the transition leads."
+        },
+        "toStatus": {
+          "type": "string"
+        },
+        "canDecide": {
+          "type": "boolean",
+          "description": "Whether the caller can decide in the step now."
+        }
+      },
+      "description": "Approval is the approval request that the notification is about, as it is now.",
+      "required": [
+        "requestId",
+        "submission",
+        "state",
+        "fromStatus",
+        "toStatus",
+        "canDecide"
       ]
     },
     "NotificationSettingsChannels": {
@@ -14017,6 +14661,55 @@
         "updatedAt"
       ]
     },
+    "StepDecision": {
+      "type": "object",
+      "properties": {
+        "reviewer": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent once the account is deleted."
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "rejected"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "description": "Absent for an approval."
+        },
+        "decidedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "decision",
+        "decidedAt"
+      ]
+    },
+    "StepReviewer": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent once the account is deleted."
+        },
+        "isEligible": {
+          "type": "boolean",
+          "description": "Whether they may view the work item and decide now."
+        }
+      },
+      "required": [
+        "id",
+        "isEligible"
+      ]
+    },
     "TransitionCheckViewRequirement": {
       "type": "object",
       "properties": {
@@ -14177,6 +14870,7 @@
               "comment.create",
               "comment.moderate",
               "attachment.create",
+              "approval.request",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -14269,6 +14963,7 @@
               "comment.create",
               "comment.moderate",
               "attachment.create",
+              "approval.request",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -16048,6 +16743,149 @@
         "localSignInEnabled"
       ]
     },
+    "v1ApprovalRequestView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fromStatus": {
+          "$ref": "#/definitions/v1ApprovalRequestViewStatus"
+        },
+        "toStatus": {
+          "$ref": "#/definitions/v1ApprovalRequestViewStatus"
+        },
+        "requester": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent once the account is deleted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "submission": {
+          "$ref": "#/definitions/v1ApprovalSubmission",
+          "description": "The latest one, whose number is how many there are."
+        },
+        "isCurrent": {
+          "type": "boolean",
+          "description": "Whether the work item can still take the transition from its present status, whatever it requires."
+        },
+        "canDecide": {
+          "type": "boolean"
+        },
+        "canWithdraw": {
+          "type": "boolean"
+        },
+        "canResubmit": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "fromStatus",
+        "toStatus",
+        "createdAt",
+        "submission",
+        "isCurrent",
+        "canDecide",
+        "canWithdraw",
+        "canResubmit"
+      ]
+    },
+    "v1ApprovalRequestViewStatus": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "Status is named as it was when the approval was requested.",
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "v1ApprovalStepDefinition": {
+      "type": "object",
+      "properties": {
+        "threshold": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many of them have to approve."
+        },
+        "userIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "roleIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "description": "ApprovalStepDefinition is a step to ask for. Its reviewers are the named people and whoever holds\none of the roles where the work item is when they decide.",
+      "required": [
+        "threshold"
+      ]
+    },
+    "v1ApprovalSubmission": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "format": "int32",
+          "description": "From 1 in each request."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "withdrawn"
+          ]
+        },
+        "submittedBy": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent once the account is deleted."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "closedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while it is pending."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ApprovalSubmissionStep"
+          },
+          "description": "In the order in which they open."
+        }
+      },
+      "description": "ApprovalSubmission is one round of a review.",
+      "required": [
+        "number",
+        "state",
+        "submittedAt",
+        "steps"
+      ]
+    },
     "v1AssignedRoleIds": {
       "type": "array",
       "items": {
@@ -17686,9 +18524,10 @@
             "replies",
             "status_changes",
             "due_dates",
+            "approvals",
             "followed_items"
           ],
-          "description": "assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a work item that the caller follows."
+          "description": "assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review and their results. followed_items is any other change of a work item that the caller follows."
         },
         "inbox": {
           "type": "boolean",
@@ -18004,7 +18843,7 @@
           "description": "The latest 5 of them, the newest first."
         }
       },
-      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item. A reminder has an entry of its own.",
+      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item. An approval request and a reminder have an entry of their own.",
       "required": [
         "groupKey",
         "count",
@@ -18204,6 +19043,135 @@
         "color",
         "createdAt",
         "updatedAt"
+      ]
+    },
+    "v1ListApprovalRequestsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ApprovalRequestView"
+          },
+          "description": "The newest first."
+        },
+        "nextCursor": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent on the last page."
+        },
+        "canRequest": {
+          "type": "boolean",
+          "description": "Whether the caller may request an approval of the work item now."
+        }
+      },
+      "required": [
+        "items",
+        "canRequest"
+      ]
+    },
+    "v1ListApprovalReviewersResponse": {
+      "type": "object",
+      "properties": {
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ListApprovalReviewersResponsePerson"
+          },
+          "description": "Other people who may view the work item, by name."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ListApprovalReviewersResponseRole"
+          },
+          "description": "Every role that somebody else holds where the work item is, by name."
+        }
+      },
+      "required": [
+        "people",
+        "total",
+        "page",
+        "limit",
+        "roles"
+      ]
+    },
+    "v1ListApprovalReviewersResponsePerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
+    "v1ListApprovalReviewersResponseRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "peopleCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many people besides the caller could decide now because of it."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "peopleCount"
+      ]
+    },
+    "v1ListApprovalSubmissionsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ApprovalSubmission"
+          },
+          "description": "The latest first."
+        },
+        "nextCursor": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Absent on the last page."
+        }
+      },
+      "required": [
+        "items"
       ]
     },
     "v1ListAssignableMembersResponse": {
@@ -19468,6 +20436,7 @@
               "comment.create",
               "comment.moderate",
               "attachment.create",
+              "approval.request",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -19534,9 +20503,11 @@
             "due",
             "subscribed",
             "reminder",
-            "automation"
+            "automation",
+            "approval_requested",
+            "approval_decided"
           ],
-          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first."
+          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, and approval_decided the result of one that they made. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first."
         },
         "actor": {
           "$ref": "#/definitions/v1WorkItemViewPerson",
@@ -19584,6 +20555,10 @@
         "automation": {
           "$ref": "#/definitions/v1AutomationSource",
           "description": "Absent unless an automation rule did it."
+        },
+        "approval": {
+          "$ref": "#/definitions/NotificationApproval",
+          "description": "The submission of the approval request as it is now. Absent for every other kind."
         }
       },
       "description": "Notification tells one recipient about one event.",
@@ -19939,6 +20914,7 @@
               "comment.create",
               "comment.moderate",
               "attachment.create",
+              "approval.request",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -21838,9 +22814,13 @@
             "comment_unassigned",
             "comment_assignment_completed",
             "comment_assignment_reopened",
-            "comment_converted"
+            "comment_converted",
+            "approval_requested",
+            "approval_granted",
+            "approval_rejected",
+            "approval_withdrawn"
           ],
-          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one."
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one. The kinds that begin with approval_ are about an approval request, without changes as well."
         },
         "actor": {
           "$ref": "#/definitions/WorkItemActivityActor"
@@ -23156,6 +24136,7 @@
             "comment.create",
             "comment.moderate",
             "attachment.create",
+            "approval.request",
             "work_item.view",
             "work_item.view_field",
             "work_item.edit_field",
@@ -23308,6 +24289,7 @@
             "comment.create",
             "comment.moderate",
             "attachment.create",
+            "approval.request",
             "work_item.view",
             "work_item.view_field",
             "work_item.edit_field",
@@ -23540,6 +24522,10 @@
             "WORK_ITEM_TEMPLATE_CHANGED",
             "SAVED_VIEW_CHANGED",
             "AUTOMATION_RULE_CHANGED",
+            "APPROVAL_CHANGED",
+            "APPROVAL_OPEN",
+            "APPROVAL_STEP_NOT_OPEN",
+            "APPROVAL_ALREADY_DECIDED",
             "RELATIONSHIP_KIND_CHANGED",
             "RELATIONSHIP_KIND_NAME_TAKEN",
             "RELATIONSHIP_KIND_IN_USE",

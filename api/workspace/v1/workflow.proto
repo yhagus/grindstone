@@ -204,7 +204,7 @@ message ArrangeWorkflowStatusesRequest {
 // WorkflowImpact is what retiring statuses, or giving a project or list another workflow,
 // touches. What is in the Trash and what the caller may not see is only counted.
 message WorkflowImpact {
-  // Place is a project or list.
+  // Place is a project, a list or an automation rule.
   message Place {
     string id = 1;
     string name = 2;
@@ -238,6 +238,11 @@ message WorkflowImpact {
   // In the order of the workflow.
   repeated Status statuses = 6;
   repeated Transition transitions = 7;
+  // The automation rules that name one of statuses, by name. They do nothing until somebody
+  // repairs them when the status is retired.
+  repeated Place automation_rules = 8;
+  // Those that the caller may not see.
+  int32 hidden_automation_rules = 9;
 }
 // StatusReplacements name each status once.
 message StatusReplacements {

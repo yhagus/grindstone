@@ -76,7 +76,7 @@ func (p newItemPlace) resource(actor Actor) Resource {
 
 // newItemResource is newItemPlace.resource for any list.
 func newItemResource(actor Actor, list Node) Resource {
-	return Resource{Kind: WorkItemResource, ScopeID: list.ScopeID(), CreatorID: actor.UserID}
+	return Resource{Kind: WorkItemResource, ScopeID: list.ScopeID(), ListID: list.ID, CreatorID: actor.UserID}
 }
 
 // rights returns what the actor may do with a work item that they are about to create.

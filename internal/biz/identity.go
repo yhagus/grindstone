@@ -15,6 +15,9 @@ const (
 	AdministratorIdentity IdentityType = "administrator"
 	// StaffIdentity takes part in workspaces and projects.
 	StaffIdentity IdentityType = "staff"
+	// AutomationIdentity carries out the actions of an automation rule. No user holds it, and
+	// nobody can sign in under it.
+	AutomationIdentity IdentityType = "automation"
 )
 
 // LocalProvider is the sign-in provider that checks passwords stored here.

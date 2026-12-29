@@ -77,6 +77,7 @@ const storedWorkItems = "(" + placedWorkItems + " WHERE work_items.deletion_id I
 var workItemAccess = RecordAccess{
 	Table: storedWorkItems, View: biz.ViewWorkItem,
 	Creator: "record.created_by", Assignees: "SELECT user_id FROM work_item_assignees WHERE item_id = record.id",
+	List: "record.list_id",
 }
 
 // findWorkItems returns the work items for which the condition on "record" holds, the

@@ -452,6 +452,24 @@ const (
 	WorkItemTemplateChanged Failure = "WORK_ITEM_TEMPLATE_CHANGED"
 	// SavedViewChanged rejects an edit of a saved view that changed after the edit started.
 	SavedViewChanged Failure = "SAVED_VIEW_CHANGED"
+	// AutomationRuleChanged rejects an edit of an automation rule that changed after the edit
+	// started.
+	AutomationRuleChanged Failure = "AUTOMATION_RULE_CHANGED"
+	// MissingGrant is about a part of an automation rule that its own grants do not cover.
+	MissingGrant Failure = "MISSING_GRANT"
+	// UnknownReference is about an ID in an automation rule that belongs to nothing in the
+	// workspace, or to something that the actor may not see.
+	UnknownReference Failure = "UNKNOWN_REFERENCE"
+	// PersonalOperand is about the viewer in the filter of an automation rule, which has none.
+	PersonalOperand Failure = "PERSONAL_OPERAND"
+	// MalformedTrigger and MalformedAction are about one that lacks what its kind needs, or has
+	// something that belongs to another kind.
+	MalformedTrigger Failure = "MALFORMED_TRIGGER"
+	MalformedAction  Failure = "MALFORMED_ACTION"
+	// UntriggeringField is about a field whose change starts no automation rule.
+	UntriggeringField Failure = "UNTRIGGERING_FIELD"
+	// MisplacedExclusion rejects to exclude a place that is not below the one of the rule.
+	MisplacedExclusion Failure = "MISPLACED_EXCLUSION"
 	// ViewWithoutOwner rejects to end the sharing of a view whose owner left the workspace or
 	// is deleted, because nobody could find it then.
 	ViewWithoutOwner Failure = "VIEW_WITHOUT_OWNER"

@@ -5,6 +5,8 @@ interface RecurringWorkItemRefusals {
   describeRefusal(error: unknown): string;
   /** Explains why a schedule could not be paused, resumed or deleted, where there is no form. */
   describeActionRefusal(error: unknown): string;
+  /** Explains why a failed date could not be tried again. */
+  describeRetryRefusal(error: unknown): string;
 }
 
 /** Explains in the current language why the API refused something about a schedule. */
@@ -36,6 +38,19 @@ export function useRecurringWorkItemRefusals(): RecurringWorkItemRefusals {
       if (refusesValues(error)) return refused.resumeValues;
       if (rejectedFields(error).includes("endDate")) return refused.resumeOver;
       return describeRefusal(error);
+    },
+    describeRetryRefusal(error) {
+      const { occurrences, notPermitted } = messages.value;
+      switch (error instanceof ApiError ? error.errorCode : undefined) {
+        case "RECURRING_WORK_ITEM_PAUSED":
+          return occurrences.refused.paused;
+        case "RECURRING_WORK_ITEM_CHANGED":
+          return occurrences.refused.changedMeanwhile;
+        case "AUTH_FORBIDDEN":
+          return notPermitted;
+        default:
+          return describeRefusal(error);
+      }
     },
   };
 }

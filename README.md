@@ -1781,7 +1781,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
 - `PATCH …/projects/{projectId}` with `workflowId` chooses the default and needs `project.update`.
   `PATCH …/lists/{listId}` chooses that of a list and needs `list.update`. An empty `workflowId` ends the choice.
 - Workflows can be read by whoever holds `workflow.manage` or `project.create` in the whole workspace, may
-  [read the roles](#roles-of-a-workspace), or holds `project.update` or `list.update` anywhere. Others receive 403.
+  [read the roles](#roles-of-a-workspace), or holds `project.update`, `list.update` or `automation.manage` anywhere. Others receive 403.
 - A status keeps its ID when its name, color, category or place changes. `effect` is that of its
   [category](#status-categories). A workflow has up to 100 statuses, and one more answers 400 `VALIDATION_FAILED` on
   `name`.

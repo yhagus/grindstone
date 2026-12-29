@@ -2987,7 +2987,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or project.create in the whole workspace, or membership.assign_roles, project.update or list.update anywhere in it. Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list. */
+        /** @description Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or project.create in the whole workspace, or membership.assign_roles, project.update, list.update or automation.manage anywhere in it. Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list. */
         get: operations["WorkflowService_ListWorkflows"];
         put?: never;
         /** @description Creates a workflow with its statuses in the given order. Needs workflow.manage. Fails with 409 WORKFLOW_NAME_TAKEN, with 409 STATUS_NAME_TAKEN when two statuses share a name, and with 400 VALIDATION_FAILED on the categoryId of the first status whose category the workspace does not have. */

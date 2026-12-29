@@ -1284,7 +1284,7 @@ openapiOptions:
       option:
         description: >-
           Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or
-          project.create in the whole workspace, or membership.assign_roles, project.update or list.update anywhere in it.
+          project.create in the whole workspace, or membership.assign_roles, project.update, list.update or automation.manage anywhere in it.
           Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list.
     - method: api.workspace.v1.WorkflowService.CreateWorkflow
       option:

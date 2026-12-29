@@ -16,8 +16,8 @@ type PageDocument interface {
 	// anything else, and ErrMissingUpdates when the update builds on others that the document
 	// lacks. It does not check the content.
 	Apply(update []byte) (PageEdit, error)
-	// Replace changes the content to a valid one. It leaves the blocks alone that stay at the
-	// beginning and at the end, so that cursors and concurrent edits there survive.
+	// Replace changes the content to a valid one. It leaves the blocks at the top alone that stay
+	// the same, so that cursors and concurrent edits there survive.
 	Replace(content PageNode) (PageEdit, error)
 	// Vector tells another replica which updates the document has, and Missing returns what a
 	// replica with that vector lacks. Missing wraps ErrMalformedUpdate for any other bytes.
@@ -53,6 +53,9 @@ var (
 type PageUpdate struct {
 	Revision int64
 	Body     []byte
+	// AuthorID is the user who made it, and empty for the application. Only
+	// PageUpdateWriter.AddPageUpdate cares: the next version of the page names them.
+	AuthorID string
 }
 
 // PageUpdateReader reads the stored documents of pages.
@@ -80,7 +83,7 @@ type PageUpdateWriter interface {
 
 // PageContentSnapshot reads the content of pages and what decides access to it at one moment.
 type PageContentSnapshot interface {
-	PageAccessReader
+	PageReferenceReader
 	ProjectReader
 	PageUpdateReader
 	// LiveSessions is that of LiveRepo.
@@ -211,4 +214,23 @@ func (uc PageContentUsecase) Content(ctx context.Context, actor Actor, workspace
 		return err
 	})
 	return content, err
+}
+
+// References returns what the current content of the page with id refers to, as the actor may know it
+// now, with the revision of the content. It fails as RequirePage does.
+func (uc PageContentUsecase) References(ctx context.Context, actor Actor, workspaceID, id string) (references []ResolvedPageReference, revision int64, err error) {
+	err = uc.Repo.WithPageContentSnapshot(ctx, func(r PageContentSnapshot) error {
+		page, _, err := RequirePage(ctx, r, actor, workspaceID, id)
+		if err != nil {
+			return err
+		}
+		content, err := uc.Contents.Read(ctx, r, page.ID)
+		if err != nil {
+			return err
+		}
+		revision = content.Revision
+		references, err = resolvePageReferences(ctx, r, actor, page.WorkspaceID, page.attachmentOwner(), &page, content.Content.References())
+		return err
+	})
+	return references, revision, err
 }

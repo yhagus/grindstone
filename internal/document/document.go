@@ -133,24 +133,31 @@ func (d *document) Replace(content biz.PageNode) (biz.PageEdit, error) {
 		return biz.PageEdit{}, err
 	}
 	from, to := present.Content, canonical(content).Content
-	begin := 0
-	for begin < min(len(from), len(to)) && same(from[begin], to[begin]) {
-		begin++
-	}
-	end := 0
-	for end < min(len(from), len(to))-begin && same(from[len(from)-1-end], to[len(to)-1-end]) {
-		end++
-	}
-	if begin+end == len(from) && len(from) == len(to) {
+	kept := biz.KeptBlocks(from, to)
+	if len(kept) == len(from) && len(from) == len(to) {
 		return biz.PageEdit{}, nil
 	}
 	fragment := ygo.NewXmlFragment(d.doc, field)
 	return d.record(func() error {
 		txn := d.doc.WriteTxn()
 		defer txn.Commit()
-		if gone := len(from) - begin - end; gone > 0 {
-			fragment.Delete(txn, uint64(begin), uint64(gone))
+		// From the last gap between them to the first, so that the positions before stay as they are.
+		end := [2]int{len(from), len(to)}
+		for i := len(kept); i >= 0; i-- {
+			begin := [2]int{}
+			if i > 0 {
+				begin = [2]int{kept[i-1][0] + 1, kept[i-1][1] + 1}
+			}
+			if gone := end[0] - begin[0]; gone > 0 {
+				fragment.Delete(txn, uint64(begin[0]), uint64(gone))
+			}
+			if err := insert(txn, fragment, uint64(begin[0]), to[begin[1]:end[1]]); err != nil {
+				return err
+			}
+			if i > 0 {
+				end = kept[i-1]
+			}
 		}
-		return insert(txn, fragment, uint64(begin), to[begin:len(to)-end])
+		return nil
 	})
 }

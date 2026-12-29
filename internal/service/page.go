@@ -37,6 +37,7 @@ func (s *PageService) CreatePage(ctx context.Context, in *v1.CreatePageRequest) 
 	if in.Visibility != nil {
 		n.Visibility = biz.PageVisibility(*in.Visibility)
 	}
+	n.TemplateID = in.GetTemplateId()
 	return pageReply(s.Pages.Create(ctx, CurrentActor(ctx), in.WorkspaceId, n))
 }
 
@@ -49,12 +50,48 @@ func (s *PageService) GetPageContent(ctx context.Context, in *v1.GetPageContentR
 	if err != nil {
 		return nil, err
 	}
-	encoded, err := json.Marshal(found.Content)
+	content, err := pageNodeView(found.Content)
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.PageContentView{Revision: int32(found.Revision), Content: &structpb.Struct{}, Text: found.Content.PlainText()}
-	return out, protojson.Unmarshal(encoded, out.Content)
+	return &v1.PageContentView{Revision: int32(found.Revision), Content: content, Text: found.Content.PlainText()}, nil
+}
+
+// pageNodeView returns a content in the JSON form of the editor.
+func pageNodeView(n biz.PageNode) (*structpb.Struct, error) {
+	encoded, err := json.Marshal(n)
+	if err != nil {
+		return nil, err
+	}
+	view := &structpb.Struct{}
+	return view, protojson.Unmarshal(encoded, view)
+}
+
+func (s *PageService) ListPageReferences(ctx context.Context, in *v1.ListPageReferencesRequest) (*v1.PageReferences, error) {
+	found, revision, err := s.Contents.References(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.PageReferences{Revision: int32(revision), Items: pageReferences(found)}, nil
+}
+
+func pageReferences(found []biz.ResolvedPageReference) []*v1.PageReference {
+	var out []*v1.PageReference
+	for _, ref := range found {
+		view := &v1.PageReference{Kind: string(ref.Kind), Id: ref.ID, Available: ref.Available}
+		if ref.Available {
+			view.Name = &ref.Name
+		}
+		if ref.Key != "" {
+			view.Key = &ref.Key
+		}
+		if ref.File != nil {
+			size := float64(ref.File.Size)
+			view.ContentType, view.SizeBytes = &ref.File.Type, &size
+		}
+		out = append(out, view)
+	}
+	return out
 }
 
 func (s *PageService) UpdatePage(ctx context.Context, in *v1.UpdatePageRequest) (*v1.PageView, error) {

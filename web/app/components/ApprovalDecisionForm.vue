@@ -46,6 +46,14 @@ const problem = computed(() => {
     : explainRefusal(error.value);
 });
 
+// A later turn starts without the open form of this one.
+watch(
+  () => props.turn,
+  (turn) => {
+    if (!turn && !hasReason.value) clearReason();
+  },
+);
+
 async function send(turn: ApprovalTurn, verdict: ApprovalVerdict): Promise<void> {
   if (isSending.value) return;
   isSending.value = true;

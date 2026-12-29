@@ -4661,6 +4661,8 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.ListApprovalReviewersResponse.Person.id
       option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersResponse.Person.email
+      option: *email
     - field: api.workspace.v1.ListApprovalReviewersResponse.Role.id
       option: *uuid
     - field: api.workspace.v1.CreateApprovalRequestRequest.from_status_id

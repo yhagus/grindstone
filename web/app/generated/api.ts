@@ -1354,6 +1354,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.
+         * @description Downloads the page as a file, with every edit that an editor was told is stored. The reply is the file and not JSON. Its name follows the title and is in Content-Disposition. What the page refers to is named as far as the caller may know it now, and everything else is only "(not available)". The words that the file adds are in the language that the caller chose, or in that of Accept-Language. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, 409 PAGE_EXPORT_TOO_LARGE for a file beyond the limits of the installation, and 503 PAGE_EXPORT_BUSY while others are being written: try again after the seconds in Retry-After.
+         */
+        get: operations["PageService_ExportPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move": {
         parameters: {
             query?: never;
@@ -8072,7 +8092,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "PAGE_CHANGED" | "PAGE_TEMPLATE_CHANGED" | "PAGE_VERSION_NAMED" | "PAGE_VERSION_UNUSABLE" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "PAGE_CHANGED" | "PAGE_TEMPLATE_CHANGED" | "PAGE_VERSION_NAMED" | "PAGE_VERSION_UNUSABLE" | "PAGE_EXPORT_TOO_LARGE" | "PAGE_EXPORT_BUSY" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -11867,6 +11887,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_ExportPage: {
+        parameters: {
+            query: {
+                format: "markdown" | "pdf";
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown; charset=utf-8": string;
+                    "application/pdf": string;
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown; charset=utf-8": components["schemas"]["ErrorResponse"];
+                    "application/pdf": components["schemas"]["ErrorResponse"];
                 };
             };
         };

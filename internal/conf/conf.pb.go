@@ -111,6 +111,14 @@ type Config struct {
 	PageVersionAfterEdits int32 `protobuf:"varint,95,opt,name=page_version_after_edits,json=pageVersionAfterEdits,proto3" json:"page_version_after_edits,omitempty"`
 	// Pause between two searches for pages that need a version or have expired ones.
 	PageVersionIntervalSeconds int32 `protobuf:"varint,96,opt,name=page_version_interval_seconds,json=pageVersionIntervalSeconds,proto3" json:"page_version_interval_seconds,omitempty"`
+	// How many exports of pages one server writes at the same time.
+	PageExportConcurrency int32 `protobuf:"varint,97,opt,name=page_export_concurrency,json=pageExportConcurrency,proto3" json:"page_export_concurrency,omitempty"`
+	// What one exported file can hold.
+	PageExportMaxBytes int64 `protobuf:"varint,98,opt,name=page_export_max_bytes,json=pageExportMaxBytes,proto3" json:"page_export_max_bytes,omitempty"`
+	// What the images for one exported file can hold together.
+	PageExportMaxImageBytes int64 `protobuf:"varint,99,opt,name=page_export_max_image_bytes,json=pageExportMaxImageBytes,proto3" json:"page_export_max_image_bytes,omitempty"`
+	// How many pixels one image can have.
+	PageExportMaxImagePixels int64 `protobuf:"varint,100,opt,name=page_export_max_image_pixels,json=pageExportMaxImagePixels,proto3" json:"page_export_max_image_pixels,omitempty"`
 	// Browser push. Numbered from 80 to leave room for other settings.
 	VapidPrivateKey string `protobuf:"bytes,80,opt,name=vapid_private_key,json=vapidPrivateKey,proto3" json:"vapid_private_key,omitempty"` // In hex. Empty disables browser push.
 	VapidSubject    string `protobuf:"bytes,81,opt,name=vapid_subject,json=vapidSubject,proto3" json:"vapid_subject,omitempty"`            // The https or mailto URL at which push services reach the operator.
@@ -577,6 +585,34 @@ func (x *Config) GetPageVersionIntervalSeconds() int32 {
 	return 0
 }
 
+func (x *Config) GetPageExportConcurrency() int32 {
+	if x != nil {
+		return x.PageExportConcurrency
+	}
+	return 0
+}
+
+func (x *Config) GetPageExportMaxBytes() int64 {
+	if x != nil {
+		return x.PageExportMaxBytes
+	}
+	return 0
+}
+
+func (x *Config) GetPageExportMaxImageBytes() int64 {
+	if x != nil {
+		return x.PageExportMaxImageBytes
+	}
+	return 0
+}
+
+func (x *Config) GetPageExportMaxImagePixels() int64 {
+	if x != nil {
+		return x.PageExportMaxImagePixels
+	}
+	return 0
+}
+
 func (x *Config) GetVapidPrivateKey() string {
 	if x != nil {
 		return x.VapidPrivateKey
@@ -733,7 +769,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xe3\x16\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\xcc\x18\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -802,7 +838,11 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x1cpage_upkeep_interval_seconds\x18] \x01(\x05R\x19pageUpkeepIntervalSeconds\x12;\n" +
 	"\x1apage_version_after_seconds\x18^ \x01(\x05R\x17pageVersionAfterSeconds\x127\n" +
 	"\x18page_version_after_edits\x18_ \x01(\x05R\x15pageVersionAfterEdits\x12A\n" +
-	"\x1dpage_version_interval_seconds\x18` \x01(\x05R\x1apageVersionIntervalSeconds\x12*\n" +
+	"\x1dpage_version_interval_seconds\x18` \x01(\x05R\x1apageVersionIntervalSeconds\x126\n" +
+	"\x17page_export_concurrency\x18a \x01(\x05R\x15pageExportConcurrency\x121\n" +
+	"\x15page_export_max_bytes\x18b \x01(\x03R\x12pageExportMaxBytes\x12<\n" +
+	"\x1bpage_export_max_image_bytes\x18c \x01(\x03R\x17pageExportMaxImageBytes\x12>\n" +
+	"\x1cpage_export_max_image_pixels\x18d \x01(\x03R\x18pageExportMaxImagePixels\x12*\n" +
 	"\x11vapid_private_key\x18P \x01(\tR\x0fvapidPrivateKey\x12#\n" +
 	"\rvapid_subject\x18Q \x01(\tR\fvapidSubject\x122\n" +
 	"\x15push_allowed_networks\x18R \x03(\tR\x13pushAllowedNetworks\"\xd0\x01\n" +

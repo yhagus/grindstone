@@ -84,6 +84,8 @@ type ResolvedPageReference struct {
 	Key string
 	// File is nil for anything but an attachment.
 	File *FileContent
+	// objectKey names the bytes of an available attachment. It stays inside the application.
+	objectKey string
 }
 
 // PageReferenceReader reads what references lead to, and what decides who may see it.
@@ -162,7 +164,7 @@ func resolvePageReferences(ctx context.Context, r PageReferenceReader, actor Act
 			return nil, err
 		}
 		for _, f := range files {
-			add(AttachmentReference, f.ID, ResolvedPageReference{Name: f.Name, File: &f.File.Content})
+			add(AttachmentReference, f.ID, ResolvedPageReference{Name: f.Name, File: &f.File.Content, objectKey: f.File.ObjectKey})
 		}
 	}
 	resolved := make([]ResolvedPageReference, len(refs))

@@ -13,6 +13,8 @@ import { listPageExtensions } from "~/utils/pageExtensions";
  */
 const props = defineProps<{
   blocks: PageComparison["blocks"];
+  /** What the API says about everything that either state refers to, for this reader. */
+  references: PageComparison["references"];
   workspaceId: string;
   workspaceSlug: string;
   pageId: string;
@@ -92,6 +94,7 @@ function goBy(step: 1 | -1): void {
     <div ref="frame">
       <PageReading
         :content="merged.doc.toJSON()"
+        :references="references"
         :workspace-id="workspaceId"
         :workspace-slug="workspaceSlug"
         :page-id="pageId"

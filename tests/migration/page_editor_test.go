@@ -296,6 +296,15 @@ func erased(block, at, length uint64) func(*ygo.TransactionMut, *ygo.XmlFragment
 	}
 }
 
+// struck strikes length characters of a block at the top through, from the index on.
+func struck(block, at, length uint64) func(*ygo.TransactionMut, *ygo.XmlFragment) {
+	return func(txn *ygo.TransactionMut, f *ygo.XmlFragment) {
+		if err := f.Get(block).(*ygo.XmlElement).Get(0).(*ygo.XmlText).Format(txn, at, length, ygo.Attrs{"strike": map[string]any{}}); err != nil {
+			panic(err)
+		}
+	}
+}
+
 // change makes a change and sends it, without waiting for the answer.
 func (e *editor) change(t *testing.T, change func(*ygo.TransactionMut, *ygo.XmlFragment)) (update []byte) {
 	t.Helper()

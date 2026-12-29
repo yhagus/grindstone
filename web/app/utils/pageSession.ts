@@ -15,6 +15,7 @@ import {
   readPageMessage,
 } from "./pageProtocol.ts";
 import type { PageEditRefusal } from "./pageProtocol.ts";
+import { createRetryDelays, createSocketCheck, TOO_MANY_RETRY_MS } from "./socketUpkeep.ts";
 
 /** The copy of a page in this tab, and who else has the page open. */
 export interface PageDocument {
@@ -33,6 +34,11 @@ export interface PageSessionState {
   connection: "connecting" | "open" | "interrupted" | "ended";
   /** Why the connection ended: the user may not view the page, or the API did not understand a message. */
   end?: "unavailable" | "misunderstood";
+  /**
+   * Why there is no connection, until the API lets the user in: the last attempt failed, or the user has too many
+   * pages open.
+   */
+  trouble?: "unreachable" | "tooMany";
   /** What the user may do, as the API last said. It holds during an interruption, for work offline. */
   access: "unknown" | "view" | "edit";
   /** Whether the document has what the API has, so that the user may see it. */
@@ -82,6 +88,12 @@ const CLOSE = {
   tooMany: 4429,
   tooLong: 1009,
 };
+/** The first time, these are part of an ordinary day. The next attempt settles them. */
+const EXPECTED_CLOSES: readonly (number | undefined)[] = [
+  CLOSE.unauthenticated,
+  CLOSE.accessEnded,
+  CLOSE.clientTaken,
+];
 
 /** Each update is a transaction of the API, so the keystrokes of this time share one. */
 const JOIN_MS = 50;
@@ -93,14 +105,8 @@ const CORRECTION_MS = 1_000;
 const ACCESS_PATIENCE_MS = 5_000;
 
 const FIRST_RETRY_MS = 1_000;
-const LAST_RETRY_MS = 30_000;
-const TOO_MANY_RETRY_MS = 60_000;
-/** A connection that lasted this long was a good one, so the delays start again. */
-const STABLE_MS = 30_000;
-/** How often to ask whether the other side is still there. The browser hides the pings of the API. */
-const CHECK_MS = 60_000;
-const SHORTEST_CHECK_MS = 500;
-const ANSWER_LIMIT_MS = 10_000;
+/** How long the API may take to say what became of an edit. */
+const STATUS_LIMIT_MS = 10_000;
 
 type Timer = ReturnType<typeof setTimeout>;
 
@@ -137,10 +143,15 @@ export function createPageSession({
   /** Whether the API has let the user in on this connection. */
   let isAdmitted = false;
   let admittedAt = 0;
-  let failedAttempts = 0;
+  const delays = createRetryDelays(FIRST_RETRY_MS);
   let isTokenRefused = false;
   let isPaused = false;
   let isClosed = false;
+  const check = createSocketCheck({
+    authenticate,
+    isCurrent: (current) => current === socket,
+    lose: () => lose(),
+  });
 
   /** What the API has, as it last said on this connection. Without it, the API takes no edits. */
   let vector: Uint8Array | undefined;
@@ -160,15 +171,21 @@ export function createPageSession({
   let storedClients = new Set<number>();
 
   let retryTimer: Timer | undefined;
-  let checkTimer: Timer | undefined;
-  let answerTimer: Timer | undefined;
   let statusTimer: Timer | undefined;
   let editTimer: Timer | undefined;
   let presenceTimer: Timer | undefined;
 
   function setState(changes: Partial<PageSessionState>): void {
     const next = { ...state, ...changes, hasUnsavedEdits: editsMade > editsStored };
-    const keys = ["connection", "end", "access", "isLoaded", "hasUnsavedEdits", "refusal"] as const;
+    const keys = [
+      "connection",
+      "end",
+      "trouble",
+      "access",
+      "isLoaded",
+      "hasUnsavedEdits",
+      "refusal",
+    ] as const;
     if (keys.every((key) => next[key] === state[key])) return;
     state = next;
     onChange();
@@ -259,8 +276,8 @@ export function createPageSession({
     clearTimeout(statusTimer);
     // The API answers in the order of the messages, so an answer to this comes after the status.
     statusTimer = setTimeout(() => {
-      if (current && current === socket) void prove(current);
-    }, ANSWER_LIMIT_MS);
+      if (current) void check.prove(current, isTokenRefused);
+    }, STATUS_LIMIT_MS);
   }
 
   function handleStored(): void {
@@ -309,9 +326,8 @@ export function createPageSession({
     const former = socket;
     socket = undefined;
     isAdmitted = false;
-    for (const timer of [retryTimer, checkTimer, answerTimer, statusTimer, presenceTimer]) {
-      clearTimeout(timer);
-    }
+    check.stop();
+    for (const timer of [retryTimer, statusTimer, presenceTimer]) clearTimeout(timer);
     presenceTimer = undefined;
     cancelEdit();
     vector = undefined;
@@ -339,7 +355,7 @@ export function createPageSession({
     socket = opened;
     const isCurrent = (): boolean => opened === socket;
     opened.addEventListener("open", () => {
-      if (isCurrent()) void prove(opened);
+      void check.prove(opened, isTokenRefused);
     });
     opened.addEventListener("message", ({ data }) => {
       if (isCurrent() && data instanceof ArrayBuffer) receive(new Uint8Array(data));
@@ -347,34 +363,12 @@ export function createPageSession({
     opened.addEventListener("close", ({ code }) => {
       if (isCurrent()) lose(code);
     });
-    expectAnswer();
+    check.expectAnswer();
     setState({ connection: "connecting" });
   }
 
-  function expectAnswer(): void {
-    clearTimeout(answerTimer);
-    answerTimer = setTimeout(() => lose(), ANSWER_LIMIT_MS);
-  }
-
-  /** Shows the API who this is. Its answer also tells that the connection still works. */
-  async function prove(current: WebSocket): Promise<void> {
-    clearTimeout(checkTimer);
-    expectAnswer();
-    try {
-      const renewalDelay = await authenticate(current, isTokenRefused);
-      if (current !== socket) return;
-      if (renewalDelay === undefined) return lose();
-      checkTimer = setTimeout(
-        () => void prove(current),
-        Math.max(SHORTEST_CHECK_MS, Math.min(CHECK_MS, renewalDelay)),
-      );
-    } catch {
-      if (current === socket) lose();
-    }
-  }
-
   function lose(code?: number): void {
-    if (isAdmitted && Date.now() - admittedAt >= STABLE_MS) failedAttempts = 0;
+    if (isAdmitted) delays.noteEnd(admittedAt);
     disconnect();
     isTokenRefused = code === CLOSE.unauthenticated || code === CLOSE.accessEnded;
     switch (code) {
@@ -395,24 +389,24 @@ export function createPageSession({
         setState({ refusal: "EDIT_TOO_LARGE" });
         break;
     }
-    setState({ connection: "interrupted" });
+    setState({ connection: "interrupted", trouble: findTrouble(code) });
     if (isPaused) return;
-    const longest =
-      code === CLOSE.tooMany
-        ? TOO_MANY_RETRY_MS
-        : Math.min(LAST_RETRY_MS, FIRST_RETRY_MS * 2 ** failedAttempts);
-    // At random, so that everybody on the page does not return in the same instant.
-    const share = 0.3 + 0.7 * Math.random();
-    failedAttempts += 1;
+    const isTooMany = code === CLOSE.tooMany;
     retryTimer = setTimeout(
       connect,
-      code === CLOSE.tooMany ? longest * (1 + share) : longest * share,
+      isTooMany ? TOO_MANY_RETRY_MS + delays.next(TOO_MANY_RETRY_MS) : delays.next(),
     );
+  }
+
+  function findTrouble(code: number | undefined): PageSessionState["trouble"] {
+    if (code === CLOSE.tooMany) return "tooMany";
+    const isExpected = EXPECTED_CLOSES.includes(code) && delays.failedAttempts === 0;
+    return isExpected ? undefined : "unreachable";
   }
 
   function end(why: NonNullable<PageSessionState["end"]>): void {
     if (why === "unavailable") forgetText();
-    setState({ connection: "ended", end: why });
+    setState({ connection: "ended", end: why, trouble: undefined });
   }
 
   function forgetText(): void {
@@ -459,7 +453,7 @@ export function createPageSession({
   }
 
   function handleAccess(isEditable: boolean): void {
-    clearTimeout(answerTimer);
+    check.noticeAnswer();
     isTokenRefused = false;
     if (!isEditable) {
       vector = undefined;
@@ -479,6 +473,7 @@ export function createPageSession({
     const refusalAsEditor = state.refusal === "READ_ONLY" ? undefined : state.refusal;
     setState({
       connection: "open",
+      trouble: undefined,
       access: isEditable ? "edit" : "view",
       refusal: isEditable ? refusalAsEditor : refusalAsReader,
     });
@@ -499,16 +494,16 @@ export function createPageSession({
     },
     resume() {
       isPaused = false;
-      failedAttempts = 0;
-      if (isAdmitted && socket) void prove(socket);
+      delays.reset();
+      if (isAdmitted && socket) void check.prove(socket, isTokenRefused);
       else connect();
     },
     startOver() {
       if (isClosed) return;
       disconnect();
-      failedAttempts = 0;
+      delays.reset();
       forgetText();
-      setState({ connection: "interrupted", end: undefined });
+      setState({ connection: "interrupted", end: undefined, trouble: undefined });
       connect();
     },
     close() {

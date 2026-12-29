@@ -64,7 +64,7 @@ const subject: DiscussionSubject = {
   attachments,
   reloadFiles: () => attachments.reload(),
   isReadOnly: () => props.isArchived,
-  readListId: () => undefined,
+  readMentionPlace: () => ({ workspaceId: props.workspaceId, pageId }),
   readReminderSource: () => ({ page: props.page }),
   async start(body) {
     const { value: selected } = draft;
@@ -76,7 +76,7 @@ const subject: DiscussionSubject = {
   },
   explainRefusal(refusal) {
     if (refusal instanceof PassageProblem) return passageTexts.value[refusal.reason];
-    return rejectedFields(refusal).includes("passage") ? passageTexts.value.gone : undefined;
+    return rejectedFields(refusal).includes("passage") ? passageTexts.value.refused : undefined;
   },
 };
 

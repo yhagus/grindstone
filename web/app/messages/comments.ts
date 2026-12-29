@@ -74,11 +74,12 @@ export const commentMessages = defineMessages({
       choosePerson: "Choose a person",
       submit: "Assign comment",
       loadingPeople: "Loading the people",
+      accessLost: "You can no longer assign comments on this page.",
       personMissing: "Choose a person first.",
       personRefused:
         "Nothing changed. This person can no longer see the work item. Choose somebody else.",
       personRefusedOnPage:
-        "Nothing changed. This person cannot see the page. Choose somebody else.",
+        "Nothing changed. This person can no longer see the page. Choose somebody else.",
       converted: "Work items from this comment:",
     },
     removal: {
@@ -192,11 +193,12 @@ export const commentMessages = defineMessages({
       choosePerson: "Pilih orang",
       submit: "Tugaskan komentar",
       loadingPeople: "Memuat daftar orang",
+      accessLost: "Anda tidak lagi dapat menugaskan komentar di halaman ini.",
       personMissing: "Pilih orang dahulu.",
       personRefused:
         "Tidak ada yang berubah. Orang ini tidak lagi dapat melihat item kerja ini. Pilih orang lain.",
       personRefusedOnPage:
-        "Tidak ada yang berubah. Orang ini tidak dapat melihat halaman ini. Pilih orang lain.",
+        "Tidak ada yang berubah. Orang ini tidak lagi dapat melihat halaman ini. Pilih orang lain.",
       converted: "Item kerja dari komentar ini:",
     },
     removal: {

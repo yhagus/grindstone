@@ -114,7 +114,7 @@ function comment(): void {
 }
 
 async function createItem(): Promise<void> {
-  if (isWaiting.value) return;
+  if (!canCreate.value || isWaiting.value) return;
   problem.value = undefined;
   const passage = readSelected();
   if (!passage) return;
@@ -153,28 +153,63 @@ function choose(event: KeyboardEvent): void {
   spoken.value = quoteText(view.state.doc, { from, to });
 }
 
-function handleKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || isComposing(event)) return;
-  const hasModifier = event.ctrlKey || event.metaKey;
-  // The key at this place types another letter together with Alt. AltGr counts as Ctrl+Alt too.
-  const isAltGr = event.getModifierState("AltGraph");
-  if (event.code === "KeyM" && hasModifier && event.altKey && !isAltGr) {
-    event.preventDefault();
-    return comment();
+function isInMenu(): boolean {
+  return menu.value?.contains(document.activeElement) ?? false;
+}
+
+/** Leads back from the menu. The text still has its selection. */
+function focusText(): void {
+  const { view } = props.editor;
+  if (props.canEdit) view.focus();
+  else view.dom.focus();
+}
+
+async function enterMenu(): Promise<void> {
+  readIsAtText();
+  // The menu appears with the next update.
+  await nextTick();
+  menu.value?.querySelector("button")?.focus();
+}
+
+function runAction(action: PassageAction): void {
+  if (action === "menu" && isInMenu()) return focusText();
+  // The menu says what goes wrong, so it comes back when the user has closed it.
+  isDismissed.value = false;
+  switch (action) {
+    case "comment":
+      return comment();
+    case "createItem":
+      return void createItem();
+    case "menu":
+      return void enterMenu();
   }
-  if (event.key === "Escape" && isShown.value) {
+}
+
+function handleKeydown(event: KeyboardEvent): void {
+  if (isComposing(event)) return;
+  const action = findPassageAction(event);
+  if (action) {
     event.preventDefault();
-    if (menu.value?.contains(document.activeElement)) props.editor.view.dom.focus();
+    // A key that is held down counts once.
+    if (!event.repeat) runAction(action);
+    return;
+  }
+  const isInText = event.target === props.editor.view.dom;
+  if (event.key === "Escape" && isShown.value && (isInText || isInMenu())) {
+    event.preventDefault();
+    if (isInMenu()) focusText();
     isDismissed.value = true;
     return;
   }
-  const isReading = !props.canEdit && canDiscuss.value && event.target === props.editor.view.dom;
+  const hasModifier = event.ctrlKey || event.metaKey;
+  const isReading = !props.canEdit && canDiscuss.value && isInText;
   const isSideways = event.key === "ArrowLeft" || event.key === "ArrowRight";
   // Without Shift, these two scroll the page.
   const isExtending = event.shiftKey && (event.key === "ArrowUp" || event.key === "ArrowDown");
   if (isReading && !hasModifier && !event.altKey && (isSideways || isExtending)) choose(event);
 }
-useEventListener(() => props.frame, "keydown", handleKeydown);
+// Before the editor, which claims every Enter and Escape for itself.
+useEventListener(() => props.frame, "keydown", handleKeydown, { capture: true });
 </script>
 
 <template>
@@ -210,7 +245,7 @@ useEventListener(() => props.frame, "keydown", handleKeydown);
           variant="ghost"
           size="sm"
           class="touch-target"
-          :title="nameCommentKey()"
+          :title="joinPassageKeys('comment')"
           @click="comment"
         >
           <MessageSquarePlus aria-hidden="true" />
@@ -223,6 +258,7 @@ useEventListener(() => props.frame, "keydown", handleKeydown);
           size="sm"
           class="touch-target aria-disabled:opacity-50"
           aria-haspopup="dialog"
+          :title="joinPassageKeys('createItem')"
           :aria-disabled="isWaiting"
           @click="createItem"
         >

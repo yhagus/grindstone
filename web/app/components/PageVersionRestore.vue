@@ -23,18 +23,41 @@ const { explainRefusal } = usePageVersionTexts();
 const { restore } = usePageVersions(props.workspaceId, props.pageId);
 
 const isOpen = ref(false);
+/** Somebody wrote on the page after the comparison. The user can restore all the same, whatever is there. */
+const hasChanged = ref(false);
+const lookAgainButton = useTemplateRef("lookAgainButton");
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
-  await restore(props.versionId, props.revision);
+  try {
+    await restore(props.versionId, hasChanged.value ? undefined : props.revision);
+  } catch (failure) {
+    if (isRefusal(failure, "PAGE_CHANGED")) await offerChoice();
+    throw failure;
+  }
   isOpen.value = false;
   emit("restored", props.name);
 });
+
+/** The button that was pressed means something else then, so another press must not follow by accident. */
+async function offerChoice(): Promise<void> {
+  hasChanged.value = true;
+  await nextTick();
+  lookAgainButton.value?.querySelector("button")?.focus();
+}
+
 const problem = computed(
   () => error.value && (explainRefusal(error.value) ?? describeApiError(error.value)),
 );
-const isOutdated = computed(() => isRefusal(error.value, "PAGE_CHANGED"));
 
 watch(isOpen, (isOpening) => {
-  if (isOpening) error.value = undefined;
+  if (!isOpening) return;
+  error.value = undefined;
+  hasChanged.value = false;
+});
+
+const submitLabel = computed(() => {
+  const { submitting, anyway, submit: asCompared } = messages.value.restore;
+  if (isSubmitting.value) return submitting;
+  return hasChanged.value ? anyway : asCompared;
 });
 
 let isLookingAgain = false;
@@ -70,16 +93,18 @@ function handleCloseFocus(event: Event): void {
           <AlertDescription>{{ problem }}</AlertDescription>
         </Alert>
         <div class="flex flex-wrap gap-2">
-          <Button v-if="isOutdated" type="button" class="touch-target" @click="lookAgain">
-            {{ messages.restore.reload }}
-          </Button>
+          <span v-if="hasChanged" ref="lookAgainButton">
+            <Button type="button" class="touch-target" @click="lookAgain">
+              {{ messages.restore.reload }}
+            </Button>
+          </span>
           <Button
-            v-else
             type="submit"
+            :variant="hasChanged ? 'outline' : 'default'"
             class="touch-target aria-disabled:opacity-50"
             :aria-disabled="isSubmitting"
           >
-            {{ isSubmitting ? messages.restore.submitting : messages.restore.submit }}
+            {{ submitLabel }}
           </Button>
           <Button type="button" variant="outline" class="touch-target" @click="isOpen = false">
             {{ messages.restore.cancel }}

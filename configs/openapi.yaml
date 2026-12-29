@@ -1357,6 +1357,12 @@ openapiOptions:
           each once in the order of the content. The content itself holds only their IDs. available tells whether the caller may see
           it now. A person is available while they can open the page. For everything else there is no name, also when nothing has the
           ID. A reference gives nobody access. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view.
+    - method: api.workspace.v1.PageService.ListMentionableMembers
+      option:
+        description: >-
+          Lists the members whom the text and the comments of the page can mention, and to whom a comment there can be assigned, by
+          name: those with an enabled Staff identity who can view the page now. Needs page.comment or page.edit. Answers 404
+          NOT_FOUND for a page that the caller may not view, like an unknown one.
     - method: api.workspace.v1.PageService.ExportPage
       option:
         description: >-
@@ -2442,6 +2448,10 @@ openapiOptions:
       option: {jsonSchema: {required: [revision, content, text]}}
     - message: api.workspace.v1.PageReferences
       option: {jsonSchema: {required: [revision, items]}}
+    - message: api.workspace.v1.ListMentionableMembersResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.MentionableMember
+      option: {jsonSchema: {required: [id, name, email]}}
     - message: api.workspace.v1.PageReference
       option: {jsonSchema: {required: [kind, id, available]}}
     - message: api.workspace.v1.CreatePageAttachmentRequest
@@ -5257,6 +5267,12 @@ openapiOptions:
     - field: api.workspace.v1.PageTemplateView.id
       option: *uuid
     - field: api.workspace.v1.CreatePageRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.MentionableMember.id
+      option: *uuid
+    - field: api.workspace.v1.ListMentionableMembersRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListMentionableMembersRequest.page_id
       option: *uuid
     - field: api.workspace.v1.ListPageReferencesRequest.workspace_id
       option: *uuid

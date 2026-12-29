@@ -703,6 +703,7 @@ move. The paths follow `/api/v1/workspaces/{workspaceId}`.
 | `GET …/pages?query=plan` | Member | Finds pages by a part of their title or of the [text on them](#writing-on-pages), in the order of the titles. The text is a few seconds behind |
 | `POST …/pages` with `{"title": "Plan", "parentKind": "folder", "parentId": "<ID>"}` | `page.view` and `page.create` at the parent | Creates a page that the caller owns, last among its neighbors. `parentKind` is `project`, `folder` or `page`. With `"visibility": "private"` nobody else ever sees it, and with a `templateId` it starts as a copy of a [template](#page-templates) |
 | `GET …/pages/{pageId}` | `page.view` | Shows a page with its ancestors and with what the caller may do in `permissions` |
+| `GET …/pages/{pageId}/mentionable-members?query=ada` | `page.comment` or `page.edit` | Lists the members who can view the page now, by name: those whom its text and comments can mention, and to whom a comment there can be assigned. `query` is a part of the name or address |
 | `PATCH …/pages/{pageId}` with `{"updatedAt": "<updatedAt>", "title": "Plan"}` | `page.edit` | Changes the given fields |
 | `POST …/pages/{pageId}/move` with `{"updatedAt": "<updatedAt>", "parentKind": "page", "parentId": "<ID>", "beforeId": "<ID>"}` | `page.edit` on it, `page.view` and `page.create` at another parent | Moves it with everything below, also to another project. Without `beforeId` it becomes the last |
 | `GET …/pages/{pageId}/sharing` | `page.share` | Shows who can open it |
@@ -811,7 +812,8 @@ pages with the database, for lost announcements and expired sessions. `live:pres
 `biz.PageContents` is how the rest of the application gets at the content. `Read` returns it at one revision. `Write` makes another content current as one
 more change, which open editors receive. It leaves the blocks at the top alone that stay the same. When it removes others, it keeps the document from before
 in `page_replacements`, with which `internal/biz/page_recovery.go` brings back what somebody still writes there. `internal/document` is the only
-package that knows the Yjs library.
+package that knows the Yjs library, `github.com/Deln0r/ygo`. Run `make -C prototypes/collaboration compare` before you upgrade it. This edits 1,000
+random pages in Yjs and fails when the library, set up as `internal/document` does, shows another content. It takes about a minute and needs Node.js and pnpm.
 
 #### What a page can hold
 

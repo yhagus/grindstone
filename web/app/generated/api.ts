@@ -1582,6 +1582,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/mentionable-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListMentionableMembers finds the members who can view the page now, whom its text and its comments can name.
+         * @description Lists the members whom the text and the comments of the page can mention, and to whom a comment there can be assigned, by name: those with an enabled Staff identity who can view the page now. Needs page.comment or page.edit. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one.
+         */
+        get: operations["PageService_ListMentionableMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move": {
         parameters: {
             query?: never;
@@ -6506,6 +6526,16 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        v1ListMentionableMembersResponse: {
+            /** @description By name. */
+            items: components["schemas"]["v1MentionableMember"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListModuleItemsResponse: {
             /** @description The newest first. */
             items: components["schemas"]["v1WorkItemView"][];
@@ -6739,6 +6769,13 @@ export interface components {
             id: string;
             name: string;
             /** Format: email */
+            email: string;
+        };
+        /** @description MentionableMember is a member who can view a page. */
+        v1MentionableMember: {
+            /** Format: uuid */
+            id: string;
+            name: string;
             email: string;
         };
         /** @description ModuleLink leads to something about a module. */
@@ -12975,6 +13012,43 @@ export interface operations {
                 content: {
                     "text/markdown; charset=utf-8": components["schemas"]["ErrorResponse"];
                     "application/pdf": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_ListMentionableMembers: {
+        parameters: {
+            query?: {
+                /** @description A part of the name or the email address, in any case. */
+                query?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListMentionableMembersResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

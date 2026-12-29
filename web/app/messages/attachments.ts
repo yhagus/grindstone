@@ -52,7 +52,8 @@ export const attachmentMessages = defineMessages({
       typeNotAllowed: "Files of this type cannot be attached here any more.",
       tooLarge: "This file is larger than what is allowed now.",
       quotaExceeded: "The workspace does not have enough room left for this file.",
-      limit: "No more files can be added here.",
+      limit:
+        "No more files can be added here. On a page, people who may not edit it can together add only part of the files that it holds.",
       notUploaded: "The file did not arrive completely. Try again to send it once more.",
       mismatch:
         "What arrived is not the file that you chose. It may have changed meanwhile. Try again to send it once more.",
@@ -112,7 +113,8 @@ export const attachmentMessages = defineMessages({
       typeNotAllowed: "Berkas dengan jenis ini tidak dapat lagi dilampirkan di sini.",
       tooLarge: "Berkas ini lebih besar dari yang diizinkan sekarang.",
       quotaExceeded: "Ruang kerja tidak lagi memiliki cukup ruang untuk berkas ini.",
-      limit: "Tidak ada lagi berkas yang dapat ditambahkan di sini.",
+      limit:
+        "Tidak ada lagi berkas yang dapat ditambahkan di sini. Di sebuah halaman, orang yang tidak boleh mengubahnya bersama-sama hanya dapat menambahkan sebagian dari jumlah berkas yang dapat dimuatnya.",
       notUploaded: "Berkas tidak sampai seutuhnya. Coba lagi untuk mengirimnya sekali lagi.",
       mismatch:
         "Yang sampai bukan berkas yang Anda pilih. Mungkin berkas itu berubah sementara itu. Coba lagi untuk mengirimnya sekali lagi.",

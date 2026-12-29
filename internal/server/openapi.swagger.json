@@ -5324,6 +5324,67 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/mentionable-members": {
+      "get": {
+        "summary": "ListMentionableMembers finds the members who can view the page now, whom its text and its comments can name.",
+        "description": "Lists the members whom the text and the comments of the page can mention, and to whom a comment there can be assigned, by name: those with an enabled Staff identity who can view the page now. Needs page.comment or page.edit. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one.",
+        "operationId": "PageService_ListMentionableMembers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListMentionableMembersResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "query",
+            "description": "A part of the name or the email address, in any case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move": {
       "post": {
         "description": "Moves a page with everything below it to a place in the same workspace, also in another project. It keeps its ID, its visibility and the people selected for it. While it inherits, it follows the audience at the new place. Needs page.edit, page.view and page.create at another parent, and page.share when it inherits from another page than before. Then nobody can get more than the caller holds, or it fails with 403 DELEGATION_EXCEEDED. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, with 409 MOVE_INTO_DESCENDANT when that is the page itself or below it, with 409 PAGE_CHANGED when the page changed after the move started or beforeId is no page there that the caller may view, and with 409 PROJECT_ARCHIVED.",
@@ -20365,6 +20426,37 @@
         "limit"
       ]
     },
+    "v1ListMentionableMembersResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1MentionableMember"
+          },
+          "description": "By name."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListModuleItemsResponse": {
       "type": "object",
       "properties": {
@@ -21120,6 +21212,27 @@
           "format": "email"
         }
       },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
+    "v1MentionableMember": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        }
+      },
+      "description": "MentionableMember is a member who can view a page.",
       "required": [
         "id",
         "name",

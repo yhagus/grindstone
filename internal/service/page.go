@@ -95,6 +95,19 @@ func pageReferences(found []biz.ResolvedPageReference) []*v1.PageReference {
 	return out
 }
 
+func (s *PageService) ListMentionableMembers(ctx context.Context, in *v1.ListMentionableMembersRequest) (*v1.ListMentionableMembersResponse, error) {
+	page, limit := in.GetPage(), in.GetLimit()
+	members, total, err := s.Pages.MentionableMembers(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId, in.GetQuery(), int(page-1)*int(limit), int(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListMentionableMembersResponse{Page: page, Limit: limit, Total: int32(total)}
+	for _, m := range members {
+		out.Items = append(out.Items, &v1.MentionableMember{Id: m.UserID, Name: m.Name, Email: m.Email})
+	}
+	return out, nil
+}
+
 // exportedAs is how each format is served.
 var exportedAs = map[biz.PageFormat]struct{ extension, contentType string }{
 	biz.MarkdownPage: {".md", "text/markdown; charset=utf-8"},

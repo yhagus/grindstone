@@ -4,7 +4,7 @@ import { projectMessages } from "~/messages/projects";
 import { treeMessages } from "~/messages/tree";
 
 /**
- * The page of the folder or list `nodeId`: its name, the breadcrumbs, what the user can do with it, and in
+ * The page of the folder, list or page `nodeId`: its name, the breadcrumbs, what the user can do with it, and in
  * the slot what it holds. It gives way at once when the tree no longer contains it. `subpage` names a
  * further page about it, whose address continues with `path`.
  */

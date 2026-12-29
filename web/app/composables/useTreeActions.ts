@@ -3,6 +3,7 @@ import {
   ArchiveRestore,
   ArrowDown,
   ArrowUp,
+  FilePlus,
   FolderInput,
   FolderPlus,
   ListPlus,
@@ -62,8 +63,7 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
       const { favorites } = navigation.value;
       const { id: entryId, kind } = entry;
       const node = isReachedNode(entry) ? entry : undefined;
-      const canHold = kind !== "list";
-      const canChange = isPermitted(known, entry, `${kind}.update`);
+      const canChange = canEdit(known, entry);
       const canRestrict = kind === "folder" && isPermitted(known, entry, "membership.assign_roles");
       const pinned = isPinned(entryId);
 
@@ -75,7 +75,7 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           group: "create",
           isFrequent: true,
           opensDialog: true,
-          isOffered: canHold && isPermitted(known, entry, "folder.create"),
+          isOffered: canAdd(known, entry, "folder"),
           run: () => openTreeDialog("create-folder", entryId),
         },
         {
@@ -85,8 +85,18 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           group: "create",
           isFrequent: true,
           opensDialog: true,
-          isOffered: canHold && isPermitted(known, entry, "list.create"),
+          isOffered: canAdd(known, entry, "list"),
           run: () => openTreeDialog("create-list", entryId),
+        },
+        {
+          id: "create-page",
+          label: kind === "page" ? actions.createSubpage : actions.createPage,
+          icon: FilePlus,
+          group: "create",
+          isFrequent: true,
+          opensDialog: true,
+          isOffered: canAdd(known, entry, "page"),
+          run: () => openTreeDialog("create-page", entryId),
         },
         {
           id: "rename",
@@ -149,7 +159,7 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           group: "access",
           isFrequent: true,
           opensDialog: true,
-          isOffered: kind === "folder" && canAssignIn(entry),
+          isOffered: canSharePage(known, entry) || (kind === "folder" && canAssignIn(entry)),
           run: () => openTreeDialog("share", entryId),
         },
         {

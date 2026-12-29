@@ -38,8 +38,8 @@ useHead({
 });
 
 function toPageKey({ matched, params }: RouteLocationNormalizedLoaded): string {
-  const { folder = "", list = "" } = params;
-  return [workspace.value?.id, matched[1]?.path, folder, list].join(":");
+  const { folder = "", list = "", page = "" } = params;
+  return [workspace.value?.id, matched[1]?.path, folder, list, page].join(":");
 }
 
 /** Puts the current address in place of a former one. The rest of the link stays. */
@@ -61,7 +61,7 @@ watch(
 
 <template>
   <!-- Another workspace starts its pages afresh, so that nothing of the previous one stays, and so does
-       another folder or list. A page with pages of its own, which is the second record of the route,
+       another folder, list or page. A page with pages of its own, which is the second record of the route,
        stays while these change. -->
   <div v-if="workspace">
     <NuxtPage :workspace="workspace" :page-key="toPageKey" />

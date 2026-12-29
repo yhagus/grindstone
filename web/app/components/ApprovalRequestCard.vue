@@ -11,8 +11,12 @@ const props = defineProps<{
   workspaceId: string;
   itemId: string;
   request: ApprovalRequest;
-  /** Whether the address leads to it. */
+  /** Whether the user was led to it. */
   isLinked: boolean;
+  /** The approval that the transition requires now, if it requires one. */
+  policy?: ApprovalPolicy;
+  /** Whether the user may make the transition now, as far as the interface knows. */
+  canMove: boolean;
   /** Sends a change and ends once `request` is the state after it, also after a refusal. */
   change: (send: (calls: ApprovalCalls) => Promise<ApprovalRequest>) => Promise<void>;
   /** Runs what takes its own button away. */
@@ -24,8 +28,15 @@ const props = defineProps<{
 const emit = defineEmits<{ done: [outcome: ApprovalOutcome] }>();
 
 const messages = useMessages(approvalMessages);
-const { nameTransition, namePerson, describeSubmission, yourTurn, listAwaited, explainRefusal } =
-  useApprovalTexts();
+const {
+  nameTransition,
+  namePerson,
+  nameFields,
+  describeSubmission,
+  yourTurn,
+  listAwaited,
+  explainRefusal,
+} = useApprovalTexts();
 const { formatDateTime } = useDates();
 const titleId = useId();
 const stepsId = useId();
@@ -50,6 +61,21 @@ const progress = computed(() => {
 });
 const isStuck = computed(() => submission.value.state === "pending" && !props.request.isCurrent);
 
+/** What the approval means for the transition, as long as it can still count. */
+const effects = computed((): string[] => {
+  const { state, isRequired, usedAt } = submission.value;
+  if (!props.policy || !["pending", "approved"].includes(state) || usedAt) return [];
+  const { required, notCounting, endsWith, ready, notGranted } = messages.value.request;
+  if (!isRequired) return [notCounting];
+  const lines: string[] = [];
+  if (state === "pending") lines.push(required);
+  // Elsewhere, the approval waits for the work item to return.
+  else if (props.request.isCurrent) lines.push(props.canMove ? ready : notGranted);
+  const material = nameFields(props.policy.materialFields);
+  if (material) lines.push(endsWith(material));
+  return lines;
+});
+
 const areStepsShown = ref(submission.value.state === "pending" || props.isLinked);
 watch(
   () => props.isLinked,
@@ -57,7 +83,11 @@ watch(
     if (isLinked) areStepsShown.value = true;
   },
 );
+const stepsLabel = computed(() =>
+  areStepsShown.value ? messages.value.request.hideSteps : messages.value.request.showSteps,
+);
 const areEarlierShown = ref(false);
+const earlierLabel = computed(() => messages.value.submissions.show(submission.value.number - 1));
 
 function decide(seen: ApprovalTurn, verdict: ApprovalVerdict): Promise<void> {
   return props.change((calls) => calls.decide(props.request.id, seen, verdict));
@@ -73,37 +103,17 @@ function withdraw(): Promise<void> {
   );
 }
 
-/** What the open form for another submission begins with, and which one that follows. */
-const resubmission = shallowRef<{
-  number: number;
-  start: ApprovalStepDraft[];
-  known: KnownReviewers;
-}>();
+const isResubmitting = ref(false);
 const resubmitButton = useTemplateRef("resubmitButton");
-const isResubmitBlocked = computed(
-  () => !props.request.canResubmit || resubmission.value?.number !== submission.value.number,
-);
 
-function startResubmission(): void {
-  const { number, steps } = submission.value;
-  resubmission.value = {
-    number,
-    start: toApprovalStepDrafts(steps),
-    known: listKnownReviewers(steps),
-  };
-}
-
-async function resubmit(steps: ApprovalStepDefinition[]): Promise<void> {
-  const { value: former } = resubmission;
-  if (!former) return;
-  await props.change((calls) => calls.resubmit(props.request.id, former.number, steps));
-  resubmission.value = undefined;
+function finishResubmission(): void {
+  isResubmitting.value = false;
   areStepsShown.value = true;
   emit("done", "resubmitted");
 }
 
 async function closeResubmission(): Promise<void> {
-  resubmission.value = undefined;
+  isResubmitting.value = false;
   await nextTick();
   resubmitButton.value?.querySelector("button")?.focus();
 }
@@ -120,8 +130,8 @@ async function closeResubmission(): Promise<void> {
     <header class="space-y-1">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 :id="titleId" class="font-semibold wrap-anywhere">{{ title }}</h3>
-        <AutomationMark v-bind="describeSubmission(submission.state)" />
-        <AutomationMark v-if="turn" v-bind="yourTurn" />
+        <StateMark v-bind="describeSubmission(submission.state)" />
+        <StateMark v-if="turn" v-bind="yourTurn" />
       </div>
       <p class="wrap-anywhere text-muted-foreground">
         {{ messages.request.requestedBy(namePerson(request.requester)) }} ·
@@ -145,6 +155,11 @@ async function closeResubmission(): Promise<void> {
       <p class="whitespace-pre-line">{{ rejection.reason }}</p>
     </div>
 
+    <ApprovalEnding :submission="submission" />
+    <div v-if="effects.length > 0" class="space-y-1 wrap-anywhere text-muted-foreground">
+      <p v-for="effect in effects" :key="effect">{{ effect }}</p>
+    </div>
+
     <ApprovalDecisionForm
       :subject="title"
       :turn="turn"
@@ -160,19 +175,20 @@ async function closeResubmission(): Promise<void> {
         class="touch-target"
         :aria-expanded="areStepsShown"
         :aria-controls="stepsId"
+        :aria-label="messages.decide.actionFor(stepsLabel, title)"
         @click="areStepsShown = !areStepsShown"
       >
         <ChevronDown aria-hidden="true" :class="{ '-rotate-90': !areStepsShown }" />
-        {{ areStepsShown ? messages.request.hideSteps : messages.request.showSteps }}
+        {{ stepsLabel }}
       </Button>
-      <span v-if="request.canResubmit && !resubmission" ref="resubmitButton" class="inline-flex">
+      <span v-if="request.canResubmit && !isResubmitting" ref="resubmitButton" class="inline-flex">
         <Button
           type="button"
           variant="outline"
           size="sm"
           class="touch-target"
           :aria-label="messages.decide.actionFor(messages.resubmit.open, title)"
-          @click="startResubmission"
+          @click="isResubmitting = true"
         >
           {{ messages.resubmit.open }}
         </Button>
@@ -189,21 +205,16 @@ async function closeResubmission(): Promise<void> {
 
     <div v-show="areStepsShown" :id="stepsId"><ApprovalSteps :steps="submission.steps" /></div>
 
-    <ApprovalStepsForm
-      v-if="resubmission"
+    <ApprovalResubmission
+      v-if="isResubmitting"
       :workspace-id="workspaceId"
       :item-id="itemId"
-      :start="resubmission.start"
-      :known="resubmission.known"
-      :requester-id="request.requester?.id"
-      :submit-label="messages.resubmit.submit"
-      :blocked="isResubmitBlocked ? messages.resubmit.impossible : undefined"
-      :send="resubmit"
-      :explain="explainRefusal"
+      :request="request"
+      :policy="policy"
+      :change="change"
       @closed="closeResubmission"
-    >
-      <p>{{ messages.resubmit.detail }}</p>
-    </ApprovalStepsForm>
+      @resubmitted="finishResubmission"
+    />
 
     <template v-if="submission.number > 1">
       <Button
@@ -213,10 +224,11 @@ async function closeResubmission(): Promise<void> {
         class="touch-target"
         :aria-expanded="areEarlierShown"
         :aria-controls="earlierId"
+        :aria-label="messages.decide.actionFor(earlierLabel, title)"
         @click="areEarlierShown = !areEarlierShown"
       >
         <ChevronDown aria-hidden="true" :class="{ '-rotate-90': !areEarlierShown }" />
-        {{ messages.submissions.show(submission.number - 1) }}
+        {{ earlierLabel }}
       </Button>
       <div v-show="areEarlierShown" :id="earlierId">
         <ApprovalEarlierSubmissions

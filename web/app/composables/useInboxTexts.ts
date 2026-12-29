@@ -71,6 +71,10 @@ export function useInboxTexts(): InboxTexts {
             : describeChange(actor, change);
         case "approval_decided":
           return describeResult(actor, change, approval);
+        case "approval_invalidated":
+          return approval
+            ? notifications.approval_invalidated(actor, approval.fromStatus, approval.toStatus)
+            : describeChange(actor, change);
         case "reminder":
           return describeSource(reminder?.source);
         default:

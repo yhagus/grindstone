@@ -10,9 +10,11 @@ import { transitionRequirementMessages } from "~/messages/transitionRequirements
  */
 const props = defineProps<{
   workspaceId: string;
-  requirements: readonly (DescribedRequirement & { isMet?: boolean })[];
+  requirements: readonly (DescribedRequirement & Partial<JudgedRequirement>)[];
 }>();
-defineSlots<{ default?(props: { requirement: DescribedRequirement }): unknown }>();
+defineSlots<{
+  default?(props: { requirement: DescribedRequirement & Partial<JudgedRequirement> }): unknown;
+}>();
 
 const messages = useMessages(transitionRequirementMessages);
 const { describeRequirement } = useRequirementTexts(props.workspaceId);
@@ -54,6 +56,9 @@ function toLineKey(requirement: DescribedRequirement, place: number): string | n
           class="block text-muted-foreground"
         >
           {{ messages.outcome.hiddenUnmet }}
+        </span>
+        <span v-if="requirement.approvalState" class="block text-muted-foreground">
+          {{ messages.outcome.approvalStates[requirement.approvalState] }}
         </span>
       </span>
       <span

@@ -5,6 +5,7 @@ import {
   Bell,
   CalendarClock,
   CircleDot,
+  CircleMinus,
   ClipboardCheck,
   MessageSquare,
   MessageSquareDot,
@@ -45,6 +46,7 @@ export const INBOX_KINDS: Record<InboxNotification["kind"], InboxKind> = {
   automation: { icon: Zap },
   approval_requested: { icon: ClipboardCheck, panel: InboxApproval },
   approval_decided: { icon: BadgeCheck, panel: InboxApproval },
+  approval_invalidated: { icon: CircleMinus, panel: InboxApproval },
 };
 
 /** The API can be newer than this build. */

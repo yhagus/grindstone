@@ -23,7 +23,17 @@ const frame = useTemplateRef("frame");
 const countErrorId = useId();
 const chosenKind = ref<AutomationActionKind>("assign");
 const addedId = ref<string>();
-const isFull = computed(() => actions.value.length >= MOST_RULE_ACTIONS);
+const { isFull, add, change, remove, move } = useEditableList(actions, {
+  most: MOST_RULE_ACTIONS,
+  start() {
+    const action = startAction(chosenKind.value);
+    addedId.value = action.id;
+    return action;
+  },
+  frame,
+  // The editor of a comment takes the focus itself, once it is loaded.
+  firstField: (id) => `[data-action-id="${id}"] :is(input, [role='checkbox'])`,
+});
 
 const items = computed(() =>
   actions.value.map((action, index) => ({
@@ -51,34 +61,6 @@ function explain(action: ActionDraft): string | undefined {
   if (problems.some(({ personIndex }) => personIndex !== undefined)) return personGone;
   const isGrantMissing = withoutHeldGrants(listActionGrants(action), props.held).length > 0;
   return isGrantMissing ? needsGrants : undefined;
-}
-
-function change(id: string, edits: Partial<ActionDraft>): void {
-  actions.value = actions.value.map((action) =>
-    action.id === id ? { ...action, ...edits } : action,
-  );
-}
-
-function remove(id: string): void {
-  actions.value = actions.value.filter((action) => action.id !== id);
-}
-
-function move(id: string, step: -1 | 1): void {
-  const from = actions.value.findIndex((action) => action.id === id);
-  const arranged = [...actions.value];
-  arranged.splice(from + step, 0, ...arranged.splice(from, 1));
-  actions.value = arranged;
-}
-
-async function add(): Promise<void> {
-  if (isFull.value) return;
-  const action = startAction(chosenKind.value);
-  addedId.value = action.id;
-  actions.value = [...actions.value, action];
-  await nextTick();
-  // The editor of a comment takes the focus itself, once it is loaded.
-  const fields = frame.value?.querySelector(`[data-action-id="${action.id}"]`);
-  fields?.querySelector<HTMLElement>("input, [role='checkbox']")?.focus();
 }
 </script>
 

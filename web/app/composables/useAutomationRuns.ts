@@ -8,9 +8,6 @@ export interface AutomationRuns {
   /** Why nothing is loaded, for `<LoadFailure>`. */
   failure: Readonly<ShallowRef<unknown>>;
   hasEarlier: ComputedRef<boolean>;
-  isLoadingEarlier: Readonly<Ref<boolean>>;
-  /** Why the last call of `loadEarlier` brought nothing. */
-  problem: Readonly<ShallowRef<unknown>>;
   loadEarlier(): Promise<void>;
   reload(): Promise<unknown>;
 }
@@ -30,8 +27,6 @@ export function useAutomationRuns(
 ): AutomationRuns {
   const { $live } = useNuxtApp();
   const { loadRuns } = useAutomationRequests(workspaceId);
-  const isLoadingEarlier = ref(false);
-  const problem = shallowRef<unknown>();
 
   async function readAsMuch(
     shown: RunList | undefined,
@@ -39,17 +34,13 @@ export function useAutomationRuns(
   ): Promise<RunList> {
     // Otherwise, nobody would learn of a change between the first answer and the first message.
     if (!shown) await $live.untilSubscribed(workspaceId);
-    const count = shown?.items.length ?? 0;
-    const limit = Math.min(MOST_RUNS, Math.max(RUNS_AT_ONCE, count));
-    noteRequests(1);
-    let { items, nextCursor }: RunList = await loadRuns(subject, { limit });
-    while (nextCursor && items.length < count) {
-      noteRequests(1);
-      const page = await loadRuns(subject, { limit: RUNS_AT_ONCE, cursor: nextCursor });
-      items = [...items, ...page.items];
-      nextCursor = page.nextCursor;
-    }
-    return { items, nextCursor };
+    return readAsMuchAgain({
+      count: shown?.items.length ?? 0,
+      atOnce: RUNS_AT_ONCE,
+      most: MOST_RUNS,
+      loadPage: (query) => loadRuns(subject, query),
+      noteRequests,
+    });
   }
 
   const {
@@ -96,27 +87,15 @@ export function useAutomationRuns(
     runs: computed(() => list.value?.items),
     failure,
     hasEarlier: computed(() => list.value?.nextCursor !== undefined),
-    isLoadingEarlier,
-    problem,
-    async loadEarlier() {
-      if (isLoadingEarlier.value) return;
-      isLoadingEarlier.value = true;
-      problem.value = undefined;
-      try {
-        await extend(
-          ({ nextCursor }) =>
-            nextCursor ? loadRuns(subject, { limit: RUNS_AT_ONCE, cursor: nextCursor }) : undefined,
-          (shown, page) => ({
-            items: [...shown.items, ...page.items],
-            nextCursor: page.nextCursor,
-          }),
-        );
-      } catch (error) {
-        problem.value = error;
-      } finally {
-        isLoadingEarlier.value = false;
-      }
-    },
+    loadEarlier: () =>
+      extend(
+        ({ nextCursor }) =>
+          nextCursor ? loadRuns(subject, { limit: RUNS_AT_ONCE, cursor: nextCursor }) : undefined,
+        (shown, page) => ({
+          items: [...shown.items, ...page.items],
+          nextCursor: page.nextCursor,
+        }),
+      ),
     reload: () => load(),
   };
 }

@@ -49,6 +49,8 @@ export const workItemFilterMessages = defineMessages({
       count === 1 ? "Filter: 1 condition" : `Filter: ${count} conditions`,
     loading: "Loading the fields",
     match: { label: "Which conditions have to hold", all: "All of these", any: "Any of these" },
+    /** Above the conditions of a filter that nobody can change here. */
+    holding: { all: "All of these hold:", any: "Any of these holds:" },
     empty: "Add a condition to narrow down the work items.",
     /** `position` is such as 2.1 for the first one in the second group. */
     condition: (position: string) => `Condition ${position}`,
@@ -147,6 +149,7 @@ export const workItemFilterMessages = defineMessages({
       all: "Semua syarat ini",
       any: "Salah satu syarat ini",
     },
+    holding: { all: "Semua ini terpenuhi:", any: "Salah satu dari ini terpenuhi:" },
     empty: "Tambahkan syarat untuk mempersempit item kerja.",
     condition: (position: string) => `Syarat ${position}`,
     group: (position: string) => `Grup ${position}`,

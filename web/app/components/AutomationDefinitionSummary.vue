@@ -11,10 +11,13 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(automationMessages);
-const { describeEvent } = useAutomationTexts(props.workspaceId);
-const { statuses } = useAutomationStatuses(props.workspaceId, props.rule.place);
-const { describeAction } = useAutomationActionTexts(props.workspaceId);
+const {
+  describeAction,
+  failure: peopleFailure,
+  reload: reloadPeople,
+} = useAutomationActionTexts(props.workspaceId);
 
+const actions = computed(() => props.rule.definition?.actions ?? []);
 const filter = computed(() => startFilter(props.rule.definition?.filter));
 
 function isWithheld(part: "trigger" | "filter" | "actions"): boolean {
@@ -29,8 +32,12 @@ function isWithheld(part: "trigger" | "filter" | "actions"): boolean {
       <dd v-if="isWithheld('trigger')" class="text-muted-foreground">
         {{ messages.summary.hiddenPart }}
       </dd>
-      <dd v-else-if="rule.definition?.trigger" class="wrap-anywhere">
-        {{ describeEvent(rule.definition.trigger, statuses) }}
+      <dd v-else-if="rule.definition?.trigger">
+        <AutomationEventSummary
+          :workspace-id="workspaceId"
+          :place="rule.place"
+          :event="rule.definition.trigger"
+        />
       </dd>
     </div>
     <div class="space-y-1">
@@ -54,11 +61,7 @@ function isWithheld(part: "trigger" | "filter" | "actions"): boolean {
       </dd>
       <dd v-else>
         <ol class="list-decimal space-y-1 ps-5">
-          <li
-            v-for="(action, index) in rule.definition?.actions ?? []"
-            :key="index"
-            class="wrap-anywhere"
-          >
+          <li v-for="(action, index) in actions" :key="index" class="wrap-anywhere">
             {{ describeAction(action) }}
             <LazyRichText
               v-if="action.text"
@@ -68,6 +71,12 @@ function isWithheld(part: "trigger" | "filter" | "actions"): boolean {
             />
           </li>
         </ol>
+        <LoadFailure
+          v-if="peopleFailure && actions.some(namesPeople)"
+          :error="peopleFailure"
+          class="mt-2"
+          @retry="reloadPeople"
+        />
       </dd>
     </div>
     <div v-if="rule.definition?.timeZone" class="space-y-1">

@@ -158,6 +158,12 @@ interface AutomationMessages {
     unsaved: string;
     savedAtOnce: string;
     refused: string;
+    /** What became of the rule in a place after a change, read out. */
+    done: {
+      excluded: (place: string) => string;
+      included: (place: string) => string;
+      stillExcluded: (place: string) => string;
+    };
   };
   matches: {
     title: string;
@@ -177,6 +183,7 @@ interface AutomationMessages {
     title: string;
     detail: string;
     item: string;
+    chooseItem: string;
     event: string;
     presentStatus: string;
     submit: string;
@@ -190,6 +197,8 @@ interface AutomationMessages {
     presentState: string;
     /** What a rule does, in a few words, and why. */
     outcomes: Record<AutomationOutcome["outcome"], { label: string; detail: string }>;
+    /** Stands for what a later version of the API knows. */
+    unknownOutcome: { label: string; detail: string };
   };
   summary: {
     trigger: string;
@@ -198,8 +207,6 @@ interface AutomationMessages {
     timeZone: string;
     grants: string;
     everyItem: string;
-    all: string;
-    any: string;
     hiddenPart: string;
     created: string;
     entered: (to: string) => string;
@@ -431,6 +438,12 @@ export const automationMessages = defineMessages<AutomationMessages>({
       unsaved: "They are saved together with the new rule.",
       savedAtOnce: "Changes here are saved at once, apart from the rest of the rule.",
       refused: "One of these places is gone or no longer below the place of the rule.",
+      done: {
+        excluded: (place) => `The rule does nothing any more in: ${place}.`,
+        included: (place) => `The rule applies again in: ${place}.`,
+        stillExcluded: (place) =>
+          `A place above is left out too, so the rule still does nothing in: ${place}.`,
+      },
     },
     matches: {
       title: "Matching work items",
@@ -453,6 +466,7 @@ export const automationMessages = defineMessages<AutomationMessages>({
       detail:
         "Choose a work item and an event to see which rules would run and why the others would not. This is only a preview: no action is run and nothing is changed.",
       item: "Work item",
+      chooseItem: "Choose a work item.",
       event: "Event",
       presentStatus: "Its present status",
       submit: "Check the rules",
@@ -486,6 +500,10 @@ export const automationMessages = defineMessages<AutomationMessages>({
           detail: "The answer would tell you something that you may not view.",
         },
       },
+      unknownOutcome: {
+        label: "Another answer",
+        detail: "This version of the page does not know the answer. Load the page again.",
+      },
     },
     summary: {
       trigger: "When",
@@ -494,8 +512,6 @@ export const automationMessages = defineMessages<AutomationMessages>({
       timeZone: "Time zone",
       grants: "Permissions",
       everyItem: "Every work item",
-      all: "All of these hold:",
-      any: "Any of these holds:",
       hiddenPart: "Not shown, because it names something that you may not view.",
       created: "A work item is created",
       entered: (to) => `A work item enters the status ${to}`,
@@ -731,6 +747,12 @@ export const automationMessages = defineMessages<AutomationMessages>({
       savedAtOnce: "Perubahan di sini langsung disimpan, terpisah dari bagian aturan lainnya.",
       refused:
         "Salah satu tempat ini sudah tidak ada atau tidak lagi berada di bawah tempat aturan.",
+      done: {
+        excluded: (place) => `Aturan tidak lagi melakukan apa pun di: ${place}.`,
+        included: (place) => `Aturan berlaku lagi di: ${place}.`,
+        stillExcluded: (place) =>
+          `Tempat di atasnya juga dikecualikan, jadi aturan tetap tidak melakukan apa pun di: ${place}.`,
+      },
     },
     matches: {
       title: "Item kerja yang cocok",
@@ -753,6 +775,7 @@ export const automationMessages = defineMessages<AutomationMessages>({
       detail:
         "Pilih item kerja dan kejadian untuk melihat aturan mana yang akan berjalan dan mengapa yang lain tidak. Ini hanya pratinjau: tidak ada tindakan yang dijalankan dan tidak ada yang diubah.",
       item: "Item kerja",
+      chooseItem: "Pilih item kerja.",
       event: "Kejadian",
       presentStatus: "Statusnya sekarang",
       submit: "Periksa aturan",
@@ -787,6 +810,10 @@ export const automationMessages = defineMessages<AutomationMessages>({
           detail: "Jawabannya akan memberi tahu sesuatu yang tidak dapat Anda lihat.",
         },
       },
+      unknownOutcome: {
+        label: "Jawaban lain",
+        detail: "Versi halaman ini belum mengenal jawabannya. Muat ulang halaman.",
+      },
     },
     summary: {
       trigger: "Ketika",
@@ -795,8 +822,6 @@ export const automationMessages = defineMessages<AutomationMessages>({
       timeZone: "Zona waktu",
       grants: "Izin",
       everyItem: "Setiap item kerja",
-      all: "Semua ini terpenuhi:",
-      any: "Salah satu dari ini terpenuhi:",
       hiddenPart: "Tidak ditampilkan, karena menyebut sesuatu yang tidak dapat Anda lihat.",
       created: "Item kerja dibuat",
       entered: (to) => `Item kerja masuk ke status ${to}`,

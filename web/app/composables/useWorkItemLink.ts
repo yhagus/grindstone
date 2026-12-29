@@ -15,3 +15,18 @@ export function useWorkItemLink(
     return commentId ? { path, query: { comment: commentId } } : path;
   };
 }
+
+/**
+ * Links to the approval that a work item needs for its next status, in the same way. The section there shows the
+ * request, or begins one.
+ */
+export function useRequiredApprovalLink(
+  readSlug: () => string,
+): (key: string, toStatusId: string) => RouteLocationRaw {
+  const route = useRoute();
+  const workItems = useWorkItemNavigation();
+  return (key, toStatusId) =>
+    workItems.value
+      ? toOpenWorkItem(route.query, key, undefined, toStatusId)
+      : { path: toWorkItemPath(readSlug(), key), query: { approvalFor: toStatusId } };
+}

@@ -41,11 +41,17 @@ export function rebaseTemplate(
   edited: WorkItemTemplateContent,
   stored: WorkItemTemplateContent,
 ): WorkItemTemplateContent {
-  const merged: Partial<NewWorkItem> = {
-    ...stored.values,
-    ...findDifferences(before.values, edited.values),
-  };
-  const isRemoved = (field: string) => field in before.values && !(field in edited.values);
-  const values = keepFields(merged, (field) => !isRemoved(field));
+  const values = rebaseSavedValues(before.values, edited.values, stored.values);
   return { ...rebaseContent(before, edited, stored), values };
+}
+
+/** Makes the changes that lead from `before` to `edited` in `stored`, also those that leave a field out. */
+export function rebaseSavedValues(
+  before: Partial<NewWorkItem>,
+  edited: Partial<NewWorkItem>,
+  stored: Partial<NewWorkItem>,
+): Partial<NewWorkItem> {
+  const merged: Partial<NewWorkItem> = { ...stored, ...findDifferences(before, edited) };
+  const isRemoved = (field: string) => field in before && !(field in edited);
+  return keepFields(merged, (field) => !isRemoved(field));
 }

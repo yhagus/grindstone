@@ -531,6 +531,17 @@ These parts are for every layout that shows work items over time:
 
 `useWorkItemContext()` has what the page knows of single work items: which one is selected or chosen, the names behind their IDs, and what the user may change. `<WorkItemEntry>` shows one as a card on the Board with all of that.
 
+### Recurring work items
+
+`/atlas/recurring-work-items` lists the schedules on which lists get new work items, for everybody with `recurring_work_item.manage` in the workspace or in one of its places. `/atlas/lists/<list ID>/recurring-work-items` has those of one list. The [README of the API](../README.md#recurring-work-items) has the rules.
+
+- `app/pages/[workspace]/recurring-work-items.vue` is the frame: it checks the permission and hands the tree to the pages below it. `[schedule].vue` loads one schedule for its page and its form. What belongs to a schedule besides is a section of `[schedule]/index.vue`.
+- `useRecurringWorkItemRequests()` holds every request, `useRecurringWorkItemErrors()` puts a refusal beside its field, and `useRecurringWorkItemRefusals()` explains the others.
+- The form keeps the inputs of every pattern, so that nothing is lost when the user tries another one. `toRecurrence()` sends only what the chosen pattern uses, because the API refuses the rest.
+- Only the API knows the dates. `useRecurrencePreview()` asks for them when the input rests. `formatLocalDateTime()` writes them as the clocks of the schedule show them, never in the time zone of the user.
+- `<WorkItemValueFields>` edits what work items start with, for a schedule and for a [template](#work-item-settings). With a `list`, it offers what that takes from the user. `<RecurringWorkItemValues>` names the values that another list does not take and leaves them out only when the user says so.
+- `findScheduleObstacle()` says why the user can do less with a schedule: its project is archived, its list is in the Trash, or they may not create work items there.
+
 ### Work item settings
 
 `/atlas/work-item-settings` holds the types, `/atlas/work-item-settings/priorities` the priorities, `/atlas/work-item-settings/estimation` the [estimation scales](#estimation) and `/atlas/work-item-settings/templates` the templates of the workspace. Every member may read them, and those with `work_item.configure` change them and find the page in the navigation. The order of the priorities is their rank. `app/pages/[workspace]/work-item-settings.vue` is the frame: to add a page, put it into the directory beside it and give it a line in `screens`.

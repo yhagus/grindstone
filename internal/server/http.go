@@ -159,8 +159,6 @@ func encodeFile(w http.ResponseWriter, contentType, name string, content []byte)
 	h := w.Header()
 	h.Set("Content-Type", contentType)
 	h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
-	// Pages of another trusted origin can read the name only then.
-	h.Set("Access-Control-Expose-Headers", "Content-Disposition")
 	h.Set("Cache-Control", "no-store")
 	h.Set("Content-Length", strconv.Itoa(len(content)))
 	_, err := w.Write(content)

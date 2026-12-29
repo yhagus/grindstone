@@ -3,6 +3,7 @@ syntax = "proto3";
 package api.workspace.v1;
 
 import "api/policy/v1/policy.proto";
+import "api/workspace/v1/page.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/struct.proto";
@@ -93,6 +94,8 @@ message PageVersionContentView {
   // As that of PageContentView.
   google.protobuf.Struct content = 2;
   string text = 3;
+  // What the content refers to, as far as the caller may know it now.
+  repeated PageReference references = 4;
 }
 
 // PageComparison says what changed on a page between two of its states.
@@ -107,6 +110,8 @@ message PageComparison {
   // Whether the states differ so much that some blocks count as removed and added although
   // parts of them are the same.
   bool simplified = 5;
+  // What either state refers to, each once, as far as the caller may know it now.
+  repeated PageReference references = 6;
 }
 
 // PageBlockChange is a block of a comparison.

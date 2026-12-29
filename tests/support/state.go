@@ -56,10 +56,23 @@ func (s *State) exec(t *testing.T, query string, args ...any) {
 // count a delivery that waits for the row as well.
 func (s *State) HoldRow(t *testing.T, table, id string) (release func()) {
 	t.Helper()
+	s.awaitEvents(t)
+	return s.HoldRowNow(t, table, id)
+}
+
+// HoldPageDocument locks what is written on the page as HoldRow does.
+func (s *State) HoldPageDocument(t *testing.T, pageID string) (release func()) {
+	t.Helper()
+	s.awaitEvents(t)
+	return s.hold(t, "SELECT 1 FROM page_documents WHERE page_id = $1 FOR UPDATE", pageID)
+}
+
+// awaitEvents gives a running worker some time to finish its events.
+func (s *State) awaitEvents(t *testing.T) {
+	t.Helper()
 	for deadline := time.Now().Add(10 * time.Second); s.UnfinishedEvents(t) > 0 && time.Now().Before(deadline); {
 		time.Sleep(20 * time.Millisecond)
 	}
-	return s.HoldRowNow(t, table, id)
 }
 
 // HoldRowNow is HoldRow while events are still being delivered.

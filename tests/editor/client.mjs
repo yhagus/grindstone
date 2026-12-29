@@ -25,6 +25,10 @@ const { Collaboration } = await import("@tiptap/extension-collaboration");
 const { CollaborationCaret } = await import("@tiptap/extension-collaboration-caret");
 const { hasUnknownContent, listPageExtensions, PAGE_FIELD } =
   await import("../../web/app/utils/pageExtensions.ts");
+const { PagePassageMarks, readPassages, showPassageMarks } =
+  await import("../../web/app/utils/pagePassageMarks.ts");
+const { findText, quoteText, toAnchor, toRange } =
+  await import("../../web/app/utils/pagePassages.ts");
 const { encodeAccessToken } = await import("../../web/app/utils/pageProtocol.ts");
 const { createPageSession } = await import("../../web/app/utils/pageSession.ts");
 
@@ -88,6 +92,39 @@ const commands = {
     const end = start + view.state.doc.child(block).nodeSize;
     tab.editor.commands.setTextSelection(side === "start" ? start + 1 : end - 1);
     for (const character of text) press(view, character);
+  },
+  /** Types in place of what is between two positions of the document. Without `text`, that is only deleted. */
+  replace({ from, to, text }) {
+    const { view } = tab.editor;
+    if (!view.editable) return;
+    tab.editor.commands.setTextSelection({ from, to });
+    for (const character of text || "\b") press(view, character);
+  },
+  /** What the application takes of a selection: its text, the quote that it shows, and the anchor for the API. */
+  select({ from, to }) {
+    const { state } = tab.editor;
+    const range = findText(state.doc, { from, to });
+    if (!range) return undefined;
+    return { ...range, quote: quoteText(state.doc, range), anchor: toAnchor(state, range) };
+  },
+  /** Where the place of a passage, as the API gives it, leads in this editor. */
+  locate({ place }) {
+    const { state } = tab.editor;
+    const range = toRange(state, place);
+    return range && { ...range, quote: quoteText(state.doc, range) };
+  },
+  /** Marks the place of a passage in the text, in place of the one before. */
+  mark({ place: { start, end } }) {
+    showPassageMarks(tab.editor.view, [
+      { id: "passage", kind: "thread", isActive: false, start, end },
+    ]);
+  },
+  /** The marked passage where it is now, with the text that is drawn as marked. */
+  readMark() {
+    const { state, view } = tab.editor;
+    const drawn = [...view.dom.querySelectorAll('[data-passage="passage"]')];
+    const range = readPassages(state).get("passage");
+    return range && { ...range, quote: drawn.map(({ textContent }) => textContent).join("") };
   },
   look: () => describeTab(tab),
   /** Every node and mark that the editor knows, and their attributes as `heading.level`. */
@@ -169,6 +206,7 @@ function showEditor(opened) {
     element: document.createElement("div"),
     extensions: [
       ...listPageExtensions(),
+      PagePassageMarks,
       Collaboration.configure({ document: shared.doc, field: PAGE_FIELD }),
       CollaborationCaret.configure({ provider: { awareness: shared.awareness }, user: {} }),
     ],
@@ -176,10 +214,13 @@ function showEditor(opened) {
   });
 }
 
+const NAMED_KEYS = { "\n": "Enter", "\b": "Backspace" };
+
 /** Offers a key to the extensions as a browser does. The browser itself types what none of them takes. */
 function press(view, character) {
-  if (character === "\n") {
-    const event = new KeyboardEvent("keydown", { key: "Enter" });
+  const key = NAMED_KEYS[character];
+  if (key) {
+    const event = new KeyboardEvent("keydown", { key });
     view.someProp("handleKeyDown", (handle) => handle(view, event));
     return;
   }

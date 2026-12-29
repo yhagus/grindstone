@@ -31,6 +31,9 @@ type Library interface {
 // Document is one replica.
 type Document interface {
 	Apply(update []byte) error
+	// Record applies update and returns everything that this changed, which is what the server stores
+	// and sends to the others. It is nil when nothing changed.
+	Record(update []byte) ([]byte, error)
 	// Pending reports whether applied updates wait for others.
 	Pending() bool
 	State() []byte

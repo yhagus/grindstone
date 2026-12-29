@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-var libraries = map[string]Library{"Deln0r": Delnor{}, "reearth": Reearth{}}
+var libraries = map[string]Library{"Deln0r": Delnor{KeepFormats: true}, "reearth": Reearth{KeepFormats: true}}
 
 type sample struct {
 	Name    string
@@ -69,7 +69,8 @@ func raw(updates []hexBytes) [][]byte {
 }
 
 // normal removes the differences JSON and Tiptap make without meaning one:
-// null attributes, the order of marks and the types of numbers.
+// null attributes, the order of marks, the types of numbers and where a text
+// is cut.
 func normal(t *testing.T, n Node) Node {
 	t.Helper()
 	body, err := json.Marshal(n)
@@ -90,10 +91,20 @@ func normal(t *testing.T, n Node) Node {
 				n.Marks[i].Attrs = nil
 			}
 		}
-		sortMarks(n.Marks)
-		for i := range n.Content {
-			clean(&n.Content[i])
+		if sortMarks(n.Marks); len(n.Marks) == 0 {
+			n.Marks = nil
 		}
+		var content []Node
+		for _, child := range n.Content {
+			clean(&child)
+			// Texts side by side with the same marks are one for the editor.
+			if last := len(content) - 1; last >= 0 && child.Type == "text" && content[last].Type == "text" && reflect.DeepEqual(content[last].Marks, child.Marks) {
+				content[last].Text += child.Text
+				continue
+			}
+			content = append(content, child)
+		}
+		n.Content = content
 	}
 	clean(&plain)
 	return plain

@@ -26,6 +26,7 @@ func testPageEditing(t *testing.T, redis tc.Container) {
 	replicaAddr, _, _ := startServer(t, settings...)
 	a, replica := newRoleAdmin(t, addr), "http://"+replicaAddr
 	t.Run("concurrent edits", func(t *testing.T) { testConcurrentPageEdits(t, a) })
+	t.Run("overlapping formats", func(t *testing.T) { testOverlappingPageFormats(t, a) })
 	t.Run("missed messages", func(t *testing.T) { testMissedPageEdits(t, a) })
 	t.Run("duplicates", func(t *testing.T) { testDuplicatePageEdits(t, a, replica) })
 	t.Run("restart", func(t *testing.T) { testPageRestart(t, a) })
@@ -89,6 +90,33 @@ func testConcurrentPageEdits(t *testing.T, a identityAdmin) {
 	late := s.openEditor(t, a.base, s.owner, s.page)
 	if got := late.text(); got != "Ada was here, shared, said Bo" {
 		t.Errorf("a later editor sees %q", got)
+	}
+}
+
+// testOverlappingPageFormats writes formats that overlap where somebody else deletes the text. Yjs tidies
+// formats after a change of others, and what it removes depends on what it has by then. A server that did
+// so too would remove the start of the format that Bo's editor keeps.
+func testOverlappingPageFormats(t *testing.T, a identityAdmin) {
+	s := a.newPageTeam(t, "editing-formats")
+	ada, bo := s.openEditor(t, a.base, s.owner, s.page), s.openEditor(t, a.base, s.member, s.page)
+	ada.save(t, paragraph("a-b"))
+	bo.awaitText(t, "a-b")
+	bo.save(t, struck(0, 0, 1))
+	bo.save(t, struck(0, 2, 1))
+	ada.save(t, erased(0, 0, 2))
+	// Bo has not seen that when he joins the two passages.
+	bo.save(t, struck(0, 1, 1))
+	bo.awaitText(t, "b")
+
+	want := `{"content":[{"content":[{"marks":[{"type":"strike"}],"text":"b","type":"text"}],"type":"paragraph"}],"type":"doc"}`
+	if got := compact(t, string(s.contentOf(t, s.member, s.page).Content)); got != want {
+		t.Errorf("the content is %s, want %s", got, want)
+	}
+	late := s.openEditor(t, a.base, s.owner, s.page)
+	for who, e := range map[string]*editor{"Bo": bo, "a later editor": late} {
+		if got, want := root(e.doc).ToString(), "<paragraph><strike>b</strike></paragraph>"; got != want {
+			t.Errorf("%s sees %s, want %s", who, got, want)
+		}
 	}
 }
 

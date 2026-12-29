@@ -1303,8 +1303,8 @@ project, a folder or a list, and applies there and to everything below. A worker
 ##### Automation runs
 
 A change of a work item and the runs of the rules that wait for it are committed together. A refused change starts nothing: it needs the rights of whoever makes it, whatever a rule could do
-afterwards. For each enabled rule that reaches the work item and leaves out none of its places, the change records a run and an outbox event of the kind `automation.run`, which a
-[worker](#background-processing) carries out.
+afterwards. For each rule that waits for it where the work item is, the change records a run, and an outbox event of the kind `automation.run`, which a [worker](#background-processing) carries out.
+A rule that is disabled or leaves out the place gets no such event: its run is skipped at once.
 
 - `status.entered` waits for a transition, also in an edit of several work items. A status that is replaced with a change of the workflow or of the list starts no rule. `field.changed` waits for every other
   way in which a field gets another value.
@@ -1323,6 +1323,44 @@ afterwards. For each enabled rule that reaches the work item and leaves out none
 - `notify` puts a notification of the kind `automation` into the [inbox](#inbox) of each of the people who may view the work item, also of the initiator. It cannot be muted. Followers and new assignees hear of the
   other actions as of any change.
 
+##### History of automation runs
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/automation-rules/{ruleId}/runs?limit=20&cursor=<nextCursor>` | `automation.view` or `automation.manage` at the place of the rule | Lists the runs of a rule, the newest first |
+| `GET …/work-items/{itemId}/automation-runs?limit=20&cursor=<nextCursor>` | `automation.view` or `automation.manage` at the list, and a view of the work item | Lists the runs of all rules about a work item |
+| `GET …/automation-runs/{runId}` | One of the two, and a view of the work item | Shows a run in full. `runId` is that of `automation` in the history, a comment and a notification |
+
+- A run has the rule and its definition as they were at the event, the event as `activityId` with `happenedAt`, the `initiator`, the automation identity as `identityId`, and its `state`:
+
+| `state` | Means |
+| --- | --- |
+| `pending` | A worker still has to finish it |
+| `done` | Every action had its effect |
+| `failed` | An action was refused, or every attempt met an error: `attempts_exhausted` |
+| `skipped` | It ended before the first action or between two, for its `reason` |
+| `withheld` | The outcome would tell the caller about a field that they may not view on the work item |
+
+| `reason` of a skipped run | Means |
+| --- | --- |
+| `rule_disabled`, `excluded` | The rule was disabled, or left out the place of the work item, at the event or later. Without `attempts` it was at the event |
+| `conditions_not_met` | The filter did not choose the work item, or no longer |
+| `loop`, `chain_limit` | The rule ran before in the same chain, or the chain got too long |
+| `rule_deleted`, `rule_changed`, `rule_broken`, `missing_grant` | The rule is gone, has another definition, names something that is gone, or lacks a grant |
+| `out_of_place`, `work_item_unavailable` | The work item left the place of the rule, or is archived or in the Trash |
+
+- `chain` has the runs that led to this one, the first one first. It is empty when a person made the change.
+- `actions` has the result of each action at its position in the definition: `pending`, `done`, `failed` with the code of the refusal, or `skipped`. `attempt` is the number of the attempt that took it.
+- `attempts` keeps every attempt with its times and its `outcome`: `finished`, `error`, `interrupted` when the worker stopped, `lost` when it was killed, or `running`. `stoppedAtAction` is the position of the
+  action that it did not get past. The next attempt goes on there and changes nothing about the earlier ones, so there is no other way to repeat a run. When no attempt is left the run fails, also when
+  the last worker was killed.
+- Every request applies the rights that the caller has then. A run about a work item that they may not view is missing, and so is one that a change of a field started which they may not view there. Both answer 404.
+  A definition loses the parts in `withheld`, as that of a [rule](#automation-rules) does. When the caller may not view a field in the filter, all results are hidden. The result of `assign` and `set_due_date` is hidden from who
+  may not view both fields that decide about it: the assignees and the primary one, or the start and the due date.
+- A rule from a place where the caller may not see any is hidden in the runs of a work item, with its outcome. In a `chain` such a rule is hidden as well.
+- Who may view a work item but no automation gets 403, and knows of a run what `automation` in the history says.
+- The runs stay when the rule is deleted, with `isDeleted`, for whoever has the permission at its former place. Once that place is gone too, the rule is hidden from everybody. A run goes with its work item.
+
 #### Live updates
 
 `GET /api/v1/live` opens a WebSocket that tells a client what to read again. It carries IDs and never values: the client
@@ -1338,6 +1376,7 @@ reads those through the operations above, which apply its rights. Every message 
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
 | `{"type":"comments","workspaceId":"…","changed":["<ID>"]}` | The [discussion](#comments) of these work items changed, and with it their history, but nothing else about them. The viewer may view each |
+| `{"type":"automation_runs","workspaceId":"…","changed":["<ID>"]}` | An [automation run](#history-of-automation-runs) about these work items began or went on. The viewer may view each, and the automation rules at its place or above |
 | `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
 | `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items did at once, those that show them included, or messages were lost |
@@ -1375,7 +1414,7 @@ listens there. Who may view a work item is read from the database when a replica
 `recordingPool` in `internal/data/recording.go` sees each statement of the application. An operation that writes
 a table which `tableEffects` does not list there causes a `refresh`, so describe a change more precisely where that is too much. One that
 changes sessions names them with `noteSessions`, or else every replica checks all of its connections. A
-new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. What an [automation rule](#automation-runs) changes is announced like the change of a person, and its runs are not. Changes made with `psql` announce
+new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. What an [automation rule](#automation-runs) changes is announced like the change of a person, and its runs are in `automation_runs`. Changes made with `psql` announce
 nothing.
 
 #### Drafts and templates

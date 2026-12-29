@@ -32,7 +32,7 @@ func chosen(event, inbox, email, push string) string {
 	return `{"event":"` + event + `","inbox":` + inbox + `,"email":"` + email + `","push":"` + push + `"}`
 }
 
-var notificationEvents = []string{"assignments", "mentions", "replies", "status_changes", "due_dates", "followed_items"}
+var notificationEvents = []string{"assignments", "mentions", "replies", "status_changes", "due_dates", "approvals", "followed_items"}
 
 // everyEvent writes the same choice for each group of events.
 func everyEvent(inbox, email, push string) string {

@@ -13,20 +13,21 @@ type NotificationEvent string
 
 const (
 	// AssignmentEvents are those of work items and of comments.
-	AssignmentEvents   NotificationEvent = "assignments"
-	MentionEvents      NotificationEvent = "mentions"
-	ReplyEvents        NotificationEvent = "replies"
-	StatusEvents       NotificationEvent = "status_changes"
-	DueDateEvents      NotificationEvent = "due_dates"
+	AssignmentEvents NotificationEvent = "assignments"
+	MentionEvents    NotificationEvent = "mentions"
+	ReplyEvents      NotificationEvent = "replies"
+	StatusEvents     NotificationEvent = "status_changes"
+	DueDateEvents    NotificationEvent = "due_dates"
+	// ApprovalEvents are requests for a review and their results.
+	ApprovalEvents     NotificationEvent = "approvals"
 	FollowedItemEvents NotificationEvent = "followed_items"
 )
 
 // NotificationEvents has every group in the order in which a client shows them.
 //
-// Requests for an approval (Spec 14) become a group of their own here: add it with its
-// NotificationKind to eventOf, to the checks of notification_choices in a migration, and to the
-// phrases of internal/notice.
-var NotificationEvents = []NotificationEvent{AssignmentEvents, MentionEvents, ReplyEvents, StatusEvents, DueDateEvents, FollowedItemEvents}
+// Another group needs its NotificationKind in eventOf, the checks of notification_choices in a
+// migration, and the phrases of internal/notice.
+var NotificationEvents = []NotificationEvent{AssignmentEvents, MentionEvents, ReplyEvents, StatusEvents, DueDateEvents, ApprovalEvents, FollowedItemEvents}
 
 // eventOf has the group of every kind for which there is a choice. The others always arrive in
 // the inbox and nowhere else: somebody who sets a reminder wants it, and who manages a rule chose
@@ -38,6 +39,8 @@ var eventOf = map[NotificationKind]NotificationEvent{
 	ReplyNotification:           ReplyEvents,
 	StatusNotification:          StatusEvents,
 	DueNotification:             DueDateEvents,
+	ReviewNotification:          ApprovalEvents,
+	ReviewedNotification:        ApprovalEvents,
 	SubscribedNotification:      FollowedItemEvents,
 }
 

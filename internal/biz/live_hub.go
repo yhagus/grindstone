@@ -378,7 +378,7 @@ func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChang
 	for i, item := range c.Items {
 		itemIDs[i] = item.ID
 	}
-	itemIDs = slices.Concat(itemIDs, c.Discussions, c.Runs)
+	itemIDs = slices.Concat(itemIDs, c.Discussions, c.Runs, c.Approvals)
 	for _, s := range c.Subscriptions {
 		itemIDs = append(itemIDs, s.ItemID)
 	}

@@ -176,7 +176,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "automation.view", "automation.manage", "page.view", "page.create", "comment.create", "comment.moderate", "attachment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "automation.view", "automation.manage", "page.view", "page.create", "comment.create", "comment.moderate", "attachment.create", "approval.request",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -408,19 +408,28 @@ var (
 	reminderView = object(map[string]shape{"id": id, "note": text, "localTime": text, "timeZone": text, "remindAt": instant, "createdAt": instant,
 		"source?": *object(map[string]shape{"kind": oneOf("work_item", "comment"), "isAvailable": boolean, "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 			"comment?": *object(map[string]shape{"id": id, "threadId": id, "excerpt": text})})})
-	reminderTarget   = object(map[string]shape{"itemId?": id, "commentId?": id})
+	reminderTarget    = object(map[string]shape{"itemId?": id, "commentId?": id})
+	submissionState   = oneOf("pending", "approved", "rejected", "withdrawn")
+	approvalSubmitted = object(map[string]shape{"number": integer, "state": submissionState, "submittedBy?": *object(map[string]shape{"id": id, "name": text}), "submittedAt": instant, "closedAt?": instant,
+		"steps": arrayOf(*object(map[string]shape{"threshold": integer, "state": oneOf("waiting", "open", "approved", "rejected", "closed"),
+			"reviewers": arrayOf(*object(map[string]shape{"id": id, "name?": text, "isEligible": boolean})), "roles": arrayOf(*object(map[string]shape{"id": id, "name?": text, "isHidden": boolean})),
+			"decisions": arrayOf(*object(map[string]shape{"reviewer?": *object(map[string]shape{"id": id, "name": text}), "decision": oneOf("approved", "rejected"), "reason?": text, "decidedAt": instant}))}))})
+	approvalView = object(map[string]shape{"id": id, "fromStatus": *object(map[string]shape{"id": id, "name": text}), "toStatus": *object(map[string]shape{"id": id, "name": text}),
+		"requester?": *object(map[string]shape{"id": id, "name": text}), "createdAt": instant, "submission": *approvalSubmitted, "isCurrent": boolean, "canDecide": boolean, "canWithdraw": boolean, "canResubmit": boolean})
+	approvalSteps    = arrayOf(*object(map[string]shape{"threshold": integer, "userIds?": arrayOf(id), "roleIds?": arrayOf(id)}))
 	inboxEntriesView = object(map[string]shape{"nextCursor?": text, "asOf?": instant, "items": arrayOf(*object(map[string]shape{
 		"groupKey": text, "count": integer, "unreadCount": integer,
 		"notifications": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder", "automation"),
+			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder", "automation", "approval_requested", "approval_decided"),
 			"automation?": automationSourceView, "actor?": *object(map[string]shape{"id": id, "name": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 			"comment?": *object(map[string]shape{"id": id, "threadId": id}),
 			"change?":  *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
 			"excerpt":  text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant, "dueDate?": text, "reminder?": *reminderView,
+			"approval?": *object(map[string]shape{"requestId": id, "submission": integer, "step?": integer, "state": submissionState, "fromStatus": text, "toStatus": text, "canDecide": boolean}),
 		})),
 	}))})
 	eventDeliveries = arrayOf(*object(map[string]shape{
-		"event": oneOf("assignments", "mentions", "replies", "status_changes", "due_dates", "followed_items"), "inbox": boolean,
+		"event": oneOf("assignments", "mentions", "replies", "status_changes", "due_dates", "approvals", "followed_items"), "inbox": boolean,
 		"email": oneOf("off", "immediate", "daily"), "push": oneOf("off", "immediate"),
 	}))
 	quietHours               = object(map[string]shape{"from": text, "until": text})
@@ -448,7 +457,8 @@ var (
 		"nextCursor?": id,
 		"items": arrayOf(*object(map[string]shape{
 			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "attached", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored", "commented", "comment_deleted", "thread_resolved", "thread_reopened",
-				"comment_assigned", "comment_unassigned", "comment_assignment_completed", "comment_assignment_reopened", "comment_converted"), "at": instant,
+				"comment_assigned", "comment_unassigned", "comment_assignment_completed", "comment_assignment_reopened", "comment_converted",
+				"approval_requested", "approval_granted", "approval_rejected", "approval_withdrawn"), "at": instant,
 			"actor":       *object(map[string]shape{"kind": oneOf("user", "automation"), "id?": id, "name?": text}),
 			"automation?": automationSourceView,
 			"changes":     arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
@@ -581,7 +591,7 @@ var (
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
 			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
-			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED", "AUTOMATION_RULE_CHANGED",
+			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED", "AUTOMATION_RULE_CHANGED", "APPROVAL_CHANGED", "APPROVAL_OPEN", "APPROVAL_STEP_NOT_OPEN", "APPROVAL_ALREADY_DECIDED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
@@ -984,6 +994,23 @@ var operations = map[string]operation{
 	"AutomationService_ListWorkItemAutomationRuns": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-runs", status: 200, reply: automationRunPage,
 		query: map[string]shape{"cursor": id, "limit": integer}},
 	"AutomationService_GetAutomationRun": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}", status: 200, reply: automationRunDetails},
+	"ApprovalService_ListApprovalRequests": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*approvalView), "nextCursor?": id, "canRequest": boolean}), query: map[string]shape{"cursor": id, "limit": integer}},
+	"ApprovalService_CreateApprovalRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests", status: 201, reply: approvalView,
+		request: object(map[string]shape{"fromStatusId": id, "toStatusId": id, "steps": approvalSteps})},
+	"ApprovalService_GetApprovalRequest": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}", status: 200, reply: approvalView},
+	"ApprovalService_ListApprovalSubmissions": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/submissions", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*approvalSubmitted), "nextCursor?": integer}), query: map[string]shape{"cursor": integer, "limit": integer}},
+	"ApprovalService_ResubmitApprovalRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/submissions", status: 201, reply: approvalView,
+		request: object(map[string]shape{"submission": integer, "steps?": approvalSteps})},
+	"ApprovalService_DecideApprovalRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/decisions", status: 201, reply: approvalView,
+		request: object(map[string]shape{"submission": integer, "step": integer, "decision": oneOf("approved", "rejected"), "reason?": text})},
+	"ApprovalService_WithdrawApprovalRequest": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/withdrawal", status: 200, reply: approvalView,
+		request: object(map[string]shape{"submission": integer})},
+	"ApprovalService_ListApprovalReviewers": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-reviewers", status: 200,
+		reply: object(map[string]shape{"people": arrayOf(*object(map[string]shape{"id": id, "name": text, "email": email})), "total": integer, "page": integer, "limit": integer,
+			"roles": arrayOf(*object(map[string]shape{"id": id, "name": text, "peopleCount": integer}))}),
+		query: map[string]shape{"query": text, "page": integer, "limit": integer}},
 	"WorkItemTemplateService_ListWorkItemTemplates": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-templates", status: 200, reply: new(arrayOf(*workItemTemplateView)),
 		query: map[string]shape{"listId": id}},
 	"WorkItemTemplateService_CreateWorkItemTemplate": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-templates", status: 201, reply: workItemTemplateView,
@@ -1694,7 +1721,7 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "CustomFieldService_CreateCustomField", request{token: owner, params: workspaceID, body: `{"key":"qa_engineer","name":"QA engineer","type":"user"}`})
 
 	// Work items.
-	working, _ := c.ok(t, "WorkflowService_CreateWorkflow", request{token: owner, params: workspaceID, body: `{"name":"Working","statuses":[` + newStatus("Open", "#3e63dd", order[0]) + `]}`})
+	working, _ := c.ok(t, "WorkflowService_CreateWorkflow", request{token: owner, params: workspaceID, body: `{"name":"Working","statuses":[` + newStatus("Open", "#3e63dd", order[0]) + "," + newStatus("Reviewed", "#3e63dd", order[0]) + `]}`})
 	itemProject, _ := c.ok(t, "ProjectService_CreateProject", request{token: owner, params: workspaceID, body: `{"name":"Items","identifier":"ITEM","workflowId":"` + field(t, working, "id") + `"}`})
 	itemProjectID := []string{workspaceID[0], field(t, itemProject, "id")}
 	itemLabel, _ := c.ok(t, "ProjectWorkItemService_CreateLabel", request{token: owner, params: itemProjectID, body: `{"name":"Backend","color":"#0091ff"}`})
@@ -2240,6 +2267,40 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkItemService_FollowWorkItem", request{token: guestToken, params: toldID})
 	c.ok(t, "WorkItemService_UnfollowWorkItem", request{token: guestToken, params: toldID})
 	c.fail(t, "WorkItemService_FollowWorkItem", request{token: guestToken, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	// The former owner reviews it, first by name and then by role.
+	workingID := []string{workspaceID[0], field(t, working, "id")}
+	redrawn, _ := c.ok(t, "WorkflowService_GetWorkflow", request{token: guestToken, params: workingID})
+	reviewed := field(t, redrawn.(map[string]any)["statuses"].([]any)[1], "id")
+	c.ok(t, "WorkflowService_AddWorkflowTransition", request{token: guestToken, params: workingID, body: changing(redrawn, `"fromStatusId":"`+field(t, told, "statusId")+`","toStatusId":"`+reviewed+`"`)})
+	panel, _ := c.ok(t, "ApprovalService_ListApprovalReviewers", request{token: guestToken, params: toldID, query: "?query=&page=1&limit=1"})
+	c.fail(t, "ApprovalService_ListApprovalReviewers", request{token: guestToken, params: toldID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	asking := func(step string) request {
+		return request{token: guestToken, params: toldID, body: `{"fromStatusId":"` + field(t, told, "statusId") + `","toStatusId":"` + reviewed + `","steps":[{` + step + `}]}`}
+	}
+	named := asking(`"threshold":1,"userIds":["` + assigneeID + `"]`)
+	c.fail(t, "ApprovalService_CreateApprovalRequest", request{token: guestToken, params: toldID}, 400, "VALIDATION_FAILED", "fromStatusId", "steps", "toStatusId")
+	c.fail(t, "ApprovalService_CreateApprovalRequest", asking(`"threshold":3,"userIds":["`+assigneeID+`","`+unknown+`"],"roleIds":["`+unknown+`"]`), 400, "VALIDATION_FAILED", "steps.0.roleIds.0", "steps.0.threshold", "steps.0.userIds.1")
+	asked, _ := c.ok(t, "ApprovalService_CreateApprovalRequest", named)
+	c.fail(t, "ApprovalService_CreateApprovalRequest", named, 409, "APPROVAL_OPEN")
+	askedID := append(slices.Clone(toldID), field(t, asked, "id"))
+	deciding := request{token: owner, params: askedID, body: `{"submission":1,"step":0,"decision":"rejected","reason":"Too early"}`}
+	c.fail(t, "ApprovalService_DecideApprovalRequest", request{token: owner, params: askedID}, 400, "VALIDATION_FAILED", "decision", "step", "submission")
+	c.fail(t, "ApprovalService_DecideApprovalRequest", request{token: owner, params: askedID, body: `{"submission":1,"step":0,"decision":"rejected"}`}, 400, "VALIDATION_FAILED", "reason")
+	c.ok(t, "ApprovalService_DecideApprovalRequest", deciding)
+	c.fail(t, "ApprovalService_DecideApprovalRequest", deciding, 409, "APPROVAL_ALREADY_DECIDED")
+	c.ok(t, "ApprovalService_ResubmitApprovalRequest", request{token: guestToken, params: askedID,
+		body: `{"submission":1,"steps":[{"threshold":1,"userIds":["` + assigneeID + `"]},{"threshold":1,"roleIds":["` + field(t, panel.(map[string]any)["roles"].([]any)[0], "id") + `"]}]}`})
+	c.fail(t, "ApprovalService_ResubmitApprovalRequest", request{token: guestToken, params: askedID, body: `{"submission":1}`}, 409, "APPROVAL_CHANGED")
+	c.fail(t, "ApprovalService_DecideApprovalRequest", request{token: owner, params: askedID, body: `{"submission":2,"step":1,"decision":"approved"}`}, 409, "APPROVAL_STEP_NOT_OPEN")
+	c.ok(t, "ApprovalService_ListApprovalSubmissions", request{token: owner, params: askedID, query: "?cursor=3&limit=1"})
+	c.fail(t, "ApprovalService_ListApprovalSubmissions", request{token: owner, params: askedID, query: "?cursor=0"}, 400, "VALIDATION_FAILED", "cursor")
+	c.ok(t, "ApprovalService_GetApprovalRequest", request{token: owner, params: askedID})
+	c.fail(t, "ApprovalService_GetApprovalRequest", request{token: owner, params: append(slices.Clone(toldID), unknown)}, 404, "NOT_FOUND")
+	c.ok(t, "ApprovalService_WithdrawApprovalRequest", request{token: guestToken, params: askedID, body: `{"submission":2}`})
+	c.fail(t, "ApprovalService_WithdrawApprovalRequest", request{token: guestToken, params: askedID, body: `{"submission":2}`}, 409, "APPROVAL_CHANGED")
+	c.ok(t, "ApprovalService_CreateApprovalRequest", named)
+	c.ok(t, "ApprovalService_ListApprovalRequests", request{token: owner, params: toldID, query: "?limit=1"})
+	c.fail(t, "ApprovalService_ListApprovalRequests", request{token: owner, params: toldID, query: "?cursor=" + unknown}, 400, "VALIDATION_FAILED", "cursor")
 	var inboxed any
 	support.Poll(t, 30*time.Second, "the notifications of the former owner", func() bool {
 		inboxed, _ = c.ok(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?limit=1"})

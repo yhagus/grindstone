@@ -1376,6 +1376,7 @@ reads those through the operations above, which apply its rights. Every message 
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
 | `{"type":"comments","workspaceId":"…","changed":["<ID>"]}` | The [discussion](#comments) of these work items changed, and with it their history, but nothing else about them. The viewer may view each |
+| `{"type":"approvals","workspaceId":"…","changed":["<ID>"]}` | An [approval request](#approvals) of these work items is new or changed, and with it their history. The viewer may view each |
 | `{"type":"automation_runs","workspaceId":"…","changed":["<ID>"]}` | An [automation run](#history-of-automation-runs) about these work items began or went on. The viewer may view each, and the automation rules at its place or above |
 | `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
@@ -1640,6 +1641,45 @@ Whoever creates a work item, is assigned to it or to a comment, comments on it o
 does not count. Whoever stopped stays out until they follow it
 again themselves. The subscription ends with the membership.
 
+#### Approvals
+
+Somebody can ask others whether a work item may take a transition from its present status. The reviewers decide in ordered steps, and every round stays with its decisions. A request gates
+nothing by itself: whoever takes the transition needs its [grant](#workflows) and everything that it requires, with or without an approval. The paths follow
+`/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`. Everything needs `work_item.view` there as well.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/approval-requests?limit=20&cursor=<nextCursor>` | | Lists the requests, the newest first, each with its latest `submission` |
+| `GET …/approval-requests/{requestId}` | | Shows a request |
+| `GET …/approval-requests/{requestId}/submissions?limit=20&cursor=<nextCursor>` | | Lists every submission with its decisions, the latest first |
+| `GET …/approval-reviewers?query=ada&page=1&limit=20` | `approval.request` | Offers the people and roles that a request can name |
+| `POST …/approval-requests` with `{"fromStatusId": "<status ID>", "toStatusId": "<status ID>", "steps": [{"threshold": 2, "userIds": [], "roleIds": []}]}` | `approval.request` | Requests an approval |
+| `POST …/approval-requests/{requestId}/decisions` with `{"submission": 1, "step": 0, "decision": "rejected", "reason": "Notes are missing"}` | To be a reviewer of the open step | Decides |
+| `POST …/approval-requests/{requestId}/submissions` with `{"submission": 1, "steps": []}` | `approval.request` | Submits a rejected or withdrawn request again. Without `steps` the former ones count |
+| `PUT …/approval-requests/{requestId}/withdrawal` with `{"submission": 1}` | `approval.request`, or to be who asked | Ends a pending submission |
+
+- A request has up to 10 steps, which open one after the other. In a step the reviewers decide in any order. It is over once `threshold` different people approved, and the last one approves the submission. One rejection,
+  which needs a `reason`, ends the submission.
+- The reviewers of a step are the people in `userIds` and whoever holds one of the `roleIds` where the work item is: in the [nearest scope](#roles-of-a-workspace) with roles of theirs. That is judged when they decide, so a role that somebody
+  got or lost since the request counts, and who left the workspace or may not view the work item any more decides nothing. What they decided before stays.
+- A person decides once in each step, also when they are a reviewer by name and by role. Whoever requested the approval or submitted it last cannot decide about it, whatever roles they hold.
+- A request names the status that the caller saw. It is refused with 409 `STATUS_CHANGED` in another one, and with 400 `VALIDATION_FAILED` on `toStatusId` when the workflow does not lead there, on a person or role that
+  `approval-reviewers` does not offer, such as `steps.0.userIds.1`, and on a `threshold` that the people who could decide now cannot reach.
+- A work item has one pending request for each transition, otherwise 409 `APPROVAL_OPEN`.
+- `submission` and `step` say what the caller saw. A decision answers 409 `APPROVAL_ALREADY_DECIDED` for a second one in a step, 409 `APPROVAL_STEP_NOT_OPEN` before the earlier steps are over, and 409 `APPROVAL_CHANGED`
+  when the step or the submission is over. Every other change answers `APPROVAL_CHANGED` as well unless the submission is the latest one and in the right state.
+- `isCurrent` is false once the work item left the status, its workflow lost the transition, or it is archived. Then nobody can decide: 409 `STATUS_CHANGED`, `WORK_ITEM_ARCHIVED` or `PROJECT_ARCHIVED`. The request stays pending and goes on when the
+  work item returns, or can be withdrawn meanwhile unless it is archived.
+- The states of a submission are `pending`, `approved`, `rejected` and `withdrawn`, and those of a step `waiting`, `open`, `approved`, `rejected` and `closed`, which got no result. `canDecide`, `canWithdraw`, `canResubmit` and, in the list,
+  `canRequest` tell what the caller can do now.
+- Everybody who may view the work item sees its requests with the names of the people, the decisions and the reasons. The name of a role shows only to who may request approvals there, may read the [roles](#roles-of-a-workspace) or holds it. For
+  others it has `isHidden`. Without a view of the work item a request answers 404, like one that does not exist, and so it does in the [Trash](#trash).
+- When a step opens, those who can decide in it then get an [inbox](#inbox) notification, as their [settings](#notification-settings) for `approvals` say, and who asked gets one with the result. Somebody who becomes a reviewer later finds
+  the request on the work item. Followers hear nothing of a review.
+- The history of the work item gets `approval_requested`, `approval_granted`, `approval_rejected` and `approval_withdrawn`, without a reason. Outbox events of the kinds `approval.opened` and `approval.decided` hold IDs.
+- The work item keeps its `updatedAt`. Decisions, submissions and changes of a work item wait for the same lock, so each sees the result of the one before.
+- The presets Owner, Admin and Member hold `approval.request`. The [audit trail](#audit-records) records refused changes.
+
 #### Inbox
 
 Every member has an inbox in each workspace. Workers fill it from the committed changes of others, without mail or any other service:
@@ -1647,6 +1687,8 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `kind` | Who gets it |
 | --- | --- |
 | `automation` | Whom an [automation rule](#automation-runs) notifies |
+| `approval_requested` | Whoever can decide in a step of an [approval request](#approvals), when it opens |
+| `approval_decided` | Whoever requested the approval or submitted it last, once the reviewers approved or rejected it |
 | `assigned_item` | Whoever is newly assigned to a work item |
 | `assigned_comment` | Whoever a comment is newly assigned to |
 | `mention` | Whoever a comment or description newly mentions |
@@ -1656,7 +1698,7 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `reminder` | Whoever set a [reminder](#reminders) for themselves |
 | `due` | Whoever is assigned to an open work item, when its due date [comes near](#approaching-due-dates) |
 
-One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `automation`, `assigned_item`, `assigned_comment`,
+One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `automation`, `approval_requested`, `approval_decided`, `assigned_item`, `assigned_comment`,
 `mention`, `reply`, `due`, `status`, then `subscribed`. Nobody hears of what they did themselves, and a reopened thread is no news.
 
 | Operation | Does |
@@ -1668,17 +1710,18 @@ One event gives one person at most one notification, of the most specific kind t
 
 - The views are `all`, `unread`, `mentions`, `replies`, `assigned_comments`, `assigned_work_items`, `reminders`, `snoozed` and `archived`. Only the last two hold what is
   set aside. A snooze ends by itself, and the notification comes back as the newest one.
-- An entry has the notifications of the view about one thread, or the others about one work item, or one reminder: `count` of them, `unreadCount` and the latest 5. `groupKeys`
+- An entry has the notifications of the view about one thread, one approval request, or the others about one work item, or one reminder: `count` of them, `unreadCount` and the latest 5. `groupKeys`
   concern the ones in `view`, so name `archived` to bring an entry back.
 - `asOf` is the moment up to which a list and its further pages reach. Send it as `until`, and what arrived later stays as it is.
 - A change ignores what the caller does not find, and answers the new counts. Work items, assignments and discussions stay as they are, and so does everybody else's inbox.
 - A notification stores only what it is about. The key, title, names and `excerpt` are those of now, and the change names only fields that the caller may view.
   Without access to the source the notification is in no list and no count, except a [reminder](#reminders), which stays without its source. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
   work item or the membership.
+- `approval` holds the `requestId`, the `submission`, its present `state`, the names of both statuses and, for `approval_requested`, the `step` and whether the caller `canDecide` in it now. So a client can offer the decision in the inbox.
 - The access counts at the delivery as well: whoever has none then gets nothing, also not later.
 - Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. The [notification settings](#notification-settings)
   of the recipient decide there where it goes.
-- Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `comments` and `refresh`, which can change what an entry shows or whether it is there.
+- Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `comments`, `approvals` and `refresh`, which can change what an entry shows or whether it is there.
 
 #### Reminders
 
@@ -1728,6 +1771,7 @@ A choice is `{"event": "mentions", "inbox": true, "email": "daily", "push": "imm
 | `replies` | `reply` |
 | `status_changes` | `status` |
 | `due_dates` | `due` |
+| `approvals` | `approval_requested`, `approval_decided` |
 | `followed_items` | `subscribed` |
 
 - A choice for a project comes before the one for the workspace.
@@ -1741,8 +1785,7 @@ A choice is `{"event": "mentions", "inbox": true, "email": "daily", "push": "imm
   when they end. The inbox fills as always. An end that a clock change repeats or skips is always a moment to come.
 - Hours and days are in the time zone of the [preferences](#preferences). While those leave it to the device, the last `timeZone` that a client sent here counts, and then UTC. Clients send that
   of the device with each change. The language of mail and push follows the same order, with the `Accept-Language` header of that change.
-- Reminders have no choice. They always arrive in the inbox, and only there. Approval requests become a group of their own with Spec 14: see `NotificationEvents` in
-  `internal/biz/notification_settings.go`.
+- Reminders have no choice. They always arrive in the inbox, and only there.
 
 Mail and push messages are outbox events that name the notification and nothing else. A worker checks when each leaves whether the recipient is still a member with an enabled Staff identity, may
 view the source, wants the channel and has the notification unread, neither archived nor snoozed. Otherwise the event ends as `expired`. They contain the key of the work item, who did what and a link, and
@@ -2176,7 +2219,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, of their approval requests, such as `approval.decide` with a `request_id`, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of automation rules, such as `automation_rule.exclude` with a `rule_id` and the place, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup

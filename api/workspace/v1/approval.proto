@@ -1,0 +1,246 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// ApprovalService asks chosen reviewers whether a work item may take a transition. The use case
+// checks who may do what on the work item.
+service ApprovalService {
+  rpc ListApprovalRequests(ListApprovalRequestsRequest) returns (ListApprovalRequestsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/approval-requests"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetApprovalRequest(GetApprovalRequestRequest) returns (ApprovalRequestView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/approval-requests/{request_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListApprovalSubmissions(ListApprovalSubmissionsRequest) returns (ListApprovalSubmissionsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/approval-requests/{request_id}/submissions"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ListApprovalReviewers offers whom the caller can name as reviewers of the work item.
+  rpc ListApprovalReviewers(ListApprovalReviewersRequest) returns (ListApprovalReviewersResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/approval-reviewers"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateApprovalRequest(CreateApprovalRequestRequest) returns (ApprovalRequestView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/approval-requests" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ResubmitApprovalRequest starts the review anew and keeps the former submissions.
+  rpc ResubmitApprovalRequest(ResubmitApprovalRequestRequest) returns (ApprovalRequestView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/approval-requests/{request_id}/submissions" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DecideApprovalRequest(DecideApprovalRequestRequest) returns (ApprovalRequestView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/approval-requests/{request_id}/decisions" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc WithdrawApprovalRequest(WithdrawApprovalRequestRequest) returns (ApprovalRequestView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/approval-requests/{request_id}/withdrawal" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// ApprovalStepDefinition is a step to ask for. Its reviewers are the named people and whoever holds
+// one of the roles where the work item is when they decide.
+message ApprovalStepDefinition {
+  option (buf.validate.message).cel = {
+    id: "approval_step.reviewers"
+    message: "name people or roles"
+    expression: "size(this.user_ids) + size(this.role_ids) > 0"
+  };
+  // How many of them have to approve.
+  int32 threshold = 1 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  repeated string user_ids = 2 [(buf.validate.field).repeated = {
+    unique: true
+    max_items: 50
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  repeated string role_ids = 3 [(buf.validate.field).repeated = {
+    unique: true
+    max_items: 20
+    items: {
+      string: {uuid: true}
+    }
+  }];
+}
+
+// ApprovalSubmission is one round of a review.
+message ApprovalSubmission {
+  message Step {
+    message Reviewer {
+      string id = 1;
+      // Absent once the account is deleted.
+      optional string name = 2;
+      // Whether they may view the work item and decide now.
+      bool is_eligible = 3;
+    }
+    message Role {
+      string id = 1;
+      // Absent when it is hidden, and once the role is deleted.
+      optional string name = 2;
+      // Set for a caller who may neither request approvals here nor read the roles, and does not hold it.
+      bool is_hidden = 3;
+    }
+    message Decision {
+      // Absent once the account is deleted.
+      optional WorkItemView.Person reviewer = 1;
+      string decision = 2;
+      // Absent for an approval.
+      optional string reason = 3;
+      google.protobuf.Timestamp decided_at = 4;
+    }
+    int32 threshold = 1;
+    string state = 2;
+    repeated Reviewer reviewers = 3;
+    repeated Role roles = 4;
+    // The first one first.
+    repeated Decision decisions = 5;
+  }
+  // From 1 in each request.
+  int32 number = 1;
+  string state = 2;
+  // Absent once the account is deleted.
+  optional WorkItemView.Person submitted_by = 3;
+  google.protobuf.Timestamp submitted_at = 4;
+  // Absent while it is pending.
+  optional google.protobuf.Timestamp closed_at = 5;
+  // In the order in which they open.
+  repeated Step steps = 6;
+}
+
+message ApprovalRequestView {
+  // Status is named as it was when the approval was requested.
+  message Status {
+    string id = 1;
+    string name = 2;
+  }
+  string id = 1;
+  Status from_status = 2;
+  Status to_status = 3;
+  // Absent once the account is deleted.
+  optional WorkItemView.Person requester = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // The latest one, whose number is how many there are.
+  ApprovalSubmission submission = 6;
+  // Whether the work item can still take the transition from its present status, whatever it requires.
+  bool is_current = 7;
+  bool can_decide = 8;
+  bool can_withdraw = 9;
+  bool can_resubmit = 10;
+}
+
+message ListApprovalRequestsRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // next_cursor of the page before.
+  optional string cursor = 3 [(buf.validate.field).string.uuid = true];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListApprovalRequestsResponse {
+  // The newest first.
+  repeated ApprovalRequestView items = 1;
+  // Absent on the last page.
+  optional string next_cursor = 2;
+  // Whether the caller may request an approval of the work item now.
+  bool can_request = 3;
+}
+message GetApprovalRequestRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string request_id = 3;
+}
+message ListApprovalSubmissionsRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string request_id = 3;
+  // next_cursor of the page before.
+  optional int32 cursor = 4 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 5 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListApprovalSubmissionsResponse {
+  // The latest first.
+  repeated ApprovalSubmission items = 1;
+  // Absent on the last page.
+  optional int32 next_cursor = 2;
+}
+message ListApprovalReviewersRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // A part of the name or the email address of a person, in any case.
+  optional string query = 3 [(buf.validate.field).string.max_len = 200];
+  optional int32 page = 4 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 5 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListApprovalReviewersResponse {
+  message Person {
+    string id = 1;
+    string name = 2;
+    string email = 3;
+  }
+  message Role {
+    string id = 1;
+    string name = 2;
+    // How many people besides the caller could decide now because of it.
+    int32 people_count = 3;
+  }
+  // Other people who may view the work item, by name.
+  repeated Person people = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+  // Every role that somebody else holds where the work item is, by name.
+  repeated Role roles = 5;
+}
+message CreateApprovalRequestRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // The status that the caller saw.
+  string from_status_id = 3 [(buf.validate.field).string.uuid = true];
+  string to_status_id = 4 [(buf.validate.field).string.uuid = true];
+  // In the order in which they open.
+  repeated ApprovalStepDefinition steps = 5 [(buf.validate.field).repeated = {min_items: 1 max_items: 10}];
+}
+message ResubmitApprovalRequestRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string request_id = 3;
+  // The number of the latest one that the caller saw.
+  int32 submission = 4 [(buf.validate.field).int32.gte = 1];
+  // Empty for the steps of the latest one.
+  repeated ApprovalStepDefinition steps = 5 [(buf.validate.field).repeated.max_items = 10];
+}
+message DecideApprovalRequestRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string request_id = 3;
+  // The number of the submission that the caller saw.
+  int32 submission = 4 [(buf.validate.field).int32.gte = 1];
+  // The position of the step, from 0.
+  optional int32 step = 5 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).int32 = {gte: 0 lte: 9}
+  ];
+  string decision = 6 [(buf.validate.field).string = {
+    in: ["approved", "rejected"]
+  }];
+  // Why it is rejected. Leave it out of an approval.
+  optional string reason = 7 [(buf.validate.field).string = {max_len: 2000 pattern: "^[^\\x00]*$"}];
+}
+message WithdrawApprovalRequestRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string request_id = 3;
+  // The number of the submission that the caller saw.
+  int32 submission = 4 [(buf.validate.field).int32.gte = 1];
+}

@@ -58,6 +58,8 @@ type WorkspaceChange struct {
 	Discussions []string `json:"discussions,omitempty"`
 	// Runs are the IDs of the work items about which a run of an automation rule began or went on.
 	Runs []string `json:"runs,omitempty"`
+	// Approvals are the IDs of the work items whose approval requests changed.
+	Approvals []string `json:"approvals,omitempty"`
 	// Inboxes are the IDs of the users whose notifications changed. Only they learn of it.
 	Inboxes []string `json:"inboxes,omitempty"`
 	// Subscriptions are those that began or ended. Only the subscriber learns of it, as of a
@@ -73,7 +75,7 @@ type SubscriptionChange struct {
 
 // concerns reports whether c can mean something to the user. What is private to others does not.
 func (c WorkspaceChange) concerns(userID string) bool {
-	return c.Wide || len(c.Items)+len(c.Views)+len(c.Discussions)+len(c.Runs) > 0 || slices.Contains(c.Inboxes, userID) ||
+	return c.Wide || len(c.Items)+len(c.Views)+len(c.Discussions)+len(c.Runs)+len(c.Approvals) > 0 || slices.Contains(c.Inboxes, userID) ||
 		slices.ContainsFunc(c.Subscriptions, func(s SubscriptionChange) bool { return s.UserID == userID })
 }
 
@@ -128,11 +130,11 @@ func (c LiveChange) Merge(next LiveChange) LiveChange {
 }
 
 func (c WorkspaceChange) merge(next WorkspaceChange) WorkspaceChange {
-	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems || len(c.Runs)+len(next.Runs) > maxMergedItems || len(c.Inboxes)+len(next.Inboxes) > maxMergedItems ||
+	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems || len(c.Runs)+len(next.Runs) > maxMergedItems || len(c.Approvals)+len(next.Approvals) > maxMergedItems || len(c.Inboxes)+len(next.Inboxes) > maxMergedItems ||
 		len(c.Subscriptions)+len(next.Subscriptions) > maxMergedItems {
 		return WorkspaceChange{Wide: true}
 	}
-	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Views: slices.Concat(c.Views, next.Views), Discussions: slices.Concat(c.Discussions, next.Discussions), Runs: slices.Concat(c.Runs, next.Runs),
+	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Views: slices.Concat(c.Views, next.Views), Discussions: slices.Concat(c.Discussions, next.Discussions), Runs: slices.Concat(c.Runs, next.Runs), Approvals: slices.Concat(c.Approvals, next.Approvals),
 		Inboxes: slices.Concat(c.Inboxes, next.Inboxes), Subscriptions: slices.Concat(c.Subscriptions, next.Subscriptions)}
 }
 
@@ -153,6 +155,8 @@ const (
 	// LiveRuns names work items whose history of automation runs to read again, and with it that of
 	// their rules.
 	LiveRuns LiveEventKind = "automation_runs"
+	// LiveApprovals names work items whose approval requests to read again, and with them their history.
+	LiveApprovals LiveEventKind = "approvals"
 	// LiveInbox says that the notifications or the reminders of the viewer changed. Nobody else gets it.
 	LiveInbox LiveEventKind = "inbox"
 	// LiveRefresh says that anything can have changed, the rights of the viewer included.
@@ -164,7 +168,7 @@ type LiveEvent struct {
 	Kind LiveEventKind
 	// WorkspaceID is spelled as the viewer spelled it.
 	WorkspaceID string
-	// Changed is for LiveWorkItems, LiveComments and LiveRuns, and Removed only for the first. The viewer
+	// Changed is for LiveWorkItems, LiveComments, LiveRuns and LiveApprovals, and Removed only for the first. The viewer
 	// may view the former and could view the latter before.
 	Changed, Removed []string
 }
@@ -181,6 +185,10 @@ func liveEvents(state AccessState, items map[string]PlacedItem, userID string, c
 		events = append(events, e)
 	}
 	if e := commentEvent(state, items, userID, c.Discussions); len(e.Changed) > 0 {
+		events = append(events, e)
+	}
+	if e := commentEvent(state, items, userID, c.Approvals); len(e.Changed) > 0 {
+		e.Kind = LiveApprovals
 		events = append(events, e)
 	}
 	if e := runEvent(state, items, userID, c.Runs); len(e.Changed) > 0 {
@@ -201,11 +209,16 @@ func liveEvents(state AccessState, items map[string]PlacedItem, userID string, c
 
 // views reports whether the user may view the work item with id where a says.
 func (a ItemAccess) views(state AccessState, userID, id string) bool {
-	return state.DecideOn(userID, Resource{Kind: WorkItemResource, ID: id, ScopeID: a.ScopeID, CreatorID: a.CreatorID, AssigneeIDs: a.AssigneeIDs}).Allows(ViewWorkItem)
+	return state.DecideOn(userID, a.resource(id)).Allows(ViewWorkItem)
 }
 
-// commentEvent names those of the work items with ids, which had a change in their discussion,
-// that the user may view now.
+// resource returns the work item with id as access to it is decided, except for the identity of a rule.
+func (a ItemAccess) resource(id string) Resource {
+	return Resource{Kind: WorkItemResource, ID: id, ScopeID: a.ScopeID, CreatorID: a.CreatorID, AssigneeIDs: a.AssigneeIDs}
+}
+
+// commentEvent names those of the work items with ids, which had a change in their discussion or in
+// their approval requests, that the user may view now.
 func commentEvent(state AccessState, items map[string]PlacedItem, userID string, ids []string) LiveEvent {
 	event := LiveEvent{Kind: LiveComments}
 	for _, id := range ids {

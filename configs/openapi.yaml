@@ -1253,6 +1253,52 @@ openapiOptions:
         description: >-
           Returns a run in full: the rule as it was, what led to it, the result of every action and every attempt. Needs automation.view or automation.manage at the place of the rule or at the
           work item. Answers 404 NOT_FOUND for a run that the histories leave out.
+    - method: api.workspace.v1.ApprovalService.ListApprovalRequests
+      option:
+        description: >-
+          Lists the approval requests of a work item, the newest first, each with its latest submission. Send nextCursor as cursor for the next page. Needs work_item.view. Fails with 400
+          VALIDATION_FAILED on cursor for anything but a request of the work item.
+    - method: api.workspace.v1.ApprovalService.GetApprovalRequest
+      option: {description: Returns an approval request with its latest submission. Needs work_item.view.}
+    - method: api.workspace.v1.ApprovalService.ListApprovalSubmissions
+      option:
+        description: >-
+          Lists every submission of an approval request with the decisions about it, the latest first. Send nextCursor as cursor for the next page. Needs work_item.view.
+    - method: api.workspace.v1.ApprovalService.ListApprovalReviewers
+      option:
+        description: >-
+          Offers the reviewers that the caller can choose for a work item: a page of the other people who may view it, by name, and every role that one of them holds where it is. Needs
+          work_item.view and approval.request.
+    - method: api.workspace.v1.ApprovalService.CreateApprovalRequest
+      option:
+        description: >-
+          Asks reviewers whether the work item may take a transition from its present status, notifies those of the first step and tells the history of the work item. The answer moves nothing by itself.
+          Needs work_item.view and approval.request. Fails with 409 STATUS_CHANGED when the work item is not in fromStatusId, 409 APPROVAL_OPEN while another request for the transition is pending,
+          409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on toStatusId unless the workflow leads there, on a member of userIds who asks or cannot see the work item, on a
+          member of roleIds that nobody else holds there, and on a threshold above the number of people who could decide in the step now.
+        responses:
+          "201": {description: The approval was requested., schema: {jsonSchema: {ref: .api.workspace.v1.ApprovalRequestView}}}
+    - method: api.workspace.v1.ApprovalService.ResubmitApprovalRequest
+      option:
+        description: >-
+          Starts another review after a rejection or withdrawal, with the steps of the latest submission unless the request names others. The former submissions stay with their decisions. Fails with 409
+          APPROVAL_CHANGED unless submission is the latest one and rejected or withdrawn. Needs what the creation needs, and otherwise fails like that.
+        responses:
+          "201": {description: The request was submitted again., schema: {jsonSchema: {ref: .api.workspace.v1.ApprovalRequestView}}}
+    - method: api.workspace.v1.ApprovalService.DecideApprovalRequest
+      option:
+        description: >-
+          Approves the open step, or rejects the submission, which ends it. Enough approvals of different people open the next step or approve the submission. Needs work_item.view and no other permission:
+          the caller has to be a reviewer of the step now, by name or by a role that they hold where the work item is, and gets 403 AUTH_FORBIDDEN otherwise and for what they requested or submitted themselves.
+          Fails with 409 APPROVAL_ALREADY_DECIDED for a second decision in a step, 409 APPROVAL_STEP_NOT_OPEN before the earlier steps are over, 409 APPROVAL_CHANGED when the step is over or submission is not
+          the pending one, 409 STATUS_CHANGED once the work item or its workflow left the transition, 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on reason.
+        responses:
+          "201": {description: The decision counts., schema: {jsonSchema: {ref: .api.workspace.v1.ApprovalRequestView}}}
+    - method: api.workspace.v1.ApprovalService.WithdrawApprovalRequest
+      option:
+        description: >-
+          Ends the pending submission without a result. Needs work_item.view, and approval.request or to be who asked. Fails with 409 APPROVAL_CHANGED unless submission is the pending one, and with
+          409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
     - method: api.workspace.v1.WorkItemTemplateService.ListWorkItemTemplates
       option:
         description: >-
@@ -2030,6 +2076,42 @@ openapiOptions:
       option: {jsonSchema: {required: [isHidden]}}
     - message: api.workspace.v1.AutomationRunPage
       option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.ApprovalStepDefinition
+      option: {jsonSchema: {required: [threshold]}}
+    - message: api.workspace.v1.ApprovalSubmission
+      option: {jsonSchema: {required: [number, state, submittedAt, steps]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step
+      option: {jsonSchema: {required: [threshold, state, reviewers, roles, decisions]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step.Reviewer
+      option: {jsonSchema: {required: [id, isEligible]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step.Role
+      option: {jsonSchema: {required: [id, isHidden]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step.Decision
+      option: {jsonSchema: {required: [decision, decidedAt]}}
+    - message: api.workspace.v1.ApprovalRequestView
+      option: {jsonSchema: {required: [id, fromStatus, toStatus, createdAt, submission, isCurrent, canDecide, canWithdraw, canResubmit]}}
+    - message: api.workspace.v1.ApprovalRequestView.Status
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.ListApprovalRequestsResponse
+      option: {jsonSchema: {required: [items, canRequest]}}
+    - message: api.workspace.v1.ListApprovalSubmissionsResponse
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.ListApprovalReviewersResponse
+      option: {jsonSchema: {required: [people, total, page, limit, roles]}}
+    - message: api.workspace.v1.ListApprovalReviewersResponse.Person
+      option: {jsonSchema: {required: [id, name, email]}}
+    - message: api.workspace.v1.ListApprovalReviewersResponse.Role
+      option: {jsonSchema: {required: [id, name, peopleCount]}}
+    - message: api.workspace.v1.CreateApprovalRequestRequest
+      option: {jsonSchema: {required: [fromStatusId, toStatusId, steps]}}
+    - message: api.workspace.v1.ResubmitApprovalRequestRequest
+      option: {jsonSchema: {required: [submission]}}
+    - message: api.workspace.v1.DecideApprovalRequestRequest
+      option: {jsonSchema: {required: [submission, step, decision]}}
+    - message: api.workspace.v1.WithdrawApprovalRequestRequest
+      option: {jsonSchema: {required: [submission]}}
+    - message: api.workspace.v1.Notification.Approval
+      option: {jsonSchema: {required: [requestId, submission, state, fromStatus, toStatus, canDecide]}}
     - message: api.workspace.v1.WorkItemTemplateView
       option: {jsonSchema: {required: [id, projectId, name, description, values, updatedAt]}}
     - message: api.workspace.v1.CreateWorkItemTemplateRequest
@@ -2272,7 +2354,7 @@ openapiOptions:
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, automation.view, automation.manage, page.view, page.create,
-          comment.create, comment.moderate, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          comment.create, comment.moderate, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
       option: *workspacePermission
@@ -2479,7 +2561,8 @@ openapiOptions:
           archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own.
           commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned,
           comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
-        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted]
+          The kinds that begin with approval_ are about an approval request, without changes as well.
+        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted, approval_requested, approval_granted, approval_rejected, approval_withdrawn]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
       option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
@@ -3716,9 +3799,9 @@ openapiOptions:
     - field: api.workspace.v1.EventDelivery.event
       option:
         description: >-
-          assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a
+          assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review and their results. followed_items is any other change of a
           work item that the caller follows.
-        enum: [assignments, mentions, replies, status_changes, due_dates, followed_items]
+        enum: [assignments, mentions, replies, status_changes, due_dates, approvals, followed_items]
     - field: api.workspace.v1.EventDelivery.inbox
       option: {description: "False mutes the events. Then no channel carries them."}
     - field: api.workspace.v1.EventDelivery.email
@@ -3759,9 +3842,10 @@ openapiOptions:
       option:
         description: >-
           assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date
-          of a work item that is assigned to them. automation is what a rule wants them to know. status is another status and
+          of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, and approval_decided the
+          result of one that they made. status is another status and
           subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
-        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder, automation]
+        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder, automation, approval_requested, approval_decided]
     - field: api.workspace.v1.Notification.actor
       option: {description: "Absent once the account is deleted, and for what nobody or an automation rule did."}
     - field: api.workspace.v1.Notification.automation
@@ -4563,6 +4647,92 @@ openapiOptions:
       option: {enum: [pending, done, failed, skipped]}
     - field: api.workspace.v1.AutomationRunDetails.Attempt.outcome
       option: {description: "finished ended the run. error and interrupted, which is the regular end of a worker, are followed by another attempt while there is one left, and so is lost, whose worker was killed.", enum: [running, finished, error, interrupted, lost]}
+    - field: api.workspace.v1.ApprovalStepDefinition.user_ids
+      option: *uuid
+    - field: api.workspace.v1.ApprovalStepDefinition.role_ids
+      option: *uuid
+    - field: api.workspace.v1.ApprovalSubmission.Step.Reviewer.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalSubmission.Step.Role.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalRequestView.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalRequestView.Status.id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersResponse.Person.id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersResponse.Person.email
+      option: *email
+    - field: api.workspace.v1.ListApprovalReviewersResponse.Role.id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.from_status_id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsRequest.cursor
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsResponse.next_cursor
+      option: *uuid
+    - field: api.workspace.v1.Notification.Approval.request_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.GetApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalSubmissionsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalSubmissionsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ResubmitApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ResubmitApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.DecideApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DecideApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.GetApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalSubmissionsRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ResubmitApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.DecideApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalSubmission.state
+      option: &submissionState {enum: [pending, approved, rejected, withdrawn]}
+    - field: api.workspace.v1.Notification.Approval.state
+      option: *submissionState
+    - field: api.workspace.v1.ApprovalSubmission.Step.state
+      option: {description: "A waiting step opens when the one before is approved, and a closed one got no result because the submission ended before.", enum: [waiting, open, approved, rejected, closed]}
+    - field: api.workspace.v1.ApprovalSubmission.Step.Decision.decision
+      option: &approvalDecision {enum: [approved, rejected]}
+    - field: api.workspace.v1.DecideApprovalRequestRequest.decision
+      option: *approvalDecision
+    - field: api.workspace.v1.DecideApprovalRequestRequest.step
+      option: {description: "The position of the step in the submission, from 0."}
+    - field: api.workspace.v1.DecideApprovalRequestRequest.reason
+      option: {description: "Needed for a rejection, and refused with an approval."}
+    - field: api.workspace.v1.Notification.approval
+      option: {description: "The submission of the approval request as it is now. Absent for every other kind."}
     - field: api.workspace.v1.WorkItemTemplateView.id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemTemplatesRequest.workspace_id

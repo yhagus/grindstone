@@ -2,12 +2,12 @@ interface EditableListOptions<Entry> {
   /** The most entries that the API takes. */
   most: number;
   start: () => Entry;
-  /** Changes whenever the API refuses the entries, or accepts them. */
-  readRefusal: () => unknown;
+  /** Changes whenever the API refuses the entries, or accepts them. Only `findRefusedPlace()` needs it. */
+  readRefusal?: () => unknown;
   /** Holds the fields of the entries. */
   frame: Readonly<Ref<HTMLElement | null>>;
-  /** The name of the text field with which each entry begins. */
-  firstField: string;
+  /** The name of the text field with which each entry begins, or a selector for the first field of one entry. */
+  firstField: string | ((id: string) => string);
 }
 
 interface EditableList<Entry> {
@@ -24,7 +24,7 @@ interface EditableList<Entry> {
 /** Edits the entries of a list inside a form, such as the values of a scale. */
 export function useEditableList<Entry extends { id: string }>(
   entries: Ref<readonly Entry[]>,
-  { most, start, readRefusal, frame, firstField }: EditableListOptions<Entry>,
+  { most, start, readRefusal = () => undefined, frame, firstField }: EditableListOptions<Entry>,
 ): EditableList<Entry> {
   const isFull = computed(() => entries.value.length >= most);
 
@@ -38,14 +38,21 @@ export function useEditableList<Entry extends { id: string }>(
     { immediate: true, flush: "sync" },
   );
 
+  /** The first field of the entry at the end, which has `id`. */
+  function findStartOfLast(id: string): HTMLElement | null | undefined {
+    if (typeof firstField === "function") return frame.value?.querySelector(firstField(id));
+    const fields = frame.value?.querySelectorAll<HTMLElement>(`input[name='${firstField}']`);
+    return fields?.item(fields.length - 1);
+  }
+
   return {
     isFull,
     async add() {
       if (isFull.value) return;
-      entries.value = [...entries.value, start()];
+      const entry = start();
+      entries.value = [...entries.value, entry];
       await nextTick();
-      const fields = frame.value?.querySelectorAll<HTMLInputElement>(`input[name='${firstField}']`);
-      fields?.item(fields.length - 1).focus();
+      findStartOfLast(entry.id)?.focus();
     },
     change(id, edits) {
       entries.value = entries.value.map((entry) =>

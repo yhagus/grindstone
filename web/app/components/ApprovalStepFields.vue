@@ -25,7 +25,12 @@ const steps = defineModel<readonly ApprovalStepDraft[]>({ required: true });
 
 const messages = useMessages(approvalMessages);
 const frame = useTemplateRef("frame");
-const isFull = computed(() => steps.value.length >= MOST_APPROVAL_STEPS);
+const { isFull, add, change, remove, move } = useEditableList(steps, {
+  most: MOST_APPROVAL_STEPS,
+  start: () => startApprovalStep(),
+  frame,
+  firstField: (id) => `[data-step-id="${id}"] :is([role='checkbox'], input)`,
+});
 
 const items = computed(() =>
   steps.value.map((step, index) => {
@@ -103,30 +108,6 @@ function explain(
     roles: parts.includes("roleIds") ? roleUnavailable : missingBesideRoles,
     threshold: parts.includes("threshold") ? thresholdProblem : undefined,
   };
-}
-
-function change(id: string, edits: Partial<ApprovalStepDraft>): void {
-  steps.value = steps.value.map((step) => (step.id === id ? { ...step, ...edits } : step));
-}
-
-function remove(id: string): void {
-  steps.value = steps.value.filter((step) => step.id !== id);
-}
-
-function move(id: string, direction: -1 | 1): void {
-  const from = steps.value.findIndex((step) => step.id === id);
-  const arranged = [...steps.value];
-  arranged.splice(from + direction, 0, ...arranged.splice(from, 1));
-  steps.value = arranged;
-}
-
-async function add(): Promise<void> {
-  if (isFull.value) return;
-  const step = startApprovalStep();
-  steps.value = [...steps.value, step];
-  await nextTick();
-  const fields = frame.value?.querySelector(`[data-step-id="${step.id}"]`);
-  fields?.querySelector<HTMLElement>("[role='checkbox'], input")?.focus();
 }
 </script>
 

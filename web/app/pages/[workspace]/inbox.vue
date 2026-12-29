@@ -3,6 +3,7 @@ import { CheckCheck, Settings2 } from "@lucide/vue";
 
 import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
+import { commonMessages } from "~/messages/common";
 import { inboxMessages } from "~/messages/inbox";
 import { notificationSettingsMessages } from "~/messages/notificationSettings";
 import { reminderMessages } from "~/messages/reminders";
@@ -12,6 +13,9 @@ const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] 
 
 const route = useRoute();
 const messages = useMessages(inboxMessages);
+const common = useMessages(commonMessages);
+/** Such as the reason for a rejection, which goes with the view too. */
+const hasUnsavedEdits = collectUnsavedEdits();
 const settings = useMessages(notificationSettingsMessages);
 const reminderTexts = useMessages(reminderMessages);
 const { describeApiError } = useApiErrorMessages();
@@ -233,11 +237,13 @@ async function markAllRead(): Promise<void> {
           <InboxEntryRow
             v-if="entry.notifications[0]"
             :chosen="chosenKeys.has(entry.groupKey)"
+            :workspace-id="workspace.id"
             :workspace-slug="workspace.slug"
             :entry="entry"
             :latest="entry.notifications[0]"
             :view="view"
             :can-open-runs="canOpenRuns"
+            :reload="inbox.reload"
             @update:chosen="setChosen(entry.groupKey, $event)"
             @act="(action, until) => act(action, [entry], until)"
             @ask-end="askSnoozeEnd([entry])"
@@ -256,6 +262,14 @@ async function markAllRead(): Promise<void> {
         {{ messages.more }}
       </Button>
     </div>
+    <LeaveConfirmation
+      :is-edited="hasUnsavedEdits"
+      :detail="common.leave.unsaved"
+      :is-still-shown="
+        (to, from) =>
+          isSamePlace(to, from) && readInboxView(to.query.view) === readInboxView(from.query.view)
+      "
+    />
     <InboxSnoozeDialog :send="snoozeUntil" @closed="handleDialogClosed" />
   </div>
 </template>

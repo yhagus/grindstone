@@ -12,6 +12,7 @@ export type WorkItemSectionName =
   | "sub_items"
   | "relationships"
   | "attachments"
+  | "approvals"
   | "discussion"
   | "automation_runs"
   | "history";

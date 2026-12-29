@@ -93,6 +93,12 @@ export const inboxMessages = defineMessages({
       due: "The due date is near",
       dueOn: (day: string) => `Due on ${day}`,
       automation: (rule: string) => `${rule} notified you of this work item`,
+      approval_requested: (actor: string, from: string, to: string) =>
+        `${actor} asks for your review: ${from} → ${to}`,
+      approval_granted: (actor: string, from: string, to: string) =>
+        `${actor} gave the last approval of your request: ${from} → ${to}`,
+      approval_rejected: (actor: string, from: string, to: string) =>
+        `${actor} rejected your request for approval: ${from} → ${to}`,
     },
     following: {
       follow: "Follow",
@@ -190,6 +196,12 @@ export const inboxMessages = defineMessages({
       due: "Tenggatnya sudah dekat",
       dueOn: (day: string) => `Jatuh tempo pada ${day}`,
       automation: (rule: string) => `${rule} memberi tahu Anda tentang item kerja ini`,
+      approval_requested: (actor: string, from: string, to: string) =>
+        `${actor} meminta tinjauan Anda: ${from} → ${to}`,
+      approval_granted: (actor: string, from: string, to: string) =>
+        `${actor} memberikan persetujuan terakhir untuk permintaan Anda: ${from} → ${to}`,
+      approval_rejected: (actor: string, from: string, to: string) =>
+        `${actor} menolak permintaan persetujuan Anda: ${from} → ${to}`,
     },
     following: {
       follow: "Ikuti",

@@ -164,6 +164,7 @@ watch(isUnavailable, (isStillUnavailable) => {
           <WorkItemSubItems :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemRelationships :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemAttachments :workspace-id="workspace.id" :open-item="openItem" :item="item" />
+          <WorkItemApprovals :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemDiscussion :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemAutomationRuns
             v-if="canReadIn(item.listId)"

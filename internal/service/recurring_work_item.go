@@ -13,7 +13,8 @@ import (
 // RecurringWorkItemService serves the schedules on which lists get new work items.
 type RecurringWorkItemService struct {
 	v1.UnimplementedRecurringWorkItemServiceServer
-	Schedules biz.RecurringItemUsecase
+	Schedules   biz.RecurringItemUsecase
+	Occurrences biz.OccurrenceUsecase
 }
 
 func (s *RecurringWorkItemService) ListRecurringWorkItems(ctx context.Context, in *v1.ListRecurringWorkItemsRequest) (*v1.ListRecurringWorkItemsResponse, error) {
@@ -80,6 +81,41 @@ func (s *RecurringWorkItemService) DeleteRecurringWorkItem(ctx context.Context, 
 		return nil, err
 	}
 	return &v1.DeleteRecurringWorkItemResponse{}, nil
+}
+
+func (s *RecurringWorkItemService) ListRecurringWorkItemOccurrences(ctx context.Context, in *v1.ListRecurringWorkItemOccurrencesRequest) (*v1.ListRecurringWorkItemOccurrencesResponse, error) {
+	page, err := s.Occurrences.List(ctx, CurrentActor(ctx), in.WorkspaceId, in.ScheduleId, in.GetCursor(), int(in.GetLimit()))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListRecurringWorkItemOccurrencesResponse{NextCursor: optional(page.Next)}
+	for _, o := range page.Items {
+		out.Items = append(out.Items, occurrenceView(o))
+	}
+	return out, nil
+}
+
+func (s *RecurringWorkItemService) RetryRecurringWorkItemOccurrence(ctx context.Context, in *v1.RetryRecurringWorkItemOccurrenceRequest) (*v1.RecurringWorkItemOccurrence, error) {
+	o, err := s.Occurrences.Retry(ctx, CurrentActor(ctx), in.WorkspaceId, in.ScheduleId, in.OccurrenceId)
+	if err != nil {
+		return nil, err
+	}
+	return occurrenceView(o), nil
+}
+
+func occurrenceView(o biz.ReachedOccurrence) *v1.RecurringWorkItemOccurrence {
+	out := &v1.RecurringWorkItemOccurrence{Id: o.ID, Scheduled: recurringDate(o.LocalAt), State: "created", AttemptedAt: timestamppb.New(o.AttemptedAt)}
+	if o.Item != nil {
+		out.Item = &v1.RecurringWorkItemOccurrence_Item{Id: o.Item.ID, Key: o.Item.Key, Title: o.Item.Title}
+	}
+	if o.Failure == "" {
+		return out
+	}
+	out.State, out.Failure = "failed", &v1.RecurringWorkItemOccurrence_Failure{Reason: string(o.Failure), HasHiddenFields: o.HidesFields}
+	for _, f := range o.Refused {
+		out.Failure.Fields = append(out.Failure.Fields, &v1.RecurringWorkItemOccurrence_RefusedField{Key: f.Key, Name: optional(o.FieldNames[f.Key]), IsMissing: f.Missing})
+	}
+	return out
 }
 
 func recurrenceOf(in *v1.Recurrence) biz.Recurrence {

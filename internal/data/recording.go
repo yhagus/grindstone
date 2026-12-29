@@ -154,7 +154,7 @@ var tableEffects = map[string]tableEffect{
 	"notification_settings": noEffect, "notification_choices": noEffect, "push_subscriptions": noEffect,
 	// noteTime describes these.
 	"time_entries": noEffect, "time_entry_intervals": noEffect,
-	"work_item_drafts": noEffect, "work_item_templates": noEffect, "recurring_work_items": noEffect, "timesheet_exports": noEffect, "timesheet_export_items": noEffect,
+	"work_item_drafts": noEffect, "work_item_templates": noEffect, "recurring_work_items": noEffect, "recurring_work_item_occurrences": noEffect, "work_item_schedules": noEffect, "timesheet_exports": noEffect, "timesheet_export_items": noEffect,
 	// The work items and places in the Trash change as well.
 	"deletions": noEffect, "work_item_activities": noEffect,
 	// noteSharedView describes these.

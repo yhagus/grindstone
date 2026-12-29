@@ -653,6 +653,20 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 - `useRecentPages()` records each page that opens. It keeps only the IDs, and the tree has the titles, so a page that the user loses leaves the list too.
 - `hidePages()` of `useWorkspaceTree()` drops what the live message `pages` names in `removed`, before the tree is read again. The open page then says that it is not available, like one that never existed.
 
+#### The text of a page
+
+`<PageText>` shows and edits the text, which the API keeps as a Yjs document. The [README of the API](../README.md#writing-on-pages) explains the messages, refusals and close codes.
+
+- `createPageSession()` in `app/utils/pageSession.ts` keeps the document of the tab in step with the API. It opens the connection again by itself, joins the keystrokes of 50 ms and has one edit on its way at a time. The document is the queue: after an interruption or a refusal, the next message carries everything that the API lacks. `hasUnsavedEdits` turns false only when the API says that the edits are stored.
+- That file, `pageProtocol.ts`, `pageAuthors.ts` and `pageExtensions.ts` import nothing from Vue or Nuxt, and name each other with `.ts`, so Node.js runs them as they are. Keep it so: tests outside `web/` load them.
+- `listPageExtensions()` is everything that a page can contain. Add a node, mark or attribute to `internal/biz/page_schema.go` first, because the API refuses an edit with anything else. A tab with an older version of the application ends its editor when it receives something unknown, which the editor would otherwise delete for everybody.
+- Never call `setContent` on a page. It would replace what others write.
+- `usePageText()` ties the session to the component, to the network and to the signed-in session. `$authenticatePage` sends the access token, so no other code sees it. The text goes away as soon as the user may not view the page or acts under another identity. A user who only loses the right to edit keeps the text, and can copy it when something in it is unsaved.
+- A document can be replaced, for example when its Yjs client ID belongs to somebody else. `<PageTextEditor>` belongs to one document and has its ID as `key`.
+- `findPageStatus()` decides which state the user sees. `<PageStatusLine>` reads out problems and their end, and not each save.
+- `useRichTextLinks()`, `<RichTextLinkForm>` and `<RichTextToolbar>` serve this editor and `<RichTextEditor>`.
+- Keep a single copy of Yjs in the build. `dedupe` in `nuxt.config.ts` does that.
+
 ### Trash
 
 `/atlas/trash` lists what was deleted in the workspace, as far as the user may restore it or delete it for good. `useTrashRequests()` reads and changes it.

@@ -332,13 +332,13 @@ message ApprovalPolicy {
 }
 // ApprovalPolicyView is an ApprovalPolicy as the caller may read it.
 message ApprovalPolicyView {
-  message Step {
-    message Reviewer {
+  message PolicyStep {
+    message NamedReviewer {
       string id = 1;
       // Absent once the account is deleted.
       optional string name = 2;
     }
-    message Role {
+    message ReviewingRole {
       string id = 1;
       // Absent when it is hidden, and once the role is deleted.
       optional string name = 2;
@@ -346,10 +346,10 @@ message ApprovalPolicyView {
       bool is_hidden = 3;
     }
     int32 threshold = 1;
-    repeated Reviewer reviewers = 2;
-    repeated Role roles = 3;
+    repeated NamedReviewer reviewers = 2;
+    repeated ReviewingRole roles = 3;
   }
-  message MaterialField {
+  message VisibleField {
     // field for a hidden one, whatever it is.
     string kind = 1;
     // Absent for a hidden one.
@@ -359,8 +359,8 @@ message ApprovalPolicyView {
     // Whether the caller may not view the field.
     bool is_hidden = 4;
   }
-  repeated Step steps = 1;
-  repeated MaterialField material_fields = 2;
+  repeated PolicyStep steps = 1;
+  repeated VisibleField material_fields = 2;
 }
 
 // TransitionRequirement is one requirement to store. The server checks key and name,

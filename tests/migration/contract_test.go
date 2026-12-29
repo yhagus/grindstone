@@ -721,6 +721,8 @@ var operations = map[string]operation{
 	"PageService_CreatePage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages", status: 201, reply: pageView,
 		request: object(map[string]shape{"title": text, "icon?": text, "parentKind": pagePlace, "parentId": id, "visibility?": oneOf("inherited", "private")})},
 	"PageService_GetPage": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 200, reply: pageView},
+	"PageService_GetPageContent": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/content", status: 200,
+		reply: object(map[string]shape{"revision": integer, "content": mapOf(anyValue), "text": text})},
 	"PageService_UpdatePage": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 200, reply: pageView,
 		request: object(map[string]shape{"updatedAt": instant, "title?": text, "icon?": text})},
 	"PageService_MovePage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move", status: 200, reply: pageView,
@@ -1531,6 +1533,8 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"title":"Page","parentKind":"folder","parentId":"` + unknown + `"}`}, 400, "VALIDATION_FAILED", "parentId")
 	c.ok(t, "PageService_GetPage", request{token: owner, params: []string{workspaceID[0], field(t, lower, "id")}})
 	c.fail(t, "PageService_GetPage", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_GetPageContent", request{token: owner, params: documentID})
+	c.fail(t, "PageService_GetPageContent", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
 	c.ok(t, "PageService_ListPages", request{token: owner, params: workspaceID, query: "?query=page&page=1&limit=1"})
 	c.fail(t, "PageService_ListPages", request{token: owner, params: workspaceID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
 	c.ok(t, "TreeService_GetTree", request{token: owner, params: workspaceID})

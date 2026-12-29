@@ -26,6 +26,7 @@ const { describeApiError } = useApiErrorMessages();
 const { tree } = useWorkspaceTree();
 const { namePlace } = useAutomationPlaces(() => props.workspace);
 const heading = useTemplateRef("heading");
+const addControls = useTemplateRef("addControls");
 const titleId = useId();
 const chosenId = ref("");
 const isAdding = ref(false);
@@ -60,6 +61,9 @@ async function add(): Promise<void> {
   try {
     await props.exclude({ kind: entry.kind, id: entry.id, name: entry.name });
     chosenId.value = "";
+    await nextTick();
+    // With the last place on offer, or the last one possible, the button that had the focus is gone.
+    if (!addControls.value) heading.value?.focus();
   } catch (failure) {
     addingError.value = failure;
   } finally {
@@ -116,7 +120,7 @@ const addingProblem = computed(() => {
       <p v-if="offered.length === 0 && chosenId === ''" class="text-sm text-muted-foreground">
         {{ messages.exclusions.nothingBelow }}
       </p>
-      <div v-else class="flex flex-wrap items-end gap-3">
+      <div v-else ref="addControls" class="flex flex-wrap items-end gap-3">
         <SelectField
           v-model="chosenId"
           class="min-w-0 grow sm:max-w-xs"

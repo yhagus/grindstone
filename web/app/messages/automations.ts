@@ -158,6 +158,12 @@ interface AutomationMessages {
     unsaved: string;
     savedAtOnce: string;
     refused: string;
+    /** What became of the rule in a place after a change, read out. */
+    done: {
+      excluded: (place: string) => string;
+      included: (place: string) => string;
+      stillExcluded: (place: string) => string;
+    };
   };
   matches: {
     title: string;
@@ -429,6 +435,12 @@ export const automationMessages = defineMessages<AutomationMessages>({
       unsaved: "They are saved together with the new rule.",
       savedAtOnce: "Changes here are saved at once, apart from the rest of the rule.",
       refused: "One of these places is gone or no longer below the place of the rule.",
+      done: {
+        excluded: (place) => `The rule does nothing any more in: ${place}.`,
+        included: (place) => `The rule applies again in: ${place}.`,
+        stillExcluded: (place) =>
+          `A place above is left out too, so the rule still does nothing in: ${place}.`,
+      },
     },
     matches: {
       title: "Matching work items",
@@ -727,6 +739,12 @@ export const automationMessages = defineMessages<AutomationMessages>({
       savedAtOnce: "Perubahan di sini langsung disimpan, terpisah dari bagian aturan lainnya.",
       refused:
         "Salah satu tempat ini sudah tidak ada atau tidak lagi berada di bawah tempat aturan.",
+      done: {
+        excluded: (place) => `Aturan tidak lagi melakukan apa pun di: ${place}.`,
+        included: (place) => `Aturan berlaku lagi di: ${place}.`,
+        stillExcluded: (place) =>
+          `Tempat di atasnya juga dikecualikan, jadi aturan tetap tidak melakukan apa pun di: ${place}.`,
+      },
     },
     matches: {
       title: "Item kerja yang cocok",

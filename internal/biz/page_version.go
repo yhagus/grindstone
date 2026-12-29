@@ -120,7 +120,7 @@ type PageVersionWriter interface {
 
 // PageVersionSnapshot reads the versions of pages and what decides access to them at one moment.
 type PageVersionSnapshot interface {
-	PageAccessReader
+	PageReferenceReader
 	PageUpdateReader
 	PageVersionReader
 }
@@ -162,13 +162,24 @@ func (uc PageVersionUsecase) Versions(ctx context.Context, actor Actor, workspac
 	return versions, total, err
 }
 
+// PageVersionContent is a version with what was on the page.
+type PageVersionContent struct {
+	Version PageVersion
+	Content PageNode
+	// References are what the content refers to, as the actor may know it now.
+	References []ResolvedPageReference
+}
+
 // Version returns the version with id and its content.
-func (uc PageVersionUsecase) Version(ctx context.Context, actor Actor, workspaceID, pageID, id string) (version PageVersion, content PageNode, err error) {
+func (uc PageVersionUsecase) Version(ctx context.Context, actor Actor, workspaceID, pageID, id string) (found PageVersionContent, err error) {
 	err = uc.read(ctx, actor, workspaceID, pageID, func(r PageVersionSnapshot, page Page) (err error) {
-		version, content, err = r.PageVersion(ctx, page.ID, id)
+		if found.Version, found.Content, err = r.PageVersion(ctx, page.ID, id); err != nil {
+			return err
+		}
+		found.References, err = resolvePageReferences(ctx, r, actor, page.WorkspaceID, page.attachmentOwner(), &page, found.Content.References())
 		return err
 	})
-	return version, content, err
+	return found, err
 }
 
 // PageVersionComparison is what changed between a version and a later state of a page.
@@ -178,6 +189,8 @@ type PageVersionComparison struct {
 	To *PageVersion
 	// Revision is that of the later state.
 	Revision int64
+	// References are what either state refers to, each once, as the actor may know it now.
+	References []ResolvedPageReference
 	PageComparison
 }
 
@@ -192,11 +205,19 @@ func (uc PageVersionUsecase) Compare(ctx context.Context, actor Actor, workspace
 		}
 		if to == "" {
 			current, err := uc.Contents.Read(ctx, r, page.ID)
+			if err != nil {
+				return err
+			}
 			c.Revision, after = current.Revision, current.Content
-			return err
+		} else {
+			version, content, err := r.PageVersion(ctx, page.ID, to)
+			if err != nil {
+				return err
+			}
+			c.To, c.Revision, after = &version, version.Revision, content
 		}
-		version, content, err := r.PageVersion(ctx, page.ID, to)
-		c.To, c.Revision, after = &version, version.Revision, content
+		both := PageNode{Content: []PageNode{before, after}}
+		c.References, err = resolvePageReferences(ctx, r, actor, page.WorkspaceID, page.attachmentOwner(), &page, both.References())
 		return err
 	})
 	if err != nil {

@@ -34,15 +34,15 @@ func (s *PageVersionService) CreatePageVersion(ctx context.Context, in *v1.Creat
 }
 
 func (s *PageVersionService) GetPageVersion(ctx context.Context, in *v1.GetPageVersionRequest) (*v1.PageVersionContentView, error) {
-	version, content, err := s.Versions.Version(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId, in.VersionId)
+	found, err := s.Versions.Version(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId, in.VersionId)
 	if err != nil {
 		return nil, err
 	}
-	node, err := pageNodeView(content)
+	node, err := pageNodeView(found.Content)
 	if err != nil {
 		return nil, err
 	}
-	return &v1.PageVersionContentView{Version: pageVersionView(version), Content: node, Text: content.PlainText()}, nil
+	return &v1.PageVersionContentView{Version: pageVersionView(found.Version), Content: node, Text: found.Content.PlainText(), References: pageReferences(found.References)}, nil
 }
 
 func (s *PageVersionService) UpdatePageVersion(ctx context.Context, in *v1.UpdatePageVersionRequest) (*v1.PageVersionView, error) {
@@ -73,7 +73,7 @@ func (s *PageVersionService) ComparePageVersions(ctx context.Context, in *v1.Com
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.PageComparison{From: pageVersionView(found.From), ToRevision: int32(found.Revision), Blocks: blocks, Simplified: found.Simplified}
+	out := &v1.PageComparison{From: pageVersionView(found.From), ToRevision: int32(found.Revision), Blocks: blocks, Simplified: found.Simplified, References: pageReferences(found.References)}
 	if found.To != nil {
 		out.To = pageVersionView(*found.To)
 	}

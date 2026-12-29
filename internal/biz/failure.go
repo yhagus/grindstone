@@ -566,6 +566,20 @@ const (
 	UnknownPermission Failure = "UNKNOWN_PERMISSION"
 	// RateLimited rejects a request over its throttle limit.
 	RateLimited Failure = "RATE_LIMITED"
+	// InvalidPeriodStart rejects a first day that is no date.
+	InvalidPeriodStart Failure = "INVALID_PERIOD_START"
+	// InvalidPeriodEnd rejects a last day that is no date, comes before the first one or makes the
+	// period too long.
+	InvalidPeriodEnd Failure = "INVALID_PERIOD_END"
+	// TimesheetTooLarge stops a report that counts more than an installation allows.
+	TimesheetTooLarge Failure = "TIMESHEET_TOO_LARGE"
+	// TimesheetExportLimit stops one more export while too many of the person wait.
+	TimesheetExportLimit Failure = "TIMESHEET_EXPORT_LIMIT"
+	// TimesheetExportNotReady stops the download of a file that is not there, yet or at all.
+	TimesheetExportNotReady Failure = "TIMESHEET_EXPORT_NOT_READY"
+	// TimesheetExportOutdated stops the download of a file with something that its owner may no
+	// longer view.
+	TimesheetExportOutdated Failure = "TIMESHEET_EXPORT_OUTDATED"
 	// Unavailable reports that a dependency the operation needs is down.
 	Unavailable Failure = "SERVICE_UNAVAILABLE"
 )

@@ -1255,6 +1255,30 @@ openapiOptions:
       option:
         responses:
           "204": {description: The template was deleted.}
+    - method: api.workspace.v1.TimesheetService.GetTimesheet
+      option:
+        description: >-
+          Adds up the recorded time of a period by day and week, for each person and project, and compares it with the estimates. Every member can ask. Only time that the caller may
+          view counts: their own and, with time_entry.view_others, that of others, on work items that they may view. Nothing tells that there is more, so a project or person that they may not view is one
+          without time. An interval across midnight counts for both days. The time zone and the first weekday are those of the preferences, and timeZone counts
+          while these leave it to the device. Fails with 400 VALIDATION_FAILED on from and to for a period of no day or more than 366, and with 409 TIMESHEET_TOO_LARGE for more rows than the installation allows.
+    - method: api.workspace.v1.TimesheetService.ListTimesheetExports
+      option:
+        description: Lists the exports of the caller that did not expire, the newest first. Needs timesheet.export in the workspace. Nobody sees those of others.
+    - method: api.workspace.v1.TimesheetService.CreateTimesheetExport
+      option:
+        description: >-
+          Asks for a timesheet as a file. A worker generates it soon with the access that the caller has then, and the list of exports tells when it is ready. Needs timesheet.export in the workspace.
+          The file is in the language of the preferences, or in that of Accept-Language while these leave it to the device. A caller has up to 20 exports, and one more replaces the oldest.
+          Fails like the timesheet on the period, with 409 TIMESHEET_EXPORT_LIMIT while five wait, and with 503 SERVICE_UNAVAILABLE without object storage.
+        responses:
+          "201": {description: The export was accepted., schema: {jsonSchema: {ref: .api.workspace.v1.TimesheetExportView}}}
+    - method: api.workspace.v1.TimesheetService.CreateTimesheetDownloadLink
+      option:
+        description: >-
+          Answers with a link for the file of an export of the caller. Whoever has it can read the file for 60 seconds. Needs timesheet.export, and a view of everything in the file as it is now. Fails with 409
+          TIMESHEET_EXPORT_OUTDATED when the caller may no longer view a person, a work item, the time of others on it or an estimate, which a new export leaves out, with 409 TIMESHEET_EXPORT_NOT_READY
+          without a file, with 404 NOT_FOUND for an export of somebody else or an expired one, and with 503 SERVICE_UNAVAILABLE when the storage does not answer.
     - method: api.workspace.v1.RecurringWorkItemService.ListRecurringWorkItems
       option:
         description: >-
@@ -2040,6 +2064,32 @@ openapiOptions:
       option: {jsonSchema: {required: [name]}}
     - message: api.workspace.v1.UpdateWorkItemTemplateRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.WorkedTime
+      option: {jsonSchema: {required: [seconds, days, weeks]}}
+    - message: api.workspace.v1.WorkedTime.WorkedDay
+      option: {jsonSchema: {required: [date, seconds]}}
+    - message: api.workspace.v1.WorkedTime.WorkedWeek
+      option: {jsonSchema: {required: [startDate, seconds]}}
+    - message: api.workspace.v1.TimesheetProject
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.Timesheet
+      option: {jsonSchema: {required: [from, to, timeZone, firstWeekday, generatedAt, hoursPerDay, total, rows, people, projects, items, canExport]}}
+    - message: api.workspace.v1.Timesheet.Row
+      option: {jsonSchema: {required: [project, time]}}
+    - message: api.workspace.v1.Timesheet.PersonTotal
+      option: {jsonSchema: {required: [time]}}
+    - message: api.workspace.v1.Timesheet.ProjectTotal
+      option: {jsonSchema: {required: [project, time]}}
+    - message: api.workspace.v1.Timesheet.Estimate
+      option: {jsonSchema: {required: [label]}}
+    - message: api.workspace.v1.Timesheet.ItemTime
+      option: {jsonSchema: {required: [id, key, title, project, seconds, recordedSeconds]}}
+    - message: api.workspace.v1.TimesheetExportView
+      option: {jsonSchema: {required: [id, format, from, to, timeZone, firstWeekday, state, createdAt, expiresAt]}}
+    - message: api.workspace.v1.TimesheetDownload
+      option: {jsonSchema: {required: [url, expiresAt]}}
+    - message: api.workspace.v1.CreateTimesheetExportRequest
+      option: {jsonSchema: {required: [format, from, to]}}
     - message: api.workspace.v1.Recurrence
       option: {jsonSchema: {required: [pattern]}}
     - message: api.workspace.v1.RecurringDate
@@ -2296,7 +2346,7 @@ openapiOptions:
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, page.view, page.create,
-          comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, timesheet.export, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
       option: *workspacePermission
@@ -4523,6 +4573,96 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteWorkItemTemplateRequest.template_id
       option: *uuid
+    - field: api.workspace.v1.GetTimesheetRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetTimesheetRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetTimesheetRequest.person_id
+      option: *uuid
+    - field: api.workspace.v1.ListTimesheetExportsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimesheetExportRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimesheetExportRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimesheetExportRequest.person_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimesheetDownloadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimesheetDownloadLinkRequest.export_id
+      option: *uuid
+    - field: api.workspace.v1.TimesheetProject.id
+      option: *uuid
+    - field: api.workspace.v1.Timesheet.ItemTime.id
+      option: *uuid
+    - field: api.workspace.v1.TimesheetExportView.id
+      option: *uuid
+    - field: api.workspace.v1.TimesheetExportView.project_id
+      option: *uuid
+    - field: api.workspace.v1.TimesheetExportView.person_id
+      option: *uuid
+    - field: api.workspace.v1.GetTimesheetRequest.from
+      option: {description: "The first day of the period as YYYY-MM-DD."}
+    - field: api.workspace.v1.GetTimesheetRequest.to
+      option: {description: "The last day of the period as YYYY-MM-DD."}
+    - field: api.workspace.v1.GetTimesheetRequest.time_zone
+      option: {description: "The IANA time zone of the device. It counts while the preferences leave the time zone to the device.", maxLength: 64}
+    - field: api.workspace.v1.CreateTimesheetExportRequest.from
+      option: {description: "The first day of the period as YYYY-MM-DD."}
+    - field: api.workspace.v1.CreateTimesheetExportRequest.to
+      option: {description: "The last day of the period as YYYY-MM-DD."}
+    - field: api.workspace.v1.CreateTimesheetExportRequest.format
+      option: {enum: [csv, xlsx, pdf]}
+    - field: api.workspace.v1.CreateTimesheetExportRequest.time_zone
+      option: {description: "The IANA time zone of the device. It counts while the preferences leave the time zone to the device.", maxLength: 64}
+    - field: api.workspace.v1.Timesheet.time_zone
+      option: {description: The IANA name of the time zone in which the days count.}
+    - field: api.workspace.v1.Timesheet.first_weekday
+      option: {description: "The first day of the weeks.", enum: [monday, saturday, sunday]}
+    - field: api.workspace.v1.Timesheet.hours_per_day
+      option: {description: "How many hours one day of an estimate counts, for the comparison alone."}
+    - field: api.workspace.v1.Timesheet.can_export
+      option: {description: "Whether the caller holds timesheet.export and the installation has object storage."}
+    - field: api.workspace.v1.WorkedTime.days
+      option: {description: "The days with recorded time in the period, the earliest first."}
+    - field: api.workspace.v1.WorkedTime.WorkedDay.date
+      option: {description: As YYYY-MM-DD.}
+    - field: api.workspace.v1.WorkedTime.WorkedWeek.start_date
+      option: {description: "As YYYY-MM-DD. The first week can begin before the period, and counts only what lies in it."}
+    - field: api.workspace.v1.Timesheet.Row.person
+      option: {description: "Absent for deleted accounts, which share a row in each project."}
+    - field: api.workspace.v1.Timesheet.PersonTotal.person
+      option: {description: Absent for deleted accounts.}
+    - field: api.workspace.v1.Timesheet.ItemTime.seconds
+      option: {description: The recorded time that the report counts.}
+    - field: api.workspace.v1.Timesheet.ItemTime.recorded_seconds
+      option: {description: "All recorded time on the work item that the caller may view, whatever the period and the person. The estimate is compared with it."}
+    - field: api.workspace.v1.Timesheet.ItemTime.estimate
+      option: {description: "Absent without an estimate, and when the caller may not view it."}
+    - field: api.workspace.v1.Timesheet.Estimate.label
+      option: {description: "The value of the scale, such as 5 or L."}
+    - field: api.workspace.v1.Timesheet.Estimate.unit
+      option: {description: "What the scale counts. Absent for sizes and custom values.", enum: [POINTS, HOURS, DAYS]}
+    - field: api.workspace.v1.Timesheet.Estimate.seconds
+      option: {description: "The estimate as time. Absent when it is none, because points, sizes and custom values are never converted."}
+    - field: api.workspace.v1.Timesheet.Estimate.difference_seconds
+      option: {description: "recordedSeconds without the estimate, below 0 for less than that. Absent like seconds."}
+    - field: api.workspace.v1.TimesheetExportView.format
+      option: {enum: [csv, xlsx, pdf]}
+    - field: api.workspace.v1.TimesheetExportView.first_weekday
+      option: {description: "The first day of the weeks.", enum: [monday, saturday, sunday]}
+    - field: api.workspace.v1.TimesheetExportView.state
+      option: {enum: [pending, ready, failed]}
+    - field: api.workspace.v1.TimesheetExportView.failure
+      option: {description: "Why there is no file. TOO_LARGE for more rows than the installation allows, ACCESS_LOST when the caller lost timesheet.export before it was there. Present only for failed.", enum: [TOO_LARGE, ACCESS_LOST, GENERATION_FAILED]}
+    - field: api.workspace.v1.TimesheetExportView.size_bytes
+      option: {type: [INTEGER], format: int64, description: "Present only for ready."}
+    - field: api.workspace.v1.TimesheetExportView.generated_at
+      option: {description: "The moment whose time entries the file shows. Present only for ready."}
+    - field: api.workspace.v1.TimesheetExportView.expires_at
+      option: {description: When the export goes with its file.}
+    - field: api.workspace.v1.TimesheetDownload.url
+      option: {description: "A signed link for one GET request to the object storage. Whoever has it can read the file, so keep it out of logs."}
     - field: api.workspace.v1.ListRecurringWorkItemsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ListRecurringWorkItemsRequest.list_id

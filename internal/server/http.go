@@ -66,6 +66,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterAttachmentServiceHTTPServer(srv, services.Attachments)
 	workspacev1.RegisterCommentServiceHTTPServer(srv, services.Comments)
 	workspacev1.RegisterTimeEntryServiceHTTPServer(srv, services.TimeEntries)
+	workspacev1.RegisterTimesheetServiceHTTPServer(srv, services.Timesheets)
 	workspacev1.RegisterInboxServiceHTTPServer(srv, services.Inbox)
 	workspacev1.RegisterReminderServiceHTTPServer(srv, services.Reminders)
 	workspacev1.RegisterNotificationSettingsServiceHTTPServer(srv, services.Notifications)
@@ -93,7 +94,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 // with the same view and 200.
 var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, workspacev1.OperationProjectServiceCreateProject,
 	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList, workspacev1.OperationWorkflowServiceCreateWorkflow,
-	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationCommentServiceConvertComment, workspacev1.OperationTimeEntryServiceCreateTimeEntry, workspacev1.OperationTimeEntryServiceStartTimer, workspacev1.OperationRecurringWorkItemServiceCreateRecurringWorkItem, workspacev1.OperationCycleServiceCreateCycle, workspacev1.OperationModuleServiceCreateModule, workspacev1.OperationAttachmentServiceCreateAttachment}
+	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationCommentServiceConvertComment, workspacev1.OperationTimeEntryServiceCreateTimeEntry, workspacev1.OperationTimeEntryServiceStartTimer, workspacev1.OperationRecurringWorkItemServiceCreateRecurringWorkItem, workspacev1.OperationTimesheetServiceCreateTimesheetExport, workspacev1.OperationCycleServiceCreateCycle, workspacev1.OperationModuleServiceCreateModule, workspacev1.OperationAttachmentServiceCreateAttachment}
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
@@ -125,7 +126,7 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	switch value.(type) {
-	case *workspacev1.AttachmentUpload, *workspacev1.AttachmentDownload:
+	case *workspacev1.AttachmentUpload, *workspacev1.AttachmentDownload, *workspacev1.TimesheetDownload:
 		// Whoever has the link in it can use it, so no proxy or browser keeps the reply.
 		w.Header().Set("Cache-Control", "no-store")
 	}
@@ -134,7 +135,7 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}
-	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.WorkflowView, *workspacev1.WorkItemView, *workspacev1.CycleView, *workspacev1.ModuleView, *workspacev1.AttachmentUpload, *workspacev1.TimeEntryView, *workspacev1.RecurringWorkItemView:
+	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.WorkflowView, *workspacev1.WorkItemView, *workspacev1.CycleView, *workspacev1.ModuleView, *workspacev1.AttachmentUpload, *workspacev1.TimeEntryView, *workspacev1.RecurringWorkItemView, *workspacev1.TimesheetExportView:
 		// Other operations answer a POST with something that exists already.
 		if tr, ok := transport.FromServerContext(r.Context()); ok && slices.Contains(creations, tr.Operation()) {
 			w.WriteHeader(http.StatusCreated)

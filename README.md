@@ -1570,6 +1570,38 @@ People record the time that they spend on a work item, by hand or with a timer, 
 - The history and `updatedAt` of the work item tell nothing about time, because their readers may not view it. The [audit trail](#audit-records) records refused changes, and
   those of the time of somebody else.
 
+#### Timesheets
+
+A timesheet adds up the recorded time of a period by day and week, for each person and project, and compares it with the estimates. The paths follow
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/timesheet?from=2027-03-01&to=2027-03-31&projectId=<project ID>&personId=<user ID>&timeZone=Asia/Jakarta` | `time_entry.view_others` for more than one's own time | Shows the report. Only `from` and `to` are needed, at most 366 days with both |
+| `POST …/timesheet-exports` with `{"format": "xlsx", "from": "2027-03-01", "to": "2027-03-31"}` | `timesheet.export` | Asks for the same report as a `csv`, `xlsx` or `pdf` file |
+| `GET …/timesheet-exports` | The same | Lists the caller's exports, the newest first, each `pending`, `ready` or `failed` |
+| `POST …/timesheet-exports/{exportId}/download-link` | The same, and a view of everything in the file | Answers with a link that works for 60 seconds |
+
+- Only what the caller may view now counts: their own time and, with `time_entry.view_others`, that of others, on work items that they may view. Nothing tells that there is more, so a
+  `projectId` or `personId` that they may not view answers like one without time. The time of deleted accounts has no `person`.
+- An interval across midnight counts for both days. Days are those of the time zone in the preferences of the caller, and weeks start on their first weekday. `timeZone` counts while the
+  preferences leave the zone to the device. The first week can begin before the period, and has only what lies in it.
+- `items` compares each work item with its estimate. `seconds` is what the report counts, and `recordedSeconds` all time on the work item that the caller may view, whatever the period. Only estimates in
+  hours and days are times, with 8 hours for a day (`hoursPerDay`), and have `seconds` and `differenceSeconds`. Points, sizes and custom values are shown as they are and never converted. An estimate that the
+  caller may not view is missing, as if there were none.
+- A report with more than `TIMESHEET_MAX_ROWS` rows answers 409 `TIMESHEET_TOO_LARGE`. One row is the time of one person in one project on one day, or one work item.
+- `timesheet.export` counts in the whole workspace. The presets Owner and Admin hold it. The [audit trail](#audit-records) records each export and refusal as `timesheet.export`.
+- A worker generates the file with the access that its owner has then, in the language of their preferences, or of `Accept-Language`. It shows when it was generated, and a later correction needs a new export. `failure` is
+  `TOO_LARGE`, `ACCESS_LOST` or `GENERATION_FAILED`, which also ends an export that waited for an hour.
+- Nobody else sees an export. A person has up to 20 in a workspace, of which one more replaces the oldest, and up to five that wait, or gets 409 `TIMESHEET_EXPORT_LIMIT`. An export goes after `TIMESHEET_EXPORT_TTL`, and
+  with the membership.
+- A link answers 409 `TIMESHEET_EXPORT_NOT_READY` without a file, and `TIMESHEET_EXPORT_OUTDATED` once its owner may no longer view a person, a work item in its project, the time of others on it or an
+  estimate in the file. A new export leaves these out.
+- Texts in CSV and XLSX files are never formulas. A CSV file has a `'` before a text that starts like one. Hours are decimal numbers.
+- A PDF embeds [DejaVu Sans and GNU Unifont](internal/timesheet/fonts), which have a shape for nearly every character below U+10000. An emoji and other characters beyond that become `�`. Letters of Arabic stay unconnected, and so do
+  the joined signs of Indic scripts.
+- Without object storage the report works and an export answers 503 `SERVICE_UNAVAILABLE`.
+
 #### Following a work item
 
 `PUT …/work-items/{workItemId}/subscription` makes the caller follow a work item and `DELETE` ends that. Both answer `{"isFollowing": …}`, repeat without
@@ -2059,6 +2091,8 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `TRASH_CLEANUP_INTERVAL` | `1h` | How often expired deletions are looked for, 1s–24h |
 | `REMINDER_DISPATCH_INTERVAL` | `1s` | How often [reminders](#reminders) that are due are looked for, 1s–1h |
 | `NOTIFICATION_INTERVAL` | `1m` | How often [due dates](#approaching-due-dates) and [digests](#notification-settings) are looked for, 1s–1h |
+| `TIMESHEET_EXPORT_TTL` | `7d` | How long the file of a [timesheet](#timesheets) stays |
+| `TIMESHEET_MAX_ROWS` | `20000` | Rows of the largest [timesheet](#timesheets), 1–100000. A worker generates one file at a time, and a PDF of 20000 rows takes some 200 MB of memory |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
@@ -2103,7 +2137,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, timesheet export, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -2114,7 +2148,7 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of recurring work items, such as `recurring_work_item.pause` with a `schedule_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of recurring work items, such as `recurring_work_item.pause` with a `schedule_id`, of exported timesheets, `timesheet.export` with an `export_id`, the `format` and the period, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as
@@ -2590,6 +2624,8 @@ With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for w
 | --- | --- | --- |
 | An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
 | A confirmed file that no work item has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
+| The file of a [timesheet export](#timesheets) that expired | In the next round | It took none |
+| An object below `exports/` that no record names, such as the file of somebody who left | It is older than 90 seconds | It took none |
 | An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` and than twice `REQUEST_TIMEOUT` | It took none |
 
 Each file is a task in Redis that locks its record, looks again, removes the bytes and then the record. When the store
@@ -2599,7 +2635,7 @@ does not answer, the record and its room stay as they are and the next round tri
 - Keep the clocks of the workers and the store in step, and give the API and the workers the same `REQUEST_TIMEOUT`. A
   confirmation copies the bytes before it records them, and only the age of a copy tells that it is lost.
 - Give each installation a bucket of its own. The cleanup removes the files of another one, because its own database
-  does not name them. Objects outside `uploads/` and `files/` are left alone.
+  does not name them. Objects outside `uploads/`, `files/` and `exports/` are left alone.
 - Files that an older copy of the database does not name are lost once a worker runs with it. Stop the workers while you
   restore a backup, and start them when the database and the bucket belong together again. The same holds after a rollback
   of the migration that added attachments.

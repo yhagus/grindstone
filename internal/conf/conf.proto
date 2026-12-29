@@ -62,6 +62,11 @@ message Config {
   // Pause between two searches for approaching due dates and digests to send.
   int32 notification_interval_seconds = 36;
 
+  // How long the file of a timesheet stays.
+  int32 timesheet_export_seconds = 37;
+  // How many days of people in projects and work items a timesheet can have.
+  int32 timesheet_max_rows = 38;
+
   // Browser and abuse controls. Numbered from 40 to leave room for other settings.
   repeated string cors_origins = 40;
   bool trust_proxy = 41;

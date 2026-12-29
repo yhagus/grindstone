@@ -125,9 +125,32 @@ const (
 	// PageChanged rejects a change that started from an earlier state of the page, and a
 	// place before a page that the actor does not see there.
 	PageChanged Failure = "PAGE_CHANGED"
+	// PageVersionNamed rejects a name for what is on the page now when the latest version holds
+	// that under another name.
+	PageVersionNamed Failure = "PAGE_VERSION_NAMED"
+	// PageVersionUnusable rejects the restoration of a version that a page cannot hold any more,
+	// after the limit of its size was lowered or what it can contain was narrowed.
+	PageVersionUnusable Failure = "PAGE_VERSION_UNUSABLE"
 	// UnknownPagePlace rejects a place for a page that is no project, folder or page which
 	// the actor can open. It does not say why.
 	UnknownPagePlace Failure = "UNKNOWN_PAGE_PLACE"
+	// PageTemplateChanged rejects an edit of a template of pages that changed after the edit
+	// started.
+	PageTemplateChanged Failure = "PAGE_TEMPLATE_CHANGED"
+	// UnknownPageTemplate rejects a page that starts from a template which its place does not
+	// offer.
+	UnknownPageTemplate Failure = "UNKNOWN_PAGE_TEMPLATE"
+	// UnknownTemplatePage rejects a template from a page that the actor may not view.
+	UnknownTemplatePage Failure = "UNKNOWN_TEMPLATE_PAGE"
+	// OversizedPageTemplate rejects a page that starts from a template with more content than a
+	// page can hold now.
+	OversizedPageTemplate Failure = "OVERSIZED_PAGE_TEMPLATE"
+	// UnreadableTemplateContent rejects a content for a template that the editor could not show.
+	UnreadableTemplateContent Failure = "UNREADABLE_TEMPLATE_CONTENT"
+	// OversizedTemplateContent rejects more content for a template than a page can hold.
+	OversizedTemplateContent Failure = "OVERSIZED_TEMPLATE_CONTENT"
+	// AmbiguousTemplateContent rejects an edit of a template that names a page and a content.
+	AmbiguousTemplateContent Failure = "AMBIGUOUS_TEMPLATE_CONTENT"
 	// InvalidPagePeople rejects people for a page that is not restricted, a person named
 	// twice, and anybody but a member with an enabled Staff identity.
 	InvalidPagePeople Failure = "INVALID_PAGE_PEOPLE"

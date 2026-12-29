@@ -53,11 +53,12 @@ func (f StoredFile) complete() bool { return f.CompletedAt != nil }
 // pendingAt reports whether the file still has its room without being complete.
 func (f StoredFile) pendingAt(at time.Time) bool { return !f.complete() && f.ExpiresAt.After(at) }
 
-// Attachment is a file of a work item.
+// Attachment is a file of something. Several attachments can share one file.
 type Attachment struct {
-	ID, ItemID string
-	Name       string
-	File       StoredFile
+	ID    string
+	Owner AttachmentOwner
+	Name  string
+	File  StoredFile
 	// CreatedBy is who sent the file, empty once the account is deleted.
 	CreatedBy NamedReference
 }
@@ -66,7 +67,7 @@ type Attachment struct {
 // it, and a custom field can have the same key.
 const AttachmentsField = "attachments"
 
-// maxAttachments is how many files a work item can have, with those on their way, before it
+// maxAttachments is how many files a work item or a page can have, with those on their way, before it
 // takes no more.
 const maxAttachments = 200
 
@@ -74,8 +75,8 @@ const maxAttachments = 200
 // request starts, so the transfer itself may take longer.
 const uploadLinkLifetime = 5 * time.Minute
 
-// downloadLinkLifetime bounds how long somebody who lost the view of a work item can still
-// start to read its files.
+// downloadLinkLifetime bounds how long somebody who lost the view of what has a file can
+// still start to read it.
 const downloadLinkLifetime = 60 * time.Second
 
 // minLinkLifetime is the shortest that a link can last, because it counts whole seconds.
@@ -85,22 +86,22 @@ const minLinkLifetime = time.Second
 // works. A person waits for it.
 const storageAnswerTimeout = 3 * time.Second
 
-// attachmentReader reads the files of work items.
+// attachmentReader reads files.
 type attachmentReader interface {
-	// Attachments returns the complete files of the work item, the newest first.
-	Attachments(ctx context.Context, workspaceID, itemID string) ([]Attachment, error)
-	// Attachment returns a file of the work item, also one that is not complete, or NotFound.
-	Attachment(ctx context.Context, workspaceID, itemID, id string) (Attachment, error)
+	// Attachments returns the complete files of the owner, the newest first.
+	Attachments(ctx context.Context, workspaceID string, owner AttachmentOwner) ([]Attachment, error)
+	// Attachment returns a file of the owner, also one that is not complete, or NotFound.
+	Attachment(ctx context.Context, workspaceID string, owner AttachmentOwner, id string) (Attachment, error)
 	// UsedStorage returns the bytes that count for the quota of the workspace: those of
 	// complete files, whoever has them, and of uploads that did not expire at the moment at.
 	UsedStorage(ctx context.Context, workspaceID string, at time.Time) (int64, error)
 }
 
-// attachmentWriter changes the files of work items.
+// attachmentWriter changes files.
 type attachmentWriter interface {
 	attachmentReader
-	// CountAttachments counts the files of the work item that UsedStorage counts.
-	CountAttachments(ctx context.Context, workspaceID, itemID string, at time.Time) (int, error)
+	// CountAttachments counts the files of the owner that UsedStorage counts.
+	CountAttachments(ctx context.Context, workspaceID string, owner AttachmentOwner, at time.Time) (int, error)
 	// InsertAttachment stores a with its file, which are not there yet.
 	InsertAttachment(ctx context.Context, a Attachment) error
 	// CompleteFile stores CompletedAt and ObjectKey of f. It returns NotFound unless the file
@@ -144,9 +145,11 @@ type FileLimits struct {
 	UploadExpiry time.Duration
 }
 
-// AttachmentUsecase attaches files to work items. The browser sends the bytes to the storage
-// itself: Reserve hands out a link for one object, and Confirm checks what arrived.
+// AttachmentUsecase attaches files to work items and pages. The browser sends the bytes to the
+// storage itself: Reserve hands out a link for one object, and Confirm checks what arrived.
 type AttachmentUsecase struct {
+	Repo AttachmentRepo
+	// Items tells the history of a work item about its files.
 	Items WorkItemUsecase
 	// Files is nil in an installation without object storage, where nobody can add a file.
 	Files  FileStore
@@ -155,8 +158,8 @@ type AttachmentUsecase struct {
 	Logger *slog.Logger
 }
 
-// ItemAttachments are the files of a work item as one user sees them.
-type ItemAttachments struct {
+// OwnedAttachments are the files of a work item or page as one user sees them.
+type OwnedAttachments struct {
 	Files []Attachment
 	// Addable reports whether the user may add a file now.
 	Addable bool
@@ -171,45 +174,29 @@ type RemainingLimits struct {
 	AvailableBytes int64
 }
 
-// Attachments returns the complete files of the work item with itemID, or NotFound unless
-// the actor may view it.
-func (uc AttachmentUsecase) Attachments(ctx context.Context, actor Actor, workspaceID, itemID string) (read ItemAttachments, err error) {
-	err = uc.Items.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
+// Attachments returns the complete files of the owner, or NotFound unless the actor may view it.
+func (uc AttachmentUsecase) Attachments(ctx context.Context, actor Actor, workspaceID string, owner AttachmentOwner) (read OwnedAttachments, err error) {
+	err = uc.Repo.WithAttachmentSnapshot(ctx, func(r AttachmentSnapshot) error {
 		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
 		if err != nil {
 			return err
 		}
-		i, err := r.WorkItem(ctx, workspace.ID, itemID)
+		place, err := findAttachmentPlace(ctx, r, actor, workspace.ID, owner)
 		if err != nil {
 			return err
 		}
-		reached, err := reachWorkItem(ctx, r, actor, i)
-		if err != nil {
+		if read.Files, err = r.Attachments(ctx, workspace.ID, place.AttachmentOwner); err != nil {
 			return err
 		}
-		if read.Files, err = r.Attachments(ctx, workspace.ID, i.ID); err != nil {
+		if read.Addable, err = place.addable(ctx, r); err != nil || !read.Addable || uc.Files == nil {
 			return err
-		}
-		if !reached.rights.Allows(CreateAttachment) {
-			return nil
-		}
-		err = requireChangeable(ctx, r, i)
-		if errors.Is(err, ProjectArchived) || errors.Is(err, WorkItemArchived) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		read.Addable = true
-		if uc.Files == nil {
-			return nil
 		}
 		available, err := uc.availableBytes(ctx, r, workspace.ID, time.Now())
 		read.Limits = &RemainingLimits{uc.Limits, available}
 		return err
 	})
 	if err != nil {
-		return ItemAttachments{}, err
+		return OwnedAttachments{}, err
 	}
 	return read, nil
 }
@@ -235,14 +222,14 @@ type AttachmentUpload struct {
 	LinkExpiresAt time.Time
 }
 
-// Reserve keeps room for a file of the work item with itemID until Limits.UploadExpiry has
-// passed. Nobody sees the file before Confirm. The actor needs a view of the work item and
-// CreateAttachment there. Reserve returns, in this order, Unavailable without object storage,
+// Reserve keeps room for a file of the owner until Limits.UploadExpiry has passed. Nobody sees
+// the file before Confirm. The actor needs a view of the owner and the right to add files, as
+// findAttachmentPlace describes. Reserve returns, in this order, Unavailable without object storage,
 // NotFound and Forbidden, ProjectArchived, WorkItemArchived, AttachmentTypeNotAllowed,
 // AttachmentTooLarge, AttachmentLimit and AttachmentQuotaExceeded.
-func (uc AttachmentUsecase) Reserve(ctx context.Context, actor Actor, workspaceID, itemID string, n NewAttachment) (_ AttachmentUpload, err error) {
-	itemID, n.Content.Type = strings.ToLower(itemID), strings.ToLower(n.Content.Type)
-	event := AuditEvent{Action: AuditWorkItemAttach, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"item_id": itemID}}
+func (uc AttachmentUsecase) Reserve(ctx context.Context, actor Actor, workspaceID string, owner AttachmentOwner, n NewAttachment) (_ AttachmentUpload, err error) {
+	owner.ID, n.Content.Type = strings.ToLower(owner.ID), strings.ToLower(n.Content.Type)
+	event := owner.auditEvent(workspaceID, "")
 	defer func() { uc.Items.auditRefusal(ctx, event, err) }()
 	if uc.Files == nil {
 		return AttachmentUpload{}, Unavailable
@@ -256,21 +243,24 @@ func (uc AttachmentUsecase) Reserve(ctx context.Context, actor Actor, workspaceI
 		return AttachmentUpload{}, err
 	}
 	var upload AttachmentUpload
-	err = uc.Items.Repo.WithWorkItemTransaction(ctx, func(w WorkItemWriter) error {
+	err = uc.Repo.WithAttachmentTransaction(ctx, func(w AttachmentWriter) error {
 		workspace, err := LockForChange(ctx, w, actor, workspaceID)
 		if err != nil {
 			return err
 		}
-		item, err := requireAttachable(ctx, w, actor, workspace.ID, itemID)
+		place, err := findAttachmentPlace(ctx, w, actor, workspace.ID, owner)
 		if err != nil {
+			return err
+		}
+		if err := place.requireAttachable(ctx, w); err != nil {
 			return err
 		}
 		// The wait for the lock is over, so the time is that of the reservation.
 		now := time.Now().UTC().Truncate(time.Microsecond)
-		if err := uc.requireRoomFor(ctx, w, item, n.Content, now); err != nil {
+		if err := uc.requireRoomFor(ctx, w, place, n.Content, now); err != nil {
 			return err
 		}
-		a := Attachment{ID: id.String(), ItemID: item.ID, Name: n.Name, CreatedBy: NamedReference{ID: actor.UserID},
+		a := Attachment{ID: id.String(), Owner: place.AttachmentOwner, Name: n.Name, CreatedBy: NamedReference{ID: actor.UserID},
 			File: StoredFile{ID: fileID.String(), WorkspaceID: workspace.ID, Content: n.Content, CreatedAt: now, ExpiresAt: now.Add(uc.Limits.UploadExpiry)}}
 		if err := w.InsertAttachment(ctx, a); err != nil {
 			return err
@@ -284,22 +274,22 @@ func (uc AttachmentUsecase) Reserve(ctx context.Context, actor Actor, workspaceI
 	return upload, nil
 }
 
-// requireRoomFor returns what the limits say against one more file of the item.
-func (uc AttachmentUsecase) requireRoomFor(ctx context.Context, w attachmentWriter, item WorkItem, content FileContent, now time.Time) error {
+// requireRoomFor returns what the limits say against one more file at the place.
+func (uc AttachmentUsecase) requireRoomFor(ctx context.Context, w attachmentWriter, place attachmentPlace, content FileContent, now time.Time) error {
 	if !slices.Contains(uc.Limits.AllowedTypes, content.Type) {
 		return AttachmentTypeNotAllowed
 	}
 	if content.Size > uc.Limits.MaxFileBytes {
 		return AttachmentTooLarge
 	}
-	count, err := w.CountAttachments(ctx, item.WorkspaceID, item.ID, now)
+	count, err := w.CountAttachments(ctx, place.WorkspaceID, place.AttachmentOwner, now)
 	if err != nil {
 		return err
 	}
 	if count >= maxAttachments {
 		return AttachmentLimit
 	}
-	available, err := uc.availableBytes(ctx, w, item.WorkspaceID, now)
+	available, err := uc.availableBytes(ctx, w, place.WorkspaceID, now)
 	if err != nil {
 		return err
 	}
@@ -320,18 +310,18 @@ func (uc AttachmentUsecase) signUpload(ctx context.Context, a Attachment, now ti
 	return AttachmentUpload{Attachment: a, URL: link, LinkExpiresAt: now.Add(lifetime)}, nil
 }
 
-// Relink returns another link for the upload that the actor reserved with id for the work
-// item with itemID. The reservation ends when it would have. The actor needs the rights that
+// Relink returns another link for the upload that the actor reserved with id for the
+// owner. The reservation ends when it would have. The actor needs the rights that
 // Reserve asks for once more. Relink fails as Confirm does before it asks the storage, but with
 // AttachmentComplete for a complete file.
-func (uc AttachmentUsecase) Relink(ctx context.Context, actor Actor, workspaceID, itemID, id string) (_ AttachmentUpload, err error) {
-	itemID, id = strings.ToLower(itemID), strings.ToLower(id)
-	event := uploadEvent(workspaceID, itemID, id)
+func (uc AttachmentUsecase) Relink(ctx context.Context, actor Actor, workspaceID string, owner AttachmentOwner, id string) (_ AttachmentUpload, err error) {
+	owner.ID, id = strings.ToLower(owner.ID), strings.ToLower(id)
+	event := owner.auditEvent(workspaceID, id)
 	defer func() { uc.Items.auditRefusal(ctx, event, err) }()
 	if uc.Files == nil {
 		return AttachmentUpload{}, Unavailable
 	}
-	a, err := uc.readUpload(ctx, actor, workspaceID, itemID, id)
+	a, err := uc.readUpload(ctx, actor, workspaceID, owner, id)
 	if err != nil {
 		return AttachmentUpload{}, err
 	}
@@ -345,33 +335,30 @@ func (uc AttachmentUsecase) Relink(ctx context.Context, actor Actor, workspaceID
 	return uc.signUpload(ctx, a, now)
 }
 
-// Cancel ends the upload that the actor reserved with id for the work item with itemID, so its
-// room is free at once. Cancelling it again changes nothing. The actor needs no more than a
-// view of the work item, which can be archived, because this gives something back. The bytes
+// Cancel ends the upload that the actor reserved with id for the owner, so its room is
+// free at once. Cancelling it again changes nothing. The actor needs no more than a view of the
+// owner, which can be archived, because this gives something back. The bytes
 // that they sent go too. What the storage does not remove now, and what the link still
 // writes, stays there until the cleanup. Cancel returns, in this order, Unavailable without
 // object storage, NotFound, also for the upload of anybody else, and AttachmentComplete.
-func (uc AttachmentUsecase) Cancel(ctx context.Context, actor Actor, workspaceID, itemID, id string) (err error) {
-	itemID, id = strings.ToLower(itemID), strings.ToLower(id)
-	event := uploadEvent(workspaceID, itemID, id)
+func (uc AttachmentUsecase) Cancel(ctx context.Context, actor Actor, workspaceID string, owner AttachmentOwner, id string) (err error) {
+	owner.ID, id = strings.ToLower(owner.ID), strings.ToLower(id)
+	event := owner.auditEvent(workspaceID, id)
 	defer func() { uc.Items.auditRefusal(ctx, event, err) }()
 	if uc.Files == nil {
 		return Unavailable
 	}
 	var a Attachment
-	err = uc.Items.Repo.WithWorkItemTransaction(ctx, func(w WorkItemWriter) error {
+	err = uc.Repo.WithAttachmentTransaction(ctx, func(w AttachmentWriter) error {
 		workspace, err := LockForChange(ctx, w, actor, workspaceID)
 		if err != nil {
 			return err
 		}
-		item, err := w.WorkItem(ctx, workspace.ID, itemID)
+		place, err := findAttachmentPlace(ctx, w, actor, workspace.ID, owner)
 		if err != nil {
 			return err
 		}
-		if _, err := reachWorkItem(ctx, w, actor, item); err != nil {
-			return err
-		}
-		if a, err = ownUpload(ctx, w, actor, item, id); err != nil {
+		if a, err = place.ownUpload(ctx, w, actor, id); err != nil {
 			return err
 		}
 		if a.File.complete() {
@@ -394,38 +381,45 @@ type AttachmentDownload struct {
 	ExpiresAt time.Time
 }
 
-// Download returns a link for the bytes of the attachment with id of the work item with
-// itemID, which can be archived. The actor needs a view of the work item. Download returns, in
+// Download returns a link for the bytes of the attachment with id of the owner, which can
+// be archived. The actor needs a view of the owner. Download returns, in
 // this order, Unavailable without object storage, NotFound, also for a file that is not
 // complete, and Unavailable when the storage does not answer or lacks the bytes.
-func (uc AttachmentUsecase) Download(ctx context.Context, actor Actor, workspaceID, itemID, id string) (AttachmentDownload, error) {
+func (uc AttachmentUsecase) Download(ctx context.Context, actor Actor, workspaceID string, owner AttachmentOwner, id string) (AttachmentDownload, error) {
 	if uc.Files == nil {
 		return AttachmentDownload{}, Unavailable
 	}
 	var a Attachment
-	err := uc.Items.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
+	err := uc.Repo.WithAttachmentSnapshot(ctx, func(r AttachmentSnapshot) error {
 		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
 		if err != nil {
 			return err
 		}
-		item, err := r.WorkItem(ctx, workspace.ID, strings.ToLower(itemID))
+		place, err := findAttachmentPlace(ctx, r, actor, workspace.ID, owner)
 		if err != nil {
 			return err
 		}
-		if _, err := reachWorkItem(ctx, r, actor, item); err != nil {
-			return err
-		}
-		if a, err = r.Attachment(ctx, workspace.ID, item.ID, strings.ToLower(id)); err != nil {
-			return err
-		}
-		if !a.File.complete() {
-			return NotFound
-		}
-		return nil
+		a, err = completeAttachment(ctx, r, workspace.ID, place.AttachmentOwner, id)
+		return err
 	})
 	if err != nil {
 		return AttachmentDownload{}, err
 	}
+	return uc.signDownload(ctx, a)
+}
+
+// completeAttachment returns the complete file of the owner with id, or NotFound.
+func completeAttachment(ctx context.Context, r attachmentReader, workspaceID string, owner AttachmentOwner, id string) (Attachment, error) {
+	a, err := r.Attachment(ctx, workspaceID, owner, strings.ToLower(id))
+	if err == nil && !a.File.complete() {
+		return Attachment{}, NotFound
+	}
+	return a, err
+}
+
+// signDownload returns a link for the bytes of the complete file a. Check the access of whoever gets it
+// right before. It returns Unavailable when the storage does not answer or lacks the bytes.
+func (uc AttachmentUsecase) signDownload(ctx context.Context, a Attachment) (AttachmentDownload, error) {
 	// The link is signed before the storage answers, so that the wait does not extend how long
 	// somebody who lost the view can use it. The storage counts from the start of the second in
 	// which the link is signed.
@@ -456,25 +450,20 @@ func (uc AttachmentUsecase) requireStored(ctx context.Context, f StoredFile) err
 	return Unavailable
 }
 
-// uploadEvent describes an attempt to do something with the upload with id.
-func uploadEvent(workspaceID, itemID, id string) AuditEvent {
-	return AuditEvent{Action: AuditWorkItemAttach, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"item_id": itemID, "attachment_id": id}}
-}
-
-// Confirm completes the upload that the actor reserved with id for the work item with
-// itemID, and tells the history of the work item. Confirming a complete file again changes
+// Confirm completes the upload that the actor reserved with id for the owner, and tells
+// the history of a work item. Confirming a complete file again changes
 // nothing and returns it. The actor needs the rights that Reserve asks for once more. Confirm
 // returns, in this order, Unavailable without object storage, NotFound and Forbidden,
 // ProjectArchived, WorkItemArchived, NotFound for the upload of anybody else, AttachmentExpired,
 // AttachmentNotUploaded and AttachmentMismatch, and Unavailable when the storage fails.
-func (uc AttachmentUsecase) Confirm(ctx context.Context, actor Actor, workspaceID, itemID, id string) (_ Attachment, err error) {
-	itemID, id = strings.ToLower(itemID), strings.ToLower(id)
-	event := uploadEvent(workspaceID, itemID, id)
+func (uc AttachmentUsecase) Confirm(ctx context.Context, actor Actor, workspaceID string, owner AttachmentOwner, id string) (_ Attachment, err error) {
+	owner.ID, id = strings.ToLower(owner.ID), strings.ToLower(id)
+	event := owner.auditEvent(workspaceID, id)
 	defer func() { uc.Items.auditRefusal(ctx, event, err) }()
 	if uc.Files == nil {
 		return Attachment{}, Unavailable
 	}
-	a, err := uc.readUpload(ctx, actor, workspaceID, itemID, id)
+	a, err := uc.readUpload(ctx, actor, workspaceID, owner, id)
 	if err != nil {
 		return Attachment{}, err
 	}
@@ -495,13 +484,13 @@ func (uc AttachmentUsecase) Confirm(ctx context.Context, actor Actor, workspaceI
 }
 
 // readUpload is findUpload in a snapshot of its own, for a member of the workspace.
-func (uc AttachmentUsecase) readUpload(ctx context.Context, actor Actor, workspaceID, itemID, id string) (a Attachment, err error) {
-	err = uc.Items.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
+func (uc AttachmentUsecase) readUpload(ctx context.Context, actor Actor, workspaceID string, owner AttachmentOwner, id string) (a Attachment, err error) {
+	err = uc.Repo.WithAttachmentSnapshot(ctx, func(r AttachmentSnapshot) error {
 		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
 		if err != nil {
 			return err
 		}
-		_, a, err = findUpload(ctx, r, actor, workspace.ID, itemID, id)
+		_, a, err = findUpload(ctx, r, actor, workspace.ID, owner, id)
 		return err
 	})
 	return a, err
@@ -537,13 +526,13 @@ func (uc AttachmentUsecase) uploadFailure(ctx context.Context, f StoredFile, err
 // checks the rights again, because they can have ended during the transfer. With a refusal it
 // does not complete the file, and ends the reservation after an AttachmentMismatch.
 func (uc AttachmentUsecase) settle(ctx context.Context, actor Actor, workspaceID string, a Attachment, key string, refusal error) (Attachment, error) {
-	err := uc.Items.Repo.WithWorkItemTransaction(ctx, func(w WorkItemWriter) error {
+	err := uc.Repo.WithAttachmentTransaction(ctx, func(w AttachmentWriter) error {
 		workspace, err := LockForChange(ctx, w, actor, workspaceID)
 		if err != nil {
 			return err
 		}
-		var item WorkItem
-		item, a, err = findUpload(ctx, w, actor, workspace.ID, a.ItemID, a.ID)
+		var place attachmentPlace
+		place, a, err = findUpload(ctx, w, actor, workspace.ID, a.Owner, a.ID)
 		if err != nil || a.File.complete() {
 			return err
 		}
@@ -562,7 +551,10 @@ func (uc AttachmentUsecase) settle(ctx context.Context, actor Actor, workspaceID
 		if err := w.CompleteFile(ctx, a.File); err != nil {
 			return err
 		}
-		return uc.Items.recordItemActivity(ctx, w, ItemAttached, item, actor, []FieldChange{{Field: AttachmentsField, After: NamedReference{a.ID, a.Name}}})
+		if place.Kind != ItemAttachment {
+			return nil
+		}
+		return uc.Items.recordItemActivity(ctx, w, ItemAttached, place.item, actor, []FieldChange{{Field: AttachmentsField, After: NamedReference{a.ID, a.Name}}})
 	})
 	if err != nil {
 		return Attachment{}, err
@@ -601,54 +593,4 @@ func (uc AttachmentUsecase) removeUnused(ctx context.Context, fileID string, key
 			uc.Logger.WarnContext(ctx, "an object without a use stays in the storage", "file_id", fileID, "error", err)
 		}
 	}
-}
-
-// uploadChecker reads what decides whether somebody may attach a file.
-type uploadChecker interface {
-	ProjectReader
-	workItemReader
-	attachmentReader
-}
-
-// requireAttachable returns the work item with id when the actor may add a file to it now.
-// Otherwise it returns NotFound unless they may view it, Forbidden, ProjectArchived or
-// WorkItemArchived.
-func requireAttachable(ctx context.Context, r uploadChecker, actor Actor, workspaceID, id string) (WorkItem, error) {
-	i, err := r.WorkItem(ctx, workspaceID, id)
-	if err != nil {
-		return WorkItem{}, err
-	}
-	reached, err := reachWorkItem(ctx, r, actor, i)
-	if err != nil {
-		return WorkItem{}, err
-	}
-	if !reached.rights.Allows(CreateAttachment) {
-		return WorkItem{}, Forbidden
-	}
-	return i, requireChangeable(ctx, r, i)
-}
-
-// findUpload returns the attachment with id that the actor reserved for the work item with
-// itemID, complete or not. It fails as requireAttachable does, and with NotFound for an
-// attachment of another work item or user.
-func findUpload(ctx context.Context, r uploadChecker, actor Actor, workspaceID, itemID, id string) (WorkItem, Attachment, error) {
-	item, err := requireAttachable(ctx, r, actor, workspaceID, itemID)
-	if err != nil {
-		return WorkItem{}, Attachment{}, err
-	}
-	a, err := ownUpload(ctx, r, actor, item, id)
-	return item, a, err
-}
-
-// ownUpload returns the attachment with id that the actor reserved for the item, complete or
-// not, or NotFound.
-func ownUpload(ctx context.Context, r attachmentReader, actor Actor, item WorkItem, id string) (Attachment, error) {
-	a, err := r.Attachment(ctx, item.WorkspaceID, item.ID, id)
-	if err != nil {
-		return Attachment{}, err
-	}
-	if a.CreatedBy.ID != actor.UserID {
-		return Attachment{}, NotFound
-	}
-	return a, nil
 }

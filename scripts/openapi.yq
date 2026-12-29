@@ -18,7 +18,7 @@
         "WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
         "ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
         "PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED",
-        "TREE_CHANGED", "PAGE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE",
+        "TREE_CHANGED", "PAGE_CHANGED", "PAGE_TEMPLATE_CHANGED", "PAGE_VERSION_NAMED", "PAGE_VERSION_UNUSABLE", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE",
         "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
         "WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
         "ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
@@ -112,6 +112,13 @@
 | .definitions.v1WorkItemChanges.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.v1SavedWorkItemValues.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.v1PageContentView.properties.content.additionalProperties = {"x-nullable": true}
+| .definitions.v1PageTemplateContentView.properties.content.additionalProperties = {"x-nullable": true}
+| .definitions.PageTemplateServiceUpdatePageTemplateBody.properties.content.additionalProperties = {"x-nullable": true}
+| .definitions.v1PageVersionContentView.properties.content.additionalProperties = {"x-nullable": true}
+| .definitions.v1PageBlockChange.properties.node.additionalProperties = {"x-nullable": true}
+| .definitions.v1PageBlockChange.properties.former.additionalProperties = {"x-nullable": true}
+| .definitions.v1PageTextChange.properties.node.additionalProperties = {"x-nullable": true}
+| .definitions.v1PageTextChange.properties.former.additionalProperties = {"x-nullable": true}
 | .definitions.WorkItemMoveServiceMoveWorkItemsBody.properties.fieldValues.additionalProperties = {"x-nullable": true}
 
 # An operation with its own success status never replies 200.

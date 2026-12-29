@@ -699,7 +699,7 @@ move. The paths follow `/api/v1/workspaces/{workspaceId}`.
 | Operation | Permission | Does |
 | --- | --- | --- |
 | `GET …/pages?query=plan` | Member | Finds pages by a part of their title or of the [text on them](#writing-on-pages), in the order of the titles. The text is a few seconds behind |
-| `POST …/pages` with `{"title": "Plan", "parentKind": "folder", "parentId": "<ID>"}` | `page.view` and `page.create` at the parent | Creates a page that the caller owns, last among its neighbors. `parentKind` is `project`, `folder` or `page`. With `"visibility": "private"` nobody else ever sees it |
+| `POST …/pages` with `{"title": "Plan", "parentKind": "folder", "parentId": "<ID>"}` | `page.view` and `page.create` at the parent | Creates a page that the caller owns, last among its neighbors. `parentKind` is `project`, `folder` or `page`. With `"visibility": "private"` nobody else ever sees it, and with a `templateId` it starts as a copy of a [template](#page-templates) |
 | `GET …/pages/{pageId}` | `page.view` | Shows a page with its ancestors and with what the caller may do in `permissions` |
 | `PATCH …/pages/{pageId}` with `{"updatedAt": "<updatedAt>", "title": "Plan"}` | `page.edit` | Changes the given fields |
 | `POST …/pages/{pageId}/move` with `{"updatedAt": "<updatedAt>", "parentKind": "page", "parentId": "<ID>", "beforeId": "<ID>"}` | `page.edit` on it, `page.view` and `page.create` at another parent | Moves it with everything below, also to another project. Without `beforeId` it becomes the last |
@@ -805,8 +805,109 @@ committed. Other replicas learn from `live:changes` that a page has a new revisi
 pages with the database, for lost announcements and expired sessions. `live:presence` carries participants, which nothing stores.
 
 `biz.PageContents` is how the rest of the application gets at the content. `Read` returns it at one revision. `Write` makes another content current as one
-more change, which open editors receive. It leaves the blocks alone that stay the same at the beginning and at the end. `internal/document` is the only
+more change, which open editors receive. It leaves the blocks at the top alone that stay the same. `internal/document` is the only
 package that knows the Yjs library.
+
+#### What a page can hold
+
+The nodes have the names and attributes of Tiptap 3.35.3 where it has them. A client sends no attribute that is null.
+
+| Node | Holds | Attributes |
+| --- | --- | --- |
+| `paragraph`, `heading` | inline nodes | `heading`: `level` 1–6 |
+| `bulletList`, `orderedList` | `listItem`, which holds blocks | `orderedList`: `start`, `type` |
+| `taskList` | `taskItem`, which holds blocks | `taskItem`: `checked`, a boolean |
+| `table` | `tableRow` with `tableHeader` and `tableCell`, which hold blocks | Of a cell: `colspan` and `rowspan` 1–1000, `colwidth` as a list of 0–10000, `align` as `left`, `center` or `right` |
+| `details` | `detailsSummary` with text and `detailsContent` with blocks | `open`, a boolean |
+| `callout` | blocks | `kind`: `info`, `success`, `warning` or `danger` |
+| `blockquote`, `horizontalRule` | blocks, nothing | |
+| `codeBlock` | text without marks | `language` |
+| `diagram` | text without marks: the source that the browser draws | |
+| `image`, `video` | nothing | `attachmentId`, `alt`, `width` in pixels 1–10000 |
+| `file` | nothing | `attachmentId` |
+| `mention`, inline | nothing | `id` of a user, `mentionSuggestionChar`: `@` |
+| `pageReference`, `workItemReference`, inline | nothing | `id` |
+
+- An ID is a UUID in lower case. There is no attribute for a name, a title or an address: it would grow stale, and tell readers what they may not
+  know. A `mention` with a `label` and an `image` with a `src` are refused as `INVALID_CONTENT`.
+- `GET …/pages/{pageId}/references` names what the content refers to, for whoever holds `page.view`. Each entry has a `kind` (`user`, `page`,
+  `work_item` or `attachment`), the `id` and `available`. What the caller may see now also has its present `name`, a work item its `key` and a file its
+  `contentType` and `sizeBytes`. Everything else is only not available, and an ID that nothing has looks the same.
+- A page or work item is available to whoever may view it. A person is while they can open the page, as in the
+  [texts of work items](#text-with-mentions-and-files). A file is when it belongs to the page, so the ID of a file elsewhere leads nowhere.
+- No reference gives access to anything. Read the references again after `pages`, work item and `refresh` messages of the [live updates](#live-updates).
+- `text` has `@…` for a mention, `…` for a page or work item and the `alt` of an image or video.
+
+Files of a page follow the rules of the [attachments](#attachments) of a work item, under `…/pages/{pageId}/attachments`. Seeing them needs
+`page.view`. Adding one needs `page.edit`, and `attachment.create` as well while the roles decide about the page. The audience of a private or restricted
+page replaces the roles, so there `page.edit` is enough. A file that is removed from the text stays with the page until its purge, because an
+undo or an earlier version can bring it back.
+
+`resolvePageReferences` in `internal/biz/page_references.go` is the only way from an ID on a page to a name.
+
+#### Page templates
+
+A template is what new pages can start with, in the whole workspace or in one project. The paths follow
+`/api/v1/workspaces/{workspaceId}/page-templates`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …?parentKind=folder&parentId=<ID>` | `page.view` and `page.create` at the parent | Lists the templates of the workspace and of the project, by name. Without the parent those that the caller manages |
+| `GET …/{templateId}/content?parentKind=folder&parentId=<ID>` | The same | Reads the `content` with its `references` |
+| `POST …/{templateId}/attachments/{attachmentId}/download-link` with `{"parentKind": "folder", "parentId": "<ID>"}` | The same | Answers with a link for a file of the template |
+| `POST …` with `{"projectId": "<project ID>", "name": "Requirements", "description": "", "pageId": "<page ID>"}` | `project.update` there, or `workspace.update` without `projectId`, and a view of the page | Adds a template with a copy of what is on the page now. Without `pageId` it is empty |
+| `PATCH …/{templateId}` with `{"updatedAt": "<updatedAt>", "name": "Needs", "pageId": "<page ID>"}` | The same | Changes the given fields. `content` in place of `pageId` replaces the document |
+| `DELETE …/{templateId}` | The same | Deletes the template |
+
+- A page from a template is a document of its own. Later changes of the page, of the template and of the page behind that do not reach each other.
+- A template and each page from it get attachments of their own, which share the bytes. The [cleanup](#cleanup-of-the-object-storage) removes these
+  with the last one, and they count once for the quota.
+- Whoever can start a page can read the template, also when it came from a page that is private. What it refers to stays as an ID, which tells each
+  reader no more than on a page.
+- `content` can use the files that the template has. Those that it no longer names leave the template. To add one, attach it to a page and name that.
+- A `templateId` that the place does not offer answers 400 `VALIDATION_FAILED`, like the 101st template of a project or workspace on `name`. The
+  conflict of an edit is 409 `PAGE_TEMPLATE_CHANGED`. The [audit trail](#audit-records) records changes of templates.
+#### Page versions
+
+A version is a state of a page that people can read, compare and restore. It holds the content itself, so nothing that happens to the stored
+updates changes it. The paths follow `/api/v1/workspaces/{workspaceId}`. What a caller may not view answers 404.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/pages/{pageId}/versions` | `page.view` | Lists the versions, the latest first, with `page` and `limit` |
+| `POST …/pages/{pageId}/versions` with `{"name": "Draft"}` | `page.edit` | Names what is on the page now, with every edit that has status 1 |
+| `GET …/pages/{pageId}/versions/{versionId}` | `page.view` | Reads a version: `version`, `content` and `text` |
+| `PATCH …/pages/{pageId}/versions/{versionId}` with `{"name": "Final"}` | `page.edit` | Renames a version. An empty name takes it away |
+| `DELETE …/pages/{pageId}/versions/{versionId}` | `page.delete` | Removes a version for good |
+| `POST …/pages/{pageId}/versions/{versionId}/restore` with `{"revision": 12}` | `page.edit` | Makes the content of a version current |
+| `GET …/pages/{pageId}/comparison?from=<versionId>&to=<versionId>` | `page.view` | Says what changed. Without `to` it compares with the page as it is now |
+| `GET …/page-version-settings` | membership | Shows how many days versions without a name stay |
+| `PATCH …/page-version-settings` with `{"retentionDays": 30}` | `workspace.update` in the whole workspace | Changes that, 1 to 3650 days, also for versions that exist |
+
+- `kind` is `automatic`, `named` or `restored`. `restoredFrom` names the version that a restored one repeats. `authors` wrote since the version
+  before. `revision` is that of the page when it had the content.
+- **Automatic versions.** A worker makes one `PAGE_VERSION_AFTER` after the first edit that no version has, or after `PAGE_VERSION_AFTER_EDITS` edits. A
+  page with the content of its latest version gets none.
+- **Naming.** When the latest version holds what is on the page, that one gets the name, so a repeated request changes nothing. If it has another name
+  already, the answer is 409 `PAGE_VERSION_NAMED`: rename it instead.
+- **Restoring.** The former content becomes one more change of the page, which open editors receive. What was there before stays as the version before,
+  with every edit that was stored until then. Blocks that are the same in both stay as they are, with the cursors and edits in them. What
+  somebody types at the same moment into a block that is replaced disappears, as after any deletion at the same time.
+- `revision` is optional and says what the caller decided on. When the page has another one, the answer is 409 `PAGE_CHANGED`. A page that has the content
+  already stays as it is, so a repeated request gets the version that the first one made.
+- 409 `PAGE_VERSION_UNUSABLE` means that a page cannot hold the content any more, for example after `PAGE_MAX_SIZE_KB` was lowered.
+- **Retention.** A version with a name stays until somebody deletes it, and so does the latest one. Any other goes once the retention is over, 90 days
+  by default. That counts from the moment when a later version replaced it as the latest, or when it lost its name after that. `expiresAt` tells when.
+- An archived project refuses changes with 409 `PROJECT_ARCHIVED`, and its versions stay readable. The Trash keeps the versions of a page, and a purge
+  removes them.
+- Every change is in the audit trail, with IDs and without names. Viewers get the live message `pages` when the versions of a page change.
+
+**Comparison.** `blocks` lists the blocks of both states in their order. `change` is `unchanged`, `added`, `removed` or `changed`. The `node` of a changed
+block has its type and attributes, and `former` the earlier ones when they differ. What it holds is in `children` when that is blocks, such as
+the rows of a table or the items of a list, and in `text` otherwise. `text` has pieces with a `change` of their own, word by word. `changed` there means
+the same text in another format, which `former` shows. `simplified` is true when the states differ too much to compare them wholly in a short time. Some
+blocks then count as removed and added although parts of them are the same. `toRevision` is the later revision. Send it with a
+restoration to restore only what the user saw.
 
 #### Trash
 
@@ -2112,6 +2213,9 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `PAGE_MESSAGE_LIMIT` | `600/10s` | Messages of one connection to a page: edits and moves of the cursor |
 | `PAGE_COMPACT_AFTER` | `500` | How many edits a page gathers before a worker joins them, 1–100000 |
 | `PAGE_UPKEEP_INTERVAL` | `2s` | How often pages with new edits are looked for, 1s–1h |
+| `PAGE_VERSION_AFTER` | `10m` | How long after an edit an automatic [version](#page-versions) of the page follows, 1s–24h |
+| `PAGE_VERSION_AFTER_EDITS` | `2000` | How many edits lead to one before, 1–1000000 |
+| `PAGE_VERSION_INTERVAL` | `1m` | How often pages that need a version or have expired ones are looked for, 1s–1h |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
@@ -2156,7 +2260,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, page template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -2165,7 +2269,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, of pages, such as `page.share` with a `page_id` and without the title, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, of pages, such as `page.share` with a `page_id` and without the title, of refused files of pages as `page.attach`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
@@ -2659,6 +2763,13 @@ brings the text for searches up to date. Once a page has `PAGE_COMPACT_AFTER` ed
 that the snapshot has the same content. People can write meanwhile. A repeated task does no harm, and a lost one is replaced in the next round.
 Joining drops deleted text for good, and `revision` stays. `jobs_total` counts the tasks as `page_upkeep`.
 
+### Upkeep of page versions
+
+Every `PAGE_VERSION_INTERVAL` a worker looks in PostgreSQL for pages that need an automatic [version](#page-versions) or have expired ones, and hands their IDs to
+Redis. The task locks the document of the page, looks again and does both in one transaction. Workers that take the same page therefore make one
+version, and a lost task is replaced in the next round. It never changes what is on the page. The log names a page whose versions expired.
+`jobs_total` counts the tasks as `page_versions`.
+
 ### Cleanup of the object storage
 
 With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for what nobody needs in the
@@ -2667,7 +2778,7 @@ With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for w
 | What | Goes when | Its room in the quota |
 | --- | --- | --- |
 | An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
-| A confirmed file that no work item has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
+| A confirmed file that no work item, page or page template has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
 | An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` and than twice `REQUEST_TIMEOUT` | It took none |
 
 Each file is a task in Redis that locks its record, looks again, removes the bytes and then the record. When the store
@@ -2680,7 +2791,7 @@ does not answer, the record and its room stay as they are and the next round tri
   does not name them. Objects outside `uploads/` and `files/` are left alone.
 - Files that an older copy of the database does not name are lost once a worker runs with it. Stop the workers while you
   restore a backup, and start them when the database and the bucket belong together again. The same holds after a rollback
-  of the migration that added attachments.
+  of a migration that added attachments, those of pages included.
 
 ### Redis and queued work
 

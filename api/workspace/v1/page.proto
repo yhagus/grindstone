@@ -34,6 +34,11 @@ service PageService {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/content"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
+  rpc ListPageReferences(ListPageReferencesRequest) returns (PageReferences) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/references"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc MovePage(MovePageRequest) returns (PageView) {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/move" body: "*"};
     option (api.policy.v1.access) = {staff: true};
@@ -143,6 +148,8 @@ message CreatePageRequest {
   string parent_id = 5 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
   // Inherited unless the page is private from the start.
   optional string visibility = 6 [(buf.validate.field).string = {in: ["inherited", "private"]}];
+  // The template whose content the page starts with. Without it the page is empty.
+  optional string template_id = 7 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
 }
 message GetPageRequest {
   string workspace_id = 1;
@@ -160,6 +167,31 @@ message PageContentView {
   google.protobuf.Struct content = 2;
   // The text alone, with one line for each block.
   string text = 3;
+}
+message ListPageReferencesRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+}
+// PageReference is something to which the nodes of a content refer by its ID.
+message PageReference {
+  // user for a mention, page, work_item, or attachment for an image, a video and a file.
+  string kind = 1;
+  string id = 2;
+  // Whether the caller may see it now. Otherwise nothing but the ID is there, which is also so for an ID that nothing has.
+  bool available = 3;
+  // The present name or title. Absent unless it is available.
+  optional string name = 4;
+  // The present key of a work item. Absent for anything else.
+  optional string key = 5;
+  // The media type and size of a file. Absent for anything else.
+  optional string content_type = 6;
+  // A whole number, like AttachmentView.size_bytes.
+  optional double size_bytes = 7;
+}
+// PageReferences are what a page refers to at one revision, each once.
+message PageReferences {
+  int32 revision = 1;
+  repeated PageReference items = 2;
 }
 message UpdatePageRequest {
   string workspace_id = 1;

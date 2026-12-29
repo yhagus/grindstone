@@ -21,6 +21,7 @@ const OperationPageServiceCreatePage = "/api.workspace.v1.PageService/CreatePage
 const OperationPageServiceGetPage = "/api.workspace.v1.PageService/GetPage"
 const OperationPageServiceGetPageContent = "/api.workspace.v1.PageService/GetPageContent"
 const OperationPageServiceGetPageSharing = "/api.workspace.v1.PageService/GetPageSharing"
+const OperationPageServiceListPageReferences = "/api.workspace.v1.PageService/ListPageReferences"
 const OperationPageServiceListPages = "/api.workspace.v1.PageService/ListPages"
 const OperationPageServiceListRecentPages = "/api.workspace.v1.PageService/ListRecentPages"
 const OperationPageServiceMovePage = "/api.workspace.v1.PageService/MovePage"
@@ -34,6 +35,8 @@ type PageServiceHTTPServer interface {
 	// GetPageContent GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
 	GetPageContent(context.Context, *GetPageContentRequest) (*PageContentView, error)
 	GetPageSharing(context.Context, *GetPageSharingRequest) (*PageSharing, error)
+	// ListPageReferences ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
+	ListPageReferences(context.Context, *ListPageReferencesRequest) (*PageReferences, error)
 	ListPages(context.Context, *ListPagesRequest) (*ListPagesResponse, error)
 	ListRecentPages(context.Context, *ListRecentPagesRequest) (*ListRecentPagesResponse, error)
 	MovePage(context.Context, *MovePageRequest) (*PageView, error)
@@ -50,6 +53,7 @@ func RegisterPageServiceHTTPServer(s *http.Server, srv PageServiceHTTPServer) {
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}", _PageService_GetPage0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/pages/{page_id}", _PageService_UpdatePage0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/content", _PageService_GetPageContent0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/references", _PageService_ListPageReferences0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/move", _PageService_MovePage0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing", _PageService_GetPageSharing0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing", _PageService_SharePage0_HTTP_Handler(srv))
@@ -163,6 +167,28 @@ func _PageService_GetPageContent0_HTTP_Handler(srv PageServiceHTTPServer) func(c
 			return err
 		}
 		reply := out.(*PageContentView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _PageService_ListPageReferences0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListPageReferencesRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationPageServiceListPageReferences)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListPageReferences(ctx, req.(*ListPageReferencesRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*PageReferences)
 		return ctx.Result(200, reply)
 	}
 }
@@ -283,6 +309,8 @@ type PageServiceHTTPClient interface {
 	// GetPageContent GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
 	GetPageContent(ctx context.Context, req *GetPageContentRequest, opts ...http.CallOption) (rsp *PageContentView, err error)
 	GetPageSharing(ctx context.Context, req *GetPageSharingRequest, opts ...http.CallOption) (rsp *PageSharing, err error)
+	// ListPageReferences ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
+	ListPageReferences(ctx context.Context, req *ListPageReferencesRequest, opts ...http.CallOption) (rsp *PageReferences, err error)
 	ListPages(ctx context.Context, req *ListPagesRequest, opts ...http.CallOption) (rsp *ListPagesResponse, err error)
 	ListRecentPages(ctx context.Context, req *ListRecentPagesRequest, opts ...http.CallOption) (rsp *ListRecentPagesResponse, err error)
 	MovePage(ctx context.Context, req *MovePageRequest, opts ...http.CallOption) (rsp *PageView, err error)
@@ -357,6 +385,23 @@ func (c *PageServiceHTTPClientImpl) GetPageSharing(ctx context.Context, in *GetP
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationPageServiceGetPageSharing),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListPageReferences ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
+func (c *PageServiceHTTPClientImpl) ListPageReferences(ctx context.Context, in *ListPageReferencesRequest, opts ...http.CallOption) (*PageReferences, error) {
+	var out PageReferences
+	pattern := "/api/v1/workspaces/{workspace_id}/pages/{page_id}/references"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationPageServiceListPageReferences),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

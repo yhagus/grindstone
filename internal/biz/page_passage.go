@@ -6,6 +6,7 @@ import (
 	"iter"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -89,6 +90,39 @@ type ReachedPassage struct {
 type placedText struct {
 	units []uint16
 	at    []int
+	// pairs is made on the first call, because only some readers search the text.
+	pairs func() *pairIndex
+}
+
+// pairIndex tells where two units can stand beside each other, so that a search for one of a thousand passages does not
+// read the whole page. The places with the same hash are at[from[hash]:from[hash+1]], in order.
+type pairIndex struct {
+	from [1<<16 + 1]int
+	at   []int
+}
+
+// pairHash is the same for few pairs of letters.
+func pairHash(a, b uint16) uint16 { return a*257 ^ b }
+
+func newPairIndex(units []uint16) *pairIndex {
+	index := new(pairIndex)
+	if len(units) < 2 {
+		return index
+	}
+	index.at = make([]int, len(units)-1)
+	for i := range index.at {
+		index.from[int(pairHash(units[i], units[i+1]))+1]++
+	}
+	for hash := range 1 << 16 {
+		index.from[hash+1] += index.from[hash]
+	}
+	next := index.from
+	for i := range index.at {
+		hash := pairHash(units[i], units[i+1])
+		index.at[next[hash]] = i
+		next[hash]++
+	}
+	return index
 }
 
 // textWithPositions returns the text of n, a whole content, as PlainText does.
@@ -137,6 +171,7 @@ func (n PageNode) textWithPositions() placedText {
 	for _, child := range n.Content {
 		walk(child)
 	}
+	text.pairs = sync.OnceValue(func() *pairIndex { return newPairIndex(text.units) })
 	return text
 }
 
@@ -180,27 +215,71 @@ type surroundings struct {
 	contradicts bool
 }
 
-// compared compares the texts on one side. nearest returns the word next to the place, and has reports whether a
-// text goes on from the place with another one. Spaces and the ends of blocks do not count, because the Enter key
-// changes them.
-func compared(former, present string, nearest func([]string) string, has func(text, near string) bool) surroundings {
-	// Half of a character at the end of the text is unknown.
-	ignored := func(r rune) bool { return unicode.IsSpace(r) || r == utf8.RuneError }
-	was, is := strings.FieldsFunc(former, ignored), strings.FieldsFunc(present, ignored)
-	if len(was) == 0 {
-		return surroundings{empty: len(is) == 0}
-	}
-	whole := has(strings.Join(is, ""), strings.Join(was, ""))
-	return surroundings{whole: whole, contradicts: !whole && (len(is) == 0 || nearest(is) != nearest(was))}
+// side is what stood on one side of a passage, from the nearest unit on. Spaces and the ends of blocks do not
+// count, because the Enter key changes them.
+type side struct {
+	units []uint16
+	// word is how many of the units are the nearest word.
+	word int
 }
 
-// compare compares what stands ahead of and behind the units from first up to last with what stood around the passage.
-func (t placedText) compare(trace PassageTrace, first, last int) (ahead, behind surroundings) {
+// uncounted reports whether the unit is a space, or stands for the half of a character where the text was cut.
+func uncounted(unit uint16) bool { return unicode.IsSpace(rune(unit)) || unit == utf8.RuneError }
+
+// sides returns what stood around the passage.
+func (t PassageTrace) sides() (before, after side) {
+	counted := func(text []uint16) side {
+		var s side
+		for _, unit := range text {
+			switch {
+			case !uncounted(unit):
+				s.units = append(s.units, unit)
+			case s.word == 0:
+				s.word = len(s.units)
+			}
+		}
+		if s.word == 0 {
+			s.word = len(s.units)
+		}
+		return s
+	}
+	ahead := utf16.Encode([]rune(t.Before))
+	slices.Reverse(ahead)
+	return counted(ahead), counted(utf16.Encode([]rune(t.After)))
+}
+
+// compare compares the side with what stands at the index at and further on, in steps of 1 or -1.
+func (t placedText) compare(former side, at, step int) surroundings {
+	same, word := 0, 0
 	// More than the trace has, because there can be more spaces now.
-	before, after := t.around(first, last, 4*passageContext)
-	ahead = compared(trace.Before, before, func(words []string) string { return words[len(words)-1] }, strings.HasSuffix)
-	behind = compared(trace.After, after, func(words []string) string { return words[0] }, strings.HasPrefix)
-	return ahead, behind
+	for range 4 * passageContext {
+		if at < 0 || at >= len(t.units) {
+			break
+		}
+		unit := t.units[at]
+		at += step
+		if uncounted(unit) {
+			if word == 0 {
+				word = same
+			}
+			continue
+		}
+		if same == len(former.units) {
+			// Something stands there, and all of the side was found before it.
+			return surroundings{whole: same > 0}
+		}
+		if unit != former.units[same] {
+			return surroundings{contradicts: word == 0 || word != former.word}
+		}
+		same++
+	}
+	if same == len(former.units) {
+		return surroundings{whole: same > 0, empty: same == 0}
+	}
+	if word == 0 {
+		word = same
+	}
+	return surroundings{contradicts: word == 0 || word != former.word}
 }
 
 // wordsToFind returns the units of the text of the trace, or nothing when it cannot be looked for.
@@ -216,12 +295,20 @@ func (t PassageTrace) wordsToFind() []uint16 {
 // places returns where the words stand, as indexes of their first units. They can overlap.
 func (t placedText) places(words []uint16) iter.Seq[int] {
 	return func(yield func(int) bool) {
-		if len(words) == 0 {
+		if len(words) == 1 {
+			for first, unit := range t.units {
+				if unit == words[0] && !yield(first) {
+					return
+				}
+			}
+		}
+		if len(words) < 2 {
 			return
 		}
-		for first := range len(t.units) - len(words) + 1 {
-			// Nearly always the first unit differs, and a page can have millions.
-			if t.units[first] == words[0] && slices.Equal(t.units[first:first+len(words)], words) && !yield(first) {
+		index, hash := t.pairs(), int(pairHash(words[0], words[1]))
+		for _, first := range index.at[index.from[hash]:index.from[hash+1]] {
+			last := first + len(words)
+			if last <= len(t.units) && slices.Equal(t.units[first:last], words) && !yield(first) {
 				return
 			}
 		}
@@ -236,6 +323,7 @@ func (t placedText) knownBy(trace PassageTrace, own int) int {
 	if len(words) == 0 {
 		return 0
 	}
+	before, after := trace.sides()
 	sides, seen := 1, 0
 	for first := range t.places(words) {
 		if seen++; seen > maxPlaces {
@@ -244,9 +332,9 @@ func (t placedText) knownBy(trace PassageTrace, own int) int {
 		if first == own {
 			continue
 		}
-		staying, behind := t.compare(trace, first, first+len(words))
+		staying := t.compare(before, first-1, -1)
 		if first > own {
-			staying = behind
+			staying = t.compare(after, first+len(words), 1)
 		}
 		switch {
 		case staying.whole:
@@ -266,6 +354,7 @@ func (t placedText) find(trace PassageTrace) (PageSpan, bool) {
 		return PageSpan{}, false
 	}
 	words := trace.wordsToFind()
+	before, after := trace.sides()
 	var found PageSpan
 	best, places, seen := 0, 0, 0
 	for first := range t.places(words) {
@@ -273,7 +362,7 @@ func (t placedText) find(trace PassageTrace) (PageSpan, bool) {
 			return PageSpan{}, false
 		}
 		last := first + len(words)
-		ahead, behind := t.compare(trace, first, last)
+		ahead, behind := t.compare(before, first-1, -1), t.compare(after, last, 1)
 		same := 0
 		switch {
 		case ahead.whole && (behind.whole || behind.empty), behind.whole && ahead.empty:

@@ -886,8 +886,11 @@ page: the bytes of `Y.encodeRelativePosition`, in standard Base64. With y-prosem
 - A passage follows its text through edits before, inside and after it, by everybody and after a restart. Text beside it stays outside. When a part is deleted, the rest is the passage.
 - Yjs loses a position when an editor writes a block anew, which it does to split a paragraph, and when an earlier version comes back. Then the passage is
   where its words stand with the same 32 characters before or after them, and with the same nearest word on the other side. Spaces and the ends of blocks do not count. Where the page
-  began or ended beside the passage, that proves nothing. The [upkeep](#upkeep-of-pages) keeps these up to date and ties the passage to its new block. When the
+  began or ended beside the passage, that alone proves nothing. The [upkeep](#upkeep-of-pages) keeps these up to date and ties the passage to its new block. When the
   words are gone, or stand in several such places, there is no `place`, until they come back.
+- Similar text is not taken for the passage. With "The budget is TBD today" and "The owner is TBD today" on the page, the "TBD" of one could pass for that of the other, so all 32 characters on both sides have to be
+  the same. That also holds once the upkeep noticed that a passage is gone. When a place has all of that on one side already, as in a repeated table row, only the Yjs positions lead to the passage. The upkeep notes
+  which of these applies, so a similar text that somebody writes and the deletion of the passage in the same `PAGE_UPKEEP_INTERVAL` can still mislead it.
 - Up to 500 threads of a page can be about a text of it, and up to 500 work items can come from one. Beyond that a selection fails with 400 `VALIDATION_FAILED` on `passage`, and a
   thread without a passage still works. Deleting a thread or purging a work item makes room.
 - `GET …/pages/{pageId}/passages/{passageId}` answers one passage alone. That of a thread has the ID of its first comment.

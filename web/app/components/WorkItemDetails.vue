@@ -163,6 +163,7 @@ watch(isUnavailable, (isStillUnavailable) => {
           <WorkItemSubItems :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemRelationships :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemAttachments :workspace-id="workspace.id" :open-item="openItem" :item="item" />
+          <WorkItemTime :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemDiscussion :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemHistory :workspace-id="workspace.id" :item="item" />
         </div>

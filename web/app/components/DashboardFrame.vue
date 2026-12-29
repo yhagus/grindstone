@@ -36,6 +36,7 @@ if (props.identity === "staff") followInboxCounts();
 const { breadcrumbs } = useNavigation(props.identity);
 const { sidebar, changeSidebar, toggleSidebar } = useSidebar(props.identity);
 const { showDialog } = useFrameDialogs();
+const openWorkspace = useOpenWorkspace();
 
 /** How the open work item covers the frame. The keyboard and screen readers skip what is behind it. */
 const workItems = useWorkItemNavigation();
@@ -106,6 +107,12 @@ const isCovered = computed(() => presentation.value === "modal" || presentation.
             class="ml-auto max-lg:hidden"
           />
         </Button>
+        <OpenTimersMenu
+          v-if="isOpen && identity === 'staff' && openWorkspace"
+          :key="openWorkspace.id"
+          :workspace-id="openWorkspace.id"
+          :workspace-slug="openWorkspace.slug"
+        />
         <CreateMenu v-if="isOpen" :identity="identity" class="max-md:hidden" />
         <LanguageSwitcher class="hidden md:block" />
         <UserMenu :identity="identity" />

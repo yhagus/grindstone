@@ -1,5 +1,5 @@
 interface TreeLinks {
-  /** Every project, folder and list that the user can open, in the order of the tree. */
+  /** Every project, folder, list and page that the user can open, in the order of the tree. */
   links: ComputedRef<NavigationLink[]>;
   /** The link to one of them, also in an archived project. `undefined` when it is out of reach. */
   findLink(id: string): NavigationLink | undefined;

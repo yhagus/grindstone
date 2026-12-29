@@ -129,8 +129,7 @@ type RecordedTime struct {
 
 // timeEntryReader reads the time that people spent on work items.
 type timeEntryReader interface {
-	// Now returns the time by the clock of the database, which measures all timers.
-	Now(ctx context.Context) (time.Time, error)
+	clockReader
 	// TimeEntry returns the entry with id of the work item, or NotFound. It does not ask whether
 	// the caller may see it.
 	TimeEntry(ctx context.Context, workspaceID, itemID, id string) (TimeEntry, error)

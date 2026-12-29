@@ -1316,6 +1316,43 @@ gives a right. The paths follow `/api/v1/workspaces/{workspaceId}`.
 - The conflicts of an edit are 409 `WORK_ITEM_DRAFT_CHANGED` and `WORK_ITEM_TEMPLATE_CHANGED`. The
   [audit trail](#audit-records) records changes of templates, but not of drafts.
 
+#### Recurring work items
+
+A schedule gives a list new work items, each with its own key, status and history. It needs `recurring_work_item.manage` at the list, which the presets Owner and Admin hold.
+The paths follow `/api/v1/workspaces/{workspaceId}`. Nothing creates the work items yet.
+
+| Operation | Permission besides | Does |
+| --- | --- | --- |
+| `GET …/recurring-work-items?listId=<list ID>` | | Lists the schedules by name. Without `listId` those of every list where the caller manages them |
+| `GET …/recurring-work-items/{scheduleId}` | | Shows one with its `next` date |
+| `POST …/recurring-work-items/preview` | Creating the work item | Shows the next 10 dates from now for the members of a creation, and saves nothing. `name` is not one of them, and `values` can be left out |
+| `POST …/recurring-work-items` with `{"listId": "<list ID>", "name": "Servers", "recurrence": {"pattern": "weekly", "weekdays": ["monday"]}, "timeZone": "Asia/Jakarta", "startDate": "2027-03-01", "timeOfDay": "09:00", "values": {"title": "Check the servers"}}` | Creating the work item | Adds a schedule. `endDate` is optional |
+| `PATCH …/recurring-work-items/{scheduleId}` with `{"updatedAt": "<updatedAt>", "timeOfDay": "10:00"}` | Creating the work item | Changes the given fields. `recurrence` and `values` replace all of the former ones, and an empty `endDate` removes the end |
+| `POST …/recurring-work-items/{scheduleId}/pause` with `{"updatedAt": "<updatedAt>"}` | | Pauses it. Everything else about it stays |
+| `POST …/recurring-work-items/{scheduleId}/resume` with `{"updatedAt": "<updatedAt>"}` | Creating the work item | Goes on with the next date from now |
+| `DELETE …/recurring-work-items/{scheduleId}` | | Deletes it. Its work items stay |
+
+- A `recurrence` has a `pattern` and what that needs, and nothing else:
+
+  | Pattern | Needs | Falls on |
+  | --- | --- | --- |
+  | `daily` | | Every day |
+  | `weekly` | `weekdays` | These days of each week |
+  | `monthly` | `day` | This day of each month |
+  | `quarterly` | `quarterMonth`, `day` | This day of the first, second or third month of each quarter |
+  | `custom` | `interval` and `unit`: `day`, `week` with `weekdays`, or `month` with `day` | Every so many units from the start date. The first week begins on that date, and the first month is that of the calendar |
+
+- In a month without the `day` its last one counts. The dates and the time count in `timeZone`, whatever anybody prefers. A time that a clock change skips comes as if the clocks
+  had not changed, so 02:30 becomes 03:30, and of a time that comes twice the first one counts.
+- `values` are those of a [template](#drafts-and-templates), but need a `title`. They have to be possible in the list when somebody saves or resumes the schedule: otherwise the answer is that of the creation of a
+  work item, on a member such as `values.typeId`. A schedule without any date from now on answers 400 `VALIDATION_FAILED` on `endDate`.
+- Whoever saves or resumes a schedule becomes its `responsible` person and has to hold every right for its work items. Without a right to view a value they only learn from `hasHiddenValues` that there is one. It stays in
+  their change, but answers 403 `AUTH_FORBIDDEN` when they could not set it, when it is not possible any more, or when they name another list.
+- Every change counts from now. What was due during a pause does not come later, and work items that are there stay as they are.
+- An edit, a pause and a resume of a former state answer 409 `RECURRING_WORK_ITEM_CHANGED`. To pause a paused schedule or to resume one that runs changes nothing.
+- A schedule stays when its list goes to the Trash, with `isAvailable` false, and can get another list. It goes when the list is purged. In an archived project it can only be paused. A list has up to 100.
+- The [audit trail](#audit-records) records every change.
+
 #### Changes of several work items
 
 Up to 100 work items of any lists and projects get the same changes together, all or none. The path follows
@@ -2066,7 +2103,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, cycle, module, work item template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -2077,7 +2114,7 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of recurring work items, such as `recurring_work_item.pause` with a `schedule_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

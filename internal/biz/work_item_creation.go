@@ -339,7 +339,7 @@ func (uc WorkItemUsecase) create(ctx context.Context, w WorkItemWriter, actor Ac
 	if err != nil {
 		return ReachedWorkItem{}, err
 	}
-	created, err := uc.compose(ctx, w, actor, p, n)
+	created, err := p.compose(ctx, w, actor, n)
 	if err != nil {
 		return ReachedWorkItem{}, err
 	}
@@ -378,7 +378,7 @@ func (uc WorkItemUsecase) create(ctx context.Context, w WorkItemWriter, actor Ac
 }
 
 // compose returns the work item that n describes at p, or everything that is wrong with n.
-func (uc WorkItemUsecase) compose(ctx context.Context, w WorkItemWriter, actor Actor, p newItemPlace, n NewWorkItem) (WorkItem, error) {
+func (p newItemPlace) compose(ctx context.Context, r itemValuesReader, actor Actor, n NewWorkItem) (WorkItem, error) {
 	blank := p.blank()
 	blank.CreatedBy.ID = actor.UserID
 	var refused error
@@ -395,7 +395,7 @@ func (uc WorkItemUsecase) compose(ctx context.Context, w WorkItemWriter, actor A
 	if n.ParentID != p.parent.ID {
 		refused = errors.Join(refused, UnavailableParent)
 	}
-	custom := newItemFieldEditor(w, actor, p.configured)
+	custom := newItemFieldEditor(r, actor, p.configured)
 	custom.views, custom.isNew, custom.isWritten, custom.losesReferences = p.rights(actor).viewsItemField, true, true, n.losesReferences
 	for _, c := range p.configured {
 		if c.Enabled && c.Default != nil {

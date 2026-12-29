@@ -42,6 +42,7 @@ const (
 	TrackTime             = "time_entry.create"
 	ViewOthersTime        = "time_entry.view_others"
 	EditOthersTime        = "time_entry.edit_others"
+	ManageRecurringItems  = "recurring_work_item.manage"
 	CreateAttachment      = "attachment.create"
 	ViewWorkItem          = "work_item.view"
 	CreateWorkItem        = "work_item.create"
@@ -203,6 +204,7 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: TrackTime, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: ViewOthersTime, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: EditOthersTime, Conditions: always, Target: NoTarget, On: items, Available: true},
+		{Name: ManageRecurringItems, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: CreateAttachment, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items, Available: true},

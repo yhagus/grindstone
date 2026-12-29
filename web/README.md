@@ -551,6 +551,8 @@ These parts are for every layout that shows work items over time:
 - The form keeps the inputs of every pattern, so that nothing is lost when the user tries another one. `toRecurrence()` sends only what the chosen pattern uses, because the API refuses the rest.
 - Only the API knows the dates. `useRecurrencePreview()` asks for them when the input rests. `formatLocalDateTime()` writes them as the clocks of the schedule show them, never in the time zone of the user.
 - `<WorkItemValueFields>` edits what work items start with, for a schedule and for a [template](#work-item-settings). With a `list`, it offers what that takes from the user. `<RecurringWorkItemValues>` names the values that another list does not take and leaves them out only when the user says so.
+- `<ScheduleOccurrences>` shows what became of the dates of a schedule, with a page of them at a time, and tries a failed one again. No live message tells of them, so `useReadAfter()` reads them again after the next date, besides when the user returns to the tab. `<ScheduleFailureLink>` leads there from the lists, with the number of dates that failed.
+- `<WorkItemScheduleSource>` says on a work item for which date of which schedule it was created. The link needs the right to manage that schedule.
 - `findScheduleObstacle()` says why the user can do less with a schedule: its project is archived, its list is in the Trash, or they may not create work items there.
 
 ### Work item settings

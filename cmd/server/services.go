@@ -8,6 +8,7 @@ import (
 	"grindstone/internal/biz"
 	"grindstone/internal/conf"
 	"grindstone/internal/data"
+	"grindstone/internal/export"
 	"grindstone/internal/server"
 	"grindstone/internal/service"
 	"grindstone/internal/storage"
@@ -32,6 +33,19 @@ func newAttachments(cfg *conf.Config, logger *slog.Logger, store *data.Store, it
 	attachments.Files = storage.New(cfg)
 	attachments.Limits = storage.Limits(cfg)
 	return attachments
+}
+
+// newPageExports builds the use case that writes pages into files. Without the storage keys no page has an
+// image.
+func newPageExports(cfg *conf.Config, logger *slog.Logger, store *data.Store, contents biz.PageContents) *biz.PageExportUsecase {
+	var files biz.FileReader
+	if cfg.ValidateStorage() == nil {
+		files = storage.New(cfg)
+	}
+	return biz.NewPageExportUsecase(store, contents, files, map[biz.PageFormat]biz.PageRenderer{
+		biz.MarkdownPage: export.Markdown{WebAppURL: cfg.WebAppUrl},
+		biz.PDFPage:      export.PDF{WebAppURL: cfg.WebAppUrl, MaxImagePixels: cfg.PageExportMaxImagePixels},
+	}, biz.PageExportLimits{MaxBytes: cfg.PageExportMaxBytes, MaxImageBytes: cfg.PageExportMaxImageBytes, Concurrent: int(cfg.PageExportConcurrency)}, logger)
 }
 
 // newPageLive builds what keeps the open pages of this replica in step.

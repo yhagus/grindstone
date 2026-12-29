@@ -39,6 +39,11 @@ service PageService {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/references"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.
+  rpc ExportPage(ExportPageRequest) returns (ExportPageResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/export"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc MovePage(MovePageRequest) returns (PageView) {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/move" body: "*"};
     option (api.policy.v1.access) = {staff: true};
@@ -167,6 +172,17 @@ message PageContentView {
   google.protobuf.Struct content = 2;
   // The text alone, with one line for each block.
   string text = 3;
+}
+message ExportPageRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string format = 3 [(buf.validate.field).string = {in: ["markdown", "pdf"]}];
+}
+message ExportPageResponse {
+  bytes content = 1;
+  // The name under which a browser saves the file.
+  string file_name = 2;
+  string content_type = 3;
 }
 message ListPageReferencesRequest {
   string workspace_id = 1;

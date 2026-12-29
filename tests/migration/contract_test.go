@@ -581,7 +581,7 @@ var (
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
-			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "PAGE_CHANGED", "PAGE_TEMPLATE_CHANGED", "PAGE_VERSION_NAMED", "PAGE_VERSION_UNUSABLE", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
+			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "PAGE_CHANGED", "PAGE_TEMPLATE_CHANGED", "PAGE_VERSION_NAMED", "PAGE_VERSION_UNUSABLE", "PAGE_EXPORT_TOO_LARGE", "PAGE_EXPORT_BUSY", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
@@ -742,6 +742,8 @@ var operations = map[string]operation{
 		reply: object(map[string]shape{"revision": integer, "content": mapOf(anyValue), "text": text})},
 	"PageService_ListPageReferences": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/references", status: 200,
 		reply: object(map[string]shape{"revision": integer, "items": arrayOf(*pageReferenceView)})},
+	"PageService_ExportPage": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/export", status: 200, reply: &shape{kind: "string", format: "binary"},
+		query: map[string]shape{"format": text}, queryRequired: true},
 	"PageAttachmentService_ListPageAttachments": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments", status: 200, reply: attachmentsView},
 	"PageAttachmentService_CreatePageAttachment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments", status: 201, reply: attachmentUpload,
 		request: object(map[string]shape{"name": text, "contentType": text, "sizeBytes": integer})},
@@ -1225,6 +1227,12 @@ func (c *apiClient) ok(t *testing.T, name string, in request) (any, *http.Cookie
 		}
 		return nil, cookie
 	}
+	if op.reply.format == "binary" { // a file, whose content has scenarios of its own
+		if got := res.Header.Get("Content-Disposition"); len(body) == 0 || !strings.HasPrefix(got, "attachment; ") {
+			t.Errorf("%s replied %d bytes with the Content-Disposition %q, want a file", name, len(body), got)
+		}
+		return nil, cookie
+	}
 	return decode(t, name, res, body, *op.reply), cookie
 }
 
@@ -1649,6 +1657,10 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "PageService_GetPageContent", request{token: owner, params: documentID})
 	c.ok(t, "PageService_ListPageReferences", request{token: owner, params: documentID})
 	c.fail(t, "PageService_ListPageReferences", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_ExportPage", request{token: owner, params: documentID, query: "?format=markdown"})
+	c.ok(t, "PageService_ExportPage", request{token: owner, params: documentID, query: "?format=pdf"})
+	c.fail(t, "PageService_ExportPage", request{token: owner, params: documentID, query: "?format=html"}, 400, "VALIDATION_FAILED", "format")
+	c.fail(t, "PageService_ExportPage", request{token: owner, params: []string{workspaceID[0], unknown}, query: "?format=pdf"}, 404, "NOT_FOUND")
 	c.fail(t, "PageTemplateService_CreatePageTemplate", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "name")
 	pageTemplate, _ := c.ok(t, "PageTemplateService_CreatePageTemplate", request{token: owner, params: workspaceID, body: `{"name":"Plan","description":"","projectId":"","pageId":"` + documentID[1] + `"}`})
 	pageTemplateID := []string{workspaceID[0], field(t, pageTemplate, "id")}

@@ -808,7 +808,8 @@ last step 1. The document of the client keeps what was refused.
 | 1009 | A message is longer than `PAGE_MAX_SIZE_KB` and 64 KiB, or than 16 KiB before the authentication | Says that the edit is too large |
 
 **Storage.** `page_updates` holds numbered updates and `page_documents` a snapshot of the earlier ones. The rights and the session are checked in the
-transaction that stores an edit, so a revocation that is committed stops every later one, even when Redis is down. Nobody gets an edit before it is
+transaction that stores an edit, so a revocation that is committed stops every later one, even when Redis is down. An edit waits for each change of the
+workspace that asked before, so people who write without a pause cannot put a revocation off. Nobody gets an edit before it is
 committed. Other replicas learn from `live:changes` that a page has a new revision and read it from PostgreSQL. Every 5 seconds a replica compares its open
 pages with the database, for lost announcements and expired sessions. `live:presence` carries participants, which nothing stores.
 

@@ -688,7 +688,7 @@ func (r *pageRoom) store(ctx context.Context, s *PageSeat, update []byte) (store
 // requireEditor returns the page when the client may edit it now. Neither the session nor the rights
 // can end before the transaction does, so nothing is stored after that was committed.
 func (r *pageRoom) requireEditor(ctx context.Context, w PageContentWriter, s *PageSeat) (Page, error) {
-	eligible, err := w.LockStaff(ctx, s.actor.UserID)
+	eligible, err := w.LockAuthor(ctx, s.actor.UserID)
 	if err != nil {
 		return Page{}, err
 	}

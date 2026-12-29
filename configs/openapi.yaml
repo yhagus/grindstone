@@ -1322,6 +1322,18 @@ openapiOptions:
         description: Deletes the schedule and leaves its work items. Needs recurring_work_item.manage, and fails with 409 PROJECT_ARCHIVED.
         responses:
           "204": {description: The schedule was deleted.}
+    - method: api.workspace.v1.RecurringWorkItemService.ListRecurringWorkItemOccurrences
+      option:
+        description: >-
+          Shows what became of the dates on which a schedule was due, the latest first. Each has its own work item, or a failure that says why there is none. Send nextCursor as cursor for the next
+          page. A work item that the caller may not view is left out, and hasHiddenFields replaces such fields. Needs recurring_work_item.manage at the list. Fails with 400 VALIDATION_FAILED on cursor
+          unless it belongs to this schedule.
+    - method: api.workspace.v1.RecurringWorkItemService.RetryRecurringWorkItemOccurrence
+      option:
+        description: >-
+          Tries again to create the work item of a failed occurrence, with the list, the values and the responsible person that the schedule has now. Answers with the occurrence, which can have failed again. One that
+          has its work item stays as it is, so nobody can create a second one. Needs recurring_work_item.manage at the list, and changes neither the schedule nor who is responsible.
+          Fails with 409 RECURRING_WORK_ITEM_PAUSED while the schedule is paused, and with 409 RECURRING_WORK_ITEM_CHANGED when somebody changes it at the same time.
     - method: api.workspace.v1.WorkItemMoveService.PreviewWorkItemMove
       option:
         description: >-
@@ -1872,6 +1884,8 @@ openapiOptions:
       option: {jsonSchema: {required: [id, key, title]}}
     - message: api.workspace.v1.WorkItemView.SourceComment
       option: {jsonSchema: {required: [id, threadId, itemId, itemKey, itemTitle]}}
+    - message: api.workspace.v1.WorkItemView.SourceSchedule
+      option: {jsonSchema: {required: [name, localTime, utcOffset, at]}}
     - message: api.workspace.v1.AssignCommentRequest
       option: {jsonSchema: {required: [userId]}}
     - message: api.workspace.v1.ConvertCommentRequest
@@ -2100,6 +2114,16 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name, projectId, isAvailable]}}
     - message: api.workspace.v1.RecurringWorkItemView.Person
       option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.RecurringWorkItemOccurrence
+      option: {jsonSchema: {required: [id, scheduled, state, attemptedAt]}}
+    - message: api.workspace.v1.RecurringWorkItemOccurrence.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.RecurringWorkItemOccurrence.RefusedField
+      option: {jsonSchema: {required: [key, isMissing]}}
+    - message: api.workspace.v1.RecurringWorkItemOccurrence.Failure
+      option: {jsonSchema: {required: [reason, fields, hasHiddenFields]}}
+    - message: api.workspace.v1.ListRecurringWorkItemOccurrencesResponse
+      option: {jsonSchema: {required: [items]}}
     - message: api.workspace.v1.PreviewRecurringWorkItemRequest
       option: {jsonSchema: {required: [listId, recurrence, timeZone, startDate, timeOfDay]}}
     - message: api.workspace.v1.RecurringWorkItemPreview
@@ -2549,7 +2573,8 @@ openapiOptions:
           archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own.
           commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned,
           comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
-        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted]
+          created_by_schedule is the creation of a work item by a recurring one, with the access of the actor.
+        enum: [created, created_by_schedule, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
       option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
@@ -4131,6 +4156,16 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.CommentView.ConvertedItem.id
       option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceSchedule.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceSchedule.name
+      option: {description: The name that the schedule had then. Whoever may view the work item sees it.}
+    - field: api.workspace.v1.WorkItemView.SourceSchedule.local_time
+      option: {description: "The date and time for which the work item was created, as the clocks in the time zone of the schedule showed it, such as 2040-03-14T09:30."}
+    - field: api.workspace.v1.WorkItemView.SourceSchedule.utc_offset
+      option: {description: "How far these clocks were from UTC then, such as +02:00."}
+    - field: api.workspace.v1.WorkItemView.source_schedule
+      option: {description: "The recurring work item that created the work item, and the date for which. Its id is absent once it is deleted, and without recurring_work_item.manage at its list."}
     - field: api.workspace.v1.WorkItemView.SourceComment.id
       option: *uuid
     - field: api.workspace.v1.WorkItemView.SourceComment.thread_id
@@ -4697,6 +4732,49 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteRecurringWorkItemRequest.schedule_id
       option: *uuid
+    - field: api.workspace.v1.ListRecurringWorkItemOccurrencesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListRecurringWorkItemOccurrencesRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.RetryRecurringWorkItemOccurrenceRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RetryRecurringWorkItemOccurrenceRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.RetryRecurringWorkItemOccurrenceRequest.occurrence_id
+      option: *uuid
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.id
+      option: *uuid
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.Item.id
+      option: *uuid
+    - field: api.workspace.v1.ListRecurringWorkItemOccurrencesRequest.limit
+      option: {description: Occurrences per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.state
+      option: {enum: [created, failed]}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.scheduled
+      option: {description: "The date for which the work item is, in the time zone that the schedule had when it was due."}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.item
+      option: {description: "Absent for a failure, once the work item is deleted, and when the caller may not view it."}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.failure
+      option: {description: Why there is no work item. Only for failed.}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.attempted_at
+      option: {description: When the schedule last tried to create the work item.}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.Failure.reason
+      option:
+        description: >-
+          RESPONSIBLE_DELETED and RESPONSIBLE_NOT_MEMBER are about the responsible person, whose account is gone, or who left the workspace or has no Staff identity. PERMISSION_LOST says that they may no
+          longer manage schedules in the list or create this work item there. LIST_UNAVAILABLE is a list in the Trash. VALUES_REFUSED is about the values of the schedule, of which fields names those that
+          are not possible or missing.
+        enum: [RESPONSIBLE_DELETED, RESPONSIBLE_NOT_MEMBER, PERMISSION_LOST, LIST_UNAVAILABLE, PROJECT_ARCHIVED, LIST_WITHOUT_WORKFLOW, VALUES_REFUSED]
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.Failure.fields
+      option: {description: The fields that VALUES_REFUSED is about and that the caller may view.}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.Failure.has_hidden_fields
+      option: {description: "Whether there are fields that the caller may not view, or that the responsible person may not."}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.RefusedField.key
+      option: {description: "The key of a field of the work item, such as labels, or of a custom field."}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.RefusedField.name
+      option: {description: The name of a custom field. Absent for any other field and for a deleted one.}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.RefusedField.is_missing
+      option: {description: Whether the field is required and has no value. Otherwise its value is not possible.}
     - field: api.workspace.v1.RecurringWorkItemView.id
       option: *uuid
     - field: api.workspace.v1.RecurringWorkItemView.List.id

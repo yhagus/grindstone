@@ -19,14 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	RecurringWorkItemService_ListRecurringWorkItems_FullMethodName   = "/api.workspace.v1.RecurringWorkItemService/ListRecurringWorkItems"
-	RecurringWorkItemService_GetRecurringWorkItem_FullMethodName     = "/api.workspace.v1.RecurringWorkItemService/GetRecurringWorkItem"
-	RecurringWorkItemService_PreviewRecurringWorkItem_FullMethodName = "/api.workspace.v1.RecurringWorkItemService/PreviewRecurringWorkItem"
-	RecurringWorkItemService_CreateRecurringWorkItem_FullMethodName  = "/api.workspace.v1.RecurringWorkItemService/CreateRecurringWorkItem"
-	RecurringWorkItemService_UpdateRecurringWorkItem_FullMethodName  = "/api.workspace.v1.RecurringWorkItemService/UpdateRecurringWorkItem"
-	RecurringWorkItemService_PauseRecurringWorkItem_FullMethodName   = "/api.workspace.v1.RecurringWorkItemService/PauseRecurringWorkItem"
-	RecurringWorkItemService_ResumeRecurringWorkItem_FullMethodName  = "/api.workspace.v1.RecurringWorkItemService/ResumeRecurringWorkItem"
-	RecurringWorkItemService_DeleteRecurringWorkItem_FullMethodName  = "/api.workspace.v1.RecurringWorkItemService/DeleteRecurringWorkItem"
+	RecurringWorkItemService_ListRecurringWorkItems_FullMethodName           = "/api.workspace.v1.RecurringWorkItemService/ListRecurringWorkItems"
+	RecurringWorkItemService_GetRecurringWorkItem_FullMethodName             = "/api.workspace.v1.RecurringWorkItemService/GetRecurringWorkItem"
+	RecurringWorkItemService_PreviewRecurringWorkItem_FullMethodName         = "/api.workspace.v1.RecurringWorkItemService/PreviewRecurringWorkItem"
+	RecurringWorkItemService_CreateRecurringWorkItem_FullMethodName          = "/api.workspace.v1.RecurringWorkItemService/CreateRecurringWorkItem"
+	RecurringWorkItemService_UpdateRecurringWorkItem_FullMethodName          = "/api.workspace.v1.RecurringWorkItemService/UpdateRecurringWorkItem"
+	RecurringWorkItemService_PauseRecurringWorkItem_FullMethodName           = "/api.workspace.v1.RecurringWorkItemService/PauseRecurringWorkItem"
+	RecurringWorkItemService_ResumeRecurringWorkItem_FullMethodName          = "/api.workspace.v1.RecurringWorkItemService/ResumeRecurringWorkItem"
+	RecurringWorkItemService_DeleteRecurringWorkItem_FullMethodName          = "/api.workspace.v1.RecurringWorkItemService/DeleteRecurringWorkItem"
+	RecurringWorkItemService_ListRecurringWorkItemOccurrences_FullMethodName = "/api.workspace.v1.RecurringWorkItemService/ListRecurringWorkItemOccurrences"
+	RecurringWorkItemService_RetryRecurringWorkItemOccurrence_FullMethodName = "/api.workspace.v1.RecurringWorkItemService/RetryRecurringWorkItemOccurrence"
 )
 
 // RecurringWorkItemServiceClient is the client API for RecurringWorkItemService service.
@@ -46,6 +48,11 @@ type RecurringWorkItemServiceClient interface {
 	// the pause left out.
 	ResumeRecurringWorkItem(ctx context.Context, in *ResumeRecurringWorkItemRequest, opts ...grpc.CallOption) (*RecurringWorkItemView, error)
 	DeleteRecurringWorkItem(ctx context.Context, in *DeleteRecurringWorkItemRequest, opts ...grpc.CallOption) (*DeleteRecurringWorkItemResponse, error)
+	// ListRecurringWorkItemOccurrences shows what became of the dates on which a schedule was due.
+	ListRecurringWorkItemOccurrences(ctx context.Context, in *ListRecurringWorkItemOccurrencesRequest, opts ...grpc.CallOption) (*ListRecurringWorkItemOccurrencesResponse, error)
+	// RetryRecurringWorkItemOccurrence tries once more to create the work item of a failed
+	// occurrence, as the schedule is now.
+	RetryRecurringWorkItemOccurrence(ctx context.Context, in *RetryRecurringWorkItemOccurrenceRequest, opts ...grpc.CallOption) (*RecurringWorkItemOccurrence, error)
 }
 
 type recurringWorkItemServiceClient struct {
@@ -136,6 +143,26 @@ func (c *recurringWorkItemServiceClient) DeleteRecurringWorkItem(ctx context.Con
 	return out, nil
 }
 
+func (c *recurringWorkItemServiceClient) ListRecurringWorkItemOccurrences(ctx context.Context, in *ListRecurringWorkItemOccurrencesRequest, opts ...grpc.CallOption) (*ListRecurringWorkItemOccurrencesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRecurringWorkItemOccurrencesResponse)
+	err := c.cc.Invoke(ctx, RecurringWorkItemService_ListRecurringWorkItemOccurrences_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *recurringWorkItemServiceClient) RetryRecurringWorkItemOccurrence(ctx context.Context, in *RetryRecurringWorkItemOccurrenceRequest, opts ...grpc.CallOption) (*RecurringWorkItemOccurrence, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecurringWorkItemOccurrence)
+	err := c.cc.Invoke(ctx, RecurringWorkItemService_RetryRecurringWorkItemOccurrence_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RecurringWorkItemServiceServer is the server API for RecurringWorkItemService service.
 // All implementations must embed UnimplementedRecurringWorkItemServiceServer
 // for forward compatibility.
@@ -153,6 +180,11 @@ type RecurringWorkItemServiceServer interface {
 	// the pause left out.
 	ResumeRecurringWorkItem(context.Context, *ResumeRecurringWorkItemRequest) (*RecurringWorkItemView, error)
 	DeleteRecurringWorkItem(context.Context, *DeleteRecurringWorkItemRequest) (*DeleteRecurringWorkItemResponse, error)
+	// ListRecurringWorkItemOccurrences shows what became of the dates on which a schedule was due.
+	ListRecurringWorkItemOccurrences(context.Context, *ListRecurringWorkItemOccurrencesRequest) (*ListRecurringWorkItemOccurrencesResponse, error)
+	// RetryRecurringWorkItemOccurrence tries once more to create the work item of a failed
+	// occurrence, as the schedule is now.
+	RetryRecurringWorkItemOccurrence(context.Context, *RetryRecurringWorkItemOccurrenceRequest) (*RecurringWorkItemOccurrence, error)
 	mustEmbedUnimplementedRecurringWorkItemServiceServer()
 }
 
@@ -186,6 +218,12 @@ func (UnimplementedRecurringWorkItemServiceServer) ResumeRecurringWorkItem(conte
 }
 func (UnimplementedRecurringWorkItemServiceServer) DeleteRecurringWorkItem(context.Context, *DeleteRecurringWorkItemRequest) (*DeleteRecurringWorkItemResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteRecurringWorkItem not implemented")
+}
+func (UnimplementedRecurringWorkItemServiceServer) ListRecurringWorkItemOccurrences(context.Context, *ListRecurringWorkItemOccurrencesRequest) (*ListRecurringWorkItemOccurrencesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRecurringWorkItemOccurrences not implemented")
+}
+func (UnimplementedRecurringWorkItemServiceServer) RetryRecurringWorkItemOccurrence(context.Context, *RetryRecurringWorkItemOccurrenceRequest) (*RecurringWorkItemOccurrence, error) {
+	return nil, status.Error(codes.Unimplemented, "method RetryRecurringWorkItemOccurrence not implemented")
 }
 func (UnimplementedRecurringWorkItemServiceServer) mustEmbedUnimplementedRecurringWorkItemServiceServer() {
 }
@@ -353,6 +391,42 @@ func _RecurringWorkItemService_DeleteRecurringWorkItem_Handler(srv interface{}, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _RecurringWorkItemService_ListRecurringWorkItemOccurrences_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRecurringWorkItemOccurrencesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RecurringWorkItemServiceServer).ListRecurringWorkItemOccurrences(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RecurringWorkItemService_ListRecurringWorkItemOccurrences_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RecurringWorkItemServiceServer).ListRecurringWorkItemOccurrences(ctx, req.(*ListRecurringWorkItemOccurrencesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _RecurringWorkItemService_RetryRecurringWorkItemOccurrence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RetryRecurringWorkItemOccurrenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RecurringWorkItemServiceServer).RetryRecurringWorkItemOccurrence(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RecurringWorkItemService_RetryRecurringWorkItemOccurrence_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RecurringWorkItemServiceServer).RetryRecurringWorkItemOccurrence(ctx, req.(*RetryRecurringWorkItemOccurrenceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // RecurringWorkItemService_ServiceDesc is the grpc.ServiceDesc for RecurringWorkItemService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -391,6 +465,14 @@ var RecurringWorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteRecurringWorkItem",
 			Handler:    _RecurringWorkItemService_DeleteRecurringWorkItem_Handler,
+		},
+		{
+			MethodName: "ListRecurringWorkItemOccurrences",
+			Handler:    _RecurringWorkItemService_ListRecurringWorkItemOccurrences_Handler,
+		},
+		{
+			MethodName: "RetryRecurringWorkItemOccurrence",
+			Handler:    _RecurringWorkItemService_RetryRecurringWorkItemOccurrence_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

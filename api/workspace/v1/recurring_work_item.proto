@@ -47,6 +47,17 @@ service RecurringWorkItemService {
     option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // ListRecurringWorkItemOccurrences shows what became of the dates on which a schedule was due.
+  rpc ListRecurringWorkItemOccurrences(ListRecurringWorkItemOccurrencesRequest) returns (ListRecurringWorkItemOccurrencesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/occurrences"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // RetryRecurringWorkItemOccurrence tries once more to create the work item of a failed
+  // occurrence, as the schedule is now.
+  rpc RetryRecurringWorkItemOccurrence(RetryRecurringWorkItemOccurrenceRequest) returns (RecurringWorkItemOccurrence) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/occurrences/{occurrence_id}/retry"};
+    option (api.policy.v1.access) = {staff: true};
+  }
 }
 
 // Recurrence is a pattern of dates. A member that the pattern does not use is absent.
@@ -221,3 +232,56 @@ message DeleteRecurringWorkItemRequest {
   string schedule_id = 2;
 }
 message DeleteRecurringWorkItemResponse {}
+
+// RecurringWorkItemOccurrence is what became of one date of a schedule.
+message RecurringWorkItemOccurrence {
+  message Item {
+    string id = 1;
+    string key = 2;
+    string title = 3;
+  }
+  message RefusedField {
+    // The key of the field, as in the history of a work item.
+    string key = 1;
+    // The name of a custom field. Absent for any other field and for a deleted one.
+    optional string name = 2;
+    // Whether the field is required and has no value. Otherwise its value is not possible.
+    bool is_missing = 3;
+  }
+  message Failure {
+    string reason = 1;
+    // The fields that VALUES_REFUSED is about, as far as the caller may view them.
+    repeated RefusedField fields = 2;
+    // Whether there are fields that the caller may not view, or that the responsible person
+    // may not.
+    bool has_hidden_fields = 3;
+  }
+  string id = 1;
+  RecurringDate scheduled = 2;
+  // created or failed.
+  string state = 3;
+  // Absent for a failure, when the work item is deleted and when the caller may not view it.
+  optional Item item = 4;
+  // Why there is no work item. Only for failed.
+  optional Failure failure = 5;
+  // When the schedule last tried.
+  google.protobuf.Timestamp attempted_at = 6;
+}
+message ListRecurringWorkItemOccurrencesRequest {
+  string workspace_id = 1;
+  string schedule_id = 2;
+  // next_cursor of the page before.
+  optional string cursor = 3 [(buf.validate.field).string.max_len = 500];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListRecurringWorkItemOccurrencesResponse {
+  // The latest date first.
+  repeated RecurringWorkItemOccurrence items = 1;
+  // Absent on the last page.
+  optional string next_cursor = 2;
+}
+message RetryRecurringWorkItemOccurrenceRequest {
+  string workspace_id = 1;
+  string schedule_id = 2;
+  string occurrence_id = 3;
+}

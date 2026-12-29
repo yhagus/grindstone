@@ -5943,6 +5943,108 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/occurrences": {
+      "get": {
+        "summary": "ListRecurringWorkItemOccurrences shows what became of the dates on which a schedule was due.",
+        "description": "Shows what became of the dates on which a schedule was due, the latest first. Each has its own work item, or a failure that says why there is none. Send nextCursor as cursor for the next page. A work item that the caller may not view is left out, and hasHiddenFields replaces such fields. Needs recurring_work_item.manage at the list. Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this schedule.",
+        "operationId": "RecurringWorkItemService_ListRecurringWorkItemOccurrences",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListRecurringWorkItemOccurrencesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "description": "Occurrences per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/occurrences/{occurrenceId}/retry": {
+      "post": {
+        "summary": "RetryRecurringWorkItemOccurrence tries once more to create the work item of a failed\noccurrence, as the schedule is now.",
+        "description": "Tries again to create the work item of a failed occurrence, with the list, the values and the responsible person that the schedule has now. Answers with the occurrence, which can have failed again. One that has its work item stays as it is, so nobody can create a second one. Needs recurring_work_item.manage at the list, and changes neither the schedule nor who is responsible. Fails with 409 RECURRING_WORK_ITEM_PAUSED while the schedule is paused, and with 409 RECURRING_WORK_ITEM_CHANGED when somebody changes it at the same time.",
+        "operationId": "RecurringWorkItemService_RetryRecurringWorkItemOccurrence",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemOccurrence"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "occurrenceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/pause": {
       "post": {
         "description": "Stops the schedule until somebody resumes it. Everything else about it stays, and a paused one stays as it is. Needs recurring_work_item.manage, and works in an archived project. Fails with 409 RECURRING_WORK_ITEM_CHANGED.",
@@ -13547,6 +13649,62 @@
         "name"
       ]
     },
+    "RecurringWorkItemOccurrenceFailure": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "enum": [
+            "RESPONSIBLE_DELETED",
+            "RESPONSIBLE_NOT_MEMBER",
+            "PERMISSION_LOST",
+            "LIST_UNAVAILABLE",
+            "PROJECT_ARCHIVED",
+            "LIST_WITHOUT_WORKFLOW",
+            "VALUES_REFUSED"
+          ],
+          "description": "RESPONSIBLE_DELETED and RESPONSIBLE_NOT_MEMBER are about the responsible person, whose account is gone, or who left the workspace or has no Staff identity. PERMISSION_LOST says that they may no longer manage schedules in the list or create this work item there. LIST_UNAVAILABLE is a list in the Trash. VALUES_REFUSED is about the values of the schedule, of which fields names those that are not possible or missing."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/RecurringWorkItemOccurrenceRefusedField"
+          },
+          "description": "The fields that VALUES_REFUSED is about and that the caller may view."
+        },
+        "hasHiddenFields": {
+          "type": "boolean",
+          "description": "Whether there are fields that the caller may not view, or that the responsible person may not."
+        }
+      },
+      "required": [
+        "reason",
+        "fields",
+        "hasHiddenFields"
+      ]
+    },
+    "RecurringWorkItemOccurrenceRefusedField": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The key of a field of the work item, such as labels, or of a custom field."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of a custom field. Absent for any other field and for a deleted one."
+        },
+        "isMissing": {
+          "type": "boolean",
+          "description": "Whether the field is required and has no value. Otherwise its value is not possible."
+        }
+      },
+      "required": [
+        "key",
+        "isMissing"
+      ]
+    },
     "RecurringWorkItemServiceCreateRecurringWorkItemBody": {
       "type": "object",
       "properties": {
@@ -16044,6 +16202,39 @@
         "itemId",
         "itemKey",
         "itemTitle"
+      ]
+    },
+    "WorkItemViewSourceSchedule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent when the schedule is deleted, and for a caller who does not manage it."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name that the schedule had then. Whoever may view the work item sees it."
+        },
+        "localTime": {
+          "type": "string",
+          "description": "The date and time for which the work item was created, as the clocks in the time zone of the schedule showed it, such as 2040-03-14T09:30."
+        },
+        "utcOffset": {
+          "type": "string",
+          "description": "How far these clocks were from UTC then, such as +02:00."
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "SourceSchedule is the recurring work item for one date of which a work item was created. The\nname and the date are those of that time.",
+      "required": [
+        "name",
+        "localTime",
+        "utcOffset",
+        "at"
       ]
     },
     "WorkItemViewTransitions": {
@@ -18680,6 +18871,26 @@
         "limit"
       ]
     },
+    "v1ListRecurringWorkItemOccurrencesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RecurringWorkItemOccurrence"
+          },
+          "description": "The latest date first."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent on the last page."
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
     "v1ListRecurringWorkItemsResponse": {
       "type": "array",
       "items": {
@@ -20357,6 +20568,67 @@
         "localTime",
         "utcOffset",
         "at"
+      ]
+    },
+    "v1RecurringWorkItemOccurrence": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "scheduled": {
+          "$ref": "#/definitions/v1RecurringDate",
+          "description": "The date for which the work item is, in the time zone that the schedule had when it was due."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "created",
+            "failed"
+          ],
+          "description": "created or failed."
+        },
+        "item": {
+          "$ref": "#/definitions/v1RecurringWorkItemOccurrenceItem",
+          "description": "Absent for a failure, once the work item is deleted, and when the caller may not view it."
+        },
+        "failure": {
+          "$ref": "#/definitions/RecurringWorkItemOccurrenceFailure",
+          "description": "Why there is no work item. Only for failed."
+        },
+        "attemptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the schedule last tried to create the work item."
+        }
+      },
+      "description": "RecurringWorkItemOccurrence is what became of one date of a schedule.",
+      "required": [
+        "id",
+        "scheduled",
+        "state",
+        "attemptedAt"
+      ]
+    },
+    "v1RecurringWorkItemOccurrenceItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
       ]
     },
     "v1RecurringWorkItemPreview": {
@@ -22493,6 +22765,7 @@
           "type": "string",
           "enum": [
             "created",
+            "created_by_schedule",
             "updated",
             "transitioned",
             "status_replaced",
@@ -22515,7 +22788,7 @@
             "comment_assignment_reopened",
             "comment_converted"
           ],
-          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one."
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one. created_by_schedule is the creation of a work item by a recurring one, with the access of the actor."
         },
         "actor": {
           "$ref": "#/definitions/WorkItemActivityActor"
@@ -23414,6 +23687,10 @@
         "sourceComment": {
           "$ref": "#/definitions/WorkItemViewSourceComment",
           "description": "The comment from which the work item was created. Absent for any other one, when the caller may not view the work item with the comment, and in a list of work items. The comment may be deleted while its thread is there."
+        },
+        "sourceSchedule": {
+          "$ref": "#/definitions/WorkItemViewSourceSchedule",
+          "description": "The recurring work item that created the work item, and the date for which. Its id is absent once it is deleted, and without recurring_work_item.manage at its list."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
@@ -24214,6 +24491,7 @@
             "TIMER_NOT_PAUSED",
             "TIMER_NOT_STOPPED",
             "RECURRING_WORK_ITEM_CHANGED",
+            "RECURRING_WORK_ITEM_PAUSED",
             "TIMESHEET_TOO_LARGE",
             "TIMESHEET_EXPORT_LIMIT",
             "TIMESHEET_EXPORT_NOT_READY",

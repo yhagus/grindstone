@@ -30,13 +30,17 @@ const (
 type PageVersionView struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// That of the page when it had this content.
+	// That of the page when it had this content. A recovered version was never on the page and has the
+	// revision with which the last edit in it arrived.
 	Revision int32 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	// How the version came about: automatic, named or restored.
+	// How the version came about: automatic, named, restored or recovered. A recovered one holds what
+	// people wrote in a block without knowing that a restoration had replaced it. It gathers their
+	// edits, so its content can still grow.
 	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Absent without one.
 	Name *string `protobuf:"bytes,4,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	// Who changed the page since the version before, by name. Deleted accounts are left out.
+	// Who changed the page since the version before, or wrote what was recovered, by name. Deleted
+	// accounts are left out.
 	Authors   []*PageVersionView_Author `protobuf:"bytes,5,rep,name=authors,proto3" json:"authors,omitempty"`
 	CreatedAt *timestamppb.Timestamp    `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// When the cleanup removes it, by the current retention. Absent for the latest version and for

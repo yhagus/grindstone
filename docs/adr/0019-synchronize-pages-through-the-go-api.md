@@ -30,6 +30,23 @@ The [experiment](../research/collaboration-experiment.md) showed that Go alone i
 
 Compacting drops deleted text. Page versions therefore need tables of their own that do not refer to updates.
 
+## Edits in blocks that the application replaced
+
+Yjs has no way to replace a block and keep what others write in the former one at the same time: it deletes their text as it arrives. Between people that is
+the usual result of a deletion. After a restoration it would lose text that was acknowledged as stored, which somebody wrote offline.
+
+- **What is kept.** Each change of the application that removes blocks stores the document from just before it, and the change itself. Neither refers to
+  updates, so compacting, a restart and another replica make no difference.
+- **What counts as lost.** An edit is applied to that document with and without the change. What shows only without it was taken away by the change, and
+  not by a person. This also finds the right one of several restorations in a row.
+- **Where it goes.** The document without the change becomes a [page version](0010-organize-and-share-collaborative-pages.md#editing-and-recovery), in the transaction
+  that stores the edit. An acknowledged edit is therefore on the page or in a version. An edit that cannot be recovered within the limits is refused.
+- **Cost.** Each restoration stores the document once more until the retention of versions is over. Edits that lose nothing cost no query.
+- **Limits.** The client has to send what it wrote before it takes in the restoration, because its own document forgets the text then. After a refused edit
+  it sends its whole document, without that text. An edit that arrives after the retention is over is stored without effect.
+
+Rebuilding a page by changing the text inside its blocks would lose less, but still what is written in a block that has no counterpart.
+
 ## Prototype before committing to the wire format
 
 Validate the browser and Go implementation in an isolated prototype before building the full page editor. Demonstrate two editors making concurrent edits, reconnection after missed messages, duplicate delivery, a read-only participant, revocation during an open session and recovery of acknowledged edits after an API restart.

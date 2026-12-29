@@ -34,7 +34,7 @@ type PageVersionUpkeepWriter interface {
 	// when there is none.
 	LockUnversionedPage(ctx context.Context, pageID string) (UnversionedPage, error)
 	// DeleteExpiredPageVersions removes the versions of the page whose retention is over at now, and returns
-	// how many.
+	// how many. It also removes each PageReplacement that is older than the retention.
 	DeleteExpiredPageVersions(ctx context.Context, pageID string, now time.Time) (int, error)
 	// AnnouncePageVersions tells those who have the page open that its versions changed. The writer cannot
 	// know the workspace by itself, because nobody locked it.

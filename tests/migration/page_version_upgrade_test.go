@@ -34,8 +34,10 @@ func TestPageVersionUpgrade(t *testing.T) {
 	}()
 	rollBack()
 	migrate("down")
-	if state.HasTable(t, "page_versions") {
-		t.Error("the rollback left the versions")
+	for _, table := range []string{"page_versions", "page_replacements", "page_late_updates"} {
+		if state.HasTable(t, table) {
+			t.Errorf("the rollback left the table %s", table)
+		}
 	}
 	migrate("up")
 	migrateAll(t, migration)

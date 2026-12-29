@@ -20690,16 +20690,17 @@
         "revision": {
           "type": "integer",
           "format": "int32",
-          "description": "That of the page when it had this content."
+          "description": "That of the page when it had this content. A recovered version was never on the page and has the\nrevision with which the last edit in it arrived."
         },
         "kind": {
           "type": "string",
           "enum": [
             "automatic",
             "named",
-            "restored"
+            "restored",
+            "recovered"
           ],
-          "description": "How the version came about: automatic, named or restored."
+          "description": "How the version came about: automatic, named, restored or recovered. A recovered one holds what\npeople wrote in a block without knowing that a restoration had replaced it. It gathers their\nedits, so its content can still grow."
         },
         "name": {
           "type": "string",
@@ -20711,7 +20712,7 @@
             "type": "object",
             "$ref": "#/definitions/PageVersionViewAuthor"
           },
-          "description": "Who changed the page since the version before, by name. Deleted accounts are left out."
+          "description": "Who changed the page since the version before, or wrote what was recovered, by name. Deleted\naccounts are left out."
         },
         "createdAt": {
           "type": "string",

@@ -36,6 +36,10 @@ func testPages(t *testing.T) {
 	t.Run("selected people", func(t *testing.T) { testSelectedPeople(t, a) })
 	t.Run("refused sharing", func(t *testing.T) { testRefusedSharing(t, a) })
 	t.Run("audience after a move", func(t *testing.T) { testMovedAudience(t, a) })
+	t.Run("kept owners", func(t *testing.T) { testKeptPageOwners(t, a) })
+	t.Run("restored owners", func(t *testing.T) { testRestoredPageOwners(t, a) })
+	t.Run("audience by place", func(t *testing.T) { testPageAudienceByPlace(t, a) })
+	t.Run("deletion with pages below", func(t *testing.T) { testPagesBelowDeleted(t, a) })
 	t.Run("hidden from a guest", func(t *testing.T) { testHiddenPages(t, a) })
 	t.Run("search and visits", func(t *testing.T) { testFoundPages(t, a) })
 	t.Run("trash", func(t *testing.T) { testTrashedPages(t, a) })
@@ -797,10 +801,13 @@ func testTrashedPages(t *testing.T, a identityAdmin) {
 	plan := s.newPage(t, s.owner, "Plan", inProject(p))
 	s.newPage(t, s.owner, "Last", inProject(p))
 	child := s.newPage(t, s.owner, "Child", inPage(plan))
-	s.newPage(t, member, "Private note", inPage(child)+`,"visibility":"private"`)
+	note := s.newPage(t, member, "Private note", inPage(child)+`,"visibility":"private"`)
 	early := s.newPage(t, s.owner, "Early", inPage(plan))
-	whole := []string{"BIN: First", "BIN: Plan", "BIN:   Child", "BIN: Last"}
+	whole := []string{"BIN: First", "BIN: Plan", "BIN:   Child", "BIN:     Private note", "BIN: Last"}
 	earlier := s.discard(t, s.owner, "page", early.ID)
+	// The owner of the workspace may take the note along only once its author lets them.
+	apiHTTP(t, a.base, "DELETE", s.path("pages/"+plan.ID), "", s.owner, 409, "PAGE_HIDDEN_SUB_PAGES")
+	s.share(t, member, note, "restricted", []string{selecting(plan.Owner.ID, "page.delete")}, 200, "")
 	s.requirePageTree(t, s.owner, whole...)
 
 	apiHTTP(t, a.base, "DELETE", s.path("pages/"+plan.ID), "", member, 403, "AUTH_FORBIDDEN")
@@ -824,7 +831,7 @@ func testTrashedPages(t *testing.T, a identityAdmin) {
 	s.requirePageTree(t, member, "BIN: First", "BIN: Plan", "BIN:   Child", "BIN:     Private note", "BIN: Last", "BIN: Newer")
 	s.requireTrash(t, s.owner, "page Early in BIN restore purge")
 	s.restore(t, s.owner, earlier, "", 204, "")
-	s.requirePageTree(t, s.owner, "BIN: First", "BIN: Plan", "BIN:   Child", "BIN:   Early", "BIN: Last", "BIN: Newer")
+	s.requirePageTree(t, s.owner, "BIN: First", "BIN: Plan", "BIN:   Child", "BIN:     Private note", "BIN:   Early", "BIN: Last", "BIN: Newer")
 
 	// To another parent, of the same project.
 	deletion = s.discard(t, s.owner, "page", child.ID)

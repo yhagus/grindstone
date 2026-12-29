@@ -50,6 +50,7 @@ type PageWriter interface {
 	peopleLocker
 	staffReader
 	pagePathReader
+	pageBranchReader
 	ProjectReader
 	pagePlacer
 	pageStarter
@@ -349,8 +350,8 @@ type PageMove struct {
 // what is above it at the new place, and so does what inherits from it.
 //
 // Move needs EditPage. Another place needs ViewPage and CreatePage there. When the page
-// inherits and has another PageAudience there, or begins or ceases to have one, Move also needs
-// SharePage and returns DelegationExceeded as requirePageDelegable does. It returns
+// inherits and others can view it there, or not all who could, Move also needs SharePage and
+// returns DelegationExceeded and PageOwnerExcluded as requirePageMove does. It returns
 // UnknownPagePlace unless the actor can open the place, PageChanged when the page is no longer
 // as the move started from and when the actor does not see BeforeID there, and
 // MoveIntoDescendant when the place is the page itself or below it.
@@ -387,7 +388,7 @@ func (uc PageUsecase) Move(ctx context.Context, actor Actor, workspaceID, id str
 					return MoveIntoDescendant
 				}
 			}
-			if err := requirePageMove(ctx, w, actor, page.WorkspaceID, rights, page.PageAccess, moved.PageAccess); err != nil {
+			if err := requirePageMove(ctx, w, actor, page, rights, moved.PageAccess); err != nil {
 				return err
 			}
 			siblings, err := w.SiblingPages(ctx, page.WorkspaceID, to.Inside)

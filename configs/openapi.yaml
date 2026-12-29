@@ -314,8 +314,9 @@ openapiOptions:
     - method: api.workspace.v1.TrashService.DeletePage
       option:
         description: >-
-          Moves the page to the Trash with everything below it, also what the caller may not view. What was in the Trash before
-          stays a deletion of its own. Needs page.delete on the page.
+          Moves the page to the Trash with everything below it. What was in the Trash before stays a deletion of its own. Needs
+          page.delete on the page, and fails with 409 PAGE_HIDDEN_SUB_PAGES when the caller may not view or not delete one of the
+          pages below.
         responses: *trashed
     - method: api.workspace.v1.TrashService.ListTrash
       option:
@@ -332,7 +333,9 @@ openapiOptions:
           VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see. A work item returns
           to its list with the sub-items that went with it, and needs work_item.delete on each and work_item.create at their
           lists. It fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller lacks one of these, or the view, on a sub-item, and
-          with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash.
+          with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash. A page can return to a folder or
+          another page of its project. That needs page.share when others can view it there, or not all who could, and fails with
+          409 PAGE_OWNER_EXCLUDED as a move does.
         responses:
           "204": {description: It is back.}
     - method: api.workspace.v1.TrashService.PurgeDeletion
@@ -1639,8 +1642,9 @@ openapiOptions:
         description: >-
           Moves a page with everything below it to a place in the same workspace, also in another project. It keeps its ID, its
           visibility and the people selected for it. While it inherits, it follows the audience at the new place. Needs page.edit, page.view and
-          page.create at another parent, and page.share when it inherits from another page than before. Then nobody can get more
-          than the caller holds, or it fails with 403 DELEGATION_EXCEEDED. Fails with 400 VALIDATION_FAILED on parentId unless
+          page.create at another parent, and page.share when others can view it there, or not all who could. Then nobody can get more
+          than the caller holds, or it fails with 403 DELEGATION_EXCEEDED, and with 409 PAGE_OWNER_EXCLUDED when somebody else
+          could not view a page of theirs any more, this one or one below. Fails with 400 VALIDATION_FAILED on parentId unless
           the caller can open the parent, with 409 MOVE_INTO_DESCENDANT when that is the page itself or below it, with 409
           PAGE_CHANGED when the page changed after the move started or beforeId is no page there that the caller may view, and
           with 409 PROJECT_ARCHIVED.

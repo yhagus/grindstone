@@ -3,6 +3,8 @@ package data
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -403,6 +405,18 @@ func branchPages(tx *gorm.DB, id string, all bool) ([]string, error) {
 			UNION SELECT below.id FROM pages AS below JOIN branch ON below.parent_id = branch.id WHERE @all OR below.deletion_id IS NULL
 		) SELECT id FROM branch`, map[string]any{"id": id, "all": all}).Scan(&ids).Error
 	return ids, err
+}
+
+// PagesBelow implements biz.PageWriter.
+func (w workspaceWriter) PagesBelow(ctx context.Context, workspaceID, id string) ([]biz.PlacedPage, error) {
+	tx := w.tx.WithContext(ctx)
+	ids, err := branchPages(tx, id, true)
+	if err != nil {
+		return nil, err
+	}
+	placed, err := placedPages(tx, workspaceID, ids)
+	delete(placed, id)
+	return slices.Collect(maps.Values(placed)), err
 }
 
 // noteBranch names the page with id and everything below it that is not in the Trash, whose place, audience

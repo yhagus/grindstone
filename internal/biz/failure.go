@@ -473,6 +473,12 @@ const (
 	// HiddenSubItems stops a change that takes sub-items along when the actor may not view one
 	// of them or lacks the right there. It does not say which.
 	HiddenSubItems Failure = "WORK_ITEM_HIDDEN_SUB_ITEMS"
+	// HiddenSubPages stops the deletion of a page when the actor may not view or not delete one
+	// below it. It does not say which.
+	HiddenSubPages Failure = "PAGE_HIDDEN_SUB_PAGES"
+	// PageOwnerExcluded stops a page from going to a place where somebody else could not view it
+	// although it, or one below it, is theirs.
+	PageOwnerExcluded Failure = "PAGE_OWNER_EXCLUDED"
 	// InvalidTypeReplacement rejects a replacement unless it leads from a type that a move
 	// asks about to one that the project of the destination offers.
 	InvalidTypeReplacement Failure = "INVALID_TYPE_REPLACEMENT"

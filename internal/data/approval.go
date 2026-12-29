@@ -318,9 +318,10 @@ func (w workspaceWriter) CloseApproval(ctx context.Context, r biz.ApprovalReques
 		}
 		changes["invalidation"], changes["changed_fields"] = ended.Reason, string(fields)
 	}
-	err := tx.Model(&approvalSubmission{}).Where("request_id = ? AND number = ?", r.ID, r.Latest.Number).UpdateColumns(changes).Error
-	if err != nil {
+	// In the order in which the end of an account takes its name out of the two, or both could wait for
+	// each other.
+	if err := tx.Model(&approvalRequest{}).Where("id = ?", r.ID).UpdateColumn("state", r.Latest.State).Error; err != nil {
 		return err
 	}
-	return tx.Model(&approvalRequest{}).Where("id = ?", r.ID).UpdateColumn("state", r.Latest.State).Error
+	return tx.Model(&approvalSubmission{}).Where("request_id = ? AND number = ?", r.ID, r.Latest.Number).UpdateColumns(changes).Error
 }

@@ -34,6 +34,7 @@ func testPageExports(t *testing.T) {
 	t.Run("nodes", func(t *testing.T) { testExportedNodes(t, a) })
 	t.Run("tables", func(t *testing.T) { testExportedTables(t, a) })
 	t.Run("lists", func(t *testing.T) { testExportedLists(t, a) })
+	t.Run("headings", func(t *testing.T) { testExportedHeadings(t, a) })
 	t.Run("references", func(t *testing.T) { testExportedReferences(t, a) })
 	t.Run("images", func(t *testing.T) { testExportedImages(t, a) })
 	t.Run("present content", func(t *testing.T) { testExportedEdits(t, a) })
@@ -164,6 +165,32 @@ func testExportedTables(t *testing.T, a identityAdmin) {
 	doc, lines := readPDF(t, body)
 	if got := strings.Count(strings.Join(lines, "\n"), "line"); got != 120 || doc.NumPage() < 3 || lines[len(lines)-2] != "below" {
 		t.Errorf("the long table has %d lines on %d pages and ends with %q, want 120 on 3 or more, then below", got, doc.NumPage(), lines[len(lines)-2:])
+	}
+}
+
+// testExportedHeadings ends a sheet with room for a heading and the gap after it, but not for what follows.
+func testExportedHeadings(t *testing.T, a identityAdmin) {
+	s := a.newPageTeam(t, "export-headings")
+	filled := make([]string, 29)
+	for i := range filled {
+		filled[i] = words("line")
+	}
+	heading := func(text string) string {
+		return `{"type":"heading","attrs":{"level":6},"content":[{"type":"text","text":"` + text + `"}]}`
+	}
+	item := func(blocks string) string { return `{"type":"listItem","content":[` + blocks + `]}` }
+	for _, c := range []struct{ name, blocks, want string }{
+		{"Paragraph", heading("Costs") + "," + words("follow"), "Costs follow 2 / 2"},
+		{"Quotation", `{"type":"blockquote","content":[` + heading("Costs") + "," + words("follow") + `]}`, "Costs follow 2 / 2"},
+		{"List", `{"type":"bulletList","content":[` + item(heading("Costs")) + "," + item(words("follow")) + `]}`, "• Costs • follow 2 / 2"},
+	} {
+		p := s.newDocument(t, c.name, strings.Join(filled, ",")+","+c.blocks)
+		_, body := s.exportPage(t, a.base, s.owner, p, "pdf")
+		doc, lines := readPDF(t, body)
+		first := slices.Index(lines, "1 / 2")
+		if doc.NumPage() != 2 || first < 0 || lines[first-1] != "line" || strings.Join(lines[first+1:], " ") != c.want {
+			t.Errorf("%s: the PDF has %d pages that end with %q, want the heading on the second", c.name, doc.NumPage(), lines[len(lines)-5:])
+		}
 	}
 }
 

@@ -267,8 +267,11 @@ const (
 	CommentAssigneeIneligible Failure = "COMMENT_ASSIGNEE_INELIGIBLE"
 	// UnknownPassage rejects a selection that leads to no text of the stored page.
 	UnknownPassage Failure = "UNKNOWN_PASSAGE"
+	// PassageLimit rejects a selection while as many threads or work items as possible are about the text of
+	// the page.
+	PassageLimit Failure = "PASSAGE_LIMIT"
 	// UnknownThread rejects a reply to something that is not the start of a thread of the work
-	// item.
+	// item or page.
 	UnknownThread Failure = "UNKNOWN_THREAD"
 	// UnavailableReference rejects a text that newly mentions somebody who cannot view the work
 	// item, or that newly refers to something else than a complete file of it.
@@ -369,7 +372,8 @@ const (
 	AttachmentTooLarge Failure = "ATTACHMENT_TOO_LARGE"
 	// AttachmentQuotaExceeded rejects a file for which the workspace has no room.
 	AttachmentQuotaExceeded Failure = "ATTACHMENT_QUOTA_EXCEEDED"
-	// AttachmentLimit rejects one more file of a work item that has as many as it can.
+	// AttachmentLimit rejects one more file of a work item or page that has as many as it can, or as many as it
+	// can from people who may not edit it.
 	AttachmentLimit Failure = "ATTACHMENT_LIMIT"
 	// AttachmentNotUploaded rejects the confirmation of a file that the storage does not have.
 	// The upload can still follow.

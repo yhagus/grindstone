@@ -75,10 +75,6 @@ type PageSettler interface {
 	ReplacePageMentions(ctx context.Context, pageID string, mentions []PageMention) error
 	// PageClients is that of PageContentSnapshot.
 	PageClients(ctx context.Context, pageID string, clients []uint64) (map[uint64]string, error)
-	// PagePassages returns all passages of the page.
-	PagePassages(ctx context.Context, pageID string) ([]PagePassage, error)
-	// UpdatePassageTrace stores the PassageTrace of p, which may be gone.
-	UpdatePassageTrace(ctx context.Context, p PagePassage) error
 }
 
 // announceMentions records an event for each author of new mentions. The page is settled only once for
@@ -124,27 +120,4 @@ func (u *PageUpkeep) announceMentions(ctx context.Context, w PageSettler, worksp
 		messages = append(messages, OutboxMessage{Kind: PageMentionedEvent, Payload: payload})
 	}
 	return u.Outbox.RecordAll(ctx, w, messages)
-}
-
-// followPassages stores where the passages of the page are now, so that they are still found after more
-// changes. It leaves alone those whose text is gone, because somebody can bring it back.
-func followPassages(ctx context.Context, w PageSettler, page openPage, pageID string) error {
-	passages, err := w.PagePassages(ctx, pageID)
-	if err != nil {
-		return err
-	}
-	for _, p := range passages {
-		_, next, found, err := page.locate(p.PassageTrace)
-		if err != nil {
-			return err
-		}
-		if !found || next.equal(p.PassageTrace) {
-			continue
-		}
-		p.PassageTrace = next
-		if err := w.UpdatePassageTrace(ctx, p); err != nil {
-			return err
-		}
-	}
-	return nil
 }

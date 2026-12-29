@@ -38,6 +38,7 @@ func (w workspaceWriter) PageUpdates(ctx context.Context, pageID string, after i
 
 // pageClient is the user to whom a client ID belongs.
 type pageClient struct {
+	PageID   string
 	ClientID int64
 	UserID   *string
 }
@@ -132,20 +133,21 @@ func (w workspaceWriter) ClaimPageClients(ctx context.Context, pageID, userID st
 	if err != nil {
 		return false, err
 	}
+	var unclaimed []pageClient
 	for _, client := range clients {
 		owner, claimed := owners[client]
 		// What the application wrote under is never used again, also not by itself.
 		if claimed && (owner == "" || owner != userID) {
 			return false, nil
 		}
-		if claimed {
-			continue
-		}
-		if err := tx.Exec("INSERT INTO page_clients (page_id, client_id, user_id) VALUES (?, ?, ?)", pageID, int64(client), nullable(userID)).Error; err != nil {
-			return false, err
+		if !claimed {
+			unclaimed = append(unclaimed, pageClient{PageID: pageID, ClientID: int64(client), UserID: nullable(userID)})
 		}
 	}
-	return true, nil
+	if len(unclaimed) == 0 {
+		return true, nil
+	}
+	return true, tx.Create(&unclaimed).Error
 }
 
 // AddPageUpdate implements biz.PageUpdateWriter.

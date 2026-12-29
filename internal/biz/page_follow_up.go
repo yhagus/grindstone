@@ -26,7 +26,7 @@ type SourcePassage struct {
 // CreateItem creates the work item that n describes from the selected text of the page, as
 // WorkItemUsecase.Create does and with every failure of it, and links the two. The page stays as it
 // is, so it takes no more than a view of it. References in the description that lead nowhere at the new
-// work item become words. It returns UnknownPassage.
+// work item become words. It returns PassageLimit and UnknownPassage.
 //
 // The key belongs to one creation on the page: a repeated call with it creates nothing and returns the
 // work item of the first one, whatever else it says, or NotFound when the actor may not view that
@@ -59,6 +59,9 @@ func (uc PageFollowUpUsecase) CreateItem(ctx context.Context, actor Actor, works
 			saved, err = reachConverted(ctx, w, actor, workspace.ID, former.ItemID)
 			return err
 		case !errors.Is(err, NotFound):
+			return err
+		}
+		if err := requireRoomForPassage(ctx, w, page.ID, false); err != nil {
 			return err
 		}
 		open, err := uc.Contents.openText(ctx, w, page.ID)

@@ -17,7 +17,11 @@ import (
 const field = "default"
 
 // document implements biz.PageDocument.
-type document struct{ doc *ygo.Doc }
+type document struct {
+	doc *ygo.Doc
+	// laidOut is what layout returned since the last change.
+	laidOut *layout
+}
 
 // Open returns an empty document.
 func Open() biz.PageDocument { return open() }
@@ -34,6 +38,7 @@ func open() *document {
 
 // Load implements biz.PageDocument.
 func (d *document) Load(update []byte) error {
+	d.laidOut = nil
 	if err := ygo.ApplyUpdate(d.doc, update); err != nil {
 		return fmt.Errorf("apply stored page update: %w", err)
 	}
@@ -72,6 +77,7 @@ func (d *document) Apply(update []byte) (edit biz.PageEdit, err error) {
 // record runs change and returns what it added, and which part of it each replica wrote. The library can
 // report one change in several updates.
 func (d *document) record(change func() error) (edit biz.PageEdit, written ygo.UpdateMeta, err error) {
+	d.laidOut = nil
 	var updates [][]byte
 	stop := d.doc.OnUpdate(func(update []byte, _ any) { updates = append(updates, slices.Clone(update)) })
 	defer stop()

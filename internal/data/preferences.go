@@ -21,6 +21,10 @@ func (s *Store) Preferences(ctx context.Context, userID string) (biz.Preferences
 	return row.Preferences, err
 }
 
+func (w workspaceWriter) Preferences(ctx context.Context, userID string) (biz.Preferences, error) {
+	return (&Store{db: w.tx}).Preferences(ctx, userID)
+}
+
 func (s *Store) ChangePreferences(ctx context.Context, userID string, change func(*biz.Preferences)) (biz.Preferences, error) {
 	row := userPreference{UserID: userID, Preferences: biz.DefaultPreferences()}
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

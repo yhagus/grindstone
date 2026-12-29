@@ -24,6 +24,7 @@ import (
 	"grindstone/internal/service"
 	"grindstone/internal/storage"
 	"grindstone/internal/telemetry"
+	"grindstone/internal/timesheet"
 )
 
 // appName names the application in logs and traces.
@@ -143,6 +144,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	comments := &service.CommentService{Comments: biz.CommentUsecase{Items: items.Items}}
 	recurring := &service.RecurringWorkItemService{Schedules: biz.RecurringItemUsecase{Repo: store, Audit: audit}}
 	timeEntries := &service.TimeEntryService{Entries: biz.TimeEntryUsecase{Items: items.Items}}
+	timesheets := &service.TimesheetService{Timesheets: newTimesheets(cfg, logger, store, outbox, audit)}
 	inbox := &service.InboxService{Inbox: biz.InboxUsecase{Repo: store}}
 	reminders := &service.ReminderService{Reminders: biz.ReminderUsecase{Repo: store}}
 	channels := biz.NotificationChannels{Email: cfg.SendsMail(), PushKey: push.PublicKey(cfg)}
@@ -165,7 +167,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, TimeEntries: timeEntries, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, RecurringWorkItems: recurring, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, TimeEntries: timeEntries, Timesheets: timesheets, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, RecurringWorkItems: recurring, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		live := server.NewLive(auth.Auth, biz.NewLiveHub(store, logger), data.LiveFeed{Redis: cache, Logger: logger}, logger)
@@ -248,7 +250,10 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 		Interval: time.Duration(cfg.NotificationIntervalSeconds) * time.Second}
 	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge}, []server.Dispatcher{dispatcher, cleaner, reminders, notifications}
 	if cfg.ValidateStorage() == nil {
-		files := &biz.FileCleanup{Repo: store, Files: storage.New(cfg), Logger: logger, Jobs: jobs,
+		objects := storage.New(cfg)
+		generator := &biz.TimesheetGenerator{Repo: store, Files: objects, Renderer: timesheet.Renderer{}, MaxRows: int(cfg.TimesheetMaxRows), Logger: logger}
+		maps.Copy(handlers, generator.Handlers())
+		files := &biz.FileCleanup{Repo: store, Files: objects, Logger: logger, Jobs: jobs,
 			OrphanAge: orphanAge(cfg)}
 		tasks.Reclaim, tasks.Sweep = files.Reclaim, files.Sweep
 		dispatchers = append(dispatchers, &biz.FileCleaner{Repo: store, Queue: queue, Logger: logger,

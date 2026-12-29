@@ -1,0 +1,183 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// TimesheetService adds up the recorded time that the caller may view, and writes it to files.
+service TimesheetService {
+  rpc GetTimesheet(GetTimesheetRequest) returns (Timesheet) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/timesheet"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ListTimesheetExports lists the exports of the caller alone.
+  rpc ListTimesheetExports(ListTimesheetExportsRequest) returns (ListTimesheetExportsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/timesheet-exports"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateTimesheetExport(CreateTimesheetExportRequest) returns (TimesheetExportView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/timesheet-exports" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateTimesheetDownloadLink(CreateTimesheetDownloadLinkRequest) returns (TimesheetDownload) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/timesheet-exports/{export_id}/download-link"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// WorkedTime is recorded time in the period, as a sum and by day and week.
+message WorkedTime {
+  // WorkedDay is a day by the clocks of the time zone.
+  message WorkedDay {
+    // As YYYY-MM-DD.
+    string date = 1;
+    int32 seconds = 2;
+  }
+  message WorkedWeek {
+    // The first day of the week as YYYY-MM-DD, which can be before the period.
+    string start_date = 1;
+    // Only what lies in the period.
+    int32 seconds = 2;
+  }
+  int32 seconds = 1;
+  // Those with recorded time, the earliest first.
+  repeated WorkedDay days = 2;
+  repeated WorkedWeek weeks = 3;
+}
+message TimesheetProject {
+  string id = 1;
+  string name = 2;
+}
+// Timesheet is the recorded time of a period as far as the caller may view it. Nothing tells that
+// there is more.
+message Timesheet {
+  // Row is the time of one person in one project.
+  message Row {
+    // Absent for deleted accounts, which share a row in each project.
+    optional WorkItemView.Person person = 1;
+    TimesheetProject project = 2;
+    WorkedTime time = 3;
+  }
+  message PersonTotal {
+    // Absent for deleted accounts.
+    optional WorkItemView.Person person = 1;
+    WorkedTime time = 2;
+  }
+  message ProjectTotal {
+    TimesheetProject project = 1;
+    WorkedTime time = 2;
+  }
+  message Estimate {
+    // The value of the scale, such as 5 or L.
+    string label = 1;
+    // POINTS, HOURS or DAYS. Absent for sizes and custom values.
+    optional string unit = 2;
+    // The estimate as time. Absent unless the unit is HOURS or DAYS.
+    optional int32 seconds = 3;
+    // The recorded time without the estimate. Absent like seconds.
+    optional int32 difference_seconds = 4;
+  }
+  // ItemTime compares the time on a work item with its estimate.
+  message ItemTime {
+    string id = 1;
+    string key = 2;
+    string title = 3;
+    TimesheetProject project = 4;
+    // What the report counts.
+    int32 seconds = 5;
+    // All recorded time that the caller may view, whatever the period and the person.
+    int32 recorded_seconds = 6;
+    // Absent without an estimate that the caller may view.
+    optional Estimate estimate = 7;
+  }
+  // As YYYY-MM-DD, both included.
+  string from = 1;
+  string to = 2;
+  // The time zone of the days and the first day of the weeks.
+  string time_zone = 3;
+  string first_weekday = 4;
+  google.protobuf.Timestamp generated_at = 5;
+  // How many hours one day of an estimate counts.
+  int32 hours_per_day = 6;
+  WorkedTime total = 7;
+  // By person and project.
+  repeated Row rows = 8;
+  repeated PersonTotal people = 9;
+  repeated ProjectTotal projects = 10;
+  // The work items with time in the report, by project and key.
+  repeated ItemTime items = 11;
+  // Whether the caller can have the report as a file.
+  bool can_export = 12;
+}
+// TimesheetExportView is a file with a report, or one that is on its way.
+message TimesheetExportView {
+  string id = 1;
+  // csv, xlsx or pdf.
+  string format = 2;
+  string from = 3;
+  string to = 4;
+  string time_zone = 5;
+  string first_weekday = 6;
+  // What the caller chose, if anything.
+  optional string project_id = 7;
+  optional string person_id = 8;
+  // pending, ready or failed.
+  string state = 9;
+  // Why it failed.
+  optional string failure = 10;
+  // Of a file that is ready.
+  optional double size_bytes = 11;
+  // When the report in the file was read.
+  optional google.protobuf.Timestamp generated_at = 12;
+  google.protobuf.Timestamp created_at = 13;
+  // When the export goes with its file.
+  google.protobuf.Timestamp expires_at = 14;
+}
+// TimesheetDownload is a private link for the bytes of one file.
+message TimesheetDownload {
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message GetTimesheetRequest {
+  string workspace_id = 1;
+  // As YYYY-MM-DD, at most 366 days with the last one.
+  string from = 2 [(buf.validate.field).string.max_len = 10];
+  string to = 3 [(buf.validate.field).string.max_len = 10];
+  optional string project_id = 4 [(buf.validate.field).string.uuid = true];
+  optional string person_id = 5 [(buf.validate.field).string.uuid = true];
+  // As in QueryWorkItemsRequest.
+  optional string time_zone = 6 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^([A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*)?$"
+  }];
+}
+message ListTimesheetExportsRequest {
+  string workspace_id = 1;
+}
+message ListTimesheetExportsResponse {
+  repeated TimesheetExportView items = 1;
+}
+message CreateTimesheetExportRequest {
+  string workspace_id = 1;
+  string format = 2 [(buf.validate.field).string = {in: ["csv", "xlsx", "pdf"]}];
+  // As in GetTimesheetRequest.
+  string from = 3 [(buf.validate.field).string.max_len = 10];
+  string to = 4 [(buf.validate.field).string.max_len = 10];
+  optional string project_id = 5 [(buf.validate.field).string.uuid = true];
+  optional string person_id = 6 [(buf.validate.field).string.uuid = true];
+  optional string time_zone = 7 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^([A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*)?$"
+  }];
+}
+message CreateTimesheetDownloadLinkRequest {
+  string workspace_id = 1;
+  string export_id = 2;
+}

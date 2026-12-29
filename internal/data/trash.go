@@ -240,9 +240,15 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				JOIN custom_fields ON custom_fields.id = field_activations.field_id AND custom_fields.type IN ('user', 'users')
 				CROSS JOIN jsonb_array_elements_text(CASE jsonb_typeof(default_value) WHEN 'array' THEN default_value ELSE jsonb_build_array(default_value) END) AS entry(id)
 				WHERE field_activations.project_id IN (SELECT id FROM project) AND default_value IS NOT NULL
-			-- Only a purge touches the history, the comments, the subscriptions, the reminders, the notifications, the edits and files of pages and their templates, the visits and the views that are there.
+			-- Only a purge touches the history, the comments, the subscriptions, the reminders, the notifications, the runs of rules, the approvals, the edits and files of pages and their templates, the visits and the views that are there.
 			UNION SELECT actor_id FROM work_item_activities WHERE item_id IN (SELECT id FROM items)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+			UNION SELECT initiator_id FROM automation_runs WHERE workspace_id = @workspace AND item_id IN (SELECT id FROM items)
+				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+			UNION SELECT unnest(ARRAY[request.requester_id, submission.submitted_by, decision.reviewer_id]) FROM approval_requests AS request
+				JOIN approval_submissions AS submission ON submission.request_id = request.id
+				LEFT JOIN approval_decisions AS decision ON decision.request_id = request.id AND decision.submission = submission.number
+				WHERE request.workspace_id = @workspace AND request.item_id IN (SELECT id FROM items) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.user_id FROM (
 					SELECT unnest(ARRAY[author_id, resolved_by]) AS user_id, COALESCE(item_id, page_id) AS subject_id FROM work_item_comments WHERE workspace_id = @workspace
 					UNION ALL SELECT comment_reactions.user_id, COALESCE(item_id, page_id) FROM comment_reactions JOIN work_item_comments ON work_item_comments.id = comment_id WHERE workspace_id = @workspace

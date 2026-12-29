@@ -45,10 +45,6 @@
       "description": "StorageService tells Administrators how the object storage of the installation is doing."
     },
     {
-      "name": "AttachmentService",
-      "description": "AttachmentService attaches private files to the work items of a workspace. The browser\nsends the bytes to the object storage itself, through a link for one object."
-    },
-    {
       "name": "CustomFieldService",
       "description": "CustomFieldService shows and changes the custom fields that a workspace defines."
     },
@@ -75,6 +71,22 @@
     {
       "name": "WorkItemService",
       "description": "WorkItemService creates, finds and changes the work items of a workspace."
+    },
+    {
+      "name": "ApprovalService",
+      "description": "ApprovalService asks chosen reviewers whether a work item may take a transition. The use case\nchecks who may do what on the work item."
+    },
+    {
+      "name": "AttachmentService",
+      "description": "AttachmentService attaches private files to the work items of a workspace. The browser\nsends the bytes to the object storage itself, through a link for one object."
+    },
+    {
+      "name": "WorkspaceRoleService",
+      "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
+    },
+    {
+      "name": "AutomationService",
+      "description": "AutomationService keeps the rules that act on work items after an event. A rule belongs to a\nworkspace, a project, a folder or a list and applies there and below. It acts with its own\ngrants, whoever caused the event."
     },
     {
       "name": "CommentService",
@@ -151,10 +163,6 @@
     {
       "name": "RelationshipService",
       "description": "RelationshipService links the work items of a workspace."
-    },
-    {
-      "name": "WorkspaceRoleService",
-      "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     },
     {
       "name": "WorkItemDisplayService",
@@ -1766,6 +1774,509 @@
         ],
         "tags": [
           "WorkspaceService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules": {
+      "get": {
+        "summary": "ListAutomationRules returns the rules that apply in one place, also those from above.",
+        "description": "Lists the automation rules that apply in a project, folder or list, or in the workspace without any of them: its own and those from above, from the workspace down. Rules from above do not reach into a private project or a restricted folder. Needs automation.view or automation.manage at the place. A rule from a place where the caller holds neither is hidden: it has only its ID, its state and, if they reach it, its place. Answers 404 NOT_FOUND for a place that the caller does not reach.",
+        "operationId": "AutomationService_ListAutomationRules",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAutomationRulesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "description": "At most one of projectId, folderId and listId.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "folderId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      },
+      "post": {
+        "description": "Adds a rule with an automation identity of its own, disabled unless enabled is true. Needs automation.manage at the place. The grants can be work_item.view, work_item.view_field, work_item.edit_field and comment.create with the condition ALL, and have to cover the rule: work_item.view always, view_field for each field in the trigger and the filter, comment.create for a comment, edit_field for assignees with view_field for primary_assignee to assign, and edit_field for due_date with view_field for start_date to set a due date. Fails with 403 DELEGATION_EXCEEDED unless the caller holds each of them at the place and wherever the rule reaches below it, with 400 VALIDATION_FAILED on each wrong position at once, such as definition.trigger.toStatusId, definition.filter.all.0.condition.field, definition.actions.1.userIds.0, grants and exclusions.0, on projectId, folderId and listId for more than one place, on name when the place has 100 rules already, and with 409 PROJECT_ARCHIVED. Something that is hidden from the caller, that is of another workspace and that does not exist get the same answer.",
+        "operationId": "AutomationService_CreateAutomationRule",
+        "responses": {
+          "201": {
+            "description": "The rule was created.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRule"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AutomationServiceCreateAutomationRuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/preview": {
+      "post": {
+        "summary": "PreviewAutomationRule finds the work items of a rule that nobody saved.",
+        "description": "Finds the work items that a rule with this place, filter, grants and exclusions would act on, without saving it. Only those count that both the rule and the caller may view, with every field in the filter. It changes nothing and leaves no trace. Needs automation.manage at the place, and fails with 400 VALIDATION_FAILED on positions such as filter.all.0.condition.field.",
+        "operationId": "AutomationService_PreviewAutomationRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationMatches"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AutomationServicePreviewAutomationRuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}": {
+      "get": {
+        "description": "Returns a rule. Needs automation.view or automation.manage at its place. problems names what keeps it from doing anything, such as a status that was retired or a grant that is missing. withheld names the parts of the definition that are missing because they name something that the caller may not view.",
+        "operationId": "AutomationService_GetAutomationRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRule"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      },
+      "delete": {
+        "description": "Deletes a rule with its automation identity. Needs automation.manage at its place, and fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "AutomationService_DeleteAutomationRule",
+        "responses": {
+          "204": {
+            "description": "The rule was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs automation.manage at the place of the rule. A grant that is new needs the same grant of the caller, and another definition needs all that the rule holds afterwards, or it fails with 403 DELEGATION_EXCEEDED. Taking grants away and disabling the rule needs neither. Another definition, and enabling the rule, checks the whole rule as its creation does. Fails with 409 AUTOMATION_RULE_CHANGED when the rule changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "AutomationService_UpdateAutomationRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRule"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AutomationServiceUpdateAutomationRuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/exclusions": {
+      "delete": {
+        "description": "Lets a rule work in a branch again. It needs and answers what the exclusion does.",
+        "operationId": "AutomationService_IncludeInAutomationRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRule"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "description": "At most one of projectId, folderId and listId.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "folderId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      },
+      "put": {
+        "summary": "ExcludeFromAutomationRule keeps a rule away from one branch below its place.",
+        "description": "Keeps a rule away from a project, folder or list below its place, with everything in it. automation.manage at that branch is enough, without any right to the rule. So is automation.manage at the place of the rule. Repeating it changes nothing. Returns the rule as the branch finds it. Fails with 400 VALIDATION_FAILED on projectId, folderId and listId unless they name one place below that of the rule, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "AutomationService_ExcludeFromAutomationRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRule"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/AutomationServiceExcludeFromAutomationRuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/matches": {
+      "get": {
+        "summary": "ListAutomationMatches finds the work items of a saved rule.",
+        "description": "Finds the work items that a saved rule would act on now, enabled or not, as the preview of an unsaved one does. Needs automation.view or automation.manage at its place.",
+        "operationId": "AutomationService_ListAutomationMatches",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationMatches"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "description": "How many work items to return. 20 without a choice.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/runs": {
+      "get": {
+        "summary": "ListAutomationRuleRuns shows what became of the events that a rule waited for.",
+        "description": "Shows the runs of a rule, the newest first, also once the rule is deleted. Send nextCursor as cursor for the next page. Needs automation.view or automation.manage at the place of the rule. A run about a work item that the caller may not view now is left out, and so is one that another value of a field started which they may not view there. Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this history.",
+        "operationId": "AutomationService_ListAutomationRuleRuns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRunPage"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "description": "20 without a choice.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}": {
+      "get": {
+        "summary": "GetAutomationRun returns one run in full, to which an AutomationSource leads.",
+        "description": "Returns a run in full: the rule as it was, what led to it, the result of every action and every attempt. Needs automation.view or automation.manage at the place of the rule or at the work item. Answers 404 NOT_FOUND for a run that the histories leave out.",
+        "operationId": "AutomationService_GetAutomationRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRunDetails"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AutomationService"
         ]
       }
     },
@@ -11109,6 +11620,434 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests": {
+      "get": {
+        "description": "Lists the approval requests of a work item, the newest first, each with its latest submission. Send nextCursor as cursor for the next page. Needs work_item.view. Fails with 400 VALIDATION_FAILED on cursor for anything but a request of the work item.",
+        "operationId": "ApprovalService_ListApprovalRequests",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListApprovalRequestsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      },
+      "post": {
+        "description": "Asks reviewers whether the work item may take a transition from its present status, notifies those of the first step and tells the history of the work item. The answer moves nothing by itself. Needs work_item.view and approval.request. Fails with 409 STATUS_CHANGED when the work item is not in fromStatusId, 409 APPROVAL_OPEN while another request for the transition is pending, 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on toStatusId unless the workflow leads there, on steps that are missing or that the transition brings itself, on a member of userIds who asks or cannot see the work item, on a member of roleIds that nobody else holds there, and on a threshold above the number of people who could decide in the step now. When the transition requires an approval, the request takes its steps, and fails with 409 APPROVAL_OUT_OF_REACH when too few people could decide in one of them now, and 409 APPROVAL_ALREADY_MET while the work item has the approval.",
+        "operationId": "ApprovalService_CreateApprovalRequest",
+        "responses": {
+          "201": {
+            "description": "The approval was requested.",
+            "schema": {
+              "$ref": "#/definitions/v1ApprovalRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ApprovalServiceCreateApprovalRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}": {
+      "get": {
+        "description": "Returns an approval request with its latest submission. Needs work_item.view.",
+        "operationId": "ApprovalService_GetApprovalRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ApprovalRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/decisions": {
+      "post": {
+        "description": "Approves the open step, or rejects the submission, which ends it. Enough approvals of different people open the next step or approve the submission. Needs work_item.view and no other permission: the caller has to be a reviewer of the step now, by name or by a role that they hold where the work item is, and gets 403 AUTH_FORBIDDEN otherwise and for what they requested or submitted themselves. Fails with 409 APPROVAL_ALREADY_DECIDED for a second decision in a step, 409 APPROVAL_STEP_NOT_OPEN before the earlier steps are over, 409 APPROVAL_CHANGED when the step is over or submission is not the pending one, 409 STATUS_CHANGED once the work item or its workflow left the transition, 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on reason.",
+        "operationId": "ApprovalService_DecideApprovalRequest",
+        "responses": {
+          "201": {
+            "description": "The decision counts.",
+            "schema": {
+              "$ref": "#/definitions/v1ApprovalRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ApprovalServiceDecideApprovalRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/submissions": {
+      "get": {
+        "description": "Lists every submission of an approval request with the decisions about it, the latest first. Send nextCursor as cursor for the next page. Needs work_item.view.",
+        "operationId": "ApprovalService_ListApprovalSubmissions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListApprovalSubmissionsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      },
+      "post": {
+        "summary": "ResubmitApprovalRequest starts the review anew and keeps the former submissions.",
+        "description": "Starts another review after a rejection, a withdrawal or an invalidation, with the steps of the latest submission unless the request names others or the transition requires its own. The former submissions stay with their decisions. Fails with 409 APPROVAL_CHANGED unless submission is the latest one and rejected, withdrawn or invalidated. Needs what the creation needs, and otherwise fails like that.",
+        "operationId": "ApprovalService_ResubmitApprovalRequest",
+        "responses": {
+          "201": {
+            "description": "The request was submitted again.",
+            "schema": {
+              "$ref": "#/definitions/v1ApprovalRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ApprovalServiceResubmitApprovalRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/withdrawal": {
+      "put": {
+        "description": "Ends the pending submission without a result. Needs work_item.view, and approval.request or to be who asked. Fails with 409 APPROVAL_CHANGED unless submission is the pending one, and with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "ApprovalService_WithdrawApprovalRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ApprovalRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ApprovalServiceWithdrawApprovalRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-reviewers": {
+      "get": {
+        "summary": "ListApprovalReviewers offers whom the caller can name as reviewers of the work item.",
+        "description": "Offers the reviewers that the caller can choose for a work item: a page of the other people who may view it, by name, and every role that one of them holds where it is. Needs work_item.view and approval.request.",
+        "operationId": "ApprovalService_ListApprovalReviewers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListApprovalReviewersResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "query",
+            "description": "A part of the name or the email address of a person, in any case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ApprovalService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/archive": {
       "post": {
         "summary": "ArchiveWorkItem sets a work item aside with every sub-item that is not archived yet.",
@@ -11419,6 +12358,110 @@
         ],
         "tags": [
           "AttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-preview": {
+      "post": {
+        "summary": "PreviewAutomationEvent tells what each rule would do about an event of one work item.",
+        "description": "Tells for each rule that applies where a work item is what it would do about an event, judging the filter by the work item as it is now. It changes nothing and leaves no trace. Needs automation.view or automation.manage at the list and a view of the work item. Fails with 400 VALIDATION_FAILED on event unless it has what its kind needs.",
+        "operationId": "AutomationService_PreviewAutomationEvent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PreviewAutomationEventResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AutomationServicePreviewAutomationEventBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-runs": {
+      "get": {
+        "summary": "ListWorkItemAutomationRuns shows what every rule did, or did not do, about a work item.",
+        "description": "Shows the runs of every rule about a work item, the newest first. Needs automation.view or automation.manage at its list and a view of the work item. A rule from a place where the caller may not see any is hidden. Everything else is as for the runs of a rule.",
+        "operationId": "AutomationService_ListWorkItemAutomationRuns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRunPage"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "description": "20 without a choice.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AutomationService"
         ]
       }
     },
@@ -12610,7 +13653,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/workflows": {
       "get": {
-        "description": "Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or project.create in the whole workspace, or membership.assign_roles, project.update or list.update anywhere in it. Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list.",
+        "description": "Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or project.create in the whole workspace, or membership.assign_roles, project.update, list.update or automation.manage anywhere in it. Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list.",
         "operationId": "WorkflowService_ListWorkflows",
         "responses": {
           "200": {
@@ -13142,7 +14185,7 @@
     "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transition-checks": {
       "post": {
         "summary": "CheckTransition judges a work item that exists only in the request, and stores\nnothing.",
-        "description": "Judges a transition of a work item that exists only in the request, and explains every part of the decision. It stores nothing and permits nothing, because a submission is decided again. With a listId the grants of the caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on listId unless this is the effective workflow of the list, and on every status that the workflow does not have.",
+        "description": "Judges a transition of a work item that exists only in the request, and explains every part of the decision. It stores nothing and permits nothing, because a submission is decided again. An approval counts only with the itemId of a stored work item, which the caller has to see, otherwise 404 NOT_FOUND. With a listId the grants of the caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on listId unless this is the effective workflow of the list, and on every status that the workflow does not have.",
         "operationId": "WorkflowService_CheckTransition",
         "responses": {
           "200": {
@@ -13279,7 +14322,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}/requirements": {
       "put": {
-        "description": "Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition of another workflow, and with 400 VALIDATION_FAILED on the key or name that does not fit the kind.",
+        "description": "Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition of another workflow, and with 400 VALIDATION_FAILED on the key, name or approval that does not fit the kind, and on a person, role or field of an approval that the workspace does not have. With another approval than before, every pending request and every unused approval for the transition ends.",
         "operationId": "WorkflowService_UpdateTransitionRequirements",
         "responses": {
           "200": {
@@ -13402,6 +14445,278 @@
     }
   },
   "definitions": {
+    "ApprovalPolicyMaterialField": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "field",
+            "custom_field"
+          ]
+        },
+        "key": {
+          "type": "string",
+          "description": "For field one of title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date and review_link. For custom_field the key of a custom field of the workspace. Cycles, modules, the parent, relationships, files and the place of the work item cannot be material."
+        }
+      },
+      "description": "MaterialField is a field whose change ends the approval.",
+      "required": [
+        "kind",
+        "key"
+      ]
+    },
+    "ApprovalPolicyViewPolicyStep": {
+      "type": "object",
+      "properties": {
+        "threshold": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/PolicyStepNamedReviewer"
+          }
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/PolicyStepReviewingRole"
+          }
+        }
+      },
+      "required": [
+        "threshold",
+        "reviewers",
+        "roles"
+      ]
+    },
+    "ApprovalPolicyViewVisibleField": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "field",
+            "custom_field"
+          ],
+          "description": "field for a hidden one, whatever it is."
+        },
+        "key": {
+          "type": "string",
+          "description": "Absent for a hidden one."
+        },
+        "name": {
+          "type": "string",
+          "description": "Of a custom field."
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the caller may not view the field."
+        }
+      },
+      "required": [
+        "kind",
+        "isHidden"
+      ]
+    },
+    "ApprovalServiceCreateApprovalRequestBody": {
+      "type": "object",
+      "properties": {
+        "fromStatusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The status that the caller saw."
+        },
+        "toStatusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ApprovalStepDefinition"
+          },
+          "description": "In the order in which they open.\nLeave them out when the transition requires an approval, which has its own steps."
+        }
+      },
+      "required": [
+        "fromStatusId",
+        "toStatusId"
+      ]
+    },
+    "ApprovalServiceDecideApprovalRequestBody": {
+      "type": "object",
+      "properties": {
+        "submission": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of the submission that the caller saw."
+        },
+        "step": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The position of the step in the submission, from 0."
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "rejected"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "description": "Needed for a rejection, and refused with an approval."
+        }
+      },
+      "required": [
+        "submission",
+        "step",
+        "decision"
+      ]
+    },
+    "ApprovalServiceResubmitApprovalRequestBody": {
+      "type": "object",
+      "properties": {
+        "submission": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of the latest one that the caller saw."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ApprovalStepDefinition"
+          },
+          "description": "Empty for the steps of the latest one, or for those that the transition requires."
+        }
+      },
+      "required": [
+        "submission"
+      ]
+    },
+    "ApprovalServiceWithdrawApprovalRequestBody": {
+      "type": "object",
+      "properties": {
+        "submission": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of the submission that the caller saw."
+        }
+      },
+      "required": [
+        "submission"
+      ]
+    },
+    "ApprovalSubmissionInvalidation": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "enum": [
+            "material_change",
+            "policy_change",
+            "transition_gone"
+          ],
+          "description": "material_change is a change of a material field of the work item. policy_change is another approval that the transition requires, or its first or last one. transition_gone means that the transition was deleted, or that the work item came into another workflow."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/InvalidationMaterialChange"
+          },
+          "description": "The material fields that changed, as far as the caller may view them."
+        },
+        "hiddenFieldCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many more changed."
+        }
+      },
+      "description": "Invalidation is what ended a submission or an approval without its reviewers.",
+      "required": [
+        "reason",
+        "fields",
+        "hiddenFieldCount"
+      ]
+    },
+    "ApprovalSubmissionStep": {
+      "type": "object",
+      "properties": {
+        "threshold": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "open",
+            "approved",
+            "rejected",
+            "closed"
+          ],
+          "description": "A waiting step opens when the one before is approved, and a closed one got no result because the submission ended before."
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/StepReviewer"
+          }
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ApprovalSubmissionStepRole"
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/StepDecision"
+          },
+          "description": "The first one first."
+        }
+      },
+      "required": [
+        "threshold",
+        "state",
+        "reviewers",
+        "roles",
+        "decisions"
+      ]
+    },
+    "ApprovalSubmissionStepRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent when it is hidden, and once the role is deleted."
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Set for a caller who may neither request approvals here nor read the roles, and does not hold it."
+        }
+      },
+      "required": [
+        "id",
+        "isHidden"
+      ]
+    },
     "AttachmentServiceCreateAttachmentBody": {
       "type": "object",
       "properties": {
@@ -13451,6 +14766,284 @@
         "maxFileBytes",
         "allowedTypes",
         "availableBytes"
+      ]
+    },
+    "AutomationRunDetailsAction": {
+      "type": "object",
+      "properties": {
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the result would tell something that the caller may not view. Nothing else is there\nthen."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "done",
+            "failed",
+            "skipped"
+          ],
+          "description": "pending, done, failed or skipped, the last for the reason of the run."
+        },
+        "reason": {
+          "type": "string",
+          "description": "The code of the refusal, or attempts_exhausted."
+        },
+        "attempt": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of the attempt that took it, absent without an effect."
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "Action is what became of the action at the same position of the definition.",
+      "required": [
+        "isHidden"
+      ]
+    },
+    "AutomationRunDetailsAttempt": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while it goes on, and for one that was lost."
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "running",
+            "finished",
+            "error",
+            "interrupted",
+            "lost"
+          ],
+          "description": "finished ended the run. error and interrupted, which is the regular end of a worker, are followed by another attempt while there is one left, and so is lost, whose worker was killed."
+        },
+        "stoppedAtAction": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The position of the action that it did not get past."
+        }
+      },
+      "description": "Attempt is one time that a worker took up the run.",
+      "required": [
+        "number",
+        "startedAt",
+        "outcome"
+      ]
+    },
+    "AutomationRunDetailsCause": {
+      "type": "object",
+      "properties": {
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the caller may not see it. Nothing else is there then."
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ruleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ruleName": {
+          "type": "string",
+          "description": "The name of the rule at that time."
+        }
+      },
+      "description": "Cause is a run that led to this one.",
+      "required": [
+        "isHidden"
+      ]
+    },
+    "AutomationRunRule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the rule comes from a place where the caller may not see any. Then it has nothing\nbut its ID and, if they reach that, its place."
+        },
+        "name": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/definitions/v1AutomationRulePlace",
+          "description": "Where it is now."
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "updated_at of the AutomationRule at the event."
+        }
+      },
+      "description": "Rule is the rule as it was at the event.",
+      "required": [
+        "id",
+        "isHidden",
+        "isDeleted"
+      ]
+    },
+    "AutomationServiceCreateAutomationRuleBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Disabled without a choice."
+        },
+        "definition": {
+          "$ref": "#/definitions/v1AutomationDefinition"
+        },
+        "grants": {
+          "$ref": "#/definitions/v1WorkspaceGrants"
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationBranch"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "definition",
+        "grants"
+      ]
+    },
+    "AutomationServiceExcludeFromAutomationRuleBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "AutomationServicePreviewAutomationEventBody": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "$ref": "#/definitions/v1AutomationEvent",
+          "description": "Without from_status_id the work item comes from its present status."
+        }
+      },
+      "required": [
+        "event"
+      ]
+    },
+    "AutomationServicePreviewAutomationRuleBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "grants": {
+          "$ref": "#/definitions/v1WorkspaceGrants"
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationBranch"
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many work items to return. 20 without a choice."
+        }
+      },
+      "required": [
+        "grants"
+      ]
+    },
+    "AutomationServiceUpdateAutomationRuleBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the rule that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "definition": {
+          "$ref": "#/definitions/v1AutomationDefinition",
+          "description": "It replaces the whole former one."
+        },
+        "grants": {
+          "$ref": "#/definitions/v1WorkspaceGrants",
+          "description": "They replace all former ones."
+        }
+      },
+      "description": "UpdateAutomationRuleRequest changes the fields that are present.",
+      "required": [
+        "updatedAt"
       ]
     },
     "ChangeChangedField": {
@@ -14009,6 +15602,8 @@
             "field.manage",
             "cycle.manage",
             "module.manage",
+            "automation.view",
+            "automation.manage",
             "page.view",
             "page.create",
             "page.comment",
@@ -14018,6 +15613,7 @@
             "comment.create",
             "comment.moderate",
             "attachment.create",
+            "approval.request",
             "work_item.view",
             "work_item.view_field",
             "work_item.edit_field",
@@ -14354,6 +15950,21 @@
         "id",
         "name",
         "email"
+      ]
+    },
+    "InvalidationMaterialChange": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "Of a custom field that is still there."
+        }
+      },
+      "required": [
+        "key"
       ]
     },
     "ItemProgressEstimates": {
@@ -14734,6 +16345,56 @@
           "description": "The IDs of the projects, folders and pages that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."
         }
       }
+    },
+    "NotificationApproval": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "submission": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of the submission."
+        },
+        "step": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The position of the step to review, from 0. Absent unless the kind is approval_requested."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "withdrawn",
+            "invalidated"
+          ],
+          "description": "That of the submission."
+        },
+        "fromStatus": {
+          "type": "string",
+          "description": "The names of the statuses between which the transition leads."
+        },
+        "toStatus": {
+          "type": "string"
+        },
+        "canDecide": {
+          "type": "boolean",
+          "description": "Whether the caller can decide in the step now."
+        }
+      },
+      "description": "Approval is the approval request that the notification is about, as it is now.",
+      "required": [
+        "requestId",
+        "submission",
+        "state",
+        "fromStatus",
+        "toStatus",
+        "canDecide"
+      ]
     },
     "NotificationNotifiedPage": {
       "type": "object",
@@ -15407,6 +17068,43 @@
         "createdAt"
       ]
     },
+    "PolicyStepNamedReviewer": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent once the account is deleted."
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "PolicyStepReviewingRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent when it is hidden, and once the role is deleted."
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "As in ApprovalSubmission."
+        }
+      },
+      "required": [
+        "id",
+        "isHidden"
+      ]
+    },
     "PreviewAssignmentRequestProposed": {
       "type": "object",
       "properties": {
@@ -15423,6 +17121,31 @@
       "required": [
         "scopeId",
         "roleIds"
+      ]
+    },
+    "PreviewAutomationEventResponseOutcome": {
+      "type": "object",
+      "properties": {
+        "rule": {
+          "$ref": "#/definitions/v1AutomationRule"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "matched",
+            "disabled",
+            "excluded",
+            "broken",
+            "other_event",
+            "conditions_not_met",
+            "withheld"
+          ],
+          "description": "matched, disabled, excluded, broken, other_event, conditions_not_met or withheld."
+        }
+      },
+      "required": [
+        "rule",
+        "outcome"
       ]
     },
     "ProjectServiceArchiveProjectBody": {
@@ -16340,6 +18063,55 @@
         "updatedAt"
       ]
     },
+    "StepDecision": {
+      "type": "object",
+      "properties": {
+        "reviewer": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent once the account is deleted."
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "rejected"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "description": "Absent for an approval."
+        },
+        "decidedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "decision",
+        "decidedAt"
+      ]
+    },
+    "StepReviewer": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent once the account is deleted."
+        },
+        "isEligible": {
+          "type": "boolean",
+          "description": "Whether they may view the work item and decide now."
+        }
+      },
+      "required": [
+        "id",
+        "isEligible"
+      ]
+    },
     "TransitionCheckViewRequirement": {
       "type": "object",
       "properties": {
@@ -16354,7 +18126,8 @@
             "custom_field",
             "relationship",
             "review_link",
-            "children_finished"
+            "children_finished",
+            "approval"
           ],
           "description": "A field that the caller may not view has the kind field, whatever it is."
         },
@@ -16369,6 +18142,17 @@
         },
         "isHidden": {
           "type": "boolean"
+        },
+        "approvalState": {
+          "type": "string",
+          "enum": [
+            "missing",
+            "pending",
+            "rejected",
+            "invalidated",
+            "met"
+          ],
+          "description": "missing without a request, after its withdrawal and once a transition used the approval up. invalidated after a change of a material field or of the approval that the transition requires."
         }
       },
       "description": "Requirement is a TransitionRequirementView with whether the item meets it.",
@@ -16493,6 +18277,8 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "automation.view",
+              "automation.manage",
               "page.view",
               "page.create",
               "page.comment",
@@ -16502,6 +18288,7 @@
               "comment.create",
               "comment.moderate",
               "attachment.create",
+              "approval.request",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -16657,6 +18444,8 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "automation.view",
+              "automation.manage",
               "page.view",
               "page.create",
               "page.comment",
@@ -16666,6 +18455,7 @@
               "comment.create",
               "comment.moderate",
               "attachment.create",
+              "approval.request",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -16965,19 +18755,20 @@
         "kind": {
           "type": "string",
           "enum": [
-            "user"
+            "user",
+            "automation"
           ]
         },
         "id": {
           "type": "string",
           "format": "uuid",
-          "description": "Absent, like the name, once the account is deleted."
+          "description": "Absent, like the name, once the account is deleted, and for a rule that is hidden from the caller.\nOtherwise a rule keeps both."
         },
         "name": {
           "type": "string"
         }
       },
-      "description": "Actor is who made a change.",
+      "description": "Actor is who made a change: a user, or the automation identity of a rule.",
       "required": [
         "kind"
       ]
@@ -17991,23 +19782,6 @@
         "$ref": "#/definitions/v1WorkItemViewTransition"
       }
     },
-    "WorkflowImpactPlace": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "description": "Place is a project or list.",
-      "required": [
-        "id",
-        "name"
-      ]
-    },
     "WorkflowServiceAddWorkflowStatusBody": {
       "type": "object",
       "properties": {
@@ -18101,6 +19875,11 @@
         },
         "item": {
           "$ref": "#/definitions/v1CheckTransitionRequestItem"
+        },
+        "itemId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A work item that the caller may view, whose approval counts as it is now. Without one there is none."
         }
       },
       "required": [
@@ -18502,6 +20281,212 @@
         "localSignInEnabled"
       ]
     },
+    "v1ApprovalPolicy": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ApprovalStepDefinition"
+          },
+          "description": "Those of every request for the transition, in the order in which they open."
+        },
+        "materialFields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ApprovalPolicyMaterialField"
+          }
+        }
+      },
+      "description": "ApprovalPolicy is the approval that a transition needs.",
+      "required": [
+        "steps"
+      ]
+    },
+    "v1ApprovalPolicyView": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ApprovalPolicyViewPolicyStep"
+          }
+        },
+        "materialFields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ApprovalPolicyViewVisibleField"
+          }
+        }
+      },
+      "description": "ApprovalPolicyView is an ApprovalPolicy as the caller may read it.",
+      "required": [
+        "steps",
+        "materialFields"
+      ]
+    },
+    "v1ApprovalRequestView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fromStatus": {
+          "$ref": "#/definitions/v1ApprovalRequestViewStatus"
+        },
+        "toStatus": {
+          "$ref": "#/definitions/v1ApprovalRequestViewStatus"
+        },
+        "requester": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent once the account is deleted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "submission": {
+          "$ref": "#/definitions/v1ApprovalSubmission",
+          "description": "The latest one, whose number is how many there are."
+        },
+        "isCurrent": {
+          "type": "boolean",
+          "description": "Whether the work item can still take the transition from its present status, whatever it requires."
+        },
+        "canDecide": {
+          "type": "boolean"
+        },
+        "canWithdraw": {
+          "type": "boolean"
+        },
+        "canResubmit": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "fromStatus",
+        "toStatus",
+        "createdAt",
+        "submission",
+        "isCurrent",
+        "canDecide",
+        "canWithdraw",
+        "canResubmit"
+      ]
+    },
+    "v1ApprovalRequestViewStatus": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "Status is named as it was when the approval was requested.",
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "v1ApprovalStepDefinition": {
+      "type": "object",
+      "properties": {
+        "threshold": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many of them have to approve."
+        },
+        "userIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "roleIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "description": "ApprovalStepDefinition is a step to ask for. Its reviewers are the named people and whoever holds\none of the roles where the work item is when they decide.",
+      "required": [
+        "threshold"
+      ]
+    },
+    "v1ApprovalSubmission": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "format": "int32",
+          "description": "From 1 in each request."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "withdrawn",
+            "invalidated"
+          ]
+        },
+        "submittedBy": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent once the account is deleted."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "closedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while it is pending."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ApprovalSubmissionStep"
+          },
+          "description": "In the order in which they open."
+        },
+        "isRequired": {
+          "type": "boolean",
+          "description": "Whether the transition required the approval at the submission. Otherwise it gates nothing."
+        },
+        "usedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the transition was taken, which used the approval up. Absent before, and unless is_required."
+        },
+        "invalidation": {
+          "$ref": "#/definitions/ApprovalSubmissionInvalidation",
+          "description": "Absent unless the state is invalidated."
+        }
+      },
+      "description": "ApprovalSubmission is one round of a review.",
+      "required": [
+        "number",
+        "state",
+        "submittedAt",
+        "steps",
+        "isRequired"
+      ]
+    },
     "v1AssignedRoleIds": {
       "type": "array",
       "items": {
@@ -18644,6 +20629,477 @@
       "required": [
         "items",
         "canAdd"
+      ]
+    },
+    "v1AutomationAction": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "assign",
+            "comment",
+            "notify",
+            "set_due_date"
+          ]
+        },
+        "userIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "The members to add to the assignees, or to notify. Only for assign and notify."
+        },
+        "text": {
+          "type": "string",
+          "description": "The body of the comment. Only for comment."
+        },
+        "days": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many days after the event the work item is due, in the time zone of the rule."
+        }
+      },
+      "description": "AutomationAction is one thing that a rule does to the work item.",
+      "required": [
+        "kind"
+      ]
+    },
+    "v1AutomationBranch": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "description": "AutomationBranch is exactly one of a project, a folder and a list."
+    },
+    "v1AutomationDefinition": {
+      "type": "object",
+      "properties": {
+        "trigger": {
+          "$ref": "#/definitions/v1AutomationEvent",
+          "description": "Required in a request. Absent in a reply that withholds it."
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression",
+          "description": "As in a query of work items, but without me. Absent for every work item."
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationAction"
+          },
+          "description": "In this order."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "An IANA name. Without a choice that of the project, and UTC for the workspace."
+        }
+      },
+      "description": "AutomationDefinition says when a rule acts and what it does.",
+      "required": [
+        "actions"
+      ]
+    },
+    "v1AutomationEvent": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "work_item.created",
+            "status.entered",
+            "field.changed"
+          ]
+        },
+        "fromStatusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Only for status.entered. Absent for any former status."
+        },
+        "toStatusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Only for status.entered, which needs it."
+        },
+        "field": {
+          "type": "string",
+          "description": "The key of a field. Only for field.changed, which needs it."
+        }
+      },
+      "description": "AutomationEvent is what starts a rule.",
+      "required": [
+        "kind"
+      ]
+    },
+    "v1AutomationMatches": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationMatchesItem"
+          },
+          "description": "The newest first."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Every one that matches, whatever limit is."
+        },
+        "withheld": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Those of the AutomationRule. While there is any problem, or definition.filter is withheld,\nthere are no items."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "AutomationMatches are the work items that a rule would act on now, as far as both the rule\nand the caller may view them.",
+      "required": [
+        "items",
+        "total",
+        "withheld",
+        "problems"
+      ]
+    },
+    "v1AutomationMatchesItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
+      ]
+    },
+    "v1AutomationRule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the rule comes from a place where the caller may not see any."
+        },
+        "name": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/definitions/v1AutomationRulePlace"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "isExcluded": {
+          "type": "boolean",
+          "description": "Whether the rule leaves out the place that the caller asked about. Always false otherwise."
+        },
+        "definition": {
+          "$ref": "#/definitions/v1AutomationDefinition",
+          "description": "Absent for a hidden rule."
+        },
+        "withheld": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The parts of the definition that are missing because they name something that the caller may not view, such as definition.filter."
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkspaceGrant"
+          },
+          "description": "What the rule may do, in its place and below."
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationRulePlace"
+          }
+        },
+        "hiddenExclusions": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many exclusions the caller does not reach."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The positions that keep the rule from doing anything, such as definition.actions.0."
+        },
+        "canEdit": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent for a hidden rule."
+        }
+      },
+      "required": [
+        "id",
+        "isHidden",
+        "name",
+        "place",
+        "enabled",
+        "isExcluded",
+        "withheld",
+        "grants",
+        "exclusions",
+        "hiddenExclusions",
+        "problems",
+        "canEdit"
+      ]
+    },
+    "v1AutomationRulePlace": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "project",
+            "folder",
+            "list"
+          ],
+          "description": "workspace, project, folder or list."
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent for a place that the caller does not reach."
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "Place is where the rule belongs, or a branch below that it leaves out.",
+      "required": [
+        "kind"
+      ]
+    },
+    "v1AutomationRun": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "rule": {
+          "$ref": "#/definitions/AutomationRunRule"
+        },
+        "workItem": {
+          "$ref": "#/definitions/v1AutomationMatchesItem"
+        },
+        "identityId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The automation identity that acted."
+        },
+        "trigger": {
+          "$ref": "#/definitions/v1AutomationEvent",
+          "description": "What the rule waited for. Absent while the rule is hidden or the trigger is withheld."
+        },
+        "activityId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The entry in the history of the work item that is the event."
+        },
+        "happenedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "initiator": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Who caused the event, or the first one of the chain. Absent once the account is deleted."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "done",
+            "failed",
+            "skipped",
+            "withheld"
+          ],
+          "description": "failed has an action that was refused, or gave up after the last attempt. skipped did not take every action, for its reason. withheld is one whose outcome would tell the caller about a field that they may not view on the work item."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "rule_deleted",
+            "rule_disabled",
+            "rule_changed",
+            "rule_broken",
+            "missing_grant",
+            "excluded",
+            "out_of_place",
+            "work_item_unavailable",
+            "conditions_not_met",
+            "loop",
+            "chain_limit",
+            "attempts_exhausted"
+          ],
+          "description": "Absent unless the run was skipped or gave up. rule_disabled and excluded can also be from the moment of the event, and loop and chain_limit always are: loop is a rule that ran in the chain before, and chain_limit a chain that got too long or spread too far. attempts_exhausted is an error that lasted through every attempt."
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while it is pending or withheld."
+        }
+      },
+      "description": "AutomationRun is one execution of a rule about one event of a work item.",
+      "required": [
+        "id",
+        "rule",
+        "workItem",
+        "activityId",
+        "happenedAt",
+        "state"
+      ]
+    },
+    "v1AutomationRunDetails": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "$ref": "#/definitions/v1AutomationRun"
+        },
+        "definition": {
+          "$ref": "#/definitions/v1AutomationDefinition",
+          "description": "As it was at the event. Absent while the rule is hidden."
+        },
+        "withheld": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "As in AutomationRule."
+        },
+        "chain": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/AutomationRunDetailsCause"
+          },
+          "description": "The rules that led to this run, the first one first. Empty when the event was the change of a\nperson."
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/AutomationRunDetailsAction"
+          }
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/AutomationRunDetailsAttempt"
+          },
+          "description": "Empty while the state is withheld."
+        }
+      },
+      "required": [
+        "run",
+        "withheld",
+        "chain",
+        "actions",
+        "attempts"
+      ]
+    },
+    "v1AutomationRunPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationRun"
+          },
+          "description": "The newest first."
+        },
+        "nextCursor": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent on the last page."
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "v1AutomationSource": {
+      "type": "object",
+      "properties": {
+        "identityId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent, like the ID and the name of the rule, while it is hidden."
+        },
+        "ruleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ruleName": {
+          "type": "string",
+          "description": "The name of the rule at that time. It stays when the rule is deleted."
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The one execution of the rule to which this belongs."
+        },
+        "initiator": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Who caused the rule to run, by a change of their own that can have started other rules before. Absent once the account is deleted."
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the caller cannot open the place of the rule, or that is gone or in the Trash. Then they\nlearn only that some rule did it."
+        }
+      },
+      "description": "AutomationSource says which automation rule did something, and who caused that. It stays when\nthe rule is deleted.",
+      "required": [
+        "runId",
+        "isHidden"
       ]
     },
     "v1BranchIds": {
@@ -18815,7 +21271,7 @@
         },
         "author": {
           "$ref": "#/definitions/v1WorkItemViewPerson",
-          "description": "Absent once the account or the comment is deleted."
+          "description": "Absent once the account or the comment is deleted, and for a comment of an automation rule."
         },
         "body": {
           "type": "string",
@@ -18893,6 +21349,10 @@
         "canConvert": {
           "type": "boolean",
           "description": "Whether the caller may create a work item from the comment, in a list where they may create one."
+        },
+        "automation": {
+          "$ref": "#/definitions/v1AutomationSource",
+          "description": "Absent unless an automation rule wrote the comment."
         }
       },
       "description": "CommentView is one comment on a work item or a page. A deleted one, which only stays while it has replies, has an\nempty body and neither an author nor reactions.",
@@ -19672,9 +22132,10 @@
             "replies",
             "status_changes",
             "due_dates",
+            "approvals",
             "followed_items"
           ],
-          "description": "assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a work item, or news of the discussion of a page, that the caller follows."
+          "description": "assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review, their results and their end by a later change. followed_items is any other change of a work item, or news of the discussion of a page, that the caller follows."
         },
         "inbox": {
           "type": "boolean",
@@ -19991,7 +22452,7 @@
           "description": "The latest 5 of them, the newest first."
         }
       },
-      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item or page. A reminder has an entry of its own.",
+      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item or page. An approval request and a reminder have an entry of their own.",
       "required": [
         "groupKey",
         "count",
@@ -20193,6 +22654,136 @@
         "updatedAt"
       ]
     },
+    "v1ListApprovalRequestsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ApprovalRequestView"
+          },
+          "description": "The newest first."
+        },
+        "nextCursor": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent on the last page."
+        },
+        "canRequest": {
+          "type": "boolean",
+          "description": "Whether the caller may request an approval of the work item now."
+        }
+      },
+      "required": [
+        "items",
+        "canRequest"
+      ]
+    },
+    "v1ListApprovalReviewersResponse": {
+      "type": "object",
+      "properties": {
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ListApprovalReviewersResponsePerson"
+          },
+          "description": "Other people who may view the work item, by name."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ListApprovalReviewersResponseRole"
+          },
+          "description": "Every role that somebody else holds where the work item is, by name."
+        }
+      },
+      "required": [
+        "people",
+        "total",
+        "page",
+        "limit",
+        "roles"
+      ]
+    },
+    "v1ListApprovalReviewersResponsePerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
+    "v1ListApprovalReviewersResponseRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "peopleCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many people besides the caller could decide now because of it."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "peopleCount"
+      ]
+    },
+    "v1ListApprovalSubmissionsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ApprovalSubmission"
+          },
+          "description": "The latest first."
+        },
+        "nextCursor": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Absent on the last page."
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
     "v1ListAssignableMembersResponse": {
       "type": "object",
       "properties": {
@@ -20223,6 +22814,14 @@
         "page",
         "limit"
       ]
+    },
+    "v1ListAutomationRulesResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1AutomationRule"
+      },
+      "description": "From the workspace down, and the oldest first in each place."
     },
     "v1ListCommentThreadsResponse": {
       "type": "object",
@@ -21568,6 +24167,8 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "automation.view",
+              "automation.manage",
               "page.view",
               "page.create",
               "page.comment",
@@ -21577,6 +24178,7 @@
               "comment.create",
               "comment.moderate",
               "attachment.create",
+              "approval.request",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -21676,13 +24278,17 @@
             "status",
             "due",
             "subscribed",
-            "reminder"
+            "reminder",
+            "automation",
+            "approval_requested",
+            "approval_decided",
+            "approval_invalidated"
           ],
-          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first."
+          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first."
         },
         "actor": {
           "$ref": "#/definitions/v1WorkItemViewPerson",
-          "description": "Absent once the account is deleted, and for what nobody did."
+          "description": "Absent once the account is deleted, and for what nobody or an automation rule did."
         },
         "item": {
           "$ref": "#/definitions/v1NotificationItem",
@@ -21726,6 +24332,14 @@
         "page": {
           "$ref": "#/definitions/NotificationNotifiedPage",
           "description": "The page with its present title, also for a comment there. Absent for anything else. A mention without a comment is in the text of the page."
+        },
+        "automation": {
+          "$ref": "#/definitions/v1AutomationSource",
+          "description": "Absent unless an automation rule did it."
+        },
+        "approval": {
+          "$ref": "#/definitions/NotificationApproval",
+          "description": "The submission of the approval request as it is now. Absent for every other kind."
         }
       },
       "description": "Notification tells one recipient about one event.",
@@ -22653,6 +25267,14 @@
         "singleKeyShortcuts"
       ]
     },
+    "v1PreviewAutomationEventResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/PreviewAutomationEventResponseOutcome"
+      },
+      "description": "Every rule that applies where the work item is, in the order of ListAutomationRules."
+    },
     "v1ProjectView": {
       "type": "object",
       "properties": {
@@ -22726,6 +25348,8 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "automation.view",
+              "automation.manage",
               "page.view",
               "page.create",
               "page.comment",
@@ -22735,6 +25359,7 @@
               "comment.create",
               "comment.moderate",
               "attachment.create",
+              "approval.request",
               "work_item.view",
               "work_item.view_field",
               "work_item.edit_field",
@@ -24039,7 +26664,8 @@
             "custom_field",
             "relationship",
             "review_link",
-            "children_finished"
+            "children_finished",
+            "approval"
           ]
         },
         "key": {
@@ -24049,6 +26675,10 @@
         "name": {
           "type": "string",
           "description": "Ignored for a custom field, which has a name already. Absent for the other kinds."
+        },
+        "approval": {
+          "$ref": "#/definitions/v1ApprovalPolicy",
+          "description": "Needed for the kind approval, of which a transition has at most one, and refused for every other kind."
         }
       },
       "description": "TransitionRequirement is one requirement to store. The server checks key and name,\nwhich depend on the kind. The name of a custom field comes from the field.",
@@ -24070,7 +26700,8 @@
             "custom_field",
             "relationship",
             "review_link",
-            "children_finished"
+            "children_finished",
+            "approval"
           ],
           "description": "A field that the caller may not view has the kind field, whatever it is."
         },
@@ -24085,6 +26716,10 @@
         "isHidden": {
           "type": "boolean",
           "description": "Whether the caller may not view the field. It has no key and no name then."
+        },
+        "approval": {
+          "$ref": "#/definitions/v1ApprovalPolicyView",
+          "description": "Only for the kind approval."
         }
       },
       "description": "TransitionRequirementView is something that a work item needs before it takes a\ntransition.",
@@ -24692,9 +27327,14 @@
             "comment_unassigned",
             "comment_assignment_completed",
             "comment_assignment_reopened",
-            "comment_converted"
+            "comment_converted",
+            "approval_requested",
+            "approval_granted",
+            "approval_rejected",
+            "approval_withdrawn",
+            "approval_invalidated"
           ],
-          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one."
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one. The kinds that begin with approval_ are about an approval request, without changes as well."
         },
         "actor": {
           "$ref": "#/definitions/WorkItemActivityActor"
@@ -24709,6 +27349,10 @@
             "type": "object",
             "$ref": "#/definitions/WorkItemActivityFieldChange"
           }
+        },
+        "automation": {
+          "$ref": "#/definitions/v1AutomationSource",
+          "description": "Absent unless the kind of the actor is automation, whose ID and name are those of the identity and the rule."
         }
       },
       "description": "WorkItemActivity is an entry in the history of a work item.",
@@ -25698,7 +28342,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/WorkflowImpactPlace"
+            "$ref": "#/definitions/v1WorkflowImpactPlace"
           },
           "description": "By name."
         },
@@ -25711,7 +28355,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/WorkflowImpactPlace"
+            "$ref": "#/definitions/v1WorkflowImpactPlace"
           },
           "description": "By name."
         },
@@ -25734,6 +28378,19 @@
             "type": "object",
             "$ref": "#/definitions/v1WorkflowImpactTransition"
           }
+        },
+        "automationRules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkflowImpactPlace"
+          },
+          "description": "The automation rules that name one of statuses, by name. They do nothing until somebody\nrepairs them when the status is retired."
+        },
+        "hiddenAutomationRules": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Those that the caller may not see."
         }
       },
       "description": "WorkflowImpact is what retiring statuses, or giving a project or list another workflow,\ntouches. What is in the Trash and what the caller may not see is only counted.",
@@ -25744,7 +28401,26 @@
         "lists",
         "hiddenLists",
         "statuses",
-        "transitions"
+        "transitions",
+        "automationRules",
+        "hiddenAutomationRules"
+      ]
+    },
+    "v1WorkflowImpactPlace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "Place is a project, a list or an automation rule.",
+      "required": [
+        "id",
+        "name"
       ]
     },
     "v1WorkflowImpactStatus": {
@@ -25971,6 +28647,8 @@
             "field.manage",
             "cycle.manage",
             "module.manage",
+            "automation.view",
+            "automation.manage",
             "page.view",
             "page.create",
             "page.comment",
@@ -25980,6 +28658,7 @@
             "comment.create",
             "comment.moderate",
             "attachment.create",
+            "approval.request",
             "work_item.view",
             "work_item.view_field",
             "work_item.edit_field",
@@ -26125,6 +28804,8 @@
             "field.manage",
             "cycle.manage",
             "module.manage",
+            "automation.view",
+            "automation.manage",
             "page.view",
             "page.create",
             "page.comment",
@@ -26134,6 +28815,7 @@
             "comment.create",
             "comment.moderate",
             "attachment.create",
+            "approval.request",
             "work_item.view",
             "work_item.view_field",
             "work_item.edit_field",
@@ -26373,6 +29055,13 @@
             "WORK_ITEM_DRAFT_USED",
             "WORK_ITEM_TEMPLATE_CHANGED",
             "SAVED_VIEW_CHANGED",
+            "AUTOMATION_RULE_CHANGED",
+            "APPROVAL_CHANGED",
+            "APPROVAL_OPEN",
+            "APPROVAL_STEP_NOT_OPEN",
+            "APPROVAL_ALREADY_DECIDED",
+            "APPROVAL_OUT_OF_REACH",
+            "APPROVAL_ALREADY_MET",
             "RELATIONSHIP_KIND_CHANGED",
             "RELATIONSHIP_KIND_NAME_TAKEN",
             "RELATIONSHIP_KIND_IN_USE",
@@ -26468,7 +29157,8 @@
                       "custom_field",
                       "relationship",
                       "review_link",
-                      "children_finished"
+                      "children_finished",
+                      "approval"
                     ],
                     "description": "A field that the caller may not view has the kind field, whatever it is."
                   },
@@ -26479,6 +29169,16 @@
                   "name": {
                     "type": "string",
                     "description": "Of a custom field. Absent for a hidden one."
+                  },
+                  "approvalState": {
+                    "type": "string",
+                    "enum": [
+                      "missing",
+                      "pending",
+                      "rejected",
+                      "invalidated"
+                    ],
+                    "description": "How far the approval is. Only for the kind approval, and absent for a caller who may not view the work item."
                   },
                   "isHidden": {
                     "type": "boolean",

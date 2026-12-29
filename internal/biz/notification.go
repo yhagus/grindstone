@@ -24,11 +24,20 @@ const (
 	// SubscribedNotification is any other change of a work item that the recipient follows.
 	SubscribedNotification NotificationKind = "subscribed"
 	ReminderNotification   NotificationKind = "reminder"
+	// AutomationNotification is what a rule wants the recipient to know. The event is not about
+	// them otherwise.
+	AutomationNotification NotificationKind = "automation"
+	// ReviewNotification asks the recipient to decide in a step of an approval request, and
+	// ReviewedNotification tells who asked what the reviewers decided.
+	ReviewNotification   NotificationKind = "approval_requested"
+	ReviewedNotification NotificationKind = "approval_decided"
+	// OutdatedNotification tells a reviewer that what they decided, or were asked to, holds no longer.
+	OutdatedNotification NotificationKind = "approval_invalidated"
 )
 
 // specificKinds has every kind, the most specific one first. An event that concerns somebody
 // in several ways becomes the first of these that they did not mute.
-var specificKinds = []NotificationKind{ReminderNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
+var specificKinds = []NotificationKind{ReminderNotification, AutomationNotification, ReviewNotification, ReviewedNotification, OutdatedNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
 	DueNotification, StatusNotification, SubscribedNotification}
 
 // NotificationSource is what a notification is about. It names records and holds nothing that
@@ -42,6 +51,12 @@ type NotificationSource struct {
 	CommentID, ThreadID string
 	// ReminderID is empty for anything but a reminder.
 	ReminderID string
+	// ApprovalID is an approval request of the work item and Submission the number of one of its
+	// submissions. They are empty for anything else.
+	ApprovalID string
+	Submission int
+	// Step is the position of the step to review, and nil for anything but a ReviewNotification.
+	Step *int
 	// ActivityID is an entry in the history of the work item, and Change its kind. An event of
 	// the discussion has the kind without the entry.
 	ActivityID string
@@ -51,11 +66,16 @@ type NotificationSource struct {
 	DueDate string
 	// ActorID is empty for what nobody did. The actor gets no notification.
 	ActorID string
+	// RunID is the run of a rule that did it, and empty for anything else. Whoever caused the run
+	// gets a notification like everybody.
+	RunID string
 }
 
 // groupKey names the entry of the inbox to which notifications about s belong.
 func (s NotificationSource) groupKey() string {
 	switch {
+	case s.ApprovalID != "":
+		return "approval:" + s.ApprovalID
 	case s.ThreadID != "":
 		return "thread:" + s.ThreadID
 	case s.ItemID != "":
@@ -103,6 +123,8 @@ type NotificationReader interface {
 	textReferenceReader
 	customFieldReader
 	notificationSettingsReader
+	staffReader
+	approvalReader
 	// Comment is that of commentReader.
 	Comment(ctx context.Context, workspaceID string, on Subject, id string) (Comment, error)
 	// Activity returns the entry with id in the history of the work item, or NotFound.
@@ -334,8 +356,10 @@ func (v InboxView) Kind() NotificationKind {
 type InboxNotification struct {
 	ID   string
 	Kind NotificationKind
-	// Actor is empty for what nobody did, and once the account is deleted.
+	// Actor is empty for what nobody or a rule did, and once the account is deleted.
 	Actor NamedReference
+	// Automation is empty unless a rule did it.
+	Automation AutomationSource
 	// ReminderID and Reminder are for a ReminderNotification. The reminder has its source
 	// itself, so Item, Page, CommentID and Text are empty then.
 	ReminderID string
@@ -346,6 +370,8 @@ type InboxNotification struct {
 	Page NamedReference
 	// ProjectID is that of the work item or page.
 	ProjectID string
+	// Approval is nil for what is about no approval request.
+	Approval *NotifiedApproval
 	// DueDate is the date as YYYY-MM-DD that a DueNotification is about.
 	DueDate             string
 	CommentID, ThreadID string
@@ -364,6 +390,19 @@ type InboxNotification struct {
 	SnoozedUntil       *time.Time
 	IsRead, IsArchived bool
 	CreatedAt          time.Time
+}
+
+// NotifiedApproval is a submission of an approval request as it is now.
+type NotifiedApproval struct {
+	RequestID  string
+	Submission int
+	// Step is as in NotificationSource.
+	Step  *int
+	State SubmissionState
+	// From and To are the names of the statuses between which the transition leads.
+	From, To string
+	// Decidable is set while the recipient can decide in the step.
+	Decidable bool
 }
 
 // ChangedField is a field of a work item by its key. Name is empty unless it is a custom one.

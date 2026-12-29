@@ -89,6 +89,8 @@ type TreeSnapshot interface {
 	impactReader
 	memberWorkspaceReader
 	relationshipKindReader
+	workItemReader
+	approvalReader
 	projectLister
 	// Pages returns every page of the workspace that is not in the Trash. Those with
 	// the same parent are in their order.

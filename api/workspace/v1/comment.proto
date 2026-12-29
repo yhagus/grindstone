@@ -115,7 +115,7 @@ message CommentView {
   string id = 1;
   // The comment that started the thread, which is this one unless it is a reply.
   string thread_id = 2;
-  // Absent once the account or the comment is deleted.
+  // Absent once the account or the comment is deleted, and for a comment of an automation rule.
   optional WorkItemView.Person author = 3;
   // Markdown. mention:<user ID> and attachment:<attachment ID> are targets of its links.
   string body = 4;
@@ -144,6 +144,8 @@ message CommentView {
   bool can_complete = 18;
   // Whether the caller may create a work item from the comment, wherever they may create one.
   bool can_convert = 19;
+  // Absent unless an automation rule wrote the comment.
+  optional AutomationSource automation = 20;
 }
 // CommentReplies are some replies of a thread, the oldest first.
 message CommentReplies {

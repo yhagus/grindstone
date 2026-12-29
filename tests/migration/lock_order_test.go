@@ -344,7 +344,7 @@ func testLockOrder(t *testing.T) {
 				}
 			}
 		})
-		// A deletion ends the membership without the workspace, which a save locks.
+		// A deletion ends the membership that a save needs.
 		t.Run("the end of an account and a save of its navigation", func(t *testing.T) {
 			host := fmt.Sprintf("arranged-%d", round)
 			a.create(t, host)
@@ -620,6 +620,29 @@ func testLockOrder(t *testing.T) {
 						}
 					})
 				}
+			}
+		})
+		// The user asked for one review and submitted the other, and a new policy ends both.
+		t.Run("the end of an account and the end of its reviews", func(t *testing.T) {
+			for _, deletionFirst := range []bool{false, true} {
+				slug := fmt.Sprintf("reviews-%t-%d", deletionFirst, round)
+				g := a.newGate(t, slug, "REV")
+				askerID, asker := g.member(t, slug+"-asker", g.roles(t)["Member"])
+				submitted, asked := g.newItem(t, g.list.ID, "Submitted", ""), g.newItem(t, g.list.ID, "Asked", "")
+				first := g.asks(t, submitted)
+				g.withdrawApproval(t, g.dev, submitted.ID, first.ID, 1, 200, "")
+				g.resubmit(t, asker, submitted.ID, first.ID, 1, "", 201, "")
+				second, _ := g.requestApproval(t, asker, asked.ID, `{"fromStatusId":"`+g.edge.FromStatusID+`","toStatusId":"`+g.edge.ToStatusID+`"}`, 201, "")
+				end := request("DELETE", "users/"+askerID, "", a.token, 204)
+				change := request("PUT", g.path("workflows/"+g.flow.ID+"/transitions/"+g.edge.ID+"/requirements"),
+					`{"updatedAt":"`+written(g.flow.UpdatedAt)+`","requirements":[`+needsApproval([]string{reviewStep(1, g.adaID)})+`]}`, g.owner, 200)
+				if deletionFirst {
+					meet(t, "approval_requests", second.ID, end, change)
+				} else {
+					meet(t, "approval_requests", second.ID, change, end)
+				}
+				g.requireReview(t, submitted.ID, first.ID, "2 invalidated: closed, closed")
+				g.requireReview(t, asked.ID, second.ID, "1 invalidated: closed, closed")
 			}
 		})
 		// The user owns the cycle and chose its work items.

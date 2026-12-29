@@ -66,6 +66,7 @@ const subject: DiscussionSubject = {
   isReadOnly: () => props.isArchived,
   readMentionPlace: () => ({ workspaceId: props.workspaceId, pageId }),
   readReminderSource: () => ({ page: props.page }),
+  readListId: () => undefined,
   async start(body) {
     const { value: selected } = draft;
     const passage = selected && (await (passages.takeDraft.value?.() ?? selected.anchor));

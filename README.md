@@ -1559,6 +1559,141 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 - A view can be added while the caller finds fewer than 100 in the place, and it has up to 100 shared ones. The conflict of an edit is 409
   `SAVED_VIEW_CHANGED`. The [audit trail](#audit-records) records changes of shared views, but nothing about personal ones.
 
+#### Automation rules
+
+An automation rule says what happens to a work item after an event: a trigger, a filter and actions in their order. It belongs to the workspace, a
+project, a folder or a list, and applies there and to everything below. A worker [runs](#automation-runs) the enabled ones. The paths follow
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/automation-rules?listId=<list ID>` | `automation.view` or `automation.manage` at the place | Lists the rules that apply there, from the workspace down |
+| `POST …/automation-rules` with `projectId`, `name`, `enabled`, `definition`, `grants` and `exclusions` | `automation.manage` at the place, and every grant | Adds a rule, disabled without `enabled` |
+| `GET …/automation-rules/{ruleId}` | `automation.view` or `automation.manage` at its place | Shows a rule |
+| `PATCH …/automation-rules/{ruleId}` with `{"updatedAt": "<updatedAt>", "enabled": true}` | `automation.manage` at its place, and the grants described below | Changes the given fields. `definition` and `grants` replace the whole former ones |
+| `DELETE …/automation-rules/{ruleId}` | `automation.manage` at its place | Deletes the rule |
+| `PUT …/automation-rules/{ruleId}/exclusions` with `{"folderId": "<folder ID>"}`, `DELETE …/automation-rules/{ruleId}/exclusions?folderId=<folder ID>` | `automation.manage` at the branch, or at the place of the rule. `DELETE` also needs every grant of the rule at the branch | Keeps the rule away from a branch, or lets it back |
+| `POST …/automation-rules/preview` with `projectId`, `filter`, `grants` and `exclusions` | `automation.manage` at the place | Finds the work items of a rule that nobody saved |
+| `GET …/automation-rules/{ruleId}/matches?limit=20` | `automation.view` or `automation.manage` at its place | Finds the work items of a saved rule |
+| `POST …/work-items/{itemId}/automation-preview` with `{"event": {"kind": "status.entered", "toStatusId": "<status ID>"}}` | `automation.view` or `automation.manage` at the list, and a view of the work item | Tells what each rule there would do about the event |
+
+- The place is at most one of `projectId`, `folderId` and `listId`, and the workspace without them. It never changes, but a folder or list that moves takes its
+  rules along. A move stays in its project, so these rules reach the same work items as before. The rules above the new place apply there as the roles do. The presets Owner and Admin hold both permissions.
+- `definition` is for example:
+
+```json
+{
+  "trigger": {"kind": "status.entered", "toStatusId": "<status ID>"},
+  "filter": {"all": [{"condition": {"field": "priority", "operator": "is_any_of", "operands": [{"text": "<priority ID>"}]}}]},
+  "actions": [{"kind": "assign", "userIds": ["<user ID>"]}, {"kind": "set_due_date", "days": 1}],
+  "timeZone": "Asia/Jakarta"
+}
+```
+
+| `trigger` | Needs | Waits for |
+| --- | --- | --- |
+| `work_item.created` | Nothing | A new work item |
+| `status.entered` | `toStatusId`, and `fromStatusId` unless any former status will do | A transition |
+| `field.changed` | `field`, the key of a standard or custom field that people edit | Another value |
+
+- `filter` is that of a [query](#queries-of-work-items), without `me`, because a rule has no viewer. Relative dates and days count in `timeZone`. Without
+  a choice it is that of the project, and UTC for the workspace.
+- A rule acts under an automation identity of its own, whoever caused the event. The identity is no user and no member: it cannot sign in and is in no list of people.
+  It holds the `grants` of the rule in its place and below, as those of a role there. They end at a private project and at a restricted folder below the place, and those
+  of a list rule count in that list alone.
+- A grant has the form of one in a role, with the condition `ALL`. `work_item.view`, `work_item.view_field`, `work_item.edit_field` and `comment.create` are possible, and the
+  rule has to hold what it needs:
+
+| For | Grants |
+| --- | --- |
+| Every rule | `work_item.view` |
+| Each field in the filter and the trigger that not everybody sees | `work_item.view_field` for it |
+| `assign` with `userIds` | `work_item.edit_field` for `assignees` and `work_item.view_field` for `primary_assignee` |
+| `comment` with `text` | `comment.create` |
+| `notify` with `userIds` | Nothing |
+| `set_due_date` with `days` after the event | `work_item.edit_field` for `due_date` and `work_item.view_field` for `start_date` |
+
+- Nobody can delegate more than they hold. A grant that is new to a rule needs the same grant of the caller, at the place and wherever the rule reaches below it. Another
+  `definition` needs all that the rule holds afterwards, so nobody can borrow the grants of a rule. The same goes for enabling a rule, and for letting it back into a branch, where the
+  caller needs them. Otherwise it answers 403 `DELEGATION_EXCEEDED`. Taking grants away, disabling, excluding and deleting a rule need only `automation.manage`.
+- Whatever a rule names has to be there and visible to the caller: fields, statuses, people, projects, lists and everything else with an ID. 400 `VALIDATION_FAILED` names everything that is
+  wrong at its position, such as `definition.trigger.toStatusId`, `definition.filter.all.0.condition.operands.0`, `definition.actions.1` or `grants`. What is hidden, of another workspace or
+  unknown gets the same answer.
+- What a rule names can be gone later. `problems` lists the positions then, also of missing grants, and the rule does nothing until somebody repairs it. The
+  [impact](#workflows) of retiring a status names the rules about it as `automationRules` and counts those that the caller may not see in `hiddenAutomationRules`.
+- A rule from a place where the caller may not see any is in the list with `isHidden`, its ID and its state alone, so that they can still exclude their branch. `withheld` lists the parts
+  of a definition that are missing because they name something the caller may not view.
+- `isExcluded` in the list says that the rule leaves out the place that the caller asked about.
+- A preview changes nothing and leaves no trace: no history, no notification and no audit record. It finds only work items that both the rule and the caller may view, with every field in the
+  filter. For an event it judges the filter by the work item as it is now and answers `matched`, `disabled`, `excluded`, `broken`, `other_event`, `conditions_not_met` or, when the
+  answer would tell something hidden, `withheld`.
+- A place has up to 100 rules. The conflict of an edit is 409 `AUTOMATION_RULE_CHANGED`, and an exclusion counts as a change. In an archived project every change answers 409
+  `PROJECT_ARCHIVED`. The Trash hides the rules of a place and brings them back with it. The [audit trail](#audit-records) records every change.
+
+##### Automation runs
+
+A change of a work item and the runs of the rules that wait for it are committed together. A refused change starts nothing: it needs the rights of whoever makes it, whatever a rule could do
+afterwards. For each rule that waits for it where the work item is, the change records a run, and an outbox event of the kind `automation.run`, which a [worker](#background-processing) carries out.
+A rule that is disabled or leaves out the place gets no such event: its run is skipped at once.
+
+- `status.entered` waits for a transition, also in an edit of several work items. A status that is replaced with a change of the workflow or of the list starts no rule. `field.changed` waits for every other
+  way in which a field gets another value.
+- The actions happen in their order, each in a transaction of its own that also stores its result. A run that is taken up again goes on with the first action without a result, so no action has
+  its effect twice, however often a worker fails or stops.
+- Before each action the rule is judged as it is then. The rest is skipped when the rule was deleted, disabled or got another definition, lacks a grant or names something that is gone, when its place or an exclusion
+  no longer lets it reach the work item, when the work item or its project is archived or in the Trash, and when the filter no longer chooses it. The filter does not count for what only the run itself changed.
+- An action that the work item refuses, such as a due date before its start date, fails for good, and the next ones still happen. After any other error the event is delivered again, as every
+  [event](#background-processing) is.
+- The days of `set_due_date` count from the event in the time zone of the rule, also when the run comes late.
+- What a rule does can start other rules. One that ran since the change by a person does not run again, no more than 10 follow one another, and one change by a person causes up to 100 runs.
+- Everything that a rule does goes through the same checks as the change of a person, under the grants of the rule at that moment. The history names `{"kind": "automation"}` with the identity and the name of
+  the rule as the `actor`, a comment has no `author` and a notification no `actor`. All three have `automation` with `ruleId`, `ruleName`, `identityId`, `runId` and the `initiator`, who made the change that
+  began it. This is there for everybody who may view the entry, keeps the name of that time and stays when the rule is deleted. Without the `initiator` their account is deleted. Only who can open the place of
+  the rule learns which one it was. For everybody else, and for all once the place is gone or in the Trash, `automation` has `isHidden` without `ruleId`, `ruleName` and `identityId`, the `actor` has neither `id` nor
+  `name`, and a mail or push message says "An automation".
+- Only who holds `comment.moderate` can edit or delete the comment of a rule, and resolve its thread.
+- `notify` puts a notification of the kind `automation` into the [inbox](#inbox) of each of the people who may view the work item, also of the initiator. It cannot be muted. Followers and new assignees hear of the
+  other actions as of any change.
+
+##### History of automation runs
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/automation-rules/{ruleId}/runs?limit=20&cursor=<nextCursor>` | `automation.view` or `automation.manage` at the place of the rule | Lists the runs of a rule, the newest first |
+| `GET …/work-items/{itemId}/automation-runs?limit=20&cursor=<nextCursor>` | `automation.view` or `automation.manage` at the list, and a view of the work item | Lists the runs of all rules about a work item |
+| `GET …/automation-runs/{runId}` | One of the two, and a view of the work item | Shows a run in full. `runId` is that of `automation` in the history, a comment and a notification |
+
+- A run has the rule and its definition as they were at the event, the event as `activityId` with `happenedAt`, the `initiator`, the automation identity as `identityId`, and its `state`:
+
+| `state` | Means |
+| --- | --- |
+| `pending` | A worker still has to finish it |
+| `done` | Every action had its effect |
+| `failed` | An action was refused, or every attempt met an error: `attempts_exhausted` |
+| `skipped` | It ended before the first action or between two, for its `reason` |
+| `withheld` | The outcome would tell the caller about a field that they may not view on the work item |
+
+| `reason` of a skipped run | Means |
+| --- | --- |
+| `rule_disabled`, `excluded` | The rule was disabled, or left out the place of the work item, at the event or later. Without `attempts` it was at the event |
+| `conditions_not_met` | The filter did not choose the work item, or no longer |
+| `loop`, `chain_limit` | The rule ran before in the same chain, or the chain got too long |
+| `rule_deleted`, `rule_changed`, `rule_broken`, `missing_grant` | The rule is gone, has another definition, names something that is gone, or lacks a grant |
+| `out_of_place`, `work_item_unavailable` | The work item left the place of the rule, or is archived or in the Trash |
+
+- `chain` has the runs that led to this one, the first one first. It is empty when a person made the change.
+- `actions` has the result of each action at its position in the definition: `pending`, `done`, `failed` with the code of the refusal, or `skipped`. `attempt` is the number of the attempt that took it.
+- `attempts` keeps every attempt with its times and its `outcome`: `finished`, `error`, `interrupted` when the worker stopped, `lost` when it was killed, or `running`. `stoppedAtAction` is the position of the
+  action that it did not get past. The next attempt goes on there and changes nothing about the earlier ones, so there is no other way to repeat a run. When no attempt is left the run fails, also when
+  the last worker was killed.
+- Every request applies the rights that the caller has then. A run about a work item that they may not view is missing, and so is one that a change of a field started which they may not view there. Both answer 404.
+  A definition loses the parts in `withheld`, as that of a [rule](#automation-rules) does. When the caller may not view a field in the filter, all results are hidden. The result of `assign` and `set_due_date` is hidden from who
+  may not view both fields that decide about it: the assignees and the primary one, or the start and the due date.
+- A rule from a place where the caller may not see any is hidden in the runs of a work item, with its outcome. In a `chain` such a rule is hidden as well.
+- Who may view a work item but no automation gets 403, and knows of a run what `automation` in the history says.
+- The runs stay when the rule is deleted, with `isDeleted`, for whoever has the permission at its former place. Once that place is gone too, the rule is hidden from everybody. A run goes with its work item.
+  Nothing else ends it: the history has no retention, and a disabled rule adds a skipped run with a copy of its definition for each event that it waits for. So `automation_runs` grows with the work.
+
 #### Live updates
 
 `GET /api/v1/live` opens a WebSocket that tells a client what to read again. It carries IDs and never values: the client
@@ -1575,6 +1710,8 @@ reads those through the operations above, which apply its rights. Every message 
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
 | `{"type":"pages","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | [Pages](#pages) changed: their title, their place or what the viewer may do there. The viewer may view those in `changed`, and no longer those in `removed`. A page shows the titles of those above it, so read it again when one of its ancestors is in `changed` |
 | `{"type":"comments","workspaceId":"…","changed":["<ID>"]}` | The [discussion](#comments) of these work items changed, and with it their history, but nothing else about them. The viewer may view each |
+| `{"type":"approvals","workspaceId":"…","changed":["<ID>"]}` | An [approval request](#approvals) of these work items is new or changed, and with it their history. The viewer may view each |
+| `{"type":"automation_runs","workspaceId":"…","changed":["<ID>"]}` | An [automation run](#history-of-automation-runs) about these work items began or went on. The viewer may view each, and the automation rules at its place or above |
 | `{"type":"page_comments","workspaceId":"…","changed":["<ID>"]}` | The same for the [discussion](#discussions-of-pages) of these pages |
 | `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
@@ -1613,7 +1750,7 @@ listens there. Who may view a work item is read from the database when a replica
 `recordingPool` in `internal/data/recording.go` sees each statement of the application. An operation that writes
 a table which `tableEffects` does not list there causes a `refresh`, so describe a change more precisely where that is too much. One that
 changes sessions names them with `noteSessions`, or else every replica checks all of its connections. A
-new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. Changes made with `psql` announce
+new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. What an [automation rule](#automation-runs) changes is announced like the change of a person, and its runs are in `automation_runs`. Changes made with `psql` announce
 nothing.
 
 #### Drafts and templates
@@ -1839,12 +1976,87 @@ Whoever creates a work item, is assigned to it or to a comment, comments on it o
 does not count. Whoever stopped stays out until they follow it
 again themselves. The subscription ends with the membership.
 
+#### Approvals
+
+Somebody can ask others whether a work item may take a transition from its present status. The reviewers decide in ordered steps, and every round stays with its decisions. Where the transition
+[requires an approval](#required-approvals), only an approved request opens the way. Anywhere else a request gates nothing. Whoever takes the transition needs its [grant](#workflows) and everything else that it requires, with or without an approval. The paths follow
+`/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`. Everything needs `work_item.view` there as well.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/approval-requests?limit=20&cursor=<nextCursor>` | | Lists the requests, the newest first, each with its latest `submission` |
+| `GET …/approval-requests/{requestId}` | | Shows a request |
+| `GET …/approval-requests/{requestId}/submissions?limit=20&cursor=<nextCursor>` | | Lists every submission with its decisions, the latest first |
+| `GET …/approval-reviewers?query=ada&page=1&limit=20` | `approval.request` | Offers the people and roles that a request can name |
+| `POST …/approval-requests` with `{"fromStatusId": "<status ID>", "toStatusId": "<status ID>", "steps": [{"threshold": 2, "userIds": [], "roleIds": []}]}` | `approval.request` | Requests an approval. Leave `steps` out when the transition requires one |
+| `POST …/approval-requests/{requestId}/decisions` with `{"submission": 1, "step": 0, "decision": "rejected", "reason": "Notes are missing"}` | To be a reviewer of the open step | Decides |
+| `POST …/approval-requests/{requestId}/submissions` with `{"submission": 1, "steps": []}` | `approval.request` | Submits a rejected, withdrawn or invalidated request again. Without `steps` the former ones count |
+| `PUT …/approval-requests/{requestId}/withdrawal` with `{"submission": 1}` | `approval.request`, or to be who asked | Ends a pending submission |
+
+- A request has up to 10 steps, which open one after the other. In a step the reviewers decide in any order. It is over once `threshold` different people approved, and the last one approves the submission. One rejection,
+  which needs a `reason`, ends the submission.
+- The reviewers of a step are the people in `userIds` and whoever holds one of the `roleIds` where the work item is: in the [nearest scope](#roles-of-a-workspace) with roles of theirs. That is judged when they decide, so a role that somebody
+  got or lost since the request counts, and who left the workspace or may not view the work item any more decides nothing. What they decided before stays.
+- A person decides once in each step, also when they are a reviewer by name and by role. Whoever requested the approval or submitted it last cannot decide about it, whatever roles they hold.
+- A request names the status that the caller saw. It is refused with 409 `STATUS_CHANGED` in another one, and with 400 `VALIDATION_FAILED` on `toStatusId` when the workflow does not lead there, on a person or role that
+  `approval-reviewers` does not offer, such as `steps.0.userIds.1`, and on a `threshold` that the people who could decide now cannot reach.
+- A work item has one pending request for each transition, otherwise 409 `APPROVAL_OPEN`.
+- `submission` and `step` say what the caller saw. A decision answers 409 `APPROVAL_ALREADY_DECIDED` for a second one in a step, 409 `APPROVAL_STEP_NOT_OPEN` before the earlier steps are over, and 409 `APPROVAL_CHANGED`
+  when the step or the submission is over. Every other change answers `APPROVAL_CHANGED` as well unless the submission is the latest one and in the right state.
+- `isCurrent` is false once the work item left the status, its workflow lost the transition, or it is archived. Then nobody can decide: 409 `STATUS_CHANGED`, `WORK_ITEM_ARCHIVED` or `PROJECT_ARCHIVED`. The request stays pending and goes on when the
+  work item returns, or can be withdrawn meanwhile unless it is archived. It ends as `invalidated` when the work item can never return: once the transition is deleted, one of its statuses is retired, or the list of the
+  work item gets another workflow, also by a [move](#moves). Its `invalidation` has the `reason` `transition_gone`.
+- The states of a submission are `pending`, `approved`, `rejected`, `withdrawn` and `invalidated`, and those of a step `waiting`, `open`, `approved`, `rejected` and `closed`, which got no result. `canDecide`, `canWithdraw`, `canResubmit` and, in the list,
+  `canRequest` tell what the caller can do now.
+- Everybody who may view the work item sees its requests with the names of the people, the decisions and the reasons. The name of a role shows only to who may request approvals there, may read the [roles](#roles-of-a-workspace) or holds it. For
+  others it has `isHidden`. Without a view of the work item a request answers 404, like one that does not exist, and so it does in the [Trash](#trash).
+- When a step opens, those who can decide in it then get an [inbox](#inbox) notification, as their [settings](#notification-settings) for `approvals` say, and who asked gets one with the result. Somebody who becomes a reviewer later finds
+  the request on the work item. Followers hear nothing of a review.
+- When a submission is invalidated, everybody who decided about it and those who could decide in its open step get a notification. It names neither a field nor a value, and whoever asked gets none.
+- The history of the work item gets `approval_requested`, `approval_granted`, `approval_rejected`, `approval_withdrawn` and `approval_invalidated`, without a reason. Outbox events of the kinds `approval.opened`, `approval.decided` and `approval.invalidated` hold IDs.
+- The work item keeps its `updatedAt`. Decisions, submissions and changes of a work item wait for the same lock, so each sees the result of the one before.
+- The presets Owner, Admin and Member hold `approval.request`. The [audit trail](#audit-records) records refused changes.
+
+##### Required approvals
+
+Whoever holds `workflow.manage` lets a transition require an approval with the [requirement](#workflows)
+`{"kind": "approval", "approval": {"steps": [{"threshold": 1, "userIds": [], "roleIds": []}], "materialFields": [{"kind": "custom_field", "key": "acceptance_criteria"}]}}`, at most one for each transition.
+
+- `steps` are those of every request for the transition. A request that names others answers 400 `VALIDATION_FAILED` on `steps`. The policy can name members with an enabled Staff identity and roles of the workspace, and a step without
+  roles needs at least as many people as approvals. Who can see a certain work item is only known there: a request answers 409 `APPROVAL_OUT_OF_REACH` when too few people besides whoever asks could decide in a step now.
+- `materialFields` are the fields whose change needs another review. The `kind` `field` takes `title`, `description`, `type`, `priority`, `estimate`, `labels`, `assignees`, `primary_assignee`, `start_date`, `due_date` and `review_link`, and
+  `custom_field` every custom field of the workspace, which cannot be deleted meanwhile. Cycles, modules, the parent, relationships, files, the list and the status have operations of their own and are refused.
+- Only an approved request for this very transition, with its present steps and material fields, meets the requirement. It replaces neither the grant nor another requirement, and counts alike for a form, the board, a change of several work items and the
+  API. An [automation rule](#automation-runs) takes no transition.
+- A change of a material field ends every pending or approved submission about the work item in the same transaction, whoever makes it: an edit, a change of several, a rule, a [move](#moves) that loses a value, a deleted label,
+  another estimation scale for the project, an assignee who leaves the workspace or whose account is deleted, or the [purge](#trash) of a work item that a custom field named. While a work item is in the Trash its reviews wait. When it comes
+  back, those end whose material fields changed meanwhile. The submission becomes `invalidated` and keeps its decisions. `invalidation` has the `reason` `material_change`, the changed `fields` that the
+  caller may view, and the `hiddenFieldCount` of the others. Another name of a label, a type or a person is no change of the work item, and neither is a comment. Going back to the former value does not bring the approval back.
+- `RequireTransition` compares the values once more with those that the reviewers saw, after the other changes of the same request. So a request that changes a material field and takes the transition is refused and changes nothing. Every
+  change of a request compares them as well. If a submission should have ended before, it ends then for good, although the change is refused.
+- Taking the transition uses the approval up, which `usedAt` tells. Coming back to the status needs a new one. An approval that is not used yet stays while the work item takes another transition and returns, as long as no material field changes. While the work item has
+  it, another request answers 409 `APPROVAL_ALREADY_MET`.
+- Other steps or material fields, and the first or last requirement of an approval, end all pending requests and unused approvals for the transition, with the `reason` `policy_change`. A change of only the other requirements, or of the order of
+  reviewers and fields, leaves them. A finished request that gated nothing stays as it is and never meets a later requirement. A transition that is deleted and drawn again is another one.
+- A change of a workflow and a move into a list with another one replace a status without a transition, so they ask for no approval, as for no other requirement. They only end what was under review.
+  This is a limit of what a requirement can enforce: whoever may move a work item into a list with another workflow and back again can map it to the status behind the transition, without the approval and without the grant of the transition. The status has to
+  [count in reports](#workflows) as the former one does, unless they hold `workflow.manage` in the whole workspace. The history tells of both moves, and [ADR 0007](docs/adr/0007-reuse-workflows-and-configure-status-categories.md) explains the choice.
+- The answers explain an unmet approval with `approvalState`: `missing` without a request, after a withdrawal and once it was used, `pending`, `rejected` or `invalidated`. A transition check knows `met` as well, for the work item in
+  `itemId`, which the caller has to see. It judges the stored work item and not the values that it is sent. Whoever may move a work item without seeing it learns no `approvalState`.
+- Whoever may read the workflow sees the steps with the names of the people. A role shows its name as in a request, and a material field that the caller may not view is `{"kind": "field", "isHidden": true}`. Whoever holds `workflow.manage` sees everything.
+- A reviewer who leaves the workspace decides no more, and what they decided stays. A role that the policy names can be deleted like any other. When too few reviewers are left, a pending request can only be withdrawn, and new ones answer
+  `APPROVAL_OUT_OF_REACH` until somebody changes the policy, which ends the pending ones.
+
 #### Inbox
 
 Every member has an inbox in each workspace. Workers fill it from the committed changes of others, without mail or any other service:
 
 | `kind` | Who gets it |
 | --- | --- |
+| `automation` | Whom an [automation rule](#automation-runs) notifies |
+| `approval_requested` | Whoever can decide in a step of an [approval request](#approvals), when it opens |
+| `approval_decided` | Whoever requested the approval or submitted it last, once the reviewers approved or rejected it |
+| `approval_invalidated` | Whoever decided about an [approval](#required-approvals), or could decide in its open step, once a change ended it |
 | `assigned_item` | Whoever is newly assigned to a work item |
 | `assigned_comment` | Whoever a comment is newly assigned to |
 | `mention` | Whoever a comment, a description or the text of a page newly mentions |
@@ -1854,7 +2066,7 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `reminder` | Whoever set a [reminder](#reminders) for themselves |
 | `due` | Whoever is assigned to an open work item, when its due date [comes near](#approaching-due-dates) |
 
-One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `assigned_item`, `assigned_comment`,
+One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `automation`, `approval_requested`, `approval_decided`, `approval_invalidated`, `assigned_item`, `assigned_comment`,
 `mention`, `reply`, `due`, `status`, then `subscribed`. Nobody hears of what they did themselves, and a reopened thread is no news.
 
 | Operation | Does |
@@ -1866,17 +2078,18 @@ One event gives one person at most one notification, of the most specific kind t
 
 - The views are `all`, `unread`, `mentions`, `replies`, `assigned_comments`, `assigned_work_items`, `reminders`, `snoozed` and `archived`. Only the last two hold what is
   set aside. A snooze ends by itself, and the notification comes back as the newest one.
-- An entry has the notifications of the view about one thread, or the others about one work item or page, or one reminder: `count` of them, `unreadCount` and the latest 5. `groupKeys`
+- An entry has the notifications of the view about one thread, one approval request, or the others about one work item or page, or one reminder: `count` of them, `unreadCount` and the latest 5. `groupKeys`
   concern the ones in `view`, so name `archived` to bring an entry back.
 - `asOf` is the moment up to which a list and its further pages reach. Send it as `until`, and what arrived later stays as it is.
 - A change ignores what the caller does not find, and answers the new counts. Work items, assignments and discussions stay as they are, and so does everybody else's inbox.
 - A notification stores only what it is about. The key, title, names and `excerpt` are those of now, and the change names only fields that the caller may view.
   Without access to the source the notification is in no list and no count, except a [reminder](#reminders), which stays without its source. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
   work item or page, or the membership. A mention without a `comment` is in the text of the `page`.
+- `approval` holds the `requestId`, the `submission`, its present `state`, the names of both statuses and, for `approval_requested`, the `step` and whether the caller `canDecide` in it now. So a client can offer the decision in the inbox.
 - The access counts at the delivery as well: whoever has none then gets nothing, also not later.
 - Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. The [notification settings](#notification-settings)
   of the recipient decide there where it goes.
-- Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `pages`, `comments`, `page_comments` and `refresh`, which can change what an entry shows or whether it is there.
+- Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `pages`, `comments`, `page_comments`, `approvals` and `refresh`, which can change what an entry shows or whether it is there.
 
 #### Reminders
 
@@ -1926,6 +2139,7 @@ A choice is `{"event": "mentions", "inbox": true, "email": "daily", "push": "imm
 | `replies` | `reply` |
 | `status_changes` | `status` |
 | `due_dates` | `due` |
+| `approvals` | `approval_requested`, `approval_decided`, `approval_invalidated` |
 | `followed_items` | `subscribed` |
 
 - A choice for a project comes before the one for the workspace.
@@ -1939,8 +2153,7 @@ A choice is `{"event": "mentions", "inbox": true, "email": "daily", "push": "imm
   when they end. The inbox fills as always. An end that a clock change repeats or skips is always a moment to come.
 - Hours and days are in the time zone of the [preferences](#preferences). While those leave it to the device, the last `timeZone` that a client sent here counts, and then UTC. Clients send that
   of the device with each change. The language of mail and push follows the same order, with the `Accept-Language` header of that change.
-- Reminders have no choice. They always arrive in the inbox, and only there. Approval requests become a group of their own with Spec 14: see `NotificationEvents` in
-  `internal/biz/notification_settings.go`.
+- Reminders have no choice. They always arrive in the inbox, and only there.
 
 Mail and push messages are outbox events that name the notification and nothing else. A worker checks when each leaves whether the recipient is still a member with an enabled Staff identity, may
 view the source, wants the channel and has the notification unread, neither archived nor snoozed. Otherwise the event ends as `expired`. They contain the key of the work item, who did what and a link, and
@@ -2042,7 +2255,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
 - `PATCH …/projects/{projectId}` with `workflowId` chooses the default and needs `project.update`.
   `PATCH …/lists/{listId}` chooses that of a list and needs `list.update`. An empty `workflowId` ends the choice.
 - Workflows can be read by whoever holds `workflow.manage` or `project.create` in the whole workspace, may
-  [read the roles](#roles-of-a-workspace), or holds `project.update` or `list.update` anywhere. Others receive 403.
+  [read the roles](#roles-of-a-workspace), or holds `project.update`, `list.update` or `automation.manage` anywhere. Others receive 403.
 - A status keeps its ID when its name, color, category or place changes. `effect` is that of its
   [category](#status-categories). A workflow has up to 100 statuses, and one more answers 400 `VALIDATION_FAILED` on
   `name`.
@@ -2061,6 +2274,9 @@ follow `/api/v1/workspaces/{workspaceId}`.
 - An impact names the projects, lists, statuses with their number of work items, and transitions with the roles that grant
   them. What the caller does not reach and what is in the Trash is only a number in `hiddenProjects` and `hiddenLists`. Work
   items there are counted and moved too. `roles` is empty for whoever may not read the grants.
+  `automationRules` names the [automation rules](#automation-rules) about the statuses that the work loses, and `hiddenAutomationRules` counts those that the caller may not see.
+  A rule about a retired status does nothing until somebody repairs it, and never matches another status.
+  [Reviews](#approvals) of a lost transition end, which an impact does not count.
 - `impactRevision` stands for everything in an impact. When something of it changed since, the change answers 409
   `IMPACT_CHANGED`: look again and decide again. A retirement needs it, and a project or list compares it when present.
 - The history of a work item records such a move with the names of both statuses, the actor and the time. Earlier entries
@@ -2081,7 +2297,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
   `custom_field` in a [custom field](#custom-fields) of the workspace, which gives it the `name`. `relationship` needs
   one that the work item reads with that key of a [kind](#work-item-types-and-priorities) of the workspace, whoever may view
   the other work item, and `review_link` an absolute http or https URL, which nobody opens. `children_finished` needs every
-  sub-item completed or cancelled. Blank values do not count. A workflow can serve projects that lack a required field: a custom field
+  sub-item completed or cancelled. `approval` needs an [approval](#required-approvals). Blank values do not count. A workflow can serve projects that lack a required field: a custom field
   that the list does not enable, or `estimate` while the project does not estimate. There the requirement stays, so it refuses the
   transition, and the check and the refusal name the field.
 - `childrenPolicy` decides about unfinished sub-items when a work item enters a completed status from one that is not:
@@ -2374,7 +2590,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, page template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, page template, shared saved view, automation rule, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -2383,9 +2599,9 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, of pages, such as `page.share` with a `page_id` and without the title, of refused files of pages as `page.attach`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, of pages, such as `page.share` with a `page_id` and without the title, of refused files of pages as `page.attach`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, of their approval requests, such as `approval.decide` with a `request_id`, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of automation rules, such as `automation_rule.exclude` with a `rule_id` and the place, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

@@ -3,6 +3,7 @@
 package notice
 
 import (
+	"cmp"
 	"embed"
 	"fmt"
 	"net/url"
@@ -27,11 +28,18 @@ var texts = func() map[biz.Language]*template.Template {
 
 var indonesianMonths = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 
+// hiddenRules name a rule of which the recipient may only know that it was one.
+var hiddenRules = map[biz.Language]string{biz.English: "An automation", biz.Indonesian: "Sebuah otomatisasi"}
+
 // Text says what happened in one line, without naming the work item or page and without quoting it.
 func Text(language biz.Language, n biz.InboxNotification) (string, error) {
 	var text strings.Builder
+	actor := cmp.Or(n.Actor.Name, n.Automation.RuleName)
+	if n.Automation.Hidden {
+		actor = hiddenRules[language.OrDefault()]
+	}
 	err := texts[language.OrDefault()].Execute(&text, struct{ Kind, Actor, Change, StatusBefore, StatusAfter, Due string }{
-		string(n.Kind), n.Actor.Name, string(n.Change), n.StatusBefore, n.StatusAfter, date(language, n.DueDate)})
+		string(n.Kind), actor, string(n.Change), n.StatusBefore, n.StatusAfter, date(language, n.DueDate)})
 	if err != nil {
 		return "", fmt.Errorf("render notification: %w", err)
 	}
@@ -71,8 +79,11 @@ func (l Links) Item(i biz.ItemReference) string {
 func (l Links) Page(id string) string { return l.Base + "/" + l.Slug + "/pages/" + id }
 
 // Notification returns the address of what the notification is about: a work item or a page, or a
-// comment there. A comment leads to the text of the page that its thread is about.
+// comment or an approval request there. A comment leads to the text of the page that its thread is about.
 func (l Links) Notification(n biz.InboxNotification) string {
+	if n.Approval != nil {
+		return l.Item(n.Item) + "?" + url.Values{"approval": {n.Approval.RequestID}}.Encode()
+	}
 	about := l.Item(n.Item)
 	if n.Page.ID != "" {
 		about = l.Page(n.Page.ID)

@@ -79,7 +79,7 @@ func inboxCounts(counts map[biz.InboxView]int, err error) (*v1.InboxCounts, erro
 }
 
 func notificationView(n biz.InboxNotification) *v1.Notification {
-	view := &v1.Notification{Id: n.ID, Kind: string(n.Kind), Actor: knownPerson(n.Actor), Excerpt: n.Excerpt(), IsRead: n.IsRead, IsArchived: n.IsArchived, SnoozedUntil: optionalTime(n.SnoozedUntil), CreatedAt: timestamppb.New(n.CreatedAt), DueDate: optional(n.DueDate)}
+	view := &v1.Notification{Id: n.ID, Kind: string(n.Kind), Actor: knownPerson(n.Actor), Automation: automationSource(n.Automation), Excerpt: n.Excerpt(), IsRead: n.IsRead, IsArchived: n.IsArchived, SnoozedUntil: optionalTime(n.SnoozedUntil), CreatedAt: timestamppb.New(n.CreatedAt), DueDate: optional(n.DueDate)}
 	if n.Item.ID != "" {
 		view.Item = &v1.Notification_Item{Id: n.Item.ID, Key: n.Item.Key, Title: n.Item.Title}
 	}
@@ -88,6 +88,12 @@ func notificationView(n biz.InboxNotification) *v1.Notification {
 	}
 	if n.CommentID != "" {
 		view.Comment = &v1.Notification_Comment{Id: n.CommentID, ThreadId: n.ThreadID}
+	}
+	if a := n.Approval; a != nil {
+		view.Approval = &v1.Notification_Approval{RequestId: a.RequestID, Submission: int32(a.Submission), State: string(a.State), FromStatus: a.From, ToStatus: a.To, CanDecide: a.Decidable}
+		if a.Step != nil {
+			view.Approval.Step = new(int32(*a.Step))
+		}
 	}
 	if n.Reminder != nil {
 		view.Reminder = reminderView(*n.Reminder)

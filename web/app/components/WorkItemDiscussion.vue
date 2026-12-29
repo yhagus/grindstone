@@ -34,6 +34,7 @@ const subject: DiscussionSubject = {
   isReadOnly: () => props.openItem.isReadOnly.value,
   readMentionPlace: () => ({ workspaceId: props.workspace.id, listId: props.item.listId }),
   readReminderSource: () => ({ item: props.item }),
+  readListId: () => props.item.listId,
   start: (body) => discussion.start({ body }),
 };
 

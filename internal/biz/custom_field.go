@@ -205,7 +205,7 @@ type CustomFieldWriter interface {
 	IsFieldRequired(ctx context.Context, f CustomField) (bool, error)
 	// RevokeField removes every grant to view or edit the field by its key from the roles of
 	// the workspace, whose UpdatedAt becomes later, and returns what it removed by role.
-	// Without it a role would have the grant for a later field with the same key.
+	// It takes them from the automation rules too. Without it a role would have the grant for a later field with the same key.
 	RevokeField(ctx context.Context, f CustomField) ([]RoleGrant, error)
 	// DeleteCustomField removes a field that nothing needs, with the entries that
 	// disable it. Call RevokeField as well.

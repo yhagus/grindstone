@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert } from "@lucide/vue";
+import { CircleAlert, TriangleAlert } from "@lucide/vue";
 
 import { buttonVariants } from "~/components/ui/button";
 import { workItemEditMessages } from "~/messages/workItemEdits";
@@ -37,6 +37,17 @@ const refusalBox = useTemplateRef("refusalBox");
 const changes = shallowRef<readonly BulkChange[]>([]);
 /** Whether the user tried it, so that what is missing is marked. */
 const wasTried = ref(false);
+/** What the user changes together with a status whose approval that ends. */
+const endangeringProperties = useBulkEditApprovals(
+  props.workspaceId,
+  () => props.items,
+  () => changes.value,
+);
+/** Where the refused work items were to go. */
+const newStatusId = computed(() => {
+  const { value } = changes.value.find(({ property }) => property === "status") ?? {};
+  return typeof value === "string" ? value : "";
+});
 /** Those that the user went on without, for the outcome. */
 let leftOut: readonly WorkItem[] = [];
 
@@ -211,6 +222,12 @@ onBeforeUnmount(() => {
           :error="wasTried && changes.length === 0 ? messages.missingChange : undefined"
           @update:model-value="add"
         />
+        <Alert v-if="endangeringProperties.length > 0" variant="warning">
+          <TriangleAlert aria-hidden="true" />
+          <AlertDescription>
+            {{ messages.endsApproval(endangeringProperties.map(nameProperty).join(", ")) }}
+          </AlertDescription>
+        </Alert>
         <Alert v-if="isBlocked" variant="destructive">
           <CircleAlert aria-hidden="true" />
           <AlertDescription>{{ unsavedText }}</AlertDescription>
@@ -229,6 +246,15 @@ onBeforeUnmount(() => {
               <li v-for="refusal in refusals" :key="refusal.item.id" class="wrap-anywhere">
                 <span class="font-medium">{{ refusal.item.key }}</span>:
                 {{ explain(refusal).join(" ") }}
+                <!-- The changes stay in the dialog, which the user can open again. -->
+                <RequiredApprovalLink
+                  v-if="newStatusId && findLackingApproval(refusal)"
+                  :item-key="refusal.item.key"
+                  :to-status-id="newStatusId"
+                  :state="findLackingApproval(refusal)?.approvalState"
+                  class="mt-1"
+                  @click="isOpen = false"
+                />
               </li>
             </ul>
           </div>

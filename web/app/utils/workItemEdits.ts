@@ -5,6 +5,7 @@ import { isRefusal } from "./api";
 import type { ApiError } from "./api";
 import { listValueIds } from "./customFields";
 import type { CustomField, CustomFieldValue } from "./customFields";
+import type { ApprovalState } from "./transitionRequirements";
 import { LISTED_PROPERTIES } from "./workItemProperties";
 import type { WorkItem } from "./workItems";
 
@@ -194,6 +195,13 @@ export function readEditRefusals(error: unknown, items: readonly WorkItem[]): Ed
     const details = error.details.filter(({ field }) => Number(field.split(".")[1]) === index);
     return details.length > 0 ? { item, details } : [];
   });
+}
+
+/** The approval that the work item lacks for the new status, if that is among the reasons. */
+export function findLackingApproval({
+  details,
+}: EditRefusal): { approvalState?: ApprovalState } | undefined {
+  return details.find(({ requirement }) => requirement?.kind === "approval")?.requirement;
 }
 
 /** Whether somebody else changed the work item, so that its present state has to be loaded first. */

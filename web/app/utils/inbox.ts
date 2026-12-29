@@ -59,11 +59,12 @@ export function readInboxView(
 /** Where the notification leads. `undefined` for one that is about nothing the user can open. */
 export function toNotificationSource(
   slug: string,
-  { item, page, comment, reminder }: InboxNotification,
-): { path: string; query?: { comment: string } } | undefined {
+  { item, page, comment, approval, reminder }: InboxNotification,
+): { path: string; query?: { comment: string } | { approval: string } } | undefined {
   if (!item && !page) return toReminderSourceLink(slug, reminder?.source);
   const path = item ? toWorkItemPath(slug, item.key) : page && toNodePath(slug, "page", page.id);
   if (!path) return undefined;
+  if (approval) return { path, query: { approval: approval.requestId } };
   return comment ? { path, query: { comment: comment.id } } : { path };
 }
 
@@ -126,7 +127,7 @@ export function toInboxChange(action: InboxAction, until?: string): InboxChange 
 }
 
 /** Whether what `change` changed is no longer in the view. */
-function leavesView(view: InboxView, { isRead, isArchived, snooze }: InboxChange): boolean {
+export function leavesView(view: InboxView, { isRead, isArchived, snooze }: InboxChange): boolean {
   if (isArchived !== undefined) return isArchived !== (view === "archived");
   if (snooze) return Boolean(snooze.until) !== (view === "snoozed");
   return view === "unread" && isRead === true;

@@ -16,6 +16,8 @@ export interface DiscussionSubject {
   readMentionPlace(): MentionPlace;
   /** What to call it in a reminder. */
   readReminderSource(): Pick<ReminderSource, "item" | "page">;
+  /** The list whose automation rules can have written here, or `undefined` where none can. */
+  readListId(): string | undefined;
   /** Starts a thread. */
   start(body: string): Promise<void>;
   /** Says why a comment was refused, when that is something that only this subject knows. */

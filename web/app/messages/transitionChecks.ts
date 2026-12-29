@@ -33,6 +33,13 @@ export const transitionCheckMessages = defineMessages({
     conditionsHint: "Some roles allow a transition only for such work items.",
     isCreatedByMe: "I created it",
     isAssignedToMe: "It is assigned to me",
+    approval: {
+      title: "Approval",
+      detail:
+        "Only a stored work item can have an approval. Choose one to count its approval as it is now. Everything else still comes from this page.",
+      item: "Work item with the approval",
+      none: "This check names no stored work item, so it counts no approval.",
+    },
     children: {
       title: "Sub-items",
       none: "No sub-items.",
@@ -58,7 +65,7 @@ export const transitionCheckMessages = defineMessages({
     statusGone:
       "Nothing was checked. A status that you chose no longer exists. Choose another one.",
     invalid: "Nothing was checked, because something you entered is too long.",
-    gone: "Nothing was checked. The workflow or the list no longer exists, or you can no longer open it.",
+    gone: "Nothing was checked. The workflow, the list or the work item no longer exists, or you can no longer open it.",
   },
   id: {
     page: "Periksa",
@@ -94,6 +101,13 @@ export const transitionCheckMessages = defineMessages({
     conditionsHint: "Sebagian peran mengizinkan transisi hanya untuk item kerja seperti itu.",
     isCreatedByMe: "Saya yang membuatnya",
     isAssignedToMe: "Ditugaskan kepada saya",
+    approval: {
+      title: "Persetujuan",
+      detail:
+        "Hanya item kerja yang tersimpan yang dapat memiliki persetujuan. Pilih satu agar persetujuannya yang sekarang dihitung. Selebihnya tetap berasal dari halaman ini.",
+      item: "Item kerja yang memiliki persetujuan",
+      none: "Pemeriksaan ini tidak menyebut item kerja yang tersimpan, jadi tidak ada persetujuan yang dihitung.",
+    },
     children: {
       title: "Subitem",
       none: "Tidak ada subitem.",
@@ -120,6 +134,6 @@ export const transitionCheckMessages = defineMessages({
     statusGone:
       "Tidak ada yang diperiksa. Status yang Anda pilih sudah tidak ada. Pilih yang lain.",
     invalid: "Tidak ada yang diperiksa, karena sesuatu yang Anda masukkan terlalu panjang.",
-    gone: "Tidak ada yang diperiksa. Alur kerja atau daftar itu sudah tidak ada, atau tidak dapat Anda buka lagi.",
+    gone: "Tidak ada yang diperiksa. Alur kerja, daftar, atau item kerja itu sudah tidak ada, atau tidak dapat Anda buka lagi.",
   },
 });

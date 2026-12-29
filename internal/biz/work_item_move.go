@@ -388,7 +388,20 @@ func (uc WorkItemUsecase) recordMove(ctx context.Context, w WorkItemWriter, acto
 	if err := w.TouchWorkItems(ctx, workspaceID, left...); err != nil {
 		return err
 	}
-	return uc.recordActivities(ctx, w, workspaceID, activities)
+	if err := uc.recordActivities(ctx, w, workspaceID, actor, activities); err != nil {
+		return err
+	}
+	var elsewhere []string
+	for n, was := range p.items {
+		if was.Status.ID != after[n].Status.ID {
+			elsewhere = append(elsewhere, was.ID)
+		}
+	}
+	if len(elsewhere) == 0 {
+		return nil
+	}
+	// Only a list with another workflow changes the status.
+	return dropApprovals(ctx, w, uc.Outbox, workspaceID, actor, StandingQuery{ItemIDs: elsewhere}, TransitionGone, nil)
 }
 
 func workItemIDs(items []WorkItem) []string {

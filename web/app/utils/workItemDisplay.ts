@@ -12,7 +12,9 @@ export type WorkItemSectionName =
   | "sub_items"
   | "relationships"
   | "attachments"
+  | "approvals"
   | "discussion"
+  | "automation_runs"
   | "history";
 
 /** The ID of the element that shows the open work item over a page. */

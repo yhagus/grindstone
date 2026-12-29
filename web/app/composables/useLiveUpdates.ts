@@ -68,11 +68,31 @@ export function useLiveComments(
   workspaceId: string,
   readItem: () => { id: string },
   read: (noteRequests: NoteRequests) => Promise<boolean>,
+  countRequests?: () => number,
+): void {
+  useLivePart("comments", workspaceId, readItem, read, countRequests);
+}
+
+/** The same for the approval requests of the work item. */
+export function useLiveApprovals(
+  workspaceId: string,
+  readItem: () => { id: string },
+  read: (noteRequests: NoteRequests) => Promise<boolean>,
+  countRequests?: () => number,
+): void {
+  useLivePart("approvals", workspaceId, readItem, read, countRequests);
+}
+
+function useLivePart(
+  type: "comments" | "approvals",
+  workspaceId: string,
+  readItem: () => { id: string },
+  read: (noteRequests: NoteRequests) => Promise<boolean>,
   countRequests: () => number = () => 1,
 ): void {
   const reading = createLiveReading(read, countRequests);
   useLiveUpdates(workspaceId, (message) => {
-    if (message.type === "comments" && message.changed.includes(readItem().id)) reading.request();
+    if (message.type === type && message.changed.includes(readItem().id)) reading.request();
   });
 }
 

@@ -20,7 +20,7 @@ const hasUnsavedEdits = collectUnsavedEdits();
       :workspace-slug="workspace.slug"
       :subpage="{ label: messages.listPage.title, path: '/fields' }"
     >
-      <ListNavigation :workspace-slug="workspace.slug" :list-id="node.id" />
+      <ListNavigation :workspace-slug="workspace.slug" :list="node" />
       <ListFieldSettings :key="node.id" :workspace="workspace" :tree="tree" :list="node" />
     </TreeNodePage>
     <LeaveConfirmation :is-edited="hasUnsavedEdits" :detail="common.leave.unsaved" />

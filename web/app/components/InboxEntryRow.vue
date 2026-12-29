@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown } from "@lucide/vue";
+import type { Component } from "vue";
 
 import { inboxMessages } from "~/messages/inbox";
 
@@ -8,16 +9,23 @@ import { inboxMessages } from "~/messages/inbox";
  * button. Its links lead to what they are about. What a kind shows and offers on its own is in `INBOX_KINDS`.
  */
 const props = defineProps<{
+  workspaceId: string;
   workspaceSlug: string;
   entry: InboxEntry;
   latest: InboxNotification;
   view: InboxView;
+  /** Whether to offer the automation runs about a work item. */
+  canOpenRuns: (itemId: string) => boolean;
+  /** Reads the inbox again. */
+  reload: () => Promise<unknown>;
 }>();
 const emit = defineEmits<{
   act: [action: InboxAction, until?: string];
   askEnd: [];
   /** The user went to one of the other notifications. */
   readOne: [notification: InboxNotification];
+  /** Whether the entry holds something that the user typed and did not send. */
+  input: [hasInput: boolean];
 }>();
 const isChosen = defineModel<boolean>("chosen", { required: true });
 
@@ -26,17 +34,18 @@ const { nameSource } = useInboxTexts();
 const detailId = useId();
 const othersId = useId();
 const isExpanded = ref(false);
+/** Such as the reason for a rejection. It goes when the entry leaves the view. */
+const hasInput = collectUnsavedEdits();
+reportUnsavedEdits(hasInput);
+watch(hasInput, (isThere) => emit("input", isThere), { immediate: true });
+/** The page asks before the link takes the user away, and reading must not take the input before that. */
+const isKeptUnread = computed(() => props.view === "unread" && hasInput.value);
 
 const name = computed(() => nameSource(props.latest));
 const kind = computed(() => INBOX_KINDS[props.latest.kind] ?? UNKNOWN_INBOX_KIND);
 /** Something newer in the entry does not take away what an earlier notification offers. */
-const offer = computed(() => {
-  for (const notification of props.entry.notifications) {
-    const actions = INBOX_KINDS[notification.kind]?.actions;
-    if (actions) return { actions, notification };
-  }
-  return undefined;
-});
+const actionsOffer = computed(() => findOffer("actions"));
+const panelOffer = computed(() => findOffer("panel"));
 const source = computed(() => toNotificationSource(props.workspaceSlug, props.latest));
 const others = computed(() =>
   props.entry.notifications.slice(1).map((notification) => ({
@@ -46,13 +55,27 @@ const others = computed(() =>
 );
 const earlierCount = computed(() => props.entry.count - props.entry.notifications.length);
 
+function findOffer(
+  part: "actions" | "panel",
+): { component: Component; notification: InboxNotification } | undefined {
+  for (const notification of props.entry.notifications) {
+    const component = INBOX_KINDS[notification.kind]?.[part];
+    if (component) return { component, notification };
+  }
+  return undefined;
+}
+
+function canOpenRun({ item }: InboxNotification): boolean {
+  return item !== undefined && props.canOpenRuns(item.id);
+}
+
 /** Opening the latest one shows all of the entry. */
 function handleOpen(): void {
-  if (props.entry.unreadCount > 0) emit("act", "read");
+  if (props.entry.unreadCount > 0 && !isKeptUnread.value) emit("act", "read");
 }
 
 function handleOpenOther(notification: InboxNotification): void {
-  if (!notification.isRead) emit("readOne", notification);
+  if (!notification.isRead && !isKeptUnread.value) emit("readOne", notification);
 }
 </script>
 
@@ -90,6 +113,19 @@ function handleOpenOther(notification: InboxNotification): void {
         <span v-else class="min-w-0 wrap-anywhere">{{ name }}</span>
       </div>
       <p :id="detailId"><InboxNotificationText :notification="latest" /></p>
+      <AutomationSourceNote
+        v-if="latest.automation"
+        :workspace-slug="workspaceSlug"
+        :source="latest.automation"
+        :can-open="canOpenRun(latest)"
+      />
+      <component
+        :is="panelOffer.component"
+        v-if="panelOffer"
+        :workspace-id="workspaceId"
+        :notification="panelOffer.notification"
+        :reload="reload"
+      />
       <template v-if="entry.count > 1">
         <button
           type="button"
@@ -120,6 +156,12 @@ function handleOpenOther(notification: InboxNotification): void {
               <InboxNotificationText :notification="notification" />
             </NuxtLink>
             <InboxNotificationText v-else :notification="notification" />
+            <AutomationSourceNote
+              v-if="notification.automation"
+              :workspace-slug="workspaceSlug"
+              :source="notification.automation"
+              :can-open="canOpenRun(notification)"
+            />
           </li>
           <li v-if="earlierCount > 0" class="text-xs text-muted-foreground">
             {{ messages.earlier(earlierCount) }}
@@ -128,7 +170,11 @@ function handleOpenOther(notification: InboxNotification): void {
       </template>
     </div>
     <div class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1">
-      <component :is="offer.actions" v-if="offer" :notification="offer.notification" />
+      <component
+        :is="actionsOffer.component"
+        v-if="actionsOffer"
+        :notification="actionsOffer.notification"
+      />
       <InboxActions
         :entries="[entry]"
         :view="view"

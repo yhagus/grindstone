@@ -501,6 +501,48 @@ const (
 	WorkItemTemplateChanged Failure = "WORK_ITEM_TEMPLATE_CHANGED"
 	// SavedViewChanged rejects an edit of a saved view that changed after the edit started.
 	SavedViewChanged Failure = "SAVED_VIEW_CHANGED"
+	// AutomationRuleChanged rejects an edit of an automation rule that changed after the edit
+	// started.
+	AutomationRuleChanged Failure = "AUTOMATION_RULE_CHANGED"
+	// ApprovalChanged rejects a change of an approval request whose latest submission is another one or
+	// in another state than the change needs.
+	ApprovalChanged Failure = "APPROVAL_CHANGED"
+	// ApprovalOpen rejects a second pending request for the same transition of a work item.
+	ApprovalOpen Failure = "APPROVAL_OPEN"
+	// ApprovalStepNotOpen rejects a decision before the earlier steps are over.
+	ApprovalStepNotOpen Failure = "APPROVAL_STEP_NOT_OPEN"
+	// ApprovalDecided rejects a second decision of a reviewer in the same step.
+	ApprovalDecided Failure = "APPROVAL_ALREADY_DECIDED"
+	// UnavailableTransition is about a status to which the workflow does not lead from the present one.
+	UnavailableTransition Failure = "UNAVAILABLE_TRANSITION"
+	// UnknownApprovalStep is about a step that the submission does not have.
+	UnknownApprovalStep Failure = "UNKNOWN_APPROVAL_STEP"
+	// MisplacedReason is about a rejection without a reason and an approval with one.
+	MisplacedReason Failure = "MISPLACED_REASON"
+	// ReviewerIneligible is about somebody who asks for the approval, is no member with an enabled Staff
+	// identity or may not view the work item, without telling which.
+	ReviewerIneligible Failure = "REVIEWER_INELIGIBLE"
+	// ReviewerRoleUnavailable is about a role that no reviewer holds where the work item is, whether it
+	// exists or not.
+	ReviewerRoleUnavailable Failure = "REVIEWER_ROLE_UNAVAILABLE"
+	// ThresholdOutOfReach is about a step that needs more approvals than there are people who could
+	// decide in it now.
+	ThresholdOutOfReach Failure = "THRESHOLD_OUT_OF_REACH"
+	// MissingGrant is about a part of an automation rule that its own grants do not cover.
+	MissingGrant Failure = "MISSING_GRANT"
+	// UnknownReference is about an ID in an automation rule that belongs to nothing in the
+	// workspace, or to something that the actor may not see.
+	UnknownReference Failure = "UNKNOWN_REFERENCE"
+	// PersonalOperand is about the viewer in the filter of an automation rule, which has none.
+	PersonalOperand Failure = "PERSONAL_OPERAND"
+	// MalformedTrigger and MalformedAction are about one that lacks what its kind needs, or has
+	// something that belongs to another kind.
+	MalformedTrigger Failure = "MALFORMED_TRIGGER"
+	MalformedAction  Failure = "MALFORMED_ACTION"
+	// UntriggeringField is about a field whose change starts no automation rule.
+	UntriggeringField Failure = "UNTRIGGERING_FIELD"
+	// MisplacedExclusion rejects to exclude a place that is not below the one of the rule.
+	MisplacedExclusion Failure = "MISPLACED_EXCLUSION"
 	// ViewWithoutOwner rejects to end the sharing of a view whose owner left the workspace or
 	// is deleted, because nobody could find it then.
 	ViewWithoutOwner Failure = "VIEW_WITHOUT_OWNER"
@@ -564,6 +606,24 @@ const (
 	EmailTaken Failure = "USER_EMAIL_TAKEN"
 	// CannotDeleteSelf stops administrators from deleting their own account.
 	CannotDeleteSelf Failure = "USER_CANNOT_DELETE_SELF"
+	// PolicyReviewerIneligible is about somebody whom an ApprovalPolicy names and who is no member with an
+	// enabled Staff identity, and PolicyRoleUnknown about a role that the workspace does not have.
+	PolicyReviewerIneligible Failure = "POLICY_REVIEWER_INELIGIBLE"
+	PolicyRoleUnknown        Failure = "POLICY_ROLE_UNKNOWN"
+	// UnknownMaterialField is about a key that names no field that can be material.
+	UnknownMaterialField Failure = "UNKNOWN_MATERIAL_FIELD"
+	// MisplacedApprovalPolicy is about a required approval without a policy, and one with another kind of
+	// requirement.
+	MisplacedApprovalPolicy Failure = "MISPLACED_APPROVAL_POLICY"
+	// StepsMissing is about an approval without steps, and StepsChosen about steps for a request whose
+	// transition requires its own.
+	StepsMissing Failure = "STEPS_MISSING"
+	StepsChosen  Failure = "STEPS_CHOSEN"
+	// ApprovalOutOfReach rejects a request whose transition requires more approvals in a step than there are
+	// people who could decide now. Only who manages the workflow or the roles can help.
+	ApprovalOutOfReach Failure = "APPROVAL_OUT_OF_REACH"
+	// ApprovalAlreadyMet rejects a request while the work item has the approval that the transition requires.
+	ApprovalAlreadyMet Failure = "APPROVAL_ALREADY_MET"
 	// LastAdministrator stops a change that would leave no active Administrator.
 	LastAdministrator Failure = "USER_LAST_ADMINISTRATOR"
 	// UnknownRole rejects a role assignment naming a role that does not exist.
@@ -659,6 +719,8 @@ func (e RefusedEntry) Unwrap() error { return e.Err }
 // the actor may read it.
 type UnmetRequirements struct {
 	Requirements []Requirement
+	// Approval is as in TransitionCheck. It is also empty for who may not view the work item.
+	Approval ApprovalStanding
 	// Unfinished are what a requirement of the kind ChildrenFinished is about, if there is one.
 	Unfinished KnownItems
 }

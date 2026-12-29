@@ -595,9 +595,9 @@ var File_api_workspace_v1_notification_settings_proto protoreflect.FileDescripto
 
 const file_api_workspace_v1_notification_settings_proto_rawDesc = "" +
 	"\n" +
-	",api/workspace/v1/notification_settings.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\x83\x02\n" +
-	"\rEventDelivery\x12f\n" +
-	"\x05event\x18\x01 \x01(\tBP\xbaHMrKR\vassignmentsR\bmentionsR\arepliesR\x0estatus_changesR\tdue_datesR\x0efollowed_itemsR\x05event\x12!\n" +
+	",api/workspace/v1/notification_settings.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\x8e\x02\n" +
+	"\rEventDelivery\x12q\n" +
+	"\x05event\x18\x01 \x01(\tB[\xbaHXrVR\vassignmentsR\bmentionsR\arepliesR\x0estatus_changesR\tdue_datesR\tapprovalsR\x0efollowed_itemsR\x05event\x12!\n" +
 	"\x05inbox\x18\x02 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x00R\x05inbox\x88\x01\x01\x122\n" +
 	"\x05email\x18\x03 \x01(\tB\x1c\xbaH\x19r\x17R\x03offR\timmediateR\x05dailyR\x05email\x12)\n" +
 	"\x04push\x18\x04 \x01(\tB\x15\xbaH\x12r\x10R\x03offR\timmediateR\x04pushB\b\n" +

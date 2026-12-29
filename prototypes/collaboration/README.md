@@ -27,6 +27,21 @@ For a second server beside it, run `ADDR=127.0.0.1:8091 make -C prototypes/colla
 | `COMPACT_AFTER` | `500` | Stored updates of a document that start a compaction |
 | `DATABASE_URL`, `REDIS_ADDR` | set by `make run` | The services |
 
+### Open the editor
+
+In a second terminal, with the Node.js and pnpm versions of `editor/package.json`:
+
+```sh
+cd prototypes/collaboration/editor
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open `http://localhost:3000` in two windows, not `127.0.0.1`, which the server refuses. Choose `ada` in
+one and `bo` or `rae` in the other. For a second server, enter `ws://127.0.0.1:8091`. To end a session:
+`curl -X DELETE http://127.0.0.1:8090/fixtures/sessions/bo`. Unsaved edits live only in the window, so
+reloading loses them.
+
 ## Test it
 
 ```sh
@@ -121,4 +136,5 @@ connections follow a change at once.
 - `internal/live`: connections, open documents, participants and the signals between servers.
 - `internal/api`: the routes.
 - `client/`: the session, a headless editor and the driver the tests use.
+- `editor/`: the Nuxt page, a package of its own.
 - `compare/`: the comparison, a module of its own.

@@ -2147,7 +2147,7 @@ func testResponses(t *testing.T, base, inbox string) {
 	reviewing := request{token: owner, params: requiring.params, body: changing(designed, `"requirements":[{"kind":"approval","approval":{"steps":[{"threshold":1,"userIds":["`+assigneeID+`"],"roleIds":[]}],"materialFields":[{"kind":"field","key":"title"},{"kind":"custom_field","key":"qa_engineer"}]}}]`)}
 	designed, _ = c.ok(t, "WorkflowService_UpdateTransitionRequirements", reviewing)
 	c.fail(t, "WorkflowService_UpdateTransitionRequirements", request{token: owner, params: requiring.params, body: changing(designed, `"requirements":[{"kind":"approval"}]`)}, 400, "VALIDATION_FAILED", "requirements.0.approval")
-	c.ok(t, "WorkflowService_CheckTransition", request{token: owner, params: workflowID, body: `{"fromStatusId":"`+statusIDs[1]+`","toStatusId":"`+statusIDs[0]+`","item":{}}`})
+	c.ok(t, "WorkflowService_CheckTransition", request{token: owner, params: workflowID, body: `{"fromStatusId":"` + statusIDs[1] + `","toStatusId":"` + statusIDs[0] + `","item":{}}`})
 	requiring.body = changing(designed, `"requirements":[{"kind":"custom_field","key":"qa_engineer","name":"QA engineer"},{"kind":"review_link"}]`)
 	designed, _ = c.ok(t, "WorkflowService_UpdateTransitionRequirements", requiring)
 	c.fail(t, "WorkflowService_UpdateTransitionRequirements", requiring, 409, "WORKFLOW_CHANGED")

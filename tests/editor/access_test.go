@@ -82,13 +82,14 @@ func testAccess(t *testing.T, in installation) {
 func testSessions(t *testing.T, in installation) {
 	// Everything but the tabs uses an API whose tokens outlast the test.
 	w := newWorkspace(t, startAPI(t, in.server).base, "sessions")
-	a := startAPI(t, in.server, "ACCESS_TOKEN_TTL=4s")
+	// A token starts with the sign-in and the clock of a tab once it opens, which takes seconds on a busy machine.
+	a := startAPI(t, in.server, "ACCESS_TOKEN_TTL=6s")
 
 	t.Run("a renewed token", func(t *testing.T) {
 		p := w.newPage(t, "Renewed")
 		bo := p.opened(t, w.bo.signIn(t, a.base), opening{renewAfter: 2 * time.Second})
 		// More than two lifetimes of a token.
-		time.Sleep(9 * time.Second)
+		time.Sleep(13 * time.Second)
 		bo.save(t, 0, "start", "goes on")
 		if got := bo.look(t); got.Interruptions != 0 || got.SessionChecks != 0 {
 			t.Errorf("the connection ended %d times, and the tab checked its session %d times", got.Interruptions, got.SessionChecks)

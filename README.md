@@ -699,7 +699,7 @@ move. The paths follow `/api/v1/workspaces/{workspaceId}`.
 | Operation | Permission | Does |
 | --- | --- | --- |
 | `GET …/pages?query=plan` | Member | Finds pages by a part of their title or of the [text on them](#writing-on-pages), in the order of the titles. The text is a few seconds behind |
-| `POST …/pages` with `{"title": "Plan", "parentKind": "folder", "parentId": "<ID>"}` | `page.view` and `page.create` at the parent | Creates a page that the caller owns, last among its neighbors. `parentKind` is `project`, `folder` or `page`. With `"visibility": "private"` nobody else ever sees it |
+| `POST …/pages` with `{"title": "Plan", "parentKind": "folder", "parentId": "<ID>"}` | `page.view` and `page.create` at the parent | Creates a page that the caller owns, last among its neighbors. `parentKind` is `project`, `folder` or `page`. With `"visibility": "private"` nobody else ever sees it, and with a `templateId` it starts as a copy of a [template](#page-templates) |
 | `GET …/pages/{pageId}` | `page.view` | Shows a page with its ancestors and with what the caller may do in `permissions` |
 | `PATCH …/pages/{pageId}` with `{"updatedAt": "<updatedAt>", "title": "Plan"}` | `page.edit` | Changes the given fields |
 | `POST …/pages/{pageId}/move` with `{"updatedAt": "<updatedAt>", "parentKind": "page", "parentId": "<ID>", "beforeId": "<ID>"}` | `page.edit` on it, `page.view` and `page.create` at another parent | Moves it with everything below, also to another project. Without `beforeId` it becomes the last |
@@ -806,6 +806,66 @@ pages with the database, for lost announcements and expired sessions. `live:pres
 `biz.PageContents` is how the rest of the application gets at the content. `Read` returns it at one revision. `Write` makes another content current as one
 more change, which open editors receive. It leaves the blocks alone that stay the same at the beginning and at the end. `internal/document` is the only
 package that knows the Yjs library.
+
+#### What a page can hold
+
+The nodes have the names and attributes of Tiptap 3.35.3 where it has them. A client sends no attribute that is null.
+
+| Node | Holds | Attributes |
+| --- | --- | --- |
+| `paragraph`, `heading` | inline nodes | `heading`: `level` 1–6 |
+| `bulletList`, `orderedList` | `listItem`, which holds blocks | `orderedList`: `start`, `type` |
+| `taskList` | `taskItem`, which holds blocks | `taskItem`: `checked`, a boolean |
+| `table` | `tableRow` with `tableHeader` and `tableCell`, which hold blocks | Of a cell: `colspan` and `rowspan` 1–1000, `colwidth` as a list of 0–10000, `align` as `left`, `center` or `right` |
+| `details` | `detailsSummary` with text and `detailsContent` with blocks | `open`, a boolean |
+| `callout` | blocks | `kind`: `info`, `success`, `warning` or `danger` |
+| `blockquote`, `horizontalRule` | blocks, nothing | |
+| `codeBlock` | text without marks | `language` |
+| `diagram` | text without marks: the source that the browser draws | |
+| `image`, `video` | nothing | `attachmentId`, `alt`, `width` in pixels 1–10000 |
+| `file` | nothing | `attachmentId` |
+| `mention`, inline | nothing | `id` of a user, `mentionSuggestionChar`: `@` |
+| `pageReference`, `workItemReference`, inline | nothing | `id` |
+
+- An ID is a UUID in lower case. There is no attribute for a name, a title or an address: it would grow stale, and tell readers what they may not
+  know. A `mention` with a `label` and an `image` with a `src` are refused as `INVALID_CONTENT`.
+- `GET …/pages/{pageId}/references` names what the content refers to, for whoever holds `page.view`. Each entry has a `kind` (`user`, `page`,
+  `work_item` or `attachment`), the `id` and `available`. What the caller may see now also has its present `name`, a work item its `key` and a file its
+  `contentType` and `sizeBytes`. Everything else is only not available, and an ID that nothing has looks the same.
+- A page or work item is available to whoever may view it. A person is while they can open the page, as in the
+  [texts of work items](#text-with-mentions-and-files). A file is when it belongs to the page, so the ID of a file elsewhere leads nowhere.
+- No reference gives access to anything. Read the references again after `pages`, work item and `refresh` messages of the [live updates](#live-updates).
+- `text` has `@…` for a mention, `…` for a page or work item and the `alt` of an image or video.
+
+Files of a page follow the rules of the [attachments](#attachments) of a work item, under `…/pages/{pageId}/attachments`. Seeing them needs
+`page.view`. Adding one needs `page.edit`, and `attachment.create` as well while the roles decide about the page. The audience of a private or restricted
+page replaces the roles, so there `page.edit` is enough. A file that is removed from the text stays with the page until its purge, because an
+undo or an earlier version can bring it back.
+
+`resolvePageReferences` in `internal/biz/page_references.go` is the only way from an ID on a page to a name.
+
+#### Page templates
+
+A template is what new pages can start with, in the whole workspace or in one project. The paths follow
+`/api/v1/workspaces/{workspaceId}/page-templates`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …?parentKind=folder&parentId=<ID>` | `page.view` and `page.create` at the parent | Lists the templates of the workspace and of the project, by name. Without the parent those that the caller manages |
+| `GET …/{templateId}/content?parentKind=folder&parentId=<ID>` | The same | Reads the `content` with its `references` |
+| `POST …/{templateId}/attachments/{attachmentId}/download-link` with `{"parentKind": "folder", "parentId": "<ID>"}` | The same | Answers with a link for a file of the template |
+| `POST …` with `{"projectId": "<project ID>", "name": "Requirements", "description": "", "pageId": "<page ID>"}` | `project.update` there, or `workspace.update` without `projectId`, and a view of the page | Adds a template with a copy of what is on the page now. Without `pageId` it is empty |
+| `PATCH …/{templateId}` with `{"updatedAt": "<updatedAt>", "name": "Needs", "pageId": "<page ID>"}` | The same | Changes the given fields. `content` in place of `pageId` replaces the document |
+| `DELETE …/{templateId}` | The same | Deletes the template |
+
+- A page from a template is a document of its own. Later changes of the page, of the template and of the page behind that do not reach each other.
+- A template and each page from it get attachments of their own, which share the bytes. The [cleanup](#cleanup-of-the-object-storage) removes these
+  with the last one, and they count once for the quota.
+- Whoever can start a page can read the template, also when it came from a page that is private. What it refers to stays as an ID, which tells each
+  reader no more than on a page.
+- `content` can use the files that the template has. Those that it no longer names leave the template. To add one, attach it to a page and name that.
+- A `templateId` that the place does not offer answers 400 `VALIDATION_FAILED`, like the 101st template of a project or workspace on `name`. The
+  conflict of an edit is 409 `PAGE_TEMPLATE_CHANGED`. The [audit trail](#audit-records) records changes of templates.
 
 #### Trash
 
@@ -2155,7 +2215,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, page template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -2164,7 +2224,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, of pages, such as `page.share` with a `page_id` and without the title, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, of pages, such as `page.share` with a `page_id` and without the title, of refused files of pages as `page.attach`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
@@ -2649,7 +2709,7 @@ With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for w
 | What | Goes when | Its room in the quota |
 | --- | --- | --- |
 | An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
-| A confirmed file that no work item has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
+| A confirmed file that no work item, page or page template has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
 | An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` and than twice `REQUEST_TIMEOUT` | It took none |
 
 Each file is a task in Redis that locks its record, looks again, removes the bytes and then the record. When the store
@@ -2662,7 +2722,7 @@ does not answer, the record and its room stay as they are and the next round tri
   does not name them. Objects outside `uploads/` and `files/` are left alone.
 - Files that an older copy of the database does not name are lost once a worker runs with it. Stop the workers while you
   restore a backup, and start them when the database and the bucket belong together again. The same holds after a rollback
-  of the migration that added attachments.
+  of a migration that added attachments, those of pages included.
 
 ### Redis and queued work
 

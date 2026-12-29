@@ -1,0 +1,111 @@
+body {
+  margin: 0;
+  color: #101828;
+  background: #fff;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+
+main {
+  max-width: 45rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+form {
+  display: grid;
+  gap: 1rem;
+  max-width: 24rem;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+input,
+select,
+button {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #667085;
+  border-radius: 0.375rem;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid #175cd3;
+  outline-offset: 2px;
+}
+
+.status,
+.participants,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.badge {
+  padding: 0.125rem 0.625rem;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+  color: #344054;
+}
+
+.badge[data-connection="connected"],
+.badge[data-unsaved="false"] {
+  color: #027a48;
+}
+
+.badge[data-connection="disconnected"],
+.badge[data-unsaved="true"] {
+  color: #b54708;
+}
+
+.badge[data-connection="closed"] {
+  color: #b42318;
+}
+
+.dot {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+}
+
+.text .tiptap {
+  min-height: 16rem;
+  padding: 1rem;
+  border: 1px solid #667085;
+  border-radius: 0.375rem;
+}
+
+.text .tiptap[contenteditable="false"] {
+  background: #f2f4f7;
+}
+
+/* The classes of CollaborationCaret, which sets the color of each participant itself. */
+.collaboration-carets__caret {
+  position: relative;
+  margin: 0 -1px;
+  border-right: 1px solid;
+  border-left: 1px solid;
+  pointer-events: none;
+}
+
+.collaboration-carets__label {
+  position: absolute;
+  top: -1.4em;
+  left: -1px;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  color: #fff;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}

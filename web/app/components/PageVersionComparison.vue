@@ -107,6 +107,7 @@ async function handleRestored(name: string): Promise<void> {
     <LazyPageComparisonText
       :key="`${answers}:${locale}`"
       :blocks="answer.blocks"
+      :references="answer.references"
       :workspace-id="workspaceId"
       :workspace-slug="workspaceSlug"
       :page-id="pageId"

@@ -12,9 +12,9 @@ interface PageVersionRequests {
   remove(versionId: string): Promise<void>;
   /**
    * Gives the page the content of a version. The API refuses that with `PAGE_CHANGED` when the page has
-   * another revision than the one that the user saw.
+   * another revision than the one that the user saw. Without `revision`, it takes the place of any other.
    */
-  restore(versionId: string, revision: number): Promise<PageVersion>;
+  restore(versionId: string, revision?: number): Promise<PageVersion>;
 }
 
 /** Reads and changes the versions of a page. */

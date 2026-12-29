@@ -5176,7 +5176,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comparison": {
       "get": {
-        "description": "Says block by block what changed from one version to another, or to the page as it is now, and word by word within a changed text. Tables, lists and other nested blocks are compared inside. Needs page.view. Very long pages that differ much get a simplified answer.",
+        "description": "Says block by block what changed from one version to another, or to the page as it is now, and word by word within a changed text. Tables, lists and other nested blocks are compared inside. references names what either state refers to, as far as the caller may see it now. Needs page.view. Very long pages that differ much get a simplified answer.",
         "operationId": "PageVersionService_ComparePageVersions",
         "responses": {
           "200": {
@@ -5759,7 +5759,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}": {
       "get": {
-        "description": "Shows a version with what was on the page. Needs page.view.",
+        "description": "Shows a version with what was on the page. references names what that refers to, as far as the caller may see it now. A file that the page no longer shows is still there. Needs page.view.",
         "operationId": "PageVersionService_GetPageVersion",
         "responses": {
           "200": {
@@ -21815,6 +21815,14 @@
         "simplified": {
           "type": "boolean",
           "description": "Whether the states differ so much that some blocks count as removed and added although\nparts of them are the same."
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageReference"
+          },
+          "description": "What either state refers to, each once, as far as the caller may know it now."
         }
       },
       "description": "PageComparison says what changed on a page between two of its states.",
@@ -21822,7 +21830,8 @@
         "from",
         "toRevision",
         "blocks",
-        "simplified"
+        "simplified",
+        "references"
       ]
     },
     "v1PageContentView": {
@@ -22176,13 +22185,22 @@
         },
         "text": {
           "type": "string"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageReference"
+          },
+          "description": "What the content refers to, as far as the caller may know it now."
         }
       },
       "description": "PageVersionContentView is a version with what was on the page.",
       "required": [
         "version",
         "content",
-        "text"
+        "text",
+        "references"
       ]
     },
     "v1PageVersionSettings": {

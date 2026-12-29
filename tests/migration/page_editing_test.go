@@ -31,6 +31,7 @@ func testPageEditing(t *testing.T, redis tc.Container) {
 	t.Run("restart", func(t *testing.T) { testPageRestart(t, a) })
 	t.Run("replicas", func(t *testing.T) { testPageReplicas(t, a, replica) })
 	t.Run("without Redis", func(t *testing.T) { testPageWithoutRedis(t, a, replica, redis) })
+	t.Run("a Redis outage", func(t *testing.T) { testPageDuringRedisOutage(t, a, replica, redis) })
 	t.Run("participants", func(t *testing.T) { testPageParticipants(t, a, replica) })
 	t.Run("compaction", func(t *testing.T) { testPageCompaction(t, a) })
 	t.Run("read only", func(t *testing.T) { testPageReaders(t, a) })
@@ -209,6 +210,46 @@ func testPageWithoutRedis(t *testing.T, a identityAdmin, replica string, redis t
 	bo.awaitScope(t, "readonly")
 	restore()
 	s.requireContent(t, s.page, 1, "unheard")
+}
+
+// testPageDuringRedisOutage writes and moves cursors while Redis answers nobody, and then loses its connections.
+func testPageDuringRedisOutage(t *testing.T, a identityAdmin, replica string, redis tc.Container) {
+	s := a.newPageTeam(t, "editing-outage")
+	ada, bo := s.openEditor(t, a.base, s.owner, s.page), s.openEditor(t, replica, s.member, s.page)
+	command := func(args ...string) {
+		t.Helper()
+		if code, out, err := redis.Exec(t.Context(), append([]string{"redis-cli"}, args...)); err != nil || code != 0 {
+			b, _ := io.ReadAll(out)
+			t.Fatalf("redis-cli %v: %v %s", args, err, b)
+		}
+	}
+	const outage = 15 * time.Second
+	begin := time.Now()
+	command("CLIENT", "PAUSE", "15000", "ALL")
+	ada.save(t, paragraph("Plan"))
+	for i := range uint64(10) {
+		ada.present(t, ada.doc.ClientID(), `{"cursor":null}`)
+		ada.save(t, typed(0, 4+i, "a"))
+	}
+	// The other server finds the edits by itself.
+	bo.awaitText(t, "Planaaaaaaaaaa")
+	bo.present(t, bo.doc.ClientID(), `{"cursor":null}`)
+	bo.save(t, typed(0, 0, "b"))
+	ada.awaitText(t, "bPlanaaaaaaaaaa")
+	if waited := time.Since(begin); waited >= outage {
+		t.Fatalf("the edits took %s, as long as Redis was away", waited)
+	}
+
+	// Redis executes this once it is back.
+	command("CLIENT", "KILL", "TYPE", "pubsub")
+	if waited := time.Since(begin); waited < outage {
+		t.Fatalf("Redis was back after %s, too early to prove anything", waited)
+	}
+	ada.awaitPeople(t, "editing-outage-bo")
+	bo.awaitPeople(t, "editing-outage")
+	ada.save(t, typed(0, 0, "a"))
+	bo.awaitText(t, "abPlanaaaaaaaaaa")
+	s.requireContent(t, s.page, 13, "abPlanaaaaaaaaaa")
 }
 
 func testPageParticipants(t *testing.T, a identityAdmin, replica string) {
@@ -835,6 +876,29 @@ func testPageClientIDs(t *testing.T, a identityAdmin, replica string) {
 		again.present(t, 3003, `{"cursor":null}`)
 		again.save(t, typed(0, 3, " again"))
 		s.requireContent(t, s.page, 2, "Ada again")
+	})
+	t.Run("of very many authors", func(t *testing.T) {
+		// written has a paragraph from each of n replicas.
+		written := func(n int) *ygo.Doc {
+			all := ygo.NewDoc()
+			for i := range n {
+				if err := ygo.ApplyUpdate(all, changed(t, under(uint64(5000+i)), paragraph("a"))); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return all
+		}
+		s := a.newPageTeam(t, "editing-many")
+		greedy := s.connectPage(t, a.base, s.member, s.page, written(101))
+		greedy.answer(t)
+		greedy.awaitEnd(t, 4400)
+		s.requireContent(t, s.page, 0, "")
+		s.resumeEditor(t, a.base, s.owner, s.page, written(100))
+		s.requireContent(t, s.page, 1, strings.TrimSuffix(strings.Repeat("a\n", 100), "\n"))
+		// All of them belong to their author now.
+		forger := s.openEditor(t, a.base, s.member, s.page)
+		forger.present(t, 5099, `{"cursor":null}`)
+		forger.awaitEnd(t, 4409)
 	})
 }
 

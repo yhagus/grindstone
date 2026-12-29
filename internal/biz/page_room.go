@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -19,6 +20,9 @@ const (
 	// announced a change: for announcements that were lost and sessions that expired.
 	pageCheckInterval = 5 * time.Second
 	pageCheckTimeout  = 5 * time.Second
+	// maxEditClients is how many client IDs can have written what one edit adds. A client has one, and
+	// what it lacked a connection for can come from former tabs.
+	maxEditClients = 100
 	// maxHeard is how many messages of other replicas wait for one page.
 	maxHeard = 256
 )
@@ -635,6 +639,9 @@ func (r *pageRoom) store(ctx context.Context, s *PageSeat, update []byte) (store
 		revision = current
 		if edit, err = r.doc.Apply(update); err != nil || edit.Update == nil {
 			return err
+		}
+		if len(edit.Clients) > maxEditClients {
+			return fmt.Errorf("%w: written under %d client IDs", ErrMalformedUpdate, len(edit.Clients))
 		}
 		if size, err = r.requireSound(s, r.size+len(edit.Update), edit); err != nil {
 			return err

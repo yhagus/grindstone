@@ -1,6 +1,6 @@
 import type { components } from "../generated/api";
-import { addDays, isDay } from "./civilDays";
-import { fromLocalDateTime, readToday, toLocalDateTime } from "./dates";
+import { addDays, countDays, isDay } from "./civilDays";
+import { listLocalMoments, readToday, toLocalDateTime } from "./dates";
 
 type TimeEntryAnswer = components["schemas"]["v1TimeEntryView"];
 export type TimeSpan = components["schemas"]["v1TimeSpan"];
@@ -72,33 +72,126 @@ type PeriodField = Exclude<keyof WorkPeriod, "id">;
 
 /**
  * Puts `text` into a field and brings the others in line. Another duration moves the end, and any other change
- * gives another duration.
+ * gives another duration. `stored` has the times that the form began with.
  */
 export function changeWorkPeriod(
   period: WorkPeriod,
   field: PeriodField,
   text: string,
   timeZone: string,
+  stored: readonly TimeSpan[],
 ): WorkPeriod {
   const changed = { ...period, [field]: text };
-  const startedAt = toMoment(changed.day, changed.start, timeZone);
+  const starts = listStarts(changed, timeZone, stored) ?? [];
+  const [startedAt] = starts;
   if (startedAt === undefined) return changed;
   if (field !== "duration" && changed.end) {
-    return { ...changed, duration: findDuration(changed, startedAt, timeZone) };
+    const days = countWholeDays(period, timeZone, stored);
+    return { ...changed, duration: findDuration(changed, starts, days, timeZone) };
   }
   const seconds = readDuration(changed.duration);
   if (seconds === undefined) return field === "duration" ? { ...changed, end: "" } : changed;
   return { ...changed, end: toLocalTime(toTimestamp(startedAt, seconds), timeZone) };
 }
 
-/** The duration until the clocks show the end of the period next, after the whole days that it had before. */
-function findDuration(period: WorkPeriod, startedAt: number, timeZone: string): string {
-  const days = Math.floor((readDuration(period.duration) ?? 0) / DAY_SECONDS);
-  const endedAt = toMoment(addDays(period.day, days), period.end, timeZone);
-  if (endedAt === undefined || endedAt === startedAt) return "";
-  if (endedAt > startedAt) return writeDuration((endedAt - startedAt) / SECOND_MS);
-  const nextDay = toMoment(addDays(period.day, days + 1), period.end, timeZone);
-  return nextDay === undefined ? "" : writeDuration((nextDay - startedAt) / SECOND_MS);
+/**
+ * The moments at which the period can start: two in an hour that the clocks repeat, and none in one that they
+ * skip. A stored start that the user did not change is always the one it was.
+ */
+function listStarts(
+  period: WorkPeriod,
+  timeZone: string,
+  stored: readonly TimeSpan[],
+): number[] | undefined {
+  const known = findStoredSpan(period, stored);
+  const before = known && toWorkPeriod(known, timeZone);
+  if (known && before?.day === period.day && before.start === period.start) {
+    return [Date.parse(known.startedAt)];
+  }
+  return listMoments(period.day, period.start, timeZone);
+}
+
+function findStoredSpan({ id }: WorkPeriod, stored: readonly TimeSpan[]): TimeSpan | undefined {
+  return stored.find(({ startedAt }) => startedAt === id);
+}
+
+/** The start from which the duration leads to the end. */
+function findMatchingStart(
+  period: WorkPeriod,
+  starts: readonly number[],
+  timeZone: string,
+): number | undefined {
+  const seconds = readDuration(period.duration);
+  if (seconds === undefined) return undefined;
+  const end = withSeconds(period.end);
+  return starts.find(
+    (startedAt) => withSeconds(toLocalTime(toTimestamp(startedAt, seconds), timeZone)) === end,
+  );
+}
+
+/** How often the clocks show the start again before the end, whatever change of the clocks is between. */
+function countWholeDays(period: WorkPeriod, timeZone: string, stored: readonly TimeSpan[]): number {
+  const seconds = readDuration(period.duration) ?? 0;
+  const starts = listStarts(period, timeZone, stored) ?? [];
+  const startedAt = findMatchingStart(period, starts, timeZone);
+  // The duration is still from before the start or the day went away.
+  if (startedAt === undefined) return Math.floor(seconds / DAY_SECONDS);
+  const endDay = readToday(new Date(startedAt + seconds * SECOND_MS), timeZone);
+  const days = countDays(period.day, endDay);
+  const isEarlierInDay = withSeconds(period.end) < withSeconds(period.start);
+  return Math.max(0, isEarlierInDay ? days - 1 : days);
+}
+
+/** The shortest duration until the clocks show the end of the period next, after `days` whole days. */
+function findDuration(
+  period: WorkPeriod,
+  starts: readonly number[],
+  days: number,
+  timeZone: string,
+): string {
+  const durations = starts.flatMap((startedAt) => {
+    const endedAt = findEnd(period, startedAt, days, timeZone);
+    return typeof endedAt === "number" ? [(endedAt - startedAt) / SECOND_MS] : [];
+  });
+  return durations.length > 0 ? writeDuration(Math.min(...durations)) : "";
+}
+
+/**
+ * When the clocks show the end next, after `days` whole days. "skipped" when a change of the clocks takes that
+ * time away, because the same time of the next day is not what the user means.
+ */
+function findEnd(
+  { day, start, end }: WorkPeriod,
+  startedAt: number,
+  days: number,
+  timeZone: string,
+): number | "skipped" | undefined {
+  for (const endDay of [addDays(day, days), addDays(day, days + 1)]) {
+    const moments = listMoments(endDay, end, timeZone);
+    if (!moments) return undefined;
+    const endedAt = moments.find((moment) => moment > startedAt);
+    if (endedAt !== undefined) return endedAt;
+    if (moments.includes(startedAt)) return undefined;
+    const isAfterStart = endDay > day || withSeconds(end) > withSeconds(start);
+    if (moments.length === 0 && isAfterStart) return "skipped";
+  }
+  return undefined;
+}
+
+/** The field with a time that the clocks skip on that day, because they go forward. */
+export function findSkippedTime(
+  period: WorkPeriod,
+  timeZone: string,
+  stored: readonly TimeSpan[],
+): "start" | "end" | undefined {
+  const starts = listStarts(period, timeZone, stored);
+  if (!starts) return undefined;
+  if (starts.length === 0) return "start";
+  if (!period.end || readDuration(period.duration) !== undefined) return undefined;
+  const isSkipped = starts.some(
+    (startedAt) => findEnd(period, startedAt, 0, timeZone) === "skipped",
+  );
+  return isSkipped ? "end" : undefined;
 }
 
 /**
@@ -110,22 +203,23 @@ export function readWorkPeriod(
   timeZone: string,
   stored: readonly TimeSpan[],
 ): TimeSpan | undefined {
-  const known = stored.find(({ startedAt }) => startedAt === period.id);
-  const before = known && toWorkPeriod(known, timeZone);
-  const isStartKept = before?.day === period.day && before.start === period.start;
-  if (known && isStartKept && before.duration === period.duration) return known;
-  const startedAt =
-    known && isStartKept
-      ? Date.parse(known.startedAt)
-      : toMoment(period.day, period.start, timeZone);
+  const starts = listStarts(period, timeZone, stored) ?? [];
+  const known = findStoredSpan(period, stored);
+  const isStartKept = known !== undefined && starts.includes(Date.parse(known.startedAt));
+  if (isStartKept && toWorkPeriod(known, timeZone).duration === period.duration) return known;
+  const startedAt = findMatchingStart(period, starts, timeZone) ?? starts[0];
   const seconds = readDuration(period.duration);
   if (startedAt === undefined || seconds === undefined) return undefined;
   return { startedAt: toTimestamp(startedAt, 0), endedAt: toTimestamp(startedAt, seconds) };
 }
 
 /** The day on which a period ends, when that is not the one on which it starts. */
-export function findOtherEndDay(period: WorkPeriod, timeZone: string): string | undefined {
-  const span = readWorkPeriod(period, timeZone, []);
+export function findOtherEndDay(
+  period: WorkPeriod,
+  timeZone: string,
+  stored: readonly TimeSpan[],
+): string | undefined {
+  const span = readWorkPeriod(period, timeZone, stored);
   if (!span) return undefined;
   const day = readToday(new Date(span.endedAt), timeZone);
   return day === period.day ? undefined : day;
@@ -173,13 +267,18 @@ function toLocalTime(timestamp: string, timeZone: string): string {
   return seconds > 0 ? `${time}:${writeTwoDigits(seconds)}` : time;
 }
 
-/** The moment at which clocks in `timeZone` show the time on that day, in milliseconds. */
-function toMoment(day: string, time: string, timeZone: string): number | undefined {
+/** "09:00" as "09:00:00", so that texts of both forms can be compared. */
+function withSeconds(time: string): string {
+  return time.padEnd("09:00:00".length, ":00");
+}
+
+/** The moments at which clocks in `timeZone` show the time on that day, as `listLocalMoments()` has them. */
+function listMoments(day: string, time: string, timeZone: string): number[] | undefined {
   if (!isDay(day)) return undefined;
-  const minute = fromLocalDateTime(`${day}T${time}`, timeZone);
-  if (minute === undefined) return undefined;
   const [, , seconds = "0"] = time.split(":");
-  return Date.parse(minute) + Number(seconds) * SECOND_MS;
+  return listLocalMoments(`${day}T${time}`, timeZone)?.map(
+    (minute) => minute + Number(seconds) * SECOND_MS,
+  );
 }
 
 function toTimestamp(startedAt: number, seconds: number): string {

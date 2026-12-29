@@ -18,6 +18,7 @@ const emit = defineEmits<{ change: [values: Partial<NewWorkItem>] }>();
 
 const messages = useMessages(recurringWorkItemMessages);
 const nameNewFields = useNewWorkItemFieldNames(props.workspace.id);
+const frame = useTemplateRef("frame");
 const { form, failure, reload } = useWorkItemForm(props.workspace.id, props.listId);
 
 // What the list offers or requires can have changed since the form was loaded.
@@ -51,13 +52,17 @@ function canFillIn(key: string): boolean {
   return form.value !== undefined && canSetInForm(form.value, toCustomFieldPath(key));
 }
 
-function leaveOutUnfitting(): void {
-  if (fit.value) emit("change", fit.value.fitting);
+async function leaveOutUnfitting(): Promise<void> {
+  if (!fit.value) return;
+  emit("change", fit.value.fitting);
+  await nextTick();
+  // The button goes with the explanation. The values that are left follow it.
+  if (document.activeElement === document.body) frame.value?.querySelector("fieldset")?.focus();
 }
 </script>
 
 <template>
-  <div v-if="form" class="space-y-5">
+  <div v-if="form" ref="frame" class="space-y-5">
     <Alert v-if="unfitting">
       <CircleAlert aria-hidden="true" />
       <AlertDescription class="space-y-3">
@@ -82,6 +87,8 @@ function leaveOutUnfitting(): void {
       :refusal="refusal"
       :workspace="workspace"
       :list="{ id: listId, form }"
+      tabindex="-1"
+      class="outline-none"
       @change="emit('change', $event)"
     />
   </div>

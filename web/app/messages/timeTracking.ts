@@ -63,6 +63,7 @@ export const timeTrackingMessages = defineMessages({
       descriptionMissing: "Write what the time was for.",
       descriptionTooLong: "Write at most 1,000 characters.",
       periodIncomplete: "Enter a date, a start, and an end or a duration.",
+      skippedTime: "The clocks go forward and skip this time on that day. Enter another one.",
       periodsMissing: "Add at least one period.",
       periodsRefused:
         "Each period has to end after it starts, no two may overlap, and none may lie in the future. There can be at most 100.",
@@ -84,6 +85,7 @@ export const timeTrackingMessages = defineMessages({
       stopped: (time: string) => `Recorded: ${time}`,
       discarded: "The timer is discarded. Nothing is recorded.",
       described: "The description is saved.",
+      inputDiscarded: "Your input is discarded.",
       added: (time: string) => `Recorded: ${time}`,
       corrected: "The correction is saved.",
       deleted: "The entry is deleted.",
@@ -168,6 +170,7 @@ export const timeTrackingMessages = defineMessages({
       descriptionMissing: "Tulis untuk apa waktu itu digunakan.",
       descriptionTooLong: "Tulis paling banyak 1.000 karakter.",
       periodIncomplete: "Masukkan tanggal, waktu mulai, dan waktu selesai atau durasi.",
+      skippedTime: "Jam dimajukan dan melewati waktu ini pada hari itu. Masukkan waktu lain.",
       periodsMissing: "Tambahkan setidaknya satu periode.",
       periodsRefused:
         "Setiap periode harus selesai setelah dimulai, tidak boleh saling tumpang tindih, dan tidak boleh berada di masa depan. Paling banyak 100 periode.",
@@ -190,6 +193,7 @@ export const timeTrackingMessages = defineMessages({
       stopped: (time: string) => `Tercatat: ${time}`,
       discarded: "Pengatur waktu dibuang. Tidak ada yang dicatat.",
       described: "Deskripsi disimpan.",
+      inputDiscarded: "Masukan Anda dibuang.",
       added: (time: string) => `Tercatat: ${time}`,
       corrected: "Koreksi disimpan.",
       deleted: "Catatan dihapus.",

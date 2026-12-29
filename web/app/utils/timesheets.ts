@@ -1,5 +1,6 @@
 import type { components } from "../generated/api";
 import {
+  DAYS_OF_WEEK,
   addDays,
   addMonths,
   countDays,
@@ -34,11 +35,15 @@ export type TimesheetPreset = (typeof TIMESHEET_PRESETS)[number];
 export const DEFAULT_TIMESHEET_PRESET: TimesheetPreset = "this-week";
 export type TimesheetPeriodChoice = TimesheetPreset | "custom";
 
-const DAYS_OF_WEEK = 7;
 /** The API refuses longer periods. */
 export const MOST_TIMESHEET_DAYS = 366;
-/** Longer periods have a column for each week, and none for the days. */
-const MOST_DAY_COLUMNS = 31;
+/** For longer periods, the user chooses between columns for the weeks alone and for the days too. */
+const MOST_DAYS_AT_ONCE = 31;
+
+/** What a long timesheet has columns for. The address knows them by these names. */
+export const TIMESHEET_DETAILS = ["weeks", "days"] as const;
+export type TimesheetDetail = (typeof TIMESHEET_DETAILS)[number];
+export const DEFAULT_TIMESHEET_DETAIL: TimesheetDetail = "weeks";
 
 export function findPresetSpan(
   preset: TimesheetPreset,
@@ -73,6 +78,11 @@ export function isReportable({ first, last }: DaySpan): boolean {
   return days >= 1 && days <= MOST_TIMESHEET_DAYS;
 }
 
+/** Whether the period has too many days to show each of them unasked. */
+export function isLongPeriod({ first, last }: DaySpan): boolean {
+  return countDays(first, last) >= MOST_DAYS_AT_ONCE;
+}
+
 /** The period of the same length before or after this one. A whole month leads to a whole month. */
 export function stepSpan({ first, last }: DaySpan, step: -1 | 1): DaySpan {
   if (first === startOfMonth(first) && last === endOfMonth(first)) {
@@ -90,13 +100,16 @@ export interface TimesheetColumn {
 }
 
 /**
- * The columns of a timesheet before the overall total. A short period has its days, each week of them followed
- * by its sum, which a single week leaves to the overall total. A long period has only the weeks.
+ * The columns of a timesheet before the overall total: its days, each week of them followed by its sum, which a
+ * single week leaves to the overall total. A long period has only the weeks unless `detail` asks for the days.
  */
-export function listTimesheetColumns({ from, to, firstWeekday }: Timesheet): TimesheetColumn[] {
+export function listTimesheetColumns(
+  { from, to, firstWeekday }: Timesheet,
+  detail: TimesheetDetail,
+): TimesheetColumn[] {
   const span = { first: from, last: to };
   const weeks = listWeeks(span, firstWeekday);
-  const hasDays = countDays(from, to) < MOST_DAY_COLUMNS;
+  const hasDays = detail === "days" || !isLongPeriod(span);
   return weeks.flatMap((week) => {
     const days = week
       .filter((day) => hasDays && isInSpan(day, span))

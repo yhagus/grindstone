@@ -32,6 +32,7 @@ export const timesheetMessages = defineMessages({
       unknownPerson: "Somebody who is not a member",
       peopleUnavailable: "The members could not be loaded, so some are missing here.",
     },
+    columns: { label: "Columns", options: { weeks: "Weeks", days: "Days and weeks" } },
     calendar: (timeZone: string, weekday: string) =>
       `Days follow the time zone ${timeZone}, and weeks begin on ${weekday}, as in your preferences. A week counts only the days in the period.`,
     asOf: (time: string) => `As of ${time}`,
@@ -114,6 +115,8 @@ export const timesheetMessages = defineMessages({
     refused: {
       tooLarge: "This timesheet has too many rows. Choose a shorter period, a project or a person.",
       period: "This is not a period that a timesheet can have. Choose other dates.",
+      timeZone:
+        "Timesheets do not know the time zone that this device reports. Choose another one in the settings of the device, then load this page again.",
       filter: "The project or person in the address is not valid. Choose another one.",
       tooManyWaiting:
         "Several of your files are still in progress. Wait until one is ready, then try again.",
@@ -157,6 +160,7 @@ export const timesheetMessages = defineMessages({
       unknownPerson: "Seseorang yang bukan anggota",
       peopleUnavailable: "Anggota tidak dapat dimuat, jadi sebagian tidak ada di sini.",
     },
+    columns: { label: "Kolom", options: { weeks: "Minggu", days: "Hari dan minggu" } },
     calendar: (timeZone: string, weekday: string) =>
       `Hari mengikuti zona waktu ${timeZone}, dan minggu dimulai pada hari ${weekday}, seperti di preferensi Anda. Satu minggu hanya menghitung hari di dalam periode.`,
     asOf: (time: string) => `Per ${time}`,
@@ -181,7 +185,7 @@ export const timesheetMessages = defineMessages({
     estimates: {
       title: "Waktu yang tercatat dan estimasi",
       recordedHint:
-        "Estimasi dibandingkan dengan semua waktu pada item kerja yang dapat Anda lihat, apa pun periode dan orangnya.",
+        "Estimasi dibandingkan dengan semua waktu tercatat yang dapat Anda lihat pada item kerja, apa pun periode dan orangnya.",
       recordedHintOwn:
         "Estimasi dibandingkan dengan semua waktu yang Anda catat pada item kerja, apa pun periodenya.",
       unitsHint: (hours: number) =>
@@ -240,6 +244,8 @@ export const timesheetMessages = defineMessages({
       tooLarge:
         "Lembar waktu ini memiliki terlalu banyak baris. Pilih periode yang lebih pendek, proyek, atau orang.",
       period: "Lembar waktu tidak dapat memiliki periode ini. Pilih tanggal lain.",
+      timeZone:
+        "Lembar waktu tidak mengenal zona waktu yang dilaporkan perangkat ini. Pilih zona waktu lain di pengaturan perangkat, lalu muat ulang halaman ini.",
       filter: "Proyek atau orang di alamat tidak valid. Pilih yang lain.",
       tooManyWaiting:
         "Beberapa file Anda masih sedang dibuat. Tunggu sampai salah satunya siap, lalu coba lagi.",

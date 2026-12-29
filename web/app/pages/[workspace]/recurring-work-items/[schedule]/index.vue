@@ -77,7 +77,10 @@ async function handleChange(current: RecurringWorkItem, done: string): Promise<v
   notice.value = done;
 }
 
-async function handleRemoval(): Promise<void> {
+const removedNotice = useRemovedScheduleNotice();
+
+async function handleRemoval(done: string): Promise<void> {
+  removedNotice.value = done;
   await navigateTo(toRecurringWorkItemsPath(props.workspace.slug));
 }
 </script>

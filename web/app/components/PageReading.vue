@@ -16,6 +16,8 @@ import { listDrawnPageExtensions } from "~/utils/pageNodeViews";
 const props = defineProps<{
   /** The document as the API has it. */
   content: Record<string, unknown>;
+  /** What the API says about everything that the text refers to, for this reader. */
+  references: readonly PageReference[];
   workspaceId: string;
   workspaceSlug: string;
   pageId: string;
@@ -40,11 +42,12 @@ function readText(): Node | undefined {
 }
 
 const attachments = usePageAttachments(props.workspaceId, props.pageId, () => false);
-const findReference = useVersionReferences(
-  props.workspaceId,
-  text ? listReferenceKeys(text) : new Set(),
-  attachments.files,
+const references = computed(
+  () => new Map(props.references.map((reference) => [toReferenceKey(reference), reference])),
 );
+function findReference(reference: Pick<PageReference, "kind" | "id">): PageReference {
+  return references.value.get(toReferenceKey(reference)) ?? { ...reference, available: false };
+}
 providePageResources({
   workspaceSlug: props.workspaceSlug,
   canEdit: computed(() => false),
@@ -83,7 +86,7 @@ function createEditor(): Editor {
 function describeNode(node: Node): string {
   const reference = readReference(node);
   return describePageReference(
-    reference && (findReference(reference) ?? reference),
+    reference && findReference(reference),
     contentTexts.value.references,
   );
 }

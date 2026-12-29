@@ -46,6 +46,7 @@ const { answer, failure, reload } = useSharedAnswer(
     </NuxtLink>
     <LazyPageReading
       :content="answer.content"
+      :references="answer.references"
       :workspace-id="workspaceId"
       :workspace-slug="workspaceSlug"
       :page-id="pageId"

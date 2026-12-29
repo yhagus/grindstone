@@ -14,6 +14,13 @@ interface RecurringWorkItemRequests {
   pause(known: RecurringWorkItem): Promise<RecurringWorkItem>;
   resume(known: RecurringWorkItem): Promise<RecurringWorkItem>;
   remove(scheduleId: string): Promise<void>;
+  /** What became of the dates of the schedule, the latest first. */
+  loadOccurrences(
+    scheduleId: string,
+    query: { limit: number; cursor?: string },
+  ): Promise<OccurrencePage>;
+  /** Tries a failed date again. The answer can be another failure. */
+  retryOccurrence(scheduleId: string, occurrenceId: string): Promise<RecurringWorkItemOccurrence>;
 }
 
 /** The requests about the schedules of a workspace. */
@@ -59,5 +66,18 @@ export function useRecurringWorkItemRequests(workspaceId: string): RecurringWork
     async remove(scheduleId) {
       await unwrap($api.DELETE(path, { params: toParams(scheduleId) }));
     },
+    loadOccurrences: (scheduleId, query) =>
+      unwrap(
+        $api.GET("/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/occurrences", {
+          params: { ...toParams(scheduleId), query },
+        }),
+      ),
+    retryOccurrence: (scheduleId, occurrenceId) =>
+      unwrap(
+        $api.POST(
+          "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/occurrences/{occurrenceId}/retry",
+          { params: { path: { workspaceId, scheduleId, occurrenceId } } },
+        ),
+      ),
   };
 }

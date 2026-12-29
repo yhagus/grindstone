@@ -1,4 +1,5 @@
 import type {
+  OccurrenceFailureReason,
   RecurrencePattern,
   RecurrenceUnit,
   RecurringWorkItemField,
@@ -71,6 +72,65 @@ const obstacles = defineMessages<Record<ScheduleObstacle, string>>({
       "Daftar ini ada di Sampah, jadi jadwal tidak dapat membuat item kerja di sana. Pilih daftar lain, atau pulihkan yang ini.",
     creation:
       "Anda tidak dapat membuat item kerja di daftar ini, sedangkan jadwal akan berjalan dengan akses Anda. Jadi, Anda hanya dapat menjeda atau menghapusnya.",
+  },
+});
+
+/** Why a date of a schedule got no work item, as it was when the API last tried. */
+const failureReasons = defineMessages<Record<OccurrenceFailureReason, string>>({
+  en: {
+    RESPONSIBLE_DELETED:
+      "The account of the person with whose access the schedule runs was deleted.",
+    RESPONSIBLE_NOT_MEMBER:
+      "The person with whose access the schedule runs was no longer an active member of the workspace.",
+    PERMISSION_LOST:
+      "The person with whose access the schedule runs lacked a permission. They have to be able to manage recurring work items in the list, and to create work items there with all of these values.",
+    LIST_UNAVAILABLE: "The list was in the Trash.",
+    PROJECT_ARCHIVED: "The project of the list was archived.",
+    LIST_WITHOUT_WORKFLOW: "The list had no workflow.",
+    VALUES_REFUSED:
+      "Some values that the work items start with were missing or no longer possible in the list.",
+  },
+  id: {
+    RESPONSIBLE_DELETED: "Akun orang yang aksesnya dipakai jadwal sudah dihapus.",
+    RESPONSIBLE_NOT_MEMBER:
+      "Orang yang aksesnya dipakai jadwal bukan lagi anggota aktif ruang kerja.",
+    PERMISSION_LOST:
+      "Orang yang aksesnya dipakai jadwal tidak memiliki salah satu izin. Orang itu harus dapat mengelola item kerja berulang di daftar, dan membuat item kerja di sana dengan semua nilai ini.",
+    LIST_UNAVAILABLE: "Daftarnya ada di Sampah.",
+    PROJECT_ARCHIVED: "Proyek daftar ini diarsipkan.",
+    LIST_WITHOUT_WORKFLOW: "Daftarnya tidak memiliki alur kerja.",
+    VALUES_REFUSED:
+      "Beberapa nilai awal item kerja kosong atau tidak lagi dimungkinkan di daftar ini.",
+  },
+});
+
+/** What the user can do about each of these before they try again. */
+const failureRepairs = defineMessages<Record<OccurrenceFailureReason, string>>({
+  en: {
+    RESPONSIBLE_DELETED:
+      "Edit the schedule, or pause and resume it, so that it runs with your access. Then try again.",
+    RESPONSIBLE_NOT_MEMBER:
+      "Edit the schedule, or pause and resume it, so that it runs with your access. Then try again.",
+    PERMISSION_LOST:
+      "Have the permission given back, or edit the schedule, or pause and resume it, so that it runs with your access. Then try again.",
+    LIST_UNAVAILABLE:
+      "Restore the list from the Trash, or edit the schedule and choose another one. Then try again.",
+    PROJECT_ARCHIVED: "Unarchive the project, then try again.",
+    LIST_WITHOUT_WORKFLOW: "Choose a workflow for the list or its project, then try again.",
+    VALUES_REFUSED: "Edit the schedule and correct what each new work item gets. Then try again.",
+  },
+  id: {
+    RESPONSIBLE_DELETED:
+      "Edit jadwalnya, atau jeda lalu lanjutkan, agar berjalan dengan akses Anda. Lalu coba lagi.",
+    RESPONSIBLE_NOT_MEMBER:
+      "Edit jadwalnya, atau jeda lalu lanjutkan, agar berjalan dengan akses Anda. Lalu coba lagi.",
+    PERMISSION_LOST:
+      "Minta agar izinnya diberikan kembali, atau edit jadwalnya, atau jeda lalu lanjutkan, agar berjalan dengan akses Anda. Lalu coba lagi.",
+    LIST_UNAVAILABLE:
+      "Pulihkan daftar dari Sampah, atau edit jadwal dan pilih daftar lain. Lalu coba lagi.",
+    PROJECT_ARCHIVED: "Batalkan pengarsipan proyek, lalu coba lagi.",
+    LIST_WITHOUT_WORKFLOW: "Pilih alur kerja untuk daftar atau proyeknya, lalu coba lagi.",
+    VALUES_REFUSED: "Edit jadwal dan perbaiki nilai setiap item kerja baru. Lalu coba lagi.",
   },
 });
 
@@ -218,6 +278,36 @@ export const recurringWorkItemMessages = defineMessages({
       filledIn: "Also filled in",
       onlyTitle: "Nothing else",
       hiddenValues: "There are more values in fields that you may not view.",
+    },
+    occurrences: {
+      title: "Past dates",
+      loading: "Loading the past dates",
+      empty: "No date has passed yet.",
+      more: "Show earlier dates",
+      failed: (count: number) => (count === 1 ? "1 date failed" : `${count} dates failed`),
+      failedHere: (count: number) =>
+        count === 1
+          ? "1 date has no work item, because the schedule could not create it."
+          : `${count} dates have no work item, because the schedule could not create it.`,
+      resumeFirst: "Resume the schedule before you try a date again.",
+      itemUnavailable: "The work item was created. It is deleted since, or you may not view it.",
+      reasons: failureReasons.en,
+      repairs: failureRepairs.en,
+      missingFields: (fields: string) => `Without a value, but required: ${fields}`,
+      impossibleFields: (fields: string) => `With a value that is not possible: ${fields}`,
+      hiddenFields:
+        "This concerns fields that you, or the person with whose access the schedule runs, may not view. Ask somebody who manages the list.",
+      attempted: (moment: string) => `Last tried: ${moment}`,
+      retry: "Try again",
+      retried: {
+        created: "The work item is created.",
+        failed: "Tried again, but without success. The reason above is the current one.",
+      },
+      refused: {
+        paused: "Nothing was tried, because the schedule is paused. Resume it first.",
+        changedMeanwhile:
+          "Nothing was tried, because somebody changed the schedule at the same moment. You now see its current state. Try again.",
+      },
     },
     edit: {
       open: "Edit",
@@ -386,6 +476,35 @@ export const recurringWorkItemMessages = defineMessages({
       filledIn: "Juga terisi",
       onlyTitle: "Tidak ada yang lain",
       hiddenValues: "Ada nilai lain dalam bidang yang tidak dapat Anda lihat.",
+    },
+    occurrences: {
+      title: "Tanggal yang sudah lewat",
+      loading: "Memuat tanggal yang sudah lewat",
+      empty: "Belum ada tanggal yang lewat.",
+      more: "Tampilkan tanggal sebelumnya",
+      failed: (count: number) => `${count} tanggal gagal`,
+      failedHere: (count: number) =>
+        `${count} tanggal tidak memiliki item kerja, karena jadwal tidak dapat membuatnya.`,
+      resumeFirst: "Lanjutkan jadwal sebelum mencoba lagi suatu tanggal.",
+      itemUnavailable:
+        "Item kerjanya sudah dibuat, tetapi kemudian dihapus, atau Anda tidak dapat melihatnya.",
+      reasons: failureReasons.id,
+      repairs: failureRepairs.id,
+      missingFields: (fields: string) => `Kosong, padahal wajib diisi: ${fields}`,
+      impossibleFields: (fields: string) => `Nilainya tidak dimungkinkan: ${fields}`,
+      hiddenFields:
+        "Ini menyangkut bidang yang tidak dapat dilihat oleh Anda, atau oleh orang yang aksesnya dipakai jadwal. Minta bantuan orang yang mengelola daftar.",
+      attempted: (moment: string) => `Terakhir dicoba: ${moment}`,
+      retry: "Coba lagi",
+      retried: {
+        created: "Item kerjanya sudah dibuat.",
+        failed: "Sudah dicoba lagi, tetapi belum berhasil. Alasan di atas adalah yang terbaru.",
+      },
+      refused: {
+        paused: "Tidak ada yang dicoba, karena jadwal ini dijeda. Lanjutkan dahulu.",
+        changedMeanwhile:
+          "Tidak ada yang dicoba, karena seseorang mengubah jadwal ini pada saat yang sama. Sekarang Anda melihat keadaan terbarunya. Coba lagi.",
+      },
     },
     edit: {
       open: "Edit",

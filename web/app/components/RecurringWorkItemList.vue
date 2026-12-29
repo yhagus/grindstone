@@ -95,6 +95,7 @@ async function handleRemoval(done: string): Promise<void> {
               {{ schedule.name }}
             </NuxtLink>
             <ScheduleStateMark :schedule="schedule" />
+            <ScheduleFailureLink :workspace-slug="workspace.slug" :schedule="schedule" />
           </div>
           <p v-if="!listId" class="wrap-anywhere text-muted-foreground">{{ list }}</p>
           <p class="wrap-anywhere">

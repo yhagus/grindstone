@@ -2066,6 +2066,8 @@ openapiOptions:
       option: {jsonSchema: {required: [items, movedCount]}}
     - message: api.workspace.v1.WorkItemActivity
       option: {jsonSchema: {required: [id, kind, actor, at, changes]}}
+    - message: api.workspace.v1.AutomationSource
+      option: {jsonSchema: {required: [identityId, ruleId, ruleName, runId]}}
     - message: api.workspace.v1.WorkItemActivity.Actor
       option: {jsonSchema: {required: [kind]}}
     - message: api.workspace.v1.WorkItemActivity.FieldChange
@@ -2436,7 +2438,9 @@ openapiOptions:
     - field: api.workspace.v1.UpdateWorkItemsRequest.Item.updated_at
       option: {description: The updatedAt of the work item that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.WorkItemActivity.Actor.kind
-      option: {enum: [user]}
+      option: {enum: [user, automation]}
+    - field: api.workspace.v1.WorkItemActivity.automation
+      option: {description: "Absent unless the kind of the actor is automation, whose ID and name are those of the identity and the rule."}
     - field: api.workspace.v1.WorkItemActivity.kind
       option:
         description: >-
@@ -3711,15 +3715,27 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.WorkItemView.is_following
       option: {description: Whether the caller follows the work item. Absent in a list of work items.}
+    - field: api.workspace.v1.AutomationSource.identity_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationSource.rule_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationSource.rule_name
+      option: {description: The name of the rule at that time. It stays when the rule is deleted.}
+    - field: api.workspace.v1.AutomationSource.run_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationSource.initiator
+      option: {description: "Who caused the rule to run, by a change of their own that can have started other rules before. Absent once the account is deleted."}
     - field: api.workspace.v1.Notification.kind
       option:
         description: >-
           assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date
-          of a work item that is assigned to them. status is another status and
+          of a work item that is assigned to them. automation is what a rule wants them to know. status is another status and
           subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
-        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder]
+        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder, automation]
     - field: api.workspace.v1.Notification.actor
-      option: {description: "Absent once the account is deleted, and for what nobody did."}
+      option: {description: "Absent once the account is deleted, and for what nobody or an automation rule did."}
+    - field: api.workspace.v1.Notification.automation
+      option: {description: Absent unless an automation rule did it.}
     - field: api.workspace.v1.Notification.item
       option: {description: "The work item with its present key and title. Absent for a reminder that stands alone."}
     - field: api.workspace.v1.Notification.comment
@@ -3880,7 +3896,9 @@ openapiOptions:
     - field: api.workspace.v1.UpdateCommentRequest.body
       option: *commentBody
     - field: api.workspace.v1.CommentView.author
-      option: {description: Absent once the account or the comment is deleted.}
+      option: {description: "Absent once the account or the comment is deleted, and for a comment of an automation rule."}
+    - field: api.workspace.v1.CommentView.automation
+      option: {description: Absent unless an automation rule wrote the comment.}
     - field: api.workspace.v1.CommentView.mentions
       option: {description: "Those whom the body mentions and who may view the work item now, by their present names. Show no name for any other mention in the body."}
     - field: api.workspace.v1.CommentView.attachments

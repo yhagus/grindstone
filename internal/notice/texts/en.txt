@@ -1,9 +1,10 @@
-{{- /* What happened, in one line without a full stop. Actor is empty when nobody did it. */ -}}
+{{- /* What happened, in one line without a full stop. Actor can be an automation rule, and is empty when nobody did it. */ -}}
 {{- if eq .Kind "assigned_item"}}{{with .Actor}}{{.}} assigned this work item to you{{else}}This work item was assigned to you{{end}}
 {{- else if eq .Kind "assigned_comment"}}{{with .Actor}}{{.}} asked you to follow up on a comment{{else}}You were asked to follow up on a comment{{end}}
 {{- else if eq .Kind "mention"}}{{with .Actor}}{{.}} mentioned you{{else}}You were mentioned{{end}}
 {{- else if eq .Kind "reply"}}{{with .Actor}}{{.}} replied in a thread{{else}}There is a reply in a thread{{end}}
 {{- else if eq .Kind "status"}}{{with .Actor}}{{.}} changed the status{{else}}The status changed{{end}}{{if .StatusAfter}} from {{.StatusBefore}} to {{.StatusAfter}}{{end}}
+{{- else if eq .Kind "automation"}}{{with .Actor}}{{.}} notified you of this work item{{else}}You were notified of this work item{{end}}
 {{- else if eq .Kind "due"}}Due on {{.Due}}
 {{- else if eq .Change "commented"}}{{with .Actor}}{{.}} commented{{else}}There is a new comment{{end}}
 {{- else if eq .Change "thread_resolved"}}{{with .Actor}}{{.}} resolved a thread{{else}}A thread was resolved{{end}}

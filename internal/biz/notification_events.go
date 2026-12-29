@@ -159,12 +159,12 @@ func (n Notifier) workItemChanged(ctx context.Context, eventID string, about Wor
 			return own
 		})...)
 	}
-	source := NotificationSource{WorkspaceID: i.WorkspaceID, ItemID: i.ID, ActivityID: entry.ID, Change: entry.Kind, ActorID: entry.Actor.ID}
+	source := NotificationSource{WorkspaceID: i.WorkspaceID, ItemID: i.ID, ActivityID: entry.ID, Change: entry.Kind, ActorID: entry.Actor.ID, RunID: entry.Automation.RunID}
 	return n.Notify(ctx, source, eventID, claims)
 }
 
 func (e CommentEvent) source(change ActivityKind) NotificationSource {
-	return NotificationSource{WorkspaceID: e.WorkspaceID, ItemID: e.ItemID, CommentID: e.CommentID, ThreadID: e.ThreadID, Change: change, ActorID: e.ActorID}
+	return NotificationSource{WorkspaceID: e.WorkspaceID, ItemID: e.ItemID, CommentID: e.CommentID, ThreadID: e.ThreadID, Change: change, ActorID: e.ActorID, RunID: e.RunID}
 }
 
 // item returns the work item of the event and its followers.

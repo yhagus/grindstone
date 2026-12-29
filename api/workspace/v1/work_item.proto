@@ -729,10 +729,10 @@ message ListWorkItemActivitiesRequest {
 }
 // WorkItemActivity is an entry in the history of a work item.
 message WorkItemActivity {
-  // Actor is who made a change.
+  // Actor is who made a change: a user, or the automation identity of a rule.
   message Actor {
     string kind = 1;
-    // Absent, like the name, once the account is deleted.
+    // Absent, like the name, once the account is deleted. A rule keeps both.
     optional string id = 2;
     optional string name = 3;
   }
@@ -747,6 +747,20 @@ message WorkItemActivity {
   Actor actor = 3;
   google.protobuf.Timestamp at = 4;
   repeated FieldChange changes = 5;
+  // Absent unless the kind of the actor is automation.
+  optional AutomationSource automation = 6;
+}
+// AutomationSource says which automation rule did something, and who caused that. It stays when
+// the rule is deleted.
+message AutomationSource {
+  string identity_id = 1;
+  string rule_id = 2;
+  // The name of the rule at that time.
+  string rule_name = 3;
+  // The one execution of the rule to which this belongs.
+  string run_id = 4;
+  // Absent once the account is deleted.
+  optional WorkItemView.Person initiator = 5;
 }
 message ListWorkItemActivitiesResponse {
   // The newest first. What the caller may not view now is left out.

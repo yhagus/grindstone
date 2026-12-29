@@ -15919,7 +15919,8 @@
         "userIds": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "description": "The members to add to the assignees, or to notify. Only for assign and notify."
         },

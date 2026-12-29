@@ -502,5 +502,5 @@ func recordActivities(ctx context.Context, w activityRecorder, outbox *Outbox, w
 	if len(changed) == 0 {
 		return nil
 	}
-	return reviewApprovals(ctx, w, outbox, workspaceID, actor, canonicalIDs(changed))
+	return reviewApprovals(ctx, w, outbox, workspaceID, actor, StandingQuery{ItemIDs: canonicalIDs(changed)})
 }

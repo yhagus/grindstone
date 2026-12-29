@@ -13,6 +13,8 @@ func testApprovalEnforcement(t *testing.T) {
 	a := newRoleAdmin(t, addr)
 	t.Run("a material change", func(t *testing.T) { testMaterialChange(t, a) })
 	t.Run("every way to change a field", func(t *testing.T) { testMaterialPaths(t, a) })
+	t.Run("the Trash", func(t *testing.T) { testTrashedApprovals(t, a) })
+	t.Run("a change that nothing told", func(t *testing.T) { testOverlookedApprovals(t, a) })
 	t.Run("a rule changes a field", func(t *testing.T) { testMaterialRule(t, a) })
 	t.Run("a change at the same time", func(t *testing.T) { testStaleApprovals(t, a) })
 	t.Run("one approval for one transition", func(t *testing.T) { testUsedApproval(t, a) })
@@ -274,15 +276,25 @@ func testMaterialPaths(t *testing.T, a identityAdmin) {
 		})
 	}
 
-	// The end of an account tells no history. The approval counts no more all the same, and does not
-	// stand in the way of the next one.
+	// The end of an account takes it out of the work items without a trace in their history, but not
+	// out of the reviews.
 	i := g.newItem(t, g.list.ID, "Release", assignment("", goneID))
 	r := g.asks(t, i)
 	g.grants(t, i, r.ID, 1)
+	tested := g.newItem(t, g.list.ID, "Tested", setting(tester.Key, `["`+goneID+`"]`))
+	pending := g.asks(t, tested)
+	untouched := g.newItem(t, g.list.ID, "Untouched", assignment("", g.devID))
+	kept := g.asks(t, untouched)
 	apiHTTP(t, a.base, "DELETE", "users/"+goneID, "", a.token, 204, "")
+	g.requireReview(t, i.ID, r.ID, "1 invalidated: "+approvedBy("gate-paths"))
+	g.requireReview(t, tested.ID, pending.ID, "1 invalidated: closed, closed")
+	g.requireReview(t, untouched.ID, kept.ID, "1 pending: open, waiting")
+	g.requireLatestHistory(t, i.ID, "approval_invalidated by ", "approval_granted by gate-paths-bob")
+	g.settle(t)
+	g.requireNews(t, g.bob, i, "approval_invalidated")
+	g.requireNews(t, g.ada, tested, "approval_invalidated")
 	g.refusesMove(t, g.dev, g.readItem(t, g.dev, i.ID), "", "approval invalidated")
 	next := g.asks(t, i)
-	g.requireReview(t, i.ID, r.ID, "1 invalidated: "+approvedBy("gate-paths"))
 	g.grants(t, i, next.ID, 1)
 
 	// Other names of what the work item has are no change of it, and neither are the fields that no form edits.
@@ -292,6 +304,94 @@ func testMaterialPaths(t *testing.T, a identityAdmin) {
 	if got := g.standing(t, g.dev, i); got != "met" {
 		t.Errorf("the approval is %s after a rename and a relationship, want met", got)
 	}
+}
+
+// requireNews requires the kind of the latest notification about the work item.
+func (g gate) requireNews(t *testing.T, token string, i workItem, want string) {
+	t.Helper()
+	news := g.arrived(t, token)
+	latest := slices.IndexFunc(news, func(n string) bool { return strings.HasSuffix(n, " "+i.Key) })
+	if latest < 0 || news[latest] != want+" "+i.Key {
+		t.Errorf("the news are %q, want the latest one about %s to be %s", news, i.Key, want)
+	}
+}
+
+// testTrashedApprovals changes what a review is about while its work item is in the Trash, or by a purge.
+func testTrashedApprovals(t *testing.T, a identityAdmin) {
+	g := a.newGate(t, "gate-trash", "BIN")
+	related := g.field(t, "related", "Related", "work_items", "")
+	g.enableEvery(t, "projects/"+g.project.ID)
+	g.gate(t, needsApproval([]string{reviewStep(1, g.adaID), reviewStep(1, g.bobID)}, "field labels", "custom_field related"))
+	labelled := func(title string) (workItem, label) {
+		urgent, _ := g.label(t, g.owner, g.project.ID, `{"name":"`+title+`","color":"#e5484d"}`, 201, "")
+		return g.newItem(t, g.list.ID, title, `"labelIds":["`+urgent.ID+`"]`), urgent
+	}
+
+	// The review of a work item that comes back ends with it, unless nothing changed.
+	pending, first := labelled("Pending")
+	open := g.asks(t, pending)
+	same, _ := labelled("Same")
+	kept := g.asks(t, same)
+	g.settle(t)
+	deletion, unchanged := g.discard(t, g.owner, "work_item", pending.ID), g.discard(t, g.owner, "work_item", same.ID)
+	g.unlabel(t, g.owner, g.project.ID, first.ID, 204, "")
+	g.restore(t, g.owner, deletion, "", 204, "")
+	g.restore(t, g.owner, unchanged, "", 204, "")
+	g.requireStanding(t, pending, open.ID, "1 invalidated: closed, closed", "invalidated")
+	g.requireStanding(t, same, kept.ID, "1 pending: open, waiting", "pending")
+	g.requireLatestHistory(t, pending.ID, "approval_invalidated by gate-trash", "restored by gate-trash")
+	g.settle(t)
+	g.requireNews(t, g.ada, pending, "approval_invalidated")
+	g.decide(t, g.ada, pending.ID, open.ID, decision(1, 0, ""), 409, "APPROVAL_CHANGED")
+
+	// The same goes for a list with everything in it.
+	approved, second := labelled("Approved")
+	granted := g.asks(t, approved)
+	g.grants(t, approved, granted.ID, 1)
+	deletion = g.discard(t, g.owner, "list", g.list.ID)
+	g.unlabel(t, g.owner, g.project.ID, second.ID, 204, "")
+	g.restore(t, g.owner, deletion, "", 204, "")
+	g.requireStanding(t, approved, granted.ID, "1 invalidated: "+approvedBy("gate-trash"), "invalidated")
+	g.requireStanding(t, same, kept.ID, "1 pending: open, waiting", "pending")
+	g.refusesMove(t, g.dev, g.readItem(t, g.dev, approved.ID), "", "approval invalidated")
+
+	// A purge takes the work item out of the fields of others.
+	target := g.newItem(t, g.list.ID, "Target", "")
+	source := g.newItem(t, g.list.ID, "Source", setting(related.Key, `["`+target.ID+`"]`))
+	review := g.asks(t, source)
+	deletion = g.discard(t, g.owner, "work_item", target.ID)
+	g.requireStanding(t, source, review.ID, "1 pending: open, waiting", "pending")
+	g.purge(t, g.owner, deletion, 204, "")
+	g.requireStanding(t, source, review.ID, "1 invalidated: closed, closed", "invalidated")
+	if ended := g.approval(t, g.dev, source.ID, review.ID).Submission.Invalidation; ended == nil || len(ended.Fields) != 1 || ended.Fields[0].Key != "related" {
+		t.Errorf("the review ended with %+v, want a change of the related work items", ended)
+	}
+	g.requireLatestHistory(t, source.ID, "approval_invalidated by gate-trash", "approval_requested by gate-trash-dev")
+}
+
+// testOverlookedApprovals has a review whose work item changed without anybody ending it. Whoever meets it
+// is refused, and that ends it for good.
+func testOverlookedApprovals(t *testing.T, a identityAdmin) {
+	g := a.newGate(t, "gate-stale", "STALE")
+	pending := g.newItem(t, g.list.ID, "Pending", "")
+	open := g.asks(t, pending)
+	approved, granted := g.approved(t, "Approved")
+	g.settle(t)
+	g.state.DescribeWorkItem(t, pending.ID, "Something else")
+	g.state.DescribeWorkItem(t, approved.ID, "Something else")
+	g.requireReview(t, pending.ID, open.ID, "1 pending: open, waiting")
+
+	g.decide(t, g.ada, pending.ID, open.ID, decision(1, 0, ""), 409, "APPROVAL_CHANGED")
+	g.requireStanding(t, pending, open.ID, "1 invalidated: closed, closed", "invalidated")
+	g.requireLatestHistory(t, pending.ID, "approval_invalidated by gate-stale-ada", "approval_requested by gate-stale-dev")
+	// A refusal for another reason ends it just as well.
+	g.requestApproval(t, g.dev, approved.ID, `{"fromStatusId":"`+g.edge.FromStatusID+`","toStatusId":"`+g.edge.ToStatusID+`","steps":[`+reviewStep(1, g.adaID)+`]}`, 400, "VALIDATION_FAILED")
+	g.requireStanding(t, approved, granted.ID, "1 invalidated: "+approvedBy("gate-stale"), "invalidated")
+	g.settle(t)
+	g.requireNews(t, g.bob, approved, "approval_invalidated")
+	g.resubmit(t, g.dev, pending.ID, open.ID, 1, "", 201, "")
+	g.decide(t, g.ada, pending.ID, open.ID, decision(2, 0, ""), 201, "")
+	g.requireReview(t, pending.ID, open.ID, "2 pending: approved (gate-stale-ada approved), open")
 }
 
 // testMaterialRule has a rule change a material field with its own grant, and fail without it.
@@ -492,16 +592,15 @@ func testChangedPolicy(t *testing.T, a identityAdmin) {
 
 	submission := 1
 	for _, c := range []struct {
-		name, requirement string
+		name, requirement, ended string
 	}{
-		{"one material field less", needsApproval(steps, criteria)},
-		{"one step less", needsApproval(steps[:1], criteria)},
-		{"another reviewer", needsApproval([]string{reviewStep(1, g.bobID)}, criteria)},
+		{"one material field less", needsApproval(steps, criteria), "1 invalidated: approved (gate-policy-ada approved), approved (gate-policy-bob approved)"},
+		{"one step less", needsApproval(steps[:1], criteria), "2 invalidated: approved (gate-policy-ada approved), approved (gate-policy-bob approved)"},
+		{"another reviewer", needsApproval([]string{reviewStep(1, g.bobID)}, criteria), "3 invalidated: approved (gate-policy-ada approved)"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			before := g.approval(t, g.dev, i.ID, r.ID).Submission
 			g.gate(t, c.requirement)
-			g.requireStanding(t, i, r.ID, strings.Replace(before.String(), "approved:", "invalidated:", 1), "invalidated")
+			g.requireStanding(t, i, r.ID, c.ended, "invalidated")
 			ended := g.approval(t, g.dev, i.ID, r.ID).Submission.Invalidation
 			if ended == nil || ended.Reason != "policy_change" || len(ended.Fields) != 0 {
 				t.Errorf("the approval ended with %+v, want a change of the policy", ended)

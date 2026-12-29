@@ -248,18 +248,14 @@ func approvalStanding(ctx context.Context, r approvalReader, t Transition, i Wor
 	if err != nil {
 		return "", nil, err
 	}
-	requests, err := r.ApprovalRequests(ctx, i.WorkspaceID, ApprovalQuery{ItemID: i.ID, FromStatusID: t.FromStatusID, ToStatusID: t.ToStatusID})
+	requests, err := r.TransitionApprovals(ctx, i, t, policy)
 	if err != nil {
 		return "", nil, err
 	}
 	standing, at := ApprovalMissing, time.Time{}
 	pending := false
 	for n, request := range requests {
-		latest := request.Latest
-		if latest.Policy == "" {
-			continue // The requester chose the steps.
-		}
-		found := ApprovalMissing
+		latest, found := request.Latest, ApprovalMissing
 		switch latest.State {
 		case SubmissionPending:
 			pending = pending || latest.Policy == policy
@@ -312,10 +308,13 @@ type ApprovalInvalidation struct {
 }
 
 // StandingQuery chooses requests whose latest submission is pending, or approved for the policy of its
-// transition and not used up. Nil members choose all.
+// transition and not used up. Members that are nil or empty choose all.
 type StandingQuery struct {
 	ItemIDs     []string
+	ProjectID   string
 	Transitions []Transition
+	// Fields are keys of which one has to be material to the submission.
+	Fields []string
 }
 
 // approvalKeeper ends approvals that hold no longer. Call its methods with the workspace locked.
@@ -325,18 +324,19 @@ type approvalKeeper interface {
 	// StandingApprovals returns the requests that q chooses in the workspace, also those about work items in
 	// the Trash. Their latest submissions lack the steps and decisions, and Current is not set.
 	StandingApprovals(ctx context.Context, workspaceID string, q StandingQuery) ([]ApprovalRequest, error)
-	// CloseApproval stores how the latest submission of r ended, which was pending or approved.
-	CloseApproval(ctx context.Context, r ApprovalRequest) error
+	// CloseApprovals stores how the latest submission of each of requests ended, which was pending or
+	// approved.
+	CloseApprovals(ctx context.Context, requests ...ApprovalRequest) error
 	// DetailedWorkItems is as in movedItemReader.
 	DetailedWorkItems(ctx context.Context, workspaceID string, ids []string) ([]WorkItem, error)
 }
 
 // reviewApprovals ends the approvals that a change of material fields made invalid, in the transaction of
-// the change. ids are the work items that can have changed, or nil for all of the workspace. Every
-// operation that writes a field of a work item has to come here, which it does through
-// recordActivities unless the history does not tell the change.
-func reviewApprovals(ctx context.Context, w approvalKeeper, outbox *Outbox, workspaceID string, actor Actor, ids []string) error {
-	standing, err := w.StandingApprovals(ctx, workspaceID, StandingQuery{ItemIDs: ids})
+// the change. q chooses those that it can concern. Every operation that writes a field of a work item
+// or brings one back from the Trash has to come here, which it does through recordActivities unless the
+// history does not tell the change.
+func reviewApprovals(ctx context.Context, w approvalKeeper, outbox *Outbox, workspaceID string, actor Actor, q StandingQuery) error {
+	standing, err := w.StandingApprovals(ctx, workspaceID, q)
 	if err != nil {
 		return err
 	}
@@ -348,7 +348,7 @@ func reviewApprovals(ctx context.Context, w approvalKeeper, outbox *Outbox, work
 	for _, r := range standing {
 		changed = append(changed, r.ItemID)
 	}
-	// One in the Trash is not among them. approvalStanding judges it once it is back.
+	// One in the Trash is not among them. TrashUsecase.Restore brings it here.
 	items, err := w.DetailedWorkItems(ctx, workspaceID, canonicalIDs(changed))
 	if err != nil {
 		return err
@@ -373,6 +373,35 @@ func reviewApprovals(ctx context.Context, w approvalKeeper, outbox *Outbox, work
 		}
 	}
 	return endApprovals(ctx, w, outbox, workspaceID, actor, ended)
+}
+
+// ReferenceKeeper ends approvals after something that custom fields refer to is gone.
+type ReferenceKeeper interface {
+	approvalKeeper
+	customFieldReader
+}
+
+// reviewReferences is reviewApprovals after the database took something out of work items by itself. The
+// types are those of the custom fields that can have referred to it, and keys the standard fields.
+func reviewReferences(ctx context.Context, w ReferenceKeeper, outbox *Outbox, workspaceID string, actor Actor, types []FieldType, keys ...string) error {
+	fields, err := w.CustomFields(ctx, workspaceID)
+	if err != nil {
+		return err
+	}
+	for _, f := range fields {
+		if slices.Contains(types, f.Type) {
+			keys = append(keys, f.Key)
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	return reviewApprovals(ctx, w, outbox, workspaceID, actor, StandingQuery{Fields: keys})
+}
+
+// reviewPeople is reviewReferences after somebody ceased to be a member.
+func reviewPeople(ctx context.Context, w ReferenceKeeper, outbox *Outbox, workspaceID string, actor Actor) error {
+	return reviewReferences(ctx, w, outbox, workspaceID, actor, []FieldType{UserField, UsersField}, AssigneesField, PrimaryField)
 }
 
 // dropApprovals ends the requests that q chooses, for the reason, except those with the policy whose digest
@@ -400,14 +429,12 @@ func endApprovals(ctx context.Context, w approvalKeeper, outbox *Outbox, workspa
 	at := time.Now().UTC().Truncate(time.Microsecond)
 	activities, recorded := make([]WorkItemActivity, len(requests)), make([]RecordedActivity, len(requests))
 	messages := make([]OutboxMessage, len(requests))
-	for n, r := range requests {
+	for n := range requests {
+		r := &requests[n]
 		if r.Latest.Invalidation == nil {
 			return errors.New("an approval ends without a reason")
 		}
 		r.Latest.close(SubmissionInvalidated, at)
-		if err := w.CloseApproval(ctx, r); err != nil {
-			return err
-		}
 		a, err := newItemActivity(ApprovalInvalidated, WorkItem{ID: r.ItemID, WorkspaceID: workspaceID}, actor, nil)
 		if err != nil {
 			return err
@@ -418,6 +445,9 @@ func endApprovals(ctx context.Context, w approvalKeeper, outbox *Outbox, workspa
 			return err
 		}
 		messages[n] = OutboxMessage{Kind: ApprovalInvalidatedEvent, Payload: payload}
+	}
+	if err := w.CloseApprovals(ctx, requests...); err != nil {
+		return err
 	}
 	if err := w.InsertActivities(ctx, activities); err != nil {
 		return err

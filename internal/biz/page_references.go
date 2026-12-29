@@ -86,17 +86,38 @@ type ResolvedPageReference struct {
 	File *FileContent
 }
 
+// visiblePageReader reads pages and what decides whether an actor may view them.
+type visiblePageReader interface {
+	navigationReader
+	// PagesByID returns those of the pages with ids that are not in the Trash. It does not ask whether
+	// anybody may see them.
+	PagesByID(ctx context.Context, workspaceID string, ids []string) ([]Page, error)
+}
+
+// visiblePages returns those of the pages with ids that the actor may view now.
+func visiblePages(ctx context.Context, r visiblePageReader, actor Actor, workspaceID string, ids []string) ([]Page, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	pages, err := r.PagesByID(ctx, workspaceID, ids)
+	if err != nil || len(pages) == 0 {
+		return nil, err
+	}
+	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(pages, func(p Page) bool { return !state.DecideOnPage(actor.UserID, p.PageAccess).Allows(ViewPage) }), nil
+}
+
 // PageReferenceReader reads what references lead to, and what decides who may see it.
 type PageReferenceReader interface {
 	PageAccessReader
 	workspaceAccessReader
-	navigationReader
+	visiblePageReader
 	itemReferenceReader
 	// StaffNames is that of textReferenceReader.
 	StaffNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
-	// PagesByID returns those of the pages with ids that are not in the Trash. It does not ask whether
-	// anybody may see them.
-	PagesByID(ctx context.Context, workspaceID string, ids []string) ([]Page, error)
 	// Attachments is that of attachmentReader.
 	Attachments(ctx context.Context, workspaceID string, owner AttachmentOwner) ([]Attachment, error)
 }
@@ -133,18 +154,12 @@ func resolvePageReferences(ctx context.Context, r PageReferenceReader, actor Act
 		}
 	}
 	if linked := ids[PageLink]; len(linked) > 0 {
-		pages, err := r.PagesByID(ctx, workspaceID, linked)
-		if err != nil {
-			return nil, err
-		}
-		state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
+		pages, err := visiblePages(ctx, r, actor, workspaceID, linked)
 		if err != nil {
 			return nil, err
 		}
 		for _, p := range pages {
-			if state.DecideOnPage(actor.UserID, p.PageAccess).Allows(ViewPage) {
-				add(PageLink, p.ID, ResolvedPageReference{Name: p.Title})
-			}
+			add(PageLink, p.ID, ResolvedPageReference{Name: p.Title})
 		}
 	}
 	if linked := ids[WorkItemLink]; len(linked) > 0 {

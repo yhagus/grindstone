@@ -61,22 +61,26 @@ type WorkspaceChange struct {
 	Views []string `json:"views,omitempty"`
 	// Discussions are the IDs of the work items whose comments changed, and nothing else.
 	Discussions []string `json:"discussions,omitempty"`
+	// PageDiscussions are the IDs of the pages whose comments changed, and nothing else.
+	PageDiscussions []string `json:"pageDiscussions,omitempty"`
 	// Inboxes are the IDs of the users whose notifications changed. Only they learn of it.
 	Inboxes []string `json:"inboxes,omitempty"`
 	// Subscriptions are those that began or ended. Only the subscriber learns of it, as of a
-	// change of the work item.
+	// change of the work item or page.
 	Subscriptions []SubscriptionChange `json:"subscriptions,omitempty"`
 }
 
-// SubscriptionChange says that a user began to follow a work item, or stopped.
+// SubscriptionChange says that a user began to follow a work item or a page, or stopped. The ID of the other
+// one is empty.
 type SubscriptionChange struct {
-	ItemID string `json:"itemId"`
+	ItemID string `json:"itemId,omitempty"`
+	PageID string `json:"pageId,omitempty"`
 	UserID string `json:"userId"`
 }
 
 // concerns reports whether c can mean something to the user. What is private to others does not.
 func (c WorkspaceChange) concerns(userID string) bool {
-	return c.Wide || len(c.Items)+len(c.Pages)+len(c.Views)+len(c.Discussions) > 0 || slices.Contains(c.Inboxes, userID) ||
+	return c.Wide || len(c.Items)+len(c.Pages)+len(c.Views)+len(c.Discussions)+len(c.PageDiscussions) > 0 || slices.Contains(c.Inboxes, userID) ||
 		slices.ContainsFunc(c.Subscriptions, func(s SubscriptionChange) bool { return s.UserID == userID })
 }
 
@@ -85,11 +89,22 @@ func (c WorkspaceChange) concerns(userID string) bool {
 func (c WorkspaceChange) itemsFor(userID string) []ItemChange {
 	items := slices.Clone(c.Items)
 	for _, s := range c.Subscriptions {
-		if s.UserID == userID {
+		if s.UserID == userID && s.ItemID != "" {
 			items = append(items, ItemChange{ID: s.ItemID})
 		}
 	}
 	return items
+}
+
+// pagesFor is itemsFor for pages.
+func (c WorkspaceChange) pagesFor(userID string) []PageChange {
+	pages := slices.Clone(c.Pages)
+	for _, s := range c.Subscriptions {
+		if s.UserID == userID && s.PageID != "" {
+			pages = append(pages, PageChange{ID: s.PageID})
+		}
+	}
+	return pages
 }
 
 // PageChange is a change of one page. Before decides who could view it before the change, and is
@@ -155,11 +170,11 @@ func (c LiveChange) Merge(next LiveChange) LiveChange {
 
 func (c WorkspaceChange) merge(next WorkspaceChange) WorkspaceChange {
 	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Pages)+len(next.Pages) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems || len(c.Inboxes)+len(next.Inboxes) > maxMergedItems ||
-		len(c.Subscriptions)+len(next.Subscriptions) > maxMergedItems {
+		len(c.PageDiscussions)+len(next.PageDiscussions) > maxMergedItems || len(c.Subscriptions)+len(next.Subscriptions) > maxMergedItems {
 		return WorkspaceChange{Wide: true}
 	}
 	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Pages: slices.Concat(c.Pages, next.Pages), Views: slices.Concat(c.Views, next.Views), Discussions: slices.Concat(c.Discussions, next.Discussions),
-		Inboxes: slices.Concat(c.Inboxes, next.Inboxes), Subscriptions: slices.Concat(c.Subscriptions, next.Subscriptions)}
+		PageDiscussions: slices.Concat(c.PageDiscussions, next.PageDiscussions), Inboxes: slices.Concat(c.Inboxes, next.Inboxes), Subscriptions: slices.Concat(c.Subscriptions, next.Subscriptions)}
 }
 
 // LiveEventKind says what a LiveEvent is about.
@@ -176,6 +191,8 @@ const (
 	// LiveComments names work items whose discussion to read again. Nothing else about them
 	// changed.
 	LiveComments LiveEventKind = "comments"
+	// LivePageComments is LiveComments for pages.
+	LivePageComments LiveEventKind = "page_comments"
 	// LivePages names pages to read again, whose title, place, versions or rights changed for the viewer.
 	LivePages LiveEventKind = "pages"
 	// LiveInbox says that the notifications or the reminders of the viewer changed. Nobody else gets it.
@@ -189,7 +206,7 @@ type LiveEvent struct {
 	Kind LiveEventKind
 	// WorkspaceID is spelled as the viewer spelled it.
 	WorkspaceID string
-	// Changed is for LiveWorkItems, LivePages and LiveComments, and Removed not for the last. The viewer
+	// Changed is for LiveWorkItems, LivePages, LiveComments and LivePageComments, and Removed not for the last two. The viewer
 	// may view the former and could view the latter before.
 	Changed, Removed []string
 }
@@ -205,10 +222,13 @@ func liveEvents(state AccessState, items map[string]PlacedItem, pages map[string
 	if e := itemEvent(state, items, userID, c.itemsFor(userID)); len(e.Changed)+len(e.Removed) > 0 {
 		events = append(events, e)
 	}
-	if e := pageEvent(state, pages, userID, c.Pages); len(e.Changed)+len(e.Removed) > 0 {
+	if e := pageEvent(state, pages, userID, c.pagesFor(userID)); len(e.Changed)+len(e.Removed) > 0 {
 		events = append(events, e)
 	}
 	if e := commentEvent(state, items, userID, c.Discussions); len(e.Changed) > 0 {
+		events = append(events, e)
+	}
+	if e := pageCommentEvent(state, pages, userID, c.PageDiscussions); len(e.Changed) > 0 {
 		events = append(events, e)
 	}
 	for _, scopeID := range c.Views {
@@ -236,6 +256,18 @@ func commentEvent(state AccessState, items map[string]PlacedItem, userID string,
 	for _, id := range ids {
 		item, stored := items[id]
 		if stored && !item.Trashed && !slices.Contains(event.Changed, id) && item.views(state, userID, id) {
+			event.Changed = append(event.Changed, id)
+		}
+	}
+	return event
+}
+
+// pageCommentEvent is commentEvent for pages.
+func pageCommentEvent(state AccessState, pages map[string]PlacedPage, userID string, ids []string) LiveEvent {
+	event := LiveEvent{Kind: LivePageComments}
+	for _, id := range ids {
+		page, stored := pages[id]
+		if stored && !page.Trashed && !slices.Contains(event.Changed, id) && state.DecideOnPage(userID, page.PageAccess).Allows(ViewPage) {
 			event.Changed = append(event.Changed, id)
 		}
 	}

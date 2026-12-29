@@ -24,6 +24,8 @@ type itemDetailReader interface {
 	textReferenceReader
 	subscriptionReader
 	conversionReader
+	passageReader
+	visiblePageReader
 }
 
 // itemPlaceReader reads the lists of work items and what work items there can be.
@@ -49,6 +51,8 @@ type WorkItemSnapshot interface {
 	startReader
 	attachmentReader
 	commentReader
+	PageAccessReader
+	PageUpdateReader
 	workItemQueryReader
 	// WorkItemAt returns the work item with a current or former key, whose identifier is
 	// written in capitals, or NotFound.
@@ -82,6 +86,9 @@ type WorkItemWriter interface {
 	draftEnder
 	attachmentWriter
 	commentWriter
+	PageAccessReader
+	PageUpdateReader
+	passageWriter
 	subscriptionWriter
 	// InsertWorkItem stores i under the next key of its project, which nobody had before.
 	// It ignores the key of i and its custom fields. Its creator assigned the assignees.

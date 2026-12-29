@@ -260,6 +260,8 @@ const (
 	// CommentAssigneeIneligible rejects the assignment of a comment to anybody but a member with an
 	// enabled Staff identity who may view the work item. It does not say why.
 	CommentAssigneeIneligible Failure = "COMMENT_ASSIGNEE_INELIGIBLE"
+	// UnknownPassage rejects a selection that leads to no text of the stored page.
+	UnknownPassage Failure = "UNKNOWN_PASSAGE"
 	// UnknownThread rejects a reply to something that is not the start of a thread of the work
 	// item.
 	UnknownThread Failure = "UNKNOWN_THREAD"

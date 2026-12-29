@@ -30,8 +30,9 @@ type PageUpkeepRepo interface {
 	// snapshot. It reports false, and changes nothing, when somebody else replaced that
 	// snapshot meanwhile. Later updates stay as they are.
 	CompactPage(ctx context.Context, pageID string, former int64, snapshot PageUpdate) (bool, error)
-	// SettlePage stores the text of the page at the revision, unless a later one is stored.
-	SettlePage(ctx context.Context, pageID string, revision int64, text string) error
+	// SettlePage stores the text of the page, and has follow change what else depends on the content in the same
+	// transaction. It does neither when the page is gone or was settled at that revision or a later one.
+	SettlePage(ctx context.Context, page SettledPage, follow func(w PageSettler, workspaceID string) error) error
 }
 
 // PageUpkeepQueue hands the ID of a page to background workers.
@@ -87,16 +88,18 @@ func (k *PageKeeper) enqueue(ctx context.Context) error {
 // skipped (nothing to do) and error.
 const PageUpkeepJob = "page_upkeep"
 
-// PageUpkeep brings the text for searches up to date and joins the updates of a page once there
-// are many.
+// PageUpkeep brings the text for searches up to date, tells people of new mentions, follows the passages
+// to which discussions refer, and joins the updates of a page once there are many.
 type PageUpkeep struct {
 	Repo     PageUpkeepRepo
 	Contents PageContents
 	// CompactAfter is how many updates a page gathers before they become a snapshot. It happens
 	// before when they take more than PageContents.MaxBytes.
 	CompactAfter int
-	Logger       *slog.Logger
-	Jobs         JobRecorder // Optional.
+	// Outbox records who is mentioned.
+	Outbox *Outbox
+	Logger *slog.Logger
+	Jobs   JobRecorder // Optional.
 }
 
 // Settle does so for the page. It can run any number of times, at once with other workers and
@@ -140,7 +143,14 @@ func (u *PageUpkeep) Settle(ctx context.Context, pageID string) error {
 			u.Logger.InfoContext(ctx, "page updates compacted", "page_id", pageID, "updates", pending)
 		}
 	}
-	if err := u.Repo.SettlePage(ctx, pageID, revision, content.PlainText()); err != nil {
+	mentions, open := doc.Mentions(), openPage{doc: doc, revision: revision, text: content.textWithPositions()}
+	err = u.Repo.SettlePage(ctx, SettledPage{ID: pageID, Revision: revision, Text: content.PlainText()}, func(w PageSettler, workspaceID string) error {
+		if err := u.announceMentions(ctx, w, workspaceID, pageID, mentions); err != nil {
+			return err
+		}
+		return followPassages(ctx, w, open, pageID)
+	})
+	if err != nil {
 		return err
 	}
 	outcome = done

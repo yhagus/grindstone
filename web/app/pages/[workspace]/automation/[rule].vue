@@ -81,15 +81,18 @@ async function include(branch: AutomationRulePlace): Promise<void> {
   <div class="space-y-10">
     <WorkspaceAccessNotice :workspace="workspace" />
 
-    <div v-if="isMissing" class="space-y-4">
-      <h1 class="text-3xl font-semibold tracking-tight">{{ messages.rule.missing }}</h1>
-      <p class="text-muted-foreground">{{ messages.rule.missingDetail }}</p>
-      <NuxtLink
-        :to="`/${workspace.slug}/automation`"
-        :class="buttonVariants({ class: 'touch-target' })"
-      >
-        {{ messages.rule.backToList }}
-      </NuxtLink>
+    <div v-if="isMissing" class="space-y-10">
+      <div class="space-y-4">
+        <h1 class="text-3xl font-semibold tracking-tight">{{ messages.rule.missing }}</h1>
+        <p class="text-muted-foreground">{{ messages.rule.missingDetail }}</p>
+        <NuxtLink
+          :to="`/${workspace.slug}/automation`"
+          :class="buttonVariants({ class: 'touch-target' })"
+        >
+          {{ messages.rule.backToList }}
+        </NuxtLink>
+      </div>
+      <AutomationRuleRuns :key="ruleId" :workspace="workspace" :rule-id="ruleId" is-gone />
     </div>
     <LoadFailure v-else-if="failure" :error="failure" @retry="reload" />
     <p v-else-if="!rule" role="status" class="text-muted-foreground">{{ messages.loading }}</p>
@@ -139,6 +142,7 @@ async function include(branch: AutomationRulePlace): Promise<void> {
         :exclude="exclude"
         :include="include"
       />
+      <AutomationRuleRuns :key="`runs:${rule.id}`" :workspace="workspace" :rule-id="rule.id" />
     </template>
     <LeaveConfirmation :is-edited="hasUnsavedEdits && !isDeleted" :detail="common.leave.unsaved" />
   </div>

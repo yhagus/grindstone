@@ -25,6 +25,11 @@ useLiveWorkspace(props.workspace.id);
 const view = computed(() => readInboxView(route.query.view));
 const inbox = useInbox(props.workspace.id, () => view.value);
 const { entries, failure, hasMore, losses, arrivals } = inbox;
+const canOpenRuns = useItemAutomationAccess(props.workspace.id, () =>
+  (entries.value ?? []).flatMap(({ notifications }) =>
+    notifications.flatMap(({ automation, item }) => (automation && item ? item.id : [])),
+  ),
+);
 
 const chosenKeys = ref<ReadonlySet<string>>(new Set());
 const chosen = computed(() =>
@@ -232,6 +237,7 @@ async function markAllRead(): Promise<void> {
             :entry="entry"
             :latest="entry.notifications[0]"
             :view="view"
+            :can-open-runs="canOpenRuns"
             @update:chosen="setChosen(entry.groupKey, $event)"
             @act="(action, until) => act(action, [entry], until)"
             @ask-end="askSnoozeEnd([entry])"

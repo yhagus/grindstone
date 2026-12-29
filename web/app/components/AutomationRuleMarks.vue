@@ -33,13 +33,6 @@ const marks = computed<Mark[]>(() => {
 
 <template>
   <span class="inline-flex flex-wrap gap-1">
-    <span
-      v-for="{ icon, text, colors } in marks"
-      :key="text"
-      class="inline-flex min-h-5 shrink-0 items-center gap-1 rounded-sm py-0.5 pr-[6px] pl-1 text-xs font-medium"
-      :class="colors"
-    >
-      <component :is="icon" aria-hidden="true" class="size-4 shrink-0" />{{ text }}
-    </span>
+    <AutomationMark v-for="mark in marks" :key="mark.text" v-bind="mark" class="shrink-0" />
   </span>
 </template>

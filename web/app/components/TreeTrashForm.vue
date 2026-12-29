@@ -18,9 +18,11 @@ const deadline = useTrashDeadline(props.tree.workspaceId, () => messages.value.t
 const contents = computed(() => {
   if (props.entry.kind === "list") return undefined;
   const [, ...entries] = listBranch(props.tree, props.entry);
-  if (entries.length === 0) return messages.value.trash.nothingSeen;
-  const folderCount = entries.filter(({ kind }) => kind === "folder").length;
-  return messages.value.trash.contents(folderCount, entries.length - folderCount);
+  const { nothingSeen, contents: describeContents, subpages } = messages.value.trash;
+  if (entries.length === 0) return nothingSeen;
+  const count = (counted: TreeEntryKind) => entries.filter(({ kind }) => kind === counted).length;
+  if (props.entry.kind === "page") return subpages(count("page"));
+  return describeContents(count("folder"), count("list"), count("page"));
 });
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {

@@ -1,6 +1,6 @@
 import type { components } from "../generated/api";
 import { nameWorkItem } from "./workItems";
-import { isPermitted, listBranch } from "./workspaceTree";
+import { canAdd, listBranch } from "./workspaceTree";
 import type { ReachedEntry, WorkspaceTree } from "./workspaceTree";
 
 /** Something that was deleted, with everything that went to the Trash together with it. */
@@ -21,14 +21,13 @@ export function findPurgeDate(retentionDays: number): string {
   return new Date(Date.now() + retentionDays * DAY_IN_MS).toISOString();
 }
 
-/** Where in its project the user may restore a deleted folder or list to, in the order of the tree. */
+/** Where in its project the user may restore a deleted folder, list or page to, in the order of the tree. */
 export function listRestorePlaces(tree: WorkspaceTree, item: TrashedItem): ReachedEntry[] {
   const project = tree.find(item.projectId);
   // A work item returns to its own list and nowhere else.
-  if (!project || item.kind === "project" || item.kind === "work_item") return [];
-  const permission = `${item.kind}.create` as const;
+  const { kind } = item;
+  if (!project || kind === "project" || kind === "work_item") return [];
   return listBranch(tree, project).filter(
-    (entry): entry is ReachedEntry =>
-      !entry.isPathOnly && entry.kind !== "list" && isPermitted(tree, entry, permission),
+    (entry): entry is ReachedEntry => !entry.isPathOnly && canAdd(tree, entry, kind),
   );
 }

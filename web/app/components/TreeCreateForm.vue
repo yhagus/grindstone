@@ -3,8 +3,12 @@ import { CircleAlert } from "@lucide/vue";
 
 import { treeMessages } from "~/messages/tree";
 
-/** Adds a folder or list to `container`, which is a project or folder. */
-const props = defineProps<{ workspaceId: string; kind: NodeKind; container: ReachedEntry }>();
+/** Adds a folder or list to `container`, which is a project or folder. Pages have `<PageCreateForm>`. */
+const props = defineProps<{
+  workspaceId: string;
+  kind: Exclude<NodeKind, "page">;
+  container: ReachedEntry;
+}>();
 const emit = defineEmits<{ created: [node: { name: string }] }>();
 
 const messages = useMessages(treeMessages);

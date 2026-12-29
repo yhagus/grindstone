@@ -32,9 +32,9 @@ export function useInboxTexts(): InboxTexts {
       const { item, reminder } = notification;
       return item ? nameWorkItem(item) : nameReminder(reminder ?? { note: "" });
     },
-    describe({ kind, actor: person, comment, change, dueDate, reminder }) {
+    describe({ kind, actor: person, automation, comment, change, dueDate, reminder }) {
       const { notifications } = messages.value;
-      const actor = person?.name ?? itemTexts.value.details.deletedUser;
+      const actor = person?.name ?? automation?.ruleName ?? itemTexts.value.details.deletedUser;
       switch (kind) {
         case "assigned_item":
           return notifications.assigned_item(actor);
@@ -52,6 +52,8 @@ export function useInboxTexts(): InboxTexts {
             : describeChange(actor, change);
         case "due":
           return dueDate ? notifications.dueOn(formatCalendarDate(dueDate)) : notifications.due;
+        case "automation":
+          return notifications.automation(actor);
         case "reminder":
           return describeSource(reminder?.source);
         default:

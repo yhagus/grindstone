@@ -92,6 +92,7 @@ export const inboxMessages = defineMessages({
       fields: (actor: string, fields: string) => `${actor} changed: ${fields}`,
       due: "The due date is near",
       dueOn: (day: string) => `Due on ${day}`,
+      automation: (rule: string) => `${rule} notified you of this work item`,
     },
     following: {
       follow: "Follow",
@@ -188,6 +189,7 @@ export const inboxMessages = defineMessages({
       fields: (actor: string, fields: string) => `${actor} mengubah: ${fields}`,
       due: "Tenggatnya sudah dekat",
       dueOn: (day: string) => `Jatuh tempo pada ${day}`,
+      automation: (rule: string) => `${rule} memberi tahu Anda tentang item kerja ini`,
     },
     following: {
       follow: "Ikuti",

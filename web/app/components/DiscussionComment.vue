@@ -37,7 +37,12 @@ const questionId = useId();
 
 const isFirst = computed(() => props.comment.id === props.thread.comment.id);
 const isLinked = computed(() => props.comment.id === linkedId.value);
-const author = computed(() => props.comment.author?.name ?? itemTexts.value.details.deletedUser);
+const author = computed(
+  () =>
+    props.comment.author?.name ??
+    props.comment.automation?.ruleName ??
+    itemTexts.value.details.deletedUser,
+);
 const label = computed(() =>
   props.comment.isDeleted ? messages.value.deleted : messages.value.comment(author.value),
 );

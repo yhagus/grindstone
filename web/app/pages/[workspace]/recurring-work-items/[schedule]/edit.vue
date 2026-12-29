@@ -25,7 +25,7 @@ announceBreadcrumbs(() => [
 ]);
 
 const obstacle = computed(() => findScheduleObstacle(props.tree, props.schedule));
-const canEdit = computed(() => !obstacle.value || obstacle.value === "trashed");
+const canEdit = computed(() => canEditSchedule(obstacle.value));
 </script>
 
 <template>

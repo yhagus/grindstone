@@ -31,6 +31,7 @@ export const WORKFLOW_READING_PERMISSIONS_ANYWHERE: readonly WorkspacePermission
   "membership.assign_roles",
   "project.update",
   "list.update",
+  "automation.manage",
 ];
 
 /** Each of them lets a member read the workflows when they have it in the whole workspace. */
@@ -40,6 +41,7 @@ export const WORKFLOW_READING_PERMISSIONS: readonly WorkspacePermission[] = [
   "project.create",
   "project.update",
   "list.update",
+  "automation.manage",
 ];
 
 /** A status that the user has not described yet. It starts in the first category. */

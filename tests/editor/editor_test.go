@@ -15,4 +15,5 @@ func TestEditor(t *testing.T) {
 	t.Run("access", func(t *testing.T) { testAccess(t, in) })
 	t.Run("sessions", func(t *testing.T) { testSessions(t, in) })
 	t.Run("written by the application", func(t *testing.T) { testApplicationContent(t, in) })
+	t.Run("passages", func(t *testing.T) { testPassages(t, in) })
 }

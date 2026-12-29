@@ -52,6 +52,8 @@ type ProjectView struct {
 	// The work items that the caller may view, without the archived ones. Only a request for
 	// one project counts them.
 	WorkItemCount *int32 `protobuf:"varint,16,opt,name=work_item_count,json=workItemCount,proto3,oneof" json:"work_item_count,omitempty"`
+	// Whether people record the time that they spend on the work items.
+	TimeTracking  bool `protobuf:"varint,17,opt,name=time_tracking,json=timeTracking,proto3" json:"time_tracking,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -196,6 +198,13 @@ func (x *ProjectView) GetWorkItemCount() int32 {
 		return *x.WorkItemCount
 	}
 	return 0
+}
+
+func (x *ProjectView) GetTimeTracking() bool {
+	if x != nil {
+		return x.TimeTracking
+	}
+	return false
 }
 
 type ListProjectsRequest struct {
@@ -586,8 +595,10 @@ type UpdateProjectRequest struct {
 	StatusReplacements *StatusReplacements `protobuf:"bytes,14,opt,name=status_replacements,json=statusReplacements,proto3" json:"status_replacements,omitempty"`
 	// That of the WorkflowImpact that the caller saw.
 	ImpactRevision *string `protobuf:"bytes,15,opt,name=impact_revision,json=impactRevision,proto3,oneof" json:"impact_revision,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Without it nobody starts a timer or enters time, and running timers pause.
+	TimeTracking  *bool `protobuf:"varint,16,opt,name=time_tracking,json=timeTracking,proto3,oneof" json:"time_tracking,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateProjectRequest) Reset() {
@@ -723,6 +734,13 @@ func (x *UpdateProjectRequest) GetImpactRevision() string {
 		return *x.ImpactRevision
 	}
 	return ""
+}
+
+func (x *UpdateProjectRequest) GetTimeTracking() bool {
+	if x != nil && x.TimeTracking != nil {
+		return *x.TimeTracking
+	}
+	return false
 }
 
 type GetProjectWorkflowImpactRequest struct {
@@ -1073,7 +1091,7 @@ var File_api_workspace_v1_project_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\n" +
-	"\x1eapi/workspace/v1/project.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/workflow.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf1\x05\n" +
+	"\x1eapi/workspace/v1/project.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/workflow.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x96\x06\n" +
 	"\vProjectView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
@@ -1099,7 +1117,8 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
 	"\vworkflow_id\x18\x0f \x01(\tR\n" +
 	"workflowId\x12+\n" +
-	"\x0fwork_item_count\x18\x10 \x01(\x05H\x01R\rworkItemCount\x88\x01\x01\x1aS\n" +
+	"\x0fwork_item_count\x18\x10 \x01(\x05H\x01R\rworkItemCount\x88\x01\x01\x12#\n" +
+	"\rtime_tracking\x18\x11 \x01(\bR\ftimeTracking\x1aS\n" +
 	"\aFeature\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1c\n" +
@@ -1158,7 +1177,7 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12A\n" +
 	"\n" +
 	"identifier\x18\x02 \x01(\tB!\xbaH\x1er\x1c2\x1a^[A-Za-z][A-Za-z0-9]{1,9}$R\n" +
-	"identifier\"\xb0\t\n" +
+	"identifier\"\xec\t\n" +
 	"\x14UpdateProjectRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -1184,7 +1203,9 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"workflowId\x88\x01\x01\x12U\n" +
 	"\x13status_replacements\x18\x0e \x01(\v2$.api.workspace.v1.StatusReplacementsR\x12statusReplacements\x128\n" +
 	"\x0fimpact_revision\x18\x0f \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\x01H\tR\x0eimpactRevision\x88\x01\x01B\a\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01H\tR\x0eimpactRevision\x88\x01\x01\x12(\n" +
+	"\rtime_tracking\x18\x10 \x01(\bH\n" +
+	"R\ftimeTracking\x88\x01\x01B\a\n" +
 	"\x05_nameB\r\n" +
 	"\v_identifierB\x0e\n" +
 	"\f_descriptionB\a\n" +
@@ -1196,7 +1217,8 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\n" +
 	"_time_zoneB\x0e\n" +
 	"\f_workflow_idB\x12\n" +
-	"\x10_impact_revision\"\xdc\x01\n" +
+	"\x10_impact_revisionB\x10\n" +
+	"\x0e_time_tracking\"\xdc\x01\n" +
 	"\x1fGetProjectWorkflowImpactRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +

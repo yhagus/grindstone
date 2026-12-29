@@ -22,6 +22,7 @@ type project struct {
 	ArchivedAt                                                                               *time.Time
 	// WorkflowID is empty without a default.
 	WorkflowID           string
+	TimeTracking         bool
 	CreatedAt, UpdatedAt time.Time
 }
 
@@ -437,7 +438,7 @@ func testPrivateProjects(t *testing.T, a identityAdmin) {
 	}
 	b, _ := apiHTTP(t, a.base, "GET", s.path("projects/"+open.ID), "", member, 200, "")
 	if got := decoded[project](t, b).Permissions; !slices.Equal(got, []string{"folder.view", "folder.create", "folder.update", "list.create", "list.update",
-		"page.view", "page.create", "page.comment", "page.edit", "comment.create", "attachment.create", "approval.request", "work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
+		"page.view", "page.create", "page.comment", "page.edit", "comment.create", "time_entry.create", "attachment.create", "approval.request", "work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive"}) {
 		t.Errorf("a Member may %v, want what the preset grants", got)
 	}
@@ -548,7 +549,7 @@ func testProjectReopening(t *testing.T, a identityAdmin) {
 	}
 	id, keeper := s.member(t, "project-reopening-keeper")
 	s.assign(t, p.ID, id, s.role(t, "Keeper", all("project.update", "membership.assign_roles", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "cycle.manage", "module.manage", "automation.view", "automation.manage", "comment.moderate")...))
+		"list.create", "list.update", "list.delete", "trash.purge", "cycle.manage", "module.manage", "automation.view", "automation.manage", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage")...))
 	for _, permission := range []string{"page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "comment.create", "attachment.create", "approval.request", "work_item.view", "work_item.view_field", "work_item.edit_field",
 		"work_item.create", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete"} {
 		a.state.AddGrant(t, s.roles(t)["Keeper"].ID, permission, "ALL", "")

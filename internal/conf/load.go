@@ -98,6 +98,9 @@ func readDefaults() (map[string]string, error) {
 	return defaults, nil
 }
 
+// maxTimesheetRows keeps the largest file of a timesheet within some hundred megabytes of memory.
+const maxTimesheetRows = 100_000
+
 // build checks the settings that lookup returns and converts them.
 func build(mode string, lookup func(string) string) (*Config, error) {
 	var err error
@@ -116,7 +119,7 @@ func build(mode string, lookup func(string) string) (*Config, error) {
 		SeedAdminEmail:      lookup("SEED_ADMIN_EMAIL"),
 		SeedAdminPassword:   lookup("SEED_ADMIN_PASSWORD"),
 	}
-	for key, target := range map[string]*int32{"ACCESS_TOKEN_TTL": &cfg.AccessTokenSeconds, "REFRESH_TOKEN_TTL": &cfg.RefreshTokenSeconds, "SESSION_ABSOLUTE_TTL": &cfg.SessionAbsoluteSeconds, "EMAIL_VERIFICATION_TTL": &cfg.EmailVerificationSeconds, "PASSWORD_RESET_TTL": &cfg.PasswordResetSeconds, "INVITATION_TTL": &cfg.InvitationSeconds, "REQUEST_TIMEOUT": &cfg.RequestTimeoutSeconds} {
+	for key, target := range map[string]*int32{"ACCESS_TOKEN_TTL": &cfg.AccessTokenSeconds, "REFRESH_TOKEN_TTL": &cfg.RefreshTokenSeconds, "SESSION_ABSOLUTE_TTL": &cfg.SessionAbsoluteSeconds, "EMAIL_VERIFICATION_TTL": &cfg.EmailVerificationSeconds, "PASSWORD_RESET_TTL": &cfg.PasswordResetSeconds, "INVITATION_TTL": &cfg.InvitationSeconds, "REQUEST_TIMEOUT": &cfg.RequestTimeoutSeconds, "TIMESHEET_EXPORT_TTL": &cfg.TimesheetExportSeconds} {
 		*target, err = parseSeconds(lookup(key))
 		if err != nil {
 			return nil, fmt.Errorf("%s must be a positive whole-second duration", key)
@@ -126,6 +129,11 @@ func build(mode string, lookup func(string) string) (*Config, error) {
 	if err != nil {
 		return nil, errors.New("DB_BUNDLED must be true or false")
 	}
+	rows, err := strconv.ParseInt(lookup("TIMESHEET_MAX_ROWS"), 10, 32)
+	if err != nil || rows < 1 || rows > maxTimesheetRows {
+		return nil, fmt.Errorf("TIMESHEET_MAX_ROWS must be a whole number from 1 to %d", maxTimesheetRows)
+	}
+	cfg.TimesheetMaxRows = int32(rows)
 	if err := loadWorker(cfg, lookup); err != nil {
 		return nil, err
 	}
@@ -265,6 +273,11 @@ func loadWorker(cfg *Config, lookup func(string) string) error {
 		return errors.New("REMINDER_DISPATCH_INTERVAL must be a whole-second duration from 1s to 1h")
 	}
 	cfg.ReminderDispatchIntervalSeconds = int32(d / time.Second)
+	d, err = time.ParseDuration(lookup("RECURRENCE_DISPATCH_INTERVAL"))
+	if err != nil || d < time.Second || d > time.Hour || d%time.Second != 0 {
+		return errors.New("RECURRENCE_DISPATCH_INTERVAL must be a whole-second duration from 1s to 1h")
+	}
+	cfg.RecurrenceDispatchIntervalSeconds = int32(d / time.Second)
 	d, err = time.ParseDuration(lookup("NOTIFICATION_INTERVAL"))
 	if err != nil || d < time.Second || d > time.Hour || d%time.Second != 0 {
 		return errors.New("NOTIFICATION_INTERVAL must be a whole-second duration from 1s to 1h")

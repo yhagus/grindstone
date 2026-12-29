@@ -1,13 +1,13 @@
 /**
- * Loads the next work items for a button in `frame`. When the button goes with the last ones, the focus moves
- * to the first work item that came, or to the button that tries again.
+ * Loads the next items of a list, such as work items, for the only button in `frame`. When the button goes with
+ * the last ones, the focus moves to the first item that came, or to the button that tries again.
  */
-export function useShowMore(
+export function useShowMore<Item extends { id: string }>(
   frame: Readonly<Ref<HTMLElement | null>>,
   source: {
     load: () => Promise<void>;
-    readItems: () => readonly WorkItem[];
-    focusItem: (item: WorkItem) => void;
+    readItems: () => readonly Item[];
+    focusItem: (item: Item) => void;
   },
 ): () => Promise<void> {
   return async () => {

@@ -36,17 +36,17 @@ func all(permissions ...string) []roleGrant {
 // The grants of the presets, by name.
 var (
 	guestGrants  = all("comment.create", "folder.view", "page.comment", "page.view", "work_item.view", "work_item.view_field")
-	memberGrants = all("approval.request", "attachment.create", "comment.create", "folder.create", "folder.update", "folder.view", "list.create", "list.update", "page.comment", "page.create", "page.edit", "page.view", "work_item.archive", "work_item.create",
+	memberGrants = all("approval.request", "attachment.create", "comment.create", "folder.create", "folder.update", "folder.view", "list.create", "list.update", "page.comment", "page.create", "page.edit", "page.view", "time_entry.create", "work_item.archive", "work_item.create",
 		"work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.view", "work_item.view_field")
 	adminPresetGrants = all("approval.request", "attachment.create", "automation.manage", "automation.view", "comment.create", "comment.moderate", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
 		"list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.comment", "page.create", "page.delete", "page.edit", "page.share", "page.view",
-		"project.create", "project.delete", "project.update", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
+		"project.create", "project.delete", "project.update", "recurring_work_item.manage", "time_entry.create", "time_entry.edit_others", "time_entry.view_others", "timesheet.export", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.update")
 	ownerGrants = all("approval.request", "attachment.create", "automation.manage", "automation.view", "comment.create", "comment.moderate", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
 		"list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.comment", "page.create", "page.delete", "page.edit", "page.share", "page.view",
-		"project.create", "project.delete", "project.update", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
+		"project.create", "project.delete", "project.update", "recurring_work_item.manage", "time_entry.create", "time_entry.edit_others", "time_entry.view_others", "timesheet.export", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.manage_roles", "workspace.update")
 )
 
@@ -329,6 +329,11 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"page.delete", "page", always, "NONE", true},
 		{"comment.create", "comment", always, "NONE", true},
 		{"comment.moderate", "comment", always, "NONE", true},
+		{"time_entry.create", "time_entry", always, "NONE", true},
+		{"time_entry.view_others", "time_entry", always, "NONE", true},
+		{"time_entry.edit_others", "time_entry", always, "NONE", true},
+		{"recurring_work_item.manage", "recurring_work_item", always, "NONE", true},
+		{"timesheet.export", "timesheet", always, "NONE", true},
 		{"attachment.create", "attachment", conditional, "NONE", true},
 		{"approval.request", "approval", conditional, "NONE", true},
 		{"work_item.view", "work_item", conditional, "NONE", true},

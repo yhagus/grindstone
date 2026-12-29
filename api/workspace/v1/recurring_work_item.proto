@@ -1,0 +1,289 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// RecurringWorkItemService manages schedules on which a list gets new work items.
+service RecurringWorkItemService {
+  rpc ListRecurringWorkItems(ListRecurringWorkItemsRequest) returns (ListRecurringWorkItemsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/recurring-work-items"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetRecurringWorkItem(GetRecurringWorkItemRequest) returns (RecurringWorkItemView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // PreviewRecurringWorkItem shows when a schedule would be due, and saves nothing.
+  rpc PreviewRecurringWorkItem(PreviewRecurringWorkItemRequest) returns (RecurringWorkItemPreview) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/recurring-work-items/preview" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateRecurringWorkItem(CreateRecurringWorkItemRequest) returns (RecurringWorkItemView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/recurring-work-items" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateRecurringWorkItem(UpdateRecurringWorkItemRequest) returns (RecurringWorkItemView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc PauseRecurringWorkItem(PauseRecurringWorkItemRequest) returns (RecurringWorkItemView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/pause" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ResumeRecurringWorkItem goes on with the next date from now. It makes up for nothing that
+  // the pause left out.
+  rpc ResumeRecurringWorkItem(ResumeRecurringWorkItemRequest) returns (RecurringWorkItemView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/resume" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteRecurringWorkItem(DeleteRecurringWorkItemRequest) returns (DeleteRecurringWorkItemResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ListRecurringWorkItemOccurrences shows what became of the dates on which a schedule was due.
+  rpc ListRecurringWorkItemOccurrences(ListRecurringWorkItemOccurrencesRequest) returns (ListRecurringWorkItemOccurrencesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/occurrences"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // RetryRecurringWorkItemOccurrence tries once more to create the work item of a failed
+  // occurrence, as the schedule is now.
+  rpc RetryRecurringWorkItemOccurrence(RetryRecurringWorkItemOccurrenceRequest) returns (RecurringWorkItemOccurrence) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/occurrences/{occurrence_id}/retry"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// Recurrence is a pattern of dates. A member that the pattern does not use is absent.
+message Recurrence {
+  // daily, weekly on weekdays, monthly on a day, quarterly on a day of one month of each
+  // quarter, or custom, which counts units from the start date.
+  string pattern = 1 [(buf.validate.field).string = {
+    in: ["daily", "weekly", "monthly", "quarterly", "custom"]
+  }];
+  // For weekly, and for custom with weeks.
+  repeated string weekdays = 2 [(buf.validate.field).repeated = {
+    max_items: 7
+    unique: true
+    items: {
+      string: {
+        in: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+      }
+    }
+  }];
+  // The day of the month, for monthly and quarterly, and for custom with months. In a month
+  // without it the last day counts.
+  optional int32 day = 3 [(buf.validate.field).int32 = {gte: 1 lte: 31}];
+  // The first, second or third month of each quarter. For quarterly.
+  optional int32 quarter_month = 4 [(buf.validate.field).int32 = {gte: 1 lte: 3}];
+  // Every how many units it recurs. For custom.
+  optional int32 interval = 5 [(buf.validate.field).int32 = {gte: 1 lte: 365}];
+  // day, week or month. For custom.
+  optional string unit = 6 [(buf.validate.field).string = {
+    in: ["day", "week", "month"]
+  }];
+}
+
+// RecurringDate is one date of a schedule.
+message RecurringDate {
+  // YYYY-MM-DDTHH:MM, as the clocks in the time zone of the schedule show it.
+  string local_time = 1;
+  // How far these are from UTC then, such as +02:00.
+  string utc_offset = 2;
+  google.protobuf.Timestamp at = 3;
+}
+
+message RecurringWorkItemView {
+  message List {
+    string id = 1;
+    string name = 2;
+    string project_id = 3;
+    // False while the list is in the Trash.
+    bool is_available = 4;
+  }
+  message Person {
+    string id = 1;
+    string name = 2;
+  }
+  string id = 1;
+  string name = 2;
+  // The list that gets the work items.
+  List list = 3;
+  Recurrence recurrence = 4;
+  // The IANA name of the time zone in which the dates and the time count.
+  string time_zone = 5;
+  // YYYY-MM-DD.
+  string start_date = 6;
+  // YYYY-MM-DD, the last day on which it can recur. Empty for no end.
+  string end_date = 7;
+  // HH:MM.
+  string time_of_day = 8;
+  // What the work items start with, without what the caller may not view.
+  SavedWorkItemValues values = 9;
+  // Whether there are values that the caller may not view.
+  bool has_hidden_values = 10;
+  bool is_paused = 11;
+  // Absent while it is paused and after its last date.
+  optional RecurringDate next = 12;
+  // With whose access it creates work items: who last saved or resumed it. Absent once the
+  // account is deleted.
+  optional Person responsible = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+  // How many of its dates still have a failure instead of a work item.
+  int32 failed_occurrences = 16;
+}
+
+message ListRecurringWorkItemsRequest {
+  string workspace_id = 1;
+  // Without it those of every list where the caller manages them.
+  optional string list_id = 2 [(buf.validate.field).string.uuid = true];
+}
+message ListRecurringWorkItemsResponse {
+  // By name.
+  repeated RecurringWorkItemView items = 1;
+}
+message GetRecurringWorkItemRequest {
+  string workspace_id = 1;
+  string schedule_id = 2;
+}
+
+// PreviewRecurringWorkItemRequest has the members of CreateRecurringWorkItemRequest that decide
+// about dates and work items.
+message PreviewRecurringWorkItemRequest {
+  string workspace_id = 1;
+  string list_id = 2 [(buf.validate.field).string.uuid = true];
+  Recurrence recurrence = 3 [(buf.validate.field).required = true];
+  // The pattern and the exceptions are those of UpdatePreferencesRequest.
+  string time_zone = 4 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^[A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*$"
+    not_in: ["Local", "Factory"]
+  }];
+  string start_date = 5 [(buf.validate.field).string.len = 10];
+  optional string end_date = 6 [(buf.validate.field).string.max_len = 10];
+  string time_of_day = 7 [(buf.validate.field).string.pattern = "^([01][0-9]|2[0-3]):[0-5][0-9]$"];
+  // Without them nobody checks them.
+  SavedWorkItemValues values = 8;
+}
+message RecurringWorkItemPreview {
+  // The next ones from now, up to 10.
+  repeated RecurringDate dates = 1;
+}
+message CreateRecurringWorkItemRequest {
+  string workspace_id = 1;
+  string list_id = 2 [(buf.validate.field).string.uuid = true];
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  Recurrence recurrence = 4 [(buf.validate.field).required = true];
+  // The pattern and the exceptions are those of UpdatePreferencesRequest.
+  string time_zone = 5 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^[A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*$"
+    not_in: ["Local", "Factory"]
+  }];
+  string start_date = 6 [(buf.validate.field).string.len = 10];
+  // Empty for no end.
+  optional string end_date = 7 [(buf.validate.field).string.max_len = 10];
+  string time_of_day = 8 [(buf.validate.field).string.pattern = "^([01][0-9]|2[0-3]):[0-5][0-9]$"];
+  // They need a title.
+  SavedWorkItemValues values = 9 [(buf.validate.field).required = true];
+}
+// UpdateRecurringWorkItemRequest changes the fields that are present, for the work items that
+// are still to come.
+message UpdateRecurringWorkItemRequest {
+  string workspace_id = 1;
+  string schedule_id = 2;
+  // updated_at of the RecurringWorkItemView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string list_id = 4 [(buf.validate.field).string.uuid = true];
+  optional string name = 5 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  Recurrence recurrence = 6;
+  // The pattern and the exceptions are those of UpdatePreferencesRequest.
+  optional string time_zone = 7 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^[A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*$"
+    not_in: ["Local", "Factory"]
+  }];
+  optional string start_date = 8 [(buf.validate.field).string.len = 10];
+  // Empty for no end.
+  optional string end_date = 9 [(buf.validate.field).string.max_len = 10];
+  optional string time_of_day = 10 [(buf.validate.field).string.pattern = "^([01][0-9]|2[0-3]):[0-5][0-9]$"];
+  // They replace all former ones, except those that the caller may not view.
+  SavedWorkItemValues values = 11;
+}
+message PauseRecurringWorkItemRequest {
+  string workspace_id = 1;
+  string schedule_id = 2;
+  // updated_at of the RecurringWorkItemView that the caller saw.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+}
+message ResumeRecurringWorkItemRequest {
+  string workspace_id = 1;
+  string schedule_id = 2;
+  // updated_at of the RecurringWorkItemView that the caller saw.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+}
+message DeleteRecurringWorkItemRequest {
+  string workspace_id = 1;
+  string schedule_id = 2;
+}
+message DeleteRecurringWorkItemResponse {}
+
+// RecurringWorkItemOccurrence is what became of one date of a schedule.
+message RecurringWorkItemOccurrence {
+  message Item {
+    string id = 1;
+    string key = 2;
+    string title = 3;
+  }
+  message RefusedField {
+    // The key of the field, as in the history of a work item.
+    string key = 1;
+    // The name of a custom field. Absent for any other field and for a deleted one.
+    optional string name = 2;
+    // Whether the field is required and has no value. Otherwise its value is not possible.
+    bool is_missing = 3;
+  }
+  message Failure {
+    string reason = 1;
+    // The fields that VALUES_REFUSED is about, as far as the caller may view them.
+    repeated RefusedField fields = 2;
+    // Whether there are fields that the caller may not view, or that the responsible person
+    // may not.
+    bool has_hidden_fields = 3;
+  }
+  string id = 1;
+  RecurringDate scheduled = 2;
+  // created or failed.
+  string state = 3;
+  // Absent for a failure, when the work item is deleted and when the caller may not view it.
+  optional Item item = 4;
+  // Why there is no work item. Only for failed.
+  optional Failure failure = 5;
+  // When the schedule last tried.
+  google.protobuf.Timestamp attempted_at = 6;
+}
+message ListRecurringWorkItemOccurrencesRequest {
+  string workspace_id = 1;
+  string schedule_id = 2;
+  // next_cursor of the page before.
+  optional string cursor = 3 [(buf.validate.field).string.max_len = 500];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListRecurringWorkItemOccurrencesResponse {
+  // The latest date first.
+  repeated RecurringWorkItemOccurrence items = 1;
+  // Absent on the last page.
+  optional string next_cursor = 2;
+}
+message RetryRecurringWorkItemOccurrenceRequest {
+  string workspace_id = 1;
+  string schedule_id = 2;
+  string occurrence_id = 3;
+}

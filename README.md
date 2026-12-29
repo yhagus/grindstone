@@ -381,6 +381,7 @@ An Administrator manages other users with these operations. A Staff session gets
 - Disabling an identity keeps its roles. Sessions that act under it get 401 on
   their next request, and a refresh moves them to the identity that is left.
   Enabling it again revives no earlier access token.
+- Disabling `staff` pauses the running [timers](#time-on-work-items) of the user in all workspaces.
 - Disabling both identities deactivates the account.
 - An identity added this way has no roles, so it grants nothing yet.
 - The owner of a workspace stays: deleting that user or disabling their `staff`
@@ -547,10 +548,11 @@ navigation of their own in each workspace, which ends with the membership.
 | `expandedBranches` | `[]` | The IDs of up to 500 different projects, folders and pages that are open in the sidebar |
 
 - A list replaces the former one, and `[]` clears it.
-- The destinations are `home`, `inbox`, `my-work`, `projects`, `members`, `access` and `trash` for every member, `roles` for
+- The destinations are `home`, `inbox`, `my-work`, `projects`, `timesheets`, `members`, `access` and `trash` for every member, `roles` for
   whoever may [read the roles](#roles-of-a-workspace), `workflows` for whoever may
   [read the workflows](#workflows), `work-item-settings` for whoever holds `work_item.configure`,
   `custom-fields` for whoever holds `field.manage`,
+  `recurring-work-items` for whoever holds `recurring_work_item.manage` anywhere,
   and `settings` for whoever holds `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
 - A project, folder, list or page can be a favorite of whoever can open it. A list follows the
   folder or project it is in, also after a move.
@@ -646,6 +648,7 @@ project means. The paths below follow `/api/v1/workspaces/{workspaceId}`.
   so it answers 403 `DELEGATION_EXCEEDED` when somebody would receive more than the
   caller holds there. Only permissions that mean something in a project or its folders
   count, so `workspace.manage_roles` does not keep an Admin from opening what they closed.
+- `timeTracking` lets people [record time](#time-on-work-items) in the project. A new project does not.
 - `leadId` and `defaultAssigneeId` name members with an enabled `staff` identity who reach
   the project, or are empty. Anybody else answers 400 `VALIDATION_FAILED`. They give no
   authority. They are checked when they change and when the visibility does.
@@ -1721,6 +1724,7 @@ reads those through the operations above, which apply its rights. Every message 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
   one, and one message can stand for several changes. After a reconnect, read everything again.
 - Whoever begins to [follow](#following-a-work-item) a work item or a page or stops gets it in `changed`, in all of their connections. Nobody else does.
+- The same goes for whoever has [time](#time-on-work-items) on a work item that changes. Others with a right to it learn of it when they read again.
 - Work items that get an estimate, or go into or out of a cycle or module, are in `changed`. A cycle that starts, closes or hands
   its work on is a `refresh`, because it changes what others count.
 - A work item is in `changed` as well when it shows another one that got a new title or key, went to the Trash or came back:
@@ -1782,6 +1786,64 @@ gives a right. The paths follow `/api/v1/workspaces/{workspaceId}`.
   names the rest by `key` and present `name`, and `hasHiddenDropped` says that something is missing that they may not know.
 - The conflicts of an edit are 409 `WORK_ITEM_DRAFT_CHANGED` and `WORK_ITEM_TEMPLATE_CHANGED`. The
   [audit trail](#audit-records) records changes of templates, but not of drafts.
+
+#### Recurring work items
+
+A schedule gives a list new work items, each with its own key, status and history. It needs `recurring_work_item.manage` at the list, which the presets Owner and Admin hold.
+The paths follow `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission besides | Does |
+| --- | --- | --- |
+| `GET …/recurring-work-items?listId=<list ID>` | | Lists the schedules by name. Without `listId` those of every list where the caller manages them |
+| `GET …/recurring-work-items/{scheduleId}` | | Shows one with its `next` date |
+| `POST …/recurring-work-items/preview` | Creating the work item | Shows the next 10 dates from now for the members of a creation, and saves nothing. `name` is not one of them, and `values` can be left out |
+| `POST …/recurring-work-items` with `{"listId": "<list ID>", "name": "Servers", "recurrence": {"pattern": "weekly", "weekdays": ["monday"]}, "timeZone": "Asia/Jakarta", "startDate": "2027-03-01", "timeOfDay": "09:00", "values": {"title": "Check the servers"}}` | Creating the work item | Adds a schedule. `endDate` is optional |
+| `PATCH …/recurring-work-items/{scheduleId}` with `{"updatedAt": "<updatedAt>", "timeOfDay": "10:00"}` | Creating the work item | Changes the given fields. `recurrence` and `values` replace all of the former ones, and an empty `endDate` removes the end |
+| `POST …/recurring-work-items/{scheduleId}/pause` with `{"updatedAt": "<updatedAt>"}` | | Pauses it. Everything else about it stays |
+| `POST …/recurring-work-items/{scheduleId}/resume` with `{"updatedAt": "<updatedAt>"}` | Creating the work item | Goes on with the next date from now |
+| `DELETE …/recurring-work-items/{scheduleId}` | | Deletes it. Its work items stay |
+| `GET …/recurring-work-items/{scheduleId}/occurrences?limit=20&cursor=<nextCursor>` | | Shows what became of its dates, the latest first. `failedOccurrences` of the schedule counts those that still have a failure |
+| `POST …/recurring-work-items/{scheduleId}/occurrences/{occurrenceId}/retry` | | Tries a failed date again and answers with the result |
+
+- A `recurrence` has a `pattern` and what that needs, and nothing else:
+
+  | Pattern | Needs | Falls on |
+  | --- | --- | --- |
+  | `daily` | | Every day |
+  | `weekly` | `weekdays` | These days of each week |
+  | `monthly` | `day` | This day of each month |
+  | `quarterly` | `quarterMonth`, `day` | This day of the first, second or third month of each quarter |
+  | `custom` | `interval` and `unit`: `day`, `week` with `weekdays`, or `month` with `day` | Every so many units from the start date. The first week begins on that date, and the first month is that of the calendar |
+
+- In a month without the `day` its last one counts. The dates and the time count in `timeZone`, whatever anybody prefers. A time that a clock change skips comes as if the clocks
+  had not changed, so 02:30 becomes 03:30, and of a time that comes twice the first one counts.
+- `values` are those of a [template](#drafts-and-templates), but need a `title`. They have to be possible in the list when somebody saves or resumes the schedule: otherwise the answer is that of the creation of a
+  work item, on a member such as `values.typeId`. A schedule without any date from now on answers 400 `VALIDATION_FAILED` on `endDate`.
+- Whoever saves or resumes a schedule becomes its `responsible` person and has to hold every right for its work items. Without a right to view a value they only learn from `hasHiddenValues` that there is one. It stays in
+  their change, but answers 403 `AUTH_FORBIDDEN` when they could not set it, when it is not possible any more, or when they name another list.
+- Every change counts from now. What was due during a pause does not come later, and work items that are there stay as they are.
+- An edit, a pause and a resume of a former state answer 409 `RECURRING_WORK_ITEM_CHANGED`. To pause a paused schedule or to resume one that runs changes nothing.
+- A schedule stays when its list goes to the Trash, with `isAvailable` false, and can get another list. It goes when the list is purged. In an archived project it can only be paused. A list has up to 100.
+- The [audit trail](#audit-records) records every change.
+
+Every `RECURRENCE_DISPATCH_INTERVAL` each worker looks in PostgreSQL for schedules that are due. It locks the workspace, looks again, and stores the work item, its first history entry, the
+occurrence and the next date in one transaction. So several workers and restarts create each work item once. When no worker ran for a while, every date that passed gets its own, the oldest first.
+
+- A work item is created with the access of the `responsible` person at that moment and under the rules of an ordinary creation. Its history begins with `created_by_schedule`, and it shows the schedule in `sourceSchedule`:
+  the name and date of that time, for whoever may view the work item, and an `id` as long as the schedule exists, for whoever manages it.
+- An occurrence is `created` with its `item`, or `failed` with a `failure`. A failure leaves no work item and takes no key, and the schedule goes on with its next date. `item` is missing once the work item is deleted and for callers who may not view it.
+
+  | `reason` | Repair |
+  | --- | --- |
+  | `RESPONSIBLE_DELETED`, `RESPONSIBLE_NOT_MEMBER` | Somebody else saves the schedule and becomes responsible. The second one is also about a missing Staff identity |
+  | `PERMISSION_LOST` | Give the responsible person the rights to manage schedules in the list and to create the work item with every value, or have somebody else save the schedule |
+  | `LIST_UNAVAILABLE` | Restore the list from the Trash, or choose another one |
+  | `PROJECT_ARCHIVED` | Unarchive the project |
+  | `LIST_WITHOUT_WORKFLOW` | Choose a workflow for the list or the project |
+  | `VALUES_REFUSED` | Change the values in `fields`. `isMissing` is a required field without a value. `hasHiddenFields` says that there are fields that the caller or the responsible person may not view |
+
+- A retry uses the schedule as it is now, and its responsible person stays. It answers 200 also when it fails again. A date that got its work item keeps it, so a second retry creates nothing. While the schedule is paused, a retry answers 409 `RECURRING_WORK_ITEM_PAUSED`.
+- A fault such as a lost database connection is no failure of the schedule. It leaves nothing, and the next round tries again.
 
 #### Changes of several work items
 
@@ -1966,6 +2028,73 @@ A comment, also a reply, can ask one person to follow up. A comment can become w
   other side now. A deleted comment keeps the link while its place in the thread is there.
 - The history of the source gets `comment_assigned`, `comment_unassigned`, `comment_assignment_completed`, `comment_assignment_reopened` and
   `comment_converted`. They name neither the comment, the assignee nor the new work item.
+
+#### Time on work items
+
+People record the time that they spend on a work item, by hand or with a timer, in projects whose `timeTracking` is on. The paths follow
+`/api/v1/workspaces/{workspaceId}`, and everything needs `work_item.view` on the work item.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/work-items/{workItemId}/time-entries?limit=20&cursor=<nextCursor>` | `time_entry.view_others` for more than one's own | Lists the entries, the newest first, with what is recorded in all of them |
+| `GET …/timers` | | Lists the running and paused timers of the caller in the workspace, the running one first |
+| `POST …/work-items/{workItemId}/time-entries` with `{"description": "Call", "intervals": [{"startedAt": "2027-03-01T09:00:00Z", "endedAt": "2027-03-01T09:30:00Z"}]}` | `time_entry.create` | Records time that has passed |
+| `POST …/work-items/{workItemId}/timers` with `{"description": "Review"}` | `time_entry.create` | Starts a timer. The description can wait |
+| `POST …/time-entries/{entryId}/pause` with `{"updatedAt": "<updatedAt>"}` | Being its person | Pauses the timer |
+| `POST …/time-entries/{entryId}/resume` with `{"updatedAt": "<updatedAt>"}` | The same, and `time_entry.create` | Runs it again |
+| `POST …/time-entries/{entryId}/stop` with `{"updatedAt": "<updatedAt>", "description": "Review"}` | Being its person, or both rights for the time of others | Records the time |
+| `PATCH …/time-entries/{entryId}` with `{"updatedAt": "<updatedAt>", "description": "Long call", "intervals": […]}` | `time_entry.create` for one's own, or both rights for the time of others | Corrects the given fields. `intervals` replaces all of them |
+| `DELETE …/time-entries/{entryId}` | The same | Deletes the entry or the open timer |
+
+- The paths with an entry continue `…/work-items/{workItemId}`.
+- The rights for the time of others are `time_entry.view_others` and `time_entry.edit_others`. Without the first, an entry of somebody else answers 404 `NOT_FOUND`, and no number tells that
+  there is one: `recordedSeconds` adds up only what the caller may view. The presets Owner and Admin hold both, and Member holds `time_entry.create`.
+- An entry is `running`, `paused` or `recorded`, and only the last counts in totals. Its `intervals` leave the pauses out. The server measures a timer in whole seconds by the clock of
+  the database. `elapsedSeconds` is as of the reply, so a client that counts on from there shows the time and never decides it.
+- A person has at most one open timer on a work item, or gets 409 `TIMER_ALREADY_OPEN`, and one that runs in a workspace, or gets 409 `TIMER_ALREADY_RUNNING`.
+- Stopping a recorded entry again answers 200 with the entry as it is, whatever the request says. Every other change of a former state answers 409 `TIME_ENTRY_CHANGED`, except a deletion. What the
+  state does not allow answers `TIMER_NOT_RUNNING`, `TIMER_NOT_PAUSED` or `TIMER_NOT_STOPPED`, which stands for new intervals of an open timer. None changes anything.
+- The intervals of an entry end after their start, do not overlap and are over. Anything else answers 400 `VALIDATION_FAILED` on `intervals`.
+- While a project does not track time, new time and `resume` answer 409 `TIME_TRACKING_DISABLED`. What is there can still be read, stopped, corrected and deleted.
+- A running timer pauses when its project stops tracking or is archived, when its work item is archived, goes to the Trash or moves to a project that does not track time, and when its
+  person leaves the workspace, loses the account or has the [`staff` identity](#managing-identities-and-sessions) disabled. Enabling that again leaves it paused.
+- A timer goes on when its person may no longer view the work item. It is missing in their `GET …/timers`, and every operation on it answers them 404 `NOT_FOUND`. It pauses when they start or
+  resume another timer in the workspace, and whoever has the rights for the time of others there can stop, correct or delete it. If they may view the work item again while it runs, all of that time counts.
+- Time follows its work item when that moves, and goes when it is purged. The entries of a deleted account stay without a `person`.
+- The history and `updatedAt` of the work item tell nothing about time, because their readers may not view it. The [audit trail](#audit-records) records refused changes, and
+  those of the time of somebody else.
+
+#### Timesheets
+
+A timesheet adds up the recorded time of a period by day and week, for each person and project, and compares it with the estimates. The paths follow
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/timesheet?from=2027-03-01&to=2027-03-31&projectId=<project ID>&personId=<user ID>&timeZone=Asia/Jakarta` | `time_entry.view_others` for more than one's own time | Shows the report. Only `from` and `to` are needed, at most 366 days with both |
+| `POST …/timesheet-exports` with `{"format": "xlsx", "from": "2027-03-01", "to": "2027-03-31"}` | `timesheet.export` | Asks for the same report as a `csv`, `xlsx` or `pdf` file |
+| `GET …/timesheet-exports` | The same | Lists the caller's exports, the newest first, each `pending`, `ready` or `failed` |
+| `POST …/timesheet-exports/{exportId}/download-link` | The same, and a view of everything in the file | Answers with a link that works for 60 seconds |
+
+- Only what the caller may view now counts: their own time and, with `time_entry.view_others`, that of others, on work items that they may view. Nothing tells that there is more, so a
+  `projectId` or `personId` that they may not view answers like one without time. The time of deleted accounts has no `person`.
+- An interval across midnight counts for both days. Days are those of the time zone in the preferences of the caller, and weeks start on their first weekday. `timeZone` counts while the
+  preferences leave the zone to the device. The first week can begin before the period, and has only what lies in it.
+- `items` compares each work item with its estimate. `seconds` is what the report counts, and `recordedSeconds` all time on the work item that the caller may view, whatever the period. Only estimates in
+  hours and days are times, with 8 hours for a day (`hoursPerDay`), and have `seconds` and `differenceSeconds`. Points, sizes and custom values are shown as they are and never converted. An estimate that the
+  caller may not view is missing, as if there were none.
+- A report with more than `TIMESHEET_MAX_ROWS` rows answers 409 `TIMESHEET_TOO_LARGE`. One row is the time of one person in one project on one day, or one work item.
+- `timesheet.export` counts in the whole workspace. The presets Owner and Admin hold it. The [audit trail](#audit-records) records each export and refusal as `timesheet.export`.
+- A worker generates the file with the access that its owner has then, in the language of their preferences, or of `Accept-Language`. It shows when it was generated, and a later correction needs a new export. `failure` is
+  `TOO_LARGE`, `ACCESS_LOST` or `GENERATION_FAILED`, which also ends an export that waited for an hour.
+- Nobody else sees an export. A person has up to 20 in a workspace, of which one more replaces the oldest, and up to five that wait, or gets 409 `TIMESHEET_EXPORT_LIMIT`. An export goes after `TIMESHEET_EXPORT_TTL`, and
+  with the membership.
+- A link answers 409 `TIMESHEET_EXPORT_NOT_READY` without a file, and `TIMESHEET_EXPORT_OUTDATED` once its owner may no longer view a person, a work item in its project, the time of others on it or an
+  estimate in the file. A new export leaves these out.
+- Texts in CSV and XLSX files are never formulas. A CSV file has a `'` before each `=`, `+`, `-` or `@` at the start of a text or after a `;` in it, because some programs separate cells there. Hours are decimal numbers.
+- A PDF embeds [DejaVu Sans and GNU Unifont](internal/timesheet/fonts), which have a shape for nearly every character below U+10000. An emoji and other characters beyond that become `�`. Letters of Arabic stay unconnected, and so do
+  the joined signs of Indic scripts.
+- Without object storage the report works and an export answers 503 `SERVICE_UNAVAILABLE`.
 
 #### Following a work item
 
@@ -2452,7 +2581,7 @@ response with the email you sent, not with what the server's own mapping
 function returns.
 
 One entry point is still missing. No operation on work items changes several parts such as relationships and sub-items at
-once, filters by hidden fields or works in the background, so `tests/migration` checks
+once, filters by hidden fields or queues a change of its caller for a worker, so `tests/migration` checks
 these against a server built with the tag `resourcefixture`. Its operations are in
 `cmd/server/internal/resourcefixture`, and the test creates their tables.
 
@@ -2534,7 +2663,10 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `OUTBOX_DISPATCH_INTERVAL` | `1s` | How often pending events are handed to Redis, 1s–1h |
 | `TRASH_CLEANUP_INTERVAL` | `1h` | How often expired deletions are looked for, 1s–24h |
 | `REMINDER_DISPATCH_INTERVAL` | `1s` | How often [reminders](#reminders) that are due are looked for, 1s–1h |
+| `RECURRENCE_DISPATCH_INTERVAL` | `1s` | How often [recurring work items](#recurring-work-items) that are due are looked for, 1s–1h |
 | `NOTIFICATION_INTERVAL` | `1m` | How often [due dates](#approaching-due-dates) and [digests](#notification-settings) are looked for, 1s–1h |
+| `TIMESHEET_EXPORT_TTL` | `7d` | How long the file of a [timesheet](#timesheets) stays |
+| `TIMESHEET_MAX_ROWS` | `20000` | Rows of the largest [timesheet](#timesheets), 1–100000. A worker generates one file at a time, and a PDF of 20000 rows takes some 200 MB of memory |
 | `PAGE_MAX_SIZE_KB` | `2048` | What the document of one [page](#writing-on-pages) can hold, 16–16384 |
 | `PAGE_MESSAGE_LIMIT` | `600/10s` | Messages of one connection to a page: edits and moves of the cursor |
 | `PAGE_COMPACT_AFTER` | `500` | How many edits a page gathers before a worker joins them, 1–100000 |
@@ -2590,7 +2722,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, page template, shared saved view, automation rule, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, timesheet exportpage template, shared saved view, automation rule, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -2601,7 +2733,7 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, of pages, such as `page.share` with a `page_id` and without the title, of refused files of pages as `page.attach`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, of their approval requests, such as `approval.decide` with a `request_id`, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of automation rules, such as `automation_rule.exclude` with a `rule_id` and the place, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of recurring work items, such as `recurring_work_item.pause` with a `schedule_id`, of exported timesheets, `timesheet.export` with an `export_id`, the `format` and the period, of saved views, such as `saved_view.update` with a `view_id`, of automation rules, such as `automation_rule.exclude` with a `rule_id` and the place, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as
@@ -3110,6 +3242,8 @@ With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for w
 | --- | --- | --- |
 | An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
 | A confirmed file that no work item, page or page template has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
+| The file of a [timesheet export](#timesheets) that expired | In the next round | It took none |
+| An object below `exports/` that no record names, such as the file of somebody who left | It is older than 90 seconds | It took none |
 | An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` and than twice `REQUEST_TIMEOUT` | It took none |
 
 Each file is a task in Redis that locks its record, looks again, removes the bytes and then the record. When the store
@@ -3119,7 +3253,7 @@ does not answer, the record and its room stay as they are and the next round tri
 - Keep the clocks of the workers and the store in step, and give the API and the workers the same `REQUEST_TIMEOUT`. A
   confirmation copies the bytes before it records them, and only the age of a copy tells that it is lost.
 - Give each installation a bucket of its own. The cleanup removes the files of another one, because its own database
-  does not name them. Objects outside `uploads/` and `files/` are left alone.
+  does not name them. Objects outside `uploads/`, `files/` and `exports/` are left alone.
 - Files that an older copy of the database does not name are lost once a worker runs with it. Stop the workers while you
   restore a backup, and start them when the database and the bucket belong together again. The same holds after a rollback
   of a migration that added attachments, those of pages included.

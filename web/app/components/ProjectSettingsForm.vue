@@ -27,6 +27,8 @@ const peopleId = useId();
 const workflowId = useId();
 const accessId = useId();
 const featuresId = useId();
+const timeTrackingTitleId = useId();
+const timeTrackingId = useId();
 
 /** The state that the edit started from, which can be older than `props.project`. */
 const original = shallowRef(props.project);
@@ -202,6 +204,30 @@ function discard(): void {
         <p class="text-sm text-muted-foreground">{{ messages.settings.featuresDetail }}</p>
       </div>
       <ProjectFeatureSettings v-model="settings.features" :available="availableFeatures" />
+    </section>
+
+    <section :aria-labelledby="timeTrackingTitleId" class="space-y-5">
+      <div class="space-y-1">
+        <h2 :id="timeTrackingTitleId" class="text-xl font-semibold">
+          {{ messages.settings.timeTracking }}
+        </h2>
+        <p :id="`${timeTrackingId}-detail`" class="text-sm text-muted-foreground">
+          {{ messages.settings.timeTrackingDetail }}
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <Checkbox
+          :id="timeTrackingId"
+          v-model="settings.timeTracking"
+          :aria-describedby="`${timeTrackingId}-detail`"
+        />
+        <Label :for="timeTrackingId" class="touch-target font-normal">
+          {{ messages.settings.trackTime }}
+        </Label>
+      </div>
+      <p v-if="edits.timeTracking === false" role="status" class="text-sm">
+        {{ messages.settings.endingTimeTracking }}
+      </p>
     </section>
 
     <div class="space-y-4">

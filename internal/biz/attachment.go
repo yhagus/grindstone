@@ -425,15 +425,21 @@ func completeAttachment(ctx context.Context, r attachmentReader, workspaceID str
 // signDownload returns a link for the bytes of the complete file a. Check the access of whoever gets it
 // right before. It returns Unavailable when the storage does not answer or lacks the bytes.
 func (uc AttachmentUsecase) signDownload(ctx context.Context, a Attachment) (AttachmentDownload, error) {
+	return uc.link(ctx, a.File, a.Name)
+}
+
+// link returns a link that saves the bytes of the complete file f under name. It returns
+// Unavailable when the storage does not answer or lacks them.
+func (uc AttachmentUsecase) link(ctx context.Context, f StoredFile, name string) (AttachmentDownload, error) {
 	// The link is signed before the storage answers, so that the wait does not extend how long
 	// somebody who lost the view can use it. The storage counts from the start of the second in
 	// which the link is signed.
 	expiresAt := time.Now().UTC().Truncate(time.Second).Add(downloadLinkLifetime)
-	link, err := uc.Files.SignDownload(ctx, a.File.ObjectKey, a.Name, a.File.Content.Type, downloadLinkLifetime)
+	link, err := uc.Files.SignDownload(ctx, f.ObjectKey, name, f.Content.Type, downloadLinkLifetime)
 	if err != nil {
 		return AttachmentDownload{}, err
 	}
-	if err := uc.requireStored(ctx, a.File); err != nil {
+	if err := uc.requireStored(ctx, f); err != nil {
 		return AttachmentDownload{}, err
 	}
 	return AttachmentDownload{URL: link, ExpiresAt: expiresAt}, nil

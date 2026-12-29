@@ -106,7 +106,13 @@ _Avoid_ Issue, ticket, task
 
 **Children Policy** — What a workflow does when a work item is completed while some of its sub-items are unfinished: allow, warn or block. A sub-item is finished when it is completed or cancelled.
 
-**Recurring Work Item** — Work that repeats on a schedule. Each occurrence is an independent work item with its own key, status and history.
+**Recurring Work Item** — Work that repeats in a list on a schedule. Each occurrence is an independent work item with its own key, status and history.
+
+**Schedule** — When a recurring work item is due: a pattern of dates, a start, perhaps an end, a time of day and the time zone in which these count. It can be paused.
+
+**Occurrence** — One date on which a schedule was due, with the work item that it brought or the reason why there is none. A failed one can be tried again after a repair, and never gets a second work item.
+
+**Responsible Person** — Who last saved or resumed a recurring work item. It creates work items with their access.
 
 ### Planning and reporting
 
@@ -126,9 +132,13 @@ _Avoid_ Sprint
 
 **Estimate** — The value of the estimation scale of its project that a work item has. An estimate in a former scale of the project waits until the project uses that scale again.
 
-**Time Entry** — A period of work a person records against a work item, manually or with a timer.
+**Time Entry** — Work of one person on a work item, recorded manually or with a timer. It has a description and one or more intervals without the pauses between them. Others see it only with a permission of their own.
 
-**Timesheet** — A person's time entries for a reporting period.
+**Timer** — A time entry that is still being measured. It runs or is paused until its person stops it, which records the time.
+
+**Timesheet** — The recorded time of a reporting period by day and week, for each person and project and as far as its viewer may view it. It compares work items with their estimates in hours or days, never with points or sizes.
+
+**Timesheet Export** — A timesheet as a private CSV, XLSX or PDF file of the person who asked for it. It shows the time as it was when the file was generated.
 
 **Report** — A measure of work presented for a selected period and set of records, optionally grouped or segmented by a field.
 

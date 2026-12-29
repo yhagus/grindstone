@@ -2,6 +2,7 @@ package main
 
 import (
 	"log/slog"
+	"time"
 
 	"golang.org/x/time/rate"
 
@@ -33,6 +34,17 @@ func newAttachments(cfg *conf.Config, logger *slog.Logger, store *data.Store, it
 	attachments.Files = storage.New(cfg)
 	attachments.Limits = storage.Limits(cfg)
 	return attachments
+}
+
+// newTimesheets builds the use case for the reports of recorded time. Without the storage keys
+// nobody can have one as a file.
+func newTimesheets(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, audit *biz.Auditor) biz.TimesheetUsecase {
+	timesheets := biz.TimesheetUsecase{Repo: store, Outbox: outbox, Audit: audit, MaxRows: int(cfg.TimesheetMaxRows),
+		Retention: time.Duration(cfg.TimesheetExportSeconds) * time.Second, Logger: logger}
+	if cfg.ValidateStorage() == nil {
+		timesheets.Files = storage.New(cfg)
+	}
+	return timesheets
 }
 
 // newPageExports builds the use case that writes pages into files. Without the storage keys no page has an

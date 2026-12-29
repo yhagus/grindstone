@@ -216,6 +216,8 @@ type ProjectPatch struct {
 	// WorkflowID is empty for none.
 	WorkflowID *string
 	WorkflowSwitch
+	// TimeTracking pauses the running timers of the project when it ends.
+	TimeTracking *bool
 	// Features name every feature once, in the new order.
 	Features *[]FeatureSetting
 }
@@ -231,6 +233,7 @@ func (patch ProjectPatch) apply(p *Project) {
 	replace(&p.DefaultAssigneeID, patch.DefaultAssigneeID)
 	replace(&p.TimeZone, patch.TimeZone)
 	replace(&p.WorkflowID, patch.WorkflowID)
+	replace(&p.TimeTracking, patch.TimeTracking)
 	replace(&p.FeatureSettings, patch.Features)
 }
 
@@ -248,6 +251,9 @@ func (patch ProjectPatch) details() map[string]any {
 	}
 	if patch.Private != nil {
 		details["visibility"] = visibility(*patch.Private)
+	}
+	if patch.TimeTracking != nil {
+		details["time_tracking"] = *patch.TimeTracking
 	}
 	if patch.Features != nil {
 		details["features_changed"] = true

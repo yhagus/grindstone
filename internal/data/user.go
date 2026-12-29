@@ -193,6 +193,10 @@ func (s *Store) DeleteUser(ctx context.Context, id string, rule biz.Verification
 			if err != nil {
 				return err
 			}
+			// Their time stays without them.
+			if err := pauseTimers(tx, "entry.user_id = @user", map[string]any{"user": id}); err != nil {
+				return err
+			}
 			if err := tx.Where("id = ?", id).Delete(&user{}).Error; err != nil {
 				return err
 			}

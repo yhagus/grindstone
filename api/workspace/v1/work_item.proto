@@ -150,6 +150,18 @@ message WorkItemView {
     string item_key = 4;
     string item_title = 5;
   }
+  // SourceSchedule is the recurring work item for one date of which a work item was created. The
+  // name and the date are those of that time.
+  message SourceSchedule {
+    // Absent when the schedule is deleted, and for a caller who does not manage it.
+    optional string id = 1;
+    string name = 2;
+    // YYYY-MM-DDTHH:MM, as the clocks in the time zone of the schedule showed it.
+    string local_time = 3;
+    // How far these were from UTC then, such as +02:00.
+    string utc_offset = 4;
+    google.protobuf.Timestamp at = 5;
+  }
   // SourcePage is a page with the comment or the text from which the work item was created.
   message SourcePage {
     message Comment {
@@ -229,6 +241,9 @@ message WorkItemView {
   // The page from which the work item was created. Absent for any other one, when the caller may not
   // view the page, and in a list of work items.
   optional SourcePage source_page = 32;
+  // The recurring work item that created the work item. Absent for any other one, and in a list of
+  // work items.
+  optional SourceSchedule source_schedule = 33;
 }
 // WorkItemSubscription is whether the caller follows a work item.
 message WorkItemSubscription { bool is_following = 1; }

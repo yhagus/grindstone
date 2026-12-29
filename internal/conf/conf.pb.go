@@ -70,6 +70,12 @@ type Config struct {
 	ReminderDispatchIntervalSeconds int32 `protobuf:"varint,35,opt,name=reminder_dispatch_interval_seconds,json=reminderDispatchIntervalSeconds,proto3" json:"reminder_dispatch_interval_seconds,omitempty"`
 	// Pause between two searches for approaching due dates and digests to send.
 	NotificationIntervalSeconds int32 `protobuf:"varint,36,opt,name=notification_interval_seconds,json=notificationIntervalSeconds,proto3" json:"notification_interval_seconds,omitempty"`
+	// How long the file of a timesheet stays.
+	TimesheetExportSeconds int32 `protobuf:"varint,37,opt,name=timesheet_export_seconds,json=timesheetExportSeconds,proto3" json:"timesheet_export_seconds,omitempty"`
+	// How many days of people in projects and work items a timesheet can have.
+	TimesheetMaxRows int32 `protobuf:"varint,38,opt,name=timesheet_max_rows,json=timesheetMaxRows,proto3" json:"timesheet_max_rows,omitempty"`
+	// Pause between two searches for recurring work items that are due.
+	RecurrenceDispatchIntervalSeconds int32 `protobuf:"varint,39,opt,name=recurrence_dispatch_interval_seconds,json=recurrenceDispatchIntervalSeconds,proto3" json:"recurrence_dispatch_interval_seconds,omitempty"`
 	// Browser and abuse controls. Numbered from 40 to leave room for other settings.
 	CorsOrigins []string  `protobuf:"bytes,40,rep,name=cors_origins,json=corsOrigins,proto3" json:"cors_origins,omitempty"`
 	TrustProxy  bool      `protobuf:"varint,41,opt,name=trust_proxy,json=trustProxy,proto3" json:"trust_proxy,omitempty"`
@@ -406,6 +412,27 @@ func (x *Config) GetReminderDispatchIntervalSeconds() int32 {
 func (x *Config) GetNotificationIntervalSeconds() int32 {
 	if x != nil {
 		return x.NotificationIntervalSeconds
+	}
+	return 0
+}
+
+func (x *Config) GetTimesheetExportSeconds() int32 {
+	if x != nil {
+		return x.TimesheetExportSeconds
+	}
+	return 0
+}
+
+func (x *Config) GetTimesheetMaxRows() int32 {
+	if x != nil {
+		return x.TimesheetMaxRows
+	}
+	return 0
+}
+
+func (x *Config) GetRecurrenceDispatchIntervalSeconds() int32 {
+	if x != nil {
+		return x.RecurrenceDispatchIntervalSeconds
 	}
 	return 0
 }
@@ -769,7 +796,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xcc\x18\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\x85\x1a\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -812,7 +839,10 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x12invitation_seconds\x18! \x01(\x05R\x11invitationSeconds\x12C\n" +
 	"\x1etrash_cleanup_interval_seconds\x18\" \x01(\x05R\x1btrashCleanupIntervalSeconds\x12K\n" +
 	"\"reminder_dispatch_interval_seconds\x18# \x01(\x05R\x1freminderDispatchIntervalSeconds\x12B\n" +
-	"\x1dnotification_interval_seconds\x18$ \x01(\x05R\x1bnotificationIntervalSeconds\x12!\n" +
+	"\x1dnotification_interval_seconds\x18$ \x01(\x05R\x1bnotificationIntervalSeconds\x128\n" +
+	"\x18timesheet_export_seconds\x18% \x01(\x05R\x16timesheetExportSeconds\x12,\n" +
+	"\x12timesheet_max_rows\x18& \x01(\x05R\x10timesheetMaxRows\x12O\n" +
+	"$recurrence_dispatch_interval_seconds\x18' \x01(\x05R!recurrenceDispatchIntervalSeconds\x12!\n" +
 	"\fcors_origins\x18( \x03(\tR\vcorsOrigins\x12\x1f\n" +
 	"\vtrust_proxy\x18) \x01(\bR\n" +
 	"trustProxy\x12*\n" +

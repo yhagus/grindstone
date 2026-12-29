@@ -157,6 +157,10 @@
       "description": "ProjectService creates the projects of a workspace and shows each to those who\nmay see its content."
     },
     {
+      "name": "RecurringWorkItemService",
+      "description": "RecurringWorkItemService manages schedules on which a list gets new work items."
+    },
+    {
       "name": "RelationshipKindService",
       "description": "RelationshipKindService manages what links between the work items of a workspace mean."
     },
@@ -175,6 +179,14 @@
     {
       "name": "StatusCategoryService",
       "description": "StatusCategoryService manages the categories that group the statuses of a\nworkspace for its reports."
+    },
+    {
+      "name": "TimeEntryService",
+      "description": "TimeEntryService records the time that people spend on the work items of a workspace, by hand\nor with a timer. The server alone measures a timer."
+    },
+    {
+      "name": "TimesheetService",
+      "description": "TimesheetService adds up the recorded time that the caller may view, and writes it to files."
     },
     {
       "name": "TrashService",
@@ -8850,6 +8862,440 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items": {
+      "get": {
+        "description": "Lists the schedules on which a list gets new work items, by name. Without a listId those of every list where the caller holds recurring_work_item.manage. Answers 403 AUTH_FORBIDDEN without that permission, and 404 NOT_FOUND for a list that the caller does not reach.",
+        "operationId": "RecurringWorkItemService_ListRecurringWorkItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListRecurringWorkItemsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "description": "Without it those of every list where the caller manages them.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      },
+      "post": {
+        "description": "Adds a schedule on which the list gets new work items. Needs recurring_work_item.manage and work_item.create there, and the right to every value. The caller becomes responsible: the work items are created with their access. The values need a title and have to be possible in the list now. Otherwise it fails with 400 VALIDATION_FAILED on the member of values, as the creation of a work item does. A parent and the work items of a custom field are not possible. It fails on a member of recurrence that the pattern lacks or does not use, on endDate without any date from now on, on name for the 101st schedule of the list, and with 409 PROJECT_ARCHIVED and LIST_WITHOUT_WORKFLOW.",
+        "operationId": "RecurringWorkItemService_CreateRecurringWorkItem",
+        "responses": {
+          "201": {
+            "description": "The schedule was created.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RecurringWorkItemServiceCreateRecurringWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/preview": {
+      "post": {
+        "summary": "PreviewRecurringWorkItem shows when a schedule would be due, and saves nothing.",
+        "description": "Shows the next dates of a schedule, up to 10 from now, and saves nothing. It needs what the creation needs and fails like it, on the values only when they are there. A time that a clock change skips counts as if the clocks had not changed, so 02:30 becomes 03:30. Of a time that comes twice the first one counts.",
+        "operationId": "RecurringWorkItemService_PreviewRecurringWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemPreview"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RecurringWorkItemServicePreviewRecurringWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}": {
+      "get": {
+        "description": "Shows a schedule. Needs recurring_work_item.manage at its list.",
+        "operationId": "RecurringWorkItemService_GetRecurringWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      },
+      "delete": {
+        "description": "Deletes the schedule and leaves its work items. Needs recurring_work_item.manage, and fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "RecurringWorkItemService_DeleteRecurringWorkItem",
+        "responses": {
+          "204": {
+            "description": "The schedule was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields for the work items that are still to come. The next one is computed again from now, a paused schedule stays paused, and the caller becomes responsible. Values that the caller may not view stay, and answer 403 AUTH_FORBIDDEN when the caller could not create a work item with them or names another list. Fails with 409 RECURRING_WORK_ITEM_CHANGED when the schedule changed after the edit started, and otherwise as the creation does.",
+        "operationId": "RecurringWorkItemService_UpdateRecurringWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RecurringWorkItemServiceUpdateRecurringWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/occurrences": {
+      "get": {
+        "summary": "ListRecurringWorkItemOccurrences shows what became of the dates on which a schedule was due.",
+        "description": "Shows what became of the dates on which a schedule was due, the latest first. Each has its own work item, or a failure that says why there is none. Send nextCursor as cursor for the next page. A work item that the caller may not view is left out, and hasHiddenFields replaces such fields. Needs recurring_work_item.manage at the list. Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this schedule.",
+        "operationId": "RecurringWorkItemService_ListRecurringWorkItemOccurrences",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListRecurringWorkItemOccurrencesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "description": "Occurrences per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/occurrences/{occurrenceId}/retry": {
+      "post": {
+        "summary": "RetryRecurringWorkItemOccurrence tries once more to create the work item of a failed\noccurrence, as the schedule is now.",
+        "description": "Tries again to create the work item of a failed occurrence, with the list, the values and the responsible person that the schedule has now. Answers with the occurrence, which can have failed again. One that has its work item stays as it is, so nobody can create a second one. Needs recurring_work_item.manage at the list, and changes neither the schedule nor who is responsible. Fails with 409 RECURRING_WORK_ITEM_PAUSED while the schedule is paused, and with 409 RECURRING_WORK_ITEM_CHANGED when somebody changes it at the same time.",
+        "operationId": "RecurringWorkItemService_RetryRecurringWorkItemOccurrence",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemOccurrence"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "occurrenceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/pause": {
+      "post": {
+        "description": "Stops the schedule until somebody resumes it. Everything else about it stays, and a paused one stays as it is. Needs recurring_work_item.manage, and works in an archived project. Fails with 409 RECURRING_WORK_ITEM_CHANGED.",
+        "operationId": "RecurringWorkItemService_PauseRecurringWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RecurringWorkItemServicePauseRecurringWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/resume": {
+      "post": {
+        "summary": "ResumeRecurringWorkItem goes on with the next date from now. It makes up for nothing that\nthe pause left out.",
+        "description": "Goes on with a paused schedule at its next date from now. What was due during the pause is left out. The caller becomes responsible and needs what the creation needs. One that is not paused stays as it is. Fails with 409 RECURRING_WORK_ITEM_CHANGED, on endDate when no date is left, and otherwise as the creation does.",
+        "operationId": "RecurringWorkItemService_ResumeRecurringWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RecurringWorkItemServiceResumeRecurringWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/relationship-kinds": {
       "get": {
         "description": "Lists all kinds of relationships of a workspace, the oldest first, at most 50. Their names confer nothing. Answers 404 NOT_FOUND to anyone who is not a member.",
@@ -9717,6 +10163,216 @@
         ],
         "tags": [
           "StatusCategoryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/timers": {
+      "get": {
+        "summary": "ListOpenTimers lists the running and paused timers of the caller in the whole workspace.",
+        "description": "Lists the running and paused timers of the caller in the workspace, the running one first, so that a client can show them again after a reload. At most one runs. A timer on a work item that the caller may no longer view is missing.",
+        "operationId": "TimeEntryService_ListOpenTimers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListOpenTimersResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/timesheet": {
+      "get": {
+        "description": "Adds up the recorded time of a period by day and week, for each person and project, and compares it with the estimates. Every member can ask. Only time that the caller may view counts: their own and, with time_entry.view_others, that of others, on work items that they may view. Nothing tells that there is more, so a project or person that they may not view is one without time. An interval across midnight counts for both days. The time zone and the first weekday are those of the preferences, and timeZone counts while these leave it to the device. Fails with 400 VALIDATION_FAILED on from and to for a period of no day or more than 366, and with 409 TIMESHEET_TOO_LARGE for more rows than the installation allows.",
+        "operationId": "TimesheetService_GetTimesheet",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Timesheet"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "from",
+            "description": "The first day of the period as YYYY-MM-DD.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "to",
+            "description": "The last day of the period as YYYY-MM-DD.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "personId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "timeZone",
+            "description": "The IANA time zone of the device. It counts while the preferences leave the time zone to the device.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TimesheetService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/timesheet-exports": {
+      "get": {
+        "summary": "ListTimesheetExports lists the exports of the caller alone.",
+        "description": "Lists the exports of the caller that did not expire, the newest first. Needs timesheet.export in the workspace. Nobody sees those of others.",
+        "operationId": "TimesheetService_ListTimesheetExports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTimesheetExportsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TimesheetService"
+        ]
+      },
+      "post": {
+        "description": "Asks for a timesheet as a file. A worker generates it soon with the access that the caller has then, and the list of exports tells when it is ready. Needs timesheet.export in the workspace. The file is in the language of the preferences, or in that of Accept-Language while these leave it to the device. A caller has up to 20 exports, and one more replaces the oldest. Fails like the timesheet on the period, with 409 TIMESHEET_EXPORT_LIMIT while five wait, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "TimesheetService_CreateTimesheetExport",
+        "responses": {
+          "201": {
+            "description": "The export was accepted.",
+            "schema": {
+              "$ref": "#/definitions/v1TimesheetExportView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimesheetServiceCreateTimesheetExportBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimesheetService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/timesheet-exports/{exportId}/download-link": {
+      "post": {
+        "description": "Answers with a link for the file of an export of the caller. Whoever has it can read the file for 60 seconds. Needs timesheet.export, and a view of everything in the file as it is now. Fails with 409 TIMESHEET_EXPORT_OUTDATED when the caller may no longer view a person, a work item, the time of others on it or an estimate, which a new export leaves out, with 409 TIMESHEET_EXPORT_NOT_READY without a file, with 404 NOT_FOUND for an export of somebody else or an expired one, and with 503 SERVICE_UNAVAILABLE when the storage does not answer.",
+        "operationId": "TimesheetService_CreateTimesheetDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TimesheetDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "exportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TimesheetService"
         ]
       }
     },
@@ -13476,6 +14132,410 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries": {
+      "get": {
+        "description": "Lists the time that people spent on a work item, the newest entry first: that of the caller, and that of others with time_entry.view_others. recordedSeconds adds up no more than these entries on all pages, and nothing tells of others. Timers count there once they are stopped. Needs work_item.view. Answers 404 NOT_FOUND for a work item that the caller may not view.",
+        "operationId": "TimeEntryService_ListTimeEntries",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTimeEntriesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "description": "Entries per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      },
+      "post": {
+        "description": "Records time that the caller worked. Needs work_item.view and time_entry.create. Fails with 400 VALIDATION_FAILED on intervals for times that do not end after their start, overlap each other or are not over, and with 409 PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or TIME_TRACKING_DISABLED.",
+        "operationId": "TimeEntryService_CreateTimeEntry",
+        "responses": {
+          "201": {
+            "description": "The time was recorded.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServiceCreateTimeEntryBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}": {
+      "delete": {
+        "description": "Deletes an entry or an open timer. Needs what a correction needs. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "TimeEntryService_DeleteTimeEntry",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      },
+      "patch": {
+        "description": "Corrects the description of an entry, or all its intervals, also when the project no longer tracks time. Needs time_entry.create for one's own entry, and time_entry.view_others and time_entry.edit_others for any other, which is 404 NOT_FOUND without the first. Fails with 409 TIME_ENTRY_CHANGED when it changed after the correction started, TIMER_NOT_STOPPED for the intervals of an open timer, and otherwise as the creation does.",
+        "operationId": "TimeEntryService_UpdateTimeEntry",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServiceUpdateTimeEntryBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}/pause": {
+      "post": {
+        "description": "Pauses a timer of the caller. The pause does not count. Fails with 403 AUTH_FORBIDDEN for the timer of somebody else, and with 409 TIMER_NOT_RUNNING, TIME_ENTRY_CHANGED, PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "TimeEntryService_PauseTimer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServicePauseTimerBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}/resume": {
+      "post": {
+        "description": "Runs a paused timer of the caller again. Needs time_entry.create. Fails with 403 AUTH_FORBIDDEN for the timer of somebody else, and with 409 TIMER_NOT_PAUSED, TIMER_ALREADY_RUNNING, TIME_ENTRY_CHANGED, PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or TIME_TRACKING_DISABLED.",
+        "operationId": "TimeEntryService_ResumeTimer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServiceResumeTimerBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/time-entries/{entryId}/stop": {
+      "post": {
+        "summary": "StopTimer records the time. Stopping again changes nothing.",
+        "description": "Records the time of a running or paused timer, also when the project no longer tracks time. Stopping a recorded entry again answers with it and changes nothing, whatever updatedAt and description say. The person of the timer may do it, and with time_entry.view_others and time_entry.edit_others anybody. Fails with 409 TIME_ENTRY_CHANGED, PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.",
+        "operationId": "TimeEntryService_StopTimer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServiceStopTimerBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/timers": {
+      "post": {
+        "description": "Starts a timer of the caller. The server measures it. Needs work_item.view and time_entry.create. Fails with 409 TIMER_ALREADY_OPEN while the caller has a running or paused timer on the work item, TIMER_ALREADY_RUNNING while another one of theirs runs in the workspace, and PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or TIME_TRACKING_DISABLED. A timer pauses when its work item is archived, deleted or moved to a project that does not track time, when its project stops tracking, and when its person leaves the workspace.",
+        "operationId": "TimeEntryService_StartTimer",
+        "responses": {
+          "201": {
+            "description": "The timer runs.",
+            "schema": {
+              "$ref": "#/definitions/v1TimeEntryView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/TimeEntryServiceStartTimerBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimeEntryService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/unarchive": {
       "post": {
         "summary": "UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.",
@@ -15612,6 +16672,11 @@
             "page.delete",
             "comment.create",
             "comment.moderate",
+            "time_entry.create",
+            "time_entry.view_others",
+            "time_entry.edit_others",
+            "recurring_work_item.manage",
+            "timesheet.export",
             "attachment.create",
             "approval.request",
             "work_item.view",
@@ -17300,6 +18365,10 @@
         "impactRevision": {
           "type": "string",
           "description": "That of the WorkflowImpact that the caller saw."
+        },
+        "timeTracking": {
+          "type": "boolean",
+          "description": "Lets people record time, or ends that. Then nobody starts a timer or enters time, and running timers pause."
         }
       },
       "required": [
@@ -17502,6 +18571,235 @@
       "required": [
         "id",
         "name"
+      ]
+    },
+    "RecurringWorkItemOccurrenceFailure": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "enum": [
+            "RESPONSIBLE_DELETED",
+            "RESPONSIBLE_NOT_MEMBER",
+            "PERMISSION_LOST",
+            "LIST_UNAVAILABLE",
+            "PROJECT_ARCHIVED",
+            "LIST_WITHOUT_WORKFLOW",
+            "VALUES_REFUSED"
+          ],
+          "description": "RESPONSIBLE_DELETED and RESPONSIBLE_NOT_MEMBER are about the responsible person, whose account is gone, or who left the workspace or has no Staff identity. PERMISSION_LOST says that they may no longer manage schedules in the list or create this work item there. LIST_UNAVAILABLE is a list in the Trash. VALUES_REFUSED is about the values of the schedule, of which fields names those that are not possible or missing."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/RecurringWorkItemOccurrenceRefusedField"
+          },
+          "description": "The fields that VALUES_REFUSED is about and that the caller may view."
+        },
+        "hasHiddenFields": {
+          "type": "boolean",
+          "description": "Whether there are fields that the caller may not view, or that the responsible person may not."
+        }
+      },
+      "required": [
+        "reason",
+        "fields",
+        "hasHiddenFields"
+      ]
+    },
+    "RecurringWorkItemOccurrenceRefusedField": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The key of a field of the work item, such as labels, or of a custom field."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of a custom field. Absent for any other field and for a deleted one."
+        },
+        "isMissing": {
+          "type": "boolean",
+          "description": "Whether the field is required and has no value. Otherwise its value is not possible."
+        }
+      },
+      "required": [
+        "key",
+        "isMissing"
+      ]
+    },
+    "RecurringWorkItemServiceCreateRecurringWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "recurrence": {
+          "$ref": "#/definitions/v1Recurrence"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The pattern and the exceptions are those of UpdatePreferencesRequest."
+        },
+        "startDate": {
+          "type": "string"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Empty for no end."
+        },
+        "timeOfDay": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "They need a title."
+        }
+      },
+      "required": [
+        "listId",
+        "name",
+        "recurrence",
+        "timeZone",
+        "startDate",
+        "timeOfDay",
+        "values"
+      ]
+    },
+    "RecurringWorkItemServicePauseRecurringWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the schedule that the caller saw. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "RecurringWorkItemServicePreviewRecurringWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "recurrence": {
+          "$ref": "#/definitions/v1Recurrence"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The pattern and the exceptions are those of UpdatePreferencesRequest."
+        },
+        "startDate": {
+          "type": "string"
+        },
+        "endDate": {
+          "type": "string"
+        },
+        "timeOfDay": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "Without them nothing checks them."
+        }
+      },
+      "description": "PreviewRecurringWorkItemRequest has the members of CreateRecurringWorkItemRequest that decide\nabout dates and work items.",
+      "required": [
+        "listId",
+        "recurrence",
+        "timeZone",
+        "startDate",
+        "timeOfDay"
+      ]
+    },
+    "RecurringWorkItemServiceResumeRecurringWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the schedule that the caller saw. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "RecurringWorkItemServiceUpdateRecurringWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the schedule that the caller saw. Send it exactly as received."
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "recurrence": {
+          "$ref": "#/definitions/v1Recurrence"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The pattern and the exceptions are those of UpdatePreferencesRequest."
+        },
+        "startDate": {
+          "type": "string"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Empty for no end."
+        },
+        "timeOfDay": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "They replace all former ones, except those that the caller may not view."
+        }
+      },
+      "description": "UpdateRecurringWorkItemRequest changes the fields that are present, for the work items that\nare still to come.",
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "RecurringWorkItemViewList": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "isAvailable": {
+          "type": "boolean",
+          "description": "False while the list is in the Trash."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "projectId",
+        "isAvailable"
       ]
     },
     "RelationshipKindServiceCreateRelationshipKindBody": {
@@ -18112,6 +19410,276 @@
         "isEligible"
       ]
     },
+    "TimeEntryServiceCreateTimeEntryBody": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Plain text, up to 1000 characters."
+        },
+        "intervals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TimeSpan"
+          },
+          "description": "1 to 100 times that end after their start, do not overlap and are over. Fractions of a second are dropped."
+        }
+      },
+      "required": [
+        "description",
+        "intervals"
+      ]
+    },
+    "TimeEntryServicePauseTimerBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the entry that the change started from. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "TimeEntryServiceResumeTimerBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the entry that the change started from. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "TimeEntryServiceStartTimerBody": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "TimeEntryServiceStopTimerBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the entry that the change started from. Send it exactly as received."
+        },
+        "description": {
+          "type": "string",
+          "description": "Absent for the present one."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "TimeEntryServiceUpdateTimeEntryBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the entry that the change started from. Send it exactly as received."
+        },
+        "description": {
+          "type": "string"
+        },
+        "intervals": {
+          "$ref": "#/definitions/v1TimeSpans",
+          "description": "All times of the entry, instead of the former ones, as in the creation."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "TimeEntryViewInterval": {
+      "type": "object",
+      "properties": {
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while the timer runs."
+        }
+      },
+      "required": [
+        "startedAt"
+      ]
+    },
+    "TimesheetEstimate": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "The value of the scale, such as 5 or L."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "POINTS",
+            "HOURS",
+            "DAYS"
+          ],
+          "description": "What the scale counts. Absent for sizes and custom values."
+        },
+        "seconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The estimate as time. Absent when it is none, because points, sizes and custom values are never converted."
+        },
+        "differenceSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "recordedSeconds without the estimate, below 0 for less than that. Absent like seconds."
+        }
+      },
+      "required": [
+        "label"
+      ]
+    },
+    "TimesheetItemTime": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "project": {
+          "$ref": "#/definitions/v1TimesheetProject"
+        },
+        "seconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The recorded time that the report counts."
+        },
+        "recordedSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "All recorded time on the work item that the caller may view, whatever the period and the person. The estimate is compared with it."
+        },
+        "estimate": {
+          "$ref": "#/definitions/TimesheetEstimate",
+          "description": "Absent without an estimate, and when the caller may not view it."
+        }
+      },
+      "description": "ItemTime compares the time on a work item with its estimate.",
+      "required": [
+        "id",
+        "key",
+        "title",
+        "project",
+        "seconds",
+        "recordedSeconds"
+      ]
+    },
+    "TimesheetPersonTotal": {
+      "type": "object",
+      "properties": {
+        "person": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent for deleted accounts."
+        },
+        "time": {
+          "$ref": "#/definitions/v1WorkedTime"
+        }
+      },
+      "required": [
+        "time"
+      ]
+    },
+    "TimesheetProjectTotal": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "$ref": "#/definitions/v1TimesheetProject"
+        },
+        "time": {
+          "$ref": "#/definitions/v1WorkedTime"
+        }
+      },
+      "required": [
+        "project",
+        "time"
+      ]
+    },
+    "TimesheetRow": {
+      "type": "object",
+      "properties": {
+        "person": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent for deleted accounts, which share a row in each project."
+        },
+        "project": {
+          "$ref": "#/definitions/v1TimesheetProject"
+        },
+        "time": {
+          "$ref": "#/definitions/v1WorkedTime"
+        }
+      },
+      "description": "Row is the time of one person in one project.",
+      "required": [
+        "project",
+        "time"
+      ]
+    },
+    "TimesheetServiceCreateTimesheetExportBody": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "pdf"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "description": "The first day of the period as YYYY-MM-DD."
+        },
+        "to": {
+          "type": "string",
+          "description": "The last day of the period as YYYY-MM-DD."
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "personId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The IANA time zone of the device. It counts while the preferences leave the time zone to the device.",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "format",
+        "from",
+        "to"
+      ]
+    },
     "TransitionCheckViewRequirement": {
       "type": "object",
       "properties": {
@@ -18287,6 +19855,11 @@
               "page.delete",
               "comment.create",
               "comment.moderate",
+              "time_entry.create",
+              "time_entry.view_others",
+              "time_entry.edit_others",
+              "recurring_work_item.manage",
+              "timesheet.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -18454,6 +20027,11 @@
               "page.delete",
               "comment.create",
               "comment.moderate",
+              "time_entry.create",
+              "time_entry.view_others",
+              "time_entry.edit_others",
+              "recurring_work_item.manage",
+              "timesheet.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -19775,12 +21353,81 @@
         "threadId"
       ]
     },
+    "WorkItemViewSourceSchedule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent when the schedule is deleted, and for a caller who does not manage it."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name that the schedule had then. Whoever may view the work item sees it."
+        },
+        "localTime": {
+          "type": "string",
+          "description": "The date and time for which the work item was created, as the clocks in the time zone of the schedule showed it, such as 2040-03-14T09:30."
+        },
+        "utcOffset": {
+          "type": "string",
+          "description": "How far these clocks were from UTC then, such as +02:00."
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "SourceSchedule is the recurring work item for one date of which a work item was created. The\nname and the date are those of that time.",
+      "required": [
+        "name",
+        "localTime",
+        "utcOffset",
+        "at"
+      ]
+    },
     "WorkItemViewTransitions": {
       "type": "array",
       "items": {
         "type": "object",
         "$ref": "#/definitions/v1WorkItemViewTransition"
       }
+    },
+    "WorkedTimeWorkedDay": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "description": "As YYYY-MM-DD."
+        },
+        "seconds": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "WorkedDay is a day by the clocks of the time zone.",
+      "required": [
+        "date",
+        "seconds"
+      ]
+    },
+    "WorkedTimeWorkedWeek": {
+      "type": "object",
+      "properties": {
+        "startDate": {
+          "type": "string",
+          "description": "As YYYY-MM-DD. The first week can begin before the period, and counts only what lies in it."
+        },
+        "seconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Only what lies in the period."
+        }
+      },
+      "required": [
+        "startDate",
+        "seconds"
+      ]
     },
     "WorkflowServiceAddWorkflowStatusBody": {
       "type": "object",
@@ -23094,6 +24741,13 @@
         "$ref": "#/definitions/v1SessionView"
       }
     },
+    "v1ListOpenTimersResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1OpenTimer"
+      }
+    },
     "v1ListPageTemplatesResponse": {
       "type": "array",
       "items": {
@@ -23286,6 +24940,34 @@
         "$ref": "#/definitions/v1RecentPage"
       }
     },
+    "v1ListRecurringWorkItemOccurrencesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RecurringWorkItemOccurrence"
+          },
+          "description": "The latest date first."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent on the last page."
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "v1ListRecurringWorkItemsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1RecurringWorkItemView"
+      },
+      "description": "By name."
+    },
     "v1ListRemindersResponse": {
       "type": "object",
       "properties": {
@@ -23424,6 +25106,55 @@
         "hiddenCount",
         "finishedCount"
       ]
+    },
+    "v1ListTimeEntriesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TimeEntryView"
+          },
+          "description": "Those that the caller may view, the newest first."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent on the last page."
+        },
+        "recordedSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "What all recorded entries add up to that the caller may view, whatever the page."
+        },
+        "ownRecordedSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "What the caller recorded."
+        },
+        "isTracking": {
+          "type": "boolean",
+          "description": "Whether the project tracks time. The entries stay readable without it."
+        },
+        "canTrack": {
+          "type": "boolean",
+          "description": "Whether the caller may enter time and start a timer on the work item now."
+        }
+      },
+      "required": [
+        "items",
+        "recordedSeconds",
+        "ownRecordedSeconds",
+        "isTracking",
+        "canTrack"
+      ]
+    },
+    "v1ListTimesheetExportsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1TimesheetExportView"
+      }
     },
     "v1ListTrashResponse": {
       "type": "object",
@@ -24177,6 +25908,11 @@
               "page.delete",
               "comment.create",
               "comment.moderate",
+              "time_entry.create",
+              "time_entry.view_others",
+              "time_entry.edit_others",
+              "recurring_work_item.manage",
+              "timesheet.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -24462,6 +26198,42 @@
         "projects",
         "digestHour",
         "timeZone"
+      ]
+    },
+    "v1OpenTimer": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/definitions/v1OpenTimerItem"
+        },
+        "entry": {
+          "$ref": "#/definitions/v1TimeEntryView"
+        }
+      },
+      "description": "OpenTimer is a running or paused timer of the caller with its work item.",
+      "required": [
+        "item",
+        "entry"
+      ]
+    },
+    "v1OpenTimerItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
       ]
     },
     "v1PageBlockChange": {
@@ -25358,6 +27130,11 @@
               "page.delete",
               "comment.create",
               "comment.moderate",
+              "time_entry.create",
+              "time_entry.view_others",
+              "time_entry.edit_others",
+              "recurring_work_item.manage",
+              "timesheet.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -25394,6 +27171,10 @@
           "type": "integer",
           "format": "int32",
           "description": "The work items in the project that the caller may view, without the archived ones. Absent in lists of projects and after a change."
+        },
+        "timeTracking": {
+          "type": "boolean",
+          "description": "Whether people record the time that they spend on the work items."
         }
       },
       "required": [
@@ -25410,7 +27191,8 @@
         "features",
         "permissions",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "timeTracking"
       ]
     },
     "v1PropertyKeys": {
@@ -25551,6 +27333,256 @@
       "required": [
         "page",
         "openedAt"
+      ]
+    },
+    "v1Recurrence": {
+      "type": "object",
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "enum": [
+            "daily",
+            "weekly",
+            "monthly",
+            "quarterly",
+            "custom"
+          ],
+          "description": "Monthly and quarterly use day, quarterly also quarterMonth, weekly uses weekdays, and custom recurs every interval units."
+        },
+        "weekdays": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "For weekly and for custom with weeks. An empty list is none."
+        },
+        "day": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The day of the month from 1 to 31, for monthly, quarterly and custom with months. In a shorter month its last day counts."
+        },
+        "quarterMonth": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The first, second or third month of each quarter of the calendar, for quarterly."
+        },
+        "interval": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Every how many units it recurs from the start date, 1 to 365, for custom."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month"
+          ],
+          "description": "For custom. The first week begins on the start date, whatever weekday that is. Of a month the calendar counts."
+        }
+      },
+      "description": "Recurrence is a pattern of dates. A member that the pattern does not use is absent.",
+      "required": [
+        "pattern"
+      ]
+    },
+    "v1RecurringDate": {
+      "type": "object",
+      "properties": {
+        "localTime": {
+          "type": "string",
+          "description": "The date and time that the clocks in the time zone show, such as 2040-03-14T09:30."
+        },
+        "utcOffset": {
+          "type": "string",
+          "description": "How far these clocks are from UTC then, such as +02:00."
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "RecurringDate is one date of a schedule.",
+      "required": [
+        "localTime",
+        "utcOffset",
+        "at"
+      ]
+    },
+    "v1RecurringWorkItemOccurrence": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "scheduled": {
+          "$ref": "#/definitions/v1RecurringDate",
+          "description": "The date for which the work item is, in the time zone that the schedule had when it was due."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "created",
+            "failed"
+          ],
+          "description": "created or failed."
+        },
+        "item": {
+          "$ref": "#/definitions/v1RecurringWorkItemOccurrenceItem",
+          "description": "Absent for a failure, once the work item is deleted, and when the caller may not view it."
+        },
+        "failure": {
+          "$ref": "#/definitions/RecurringWorkItemOccurrenceFailure",
+          "description": "Why there is no work item. Only for failed."
+        },
+        "attemptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the schedule last tried to create the work item."
+        }
+      },
+      "description": "RecurringWorkItemOccurrence is what became of one date of a schedule.",
+      "required": [
+        "id",
+        "scheduled",
+        "state",
+        "attemptedAt"
+      ]
+    },
+    "v1RecurringWorkItemOccurrenceItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
+      ]
+    },
+    "v1RecurringWorkItemPreview": {
+      "type": "object",
+      "properties": {
+        "dates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RecurringDate"
+          },
+          "description": "The next ones from now, up to 10."
+        }
+      },
+      "required": [
+        "dates"
+      ]
+    },
+    "v1RecurringWorkItemView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "list": {
+          "$ref": "#/definitions/RecurringWorkItemViewList",
+          "description": "The list that gets the work items."
+        },
+        "recurrence": {
+          "$ref": "#/definitions/v1Recurrence"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The IANA name of the time zone in which the dates and the time count."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "As YYYY-MM-DD."
+        },
+        "endDate": {
+          "type": "string",
+          "description": "The last day on which it can recur, as YYYY-MM-DD. Empty for no end."
+        },
+        "timeOfDay": {
+          "type": "string",
+          "description": "As HH:MM."
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "What the work items start with. Those in fields that the caller may not view are missing."
+        },
+        "hasHiddenValues": {
+          "type": "boolean",
+          "description": "Whether there are values that the caller may not view."
+        },
+        "isPaused": {
+          "type": "boolean"
+        },
+        "next": {
+          "$ref": "#/definitions/v1RecurringDate",
+          "description": "When the next work item is due. Absent while the schedule is paused and after its last date."
+        },
+        "responsible": {
+          "$ref": "#/definitions/v1RecurringWorkItemViewPerson",
+          "description": "With whose access the schedule creates work items: who last saved or resumed it. Absent once the account is deleted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "failedOccurrences": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many of its dates still have a failure instead of a work item."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "list",
+        "recurrence",
+        "timeZone",
+        "startDate",
+        "endDate",
+        "timeOfDay",
+        "values",
+        "hasHiddenValues",
+        "isPaused",
+        "failedOccurrences",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1RecurringWorkItemViewPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
       ]
     },
     "v1RefreshRequest": {
@@ -26497,6 +28529,328 @@
         "$ref": "#/definitions/v1TextMention"
       }
     },
+    "v1TimeEntryView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "person": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Whose time it is. Absent once the account is deleted."
+        },
+        "description": {
+          "type": "string",
+          "description": "Plain text. Empty only for a timer that nobody described."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "timer"
+          ],
+          "description": "manual or timer."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "running",
+            "paused",
+            "recorded"
+          ],
+          "description": "Only a recorded entry counts in totals."
+        },
+        "intervals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TimeEntryViewInterval"
+          },
+          "description": "When the person worked, the earliest first and without the pauses, in whole seconds. Empty times count nothing."
+        },
+        "elapsedSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The sum of the intervals, for a running timer up to the moment of this reply."
+        },
+        "canEdit": {
+          "type": "boolean",
+          "description": "Whether the caller may correct the entry and delete it."
+        },
+        "canPause": {
+          "type": "boolean"
+        },
+        "canResume": {
+          "type": "boolean"
+        },
+        "canStop": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "TimeEntryView is work of one person on one work item.",
+      "required": [
+        "id",
+        "description",
+        "source",
+        "state",
+        "intervals",
+        "elapsedSeconds",
+        "canEdit",
+        "canPause",
+        "canResume",
+        "canStop",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1TimeSpan": {
+      "type": "object",
+      "properties": {
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "TimeSpan is a time in which somebody worked, in whole seconds.",
+      "required": [
+        "startedAt",
+        "endedAt"
+      ]
+    },
+    "v1TimeSpans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1TimeSpan"
+      }
+    },
+    "v1Timesheet": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "As YYYY-MM-DD, both included."
+        },
+        "to": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The IANA name of the time zone in which the days count."
+        },
+        "firstWeekday": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "saturday",
+            "sunday"
+          ],
+          "description": "The first day of the weeks."
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "hoursPerDay": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many hours one day of an estimate counts, for the comparison alone."
+        },
+        "total": {
+          "$ref": "#/definitions/v1WorkedTime"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TimesheetRow"
+          },
+          "description": "By person and project."
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TimesheetPersonTotal"
+          }
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TimesheetProjectTotal"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TimesheetItemTime"
+          },
+          "description": "The work items with time in the report, by project and key."
+        },
+        "canExport": {
+          "type": "boolean",
+          "description": "Whether the caller holds timesheet.export and the installation has object storage."
+        }
+      },
+      "description": "Timesheet is the recorded time of a period as far as the caller may view it. Nothing tells that\nthere is more.",
+      "required": [
+        "from",
+        "to",
+        "timeZone",
+        "firstWeekday",
+        "generatedAt",
+        "hoursPerDay",
+        "total",
+        "rows",
+        "people",
+        "projects",
+        "items",
+        "canExport"
+      ]
+    },
+    "v1TimesheetDownload": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "A signed link for one GET request to the object storage. Whoever has it can read the file, so keep it out of logs."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "TimesheetDownload is a private link for the bytes of one file.",
+      "required": [
+        "url",
+        "expiresAt"
+      ]
+    },
+    "v1TimesheetExportView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "pdf"
+          ],
+          "description": "csv, xlsx or pdf."
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "firstWeekday": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "saturday",
+            "sunday"
+          ],
+          "description": "The first day of the weeks."
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "What the caller chose, if anything."
+        },
+        "personId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "ready",
+            "failed"
+          ],
+          "description": "pending, ready or failed."
+        },
+        "failure": {
+          "type": "string",
+          "enum": [
+            "TOO_LARGE",
+            "ACCESS_LOST",
+            "GENERATION_FAILED"
+          ],
+          "description": "Why there is no file. TOO_LARGE for more rows than the installation allows, ACCESS_LOST when the caller lost timesheet.export before it was there. Present only for failed."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Present only for ready."
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The moment whose time entries the file shows. Present only for ready."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the export goes with its file."
+        }
+      },
+      "description": "TimesheetExportView is a file with a report, or one that is on its way.",
+      "required": [
+        "id",
+        "format",
+        "from",
+        "to",
+        "timeZone",
+        "firstWeekday",
+        "state",
+        "createdAt",
+        "expiresAt"
+      ]
+    },
+    "v1TimesheetProject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
     "v1TokenPair": {
       "type": "object",
       "properties": {
@@ -27307,6 +29661,7 @@
           "type": "string",
           "enum": [
             "created",
+            "created_by_schedule",
             "updated",
             "transitioned",
             "status_replaced",
@@ -27334,7 +29689,7 @@
             "approval_withdrawn",
             "approval_invalidated"
           ],
-          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one. The kinds that begin with approval_ are about an approval request, without changes as well."
+          "description": "transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one. The kinds that begin with approval_ are about an approval request, without changes as well. created_by_schedule is the creation of a work item by a recurring one, with the access of the actor."
         },
         "actor": {
           "$ref": "#/definitions/WorkItemActivityActor"
@@ -28241,6 +30596,10 @@
         "sourcePage": {
           "$ref": "#/definitions/WorkItemViewSourcePage",
           "description": "The page from which the work item was created, with the comment there or the text that somebody selected. Absent for any other one, when the caller may not view the page, and in a list of work items."
+        },
+        "sourceSchedule": {
+          "$ref": "#/definitions/WorkItemViewSourceSchedule",
+          "description": "The recurring work item that created the work item, and the date for which. Its id is absent once it is deleted, and without recurring_work_item.manage at its list."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
@@ -28329,6 +30688,36 @@
       "required": [
         "id",
         "toStatusId"
+      ]
+    },
+    "v1WorkedTime": {
+      "type": "object",
+      "properties": {
+        "seconds": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkedTimeWorkedDay"
+          },
+          "description": "The days with recorded time in the period, the earliest first."
+        },
+        "weeks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkedTimeWorkedWeek"
+          }
+        }
+      },
+      "description": "WorkedTime is recorded time in the period, as a sum and by day and week.",
+      "required": [
+        "seconds",
+        "days",
+        "weeks"
       ]
     },
     "v1WorkflowImpact": {
@@ -28657,6 +31046,11 @@
             "page.delete",
             "comment.create",
             "comment.moderate",
+            "time_entry.create",
+            "time_entry.view_others",
+            "time_entry.edit_others",
+            "recurring_work_item.manage",
+            "timesheet.export",
             "attachment.create",
             "approval.request",
             "work_item.view",
@@ -28814,6 +31208,11 @@
             "page.delete",
             "comment.create",
             "comment.moderate",
+            "time_entry.create",
+            "time_entry.view_others",
+            "time_entry.edit_others",
+            "recurring_work_item.manage",
+            "timesheet.export",
             "attachment.create",
             "approval.request",
             "work_item.view",
@@ -29047,6 +31446,19 @@
             "MODULE_ARCHIVED",
             "COMMENT_CHANGED",
             "REMINDER_DELIVERED",
+            "TIME_ENTRY_CHANGED",
+            "TIME_TRACKING_DISABLED",
+            "TIMER_ALREADY_OPEN",
+            "TIMER_ALREADY_RUNNING",
+            "TIMER_NOT_RUNNING",
+            "TIMER_NOT_PAUSED",
+            "TIMER_NOT_STOPPED",
+            "RECURRING_WORK_ITEM_CHANGED",
+            "RECURRING_WORK_ITEM_PAUSED",
+            "TIMESHEET_TOO_LARGE",
+            "TIMESHEET_EXPORT_LIMIT",
+            "TIMESHEET_EXPORT_NOT_READY",
+            "TIMESHEET_EXPORT_OUTDATED",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",

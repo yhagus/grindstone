@@ -293,6 +293,10 @@ func workItemReply(i biz.ReachedWorkItem, err error) (*v1.WorkItemView, error) {
 	case source != nil:
 		view.SourceComment = &v1.WorkItemView_SourceComment{Id: source.ID, ThreadId: source.ThreadID, ItemId: source.Item.ID, ItemKey: source.Item.Key, ItemTitle: source.Item.Title}
 	}
+	if source := i.Schedule(); source != nil {
+		at := recurringDate(source.At)
+		view.SourceSchedule = &v1.WorkItemView_SourceSchedule{Id: optional(source.ID), Name: source.Name, LocalTime: at.LocalTime, UtcOffset: at.UtcOffset, At: at.At}
+	}
 	if view.CustomFields, err = customFieldViews(i); err != nil {
 		return nil, err
 	}

@@ -27,3 +27,5 @@ The snapshot preserves the historical facts. [Current viewer permissions](0014-e
 Workspaces define reusable estimation scales. Each project selects a scale or disables estimation. Support Fibonacci points, linear points, T-shirt sizes, time in hours or days, and custom values.
 
 Time tracking is an optional project feature. People can start, pause and stop timers or enter time manually, describe their work and generate timesheets. Support comparisons of estimated and actual time and exports of time reports. Control who may view and modify entries through [scoped permissions](0006-configurable-roles-and-workflow-transitions.md#permissions-and-conditions).
+
+The server measures a timer by the clock of the database and stores each interval, so that a reload, a pause or a second stop never changes the result. A person runs one timer at a time in a workspace. Hours of others stay out of the activity history, the totals and the live updates of anybody who may not view them.

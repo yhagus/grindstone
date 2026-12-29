@@ -760,7 +760,9 @@ y-websocket with Yjs updates in format V1, and the authentication and acknowledg
 1. The client sends its access token within 5 seconds and before anything else. The token belongs there only, never in the address.
 2. The server answers with the scope. It asks an editor for what it lacks with step 1.
 3. The client sends its own step 1 and its awareness state, and gets step 2 with what it lacks.
-4. An editor answers the step 1 of the server with step 2, and only then sends updates.
+4. An editor answers the step 1 of the server with step 2, and only then sends updates. It computes that before it applies anything that the server
+   sent later, such as its step 2: a Yjs document forgets the text in a block that is gone, and the server could no longer
+   [recover](#page-versions) it.
 5. The server answers each step 2 and update of the client with one status, in the order in which they came.
 
 **Saved or not.** An edit counts as unsaved until its status 1, which means that PostgreSQL has committed it. When a connection ends, treat edits
@@ -804,7 +806,8 @@ committed. Other replicas learn from `live:changes` that a page has a new revisi
 pages with the database, for lost announcements and expired sessions. `live:presence` carries participants, which nothing stores.
 
 `biz.PageContents` is how the rest of the application gets at the content. `Read` returns it at one revision. `Write` makes another content current as one
-more change, which open editors receive. It leaves the blocks at the top alone that stay the same. `internal/document` is the only
+more change, which open editors receive. It leaves the blocks at the top alone that stay the same. When it removes others, it keeps the document from before
+in `page_replacements`, with which `internal/biz/page_recovery.go` brings back what somebody still writes there. `internal/document` is the only
 package that knows the Yjs library.
 
 #### What a page can hold
@@ -883,15 +886,22 @@ updates changes it. The paths follow `/api/v1/workspaces/{workspaceId}`. What a 
 | `GET …/page-version-settings` | membership | Shows how many days versions without a name stay |
 | `PATCH …/page-version-settings` with `{"retentionDays": 30}` | `workspace.update` in the whole workspace | Changes that, 1 to 3650 days, also for versions that exist |
 
-- `kind` is `automatic`, `named` or `restored`. `restoredFrom` names the version that a restored one repeats. `authors` wrote since the version
-  before. `revision` is that of the page when it had the content.
+- `kind` is `automatic`, `named`, `restored` or `recovered`. `restoredFrom` names the version that a restored one repeats. `authors` wrote since the
+  version before. `revision` is that of the page when it had the content.
 - **Automatic versions.** A worker makes one `PAGE_VERSION_AFTER` after the first edit that no version has, or after `PAGE_VERSION_AFTER_EDITS` edits. A
   page with the content of its latest version gets none.
 - **Naming.** When the latest version holds what is on the page, that one gets the name, so a repeated request changes nothing. If it has another name
   already, the answer is 409 `PAGE_VERSION_NAMED`: rename it instead.
 - **Restoring.** The former content becomes one more change of the page, which open editors receive. What was there before stays as the version before,
-  with every edit that was stored until then. Blocks that are the same in both stay as they are, with the cursors and edits in them. What
-  somebody types at the same moment into a block that is replaced disappears, as after any deletion at the same time.
+  with every edit that was stored until then. Blocks that are the same in both stay as they are, with the cursors and edits in them.
+- **Late edits.** Somebody who does not know of a restoration yet, or is offline, can still write in a block that it replaced. The page does not
+  show that. It goes into a version of the kind `recovered`: the page as it was before the restoration, with these edits. One such version gathers the
+  late edits of everybody after one restoration, so its content and `revision` can still change. `authors` are those who wrote them. Once
+  somebody names or restores it, it stays as it is, and later edits get another one with everything gathered so far, also after
+  somebody deleted it. It is never the latest version. Its
+  retention counts from the last edit in it.
+- A late edit is only recovered within the retention after the restoration. A block that a person deletes takes simultaneous edits with it, as always
+  in Yjs. A character that a late author typed and deleted again in a later message can still be in the recovered version.
 - `revision` is optional and says what the caller decided on. When the page has another one, the answer is 409 `PAGE_CHANGED`. A page that has the content
   already stays as it is, so a repeated request gets the version that the first one made.
 - 409 `PAGE_VERSION_UNUSABLE` means that a page cannot hold the content any more, for example after `PAGE_MAX_SIZE_KB` was lowered.
@@ -2749,7 +2759,7 @@ Joining drops deleted text for good, and `revision` stays. `jobs_total` counts t
 
 Every `PAGE_VERSION_INTERVAL` a worker looks in PostgreSQL for pages that need an automatic [version](#page-versions) or have expired ones, and hands their IDs to
 Redis. The task locks the document of the page, looks again and does both in one transaction. Workers that take the same page therefore make one
-version, and a lost task is replaced in the next round. It never changes what is on the page. The log names a page whose versions expired.
+version, and a lost task is replaced in the next round. The rows of `page_replacements` go after the same retention. It never changes what is on the page. The log names a page whose versions expired.
 `jobs_total` counts the tasks as `page_versions`.
 
 ### Cleanup of the object storage

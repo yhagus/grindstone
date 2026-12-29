@@ -15,6 +15,7 @@ import (
 type storedPageVersion struct {
 	ID             string
 	Revision       int64
+	Recovered      bool
 	Name           string
 	CreatedAt      time.Time
 	ExpiresAt      *time.Time
@@ -30,7 +31,7 @@ const versionRetention = "make_interval(hours => workspaces.page_version_retenti
 // pageVersions selects the versions of pages, without their content.
 func pageVersions(db *gorm.DB) *gorm.DB {
 	return db.Table("page_versions").
-		Select("page_versions.id, revision, page_versions.name, page_versions.created_at, restored_from, restored_from_at, " +
+		Select("page_versions.id, revision, recovered, page_versions.name, page_versions.created_at, restored_from, restored_from_at, " +
 			"CASE WHEN page_versions.name = '' THEN superseded_at + " + versionRetention + " END AS expires_at").
 		Joins("JOIN pages ON pages.id = page_versions.page_id JOIN workspaces ON workspaces.id = pages.workspace_id")
 }
@@ -40,7 +41,7 @@ func withAuthors(db *gorm.DB, rows []storedPageVersion) ([]biz.PageVersion, erro
 	versions, ids := make([]biz.PageVersion, len(rows)), make([]string, len(rows))
 	for i, row := range rows {
 		ids[i] = row.ID
-		versions[i] = biz.PageVersion{ID: row.ID, Revision: row.Revision, Name: row.Name, CreatedAt: row.CreatedAt, ExpiresAt: row.ExpiresAt}
+		versions[i] = biz.PageVersion{ID: row.ID, Revision: row.Revision, Recovered: row.Recovered, Name: row.Name, CreatedAt: row.CreatedAt, ExpiresAt: row.ExpiresAt}
 		if row.RestoredFromAt != nil {
 			versions[i].RestoredFrom = &biz.PageVersionSource{ID: valueOf(row.RestoredFrom), CreatedAt: *row.RestoredFromAt}
 		}
@@ -84,7 +85,7 @@ func (s *Store) PageVersions(ctx context.Context, pageID string, offset, limit i
 		return nil, 0, err
 	}
 	var rows []storedPageVersion
-	if err := pageVersions(db).Where("page_id = ?", pageID).Order("revision DESC").Offset(offset).Limit(limit).Scan(&rows).Error; err != nil {
+	if err := pageVersions(db).Where("page_id = ?", pageID).Order("revision DESC, page_versions.id DESC").Offset(offset).Limit(limit).Scan(&rows).Error; err != nil {
 		return nil, 0, err
 	}
 	versions, err := withAuthors(db, rows)
@@ -141,7 +142,7 @@ func (w workspaceWriter) SetPageVersionRetention(ctx context.Context, workspaceI
 // LatestPageVersion implements biz.PageVersionKeeperWriter.
 func (w workspaceWriter) LatestPageVersion(ctx context.Context, pageID string) (string, error) {
 	var ids []string
-	err := w.tx.WithContext(ctx).Table("page_versions").Where("page_id = ?", pageID).Order("revision DESC").Limit(1).Pluck("id", &ids).Error
+	err := w.tx.WithContext(ctx).Table("page_versions").Where("page_id = ? AND NOT recovered", pageID).Order("revision DESC").Limit(1).Pluck("id", &ids).Error
 	if err != nil || len(ids) == 0 {
 		return "", err
 	}
@@ -157,7 +158,7 @@ func (w workspaceWriter) AddPageVersion(ctx context.Context, pageID string, v bi
 	recordOf(w.tx).notePages(pageID)
 	tx := w.tx.WithContext(ctx)
 	if err := tx.Exec(`UPDATE page_versions SET superseded_at = @now
-		WHERE id = (SELECT id FROM page_versions WHERE page_id = @page ORDER BY revision DESC LIMIT 1)`, map[string]any{"page": pageID, "now": v.CreatedAt}).Error; err != nil {
+		WHERE id = (SELECT id FROM page_versions WHERE page_id = @page AND NOT recovered ORDER BY revision DESC LIMIT 1)`, map[string]any{"page": pageID, "now": v.CreatedAt}).Error; err != nil {
 		return err
 	}
 	var source, by *string
@@ -201,6 +202,9 @@ func (s *Store) PagesForVersions(ctx context.Context, policy biz.PageVersionPoli
 			UNION SELECT page_versions.page_id FROM page_versions
 			JOIN page_documents ON page_documents.page_id = page_versions.page_id JOIN workspaces ON workspaces.id = page_documents.workspace_id
 			WHERE page_versions.name = '' AND superseded_at <= CAST(@now AS timestamptz) - `+versionRetention+`
+			UNION SELECT page_replacements.page_id FROM page_replacements
+			JOIN page_documents ON page_documents.page_id = page_replacements.page_id JOIN workspaces ON workspaces.id = page_documents.workspace_id
+			WHERE replaced_at <= CAST(@now AS timestamptz) - `+versionRetention+`
 		) AS waiting WHERE CAST(@after AS uuid) IS NULL OR page_id > CAST(@after AS uuid) ORDER BY page_id LIMIT @limit`,
 		map[string]any{"before": now.Add(-policy.After), "edits": policy.AfterEdits, "now": now, "after": nullable(after), "limit": limit}).Scan(&ids).Error
 	return ids, err
@@ -225,9 +229,15 @@ func (w workspaceWriter) LockUnversionedPage(ctx context.Context, pageID string)
 
 // DeleteExpiredPageVersions implements biz.PageVersionUpkeepWriter.
 func (w workspaceWriter) DeleteExpiredPageVersions(ctx context.Context, pageID string, now time.Time) (int, error) {
-	deleted := w.tx.WithContext(ctx).Exec(`DELETE FROM page_versions USING page_documents, workspaces
+	tx, values := w.tx.WithContext(ctx), map[string]any{"page": pageID, "now": now}
+	if err := tx.Exec(`DELETE FROM page_replacements USING page_documents, workspaces
+		WHERE page_replacements.page_id = @page AND page_documents.page_id = page_replacements.page_id AND workspaces.id = page_documents.workspace_id
+		AND replaced_at <= CAST(@now AS timestamptz) - `+versionRetention, values).Error; err != nil {
+		return 0, err
+	}
+	deleted := tx.Exec(`DELETE FROM page_versions USING page_documents, workspaces
 		WHERE page_versions.page_id = @page AND page_documents.page_id = page_versions.page_id AND workspaces.id = page_documents.workspace_id
-		AND page_versions.name = '' AND superseded_at <= CAST(@now AS timestamptz) - `+versionRetention, map[string]any{"page": pageID, "now": now})
+		AND page_versions.name = '' AND superseded_at <= CAST(@now AS timestamptz) - `+versionRetention, values)
 	return int(deleted.RowsAffected), deleted.Error
 }
 

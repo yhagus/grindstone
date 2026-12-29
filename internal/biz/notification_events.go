@@ -12,11 +12,15 @@ import (
 // event is the key of its notifications, so an event that arrives twice has one effect.
 func (n Notifier) Handlers() map[string]OutboxHandler {
 	return map[string]OutboxHandler{
-		WorkItemChangedEvent: handlerOf(n.workItemChanged),
-		CommentCreatedEvent:  handlerOf(n.commentCreated),
-		CommentEditedEvent:   handlerOf(n.commentEdited),
-		CommentResolvedEvent: handlerOf(n.commentResolved),
-		CommentAssignedEvent: handlerOf(n.commentAssigned),
+		WorkItemChangedEvent:     handlerOf(n.workItemChanged),
+		CommentCreatedEvent:      handlerOf(n.commentCreated),
+		CommentEditedEvent:       handlerOf(n.commentEdited),
+		CommentResolvedEvent:     handlerOf(n.commentResolved),
+		CommentAssignedEvent:     handlerOf(n.commentAssigned),
+		PageMentionedEvent:       handlerOf(n.pageMentioned),
+		ApprovalOpenedEvent:      handlerOf(n.approvalOpened),
+		ApprovalDecidedEvent:     handlerOf(n.approvalDecided),
+		ApprovalInvalidatedEvent: handlerOf(n.approvalInvalidated),
 		// Its notifications went with the comment.
 		CommentDeletedEvent: func(context.Context, OutboxEvent) error { return nil },
 	}
@@ -46,19 +50,19 @@ func claimsOf(kind NotificationKind, userIDs []string, fields ...string) []Notif
 	return claims
 }
 
-// mentioned makes those of the users with ids who may view i, and one of the fields if there are
+// mentioned makes those of the users with ids who may view the subject, and one of the fields if there are
 // any, follow it, and returns their claims.
-func (n Notifier) mentioned(ctx context.Context, i WorkItem, ids []string, fields ...string) ([]NotificationClaim, error) {
+func (n Notifier) mentioned(ctx context.Context, in placeOfTexts, ids []string, fields ...string) ([]NotificationClaim, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
 	var viewers []string
 	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) error {
-		people, err := mentionable(ctx, r, i, ids)
+		people, err := mentionable(ctx, r, in, ids)
 		if err != nil || len(people) == 0 {
 			return err
 		}
-		_, permits, err := NotificationSource{WorkspaceID: i.WorkspaceID, ItemID: i.ID}.permits(ctx, r)
+		_, permits, err := NotificationSource{WorkspaceID: in.within(), Subject: in.subject()}.permits(ctx, r)
 		if err != nil {
 			return err
 		}
@@ -72,7 +76,7 @@ func (n Notifier) mentioned(ctx context.Context, i WorkItem, ids []string, field
 	if err != nil || len(viewers) == 0 {
 		return nil, err
 	}
-	return claimsOf(MentionNotification, viewers, fields...), n.Repo.FollowMentioned(ctx, i.WorkspaceID, i.ID, viewers)
+	return claimsOf(MentionNotification, viewers, fields...), n.Repo.FollowMentioned(ctx, in.within(), in.subject(), viewers)
 }
 
 // followingClaims tells each of the followers about entry as news of the work item. It leaves out
@@ -110,7 +114,7 @@ func (n Notifier) workItemChanged(ctx context.Context, eventID string, about Wor
 		if i, err = r.WorkItem(ctx, about.WorkspaceID, about.ItemID); err != nil {
 			return err
 		}
-		followers, err = r.Followers(ctx, i.ID)
+		followers, err = r.Followers(ctx, i.subject())
 		return err
 	})
 	if err != nil {
@@ -121,6 +125,8 @@ func (n Notifier) workItemChanged(ctx context.Context, eventID string, about Wor
 		return nil // What concerns anybody comes with the event of the comment.
 	case CommentAssigned, CommentUnassigned, CommentAssignmentCompleted, CommentAssignmentReopened, CommentConverted:
 		return nil // Only an assignee hears of a follow-up, by the event of the comment.
+	case ApprovalRequested, ApprovalGranted, ApprovalRejected, ApprovalWithdrawn, ApprovalInvalidated:
+		return nil // Reviewers and who asked hear of a review, by the event of the request.
 	}
 	var claims []NotificationClaim
 	var assigned, mentions, moved []string
@@ -159,30 +165,37 @@ func (n Notifier) workItemChanged(ctx context.Context, eventID string, about Wor
 			return own
 		})...)
 	}
-	source := NotificationSource{WorkspaceID: i.WorkspaceID, ItemID: i.ID, ActivityID: entry.ID, Change: entry.Kind, ActorID: entry.Actor.ID}
+	source := NotificationSource{WorkspaceID: i.WorkspaceID, Subject: i.subject(), ActivityID: entry.ID, Change: entry.Kind, ActorID: entry.Actor.ID, RunID: entry.Automation.RunID}
 	return n.Notify(ctx, source, eventID, claims)
 }
 
+func (e CommentEvent) subject() Subject { return Subject{ItemID: e.ItemID, PageID: e.PageID} }
+
 func (e CommentEvent) source(change ActivityKind) NotificationSource {
-	return NotificationSource{WorkspaceID: e.WorkspaceID, ItemID: e.ItemID, CommentID: e.CommentID, ThreadID: e.ThreadID, Change: change, ActorID: e.ActorID}
+	return NotificationSource{WorkspaceID: e.WorkspaceID, Subject: e.subject(), CommentID: e.CommentID, ThreadID: e.ThreadID, Change: change, ActorID: e.ActorID, RunID: e.RunID}
 }
 
-// item returns the work item of the event and its followers.
-func (e CommentEvent) item(ctx context.Context, r NotificationReader) (i WorkItem, followers []string, err error) {
-	if i, err = r.WorkItem(ctx, e.WorkspaceID, e.ItemID); err != nil {
-		return WorkItem{}, nil, err
+// place returns the subject of the event and its followers.
+func (e CommentEvent) place(ctx context.Context, r NotificationReader) (in placeOfTexts, followers []string, err error) {
+	if e.PageID != "" {
+		in, err = r.Page(ctx, e.WorkspaceID, e.PageID)
+	} else {
+		in, err = r.WorkItem(ctx, e.WorkspaceID, e.ItemID)
 	}
-	followers, err = r.Followers(ctx, i.ID)
-	return i, followers, err
+	if err != nil {
+		return nil, nil, err
+	}
+	followers, err = r.Followers(ctx, e.subject())
+	return in, followers, err
 }
 
 // commentCreated tells those whom the comment mentions, the followers who wrote in its thread,
 // and the other followers.
 func (n Notifier) commentCreated(ctx context.Context, eventID string, about CommentEvent) error {
-	var i WorkItem
+	var in placeOfTexts
 	var followers, authors []string
 	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) (err error) {
-		if i, followers, err = about.item(ctx, r); err != nil || about.ThreadID == about.CommentID {
+		if in, followers, err = about.place(ctx, r); err != nil || about.ThreadID == about.CommentID {
 			return err
 		}
 		authors, err = r.ThreadAuthors(ctx, about.ThreadID)
@@ -191,12 +204,12 @@ func (n Notifier) commentCreated(ctx context.Context, eventID string, about Comm
 	if err != nil {
 		return err
 	}
-	claims, err := n.mentioned(ctx, i, about.MentionedIDs)
+	claims, err := n.mentioned(ctx, in, about.MentionedIDs)
 	if err != nil {
 		return err
 	}
 	replied := slices.DeleteFunc(authors, func(id string) bool { return !slices.Contains(followers, id) })
-	// Whoever muted a mention or a reply does not get it as news of the work item instead.
+	// Whoever muted a mention or a reply does not get it as news of the subject instead.
 	others := without(followers, slices.Concat(canonicalIDs(about.MentionedIDs), replied))
 	claims = slices.Concat(claims, claimsOf(ReplyNotification, replied), claimsOf(SubscribedNotification, others))
 	return n.Notify(ctx, about.source(ItemCommented), eventID, claims)
@@ -207,15 +220,15 @@ func (n Notifier) commentEdited(ctx context.Context, eventID string, about Comme
 	if len(about.MentionedIDs) == 0 {
 		return nil
 	}
-	var i WorkItem
+	var in placeOfTexts
 	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) (err error) {
-		i, _, err = about.item(ctx, r)
+		in, _, err = about.place(ctx, r)
 		return err
 	})
 	if err != nil {
 		return err
 	}
-	claims, err := n.mentioned(ctx, i, about.MentionedIDs)
+	claims, err := n.mentioned(ctx, in, about.MentionedIDs)
 	if err != nil {
 		return err
 	}
@@ -226,11 +239,105 @@ func (n Notifier) commentEdited(ctx context.Context, eventID string, about Comme
 func (n Notifier) commentResolved(ctx context.Context, eventID string, about CommentEvent) error {
 	var followers []string
 	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) (err error) {
-		_, followers, err = about.item(ctx, r)
+		_, followers, err = about.place(ctx, r)
 		return err
 	})
 	if err != nil {
 		return err
 	}
 	return n.Notify(ctx, about.source(ThreadResolved), eventID, claimsOf(SubscribedNotification, followers))
+}
+
+// approvalOpened asks everybody who can review the step now to decide, unless it is over already.
+func (n Notifier) approvalOpened(ctx context.Context, eventID string, about ApprovalEvent) error {
+	var submitterID string
+	var reviewers []string
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) error {
+		found, err := r.ApprovalRequests(ctx, about.WorkspaceID, ApprovalQuery{IDs: []string{about.RequestID}})
+		if err != nil {
+			return err
+		}
+		if len(found) == 0 {
+			return NotFound
+		}
+		request := found[0]
+		if latest := request.Latest; latest.State != SubmissionPending || latest.Number != about.Submission || latest.openStep() != about.Step {
+			return nil
+		}
+		i, err := r.WorkItem(ctx, about.WorkspaceID, about.ItemID)
+		if err != nil {
+			return err
+		}
+		panel, err := readPanel(ctx, r, i, request.Requester.ID, request.Latest.SubmittedBy.ID)
+		submitterID, reviewers = request.Latest.SubmittedBy.ID, panel.reviewers(request.Latest.Steps[about.Step])
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	source := about.source(ApprovalRequested, submitterID)
+	source.Step = &about.Step
+	return n.Notify(ctx, source, eventID, claimsOf(ReviewNotification, reviewers))
+}
+
+// approvalDecided tells those who asked for the approval.
+func (n Notifier) approvalDecided(ctx context.Context, eventID string, about ApprovalEvent) error {
+	return n.Notify(ctx, about.source(about.Change, about.ActorID), eventID, claimsOf(ReviewedNotification, about.RecipientIDs))
+}
+
+// approvalInvalidated tells everybody who decided about the submission, and those who could decide in the
+// step that was open. It says neither which field changed nor how: the request shows that to
+// whom the field shows.
+func (n Notifier) approvalInvalidated(ctx context.Context, eventID string, about ApprovalEvent) error {
+	var reviewers []string
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) error {
+		i, err := r.WorkItem(ctx, about.WorkspaceID, about.ItemID)
+		if err != nil {
+			return err
+		}
+		requests, err := r.ApprovalRequests(ctx, about.WorkspaceID, ApprovalQuery{IDs: []string{about.RequestID}})
+		if err != nil {
+			return err
+		}
+		// There can be a later submission by now.
+		submissions, err := r.ApprovalSubmissions(ctx, about.RequestID, about.Submission+1, 1)
+		if err != nil {
+			return err
+		}
+		if len(requests) == 0 || len(submissions) == 0 {
+			return NotFound
+		}
+		ended := submissions[0]
+		for _, d := range ended.Decisions {
+			reviewers = append(reviewers, d.Reviewer.ID)
+		}
+		open := ended.openStep()
+		if open == len(ended.Steps) {
+			return nil
+		}
+		panel, err := readPanel(ctx, r, i, requests[0].Requester.ID, ended.SubmittedBy.ID)
+		reviewers = append(reviewers, panel.reviewers(ended.Steps[open])...)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	return n.Notify(ctx, about.source(ApprovalInvalidated, about.ActorID), eventID, claimsOf(OutdatedNotification, canonicalIDs(reviewers)))
+}
+
+// pageMentioned tells those whom the text of a page newly mentions.
+func (n Notifier) pageMentioned(ctx context.Context, eventID string, about PageMentionEvent) error {
+	var page Page
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) (err error) {
+		page, err = r.Page(ctx, about.WorkspaceID, about.PageID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	claims, err := n.mentioned(ctx, page, about.MentionedIDs)
+	if err != nil {
+		return err
+	}
+	return n.Notify(ctx, NotificationSource{WorkspaceID: page.WorkspaceID, Subject: page.subject(), ActorID: about.ActorID}, eventID, claims)
 }

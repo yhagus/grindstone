@@ -12,14 +12,25 @@ import (
 	"grindstone/internal/biz"
 )
 
-// workItemComment is a row of work_item_comments. RootID is NULL for the start of a thread.
+// workItemComment is a row of work_item_comments, which holds the comments on pages too. RootID is
+// NULL for the start of a thread, and one of ItemID and PageID always is.
 type workItemComment struct {
-	ID, WorkspaceID, ItemID         string
+	ID, WorkspaceID                 string
+	ItemID, PageID                  *string
 	RootID, AuthorID                *string
 	Body                            string
 	CreatedAt, UpdatedAt            time.Time
 	DeletedAt, PinnedAt, ResolvedAt *time.Time
 	ResolvedBy                      *string
+	AutomationRunID                 *string
+}
+
+// commentsOn is SQL for the comments on a subject, with the workspace and its ID as parameters.
+func commentsOn(on biz.Subject) string {
+	if on.PageID != "" {
+		return "comment.workspace_id = ? AND comment.page_id = ?"
+	}
+	return "comment.workspace_id = ? AND comment.item_id = ?"
 }
 
 type commentReaction struct{ CommentID, UserID, Reaction string }
@@ -28,6 +39,7 @@ type commentReaction struct{ CommentID, UserID, Reaction string }
 type readComment struct {
 	Comment                  workItemComment `gorm:"embedded"`
 	AuthorName, ResolverName *string
+	Source                   automationSource `gorm:"embedded"`
 	ReplyCount               int
 	// The assignment has no AssigneeID without one.
 	AssigneeID, AssigneeName, AssignedBy, AssignerName *string
@@ -45,18 +57,19 @@ func (row readComment) entity() biz.Comment {
 		assignment = &biz.CommentAssignment{Assignee: biz.NamedReference{ID: *row.AssigneeID, Name: valueOf(row.AssigneeName)},
 			AssignedBy: biz.NamedReference{ID: valueOf(row.AssignedBy), Name: valueOf(row.AssignerName)}, AssignedAt: *row.AssignedAt, CompletedAt: row.CompletedAt}
 	}
-	return biz.Comment{ID: c.ID, WorkspaceID: c.WorkspaceID, ItemID: c.ItemID, ThreadID: threadID, Author: biz.NamedReference{ID: valueOf(c.AuthorID), Name: valueOf(row.AuthorName)},
-		Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, DeletedAt: c.DeletedAt, ReplyCount: row.ReplyCount, Assignment: assignment,
+	return biz.Comment{ID: c.ID, WorkspaceID: c.WorkspaceID, Subject: biz.Subject{ItemID: valueOf(c.ItemID), PageID: valueOf(c.PageID)}, ThreadID: threadID, Author: biz.NamedReference{ID: valueOf(c.AuthorID), Name: valueOf(row.AuthorName)},
+		Automation: row.Source.of(c.AutomationRunID), Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, DeletedAt: c.DeletedAt, ReplyCount: row.ReplyCount, Assignment: assignment,
 		CommentThreadState: biz.CommentThreadState{PinnedAt: c.PinnedAt, ResolvedAt: c.ResolvedAt, ResolvedBy: biz.NamedReference{ID: valueOf(c.ResolvedBy), Name: valueOf(row.ResolverName)}}}
 }
 
 // comments selects comments as "comment".
 func comments(db *gorm.DB) *gorm.DB {
 	return db.Table("work_item_comments AS comment").
-		Select(`comment.*, author.name AS author_name, resolver.name AS resolver_name,
+		Select(`comment.*, author.name AS author_name, resolver.name AS resolver_name, ` + sourceColumns + `,
 			assignment.assignee_id, assignee.name AS assignee_name, assignment.assigned_by, assigner.name AS assigner_name, assignment.assigned_at, assignment.completed_at,
 			(SELECT count(*) FROM work_item_comments AS reply WHERE reply.root_id = comment.id) AS reply_count`).
 		Joins("LEFT JOIN users AS author ON author.id = comment.author_id").
+		Joins(sourceJoins("comment")).
 		Joins("LEFT JOIN users AS resolver ON resolver.id = comment.resolved_by").
 		Joins("LEFT JOIN comment_assignments AS assignment ON assignment.comment_id = comment.id").
 		Joins("LEFT JOIN users AS assignee ON assignee.id = assignment.assignee_id").
@@ -74,9 +87,9 @@ func findComments(query *gorm.DB) ([]biz.Comment, error) {
 }
 
 // Comment implements biz.WorkItemSnapshot.
-func (s *Store) Comment(ctx context.Context, workspaceID, itemID, id string) (biz.Comment, error) {
+func (s *Store) Comment(ctx context.Context, workspaceID string, on biz.Subject, id string) (biz.Comment, error) {
 	var row readComment
-	err := comments(s.db.WithContext(ctx)).Where("comment.workspace_id = ? AND comment.item_id = ? AND comment.id = ?", workspaceID, itemID, id).Take(&row).Error
+	err := comments(s.db.WithContext(ctx)).Where(commentsOn(on)+" AND comment.id = ?", workspaceID, on.SubjectID(), id).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return biz.Comment{}, biz.NotFound
 	}
@@ -84,8 +97,8 @@ func (s *Store) Comment(ctx context.Context, workspaceID, itemID, id string) (bi
 }
 
 // CommentThreads implements biz.WorkItemSnapshot.
-func (s *Store) CommentThreads(ctx context.Context, workspaceID, itemID string, after *biz.ThreadPosition, limit int) ([]biz.Comment, error) {
-	query := comments(s.db.WithContext(ctx)).Where("comment.workspace_id = ? AND comment.item_id = ? AND comment.root_id IS NULL", workspaceID, itemID)
+func (s *Store) CommentThreads(ctx context.Context, workspaceID string, on biz.Subject, after *biz.ThreadPosition, limit int) ([]biz.Comment, error) {
+	query := comments(s.db.WithContext(ctx)).Where(commentsOn(on)+" AND comment.root_id IS NULL", workspaceID, on.SubjectID())
 	if after != nil {
 		query = query.Where("(comment.pinned_at IS NOT NULL, comment.created_at, comment.id) < (?::boolean, ?::timestamptz, ?::uuid)", after.Pinned, after.At, after.ID)
 	}
@@ -156,12 +169,12 @@ func (s *Store) PeopleAroundComment(ctx context.Context, workspaceID, id string)
 	return ids, err
 }
 
-func (w workspaceWriter) Comment(ctx context.Context, workspaceID, itemID, id string) (biz.Comment, error) {
-	return (&Store{db: w.tx}).Comment(ctx, workspaceID, itemID, id)
+func (w workspaceWriter) Comment(ctx context.Context, workspaceID string, on biz.Subject, id string) (biz.Comment, error) {
+	return (&Store{db: w.tx}).Comment(ctx, workspaceID, on, id)
 }
 
-func (w workspaceWriter) CommentThreads(ctx context.Context, workspaceID, itemID string, after *biz.ThreadPosition, limit int) ([]biz.Comment, error) {
-	return (&Store{db: w.tx}).CommentThreads(ctx, workspaceID, itemID, after, limit)
+func (w workspaceWriter) CommentThreads(ctx context.Context, workspaceID string, on biz.Subject, after *biz.ThreadPosition, limit int) ([]biz.Comment, error) {
+	return (&Store{db: w.tx}).CommentThreads(ctx, workspaceID, on, after, limit)
 }
 
 func (w workspaceWriter) RepliesAfter(ctx context.Context, threadID string, after *biz.CommentPosition, limit int) ([]biz.Comment, error) {
@@ -186,21 +199,24 @@ func (w workspaceWriter) PeopleAroundComment(ctx context.Context, workspaceID, i
 
 func (w workspaceWriter) InsertComment(ctx context.Context, c biz.Comment) error {
 	tx := w.tx.WithContext(ctx)
-	recordOf(tx).noteDiscussion(c.ItemID)
-	row := workItemComment{ID: c.ID, WorkspaceID: c.WorkspaceID, ItemID: c.ItemID, AuthorID: nullable(c.Author.ID), Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+	recordOf(tx).noteDiscussion(c.Subject)
+	row := workItemComment{ID: c.ID, WorkspaceID: c.WorkspaceID, ItemID: nullable(c.ItemID), PageID: nullable(c.PageID), AuthorID: nullable(c.Author.ID), AutomationRunID: nullable(c.Automation.RunID), Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
 	if c.ThreadID != c.ID {
 		row.RootID = &c.ThreadID
 	}
 	if err := tx.Create(&row).Error; err != nil {
 		return err
 	}
-	return follow(tx, c.WorkspaceID, c.ItemID, c.Author.ID)
+	if c.Author.ID == "" {
+		return nil
+	}
+	return follow(tx, c.WorkspaceID, c.Subject, c.Author.ID)
 }
 
 // updateComment stores changes of the columns of c.
 func (w workspaceWriter) updateComment(ctx context.Context, c biz.Comment, changes map[string]any) error {
 	tx := w.tx.WithContext(ctx)
-	recordOf(tx).noteDiscussion(c.ItemID)
+	recordOf(tx).noteDiscussion(c.Subject)
 	return tx.Model(&workItemComment{}).Where("workspace_id = ? AND id = ?", c.WorkspaceID, c.ID).UpdateColumns(changes).Error
 }
 
@@ -222,7 +238,7 @@ func (w workspaceWriter) EmptyComment(ctx context.Context, c biz.Comment) error 
 	if err := w.dropNotifications(ctx, c); err != nil {
 		return err
 	}
-	return w.updateComment(ctx, c, map[string]any{"body": "", "author_id": nil, "pinned_at": nil, "deleted_at": c.DeletedAt, "updated_at": nextUpdate()})
+	return w.updateComment(ctx, c, map[string]any{"body": "", "author_id": nil, "automation_run_id": nil, "pinned_at": nil, "deleted_at": c.DeletedAt, "updated_at": nextUpdate()})
 }
 
 // dropNotifications deletes the notifications about c and tells their recipients.
@@ -241,13 +257,13 @@ func (w workspaceWriter) DeleteComment(ctx context.Context, c biz.Comment) error
 		return err
 	}
 	tx := w.tx.WithContext(ctx)
-	recordOf(tx).noteDiscussion(c.ItemID)
+	recordOf(tx).noteDiscussion(c.Subject)
 	return tx.Where("workspace_id = ? AND id = ?", c.WorkspaceID, c.ID).Delete(&workItemComment{}).Error
 }
 
 func (w workspaceWriter) SaveReaction(ctx context.Context, c biz.Comment, userID, reaction string, chosen bool) error {
 	tx, row := w.tx.WithContext(ctx), commentReaction{c.ID, userID, reaction}
-	recordOf(tx).noteDiscussion(c.ItemID)
+	recordOf(tx).noteDiscussion(c.Subject)
 	if chosen {
 		return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error
 	}

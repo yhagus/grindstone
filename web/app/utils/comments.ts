@@ -9,6 +9,9 @@ export type CommentReplies = Schemas["v1CommentReplies"];
 export type ReplyDirection = "earlier" | "later";
 export type ReactionName = Schemas["CommentViewReaction"]["reaction"];
 
+/** Where a discussion belongs. */
+export type CommentPlace = { itemId: string } | { pageId: string };
+
 /** The most characters that the API takes for a comment. */
 export const MOST_COMMENT_CHARACTERS = 20_000;
 
@@ -146,4 +149,12 @@ function includes(items: readonly WorkItemComment[], { id }: WorkItemComment): b
 
 function isEarlier(one: WorkItemComment, other: WorkItemComment): boolean {
   return Date.parse(one.createdAt) < Date.parse(other.createdAt);
+}
+
+/** The threads that the discussion of a page can show. */
+export const THREAD_STATES = ["open", "resolved", "all"] as const;
+export type ThreadState = (typeof THREAD_STATES)[number];
+
+export function isInState({ resolvedAt }: CommentThread, state: ThreadState): boolean {
+  return state === "all" || (state === "resolved") === (resolvedAt !== undefined);
 }

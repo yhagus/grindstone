@@ -9,7 +9,7 @@ import (
 // TestTimeTrackingUpgrade takes a workspace from before time tracking through the migration, its
 // rollback with recorded time and the migration again.
 func TestTimeTrackingUpgrade(t *testing.T) {
-	const migration = "00030_time_tracking.sql"
+	const migration = "00040_time_tracking.sql"
 	state := startUpgrade(t, "admin@example.test", adminPassword)
 	migrate := olderMigrations(t, migration)
 	rollBack := migrateAll(t, migration)

@@ -9,7 +9,7 @@ import (
 // TestTimesheetUpgrade takes a workspace with recorded time from before timesheets through the
 // migration, its rollback with an export and the migration again.
 func TestTimesheetUpgrade(t *testing.T) {
-	const migration, permission = "00032_timesheets.sql", "timesheet.export"
+	const migration, permission = "00042_timesheets.sql", "timesheet.export"
 	state := startUpgrade(t, "admin@example.test", adminPassword)
 	startStorage(t)
 	migrate := olderMigrations(t, migration)
@@ -76,5 +76,5 @@ func TestTimesheetUpgrade(t *testing.T) {
 	}
 	requireTotal(t, "the time from before", s.timesheet(t, s.owner, march, 200, "").Total, "30 = 03-02 30; from 03-02 30")
 	_, body := s.exported(t, s.owner, "csv", "")
-	requireRows(t, "the new file", contents(t, "csv", body), "OLD-1|Ship|OLD|0.5|0.5|||")
+	requireRows(t, "the new file", sheetContents(t, "csv", body), "OLD-1|Ship|OLD|0.5|0.5|||")
 }

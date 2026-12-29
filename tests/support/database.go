@@ -249,6 +249,12 @@ func (s *State) MakeOutboxDue(t *testing.T, id string) {
 	s.exec(t, "UPDATE outbox_events SET available_at = now() WHERE id = $1 AND state = 'pending'", id)
 }
 
+// MakeAllDue is MakeOutboxDue for every pending event of the kind.
+func (s *State) MakeAllDue(t *testing.T, kind string) {
+	t.Helper()
+	s.exec(t, "UPDATE outbox_events SET available_at = now() WHERE kind = $1 AND state = 'pending'", kind)
+}
+
 // LoseHandoff backdates the queued event's handoff by an hour, as if the
 // queue had lost its task. The task itself stays, so the next handoff
 // duplicates it.

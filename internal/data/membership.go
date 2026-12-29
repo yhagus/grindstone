@@ -181,18 +181,19 @@ func (w workspaceWriter) LockInvitee(ctx context.Context, issuerID, email string
 
 func (w workspaceWriter) LockReceivedInvitation(ctx context.Context, id, userID string) (biz.WorkspaceInvitation, error) {
 	tx := w.tx.WithContext(ctx)
-	var locked workspace
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").
-		Where("id = (SELECT workspace_id FROM workspace_invitations WHERE id = ?)", id).Limit(1).Find(&locked).Error
-	if err != nil {
+	var row workspaceInvitation
+	if err := tx.Select("workspace_id").Where("id = ?", id).Limit(1).Find(&row).Error; err != nil {
 		return biz.WorkspaceInvitation{}, err
 	}
-	if locked.ID != "" {
-		recordOf(tx).noteWorkspace(locked.ID)
+	if row.WorkspaceID == "" {
+		return biz.WorkspaceInvitation{}, biz.NotFound
+	}
+	if _, err := lockWorkspace(tx, row.WorkspaceID); err != nil {
+		return biz.WorkspaceInvitation{}, err
 	}
 	// A query of its own sees the invitation as the lock leaves it.
-	var row workspaceInvitation
-	err = receivedInvitations(tx, userID).Where("workspace_invitations.id = ?", id).Take(&row).Error
+	row = workspaceInvitation{}
+	err := receivedInvitations(tx, userID).Where("workspace_invitations.id = ?", id).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return biz.WorkspaceInvitation{}, biz.NotFound
 	}

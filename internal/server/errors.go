@@ -46,6 +46,14 @@ var fieldFailures = []struct {
 	{biz.SharedMyWork, "visibility", "A view in My Work is personal"},
 	{biz.MisplacedGroupLimit, "groupLimit", "Name groupBy, and neither group nor cursor"},
 	{biz.UnknownParent, "parentId", "Name a folder of the project that you can open"},
+	{biz.UnknownPagePlace, "parentId", "Name a project, folder or page that you can open"},
+	{biz.UnknownPageTemplate, "templateId", "Name a template of the workspace or of the project of the page"},
+	{biz.UnknownTemplatePage, "pageId", "Name a page that you can open"},
+	{biz.OversizedPageTemplate, "templateId", "The template has more content than a page can hold"},
+	{biz.UnreadableTemplateContent, "content", "Send a document that the editor of pages can show"},
+	{biz.OversizedTemplateContent, "content", "A page cannot hold that much"},
+	{biz.AmbiguousTemplateContent, "content", "Send a page or a content, not both"},
+	{biz.InvalidPagePeople, "people", "Name each member of the workspace once, and only for a restricted page"},
 	{biz.AmbiguousCategory, "isStarted", "Set at most one of the flags"},
 	{biz.AmbiguousCategory, "isCompleted", "Set at most one of the flags"},
 	{biz.AmbiguousCategory, "isCancelled", "Set at most one of the flags"},
@@ -87,8 +95,10 @@ var fieldFailures = []struct {
 	{biz.InvalidModuleLink, "url", "Name an http or https address"},
 	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
-	{biz.CommentAssigneeIneligible, "userId", "Name a member who can see the work item"},
-	{biz.UnknownThread, "threadId", "Name the comment that started a thread of the work item"},
+	{biz.CommentAssigneeIneligible, "userId", "Name a member who can see what the comment is about"},
+	{biz.UnknownThread, "threadId", "Name the comment that started a thread here"},
+	{biz.UnknownPassage, "passage", "Select text that is stored on the page"},
+	{biz.PassageLimit, "passage", "Too many discussions or work items are about selected text of this page"},
 	{biz.InvalidTimeSpans, "intervals", "Name times that end after their start, do not overlap and are over"},
 	{biz.InvalidPeriodStart, "from", "Write a date as YYYY-MM-DD"},
 	{biz.InvalidPeriodEnd, "to", "Write a date as YYYY-MM-DD, not before the first day and at most 366 days with it"},
@@ -101,7 +111,7 @@ var fieldFailures = []struct {
 	{biz.InvalidTimeOfDay, "timeOfDay", "Write a time as HH:MM"},
 	{biz.MissingItemTitle, "title", "Name the work items"},
 	{biz.InvalidReminderTime, "localTime", "Name a date and time that is yet to come"},
-	{biz.UnknownReminderSource, "source", "Name a work item that you can view, or a comment of it"},
+	{biz.UnknownReminderSource, "source", "Name a work item or a page that you can view, or a comment of it"},
 	{biz.UnknownCursor, "cursor", "Name the nextCursor of a page"},
 	{biz.InvalidInverseName, "inverseName", "Name the other direction of a directional kind differently, and leave it out for another one"},
 	{biz.UnknownRelationshipKind, "kindId", "Name a kind of relationship of the workspace"},
@@ -130,8 +140,16 @@ var fieldFailures = []struct {
 	{biz.OtherWorkflow, "listId", "Name a list with this effective workflow"},
 	{biz.UnknownSubItemStatus, "statusId", "Name a status of the workflow"},
 	{biz.InvalidRequirementKey, "key", "Name what this kind of requirement is about, such as a custom field of the workspace, or nothing when it needs no key"},
+	{biz.MisplacedApprovalPolicy, "approval", "Name the steps and material fields of an approval, and leave them out for another kind"},
 	{biz.InvalidRequirementName, "name", "Only a custom field has a name, of up to 100 characters"},
+	{biz.MalformedTrigger, "event", "Name what this kind of event needs and nothing else"},
+	{biz.MisplacedExclusion, "projectId", "Name a place below that of the rule"},
+	{biz.MisplacedExclusion, "folderId", "Name a place below that of the rule"},
+	{biz.MisplacedExclusion, "listId", "Name a place below that of the rule"},
 	{biz.UnknownTransition, "transitionId", "Name a transition of the workflow"},
+	{biz.UnavailableTransition, "toStatusId", "Name a status to which the workflow leads from the present one"},
+	{biz.UnknownApprovalStep, "step", "Name a step of the submission"},
+	{biz.MisplacedReason, "reason", "Say why you reject it, and leave the reason out of an approval"},
 	{biz.UnknownGrantedRole, "roleId", "Name a role of the workspace"},
 	{biz.RoleGrantLimit, "conditions", "The role has as many grants as it can"},
 }
@@ -219,21 +237,36 @@ func addRefusedValues(found violations, member string, refused biz.RefusedValues
 
 // queryFailures are what the client is told about a part of a query.
 var queryFailures = map[biz.Failure]string{
-	biz.UnknownQueryField:       "Name a field that you may view",
-	biz.UnsupportedOperator:     "Name an operator that the field supports",
-	biz.WrongOperandCount:       "Name as many operands as the operator needs",
-	biz.InvalidOperand:          "Name a value that the field can be compared with",
-	biz.MalformedExpression:     "Name exactly one of all, any and condition, with at least one entry",
-	biz.ExpressionTooDeep:       "Put a condition into at most 5 groups",
-	biz.ExpressionTooLarge:      "Name at most 100 conditions",
-	biz.UnsortableField:         "Name a field that has an order",
-	biz.UngroupableField:        "Name a field that has groups",
-	biz.UnknownGroup:            "Name the value of a group of the field in groupBy",
-	biz.UnknownRelationshipKind: "Name a directional kind of relationship of the workspace",
-	biz.MalformedSchedule:       "Name either from and to, or undated as true",
-	biz.InvalidScheduleDay:      "Name a day as YYYY-MM-DD",
-	biz.ReversedSchedule:        "Name a day that is not before from",
-	biz.ScheduleTooLong:         "Name at most 400 days, from and to included",
+	biz.UnknownQueryField:        "Name a field that you may view",
+	biz.UnsupportedOperator:      "Name an operator that the field supports",
+	biz.WrongOperandCount:        "Name as many operands as the operator needs",
+	biz.InvalidOperand:           "Name a value that the field can be compared with",
+	biz.MalformedExpression:      "Name exactly one of all, any and condition, with at least one entry",
+	biz.ExpressionTooDeep:        "Put a condition into at most 5 groups",
+	biz.ExpressionTooLarge:       "Name at most 100 conditions",
+	biz.UnsortableField:          "Name a field that has an order",
+	biz.UngroupableField:         "Name a field that has groups",
+	biz.UnknownGroup:             "Name the value of a group of the field in groupBy",
+	biz.UnknownRelationshipKind:  "Name a directional kind of relationship of the workspace",
+	biz.MalformedSchedule:        "Name either from and to, or undated as true",
+	biz.InvalidScheduleDay:       "Name a day as YYYY-MM-DD",
+	biz.ReversedSchedule:         "Name a day that is not before from",
+	biz.MissingGrant:             "Add the grants that this needs",
+	biz.UnknownReference:         "Name something of the workspace that you may see",
+	biz.PersonalOperand:          "Name a person, because a rule has no viewer",
+	biz.MalformedTrigger:         "Name what this kind of trigger needs and nothing else",
+	biz.MalformedAction:          "Name what this kind of action needs and nothing else",
+	biz.UntriggeringField:        "Name a field that can start a rule",
+	biz.MisplacedExclusion:       "Name one project, folder or list below the place of the rule",
+	biz.ReviewerIneligible:       "Name somebody else who can see the work item",
+	biz.ReviewerRoleUnavailable:  "Name a role that somebody else holds where the work item is",
+	biz.ThresholdOutOfReach:      "Name at most as many approvals as there are people who can decide",
+	biz.StepsMissing:             "Name at least one step",
+	biz.StepsChosen:              "Leave the steps out, because the transition brings its own",
+	biz.PolicyReviewerIneligible: "Name a member of the workspace",
+	biz.PolicyRoleUnknown:        "Name a role of the workspace",
+	biz.UnknownMaterialField:     "Name a field that a form for the work item edits, such as a custom field of the workspace",
+	biz.ScheduleTooLong:          "Name at most 400 days, from and to included",
 }
 
 func describe(err error) problem {
@@ -276,7 +309,7 @@ func describe(err error) problem {
 		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed,
 		biz.WorkspaceSuccessorIneligible, biz.RoleChanged, biz.RoleInUse, biz.AssignmentsChanged,
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
-		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
+		biz.TreeChanged, biz.PageChanged, biz.PageOwnerExcluded, biz.HiddenSubPages, biz.PageTemplateChanged, biz.PageVersionNamed, biz.PageVersionUnusable, biz.PageExportTooLarge, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
 		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
@@ -285,7 +318,7 @@ func describe(err error) problem {
 		biz.ModuleChanged, biz.ModuleArchived, biz.CommentChanged, biz.ReminderDelivered,
 		biz.TimeEntryChanged, biz.TimeTrackingDisabled, biz.TimerAlreadyOpen, biz.TimerAlreadyRunning, biz.TimerNotRunning, biz.TimerNotPaused, biz.TimerNotStopped, biz.RecurringItemChanged, biz.RecurringItemPaused,
 		biz.TimesheetTooLarge, biz.TimesheetExportLimit, biz.TimesheetExportNotReady, biz.TimesheetExportOutdated,
-		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.StatusEffectMismatch,
+		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.AutomationRuleChanged, biz.ApprovalChanged, biz.ApprovalOpen, biz.ApprovalStepNotOpen, biz.ApprovalDecided, biz.ApprovalOutOfReach, biz.ApprovalAlreadyMet, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems, biz.WorkItemEditsRefused,
 		biz.AttachmentQuotaExceeded, biz.AttachmentLimit, biz.AttachmentNotUploaded, biz.AttachmentMismatch, biz.AttachmentExpired, biz.AttachmentComplete,
@@ -293,7 +326,7 @@ func describe(err error) problem {
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"
-	case biz.Unavailable:
+	case biz.Unavailable, biz.PageExportBusy:
 		p.Status, p.Message = 503, "Service unavailable"
 	default:
 		p.Status, p.Code, p.Message = 500, "INTERNAL_ERROR", "Internal server error"
@@ -320,11 +353,16 @@ func requirementDetails(unmet biz.UnmetRequirements) []detail {
 			message = "Add a link to the review"
 		case r.Kind == biz.ChildrenFinished:
 			message = "Finish all sub-items"
+		case r.Kind == biz.RequiredApproval:
+			message = "Get the approval of the reviewers"
 		}
 		details[i] = detail{Field: "statusId", Errors: []string{message},
 			Requirement: &unmetRequirement{ID: r.ID, Kind: string(r.Kind), Key: r.Key, Name: r.Name, IsHidden: r.Hidden}}
 		if r.Kind == biz.ChildrenFinished {
 			details[i].UnfinishedSubItems = describeItems(unmet.Unfinished)
+		}
+		if r.Kind == biz.RequiredApproval {
+			details[i].Requirement.ApprovalState = string(unmet.Approval)
 		}
 	}
 	return details
@@ -401,9 +439,15 @@ func respond(ctx context.Context, err error) problem {
 	return p
 }
 
+// retryExportAfter is how many seconds a client waits after PAGE_EXPORT_BUSY. Most exports take less.
+const retryExportAfter = "5"
+
 func encodeError(w http.ResponseWriter, r *http.Request, err error) {
 	p := respond(r.Context(), err)
 	w.Header().Set("Content-Type", "application/json")
+	if p.Code == string(biz.PageExportBusy) {
+		w.Header().Set("Retry-After", retryExportAfter)
+	}
 	w.WriteHeader(p.Status)
 	_ = json.NewEncoder(w).Encode(p) // the status is sent; the client went away
 }

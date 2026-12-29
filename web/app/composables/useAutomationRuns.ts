@@ -1,0 +1,101 @@
+/** How many runs appear at once, and the most that the API puts into one answer. */
+const RUNS_AT_ONCE = 20;
+const MOST_RUNS = 100;
+
+export interface AutomationRuns {
+  /** The newest first. `undefined` until they are loaded. */
+  runs: ComputedRef<readonly AutomationRun[] | undefined>;
+  /** Why nothing is loaded, for `<LoadFailure>`. */
+  failure: Readonly<ShallowRef<unknown>>;
+  hasEarlier: ComputedRef<boolean>;
+  loadEarlier(): Promise<void>;
+  reload(): Promise<unknown>;
+}
+
+interface RunList {
+  items: readonly AutomationRun[];
+  nextCursor?: string;
+}
+
+/**
+ * The automation runs of a rule or about a work item. It follows the live connection, so that a run in progress
+ * shows its end: whatever changes, as much is loaded again as was there before.
+ */
+export function useAutomationRuns(
+  workspaceId: string,
+  subject: AutomationRunSubject,
+): AutomationRuns {
+  const { $live } = useNuxtApp();
+  const { loadRuns } = useAutomationRequests(workspaceId);
+
+  async function readAsMuch(
+    shown: RunList | undefined,
+    noteRequests: NoteRequests,
+  ): Promise<RunList> {
+    // Otherwise, nobody would learn of a change between the first answer and the first message.
+    if (!shown) await $live.untilSubscribed(workspaceId);
+    return readAsMuchAgain({
+      count: shown?.items.length ?? 0,
+      atOnce: RUNS_AT_ONCE,
+      most: MOST_RUNS,
+      loadPage: (query) => loadRuns(subject, query),
+      noteRequests,
+    });
+  }
+
+  const {
+    state: list,
+    failure,
+    load,
+    change,
+    clear,
+    extend,
+  } = usePagedReading<RunList>({ read: readAsMuch });
+  const reading = createLiveReading(load, () =>
+    Math.max(1, Math.ceil((list.value?.items.length ?? 0) / MOST_RUNS)),
+  );
+  void load();
+  useLiveUpdates(workspaceId, (message) => {
+    switch (message.type) {
+      case "refused":
+        return clear();
+      case "work_items":
+        return dropItems(message.removed);
+      case "automation_runs":
+        // The message names work items, so any of them can be about this rule.
+        if (subject.kind === "rule" || message.changed.includes(subject.id)) reading.request();
+        return;
+      case "refresh":
+        return reading.request();
+      case "subscribed":
+        if (!message.isFirst) reading.request();
+    }
+  });
+
+  /** Takes away the runs about these work items at once, because the user may not view them any more. */
+  function dropItems(itemIds: readonly string[]): void {
+    const isShown = list.value?.items.some(({ workItem }) => itemIds.includes(workItem.id));
+    if (!isShown) return;
+    change((shown) => ({
+      ...shown,
+      items: shown.items.filter(({ workItem }) => !itemIds.includes(workItem.id)),
+    }));
+    reading.request();
+  }
+
+  return {
+    runs: computed(() => list.value?.items),
+    failure,
+    hasEarlier: computed(() => list.value?.nextCursor !== undefined),
+    loadEarlier: () =>
+      extend(
+        ({ nextCursor }) =>
+          nextCursor ? loadRuns(subject, { limit: RUNS_AT_ONCE, cursor: nextCursor }) : undefined,
+        (shown, page) => ({
+          items: [...shown.items, ...page.items],
+          nextCursor: page.nextCursor,
+        }),
+      ),
+    reload: () => load(),
+  };
+}

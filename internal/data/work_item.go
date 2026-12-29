@@ -77,6 +77,7 @@ const storedWorkItems = "(" + placedWorkItems + " WHERE work_items.deletion_id I
 var workItemAccess = RecordAccess{
 	Table: storedWorkItems, View: biz.ViewWorkItem,
 	Creator: "record.created_by", Assignees: "SELECT user_id FROM work_item_assignees WHERE item_id = record.id",
+	List: "record.list_id",
 }
 
 // findWorkItems returns the work items for which the condition on "record" holds, the
@@ -329,7 +330,7 @@ func (w workspaceWriter) InsertWorkItem(ctx context.Context, i biz.WorkItem) err
 		return err
 	}
 	if i.CreatedBy.ID != "" {
-		if err := follow(tx, i.WorkspaceID, i.ID, i.CreatedBy.ID); err != nil {
+		if err := follow(tx, i.WorkspaceID, biz.Subject{ItemID: i.ID}, i.CreatedBy.ID); err != nil {
 			return err
 		}
 	}
@@ -399,7 +400,7 @@ func saveItemLists(tx *gorm.DB, i biz.WorkItem, assignerID string) error {
 	if err != nil {
 		return err
 	}
-	return follow(tx, i.WorkspaceID, i.ID, userIDs...)
+	return follow(tx, i.WorkspaceID, biz.Subject{ItemID: i.ID}, userIDs...)
 }
 
 // IsWorkItemChoiceUsed reports whether a work item, also one in the Trash, has the type or

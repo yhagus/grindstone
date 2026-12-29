@@ -18,6 +18,7 @@ const props = defineProps<{
 interface ShownCheck {
   check: TransitionCheck;
   isConfirmed: boolean;
+  approvalOf?: { itemKey: string; toStatusId: string };
   /** What was judged, to tell when the page describes something else by now. */
   situation: string;
 }
@@ -59,6 +60,9 @@ const ends = computed<TransitionEnds>({
 });
 const listId = ref(readQuery("list"));
 const item = shallowRef(EMPTY_ITEM);
+/** The stored work item whose approval counts. */
+const approvedIds = ref<readonly string[]>([]);
+const approvedItem = shallowRef<WorkItem>();
 
 const {
   checked,
@@ -89,6 +93,7 @@ const listOptions = computed<Record<string, string>>(() => {
 const requirements = computed(
   () => (checked.value && findTransition(checked.value, ends.value)?.requirements) ?? [],
 );
+const needsApproval = computed(() => requirements.value.some(({ kind }) => kind === "approval"));
 const hasBothEnds = computed(() => Boolean(ends.value.fromStatusId && ends.value.toStatusId));
 const hasChildren = computed(() => {
   const from = findStatus(ends.value.fromStatusId);
@@ -105,6 +110,7 @@ const proposed = computed<ProposedTransition | undefined>(() => {
   return {
     ...ends.value,
     listId: listId.value || undefined,
+    itemId: needsApproval.value ? approvedIds.value[0] : undefined,
     item: toCheckedItem(item.value, requirements.value, hasChildren.value ? children : undefined),
   };
 });
@@ -150,6 +156,9 @@ function findStatus(statusId: string): WorkflowStatus | undefined {
 async function runCheck(isConfirmed: boolean): Promise<void> {
   if (!proposed.value || isChecking.value) return;
   const judged = situation.value;
+  const { itemId, toStatusId } = proposed.value;
+  const { id, key: itemKey } = approvedItem.value ?? {};
+  const approvalOf = itemId && itemId === id && itemKey ? { itemKey, toStatusId } : undefined;
   isChecking.value = true;
   error.value = undefined;
   try {
@@ -157,7 +166,7 @@ async function runCheck(isConfirmed: boolean): Promise<void> {
       ...proposed.value,
       confirmed: isConfirmed,
     });
-    shown.value = { check: answer, isConfirmed, situation: judged };
+    shown.value = { check: answer, isConfirmed, situation: judged, approvalOf };
   } catch (failure) {
     // The user can try the confirmation again.
     if (!isConfirmed) shown.value = undefined;
@@ -239,6 +248,17 @@ async function handleConfirm(): Promise<void> {
           >
             {{ messages.listLoading }}
           </p>
+          <div v-if="needsApproval" class="max-w-xl space-y-3 text-sm">
+            <h3 class="font-medium">{{ messages.approval.title }}</h3>
+            <p class="text-muted-foreground">{{ messages.approval.detail }}</p>
+            <WorkItemPicker
+              v-model="approvedIds"
+              :workspace-id="workspace.id"
+              :label="messages.approval.item"
+              :most="1"
+              @chosen="approvedItem = $event"
+            />
+          </div>
         </section>
 
         <div class="space-y-4">
@@ -278,6 +298,7 @@ async function handleConfirm(): Promise<void> {
           :workspace-id="workspace.id"
           :check="shown.check"
           :is-confirmed="shown.isConfirmed"
+          :approval-of="shown.approvalOf"
         />
         <Alert v-if="problem && hasConfirmationFailed" variant="destructive">
           <CircleAlert aria-hidden="true" />

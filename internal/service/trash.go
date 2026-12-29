@@ -9,7 +9,7 @@ import (
 	"grindstone/internal/biz"
 )
 
-// TrashService serves the deletion of projects, folders, lists and work items and the
+// TrashService serves the deletion of projects, folders, lists, work items and pages and the
 // Trash of a workspace.
 type TrashService struct {
 	v1.UnimplementedTrashServiceServer
@@ -42,6 +42,13 @@ func (s *TrashService) DeleteWorkItem(ctx context.Context, in *v1.DeleteWorkItem
 		return nil, err
 	}
 	return &v1.DeleteWorkItemResponse{}, nil
+}
+
+func (s *TrashService) DeletePage(ctx context.Context, in *v1.DeletePageRequest) (*v1.DeletePageResponse, error) {
+	if err := s.Trash.DeletePage(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId); err != nil {
+		return nil, err
+	}
+	return &v1.DeletePageResponse{}, nil
 }
 
 func (s *TrashService) ListTrash(ctx context.Context, in *v1.ListTrashRequest) (*v1.ListTrashResponse, error) {

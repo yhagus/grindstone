@@ -34,10 +34,10 @@ func resourceFixtureHandlers(store *data.Store, outbox *biz.Outbox) map[string]b
 	return (&resourcefixture.Service{Store: store, Outbox: outbox}).Handlers()
 }
 
-func registerResourceFixture(transports []transport.Server, store *data.Store, outbox *biz.Outbox) {
+func registerResourceFixture(transports []transport.Server, store *data.Store, outbox *biz.Outbox, contents biz.PageContents) {
 	for _, t := range transports {
 		if srv, ok := t.(*khttp.Server); ok {
-			resourcefixture.RegisterFixtureServiceHTTPServer(srv, &resourcefixture.Service{Store: store, Outbox: outbox})
+			resourcefixture.RegisterFixtureServiceHTTPServer(srv, &resourcefixture.Service{Store: store, Outbox: outbox, Contents: contents})
 		}
 	}
 }

@@ -211,7 +211,7 @@ func (i timedItem) requireNoOther(ctx context.Context, w WorkItemWriter, open []
 		if t.State != TimerRunning {
 			continue
 		}
-		_, err := openDiscussion(ctx, w, i.actor, t.WorkspaceID, t.ItemID)
+		_, err := openTimedItem(ctx, w, i.actor, t.WorkspaceID, t.ItemID)
 		if err == nil {
 			return TimerAlreadyRunning
 		}

@@ -162,6 +162,23 @@ message WorkItemView {
     string utc_offset = 4;
     google.protobuf.Timestamp at = 5;
   }
+  // SourcePage is a page with the comment or the text from which the work item was created.
+  message SourcePage {
+    message Comment {
+      string id = 1;
+      string thread_id = 2;
+    }
+    message Passage {
+      string id = 1;
+      // The text that was selected.
+      string quote = 2;
+    }
+    string id = 1;
+    string title = 2;
+    // Exactly one of the two is there.
+    optional Comment comment = 3;
+    optional Passage passage = 4;
+  }
 
   string id = 1;
   optional string key = 2;
@@ -221,9 +238,12 @@ message WorkItemView {
   // The comment from which the work item was created. Absent for any other one, when the caller may
   // not view the work item with the comment, and in a list of work items.
   optional SourceComment source_comment = 31;
+  // The page from which the work item was created. Absent for any other one, when the caller may not
+  // view the page, and in a list of work items.
+  optional SourcePage source_page = 32;
   // The recurring work item that created the work item. Absent for any other one, and in a list of
   // work items.
-  optional SourceSchedule source_schedule = 32;
+  optional SourceSchedule source_schedule = 33;
 }
 // WorkItemSubscription is whether the caller follows a work item.
 message WorkItemSubscription { bool is_following = 1; }
@@ -744,10 +764,11 @@ message ListWorkItemActivitiesRequest {
 }
 // WorkItemActivity is an entry in the history of a work item.
 message WorkItemActivity {
-  // Actor is who made a change.
+  // Actor is who made a change: a user, or the automation identity of a rule.
   message Actor {
     string kind = 1;
-    // Absent, like the name, once the account is deleted.
+    // Absent, like the name, once the account is deleted, and for a rule that is hidden from the caller.
+    // Otherwise a rule keeps both.
     optional string id = 2;
     optional string name = 3;
   }
@@ -762,6 +783,24 @@ message WorkItemActivity {
   Actor actor = 3;
   google.protobuf.Timestamp at = 4;
   repeated FieldChange changes = 5;
+  // Absent unless the kind of the actor is automation.
+  optional AutomationSource automation = 6;
+}
+// AutomationSource says which automation rule did something, and who caused that. It stays when
+// the rule is deleted.
+message AutomationSource {
+  // Absent, like the ID and the name of the rule, while it is hidden.
+  optional string identity_id = 1;
+  optional string rule_id = 2;
+  // The name of the rule at that time.
+  optional string rule_name = 3;
+  // The one execution of the rule to which this belongs.
+  string run_id = 4;
+  // Absent once the account is deleted.
+  optional WorkItemView.Person initiator = 5;
+  // Whether the caller cannot open the place of the rule, or that is gone or in the Trash. Then they
+  // learn only that some rule did it.
+  bool is_hidden = 6;
 }
 message ListWorkItemActivitiesResponse {
   // The newest first. What the caller may not view now is left out.

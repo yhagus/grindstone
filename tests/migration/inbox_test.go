@@ -1,6 +1,7 @@
 package migration_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -27,7 +28,7 @@ func testInbox(t *testing.T) {
 // follow has the owner of token follow the work item with PUT, or stop with DELETE.
 func (s team) follow(t *testing.T, token, method, itemID string, status int, code string) {
 	t.Helper()
-	b, _ := apiHTTP(t, s.base, method, s.path("work-items/"+itemID+"/subscription"), "", token, status, code)
+	b, _ := apiHTTP(t, s.base, method, s.commentPath(itemID, "/subscription"), "", token, status, code)
 	if want := method == "PUT"; status == 200 && decoded[struct{ IsFollowing bool }](t, b).IsFollowing != want {
 		t.Errorf("%s of the subscription answers %s, want isFollowing = %t", method, b, want)
 	}
@@ -82,9 +83,12 @@ func testFollowing(t *testing.T, a identityAdmin) {
 type notification struct {
 	ID, Kind string
 	Actor    *person
-	Item     *struct{ ID, Key, Title string }
-	Comment  *struct{ ID, ThreadID string }
-	Change   *struct {
+	// Automation is nil for what no rule did.
+	Automation *automationSource
+	Item       *struct{ ID, Key, Title string }
+	Page       *struct{ ID, Title string }
+	Comment    *struct{ ID, ThreadID string }
+	Change     *struct {
 		Kind                      string
 		Fields                    []struct{ Key, Name string }
 		StatusBefore, StatusAfter string
@@ -94,6 +98,13 @@ type notification struct {
 	SnoozedUntil       *time.Time
 	CreatedAt          time.Time
 	Reminder           *reminder
+	Approval           *struct {
+		RequestID, State     string
+		Submission           int
+		Step                 *int
+		FromStatus, ToStatus string
+		CanDecide            bool
+	}
 }
 
 // String describes the notification as its kind, its actor, its work item and what changed.
@@ -102,8 +113,14 @@ func (n notification) String() string {
 	if n.Actor != nil {
 		text += " by " + n.Actor.Name
 	}
+	if n.Automation != nil {
+		text += " by rule " + n.Automation.RuleName + n.Automation.initiated()
+	}
 	if n.Item != nil {
 		text += " on " + n.Item.Key
+	}
+	if n.Page != nil {
+		text += " on the page " + n.Page.Title
 	}
 	if n.Change != nil {
 		text += ": " + n.Change.Kind
@@ -116,6 +133,16 @@ func (n notification) String() string {
 	}
 	if n.Reminder != nil {
 		text += " " + n.Reminder.String()
+	}
+	if n.Approval != nil {
+		text += fmt.Sprintf(" of %s to %s, submission %d", n.Approval.FromStatus, n.Approval.ToStatus, n.Approval.Submission)
+		if n.Approval.Step != nil {
+			text += fmt.Sprintf(" step %d", *n.Approval.Step)
+		}
+		text += " " + n.Approval.State
+		if n.Approval.CanDecide {
+			text += ", to decide"
+		}
 	}
 	if n.Excerpt != "" {
 		text += ` "` + n.Excerpt + `"`

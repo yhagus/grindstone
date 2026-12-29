@@ -24,24 +24,39 @@ const (
 	// SubscribedNotification is any other change of a work item that the recipient follows.
 	SubscribedNotification NotificationKind = "subscribed"
 	ReminderNotification   NotificationKind = "reminder"
+	// AutomationNotification is what a rule wants the recipient to know. The event is not about
+	// them otherwise.
+	AutomationNotification NotificationKind = "automation"
+	// ReviewNotification asks the recipient to decide in a step of an approval request, and
+	// ReviewedNotification tells who asked what the reviewers decided.
+	ReviewNotification   NotificationKind = "approval_requested"
+	ReviewedNotification NotificationKind = "approval_decided"
+	// OutdatedNotification tells a reviewer that what they decided, or were asked to, holds no longer.
+	OutdatedNotification NotificationKind = "approval_invalidated"
 )
 
 // specificKinds has every kind, the most specific one first. An event that concerns somebody
 // in several ways becomes the first of these that they did not mute.
-var specificKinds = []NotificationKind{ReminderNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
+var specificKinds = []NotificationKind{ReminderNotification, AutomationNotification, ReviewNotification, ReviewedNotification, OutdatedNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
 	DueNotification, StatusNotification, SubscribedNotification}
 
 // NotificationSource is what a notification is about. It names records and holds nothing that
 // they contain.
 type NotificationSource struct {
 	WorkspaceID string
-	// ItemID is empty only for a reminder, which knows itself what it is about.
-	ItemID string
-	// CommentID is a comment of the work item in the thread with ThreadID. Both are empty for
+	// Subject is empty only for a reminder, which knows itself what it is about.
+	Subject
+	// CommentID is a comment on the subject in the thread with ThreadID. Both are empty for
 	// what is about none.
 	CommentID, ThreadID string
 	// ReminderID is empty for anything but a reminder.
 	ReminderID string
+	// ApprovalID is an approval request of the work item and Submission the number of one of its
+	// submissions. They are empty for anything else.
+	ApprovalID string
+	Submission int
+	// Step is the position of the step to review, and nil for anything but a ReviewNotification.
+	Step *int
 	// ActivityID is an entry in the history of the work item, and Change its kind. An event of
 	// the discussion has the kind without the entry.
 	ActivityID string
@@ -51,15 +66,22 @@ type NotificationSource struct {
 	DueDate string
 	// ActorID is empty for what nobody did. The actor gets no notification.
 	ActorID string
+	// RunID is the run of a rule that did it, and empty for anything else. Whoever caused the run
+	// gets a notification like everybody.
+	RunID string
 }
 
 // groupKey names the entry of the inbox to which notifications about s belong.
 func (s NotificationSource) groupKey() string {
 	switch {
+	case s.ApprovalID != "":
+		return "approval:" + s.ApprovalID
 	case s.ThreadID != "":
 		return "thread:" + s.ThreadID
 	case s.ItemID != "":
 		return "item:" + s.ItemID
+	case s.PageID != "":
+		return "page:" + s.PageID
 	default:
 		return "reminder:" + s.ReminderID
 	}
@@ -96,15 +118,19 @@ type Notification struct {
 // NotificationReader reads what decides who gets a notification.
 type NotificationReader interface {
 	workItemReader
+	// Page is that of PageAccessReader.
+	Page(ctx context.Context, workspaceID, id string) (Page, error)
 	textReferenceReader
 	customFieldReader
 	notificationSettingsReader
-	// Comment returns the comment with id of the work item, or NotFound.
-	Comment(ctx context.Context, workspaceID, itemID, id string) (Comment, error)
+	staffReader
+	approvalReader
+	// Comment is that of commentReader.
+	Comment(ctx context.Context, workspaceID string, on Subject, id string) (Comment, error)
 	// Activity returns the entry with id in the history of the work item, or NotFound.
 	Activity(ctx context.Context, workspaceID, itemID, id string) (WorkItemActivity, error)
-	// Followers returns the users who follow the work item.
-	Followers(ctx context.Context, itemID string) ([]string, error)
+	// Followers returns the users who follow the subject.
+	Followers(ctx context.Context, on Subject) ([]string, error)
 	// ThreadAuthors returns the users who wrote a comment of the thread that is still there.
 	ThreadAuthors(ctx context.Context, threadID string) ([]string, error)
 	// PushSessions returns the live sessions of each of the users whose browser takes push
@@ -118,9 +144,9 @@ type NotificationRepo interface {
 	// InsertNotifications stores those that their recipients do not have yet, in one
 	// transaction with their Deliveries. It leaves out whoever is no member any more.
 	InsertNotifications(ctx context.Context, workspaceID string, notifications []Notification) error
-	// FollowMentioned makes the members among the users follow the work item, except those who
+	// FollowMentioned makes the members among the users follow the subject, except those who
 	// stopped.
-	FollowMentioned(ctx context.Context, workspaceID, itemID string, userIDs []string) error
+	FollowMentioned(ctx context.Context, workspaceID string, on Subject, userIDs []string) error
 }
 
 // Notifier creates notifications. Everything that notifies somebody calls Notify, so one place
@@ -242,10 +268,16 @@ func (n Notifier) record(made *Notification, kind string, about NotificationEven
 // of the source, which is empty for a reminder. It returns NotFound when the source is gone or
 // in the Trash.
 func (s NotificationSource) permits(ctx context.Context, r NotificationReader) (projectID string, permits func(NotificationClaim) bool, err error) {
-	if s.ItemID == "" {
+	if s.Subject == (Subject{}) {
 		return "", func(NotificationClaim) bool { return true }, nil
 	}
-	i, err := r.WorkItem(ctx, s.WorkspaceID, s.ItemID)
+	var i WorkItem
+	var p Page
+	if s.PageID != "" {
+		p, err = r.Page(ctx, s.WorkspaceID, s.PageID)
+	} else {
+		i, err = r.WorkItem(ctx, s.WorkspaceID, s.ItemID)
+	}
 	if err != nil {
 		return "", nil, err
 	}
@@ -253,7 +285,7 @@ func (s NotificationSource) permits(ctx context.Context, r NotificationReader) (
 		return "", nil, NotFound
 	}
 	if s.CommentID != "" {
-		c, err := r.Comment(ctx, s.WorkspaceID, s.ItemID, s.CommentID)
+		c, err := r.Comment(ctx, s.WorkspaceID, s.Subject, s.CommentID)
 		if err != nil {
 			return "", nil, err
 		}
@@ -264,6 +296,9 @@ func (s NotificationSource) permits(ctx context.Context, r NotificationReader) (
 	state, err := r.WorkspaceAccess(ctx, s.WorkspaceID)
 	if err != nil {
 		return "", nil, err
+	}
+	if s.PageID != "" {
+		return p.ProjectID, func(c NotificationClaim) bool { return p.viewableBy(state, c.UserID) }, nil
 	}
 	defined, err := r.CustomFields(ctx, s.WorkspaceID)
 	if err != nil {
@@ -321,16 +356,22 @@ func (v InboxView) Kind() NotificationKind {
 type InboxNotification struct {
 	ID   string
 	Kind NotificationKind
-	// Actor is empty for what nobody did, and once the account is deleted.
+	// Actor is empty for what nobody or a rule did, and once the account is deleted.
 	Actor NamedReference
+	// Automation is empty unless a rule did it.
+	Automation AutomationSource
 	// ReminderID and Reminder are for a ReminderNotification. The reminder has its source
-	// itself, so Item, CommentID and Text are empty then.
+	// itself, so Item, Page, CommentID and Text are empty then.
 	ReminderID string
 	Reminder   *ShownReminder
-	// CommentID and ThreadID are empty for what is about no comment.
+	// Item or Page is what the notification is about, and the other one is empty. CommentID and ThreadID
+	// are empty for what is about no comment.
 	Item ItemReference
-	// ProjectID is that of the work item.
+	Page NamedReference
+	// ProjectID is that of the work item or page.
 	ProjectID string
+	// Approval is nil for what is about no approval request.
+	Approval *NotifiedApproval
 	// DueDate is the date as YYYY-MM-DD that a DueNotification is about.
 	DueDate             string
 	CommentID, ThreadID string
@@ -341,13 +382,27 @@ type InboxNotification struct {
 	names  []ChangedField
 	// StatusBefore and StatusAfter are for a StatusNotification.
 	StatusBefore, StatusAfter string
-	// Text is the Markdown of the comment, or of the description that mentions the recipient.
+	// Text is the Markdown of the comment, or of the description that mentions the recipient. For a mention in
+	// the text of a page it is the start of that, which is plain.
 	Text    string
 	excerpt string
 	// SnoozedUntil is the end of being set aside, and nil when it is over.
 	SnoozedUntil       *time.Time
 	IsRead, IsArchived bool
 	CreatedAt          time.Time
+}
+
+// NotifiedApproval is a submission of an approval request as it is now.
+type NotifiedApproval struct {
+	RequestID  string
+	Submission int
+	// Step is as in NotificationSource.
+	Step  *int
+	State SubmissionState
+	// From and To are the names of the statuses between which the transition leads.
+	From, To string
+	// Decidable is set while the recipient can decide in the step.
+	Decidable bool
 }
 
 // ChangedField is a field of a work item by its key. Name is empty unless it is a custom one.

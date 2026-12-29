@@ -60,6 +60,13 @@ export const inboxMessages = defineMessages({
       readAll: "Everything here is marked as read.",
     },
     lost: "Some entries are no longer available.",
+    /** Before an entry leaves the view with something that the user typed into it. */
+    inputLoss: {
+      question: "Give up what you typed?",
+      detail:
+        "The entry leaves this view, and the reason that you typed there is not sent. It is lost then.",
+      submit: "Give it up",
+    },
     noneLeft: "What you chose is no longer in this view, so nothing was snoozed.",
     arrived: "The inbox has new entries.",
     snooze: {
@@ -84,6 +91,9 @@ export const inboxMessages = defineMessages({
       assigned_comment: (actor: string) => `${actor} assigned a comment to you`,
       mentionInComment: (actor: string) => `${actor} mentioned you in a comment`,
       mentionInDescription: (actor: string) => `${actor} mentioned you in the description`,
+      mentionOnPage: (actor: string) => `${actor} mentioned you on this page`,
+      /** Without anybody who is known to have done it. */
+      mentioned: "You are mentioned on this page",
       reply: (actor: string) => `${actor} replied in a thread`,
       status: (actor: string, before: string, after: string) =>
         `${actor} changed the status from ${before} to ${after}`,
@@ -92,6 +102,15 @@ export const inboxMessages = defineMessages({
       fields: (actor: string, fields: string) => `${actor} changed: ${fields}`,
       due: "The due date is near",
       dueOn: (day: string) => `Due on ${day}`,
+      automation: (rule: string) => `${rule} notified you of this work item`,
+      approval_requested: (actor: string, from: string, to: string) =>
+        `${actor} asks for your review: ${from} → ${to}`,
+      approval_granted: (actor: string, from: string, to: string) =>
+        `${actor} gave the last approval of your request: ${from} → ${to}`,
+      approval_rejected: (actor: string, from: string, to: string) =>
+        `${actor} rejected your request for approval: ${from} → ${to}`,
+      approval_invalidated: (actor: string, from: string, to: string) =>
+        `${actor} made an approval invalid that you were part of: ${from} → ${to}`,
     },
     following: {
       follow: "Follow",
@@ -99,6 +118,9 @@ export const inboxMessages = defineMessages({
       started: "You get the updates of this work item in your inbox.",
       stopped:
         "You no longer get the updates of this work item. Assignments and mentions still arrive.",
+      startedPage: "You get the news of the discussion of this page in your inbox.",
+      stoppedPage:
+        "You no longer get the news of the discussion of this page. Assignments and mentions still arrive.",
     },
   },
   id: {
@@ -158,6 +180,12 @@ export const inboxMessages = defineMessages({
       readAll: "Semua di sini ditandai sudah dibaca.",
     },
     lost: "Beberapa entri tidak lagi tersedia.",
+    inputLoss: {
+      question: "Buang yang sudah Anda ketik?",
+      detail:
+        "Entri ini keluar dari tampilan ini, dan alasan yang Anda ketik di sana belum dikirim. Alasan itu akan hilang.",
+      submit: "Buang",
+    },
     noneLeft: "Yang Anda pilih tidak ada lagi di tampilan ini, jadi tidak ada yang ditunda.",
     arrived: "Ada entri baru di kotak masuk.",
     snooze: {
@@ -181,6 +209,8 @@ export const inboxMessages = defineMessages({
       assigned_comment: (actor: string) => `${actor} menugaskan komentar kepada Anda`,
       mentionInComment: (actor: string) => `${actor} menyebut Anda dalam komentar`,
       mentionInDescription: (actor: string) => `${actor} menyebut Anda dalam deskripsi`,
+      mentionOnPage: (actor: string) => `${actor} menyebut Anda di halaman ini`,
+      mentioned: "Anda disebut di halaman ini",
       reply: (actor: string) => `${actor} membalas di sebuah utas`,
       status: (actor: string, before: string, after: string) =>
         `${actor} mengubah status dari ${before} menjadi ${after}`,
@@ -188,6 +218,15 @@ export const inboxMessages = defineMessages({
       fields: (actor: string, fields: string) => `${actor} mengubah: ${fields}`,
       due: "Tenggatnya sudah dekat",
       dueOn: (day: string) => `Jatuh tempo pada ${day}`,
+      automation: (rule: string) => `${rule} memberi tahu Anda tentang item kerja ini`,
+      approval_requested: (actor: string, from: string, to: string) =>
+        `${actor} meminta tinjauan Anda: ${from} → ${to}`,
+      approval_granted: (actor: string, from: string, to: string) =>
+        `${actor} memberikan persetujuan terakhir untuk permintaan Anda: ${from} → ${to}`,
+      approval_rejected: (actor: string, from: string, to: string) =>
+        `${actor} menolak permintaan persetujuan Anda: ${from} → ${to}`,
+      approval_invalidated: (actor: string, from: string, to: string) =>
+        `${actor} membuat persetujuan yang melibatkan Anda tidak berlaku lagi: ${from} → ${to}`,
     },
     following: {
       follow: "Ikuti",
@@ -195,6 +234,9 @@ export const inboxMessages = defineMessages({
       started: "Pembaruan item kerja ini masuk ke kotak masuk Anda.",
       stopped:
         "Anda tidak lagi menerima pembaruan item kerja ini. Penugasan dan sebutan tetap masuk.",
+      startedPage: "Kabar diskusi halaman ini masuk ke kotak masuk Anda.",
+      stoppedPage:
+        "Anda tidak lagi menerima kabar diskusi halaman ini. Penugasan dan sebutan tetap masuk.",
     },
   },
 });

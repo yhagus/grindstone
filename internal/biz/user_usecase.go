@@ -15,6 +15,7 @@ type UserUsecase struct {
 	Auth SessionDenier
 	// Verification tells which Administrators can sign in and so are active.
 	Verification VerificationRule
+	Outbox       *Outbox
 	Audit        *Auditor
 }
 
@@ -42,13 +43,18 @@ func (uc UserUsecase) Update(ctx context.Context, id string, patch UserPatch, pa
 	return p, denySessions(ctx, uc.Auth, ids)
 }
 
+// Delete removes the account with id. The database takes the user out of the work items, which can end
+// approvals.
 func (uc UserUsecase) Delete(ctx context.Context, actor, id string) (err error) {
 	event := AuditEvent{Action: AuditUserDelete, TargetType: TargetUser, TargetID: id}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	if strings.EqualFold(actor, id) {
 		return CannotDeleteSelf
 	}
-	ids, err := uc.Repo.DeleteUser(ctx, id, uc.Verification)
+	ids, err := uc.Repo.DeleteUser(ctx, id, uc.Verification, func(ctx context.Context, w ReferenceKeeper, workspaceID string) error {
+		// Nobody of the workspace did it, and its members need not know the administrator.
+		return reviewPeople(ctx, w, uc.Outbox, workspaceID, Actor{})
+	})
 	if err != nil {
 		return err
 	}

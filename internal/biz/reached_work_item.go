@@ -35,6 +35,8 @@ type ReachedWorkItem struct {
 	// schedule is the schedule that created the work item, if one did. It is missing in a list of
 	// work items too.
 	schedule *SourceSchedule
+	// passage is the text of a page from which it was created, like source.
+	passage *SourcePassage
 }
 
 // DescribedPeople returns those whom the description mentions and who may view the work item
@@ -49,12 +51,16 @@ func (i ReachedWorkItem) DescribedFiles() []NamedReference { return i.described.
 func (i ReachedWorkItem) Following() bool { return i.isFollowing }
 
 // Source returns the comment from which the work item was created, except in a list of work items.
-// It is nil without one, and while the user may not view the work item with the comment.
+// It is nil without one, and while the user may not view the work item or page with the comment.
 func (i ReachedWorkItem) Source() *SourceComment { return i.source }
 
 // Schedule returns the schedule that created the work item, nil without one and in a list of work
 // items.
 func (i ReachedWorkItem) Schedule() *SourceSchedule { return i.schedule }
+
+// SourcePassage returns the text of a page from which the work item was created, except in a list of
+// work items. It is nil without one, and while the user may not view the page.
+func (i ReachedWorkItem) SourcePassage() *SourcePassage { return i.passage }
 
 // Viewable reports whether the user may view the work item at all. Otherwise tell them
 // nothing about it but its ID and UpdatedAt, after a change that they could make.
@@ -206,13 +212,16 @@ func (i ReachedWorkItem) detailed(ctx context.Context, r itemDetailReader, actor
 			return ReachedWorkItem{}, err
 		}
 	}
-	if i.isFollowing, err = r.IsFollowing(ctx, i.ID, actor.UserID); err != nil {
+	if i.isFollowing, err = r.IsFollowing(ctx, i.subject(), actor.UserID); err != nil {
 		return ReachedWorkItem{}, err
 	}
 	if i.source, err = i.sourceComment(ctx, r, actor); err != nil {
 		return ReachedWorkItem{}, err
 	}
 	if i.schedule, err = i.sourceSchedule(ctx, r, actor); err != nil {
+		return ReachedWorkItem{}, err
+	}
+	if i.passage, err = i.sourcePassage(ctx, r, actor); err != nil {
 		return ReachedWorkItem{}, err
 	}
 	i.transitions, err = r.TransitionsFrom(ctx, i.WorkspaceID, []string{i.Status.ID})

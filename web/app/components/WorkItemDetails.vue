@@ -13,8 +13,8 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(workItemMessages);
-const toItemLink = useWorkItemLink(props.workspace.slug);
 const { tree } = useWorkspaceTree();
+const { canReadIn } = useAutomationAccess();
 const { item, isUnavailable, failure, progress, reload } = props.openItem;
 
 const archivedProject = computed(() => {
@@ -91,15 +91,7 @@ watch(isUnavailable, (isStillUnavailable) => {
       <WorkItemArchivedNotice v-if="item.archivedAt" :archived-at="item.archivedAt" />
       <header class="space-y-2">
         <WorkItemParent :workspace="workspace" :open-item="openItem" :item="item" />
-        <p v-if="item.sourceComment" class="text-sm wrap-anywhere text-muted-foreground">
-          {{ messages.details.fromComment }}
-          <NuxtLink
-            :to="toItemLink(item.sourceComment.itemKey, item.sourceComment.id)"
-            class="inline-flex touch-target items-center rounded-sm font-medium underline underline-offset-4"
-          >
-            {{ item.sourceComment.itemKey }}: {{ item.sourceComment.itemTitle }}
-          </NuxtLink>
-        </p>
+        <WorkItemOrigin :workspace-slug="workspace.slug" :item="item" />
         <WorkItemScheduleSource
           v-if="item.sourceSchedule"
           :workspace-slug="workspace.slug"
@@ -125,7 +117,7 @@ watch(isUnavailable, (isStillUnavailable) => {
         <!-- What the user can do with the whole work item goes here, as a row of buttons. -->
         <div class="flex flex-wrap items-start gap-2 empty:hidden">
           <WorkItemFollowing :workspace-id="workspace.id" :open-item="openItem" :item="item" />
-          <WorkItemReminder :item="item" />
+          <ReminderButton :source="{ kind: 'work_item', isAvailable: true, item }" />
           <WorkItemMoveAction
             :workspace-id="workspace.id"
             :open-item="openItem"
@@ -169,8 +161,14 @@ watch(isUnavailable, (isStillUnavailable) => {
           <WorkItemRelationships :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemAttachments :workspace-id="workspace.id" :open-item="openItem" :item="item" />
           <WorkItemTime :workspace="workspace" :open-item="openItem" :item="item" />
+          <WorkItemApprovals :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemDiscussion :workspace="workspace" :open-item="openItem" :item="item" />
-          <WorkItemHistory :workspace-id="workspace.id" :item="item" />
+          <WorkItemAutomationRuns
+            v-if="canReadIn(item.listId)"
+            :workspace="workspace"
+            :item="item"
+          />
+          <WorkItemHistory :workspace="workspace" :item="item" />
         </div>
       </div>
     </article>

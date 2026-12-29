@@ -17,8 +17,8 @@ const props = defineProps<{
   given?: Partial<NewWorkItem>;
   /** The draft that ends with the creation. */
   draftId?: string;
-  /** The comment that becomes the work item, if one does. */
-  conversion?: CommentConversionRequest;
+  /** The comment or passage that becomes the work item, if one does. */
+  conversion?: ConversionRequest;
   /** Why the creation was refused, when whoever holds the form knows better. Empty when they say it themselves. */
   refusalText?: string;
   sendInTurn?: OpenWorkItem["changeBeside"];

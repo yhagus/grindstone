@@ -35,6 +35,8 @@ type WorkspaceTree struct {
 	// Nodes follow their parent, and those with the same parent are in their
 	// order.
 	Nodes []TreeNode
+	// Pages follow what they lie in, and those with the same parent are in their order.
+	Pages []TreePage
 }
 
 // TreeProject is a project in a WorkspaceTree. With PathOnly, which is
@@ -72,10 +74,12 @@ type actorTree struct {
 
 // newActorTree expects nodes with the same parent in their order, and every scope
 // of the workspace in access.
-func newActorTree(actorID string, catalog WorkspaceCatalog, access AccessState, projects []Project, nodes []Node) actorTree {
+// holding are the scopes that lead to something else the actor finds, as Navigation
+// describes.
+func newActorTree(actorID string, catalog WorkspaceCatalog, access AccessState, projects []Project, nodes []Node, holding []string) actorTree {
 	t := actorTree{actorID: actorID, catalog: catalog, access: access, projects: projects,
 		nodes: map[string]Node{}, scopes: map[string]NavigationScope{}, held: map[string][]Node{}}
-	for _, scope := range access.navigation(actorID, nil) {
+	for _, scope := range access.navigation(actorID, holding) {
 		t.scopes[scope.ID] = scope
 	}
 	for _, n := range nodes {
@@ -156,18 +160,27 @@ func (t actorTree) contains(folder, n Node) bool {
 func (t actorTree) arrange(moved Node, beforeID string) ([]string, error) {
 	var ids []string
 	for _, n := range t.held[moved.HolderID()] {
-		if n.ID != moved.ID {
-			ids = append(ids, n.ID)
-		}
+		ids = append(ids, n.ID)
 	}
-	if beforeID == "" {
-		return append(ids, moved.ID), nil
-	}
-	at := slices.Index(ids, beforeID)
-	if at < 0 || !t.sees(t.nodes[beforeID]) {
+	ordered, found := placeBefore(ids, moved.ID, beforeID)
+	if !found || beforeID != "" && !t.sees(t.nodes[beforeID]) {
 		return nil, TreeChanged
 	}
-	return slices.Insert(ids, at, moved.ID), nil
+	return ordered, nil
+}
+
+// placeBefore returns ids with movedID, whether they had it or not, before beforeID, or
+// last when that is empty. found is false when beforeID is none of the others.
+func placeBefore(ids []string, movedID, beforeID string) (ordered []string, found bool) {
+	others := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return id == movedID })
+	if beforeID == "" {
+		return append(others, movedID), true
+	}
+	at := slices.Index(others, beforeID)
+	if at < 0 {
+		return nil, false
+	}
+	return slices.Insert(others, at, movedID), true
 }
 
 // reached returns n, which the actor sees, with its ancestors.

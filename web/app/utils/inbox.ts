@@ -5,6 +5,7 @@ import { fromLocalDateTime, readToday } from "./dates";
 import { HOURS_UNTIL_LATER, toMorning } from "./dayPresets";
 import { hideReminderSource, toReminderSourceLink } from "./reminders";
 import { toWorkItemPath } from "./workItems";
+import { toNodePath } from "./workspaceTree";
 
 export type InboxCounts = components["schemas"]["v1InboxCounts"];
 export type InboxEntry = components["schemas"]["v1InboxEntry"];
@@ -58,31 +59,37 @@ export function readInboxView(
 /** Where the notification leads. `undefined` for one that is about nothing the user can open. */
 export function toNotificationSource(
   slug: string,
-  { item, comment, reminder }: InboxNotification,
-): { path: string; query?: { comment: string } } | undefined {
-  if (!item) return toReminderSourceLink(slug, reminder?.source);
-  const path = toWorkItemPath(slug, item.key);
+  { item, page, comment, approval, reminder }: InboxNotification,
+): { path: string; query?: { comment: string } | { approval: string } } | undefined {
+  if (!item && !page) return toReminderSourceLink(slug, reminder?.source);
+  const path = item ? toWorkItemPath(slug, item.key) : page && toNodePath(slug, "page", page.id);
+  if (!path) return undefined;
+  if (approval) return { path, query: { approval: approval.requestId } };
   return comment ? { path, query: { comment: comment.id } } : { path };
 }
 
 /**
- * The entries once the user cannot see these work items any more. What is about one of them goes. A reminder
+ * The entries once the user cannot see the work items or pages with these IDs any more. What is about one of them
+ * goes. A reminder
  * stays, because its note and time are the user's own, but it no longer says what it is about.
  */
-export function hideWorkItems(
+export function hideLostSources(
   entries: readonly InboxEntry[],
-  itemIds: readonly string[],
+  lostIds: readonly string[],
 ): InboxEntry[] {
   return entries
     .filter(
       ({ notifications }) =>
-        !notifications.some(({ item }) => item !== undefined && itemIds.includes(item.id)),
+        !notifications.some(({ item, page }) => {
+          const id = (item ?? page)?.id;
+          return id !== undefined && lostIds.includes(id);
+        }),
     )
     .map((entry) => ({
       ...entry,
       notifications: entry.notifications.map((notification) =>
         notification.reminder
-          ? { ...notification, reminder: hideReminderSource(notification.reminder, itemIds) }
+          ? { ...notification, reminder: hideReminderSource(notification.reminder, lostIds) }
           : notification,
       ),
     }));
@@ -120,7 +127,7 @@ export function toInboxChange(action: InboxAction, until?: string): InboxChange 
 }
 
 /** Whether what `change` changed is no longer in the view. */
-function leavesView(view: InboxView, { isRead, isArchived, snooze }: InboxChange): boolean {
+export function leavesView(view: InboxView, { isRead, isArchived, snooze }: InboxChange): boolean {
   if (isArchived !== undefined) return isArchived !== (view === "archived");
   if (snooze) return Boolean(snooze.until) !== (view === "snoozed");
   return view === "unread" && isRead === true;

@@ -2,12 +2,12 @@ Hello {{.Name}},
 
 This is unread in your inbox of {{.Workspace}}:
 {{range .Items}}
-{{.Key}} {{.Title}}
+{{.Label}}
 {{.Link}}
 {{range .Lines}}- {{.Text}}
 {{end}}{{if .More}}- and {{.More}} more
 {{end}}{{end}}{{if .More}}
-Further work items: {{.More}}
+Further work items and pages: {{.More}}
 {{end}}
 Open your inbox: {{.Inbox}}
 

@@ -174,7 +174,7 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch, rule
 	return profile, revoked, err
 }
 
-func (s *Store) DeleteUser(ctx context.Context, id string, rule biz.VerificationRule) ([]string, error) {
+func (s *Store) DeleteUser(ctx context.Context, id string, rule biz.VerificationRule, follow func(context.Context, biz.ReferenceKeeper, string) error) ([]string, error) {
 	var ids []string
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return keepAdministrator(tx, rule, biz.LastAdministrator, func() error {
@@ -189,21 +189,45 @@ func (s *Store) DeleteUser(ctx context.Context, id string, rule biz.Verification
 			if err != nil {
 				return err
 			}
-			if err := noteWorkspacesOf(tx, id); err != nil {
+			workspaceIDs, err := lockReviewsOf(tx, id)
+			if err != nil {
 				return err
 			}
 			// Their time stays without them.
 			if err := pauseTimers(tx, "entry.user_id = @user", map[string]any{"user": id}); err != nil {
 				return err
 			}
-			return tx.Where("id = ?", id).Delete(&user{}).Error
+			if err := tx.Where("id = ?", id).Delete(&user{}).Error; err != nil {
+				return err
+			}
+			for _, workspaceID := range workspaceIDs {
+				if err := follow(ctx, workspaceWriter{tx}, workspaceID); err != nil {
+					return err
+				}
+			}
+			return nil
 		})
 	})
 	return ids, err
 }
 
-// noteWorkspacesOf says that the workspaces of the user change with them. The database takes a
-// deleted user out of work items and roles by itself, without a statement that tells so.
+// lockReviewsOf locks the workspaces that have the user as a member, or their name in an approval request,
+// and returns their IDs. It says that they change with the user, whom the database takes out of work
+// items and roles by itself, without a statement that tells so. Whoever changes requests holds the workspace and can want several of them,
+// while the database takes the name out of them in an order of its own. Call it with the user locked, so
+// that no workspace comes in addition.
+func lockReviewsOf(tx *gorm.DB, userID string) ([]string, error) {
+	var ids []string
+	err := tx.Raw(`SELECT id FROM workspaces WHERE id IN (
+			SELECT workspace_id FROM workspace_memberships WHERE user_id = @user
+			UNION SELECT workspace_id FROM approval_requests WHERE requester_id = @user
+			UNION SELECT request.workspace_id FROM approval_requests AS request JOIN approval_submissions AS submission ON submission.request_id = request.id WHERE submission.submitted_by = @user
+		) ORDER BY id FOR UPDATE`, map[string]any{"user": userID}).Scan(&ids).Error
+	recordOf(tx).noteWide(ids...)
+	return ids, err
+}
+
+// noteWorkspacesOf says that the workspaces of the user change with them.
 func noteWorkspacesOf(tx *gorm.DB, userID string) error {
 	var ids []string
 	err := tx.Model(&workspaceMembership{}).Where("user_id = ?", userID).Pluck("workspace_id", &ids).Error

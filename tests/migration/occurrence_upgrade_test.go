@@ -8,7 +8,7 @@ import (
 // TestOccurrenceUpgrade takes a schedule from before occurrences through the migration, its
 // rollback with a work item of the schedule, and the migration again.
 func TestOccurrenceUpgrade(t *testing.T) {
-	const migration = "00033_occurrences.sql"
+	const migration = "00043_occurrences.sql"
 	state := startUpgrade(t, "admin@example.test", adminPassword)
 	migrate := olderMigrations(t, migration)
 	rollBack := migrateAll(t, migration)

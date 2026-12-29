@@ -35,6 +35,9 @@ Export requires permission. The [queue/scheduler](0002-run-three-application-con
 
 A file keeps what its owner could view when it was generated. Check before each download that they may still view everything in it, and ask for a new export otherwise. Generate the file with the access of its owner at that moment, not at the request.
 
+
+A page is the exception. Whoever may view it downloads it directly from the API, within limits for its size and time. Nothing is stored, so there is no history and no link that could outlive the access.
+
 | Resource | Formats |
 | --- | --- |
 | Work items | CSV, XLSX, JSON |

@@ -122,6 +122,43 @@ const (
 	// UnknownParent rejects a parent that is no folder the actor reaches in the
 	// workspace. It does not say why.
 	UnknownParent Failure = "UNKNOWN_PARENT"
+	// PageChanged rejects a change that started from an earlier state of the page, and a
+	// place before a page that the actor does not see there.
+	PageChanged Failure = "PAGE_CHANGED"
+	// PageVersionNamed rejects a name for what is on the page now when the latest version holds
+	// that under another name.
+	PageVersionNamed Failure = "PAGE_VERSION_NAMED"
+	// PageVersionUnusable rejects the restoration of a version that a page cannot hold any more,
+	// after the limit of its size was lowered or what it can contain was narrowed.
+	PageVersionUnusable Failure = "PAGE_VERSION_UNUSABLE"
+	// UnknownPagePlace rejects a place for a page that is no project, folder or page which
+	// the actor can open. It does not say why.
+	UnknownPagePlace Failure = "UNKNOWN_PAGE_PLACE"
+	// PageTemplateChanged rejects an edit of a template of pages that changed after the edit
+	// started.
+	PageTemplateChanged Failure = "PAGE_TEMPLATE_CHANGED"
+	// PageExportTooLarge stops an export whose file would be larger, or take longer to write,
+	// than the installation allows.
+	PageExportTooLarge Failure = "PAGE_EXPORT_TOO_LARGE"
+	// PageExportBusy stops an export while as many are being written as the server allows.
+	PageExportBusy Failure = "PAGE_EXPORT_BUSY"
+	// UnknownPageTemplate rejects a page that starts from a template which its place does not
+	// offer.
+	UnknownPageTemplate Failure = "UNKNOWN_PAGE_TEMPLATE"
+	// UnknownTemplatePage rejects a template from a page that the actor may not view.
+	UnknownTemplatePage Failure = "UNKNOWN_TEMPLATE_PAGE"
+	// OversizedPageTemplate rejects a page that starts from a template with more content than a
+	// page can hold now.
+	OversizedPageTemplate Failure = "OVERSIZED_PAGE_TEMPLATE"
+	// UnreadableTemplateContent rejects a content for a template that the editor could not show.
+	UnreadableTemplateContent Failure = "UNREADABLE_TEMPLATE_CONTENT"
+	// OversizedTemplateContent rejects more content for a template than a page can hold.
+	OversizedTemplateContent Failure = "OVERSIZED_TEMPLATE_CONTENT"
+	// AmbiguousTemplateContent rejects an edit of a template that names a page and a content.
+	AmbiguousTemplateContent Failure = "AMBIGUOUS_TEMPLATE_CONTENT"
+	// InvalidPagePeople rejects people for a page that is not restricted, a person named
+	// twice, and anybody but a member with an enabled Staff identity.
+	InvalidPagePeople Failure = "INVALID_PAGE_PEOPLE"
 	// ProjectLeadIneligible rejects a lead who is not a member with an enabled
 	// Staff identity or who does not reach the project. It does not say which.
 	ProjectLeadIneligible Failure = "PROJECT_LEAD_INELIGIBLE"
@@ -263,8 +300,13 @@ const (
 	// CommentAssigneeIneligible rejects the assignment of a comment to anybody but a member with an
 	// enabled Staff identity who may view the work item. It does not say why.
 	CommentAssigneeIneligible Failure = "COMMENT_ASSIGNEE_INELIGIBLE"
+	// UnknownPassage rejects a selection that leads to no text of the stored page.
+	UnknownPassage Failure = "UNKNOWN_PASSAGE"
+	// PassageLimit rejects a selection while as many threads or work items as possible are about the text of
+	// the page.
+	PassageLimit Failure = "PASSAGE_LIMIT"
 	// UnknownThread rejects a reply to something that is not the start of a thread of the work
-	// item.
+	// item or page.
 	UnknownThread Failure = "UNKNOWN_THREAD"
 	// UnavailableReference rejects a text that newly mentions somebody who cannot view the work
 	// item, or that newly refers to something else than a complete file of it.
@@ -365,7 +407,8 @@ const (
 	AttachmentTooLarge Failure = "ATTACHMENT_TOO_LARGE"
 	// AttachmentQuotaExceeded rejects a file for which the workspace has no room.
 	AttachmentQuotaExceeded Failure = "ATTACHMENT_QUOTA_EXCEEDED"
-	// AttachmentLimit rejects one more file of a work item that has as many as it can.
+	// AttachmentLimit rejects one more file of a work item or page that has as many as it can, or as many as it
+	// can from people who may not edit it.
 	AttachmentLimit Failure = "ATTACHMENT_LIMIT"
 	// AttachmentNotUploaded rejects the confirmation of a file that the storage does not have.
 	// The upload can still follow.
@@ -470,6 +513,12 @@ const (
 	// HiddenSubItems stops a change that takes sub-items along when the actor may not view one
 	// of them or lacks the right there. It does not say which.
 	HiddenSubItems Failure = "WORK_ITEM_HIDDEN_SUB_ITEMS"
+	// HiddenSubPages stops the deletion of a page when the actor may not view or not delete one
+	// below it. It does not say which.
+	HiddenSubPages Failure = "PAGE_HIDDEN_SUB_PAGES"
+	// PageOwnerExcluded stops a page from going to a place where somebody else could not view it
+	// although it, or one below it, is theirs.
+	PageOwnerExcluded Failure = "PAGE_OWNER_EXCLUDED"
 	// InvalidTypeReplacement rejects a replacement unless it leads from a type that a move
 	// asks about to one that the project of the destination offers.
 	InvalidTypeReplacement Failure = "INVALID_TYPE_REPLACEMENT"
@@ -488,6 +537,48 @@ const (
 	WorkItemTemplateChanged Failure = "WORK_ITEM_TEMPLATE_CHANGED"
 	// SavedViewChanged rejects an edit of a saved view that changed after the edit started.
 	SavedViewChanged Failure = "SAVED_VIEW_CHANGED"
+	// AutomationRuleChanged rejects an edit of an automation rule that changed after the edit
+	// started.
+	AutomationRuleChanged Failure = "AUTOMATION_RULE_CHANGED"
+	// ApprovalChanged rejects a change of an approval request whose latest submission is another one or
+	// in another state than the change needs.
+	ApprovalChanged Failure = "APPROVAL_CHANGED"
+	// ApprovalOpen rejects a second pending request for the same transition of a work item.
+	ApprovalOpen Failure = "APPROVAL_OPEN"
+	// ApprovalStepNotOpen rejects a decision before the earlier steps are over.
+	ApprovalStepNotOpen Failure = "APPROVAL_STEP_NOT_OPEN"
+	// ApprovalDecided rejects a second decision of a reviewer in the same step.
+	ApprovalDecided Failure = "APPROVAL_ALREADY_DECIDED"
+	// UnavailableTransition is about a status to which the workflow does not lead from the present one.
+	UnavailableTransition Failure = "UNAVAILABLE_TRANSITION"
+	// UnknownApprovalStep is about a step that the submission does not have.
+	UnknownApprovalStep Failure = "UNKNOWN_APPROVAL_STEP"
+	// MisplacedReason is about a rejection without a reason and an approval with one.
+	MisplacedReason Failure = "MISPLACED_REASON"
+	// ReviewerIneligible is about somebody who asks for the approval, is no member with an enabled Staff
+	// identity or may not view the work item, without telling which.
+	ReviewerIneligible Failure = "REVIEWER_INELIGIBLE"
+	// ReviewerRoleUnavailable is about a role that no reviewer holds where the work item is, whether it
+	// exists or not.
+	ReviewerRoleUnavailable Failure = "REVIEWER_ROLE_UNAVAILABLE"
+	// ThresholdOutOfReach is about a step that needs more approvals than there are people who could
+	// decide in it now.
+	ThresholdOutOfReach Failure = "THRESHOLD_OUT_OF_REACH"
+	// MissingGrant is about a part of an automation rule that its own grants do not cover.
+	MissingGrant Failure = "MISSING_GRANT"
+	// UnknownReference is about an ID in an automation rule that belongs to nothing in the
+	// workspace, or to something that the actor may not see.
+	UnknownReference Failure = "UNKNOWN_REFERENCE"
+	// PersonalOperand is about the viewer in the filter of an automation rule, which has none.
+	PersonalOperand Failure = "PERSONAL_OPERAND"
+	// MalformedTrigger and MalformedAction are about one that lacks what its kind needs, or has
+	// something that belongs to another kind.
+	MalformedTrigger Failure = "MALFORMED_TRIGGER"
+	MalformedAction  Failure = "MALFORMED_ACTION"
+	// UntriggeringField is about a field whose change starts no automation rule.
+	UntriggeringField Failure = "UNTRIGGERING_FIELD"
+	// MisplacedExclusion rejects to exclude a place that is not below the one of the rule.
+	MisplacedExclusion Failure = "MISPLACED_EXCLUSION"
 	// ViewWithoutOwner rejects to end the sharing of a view whose owner left the workspace or
 	// is deleted, because nobody could find it then.
 	ViewWithoutOwner Failure = "VIEW_WITHOUT_OWNER"
@@ -551,6 +642,24 @@ const (
 	EmailTaken Failure = "USER_EMAIL_TAKEN"
 	// CannotDeleteSelf stops administrators from deleting their own account.
 	CannotDeleteSelf Failure = "USER_CANNOT_DELETE_SELF"
+	// PolicyReviewerIneligible is about somebody whom an ApprovalPolicy names and who is no member with an
+	// enabled Staff identity, and PolicyRoleUnknown about a role that the workspace does not have.
+	PolicyReviewerIneligible Failure = "POLICY_REVIEWER_INELIGIBLE"
+	PolicyRoleUnknown        Failure = "POLICY_ROLE_UNKNOWN"
+	// UnknownMaterialField is about a key that names no field that can be material.
+	UnknownMaterialField Failure = "UNKNOWN_MATERIAL_FIELD"
+	// MisplacedApprovalPolicy is about a required approval without a policy, and one with another kind of
+	// requirement.
+	MisplacedApprovalPolicy Failure = "MISPLACED_APPROVAL_POLICY"
+	// StepsMissing is about an approval without steps, and StepsChosen about steps for a request whose
+	// transition requires its own.
+	StepsMissing Failure = "STEPS_MISSING"
+	StepsChosen  Failure = "STEPS_CHOSEN"
+	// ApprovalOutOfReach rejects a request whose transition requires more approvals in a step than there are
+	// people who could decide now. Only who manages the workflow or the roles can help.
+	ApprovalOutOfReach Failure = "APPROVAL_OUT_OF_REACH"
+	// ApprovalAlreadyMet rejects a request while the work item has the approval that the transition requires.
+	ApprovalAlreadyMet Failure = "APPROVAL_ALREADY_MET"
 	// LastAdministrator stops a change that would leave no active Administrator.
 	LastAdministrator Failure = "USER_LAST_ADMINISTRATOR"
 	// UnknownRole rejects a role assignment naming a role that does not exist.
@@ -660,6 +769,8 @@ func (e RefusedEntry) Unwrap() error { return e.Err }
 // the actor may read it.
 type UnmetRequirements struct {
 	Requirements []Requirement
+	// Approval is as in TransitionCheck. It is also empty for who may not view the work item.
+	Approval ApprovalStanding
 	// Unfinished are what a requirement of the kind ChildrenFinished is about, if there is one.
 	Unfinished KnownItems
 }

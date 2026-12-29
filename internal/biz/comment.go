@@ -6,14 +6,17 @@ import (
 	"time"
 )
 
-// Comment is a part of the discussion of a work item. One that is no reply starts a thread.
+// Comment is a part of the discussion of a work item or a page. One that is no reply starts a thread.
 type Comment struct {
-	ID, WorkspaceID, ItemID string
+	ID, WorkspaceID string
+	Subject
 	// ThreadID is the ID of the comment that started the thread, which is this one unless it is a
 	// reply. There are no replies to a reply.
 	ThreadID string
-	// Author is empty once the account or the comment is deleted.
+	// Author is empty once the account or the comment is deleted, and for one that a rule wrote.
 	Author NamedReference
+	// Automation is empty unless a rule wrote the comment, and once that is deleted.
+	Automation AutomationSource
 	// Body is Markdown, and empty once the comment is deleted.
 	Body      string
 	CreatedAt time.Time
@@ -59,20 +62,20 @@ type CommentPosition struct {
 	ID string
 }
 
-// ThreadPosition is where a thread is among those of its work item.
+// ThreadPosition is where a thread is among those of its work item or page.
 type ThreadPosition struct {
 	Pinned bool
 	CommentPosition
 }
 
-// commentReader reads the discussions of work items.
+// commentReader reads the discussions of work items and pages.
 type commentReader interface {
 	conversionReader
-	// Comment returns the comment with id of the work item, or NotFound.
-	Comment(ctx context.Context, workspaceID, itemID, id string) (Comment, error)
-	// CommentThreads returns limit of the comments that started a thread of the work item, after
+	// Comment returns the comment on the subject with id, or NotFound.
+	Comment(ctx context.Context, workspaceID string, on Subject, id string) (Comment, error)
+	// CommentThreads returns limit of the comments that started a thread on the subject, after
 	// the position unless it is nil: the pinned ones first, and otherwise the newest first.
-	CommentThreads(ctx context.Context, workspaceID, itemID string, after *ThreadPosition, limit int) ([]Comment, error)
+	CommentThreads(ctx context.Context, workspaceID string, on Subject, after *ThreadPosition, limit int) ([]Comment, error)
 	// RepliesAfter returns the first limit replies of the thread after the position, or from
 	// the oldest one when it is nil, the oldest first.
 	RepliesAfter(ctx context.Context, threadID string, after *CommentPosition, limit int) ([]Comment, error)
@@ -91,7 +94,7 @@ type commentReader interface {
 	PeopleAroundComment(ctx context.Context, workspaceID, id string) ([]string, error)
 }
 
-// commentWriter changes the discussions of work items.
+// commentWriter changes the discussions of work items and pages.
 type commentWriter interface {
 	commentReader
 	assignmentWriter
@@ -114,9 +117,9 @@ type commentWriter interface {
 // ReachedComment is a comment as one user sees it, with what they may do with it now.
 type ReachedComment struct {
 	Comment
-	// Mentions are those whom the body mentions and who may view the work item now, by name.
+	// Mentions are those whom the body mentions and who may view the subject now, by name.
 	Mentions []NamedReference
-	// Attachments are the files of the work item to which the body refers.
+	// Attachments are the files of the subject to which the body refers.
 	Attachments []NamedReference
 	Reactions   []CommentReaction
 	// ConvertedItems are the work items that were created from the comment and that the user may
@@ -145,6 +148,9 @@ type CommentReplies struct {
 // ReachedThread is a thread as one user sees it. Its comment holds the state of the thread.
 type ReachedThread struct {
 	ReachedComment
+	// Passage is the text of the page that the thread is about, and nil for one about the whole page
+	// and on a work item.
+	Passage              *ReachedPassage
 	Replies              CommentReplies
 	Pinnable, Resolvable bool
 }
@@ -152,7 +158,7 @@ type ReachedThread struct {
 // commentCursor is what a cursor of threads or replies holds. It names no comment that has to be
 // there still, so a deletion between two pages does not matter.
 type commentCursor struct {
-	// Of is the work item or the thread to which the cursor belongs.
+	// Of is the work item, the page or the thread to which the cursor belongs.
 	Of string `json:"of"`
 	// Backwards leads to what comes before the position.
 	Backwards bool      `json:"backwards,omitempty"`
@@ -165,7 +171,7 @@ func (c commentCursor) position() CommentPosition { return CommentPosition{c.At,
 
 func (c commentCursor) place() (time.Time, string) { return c.At, c.ID }
 
-// readCommentCursor returns the cursor for the work item or thread, or UnknownCursor.
+// readCommentCursor returns the cursor for the work item, page or thread, or UnknownCursor.
 func readCommentCursor(cursor, of string) (commentCursor, error) {
 	c, err := readPlaceCursor[commentCursor](cursor)
 	if err != nil {
@@ -189,32 +195,37 @@ func repliesAfter(comments []Comment) string {
 	return writePlaceCursor(commentCursor{Of: last.ThreadID, At: last.CreatedAt, ID: last.ID})
 }
 
-// discussion is a work item that the actor may view, for what they do with its comments or, as a
-// part of timedItem, with the time spent on it.
+// discussion is a work item or a page that the actor may view, for what they do with its comments.
 type discussion struct {
-	item   WorkItem
-	actor  Actor
-	rights Decision
-	// changeable is false while the work item or its project is archived.
+	about placeOfTexts
+	actor Actor
+	// creates reports whether the actor may take part, whatever is archived, and moderates whether they
+	// may change what others wrote and pin threads.
+	creates, moderates bool
+	// changeable is false while the work item or the project is archived.
 	changeable bool
+	// contents finds the passages of a page.
+	contents PageContents
 }
-
-// creates reports whether the actor may take part, whatever is archived.
-func (d discussion) creates() bool { return d.rights.Allows(CreateComment) }
-
-// moderates reports whether the actor may change what others wrote and pin threads.
-func (d discussion) moderates() bool { return d.rights.Allows(ModerateComments) }
 
 // changes reports whether the actor may edit and delete c, and resolve the thread that it
 // started.
 func (d discussion) changes(c Comment) bool {
-	return d.moderates() || d.creates() && c.Author.ID == d.actor.UserID
+	return d.moderates || d.creates && c.Author.ID == d.actor.UserID
 }
 
-// reached returns comments of the work item as the actor sees them.
+// reached returns comments of the discussion as the actor sees them.
 func (d discussion) reached(ctx context.Context, r discussionReader, comments []Comment) ([]ReachedComment, error) {
 	if len(comments) == 0 {
 		return nil, nil
+	}
+	comments = slices.Clone(comments)
+	sources := make([]*AutomationSource, len(comments))
+	for n := range comments {
+		sources[n] = &comments[n].Automation
+	}
+	if err := hideRules(ctx, r, d.actor, d.about.within(), sources...); err != nil {
+		return nil, err
 	}
 	ids, refs := make([]string, len(comments)), make([]textReferences, len(comments))
 	var all textReferences
@@ -222,7 +233,7 @@ func (d discussion) reached(ctx context.Context, r discussionReader, comments []
 		ids[n], refs[n] = c.ID, referencesIn(c.Body)
 		all = textReferences{slices.Concat(all.mentions, refs[n].mentions), slices.Concat(all.attachments, refs[n].attachments)}
 	}
-	resolved, err := all.resolve(ctx, r, d.item)
+	resolved, err := all.resolve(ctx, r, d.about)
 	if err != nil {
 		return nil, err
 	}
@@ -238,8 +249,8 @@ func (d discussion) reached(ctx context.Context, r discussionReader, comments []
 	for n, c := range comments {
 		own, open := resolved.among(refs[n]), d.changeable && !c.deleted()
 		reached[n] = ReachedComment{Comment: c, Mentions: own.mentions, Attachments: own.attachments, Reactions: reactions[c.ID], ConvertedItems: converted[c.ID],
-			Editable: open && d.changes(c), Deletable: open && d.changes(c), Reactable: open && d.creates(),
-			Assignable: open && d.creates(), Completable: open && c.Assignment != nil && d.followsUp(c), Convertible: open && d.followsUp(c)}
+			Editable: open && d.changes(c), Deletable: open && d.changes(c), Reactable: open && d.creates,
+			Assignable: open && d.creates, Completable: open && c.Assignment != nil && d.followsUp(c), Convertible: open && d.followsUp(c)}
 	}
 	return reached, nil
 }
@@ -294,12 +305,43 @@ func (d discussion) threads(ctx context.Context, r discussionReader, starts []Co
 			threads[n].Replies.Previous = repliesBefore(page)
 		}
 	}
-	return threads, nil
+	return threads, d.findPassages(ctx, r, threads)
+}
+
+// findPassages gives each of the threads the passage of the page that it is about, if there is one.
+func (d discussion) findPassages(ctx context.Context, r discussionReader, threads []ReachedThread) error {
+	if d.about.subject().PageID == "" || len(threads) == 0 {
+		return nil
+	}
+	ids := make([]string, len(threads))
+	for n, t := range threads {
+		ids[n] = t.ID
+	}
+	passages, err := r.CommentPassages(ctx, ids)
+	if err != nil || len(passages) == 0 {
+		return err
+	}
+	page, err := d.contents.openText(ctx, r, d.about.subject().PageID)
+	if err != nil {
+		return err
+	}
+	for n := range threads {
+		passage, anchored := passages[threads[n].ID]
+		if !anchored {
+			continue
+		}
+		reached, err := page.reach(passage)
+		if err != nil {
+			return err
+		}
+		threads[n].Passage = &reached
+	}
+	return nil
 }
 
 // thread returns the thread that start began, without its replies.
 func (d discussion) thread(start ReachedComment) ReachedThread {
-	return ReachedThread{ReachedComment: start, Pinnable: d.changeable && !start.deleted() && d.moderates(), Resolvable: d.changeable && d.changes(start.Comment)}
+	return ReachedThread{ReachedComment: start, Pinnable: d.changeable && !start.deleted() && d.moderates, Resolvable: d.changeable && d.changes(start.Comment)}
 }
 
 // around returns the thread with the replies around one of them.
@@ -325,15 +367,22 @@ func (d discussion) around(ctx context.Context, r discussionReader, start, reply
 		return ReachedThread{}, err
 	}
 	thread := d.thread(reached[0])
-	thread.Replies, err = d.replies(ctx, r, slices.Concat(before, []Comment{reply}, after), moreBefore, moreAfter)
-	return thread, err
+	if thread.Replies, err = d.replies(ctx, r, slices.Concat(before, []Comment{reply}, after), moreBefore, moreAfter); err != nil {
+		return ReachedThread{}, err
+	}
+	threads := []ReachedThread{thread}
+	err = d.findPassages(ctx, r, threads)
+	return threads[0], err
 }
 
-// discussionReader reads the comments of a work item and what they refer to.
+// discussionReader reads the comments of a work item or a page and what they refer to.
 type discussionReader interface {
 	commentReader
+	passageReader
+	PageUpdateReader
 	textReferenceReader
 	itemReferenceReader
+	navigationReader
 }
 
 // Kinds of outbox events about comments. The payload of each is a CommentEvent. None of them
@@ -350,11 +399,15 @@ const (
 // CommentEvent is what the consumers of the outbox learn about a comment.
 type CommentEvent struct {
 	WorkspaceID string `json:"workspaceId"`
-	ItemID      string `json:"itemId"`
-	CommentID   string `json:"commentId"`
+	// One of ItemID and PageID is empty.
+	ItemID    string `json:"itemId,omitempty"`
+	PageID    string `json:"pageId,omitempty"`
+	CommentID string `json:"commentId"`
 	// ThreadID is that of the comment that started the thread. The thread can be gone.
 	ThreadID string `json:"threadId"`
-	ActorID  string `json:"actorId"`
+	// ActorID is empty for a rule, whose run is RunID then.
+	ActorID string `json:"actorId"`
+	RunID   string `json:"runId,omitempty"`
 	// MentionedIDs are the users whom the new body mentions and the former one did not.
 	MentionedIDs []string `json:"mentionedIds,omitempty"`
 	// AssigneeID is the new assignee, for a CommentAssignedEvent.

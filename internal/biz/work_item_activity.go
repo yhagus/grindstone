@@ -57,6 +57,15 @@ const (
 	CommentAssignmentCompleted ActivityKind = "comment_assignment_completed"
 	CommentAssignmentReopened  ActivityKind = "comment_assignment_reopened"
 	CommentConverted           ActivityKind = "comment_converted"
+	// ApprovalRequested and the next three are about an approval request: a submission, the end of
+	// one by its reviewers and by whoever withdrew it. They name neither the request nor a reason.
+	ApprovalRequested ActivityKind = "approval_requested"
+	ApprovalGranted   ActivityKind = "approval_granted"
+	ApprovalRejected  ActivityKind = "approval_rejected"
+	ApprovalWithdrawn ActivityKind = "approval_withdrawn"
+	// ApprovalInvalidated is the end of a submission or an approval by a change of the work item or of the
+	// transition. Its actor made that change, and is empty when an account ended.
+	ApprovalInvalidated ActivityKind = "approval_invalidated"
 )
 
 // WorkItemActivity is an entry in the history of a work item. Nothing changes it later
@@ -64,10 +73,12 @@ const (
 type WorkItemActivity struct {
 	ID, WorkspaceID, ItemID string
 	Kind                    ActivityKind
-	// Actor is empty once the user is deleted.
-	Actor   NamedReference
-	At      time.Time
-	Changes []FieldChange
+	// Actor is empty once the user is deleted, and for what a rule did.
+	Actor NamedReference
+	// Automation is empty for what somebody did themselves.
+	Automation AutomationSource
+	At         time.Time
+	Changes    []FieldChange
 }
 
 // FieldChange is one field of a WorkItemActivity.
@@ -94,16 +105,19 @@ func newItemActivity(kind ActivityKind, i WorkItem, actor Actor, changes []Field
 	if err != nil {
 		return WorkItemActivity{}, err
 	}
-	return WorkItemActivity{ID: id.String(), WorkspaceID: i.WorkspaceID, ItemID: i.ID, Kind: kind, Actor: NamedReference{ID: actor.UserID},
+	return WorkItemActivity{ID: id.String(), WorkspaceID: i.WorkspaceID, ItemID: i.ID, Kind: kind, Actor: NamedReference{ID: actor.person()}, Automation: AutomationSource{RunID: actor.RunID},
 		At: time.Now().UTC(), Changes: changes}, nil
+}
+
+// itemFieldValue reads one field of a work item as FieldChange holds it.
+type itemFieldValue struct {
+	key   string
+	value func(WorkItem) any
 }
 
 // itemFieldValues are the fields that the history follows besides custom ones, in the order in which people see
 // them. A field without a value is nil.
-var itemFieldValues = []struct {
-	key   string
-	value func(WorkItem) any
-}{
+var itemFieldValues = []itemFieldValue{
 	{titleField, func(i WorkItem) any { return textValue(i.Title) }},
 	{StatusItemField, func(i WorkItem) any { return referenceValue(NamedReference{i.Status.ID, i.Status.Name}) }},
 	{DescriptionField, func(i WorkItem) any { return textValue(i.Description) }},
@@ -248,6 +262,13 @@ func (uc WorkItemUsecase) Activities(ctx context.Context, actor Actor, workspace
 			return err
 		}
 		if err := hideActivityPlaces(ctx, r, actor, workspace.ID, page); err != nil {
+			return err
+		}
+		sources := make([]*AutomationSource, len(page))
+		for n := range page {
+			sources[n] = &page[n].Automation
+		}
+		if err := hideRules(ctx, r, actor, workspace.ID, sources...); err != nil {
 			return err
 		}
 		return hideActivitySets(ctx, r, actor, i, page)
@@ -451,23 +472,24 @@ func (uc WorkItemUsecase) recordItemActivity(ctx context.Context, w WorkItemWrit
 	if err != nil {
 		return err
 	}
-	return uc.recordActivities(ctx, w, i.WorkspaceID, []WorkItemActivity{a})
+	return uc.recordActivities(ctx, w, i.WorkspaceID, actor, []WorkItemActivity{a})
 }
 
-// recordActivities adds activities, all of one workspace, to the history of their work items
-// and announces them.
-func (uc WorkItemUsecase) recordActivities(ctx context.Context, w WorkItemWriter, workspaceID string, activities []WorkItemActivity) error {
-	return recordActivities(ctx, w, uc.Outbox, workspaceID, activities)
+// recordActivities adds activities of the actor, all in one workspace, to the history of their work
+// items, announces them and starts the automation rules that wait for them.
+func (uc WorkItemUsecase) recordActivities(ctx context.Context, w WorkItemWriter, workspaceID string, actor Actor, activities []WorkItemActivity) error {
+	return recordActivities(ctx, w, uc.Outbox, workspaceID, actor, activities)
 }
 
-// activityRecorder adds to the history of work items and announces that.
+// activityRecorder adds to the history of work items and tells who waits for that.
 type activityRecorder interface {
-	activityWriter
-	OutboxWriter
+	approvalKeeper
+	runPlanner
 }
 
-// recordActivities is WorkItemUsecase.recordActivities for other changes of work items.
-func recordActivities(ctx context.Context, w activityRecorder, outbox *Outbox, workspaceID string, activities []WorkItemActivity) error {
+// recordActivities is WorkItemUsecase.recordActivities for other changes of work items. It ends the
+// approvals that a change made invalid, so call it once the change is stored.
+func recordActivities(ctx context.Context, w activityRecorder, outbox *Outbox, workspaceID string, actor Actor, activities []WorkItemActivity) error {
 	if err := w.InsertActivities(ctx, activities); err != nil {
 		return err
 	}
@@ -475,5 +497,20 @@ func recordActivities(ctx context.Context, w activityRecorder, outbox *Outbox, w
 	for n, a := range activities {
 		recorded[n] = RecordedActivity{a.ID, a.ItemID}
 	}
-	return announceActivities(ctx, w, outbox, workspaceID, recorded)
+	if err := announceActivities(ctx, w, outbox, workspaceID, recorded); err != nil {
+		return err
+	}
+	if err := startRules(ctx, w, outbox, workspaceID, actor, activities); err != nil {
+		return err
+	}
+	var changed []string
+	for _, a := range activities {
+		if a.Kind != ItemCreated && len(a.Changes) > 0 {
+			changed = append(changed, a.ItemID)
+		}
+	}
+	if len(changed) == 0 {
+		return nil
+	}
+	return reviewApprovals(ctx, w, outbox, workspaceID, actor, StandingQuery{ItemIDs: canonicalIDs(changed)})
 }

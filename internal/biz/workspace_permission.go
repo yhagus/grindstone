@@ -35,8 +35,14 @@ const (
 	ManageFields          = "field.manage"
 	ManageCycles          = "cycle.manage"
 	ManageModules         = "module.manage"
+	ViewAutomations       = "automation.view"
+	ManageAutomations     = "automation.manage"
 	ViewPage              = "page.view"
 	CreatePage            = "page.create"
+	CommentPage           = "page.comment"
+	EditPage              = "page.edit"
+	SharePage             = "page.share"
+	DeletePage            = "page.delete"
 	CreateComment         = "comment.create"
 	ModerateComments      = "comment.moderate"
 	TrackTime             = "time_entry.create"
@@ -45,6 +51,7 @@ const (
 	ManageRecurringItems  = "recurring_work_item.manage"
 	ExportTimesheets      = "timesheet.export"
 	CreateAttachment      = "attachment.create"
+	RequestApproval       = "approval.request"
 	ViewWorkItem          = "work_item.view"
 	CreateWorkItem        = "work_item.create"
 	ViewWorkItemField     = "work_item.view_field"
@@ -198,8 +205,14 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: ManageFields, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: ManageCycles, Conditions: always, Target: NoTarget, On: projects, Available: true},
 		{Name: ManageModules, Conditions: always, Target: NoTarget, On: projects, Available: true},
-		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes},
-		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes},
+		{Name: ViewAutomations, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: ManageAutomations, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: CommentPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: EditPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: SharePage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: DeletePage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: ModerateComments, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: TrackTime, Conditions: always, Target: NoTarget, On: items, Available: true},
@@ -208,6 +221,7 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: ManageRecurringItems, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: ExportTimesheets, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: CreateAttachment, Conditions: conditional, Target: NoTarget, On: items, Available: true},
+		{Name: RequestApproval, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items, Available: true},
 		{Name: EditWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items, Available: true},

@@ -1,4 +1,6 @@
 import type { components } from "../generated/api";
+import type { CommentPlace } from "./comments";
+import type { PassageAnchor } from "./pagePassages";
 import { parseJson, toRecord } from "./storedValue";
 import { listCreatableLists } from "./subItems";
 import type { SavedWorkItemValues } from "./workItems";
@@ -17,10 +19,23 @@ export interface FormStart {
   values: SavedWorkItemValues;
 }
 
-/** What the API needs to create the work item from a comment, besides its values. */
-export interface CommentConversionRequest {
-  itemId: string;
-  commentId: string;
+/** The comment, or the passage of a page, that becomes a work item. */
+export type ConversionSource = (CommentPlace & { commentId: string }) | PassageSource;
+
+export interface PassageSource {
+  pageId: string;
+  passage: PassageAnchor;
+  /** The selected text. */
+  quote: string;
+}
+
+export function isPassageSource(source: ConversionSource): source is PassageSource {
+  return "passage" in source;
+}
+
+/** What the API needs to create the work item from `source`, besides its values. */
+export interface ConversionRequest {
+  source: ConversionSource;
   /** Made once for the open form. With it, the API answers a retry with the work item that it created before. */
   conversionKey: string;
 }
@@ -66,8 +81,9 @@ export function findListToOffer(
 
   const open = lists.find(({ id }) => id === openEntry.id);
   if (open) return open;
-  // Of a list where the user may not create anything, its project is the closest place.
-  const place = openEntry.kind === "list" ? tree.find(openEntry.projectId) : openEntry;
+  // A page holds no lists, and in this one the user may not create anything: the project is the closest place.
+  const isWithoutLists = openEntry.kind === "list" || openEntry.kind === "page";
+  const place = isWithoutLists ? tree.find(openEntry.projectId) : openEntry;
   const idsThere = new Set(place ? listBranch(tree, place).map(({ id }) => id) : []);
   const listsThere = lists.filter(({ id }) => idsThere.has(id));
   return listsThere.find((list) => list === last) ?? listsThere[0] ?? last;

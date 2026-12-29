@@ -18,7 +18,7 @@ const titleId = useId();
       :workspace-slug="workspace.slug"
       :subpage="{ label: messages.title, path: '/recurring-work-items' }"
     >
-      <ListNavigation :workspace-slug="workspace.slug" :list-id="node.id" />
+      <ListNavigation :workspace-slug="workspace.slug" :list="node" />
       <section :aria-labelledby="titleId" class="space-y-4">
         <div class="space-y-1">
           <h2 :id="titleId" class="text-xl font-semibold">{{ messages.title }}</h2>

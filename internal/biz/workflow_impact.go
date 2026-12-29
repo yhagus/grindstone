@@ -23,9 +23,13 @@ type WorkflowImpact struct {
 	// Statuses and Transitions are those that the work in the lists loses.
 	Statuses    []ImpactedStatus
 	Transitions []ImpactedTransition
+	// Rules are the automation rules that name one of Statuses, by name, as far as the reader
+	// may see them. A rule about a status that is retired does nothing until somebody repairs it.
+	Rules       []ImpactedPlace
+	HiddenRules int
 }
 
-// ImpactedPlace is a project or list.
+// ImpactedPlace is a project, a list or an automation rule.
 type ImpactedPlace struct{ ID, Name string }
 
 // ImpactedStatus is a status with the number of work items in it, wherever they are.
@@ -76,6 +80,7 @@ type impactReader interface {
 	navigationReader
 	transitionGrantReader
 	workItemCounter
+	automationReader
 	// WorkflowPlaces returns the projects and lists of the workspace, or one project with
 	// its lists when projectID is not empty. Unlike other readers it includes the Trash,
 	// because what is there can return.
@@ -86,7 +91,7 @@ type impactReader interface {
 type impactWriter interface {
 	impactReader
 	WorkItems
-	OutboxWriter
+	approvalKeeper
 }
 
 // affectedWork is what a change takes from the work in some lists, and what it leaves.
@@ -99,12 +104,14 @@ type affectedWork struct {
 	// statuses are those that it offers then.
 	next     string
 	statuses []WorkflowStatus
+	// retired is set when the lost statuses are gone for good, and not only from these lists.
+	retired bool
 }
 
 // retire returns what the lists with wf lose with some of its statuses. It returns false
 // when one of statusIDs is not of wf.
 func (p WorkflowPlaces) retire(wf Workflow, statusIDs []string) (_ affectedWork, found bool) {
-	a := affectedWork{workspaceID: wf.WorkspaceID, places: p.using(wf.ID), workflow: wf, next: wf.ID}
+	a := affectedWork{workspaceID: wf.WorkspaceID, places: p.using(wf.ID), workflow: wf, next: wf.ID, retired: true}
 	a.workflow.Statuses, a.workflow.Transitions = nil, nil
 	for _, s := range wf.Statuses {
 		if slices.Contains(statusIDs, s.ID) {
@@ -260,6 +267,19 @@ func (a affectedWork) impact(ctx context.Context, r impactReader, actor Actor, c
 	for _, t := range a.workflow.Transitions {
 		found.Transitions = append(found.Transitions, ImpactedTransition{ID: t.ID, FromStatusID: t.FromStatusID, ToStatusID: t.ToStatusID, Roles: grantedBy[t.ID]})
 	}
+	rules, err := a.rules(ctx, r, access)
+	if err != nil {
+		return WorkflowImpact{}, err
+	}
+	viewer := ruleViewer{userID: actor.UserID, state: access}
+	for _, rule := range rules {
+		if viewer.opens(rule) {
+			found.Rules = append(found.Rules, ImpactedPlace{rule.ID, rule.Name})
+		} else {
+			found.HiddenRules++
+			hidden = append(hidden, rule.ID)
+		}
+	}
 	// By ID, so that a new name of something hidden does not count.
 	slices.Sort(hidden)
 	facts, err := json.Marshal([]any{a.next, found, hidden, counts, granted.Grants})
@@ -269,6 +289,42 @@ func (a affectedWork) impact(ctx context.Context, r impactReader, actor Actor, c
 	digest := sha256.Sum256(facts)
 	found.Revision = hex.EncodeToString(digest[:])
 	return found, nil
+}
+
+// rules returns the automation rules that name a status that the lists lose, by name. While the
+// status stays elsewhere, only those count that apply in one of the lists.
+func (a affectedWork) rules(ctx context.Context, r automationReader, access AccessState) ([]AutomationRule, error) {
+	var lost []string
+	for _, s := range a.workflow.Statuses {
+		lost = append(lost, s.ID)
+	}
+	if len(lost) == 0 {
+		return nil, nil
+	}
+	rules, err := r.AutomationRules(ctx, a.workspaceID, RuleQuery{})
+	if err != nil {
+		return nil, err
+	}
+	rules = slices.DeleteFunc(rules, func(rule AutomationRule) bool {
+		return !rule.Definition.names(lost) || !a.retired && !slices.ContainsFunc(a.places.Lists, func(list Node) bool { return rule.Place.mayHold(list, access) })
+	})
+	slices.SortStableFunc(rules, func(x, y AutomationRule) int { return strings.Compare(x.Name, y.Name) })
+	return rules, nil
+}
+
+// mayHold reports whether the list is in p. For a folder it says yes when one of them is in the
+// Trash, whose tree access does not hold.
+func (p RulePlace) mayHold(list Node, access AccessState) bool {
+	switch p.Kind {
+	case WorkspacePlace:
+		return true
+	case ProjectPlace:
+		return list.ProjectID == p.ID
+	case ListPlace:
+		return list.ID == p.ID
+	}
+	path := access.path(placeOfNode(list))
+	return p.Trashed || len(path) < 2 || slices.Contains(path, p.ID)
 }
 
 // mayReplaceStatus reports whether the user may move work items from one status to another
@@ -404,7 +460,15 @@ func (a affectedWork) carryOut(ctx context.Context, w impactWriter, outbox *Outb
 	if err != nil {
 		return err
 	}
-	return announceActivities(ctx, w, outbox, a.workspaceID, replaced)
+	if err := announceActivities(ctx, w, outbox, a.workspaceID, replaced); err != nil || a.retired || len(replaced) == 0 {
+		return err
+	}
+	// The former workflow is gone from these lists, and so are all of its transitions.
+	ids := make([]string, len(replaced))
+	for i, r := range replaced {
+		ids[i] = r.ItemID
+	}
+	return dropApprovals(ctx, w, outbox, a.workspaceID, actor, StandingQuery{ItemIDs: ids}, TransitionGone, nil)
 }
 
 // WorkflowSwitch says how the work items follow when a project or list gets another

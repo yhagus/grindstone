@@ -602,13 +602,19 @@ type sent struct{ method, path, body string }
 // one in front, and returns their statuses.
 func (s team) race(t *testing.T, requests [2]sent) [2]int {
 	t.Helper()
+	return s.raceAs(t, requests, [2]string{s.owner, s.owner})
+}
+
+// raceAs is race with an access token for each request.
+func (s team) raceAs(t *testing.T, requests [2]sent, tokens [2]string) [2]int {
+	t.Helper()
 	release := s.state.HoldRow(t, "workspaces", s.w.ID)
 	var statuses [2]int
 	var wg sync.WaitGroup
 	for i, r := range requests {
 		wg.Go(func() {
 			var err error
-			if statuses[i], _, err = sendHTTP(t.Context(), s.base, r.method, s.path(r.path), r.body, s.owner); err != nil {
+			if statuses[i], _, err = sendHTTP(t.Context(), s.base, r.method, s.path(r.path), r.body, tokens[i]); err != nil {
 				t.Error(err)
 			}
 		})

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -165,6 +166,26 @@ func (s *Store) Copy(ctx context.Context, from, version, to string) error {
 		return fmt.Errorf("copy object: %w", withoutURL(err))
 	}
 	return nil
+}
+
+// Read implements biz.FileReader.
+func (s *Store) Read(ctx context.Context, key string, limit int64) ([]byte, error) {
+	object, err := s.server.GetObject(ctx, &s3.GetObjectInput{Bucket: &s.bucket, Key: &key})
+	if statusOf(err) == http.StatusNotFound {
+		return nil, biz.NotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read object: %w", withoutURL(err))
+	}
+	defer object.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(object.Body, limit+1))
+	if err != nil {
+		return nil, fmt.Errorf("read object: %w", withoutURL(err))
+	}
+	if int64(len(body)) > limit {
+		return nil, fmt.Errorf("read object: more than %d bytes", limit)
+	}
+	return body, nil
 }
 
 // Delete removes the object under key, if there is one.

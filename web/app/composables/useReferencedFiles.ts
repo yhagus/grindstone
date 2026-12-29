@@ -10,7 +10,7 @@ interface ReferencedFiles {
 /** What the references to files do in the texts of a work item, for `<RichText>` and `<RichTextField>`. */
 export function useReferencedFiles({
   download,
-}: Pick<WorkItemAttachments, "download">): ReferencedFiles {
+}: Pick<OwnerAttachments, "download">): ReferencedFiles {
   const messages = useMessages(attachmentMessages);
   const { describeApiError } = useApiErrorMessages();
   const failure = shallowRef<unknown>();

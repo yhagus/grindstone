@@ -6,10 +6,35 @@ import (
 	"slices"
 )
 
-// Actor is the user for whom an operation runs, under one of their identities.
+// Actor is the user for whom an operation runs, under one of their identities, or the
+// automation identity of a rule.
 type Actor struct {
+	// UserID is that of the user, and under AutomationIdentity that of the automation identity,
+	// which is no user: never store it where a user belongs.
 	UserID   string
 	Identity IdentityType
+	// Draft is what the rule of an AutomationIdentity may do while nobody stored it. Nil reads
+	// that from the stored one, at the moment of each check.
+	Draft *AutomationAuthority
+	// RunID is that of the AutomationRun in which an AutomationIdentity acts, and empty otherwise.
+	RunID string
+}
+
+// person returns the ID of the user who acts, and nothing for an automation identity.
+func (a Actor) person() string {
+	if a.Identity == AutomationIdentity {
+		return ""
+	}
+	return a.UserID
+}
+
+// AutomationAuthority is where an automation identity holds its grants.
+type AutomationAuthority struct {
+	// ScopeID is the scope of the place of its rule, or the one that contains its list.
+	ScopeID string
+	// ListID is empty unless the grants count in that list alone.
+	ListID string
+	Grants []Grant
 }
 
 // ScopeKind tells what part of a workspace a scope is.
@@ -47,8 +72,11 @@ type AccessState struct {
 	Scopes               map[string]Scope
 	Roles                map[string]WorkspaceRole
 	// Assignments holds the IDs of the assigned roles in order. A holder
-	// without roles has no entry.
+	// without roles has no entry. An automation identity holds one role, with its own ID.
 	Assignments map[RoleHolder][]string
+	// ListID is set for the identity of a rule of a list. Its grants count for the work items
+	// in that list and for nothing else.
+	ListID string
 }
 
 // NewAccessState returns the state of a workspace without scopes, roles and
@@ -63,7 +91,7 @@ type accessReader interface {
 	// ActorAccess returns the scope with scopeID, those above it and what the
 	// actor holds there. It returns NotFound when the workspace has no such scope
 	// or has it in the Trash, and Forbidden unless the actor is a member who acts
-	// under an enabled Staff identity.
+	// under an enabled Staff identity, or the automation identity of a rule of the workspace.
 	ActorAccess(ctx context.Context, actor Actor, workspaceID, scopeID string) (AccessState, error)
 }
 
@@ -96,6 +124,10 @@ type workspaceLocker interface {
 	// workspace is alone in changing it, its members, invitations, roles, scopes
 	// and assignments, so these need no locks.
 	LockWorkspace(ctx context.Context, id, userID string) (Workspace, error)
+	// LockAutomation is LockWorkspace for an automation identity, which is no member. It
+	// returns Forbidden when the workspace has no such identity. Only who holds the workspace
+	// changes one, so its grants stay as they are.
+	LockAutomation(ctx context.Context, workspaceID, identityID string) (Workspace, error)
 }
 
 // peopleLocker is workspaceLocker for a change of a project or work item that needs the
@@ -129,6 +161,7 @@ const (
 	ProjectResource   = ResourceKind(ProjectScope)
 	FolderResource    = ResourceKind(FolderScope)
 	WorkItemResource  = ResourceKind("work_item")
+	PageResource      = ResourceKind("page")
 )
 
 // Resource is something in a workspace that actions are checked against. IDs are
@@ -139,6 +172,8 @@ type Resource struct {
 	// ScopeID is the nearest scope that contains the resource, and its own ID
 	// when the resource is a scope.
 	ScopeID string
+	// ListID is the list with the work item, empty for anything else.
+	ListID string
 	// CreatorID and AssigneeIDs are empty for a scope, where no narrow condition
 	// holds. Take them from the state before a change, so that a change cannot
 	// make itself allowed.
@@ -233,6 +268,9 @@ func (s AccessState) Decide(userID, scopeID string) Decision {
 // with an assignment decides alone, and a restricted one ends the search.
 // data.VisibleRecords repeats these rules for many records at once.
 func (s AccessState) DecideOn(userID string, r Resource) Decision {
+	if s.ListID != "" && r.ListID != s.ListID {
+		return Decision{}
+	}
 	scope := s.decidingScope(userID, r.ScopeID)
 	roles := s.assigned(userID, scope.ID)
 	return Decision{Scope: scope, Roles: roles, grants: rolesGrant(roles), met: r.conditions(userID),
@@ -349,10 +387,18 @@ func requireReached(ctx context.Context, r accessReader, actor Actor, workspaceI
 // LockForChange locks what decides whether the actor may change something in the
 // workspace, so a revocation takes effect wholly before the change or after it.
 // It returns Forbidden unless the actor has an enabled Staff identity and acts
-// under it, and NotFound unless they are a member. Name the other users whom the
-// change affects, because all users have to be locked together. Background work
+// under it, and NotFound unless they are a member. The automation identity of a rule passes
+// without either. Name the other users whom the change affects, because all users have to be locked together. Background work
 // calls LockForChange when it runs, for the user who asked for it.
 func LockForChange(ctx context.Context, w workspaceLocker, actor Actor, workspaceID string, otherUserIDs ...string) (Workspace, error) {
+	if actor.Identity == AutomationIdentity {
+		if len(otherUserIDs) > 0 {
+			if err := w.LockUsers(ctx, otherUserIDs...); err != nil {
+				return Workspace{}, err
+			}
+		}
+		return w.LockAutomation(ctx, workspaceID, actor.UserID)
+	}
 	if actor.Identity != StaffIdentity {
 		return Workspace{}, Forbidden
 	}

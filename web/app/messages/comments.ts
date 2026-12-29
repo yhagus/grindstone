@@ -1,4 +1,4 @@
-/** The discussion of a work item: threads, their replies and what can be done with them. */
+/** The discussion of a work item or page: threads, their replies and what can be done with them. */
 export const commentMessages = defineMessages({
   en: {
     title: "Discussion",
@@ -24,6 +24,7 @@ export const commentMessages = defineMessages({
     },
     readOnly: {
       archived: "Nobody can write here while the work item is archived.",
+      archivedPage: "Nobody can write here while the project is archived.",
       forbidden: "You can read this discussion, but your roles do not let you write in it.",
     },
     write: {
@@ -40,6 +41,8 @@ export const commentMessages = defineMessages({
       isUploading: "Wait until the files are attached, or cancel them.",
       refusedReference:
         "Nothing was saved. The text mentions somebody who cannot view this work item, or refers to a file that it does not have. Take that out and try again.",
+      refusedPageReference:
+        "Nothing was saved. The text mentions somebody who cannot view this page, or refers to a file that it does not have. Take that out and try again.",
       gone: "This comment is no longer available, so your text is not saved. You can still copy it.",
       goneThread:
         "This thread is no longer available, so your reply is not saved. You can still copy it.",
@@ -71,9 +74,12 @@ export const commentMessages = defineMessages({
       choosePerson: "Choose a person",
       submit: "Assign comment",
       loadingPeople: "Loading the people",
+      accessLost: "You can no longer assign comments on this page.",
       personMissing: "Choose a person first.",
       personRefused:
         "Nothing changed. This person can no longer see the work item. Choose somebody else.",
+      personRefusedOnPage:
+        "Nothing changed. This person can no longer see the page. Choose somebody else.",
       converted: "Work items from this comment:",
     },
     removal: {
@@ -135,6 +141,7 @@ export const commentMessages = defineMessages({
     },
     readOnly: {
       archived: "Tidak ada yang dapat menulis di sini selama item kerja diarsipkan.",
+      archivedPage: "Tidak ada yang dapat menulis di sini selama proyek diarsipkan.",
       forbidden:
         "Anda dapat membaca diskusi ini, tetapi peran Anda tidak mengizinkan Anda menulis.",
     },
@@ -152,6 +159,8 @@ export const commentMessages = defineMessages({
       isUploading: "Tunggu sampai berkas terlampir, atau batalkan.",
       refusedReference:
         "Belum ada yang disimpan. Teks ini menyebut seseorang yang tidak dapat melihat item kerja ini, atau merujuk berkas yang tidak dimilikinya. Hapus bagian itu, lalu coba lagi.",
+      refusedPageReference:
+        "Belum ada yang disimpan. Teks ini menyebut seseorang yang tidak dapat melihat halaman ini, atau merujuk berkas yang tidak dimilikinya. Hapus bagian itu, lalu coba lagi.",
       gone: "Komentar ini tidak lagi tersedia, jadi teks Anda tidak disimpan. Anda masih dapat menyalinnya.",
       goneThread:
         "Utas ini tidak lagi tersedia, jadi balasan Anda tidak disimpan. Anda masih dapat menyalinnya.",
@@ -184,9 +193,12 @@ export const commentMessages = defineMessages({
       choosePerson: "Pilih orang",
       submit: "Tugaskan komentar",
       loadingPeople: "Memuat daftar orang",
+      accessLost: "Anda tidak lagi dapat menugaskan komentar di halaman ini.",
       personMissing: "Pilih orang dahulu.",
       personRefused:
         "Tidak ada yang berubah. Orang ini tidak lagi dapat melihat item kerja ini. Pilih orang lain.",
+      personRefusedOnPage:
+        "Tidak ada yang berubah. Orang ini tidak lagi dapat melihat halaman ini. Pilih orang lain.",
       converted: "Item kerja dari komentar ini:",
     },
     removal: {

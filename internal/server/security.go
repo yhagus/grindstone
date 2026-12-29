@@ -137,6 +137,10 @@ func (g Guard) headers(next http.Handler) http.Handler {
 	})
 }
 
+// exposedHeaders are those of an answer that pages of another trusted origin can read besides the few that
+// every browser shows: the name of a file, and when to try again.
+const exposedHeaders = "Content-Disposition, Retry-After"
+
 // cors allows credentialed requests from trusted origins and answers preflight
 // requests itself. Untrusted origins get no CORS headers.
 func (g Guard) cors(next http.Handler) http.Handler {
@@ -152,6 +156,7 @@ func (g Guard) cors(next http.Handler) http.Handler {
 		if trusted {
 			h.Set("Access-Control-Allow-Origin", origin)
 			h.Set("Access-Control-Allow-Credentials", "true")
+			h.Set("Access-Control-Expose-Headers", exposedHeaders)
 		}
 		if r.Method != http.MethodOptions || r.Header.Get("Access-Control-Request-Method") == "" {
 			next.ServeHTTP(w, r)

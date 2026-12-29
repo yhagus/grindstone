@@ -5,8 +5,13 @@ export const workItemStatusMessages = defineMessages({
     choose: "Choose a status",
     submit: "Move",
     submitting: "Moving",
+    needsApproval: "This move needs an approval.",
+    endedBy: (fields: string) => `The approval ends as soon as one of these changes: ${fields}`,
+    /** Edits that the move saves first. */
+    endsApproval: (fields: string) =>
+      `This move first saves your change of: ${fields}. That ends the approval that the move needs. Discard the change, or ask for another review after it.`,
     unmet: "The work item stays in its status, because something is missing.",
-    allMet: "Everything that you can see is filled in now. Move the work item again.",
+    allMet: "Everything that you can see is there now. Move the work item again.",
     fillIn: "Fill in",
     fillInFor: (requirement: string) => `Fill in: ${requirement}`,
     cannotFillIn: "You cannot fill this in here.",
@@ -26,8 +31,13 @@ export const workItemStatusMessages = defineMessages({
     choose: "Pilih status",
     submit: "Pindahkan",
     submitting: "Memindahkan",
-    unmet: "Item kerja tetap dalam statusnya, karena ada yang belum terisi.",
-    allMet: "Semua yang dapat Anda lihat sudah terisi. Pindahkan item kerja sekali lagi.",
+    needsApproval: "Pemindahan ini memerlukan persetujuan.",
+    endedBy: (fields: string) =>
+      `Persetujuannya berakhir begitu salah satu dari ini berubah: ${fields}`,
+    endsApproval: (fields: string) =>
+      `Pemindahan ini menyimpan dahulu perubahan Anda pada: ${fields}. Itu mengakhiri persetujuan yang diperlukan. Buang perubahannya, atau minta peninjauan baru sesudahnya.`,
+    unmet: "Item kerja tetap dalam statusnya, karena masih ada yang kurang.",
+    allMet: "Semua yang dapat Anda lihat sudah ada. Pindahkan item kerja sekali lagi.",
     fillIn: "Isi",
     fillInFor: (requirement: string) => `Isi: ${requirement}`,
     cannotFillIn: "Anda tidak dapat mengisinya di sini.",

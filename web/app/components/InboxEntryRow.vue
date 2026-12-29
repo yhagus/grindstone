@@ -24,6 +24,8 @@ const emit = defineEmits<{
   askEnd: [];
   /** The user went to one of the other notifications. */
   readOne: [notification: InboxNotification];
+  /** Whether the entry holds something that the user typed and did not send. */
+  input: [hasInput: boolean];
 }>();
 const isChosen = defineModel<boolean>("chosen", { required: true });
 
@@ -32,6 +34,12 @@ const { nameSource } = useInboxTexts();
 const detailId = useId();
 const othersId = useId();
 const isExpanded = ref(false);
+/** Such as the reason for a rejection. It goes when the entry leaves the view. */
+const hasInput = collectUnsavedEdits();
+reportUnsavedEdits(hasInput);
+watch(hasInput, (isThere) => emit("input", isThere), { immediate: true });
+/** The page asks before the link takes the user away, and reading must not take the input before that. */
+const isKeptUnread = computed(() => props.view === "unread" && hasInput.value);
 
 const name = computed(() => nameSource(props.latest));
 const kind = computed(() => INBOX_KINDS[props.latest.kind] ?? UNKNOWN_INBOX_KIND);
@@ -63,11 +71,11 @@ function canOpenRun({ item }: InboxNotification): boolean {
 
 /** Opening the latest one shows all of the entry. */
 function handleOpen(): void {
-  if (props.entry.unreadCount > 0) emit("act", "read");
+  if (props.entry.unreadCount > 0 && !isKeptUnread.value) emit("act", "read");
 }
 
 function handleOpenOther(notification: InboxNotification): void {
-  if (!notification.isRead) emit("readOne", notification);
+  if (!notification.isRead && !isKeptUnread.value) emit("readOne", notification);
 }
 </script>
 

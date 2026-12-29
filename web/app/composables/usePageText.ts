@@ -93,15 +93,23 @@ export function usePageText(workspaceId: string, pageId: string): PageText {
   onScopeDispose(session.close);
   session.connect();
 
+  async function finishSaving(): Promise<void> {
+    await until(status).not.toBe("saving", { timeout: SAVING_PATIENCE_MS });
+  }
+  announcePageText(() => ({
+    pageId,
+    hasUnsavedEdits: state.value.hasUnsavedEdits,
+    isSaving: status.value === "saving",
+    finishSaving,
+  }));
+
   return {
     state,
     document,
     status,
     participants,
     startOver: session.startOver,
-    async finishSaving() {
-      await until(status).not.toBe("saving", { timeout: SAVING_PATIENCE_MS });
-    },
+    finishSaving,
   };
 }
 

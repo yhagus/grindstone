@@ -49,6 +49,7 @@ type WorkItemSnapshot interface {
 	startReader
 	attachmentReader
 	commentReader
+	timeEntryReader
 	workItemQueryReader
 	// WorkItemAt returns the work item with a current or former key, whose identifier is
 	// written in capitals, or NotFound.
@@ -82,6 +83,7 @@ type WorkItemWriter interface {
 	draftEnder
 	attachmentWriter
 	commentWriter
+	timeEntryWriter
 	subscriptionWriter
 	// InsertWorkItem stores i under the next key of its project, which nobody had before.
 	// It ignores the key of i and its custom fields. Its creator assigned the assignees.

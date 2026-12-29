@@ -24,6 +24,7 @@ type Services struct {
 	Relationships      *service.RelationshipService
 	Attachments        *service.AttachmentService
 	Comments           *service.CommentService
+	TimeEntries        *service.TimeEntryService
 	Inbox              *service.InboxService
 	Reminders          *service.ReminderService
 	Notifications      *service.NotificationSettingsService

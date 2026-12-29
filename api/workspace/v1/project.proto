@@ -83,6 +83,8 @@ message ProjectView {
   // The work items that the caller may view, without the archived ones. Only a request for
   // one project counts them.
   optional int32 work_item_count = 16;
+  // Whether people record the time that they spend on the work items.
+  bool time_tracking = 17;
 }
 
 message ListProjectsRequest {
@@ -149,6 +151,8 @@ message UpdateProjectRequest {
   StatusReplacements status_replacements = 14;
   // That of the WorkflowImpact that the caller saw.
   optional string impact_revision = 15 [(buf.validate.field).string = {min_len: 1 max_len: 128}];
+  // Without it nobody starts a timer or enters time, and running timers pause.
+  optional bool time_tracking = 16;
 }
 message GetProjectWorkflowImpactRequest {
   string workspace_id = 1;

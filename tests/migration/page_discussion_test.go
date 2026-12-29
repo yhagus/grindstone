@@ -24,9 +24,14 @@ func testPageDiscussions(t *testing.T) {
 	t.Run("threads", func(t *testing.T) { testDiscussedPage(t, a) })
 	t.Run("rights", func(t *testing.T) { testPageCommentRights(t, a) })
 	t.Run("files", func(t *testing.T) { testPageCommentFiles(t, a) })
+	t.Run("many files", func(t *testing.T) { testManyPageCommentFiles(t, a) })
 	t.Run("anchors", func(t *testing.T) { testPageAnchors(t, a) })
 	t.Run("refused anchors", func(t *testing.T) { testRefusedPageAnchors(t, a) })
 	t.Run("lasting anchors", func(t *testing.T) { testLastingPageAnchors(t, a) })
+	t.Run("repeated words", func(t *testing.T) { testRepeatedPageAnchors(t, a) })
+	t.Run("changed threads", func(t *testing.T) { testChangedAnchoredThreads(t, a) })
+	t.Run("many anchors", func(t *testing.T) { testManyPageAnchors(t, a) })
+	t.Run("unreadable anchors", func(t *testing.T) { testUnreadablePageAnchors(t, a) })
 	t.Run("follow-ups", func(t *testing.T) { testPageFollowUps(t, a) })
 	t.Run("work from a selection", func(t *testing.T) { testWorkFromSelection(t, a) })
 	t.Run("inbox", func(t *testing.T) { testPageInbox(t, a) })
@@ -259,6 +264,39 @@ func testPageCommentFiles(t *testing.T, a identityAdmin) {
 	s.onFile(t, guest, "POST", s.page, "", attachmentBody("no.txt", "text/plain", 5), 403, "AUTH_FORBIDDEN")
 }
 
+// testManyPageCommentFiles fills the files of a page up to the 100 that people without the right to edit it can
+// add together, and up to the 200 that it can have.
+func testManyPageCommentFiles(t *testing.T, a identityAdmin) {
+	s := a.newDiscussedPage(t, "wiki-full", "WFU")
+	guestID, guest := s.member(t, "wiki-full-guest")
+	otherID, other := s.member(t, "wiki-full-other")
+	editorID, editor := s.member(t, "wiki-full-editor")
+	people := []string{selecting(guestID, "page.comment"), selecting(otherID, "page.comment"), selecting(editorID, "page.edit")}
+	s.share(t, s.owner, s.page, "restricted", people, 200, "")
+	add := func(token string, status int, code string) {
+		t.Helper()
+		s.onFile(t, token, "POST", s.page, "", attachmentBody("one.txt", "text/plain", 1), status, code)
+	}
+	// What editors add takes nothing from the others.
+	a.state.AddPageFiles(t, s.page.ID, editorID, 60)
+	a.state.AddPageFiles(t, s.page.ID, guestID, 99)
+	add(other, 201, "")
+	add(other, 409, "ATTACHMENT_LIMIT")
+	add(guest, 409, "ATTACHMENT_LIMIT")
+	add(editor, 201, "")
+	add(s.owner, 201, "")
+	// The right to edit counts as it is now.
+	s.share(t, s.owner, s.page, "restricted", []string{selecting(guestID, "page.edit"), people[1], people[2]}, 200, "")
+	add(other, 201, "")
+	add(guest, 201, "")
+	a.state.AddPageFiles(t, s.page.ID, editorID, 36)
+	add(editor, 409, "ATTACHMENT_LIMIT")
+	add(other, 409, "ATTACHMENT_LIMIT")
+	if got := len(decoded[attachments](t, s.onFile(t, other, "GET", s.page, "", "", 200, "")).Items); got != 195 {
+		t.Errorf("the page has %d complete files, want 195", got)
+	}
+}
+
 func testPageAnchors(t *testing.T, a identityAdmin) {
 	s := a.newDiscussedPage(t, "wiki-anchors", "WAN")
 	ada := s.openEditor(t, a.base, s.owner, s.page)
@@ -405,4 +443,133 @@ func testLastingPageAnchors(t *testing.T, a identityAdmin) {
 	bo.save(t, func(txn *ygo.TransactionMut, f *ygo.XmlFragment) { f.Delete(txn, 2, 1) })
 	bo.save(t, paragraph("On Monda or Monda"))
 	s.requirePassage(t, about.ID, `"Monday" gone`)
+}
+
+// testRepeatedPageAnchors deletes a passage whose words are elsewhere on the page too.
+func testRepeatedPageAnchors(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "wiki-repeated", "WRE")
+	for _, c := range []struct {
+		name   string
+		blocks []string
+		about  uint64
+		change func(*ygo.TransactionMut, *ygo.XmlFragment)
+		want   string
+	}{
+		{"deleted at the end", []string{"Budget", "TBD", "Owner", "TBD"}, 3,
+			func(txn *ygo.TransactionMut, f *ygo.XmlFragment) { f.Delete(txn, 2, 2) }, `"TBD" gone`},
+		{"deleted at the beginning", []string{"TBD", "Owner", "TBD", "Budget"}, 0,
+			func(txn *ygo.TransactionMut, f *ygo.XmlFragment) { f.Delete(txn, 0, 2) }, `"TBD" gone`},
+		{"deleted in the middle", []string{"Budget", "TBD", "Owner", "TBD", "End"}, 3,
+			func(txn *ygo.TransactionMut, f *ygo.XmlFragment) { f.Delete(txn, 2, 2) }, `"TBD" gone`},
+		{"deleted with all around it", []string{"Budget", "TBD", "Owner", "TBD"}, 3, func(txn *ygo.TransactionMut, f *ygo.XmlFragment) {
+			f.Delete(txn, 2, 2)
+			f.Delete(txn, 0, 1)
+		}, `"TBD" gone`},
+		{"written anew at the end", []string{"Budget", "TBD", "Owner", "TBD"}, 3, func(txn *ygo.TransactionMut, f *ygo.XmlFragment) {
+			f.Delete(txn, 3, 1)
+			paragraph("TBD")(txn, f)
+		}, `"TBD" at 21-24 "TBD"`},
+		// The Enter key in front of it.
+		{"split at the end", []string{"Budget TBD", "Owner TBD"}, 1, func(txn *ygo.TransactionMut, f *ygo.XmlFragment) {
+			erased(1, 6, 3)(txn, f)
+			paragraph("TBD")(txn, f)
+		}, `"TBD" at 21-24 "TBD"`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := discussedPage{s, s.newPage(t, s.owner, c.name, inProject(s.project))}
+			ada := s.openEditor(t, a.base, s.owner, s.page)
+			for _, text := range c.blocks {
+				ada.save(t, paragraph(text))
+			}
+			end := uint64(len(c.blocks[c.about]))
+			about, _ := s.remark(t, s.owner, ada.selection(t, spot{c.about, end - 3}, spot{c.about, end}), "Who?", 201, "")
+			ada.save(t, c.change)
+			s.requirePassage(t, about.ID, c.want)
+			// The upkeep stores nothing else either.
+			ada.save(t, paragraph("settled "+strings.ReplaceAll(c.name, " ", "")))
+			s.awaitFound(t, s.owner, "settled%20"+strings.ReplaceAll(c.name, " ", ""), c.name)
+			s.requirePassage(t, about.ID, c.want)
+		})
+	}
+}
+
+// testChangedAnchoredThreads changes a thread about a passage in every way while text moves.
+func testChangedAnchoredThreads(t *testing.T, a identityAdmin) {
+	s := a.newDiscussedPage(t, "wiki-moving", "WMO")
+	on := onPage(s.page)
+	ada := s.openEditor(t, a.base, s.owner, s.page)
+	ada.save(t, paragraph("Ship on Monday"))
+	root, _ := s.remark(t, s.owner, ada.selection(t, spot{0, 8}, spot{0, 14}), "Why then?", 201, "")
+	s.said(t, s.owner, on, root.ID, "A holiday")
+	for _, c := range []struct {
+		name, want string
+		change     func()
+	}{
+		{"edited", `"Monday" at 10-16 "Monday"`, func() { root, _ = s.rephrase(t, s.owner, on, root, "Why so late?", 200, "") }},
+		{"pinned", `"Monday" at 11-17 "Monday"`, func() { s.mark(t, s.owner, "PUT", "pin", on, root.ID, 200, "") }},
+		{"resolved", `"Monday" at 12-18 "Monday"`, func() { s.mark(t, s.owner, "PUT", "resolution", on, root.ID, 200, "") }},
+		{"reopened", `"Monday" at 13-19 "Monday"`, func() { s.mark(t, s.owner, "DELETE", "resolution", on, root.ID, 200, "") }},
+		{"unpinned", `"Monday" at 14-20 "Monday"`, func() { s.mark(t, s.owner, "DELETE", "pin", on, root.ID, 200, "") }},
+		{"deleted", `"Monday" at 15-21 "Monday"`, func() { s.unsay(t, s.owner, on, root.ID, 204, "") }},
+	} {
+		ada.save(t, typed(0, 0, "!"))
+		c.change()
+		if got := s.threads(t, s.owner, on, "").Items; len(got) != 1 || got[0].Passage.String() != c.want {
+			t.Errorf("once the thread is %s, the discussion is %v, want one thread about %s", c.name, got, c.want)
+		}
+		s.requirePassage(t, root.ID, c.want)
+	}
+	s.requireThreads(t, s.owner, on, "deleted [A holiday]")
+	s.requireContent(t, s.page, 7, "!!!!!!Ship on Monday")
+}
+
+// testManyPageAnchors fills a page up to the 500 threads and the 500 work items that can refer to its text.
+func testManyPageAnchors(t *testing.T, a identityAdmin) {
+	s := a.newDiscussedPage(t, "wiki-many", "WMA")
+	on := onPage(s.page)
+	ada := s.openEditor(t, a.base, s.owner, s.page)
+	ada.save(t, paragraph("Ship on Monday"))
+	monday := ada.selection(t, spot{0, 8}, spot{0, 14})
+	first, _ := s.remark(t, s.owner, monday, "first", 201, "")
+	a.state.RepeatThread(t, first.ID, 498)
+	last, _ := s.remark(t, s.owner, monday, "last", 201, "")
+	_, b := s.remark(t, s.owner, monday, "too many", 400, "VALIDATION_FAILED")
+	requireFields(t, b, "passage")
+	plain := s.said(t, s.owner, on, "", "about the page")
+	s.said(t, s.owner, on, last.ID, "a reply")
+	if got := s.threads(t, s.owner, on, "?limit=2").Items; len(got) != 2 || got[0].Comment.ID != plain.ID || got[1].Comment.ID != last.ID {
+		t.Errorf("the discussion begins with %v, want nothing of the refused thread", got)
+	}
+	// Work from the text has room of its own.
+	apiHTTP(t, s.base, "POST", s.path(on+"/work-items"), `{"conversionKey":"`+firstKey+`","listId":"`+s.list.ID+`","title":"Ship","passage":`+monday+`}`, s.owner, 201, "")
+
+	// All of them follow their text, and a former one makes room.
+	ada.save(t, typed(0, 0, "We "))
+	s.awaitFound(t, s.owner, "We%20Ship", "Plan")
+	support.Poll(t, liveLimit, "the passages to be followed", func() bool { return a.state.PassagesAfter(t, s.page.ID, "We Ship on ") == 501 })
+	s.requirePassage(t, first.ID, `"Monday" at 12-18 "Monday"`)
+	s.unsay(t, s.owner, on, first.ID, 204, "")
+	s.remark(t, s.owner, monday, "again", 201, "")
+}
+
+// testUnreadablePageAnchors makes the upkeep of the passages fail, which must not keep anything else.
+func testUnreadablePageAnchors(t *testing.T, a identityAdmin) {
+	s := a.newDiscussedPage(t, "wiki-unreadable", "WUN")
+	bob, bobToken := s.member(t, "wiki-unreadable-bob", s.roles(t)["Member"])
+	ada := s.openEditor(t, a.base, s.owner, s.page)
+	ada.save(t, paragraph("Ship on Monday"))
+	about, _ := s.remark(t, s.owner, ada.selection(t, spot{0, 8}, spot{0, 14}), "Why then?", 201, "")
+	s.awaitFound(t, s.owner, "Ship", "Plan")
+	restore := a.state.BreakPassage(t, about.ID)
+	ada.save(t, typed(0, 0, "We "))
+	ada.save(t, nodes(t, inLine(refer("mention", bob))))
+	for range 5 {
+		ada.save(t, typed(0, 0, "!"))
+	}
+	s.awaitFound(t, s.owner, "We%20Ship", "Plan")
+	s.settle(t)
+	s.requireCounts(t, bobToken, inboxCounts{All: 1, Unread: 1, Mentions: 1})
+	support.Poll(t, liveLimit, "a compaction", func() bool { return a.state.PageUpdates(t, s.page.ID) < 8 })
+	restore()
+	s.requirePassage(t, about.ID, `"Monday" at 17-23 "Monday"`)
 }

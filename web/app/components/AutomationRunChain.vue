@@ -5,7 +5,7 @@ import { automationRunMessages } from "~/messages/automationRuns";
 const props = defineProps<{ workspaceSlug: string; details: AutomationRunDetails }>();
 
 const messages = useMessages(automationRunMessages);
-const { nameRule, nameInitiator } = useAutomationRunTexts();
+const { nameRuleInSentence, nameInitiator } = useAutomationRunTexts();
 const titleId = useId();
 
 /** Whether the loop check stopped this run because of that one. */
@@ -34,14 +34,14 @@ function isRepeated({ ruleId }: AutomationRunCause): boolean {
             :to="toRunPath(workspaceSlug, cause.runId)"
             class="inline-flex touch-target items-center rounded-sm underline underline-offset-4"
           >
-            {{ messages.chain.ran(cause.ruleName ?? messages.hiddenRule) }}
+            {{ messages.chain.ran(cause.ruleName ?? messages.hiddenRuleInSentence) }}
           </NuxtLink>
           <span v-if="isRepeated(cause)" class="block font-medium">
             {{ messages.chain.repeated }}
           </span>
         </li>
         <li aria-current="true" class="font-medium">
-          {{ messages.chain.thisRun(nameRule(details.run.rule)) }}
+          {{ messages.chain.thisRun(nameRuleInSentence(details.run.rule)) }}
         </li>
       </ol>
     </template>

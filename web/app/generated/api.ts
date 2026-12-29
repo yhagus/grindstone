@@ -1666,6 +1666,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the schedules on which a list gets new work items, by name. Without a listId those of every list where the caller holds recurring_work_item.manage. Answers 403 AUTH_FORBIDDEN without that permission, and 404 NOT_FOUND for a list that the caller does not reach. */
+        get: operations["RecurringWorkItemService_ListRecurringWorkItems"];
+        put?: never;
+        /** @description Adds a schedule on which the list gets new work items. Needs recurring_work_item.manage and work_item.create there, and the right to every value. The caller becomes responsible: the work items are created with their access. The values need a title and have to be possible in the list now. Otherwise it fails with 400 VALIDATION_FAILED on the member of values, as the creation of a work item does. A parent and the work items of a custom field are not possible. It fails on a member of recurrence that the pattern lacks or does not use, on endDate without any date from now on, on name for the 101st schedule of the list, and with 409 PROJECT_ARCHIVED and LIST_WITHOUT_WORKFLOW. */
+        post: operations["RecurringWorkItemService_CreateRecurringWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PreviewRecurringWorkItem shows when a schedule would be due, and saves nothing.
+         * @description Shows the next dates of a schedule, up to 10 from now, and saves nothing. It needs what the creation needs and fails like it, on the values only when they are there. A time that a clock change skips counts as if the clocks had not changed, so 02:30 becomes 03:30. Of a time that comes twice the first one counts.
+         */
+        post: operations["RecurringWorkItemService_PreviewRecurringWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows a schedule. Needs recurring_work_item.manage at its list. */
+        get: operations["RecurringWorkItemService_GetRecurringWorkItem"];
+        put?: never;
+        post?: never;
+        /** @description Deletes the schedule and leaves its work items. Needs recurring_work_item.manage, and fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["RecurringWorkItemService_DeleteRecurringWorkItem"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields for the work items that are still to come. The next one is computed again from now, a paused schedule stays paused, and the caller becomes responsible. Values that the caller may not view stay, and answer 403 AUTH_FORBIDDEN when the caller could not create a work item with them or names another list. Fails with 409 RECURRING_WORK_ITEM_CHANGED when the schedule changed after the edit started, and otherwise as the creation does. */
+        patch: operations["RecurringWorkItemService_UpdateRecurringWorkItem"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Stops the schedule until somebody resumes it. Everything else about it stays, and a paused one stays as it is. Needs recurring_work_item.manage, and works in an archived project. Fails with 409 RECURRING_WORK_ITEM_CHANGED. */
+        post: operations["RecurringWorkItemService_PauseRecurringWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ResumeRecurringWorkItem goes on with the next date from now. It makes up for nothing that
+         *     the pause left out.
+         * @description Goes on with a paused schedule at its next date from now. What was due during the pause is left out. The caller becomes responsible and needs what the creation needs. One that is not paused stays as it is. Fails with 409 RECURRING_WORK_ITEM_CHANGED, on endDate when no date is left, and otherwise as the creation does.
+         */
+        post: operations["RecurringWorkItemService_ResumeRecurringWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/relationship-kinds": {
         parameters: {
             query?: never;
@@ -3492,7 +3587,7 @@ export interface components {
         };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -3942,6 +4037,79 @@ export interface components {
             id: string;
             name: string;
         };
+        RecurringWorkItemServiceCreateRecurringWorkItemBody: {
+            /** Format: uuid */
+            listId: string;
+            name: string;
+            recurrence: components["schemas"]["v1Recurrence"];
+            /** @description The pattern and the exceptions are those of UpdatePreferencesRequest. */
+            timeZone: string;
+            startDate: string;
+            /** @description Empty for no end. */
+            endDate?: string;
+            timeOfDay: string;
+            values: components["schemas"]["v1SavedWorkItemValues"];
+        };
+        RecurringWorkItemServicePauseRecurringWorkItemBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the schedule that the caller saw. Send it exactly as received.
+             */
+            updatedAt: string;
+        };
+        /**
+         * @description PreviewRecurringWorkItemRequest has the members of CreateRecurringWorkItemRequest that decide
+         *     about dates and work items.
+         */
+        RecurringWorkItemServicePreviewRecurringWorkItemBody: {
+            /** Format: uuid */
+            listId: string;
+            recurrence: components["schemas"]["v1Recurrence"];
+            /** @description The pattern and the exceptions are those of UpdatePreferencesRequest. */
+            timeZone: string;
+            startDate: string;
+            endDate?: string;
+            timeOfDay: string;
+            values?: components["schemas"]["v1SavedWorkItemValues"];
+        };
+        RecurringWorkItemServiceResumeRecurringWorkItemBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the schedule that the caller saw. Send it exactly as received.
+             */
+            updatedAt: string;
+        };
+        /**
+         * @description UpdateRecurringWorkItemRequest changes the fields that are present, for the work items that
+         *     are still to come.
+         */
+        RecurringWorkItemServiceUpdateRecurringWorkItemBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the schedule that the caller saw. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** Format: uuid */
+            listId?: string;
+            name?: string;
+            recurrence?: components["schemas"]["v1Recurrence"];
+            /** @description The pattern and the exceptions are those of UpdatePreferencesRequest. */
+            timeZone?: string;
+            startDate?: string;
+            /** @description Empty for no end. */
+            endDate?: string;
+            timeOfDay?: string;
+            values?: components["schemas"]["v1SavedWorkItemValues"];
+        };
+        RecurringWorkItemViewList: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            projectId: string;
+            /** @description False while the list is in the Trash. */
+            isAvailable: boolean;
+        };
         RelationshipKindServiceCreateRelationshipKindBody: {
             name: string;
             /** @description Needed with is_directional, and only then. */
@@ -4246,7 +4414,7 @@ export interface components {
             restricted?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth. Absent for a list.
@@ -4269,7 +4437,7 @@ export interface components {
             archivedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth.
@@ -5723,6 +5891,8 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        /** @description By name. */
+        v1ListRecurringWorkItemsResponse: components["schemas"]["v1RecurringWorkItemView"][];
         v1ListRemindersResponse: {
             items: components["schemas"]["v1Reminder"][];
             /** @description Absent on the last page. */
@@ -6045,7 +6215,7 @@ export interface components {
              * @description What the caller may do there without a condition. For a list, in the folder
              *     or project it is in.
              */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /** @description From the project down to the parent. */
             ancestors: components["schemas"]["NodeViewAncestor"][];
             /** Format: date-time */
@@ -6200,7 +6370,7 @@ export interface components {
             /** @description In the order of the project. */
             features: components["schemas"]["ProjectViewFeature"][];
             /** @description What the caller may do in the project without a condition. */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: date-time
              * @description Absent unless the project is archived.
@@ -6265,6 +6435,79 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        /** @description Recurrence is a pattern of dates. A member that the pattern does not use is absent. */
+        v1Recurrence: {
+            /**
+             * @description Monthly and quarterly use day, quarterly also quarterMonth, weekly uses weekdays, and custom recurs every interval units.
+             * @enum {string}
+             */
+            pattern: "daily" | "weekly" | "monthly" | "quarterly" | "custom";
+            /** @description For weekly and for custom with weeks. An empty list is none. */
+            weekdays?: string[];
+            /**
+             * Format: int32
+             * @description The day of the month from 1 to 31, for monthly, quarterly and custom with months. In a shorter month its last day counts.
+             */
+            day?: number;
+            /**
+             * Format: int32
+             * @description The first, second or third month of each quarter of the calendar, for quarterly.
+             */
+            quarterMonth?: number;
+            /**
+             * Format: int32
+             * @description Every how many units it recurs from the start date, 1 to 365, for custom.
+             */
+            interval?: number;
+            /**
+             * @description For custom. The first week begins on the start date, whatever weekday that is. Of a month the calendar counts.
+             * @enum {string}
+             */
+            unit?: "day" | "week" | "month";
+        };
+        /** @description RecurringDate is one date of a schedule. */
+        v1RecurringDate: {
+            /** @description The date and time that the clocks in the time zone show, such as 2040-03-14T09:30. */
+            localTime: string;
+            /** @description How far these clocks are from UTC then, such as +02:00. */
+            utcOffset: string;
+            /** Format: date-time */
+            at: string;
+        };
+        v1RecurringWorkItemPreview: {
+            /** @description The next ones from now, up to 10. */
+            dates: components["schemas"]["v1RecurringDate"][];
+        };
+        v1RecurringWorkItemView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            list: components["schemas"]["RecurringWorkItemViewList"];
+            recurrence: components["schemas"]["v1Recurrence"];
+            /** @description The IANA name of the time zone in which the dates and the time count. */
+            timeZone: string;
+            /** @description As YYYY-MM-DD. */
+            startDate: string;
+            /** @description The last day on which it can recur, as YYYY-MM-DD. Empty for no end. */
+            endDate: string;
+            /** @description As HH:MM. */
+            timeOfDay: string;
+            values: components["schemas"]["v1SavedWorkItemValues"];
+            /** @description Whether there are values that the caller may not view. */
+            hasHiddenValues: boolean;
+            isPaused: boolean;
+            next?: components["schemas"]["v1RecurringDate"];
+            responsible?: components["schemas"]["v1RecurringWorkItemViewPerson"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        v1RecurringWorkItemViewPerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         v1RefreshRequest: {
             refreshToken?: string;
@@ -7392,7 +7635,7 @@ export interface components {
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -7436,7 +7679,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -7482,7 +7725,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "TIME_ENTRY_CHANGED" | "TIME_TRACKING_DISABLED" | "TIMER_ALREADY_OPEN" | "TIMER_ALREADY_RUNNING" | "TIMER_NOT_RUNNING" | "TIMER_NOT_PAUSED" | "TIMER_NOT_STOPPED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "TIME_ENTRY_CHANGED" | "TIME_TRACKING_DISABLED" | "TIMER_ALREADY_OPEN" | "TIMER_ALREADY_RUNNING" | "TIMER_NOT_RUNNING" | "TIMER_NOT_PAUSED" | "TIMER_NOT_STOPPED" | "RECURRING_WORK_ITEM_CHANGED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -12188,6 +12431,280 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1WorkflowImpact"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RecurringWorkItemService_ListRecurringWorkItems: {
+        parameters: {
+            query?: {
+                /** @description Without it those of every list where the caller manages them. */
+                listId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListRecurringWorkItemsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RecurringWorkItemService_CreateRecurringWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringWorkItemServiceCreateRecurringWorkItemBody"];
+            };
+        };
+        responses: {
+            /** @description The schedule was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RecurringWorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RecurringWorkItemService_PreviewRecurringWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringWorkItemServicePreviewRecurringWorkItemBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RecurringWorkItemPreview"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RecurringWorkItemService_GetRecurringWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RecurringWorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RecurringWorkItemService_DeleteRecurringWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedule was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RecurringWorkItemService_UpdateRecurringWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringWorkItemServiceUpdateRecurringWorkItemBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RecurringWorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RecurringWorkItemService_PauseRecurringWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringWorkItemServicePauseRecurringWorkItemBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RecurringWorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RecurringWorkItemService_ResumeRecurringWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringWorkItemServiceResumeRecurringWorkItemBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RecurringWorkItemView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

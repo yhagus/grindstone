@@ -265,8 +265,8 @@ func testNotificationMail(t *testing.T, s *suite) {
 func testMailedEvents(t *testing.T, s *suite, n newsroom, project, list string) {
 	start(t, s.binary, "worker", "NOTIFICATION_INTERVAL=1s")
 	eve := n.join(t, "Eve", project)
-	events := make([]string, 0, 5)
-	for _, event := range []string{"assignments", "replies", "status_changes", "due_dates", "followed_items"} {
+	events := make([]string, 0, 6)
+	for _, event := range []string{"assignments", "replies", "status_changes", "due_dates", "approvals", "followed_items"} {
 		events = append(events, `{"event":"`+event+`","inbox":true,"email":"immediate","push":"off"}`)
 	}
 	n.ask(t, eve.token, "PATCH", "/notification-settings", `{"events":[`+strings.Join(events, ",")+`]}`, 200, nil)
@@ -309,7 +309,37 @@ func testMailedEvents(t *testing.T, s *suite, n newsroom, project, list string) 
 	requireMail(created.Key, "Due on "+tomorrow.Format("2 January 2006"))
 	revise(item, `"dueDate":""`)
 	requireMail(created.Key, "Olive changed this work item")
-	revise(item, n.finishing(t))
+	finishing := n.finishing(t)
+	requestReview := func(token, reviewers string) (id string) {
+		t.Helper()
+		var request struct{ ID string }
+		statuses := strings.NewReplacer("expectedStatusId", "fromStatusId", "statusId", "toStatusId").Replace(finishing)
+		n.ask(t, token, "POST", "/work-items/"+item+"/approval-requests", `{`+statuses+`,"steps":[{"threshold":1,`+reviewers+`}]}`, 201, &request)
+		n.settle(t)
+		return request.ID
+	}
+	decide := func(token, request, decision string) {
+		t.Helper()
+		n.ask(t, token, "POST", "/work-items/"+item+"/approval-requests/"+request+"/decisions", `{"submission":1,"step":0,`+decision+`}`, 201, nil)
+		n.settle(t)
+	}
+	asked := requestReview(n.owner, `"userIds":["`+eve.id+`"]`)
+	requireMail(created.Key, "Olive asks for your review")
+	link := webAppURL + "/acme/work-items/" + created.Key + "?approval=" + asked
+	if all := s.waitMailTo(t, eve.addr, mails); !slices.ContainsFunc(all, func(m message) bool { return strings.Contains(m.Text, link) }) {
+		t.Errorf("no mail leads to %s", link)
+	}
+	decide(eve.token, asked, `"decision":"approved"`)
+	for want, decision := range map[string]string{"Olive rejected your request for approval": `"decision":"rejected","reason":"Secret reason"`, "Olive gave the last approval": `"decision":"approved"`} {
+		decide(n.owner, requestReview(eve.token, `"roleIds":["`+n.lead+`"]`), decision)
+		requireMail(created.Key, want)
+	}
+	for _, m := range s.waitMailTo(t, eve.addr, mails) {
+		if strings.Contains(m.Text, "Secret reason") {
+			t.Errorf("the mail quotes the reason: %s", m.Text)
+		}
+	}
+	revise(item, finishing)
 	requireMail(created.Key, "Olive changed the status from Pending to Done")
 
 	// In the quiet hours the mail waits until they are over.

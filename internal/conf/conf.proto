@@ -101,13 +101,13 @@ message Config {
   // Pause between two searches for pages with new updates.
   int32 page_upkeep_interval_seconds = 93;
   // How many exports of pages one server writes at the same time.
-  int32 page_export_concurrency = 94;
+  int32 page_export_concurrency = 97;
   // What one exported file can hold.
-  int64 page_export_max_bytes = 95;
+  int64 page_export_max_bytes = 98;
   // What the images for one exported file can hold together.
-  int64 page_export_max_image_bytes = 96;
+  int64 page_export_max_image_bytes = 99;
   // How many pixels one image can have.
-  int64 page_export_max_image_pixels = 97;
+  int64 page_export_max_image_pixels = 100;
 
   // Browser push. Numbered from 80 to leave room for other settings.
   string vapid_private_key = 80; // In hex. Empty disables browser push.

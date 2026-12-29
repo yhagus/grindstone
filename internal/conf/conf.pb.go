@@ -106,13 +106,13 @@ type Config struct {
 	// Pause between two searches for pages with new updates.
 	PageUpkeepIntervalSeconds int32 `protobuf:"varint,93,opt,name=page_upkeep_interval_seconds,json=pageUpkeepIntervalSeconds,proto3" json:"page_upkeep_interval_seconds,omitempty"`
 	// How many exports of pages one server writes at the same time.
-	PageExportConcurrency int32 `protobuf:"varint,94,opt,name=page_export_concurrency,json=pageExportConcurrency,proto3" json:"page_export_concurrency,omitempty"`
+	PageExportConcurrency int32 `protobuf:"varint,97,opt,name=page_export_concurrency,json=pageExportConcurrency,proto3" json:"page_export_concurrency,omitempty"`
 	// What one exported file can hold.
-	PageExportMaxBytes int64 `protobuf:"varint,95,opt,name=page_export_max_bytes,json=pageExportMaxBytes,proto3" json:"page_export_max_bytes,omitempty"`
+	PageExportMaxBytes int64 `protobuf:"varint,98,opt,name=page_export_max_bytes,json=pageExportMaxBytes,proto3" json:"page_export_max_bytes,omitempty"`
 	// What the images for one exported file can hold together.
-	PageExportMaxImageBytes int64 `protobuf:"varint,96,opt,name=page_export_max_image_bytes,json=pageExportMaxImageBytes,proto3" json:"page_export_max_image_bytes,omitempty"`
+	PageExportMaxImageBytes int64 `protobuf:"varint,99,opt,name=page_export_max_image_bytes,json=pageExportMaxImageBytes,proto3" json:"page_export_max_image_bytes,omitempty"`
 	// How many pixels one image can have.
-	PageExportMaxImagePixels int64 `protobuf:"varint,97,opt,name=page_export_max_image_pixels,json=pageExportMaxImagePixels,proto3" json:"page_export_max_image_pixels,omitempty"`
+	PageExportMaxImagePixels int64 `protobuf:"varint,100,opt,name=page_export_max_image_pixels,json=pageExportMaxImagePixels,proto3" json:"page_export_max_image_pixels,omitempty"`
 	// Browser push. Numbered from 80 to leave room for other settings.
 	VapidPrivateKey string `protobuf:"bytes,80,opt,name=vapid_private_key,json=vapidPrivateKey,proto3" json:"vapid_private_key,omitempty"` // In hex. Empty disables browser push.
 	VapidSubject    string `protobuf:"bytes,81,opt,name=vapid_subject,json=vapidSubject,proto3" json:"vapid_subject,omitempty"`            // The https or mailto URL at which push services reach the operator.
@@ -809,10 +809,10 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\rpage_messages\x18[ \x01(\v2\v.conf.LimitR\fpageMessages\x12,\n" +
 	"\x12page_compact_after\x18\\ \x01(\x05R\x10pageCompactAfter\x12?\n" +
 	"\x1cpage_upkeep_interval_seconds\x18] \x01(\x05R\x19pageUpkeepIntervalSeconds\x126\n" +
-	"\x17page_export_concurrency\x18^ \x01(\x05R\x15pageExportConcurrency\x121\n" +
-	"\x15page_export_max_bytes\x18_ \x01(\x03R\x12pageExportMaxBytes\x12<\n" +
-	"\x1bpage_export_max_image_bytes\x18` \x01(\x03R\x17pageExportMaxImageBytes\x12>\n" +
-	"\x1cpage_export_max_image_pixels\x18a \x01(\x03R\x18pageExportMaxImagePixels\x12*\n" +
+	"\x17page_export_concurrency\x18a \x01(\x05R\x15pageExportConcurrency\x121\n" +
+	"\x15page_export_max_bytes\x18b \x01(\x03R\x12pageExportMaxBytes\x12<\n" +
+	"\x1bpage_export_max_image_bytes\x18c \x01(\x03R\x17pageExportMaxImageBytes\x12>\n" +
+	"\x1cpage_export_max_image_pixels\x18d \x01(\x03R\x18pageExportMaxImagePixels\x12*\n" +
 	"\x11vapid_private_key\x18P \x01(\tR\x0fvapidPrivateKey\x12#\n" +
 	"\rvapid_subject\x18Q \x01(\tR\fvapidSubject\x122\n" +
 	"\x15push_allowed_networks\x18R \x03(\tR\x13pushAllowedNetworks\"\xd0\x01\n" +

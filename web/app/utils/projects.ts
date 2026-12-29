@@ -16,6 +16,7 @@ export type ProjectSettings = Pick<
   | "timeZone"
   | "visibility"
   | "workflowId"
+  | "timeTracking"
 > & { features: components["schemas"]["v1FeatureSetting"][] };
 
 export function readProjectSettings(project: Project): ProjectSettings {
@@ -29,6 +30,7 @@ export function readProjectSettings(project: Project): ProjectSettings {
     timeZone,
     visibility,
     workflowId,
+    timeTracking,
   } = project;
   return {
     name,
@@ -40,6 +42,7 @@ export function readProjectSettings(project: Project): ProjectSettings {
     timeZone,
     visibility,
     workflowId,
+    timeTracking,
     features: project.features.map(({ key, enabled }) => ({ key, enabled })),
   };
 }
@@ -65,6 +68,7 @@ export function findProjectEdits(
     timeZone: changed("timeZone"),
     visibility: changed("visibility"),
     workflowId: changed("workflowId"),
+    timeTracking: changed("timeTracking"),
     features: changed("features"),
   });
 }

@@ -1103,6 +1103,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/page-version-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How many days the workspace keeps page versions without a name. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["PageVersionService_GetPageVersionSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes how many days the workspace keeps page versions without a name, after a later one replaced them as the latest. It counts for existing versions too. The latest version and those with a name stay. Needs workspace.update in the whole workspace. */
+        patch: operations["PageVersionService_UpdatePageVersionSettings"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/pages": {
         parameters: {
             query?: never;
@@ -1141,6 +1159,23 @@ export interface paths {
         head?: never;
         /** @description Changes the given fields. Needs page.edit. Fails with 409 PAGE_CHANGED when the page changed after the edit started, and with 409 PROJECT_ARCHIVED. */
         patch: operations["PageService_UpdatePage"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Says block by block what changed from one version to another, or to the page as it is now, and word by word within a changed text. Tables, lists and other nested blocks are compared inside. Needs page.view. Very long pages that differ much get a simplified answer. */
+        get: operations["PageVersionService_ComparePageVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/content": {
@@ -1192,6 +1227,66 @@ export interface paths {
         /** @description Chooses who can open the page, and with it every page below that inherits. An inherited page follows the page above it, and the roles when none above chose its audience. A private one is for its owner, who alone can make it private. A restricted one is for its owner and the people selected, whatever roles they or others have. Needs page.share. Somebody else than the owner who restricts the page without selecting themselves keeps what they hold. Fails with 400 VALIDATION_FAILED on people unless each is a member with an enabled Staff identity, is named once and the page gets restricted, with 403 DELEGATION_EXCEEDED when anybody would get more than the caller holds, with 409 PAGE_CHANGED when the page changed after the edit started, and with 409 PROJECT_ARCHIVED. */
         put: operations["PageService_SharePage"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the versions of a page, the latest first. Needs page.view, like everything that reads versions. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one. A version has a name, repeats an earlier one, or was made by the application some time after an edit. authors wrote on the page since the version before. */
+        get: operations["PageVersionService_ListPageVersions"];
+        put?: never;
+        /**
+         * CreatePageVersion names what is on the page now.
+         * @description Names what is on the page now, with every edit that an editor was told is stored. The latest version gets the name when it holds the same, and a new one otherwise. A repeated request changes nothing. Needs page.edit. Fails with 409 PAGE_VERSION_NAMED when the latest version holds the same under another name, and with 409 PROJECT_ARCHIVED.
+         */
+        post: operations["PageVersionService_CreatePageVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows a version with what was on the page. Needs page.view. */
+        get: operations["PageVersionService_GetPageVersion"];
+        put?: never;
+        post?: never;
+        /** @description Removes a version for good. The page and its other versions stay as they are. Needs page.delete. Fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["PageVersionService_DeletePageVersion"];
+        options?: never;
+        head?: never;
+        /** @description Gives a version another name, or takes it away with an empty one. Its retention begins then, unless it is the latest. Needs page.edit. Fails with 409 PROJECT_ARCHIVED. */
+        patch: operations["PageVersionService_UpdatePageVersion"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * RestorePageVersion makes the content of a version current, as one more change of the page.
+         * @description Makes the content of a version current, as one more change that everybody who has the page open receives. Answers with the new version that holds it. What was on the page before stays as the version before that. A page that has the content already stays as it is, so a repeated request answers as the first one did. Needs page.edit. Fails with 409 PAGE_CHANGED when the page has another revision than the given one, with 409 PAGE_VERSION_UNUSABLE when a page cannot hold the content any more, and with 409 PROJECT_ARCHIVED.
+         */
+        post: operations["PageVersionService_RestorePageVersion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3833,6 +3928,33 @@ export interface components {
             /** @description The name of an icon. Empty for the default one. */
             icon?: string;
         };
+        PageVersionServiceCreatePageVersionBody: {
+            name: string;
+        };
+        PageVersionServiceRestorePageVersionBody: {
+            /**
+             * Format: int32
+             * @description The revision of the page that the caller decided on. Without it the version replaces whatever is there.
+             */
+            revision?: number;
+        };
+        PageVersionServiceUpdatePageVersionBody: {
+            /** @description Empty to remove the name. */
+            name: string;
+        };
+        PageVersionServiceUpdatePageVersionSettingsBody: {
+            /**
+             * Format: int32
+             * @description Days of 24 hours.
+             */
+            retentionDays: number;
+        };
+        /** @description Author is somebody who wrote on the page. */
+        PageVersionViewAuthor: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         /** @description Proposed is an assignment as ReplaceScopeAssignment would make it. */
         PreviewAssignmentRequestProposed: {
             /** Format: uuid */
@@ -4033,15 +4155,6 @@ export interface components {
             /** @description The pattern and the exceptions are those of UpdatePreferencesRequest. */
             timeZone?: string;
             source?: components["schemas"]["v1ReminderTarget"];
-        };
-        /** @description Source is what the reminder is about, as the caller may see it now. */
-        ReminderSource: {
-            /** @enum {string} */
-            kind: "work_item" | "comment";
-            /** @description False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent. */
-            isAvailable: boolean;
-            item?: components["schemas"]["ReminderSourceItem"];
-            comment?: components["schemas"]["ReminderSourceComment"];
         };
         ReminderSourceComment: {
             /** Format: uuid */
@@ -5708,6 +5821,16 @@ export interface components {
             limit: number;
         };
         v1ListMySessionsResponse: components["schemas"]["v1SessionView"][];
+        v1ListPageVersionsResponse: {
+            /** @description The latest first. */
+            items: components["schemas"]["v1PageVersionView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListPagesResponse: {
             items: components["schemas"]["v1PageView"][];
             /** Format: int32 */
@@ -6139,6 +6262,46 @@ export interface components {
             /** @description The time zone in which the hours are: that of the preferences, else the latest one of the device, else UTC. */
             timeZone: string;
         };
+        /** @description PageBlockChange is a block of a comparison. */
+        v1PageBlockChange: {
+            /**
+             * @description unchanged, added, removed or changed.
+             * @enum {string}
+             */
+            change: "unchanged" | "added" | "removed" | "changed";
+            /**
+             * @description The block as the editor reads it, the earlier one when it is removed. That of a changed
+             *     block has no content: children or text have it.
+             */
+            node: {
+                [key: string]: unknown;
+            };
+            /** @description The earlier type and attributes of a changed block, unless these are the same. */
+            former?: {
+                [key: string]: unknown;
+            };
+            /** @description What a changed block holds, when that is blocks. */
+            children: components["schemas"]["v1PageBlockChange"][];
+            /** @description What a changed block holds, when that is text. */
+            text: components["schemas"]["v1PageTextChange"][];
+        };
+        /** @description PageComparison says what changed on a page between two of its states. */
+        v1PageComparison: {
+            from: components["schemas"]["v1PageVersionView"];
+            to?: components["schemas"]["v1PageVersionView"];
+            /**
+             * Format: int32
+             * @description That of the page for the later state.
+             */
+            toRevision: number;
+            /** @description The blocks at the top of both states, in their order. */
+            blocks: components["schemas"]["v1PageBlockChange"][];
+            /**
+             * @description Whether the states differ so much that some blocks count as removed and added although
+             *     parts of them are the same.
+             */
+            simplified: boolean;
+        };
         /** @description PageContentView is what is on a page at one revision. */
         v1PageContentView: {
             /**
@@ -6184,6 +6347,73 @@ export interface components {
             name: string;
             email: string;
             permissions: ("page.view" | "page.comment" | "page.edit" | "page.share" | "page.delete")[];
+        };
+        /** @description PageTextChange is a piece of the text of a changed block. */
+        v1PageTextChange: {
+            /**
+             * @description unchanged, added, removed or changed, which is the same text in another format.
+             * @enum {string}
+             */
+            change: "unchanged" | "added" | "removed" | "changed";
+            /** @description A text or another node in a line, as the editor reads it. */
+            node: {
+                [key: string]: unknown;
+            };
+            /** @description The node with its earlier format. Only for changed. */
+            former?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description PageVersionContentView is a version with what was on the page. */
+        v1PageVersionContentView: {
+            version: components["schemas"]["v1PageVersionView"];
+            /** @description The document as PageContentView has it. */
+            content: {
+                [key: string]: unknown;
+            };
+            text: string;
+        };
+        v1PageVersionSettings: {
+            /** Format: int32 */
+            retentionDays: number;
+        };
+        /** @description PageVersionView is a version of a page without its content. */
+        v1PageVersionView: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description That of the page when it had this content.
+             */
+            revision: number;
+            /**
+             * @description How the version came about: automatic, named or restored.
+             * @enum {string}
+             */
+            kind: "automatic" | "named" | "restored";
+            /** @description Absent without one. */
+            name?: string;
+            /** @description Who changed the page since the version before, by name. Deleted accounts are left out. */
+            authors: components["schemas"]["PageVersionViewAuthor"][];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the cleanup removes it, by the current retention. Absent for the latest version and for
+             *     one with a name.
+             */
+            expiresAt?: string;
+            restoredFrom?: components["schemas"]["v1PageVersionViewSource"];
+        };
+        /** @description Source is the version that was restored. */
+        v1PageVersionViewSource: {
+            /**
+             * Format: uuid
+             * @description Absent once that version is gone.
+             */
+            id?: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         /** @description PageView is a page as the caller may see it. */
         v1PageView: {
@@ -6459,9 +6689,18 @@ export interface components {
              * @description The moment of the reminder. It stays when the caller prefers another time zone later.
              */
             remindAt: string;
-            source?: components["schemas"]["ReminderSource"];
+            source?: components["schemas"]["v1ReminderSource"];
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description Source is what the reminder is about, as the caller may see it now. */
+        v1ReminderSource: {
+            /** @enum {string} */
+            kind: "work_item" | "comment";
+            /** @description False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent. */
+            isAvailable: boolean;
+            item?: components["schemas"]["ReminderSourceItem"];
+            comment?: components["schemas"]["ReminderSourceComment"];
         };
         /** @description ReminderTarget names what a reminder is about. Without any member it is about nothing. */
         v1ReminderTarget: {
@@ -7545,7 +7784,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "PAGE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "PAGE_CHANGED" | "PAGE_VERSION_NAMED" | "PAGE_VERSION_UNUSABLE" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -10631,6 +10870,72 @@ export interface operations {
             };
         };
     };
+    PageVersionService_GetPageVersionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_UpdatePageVersionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageVersionServiceUpdatePageVersionSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     PageService_ListPages: {
         parameters: {
             query?: {
@@ -10802,6 +11107,43 @@ export interface operations {
             };
         };
     };
+    PageVersionService_ComparePageVersions: {
+        parameters: {
+            query?: {
+                /** @description The ID of the earlier version. */
+                from?: string;
+                /** @description The ID of the later version. Without it the page as it is now. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageComparison"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     PageService_GetPageContent: {
         parameters: {
             query?: never;
@@ -10925,6 +11267,217 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1PageSharing"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_ListPageVersions: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Versions per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListPageVersionsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_CreatePageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageVersionServiceCreatePageVersionBody"];
+            };
+        };
+        responses: {
+            /** @description The version has the name. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_GetPageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionContentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_DeletePageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_UpdatePageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageVersionServiceUpdatePageVersionBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_RestorePageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PageVersionServiceRestorePageVersionBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

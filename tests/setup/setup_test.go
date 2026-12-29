@@ -150,6 +150,7 @@ STORAGE_PUBLIC_ENDPOINT=https://s3.acme.io
 		{"no file type", "development", validSecrets + "STORAGE_ALLOWED_TYPES=\n", "STORAGE_ALLOWED_TYPES must list exact media types"},
 		{"upload that lasts too long", "development", validSecrets + "STORAGE_UPLOAD_EXPIRY=25h\n", "STORAGE_UPLOAD_EXPIRY must be a whole-second duration from 1s to 24h"},
 		{"reminders without a pause", "development", validSecrets + "REMINDER_DISPATCH_INTERVAL=0s\n", "REMINDER_DISPATCH_INTERVAL must be a whole-second duration from 1s to 1h"},
+		{"schedules without a pause", "development", validSecrets + "RECURRENCE_DISPATCH_INTERVAL=0s\n", "RECURRENCE_DISPATCH_INTERVAL must be a whole-second duration from 1s to 1h"},
 		{"cleanup without a pause", "development", validSecrets + "STORAGE_CLEANUP_INTERVAL=0s\n", "STORAGE_CLEANUP_INTERVAL must be a whole-second duration from 1s to 24h"},
 		{"unknown environment", "staging", validSecrets, "APP_ENV must be development or production"},
 		{"unreadable syntax", "development", validSecrets + "JWT SECRET! operator-pw\n", "cannot read .env"},

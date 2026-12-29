@@ -119,6 +119,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("work item drafts", testWorkItemDrafts)
 	t.Run("work item templates", testWorkItemTemplates)
 	t.Run("recurring work items", testRecurringWorkItems)
+	t.Run("occurrences", testOccurrences)
 	t.Run("timesheets", testTimesheets)
 	t.Run("saved views", testSavedViews)
 	t.Run("found work items", testFoundWorkItems)

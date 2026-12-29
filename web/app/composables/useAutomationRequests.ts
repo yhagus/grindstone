@@ -22,6 +22,12 @@ interface AutomationRequests {
   previewDraft(place: AutomationRulePlace, draft: RuleDraft): Promise<AutomationMatches>;
   loadMatches(ruleId: string): Promise<AutomationMatches>;
   previewEvent(itemId: string, event: AutomationEvent): Promise<AutomationOutcome[]>;
+  /** The runs of a rule, also of a deleted one, or those of all rules about a work item. The newest are first. */
+  loadRuns(
+    subject: AutomationRunSubject,
+    query: { limit: number; cursor?: string },
+  ): Promise<AutomationRunPage>;
+  loadRun(runId: string): Promise<AutomationRunDetails>;
 }
 
 /** Reads, changes and previews the automation rules of a workspace. */
@@ -92,6 +98,22 @@ export function useAutomationRequests(workspaceId: string): AutomationRequests {
       const params = { path: { workspaceId, itemId } };
       const path = "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-preview";
       return unwrap($api.POST(path, { params, body: { event } }));
+    },
+    loadRuns({ kind, id }, query) {
+      if (kind === "rule") {
+        const params = { ...atRule(id), query };
+        const path = "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/runs";
+        return unwrap($api.GET(path, { params }));
+      }
+      const params = { path: { workspaceId, itemId: id }, query };
+      const path = "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-runs";
+      return unwrap($api.GET(path, { params }));
+    },
+    loadRun(runId) {
+      const params = { path: { workspaceId, runId } };
+      return unwrap(
+        $api.GET("/api/v1/workspaces/{workspaceId}/automation-runs/{runId}", { params }),
+      );
     },
   };
 }

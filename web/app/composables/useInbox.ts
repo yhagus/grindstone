@@ -105,7 +105,8 @@ export function useInbox(workspaceId: string, readView: () => InboxView): Inbox 
   onScopeDispose(onTabReturn(reading.request));
   useLiveUpdates(workspaceId, (message) => {
     if (message.type === "refused") return clear();
-    if (message.type === "views" || !hasAsked) return;
+    // What a rule does to the inbox or a work item has a message of its own.
+    if (message.type === "views" || message.type === "automation_runs" || !hasAsked) return;
     if (message.type === "work_items") dropItems(message.removed);
     reading.request();
   });

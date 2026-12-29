@@ -1,37 +1,24 @@
 <script setup lang="ts">
 import { automationMessages } from "~/messages/automations";
 
-/** Shows when a rule acts and what it does, in words. A part that the API withholds is explained. */
-const props = defineProps<{ workspaceId: string; rule: AutomationRule }>();
+/**
+ * Shows when a rule acts and what it does, in words, also as it was at a former time. A part that the API
+ * withholds is explained.
+ */
+const props = defineProps<{
+  workspaceId: string;
+  rule: Pick<AutomationRule, "place" | "definition" | "withheld">;
+}>();
 
 const messages = useMessages(automationMessages);
 const { describeEvent } = useAutomationTexts(props.workspaceId);
 const { statuses } = useAutomationStatuses(props.workspaceId, props.rule.place);
-const { nameOptions } = useAssignablePeople(props.workspaceId, () => undefined);
+const { describeAction } = useAutomationActionTexts(props.workspaceId);
 
 const filter = computed(() => startFilter(props.rule.definition?.filter));
 
 function isWithheld(part: "trigger" | "filter" | "actions"): boolean {
   return props.rule.withheld.includes(`definition.${part}`);
-}
-
-function namePeople(userIds: readonly string[] = []): string {
-  const names = nameOptions(userIds);
-  return userIds.map((id) => names[id]).join(", ");
-}
-
-function describeAction({ kind, userIds, days = 0 }: AutomationAction): string {
-  const { assign, notify, comment, dueDate } = messages.value.summary;
-  switch (kind) {
-    case "assign":
-      return assign(namePeople(userIds));
-    case "notify":
-      return notify(namePeople(userIds));
-    case "comment":
-      return comment;
-    case "set_due_date":
-      return dueDate(days);
-  }
 }
 </script>
 

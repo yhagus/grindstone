@@ -12,6 +12,8 @@ const props = defineProps<{
   entry: InboxEntry;
   latest: InboxNotification;
   view: InboxView;
+  /** Whether to offer the automation runs about a work item. */
+  canOpenRuns: (itemId: string) => boolean;
 }>();
 const emit = defineEmits<{
   act: [action: InboxAction, until?: string];
@@ -45,6 +47,10 @@ const others = computed(() =>
   })),
 );
 const earlierCount = computed(() => props.entry.count - props.entry.notifications.length);
+
+function canOpenRun({ item }: InboxNotification): boolean {
+  return item !== undefined && props.canOpenRuns(item.id);
+}
 
 /** Opening the latest one shows all of the entry. */
 function handleOpen(): void {
@@ -90,6 +96,12 @@ function handleOpenOther(notification: InboxNotification): void {
         <span v-else class="min-w-0 wrap-anywhere">{{ name }}</span>
       </div>
       <p :id="detailId"><InboxNotificationText :notification="latest" /></p>
+      <AutomationSourceNote
+        v-if="latest.automation"
+        :workspace-slug="workspaceSlug"
+        :source="latest.automation"
+        :can-open="canOpenRun(latest)"
+      />
       <template v-if="entry.count > 1">
         <button
           type="button"
@@ -120,6 +132,12 @@ function handleOpenOther(notification: InboxNotification): void {
               <InboxNotificationText :notification="notification" />
             </NuxtLink>
             <InboxNotificationText v-else :notification="notification" />
+            <AutomationSourceNote
+              v-if="notification.automation"
+              :workspace-slug="workspaceSlug"
+              :source="notification.automation"
+              :can-open="canOpenRun(notification)"
+            />
           </li>
           <li v-if="earlierCount > 0" class="text-xs text-muted-foreground">
             {{ messages.earlier(earlierCount) }}

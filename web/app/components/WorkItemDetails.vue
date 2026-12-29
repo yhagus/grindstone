@@ -15,6 +15,7 @@ const props = defineProps<{
 const messages = useMessages(workItemMessages);
 const toItemLink = useWorkItemLink(props.workspace.slug);
 const { tree } = useWorkspaceTree();
+const { canReadIn } = useAutomationAccess();
 const { item, isUnavailable, failure, progress, reload } = props.openItem;
 
 const archivedProject = computed(() => {
@@ -164,7 +165,12 @@ watch(isUnavailable, (isStillUnavailable) => {
           <WorkItemRelationships :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemAttachments :workspace-id="workspace.id" :open-item="openItem" :item="item" />
           <WorkItemDiscussion :workspace="workspace" :open-item="openItem" :item="item" />
-          <WorkItemHistory :workspace-id="workspace.id" :item="item" />
+          <WorkItemAutomationRuns
+            v-if="canReadIn(item.listId)"
+            :workspace="workspace"
+            :item="item"
+          />
+          <WorkItemHistory :workspace="workspace" :item="item" />
         </div>
       </div>
     </article>

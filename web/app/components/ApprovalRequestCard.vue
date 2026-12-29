@@ -83,7 +83,11 @@ watch(
     if (isLinked) areStepsShown.value = true;
   },
 );
+const stepsLabel = computed(() =>
+  areStepsShown.value ? messages.value.request.hideSteps : messages.value.request.showSteps,
+);
 const areEarlierShown = ref(false);
+const earlierLabel = computed(() => messages.value.submissions.show(submission.value.number - 1));
 
 function decide(seen: ApprovalTurn, verdict: ApprovalVerdict): Promise<void> {
   return props.change((calls) => calls.decide(props.request.id, seen, verdict));
@@ -191,10 +195,11 @@ async function closeResubmission(): Promise<void> {
         class="touch-target"
         :aria-expanded="areStepsShown"
         :aria-controls="stepsId"
+        :aria-label="messages.decide.actionFor(stepsLabel, title)"
         @click="areStepsShown = !areStepsShown"
       >
         <ChevronDown aria-hidden="true" :class="{ '-rotate-90': !areStepsShown }" />
-        {{ areStepsShown ? messages.request.hideSteps : messages.request.showSteps }}
+        {{ stepsLabel }}
       </Button>
       <span v-if="request.canResubmit && !resubmission" ref="resubmitButton" class="inline-flex">
         <Button
@@ -245,10 +250,11 @@ async function closeResubmission(): Promise<void> {
         class="touch-target"
         :aria-expanded="areEarlierShown"
         :aria-controls="earlierId"
+        :aria-label="messages.decide.actionFor(earlierLabel, title)"
         @click="areEarlierShown = !areEarlierShown"
       >
         <ChevronDown aria-hidden="true" :class="{ '-rotate-90': !areEarlierShown }" />
-        {{ messages.submissions.show(submission.number - 1) }}
+        {{ earlierLabel }}
       </Button>
       <div v-show="areEarlierShown" :id="earlierId">
         <ApprovalEarlierSubmissions

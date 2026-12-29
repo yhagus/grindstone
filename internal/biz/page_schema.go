@@ -54,12 +54,10 @@ type pageNodeRule struct {
 	text func(PageNode) string
 }
 
-// pageMarkRule says what a mark can have.
+// pageMarkRule says what a mark can have. A text has each mark once: one that can cover the same text more than
+// once (excludes: "") is stored under another key, which the document package does not know.
 type pageMarkRule struct {
 	attrs map[string]pageAttribute
-	// repeatable marks can cover the same text more than once, as the editor says with
-	// excludes: "".
-	repeatable bool
 }
 
 // pageAttribute reports whether a value is one that the editor writes.
@@ -136,9 +134,6 @@ func alternative(n PageNode) string {
 	text, _ := n.Attrs["alt"].(string)
 	return text
 }
-
-// RepeatablePageMark reports whether the mark can cover the same text more than once.
-func RepeatablePageMark(name string) bool { return pageMarks[name].repeatable }
 
 func wholeNumber(least, most float64) pageAttribute {
 	return func(value any) bool {

@@ -202,8 +202,7 @@ type TrashWriter interface {
 	nodePlacer
 	workItemReader
 	branchReader
-	PageAccessReader
-	workspaceAccessReader
+	pageMoveReader
 	pagePlacer
 	OutboxWriter
 	// DeletionWorkspace returns the ID of the workspace that has the deletion, or

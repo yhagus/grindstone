@@ -3,6 +3,8 @@ package data
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -105,6 +107,14 @@ func VisiblePages(db *gorm.DB, actor biz.Actor, workspaceID string) *gorm.DB {
 		AND CASE WHEN audience.id IS NULL THEN rights.view ELSE audience.owner_id = @user
 			OR EXISTS (SELECT FROM page_people WHERE page_id = audience.id AND page_people.user_id = @user AND permission = @view) END`,
 		map[string]any{"user": actor.UserID, "identity": actor.Identity, "workspace": workspaceID, "view": biz.ViewPage})
+}
+
+// ViewsPage implements biz.PageContentSnapshot.
+func (s *Store) ViewsPage(ctx context.Context, actor biz.Actor, workspaceID, pageID string) (bool, error) {
+	db := s.db.WithContext(ctx)
+	var views bool
+	err := db.Raw("SELECT EXISTS (SELECT FROM (?) AS visible WHERE id = ?)", VisiblePages(db, actor, workspaceID), pageID).Scan(&views).Error
+	return views, err
 }
 
 // WithPageSnapshot implements biz.PageRepo.
@@ -403,6 +413,18 @@ func branchPages(tx *gorm.DB, id string, all bool) ([]string, error) {
 			UNION SELECT below.id FROM pages AS below JOIN branch ON below.parent_id = branch.id WHERE @all OR below.deletion_id IS NULL
 		) SELECT id FROM branch`, map[string]any{"id": id, "all": all}).Scan(&ids).Error
 	return ids, err
+}
+
+// PagesBelow implements biz.PageWriter.
+func (w workspaceWriter) PagesBelow(ctx context.Context, workspaceID, id string) ([]biz.PlacedPage, error) {
+	tx := w.tx.WithContext(ctx)
+	ids, err := branchPages(tx, id, true)
+	if err != nil {
+		return nil, err
+	}
+	placed, err := placedPages(tx, workspaceID, ids)
+	delete(placed, id)
+	return slices.Collect(maps.Values(placed)), err
 }
 
 // noteBranch names the page with id and everything below it that is not in the Trash, whose place, audience

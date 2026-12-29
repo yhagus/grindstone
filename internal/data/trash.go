@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"grindstone/internal/biz"
 )
@@ -198,8 +197,11 @@ func (w workspaceWriter) DeletionWorkspace(ctx context.Context, id string) (stri
 }
 
 func (w workspaceWriter) LockWorkspaceForCleanup(ctx context.Context, id string) error {
-	recordOf(w.tx).noteWorkspace(id)
-	return w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Take(&workspace{}).Error
+	found, err := lockWorkspace(w.tx.WithContext(ctx), id)
+	if err == nil && !found {
+		return gorm.ErrRecordNotFound
+	}
+	return err
 }
 
 func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id string) ([]string, error) {
@@ -238,7 +240,7 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				JOIN custom_fields ON custom_fields.id = field_activations.field_id AND custom_fields.type IN ('user', 'users')
 				CROSS JOIN jsonb_array_elements_text(CASE jsonb_typeof(default_value) WHEN 'array' THEN default_value ELSE jsonb_build_array(default_value) END) AS entry(id)
 				WHERE field_activations.project_id IN (SELECT id FROM project) AND default_value IS NOT NULL
-			-- Only a purge touches the history, the comments, the subscriptions, the reminders, the notifications, the edits and files of pages, the visits and the views that are there.
+			-- Only a purge touches the history, the comments, the subscriptions, the reminders, the notifications, the edits and files of pages and their templates, the visits and the views that are there.
 			UNION SELECT actor_id FROM work_item_activities WHERE item_id IN (SELECT id FROM items)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.user_id FROM (
@@ -259,6 +261,9 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 					UNION ALL SELECT created_by, page_id FROM page_attachments WHERE workspace_id = @workspace
 				) AS concerned
 				WHERE concerned.page_id IN (SELECT id FROM pages WHERE project_id IN (SELECT id FROM project)) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+			UNION SELECT created_by FROM page_template_attachments WHERE template_id IN (
+					SELECT id FROM page_templates WHERE workspace_id = @workspace AND project_id IN (SELECT id FROM project))
+				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT user_id FROM page_visits WHERE workspace_id = @workspace AND page_id IN (SELECT id FROM pages WHERE project_id IN (SELECT id FROM project))
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.id FROM (

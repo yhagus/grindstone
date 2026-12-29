@@ -1232,7 +1232,7 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 #### Automation rules
 
 An automation rule says what happens to a work item after an event: a trigger, a filter and actions in their order. It belongs to the workspace, a
-project, a folder or a list, and applies there and to everything below. This version stores rules and previews them, and does not run them yet. The paths follow
+project, a folder or a list, and applies there and to everything below. A worker [runs](#automation-runs) the enabled ones. The paths follow
 `/api/v1/workspaces/{workspaceId}`.
 
 | Operation | Permission | Does |
@@ -1300,6 +1300,29 @@ project, a folder or a list, and applies there and to everything below. This ver
 - A place has up to 100 rules. The conflict of an edit is 409 `AUTOMATION_RULE_CHANGED`, and an exclusion counts as a change. In an archived project every change answers 409
   `PROJECT_ARCHIVED`. The Trash hides the rules of a place and brings them back with it. The [audit trail](#audit-records) records every change.
 
+##### Automation runs
+
+A change of a work item and the runs of the rules that wait for it are committed together. A refused change starts nothing: it needs the rights of whoever makes it, whatever a rule could do
+afterwards. For each enabled rule that reaches the work item and leaves out none of its places, the change records a run and an outbox event of the kind `automation.run`, which a
+[worker](#background-processing) carries out.
+
+- `status.entered` waits for a transition, also in an edit of several work items. A status that is replaced with a change of the workflow or of the list starts no rule. `field.changed` waits for every other
+  way in which a field gets another value.
+- The actions happen in their order, each in a transaction of its own that also stores its result. A run that is taken up again goes on with the first action without a result, so no action has
+  its effect twice, however often a worker fails or stops.
+- Before each action the rule is judged as it is then. The rest is skipped when the rule was deleted, disabled or got another definition, lacks a grant or names something that is gone, when its place or an exclusion
+  no longer lets it reach the work item, when the work item or its project is archived or in the Trash, and when the filter no longer chooses it. The filter does not count for what only the run itself changed.
+- An action that the work item refuses, such as a due date before its start date, fails for good, and the next ones still happen. After any other error the event is delivered again, as every
+  [event](#background-processing) is.
+- The days of `set_due_date` count from the event in the time zone of the rule, also when the run comes late.
+- What a rule does can start other rules. One that ran since the change by a person does not run again, no more than 10 follow one another, and one change by a person causes up to 100 runs.
+- Everything that a rule does goes through the same checks as the change of a person, under the grants of the rule at that moment. The history names `{"kind": "automation"}` with the identity and the name of
+  the rule as the `actor`, a comment has no `author` and a notification no `actor`. All three have `automation` with `ruleId`, `ruleName`, `identityId`, `runId` and the `initiator`, who made the change that
+  began it. This is there for everybody who may view the entry, keeps the name of that time and stays when the rule is deleted. Without the `initiator` their account is deleted.
+- Only who holds `comment.moderate` can edit or delete the comment of a rule, and resolve its thread.
+- `notify` puts a notification of the kind `automation` into the [inbox](#inbox) of each of the people who may view the work item, also of the initiator. It cannot be muted. Followers and new assignees hear of the
+  other actions as of any change.
+
 #### Live updates
 
 `GET /api/v1/live` opens a WebSocket that tells a client what to read again. It carries IDs and never values: the client
@@ -1352,7 +1375,7 @@ listens there. Who may view a work item is read from the database when a replica
 `recordingPool` in `internal/data/recording.go` sees each statement of the application. An operation that writes
 a table which `tableEffects` does not list there causes a `refresh`, so describe a change more precisely where that is too much. One that
 changes sessions names them with `noteSessions`, or else every replica checks all of its connections. A
-new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. Changes made with `psql` announce
+new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. What an [automation rule](#automation-runs) changes is announced like the change of a person, and its runs are not. Changes made with `psql` announce
 nothing.
 
 #### Drafts and templates
@@ -1584,6 +1607,7 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 
 | `kind` | Who gets it |
 | --- | --- |
+| `automation` | Whom an [automation rule](#automation-runs) notifies |
 | `assigned_item` | Whoever is newly assigned to a work item |
 | `assigned_comment` | Whoever a comment is newly assigned to |
 | `mention` | Whoever a comment or description newly mentions |
@@ -1593,7 +1617,7 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `reminder` | Whoever set a [reminder](#reminders) for themselves |
 | `due` | Whoever is assigned to an open work item, when its due date [comes near](#approaching-due-dates) |
 
-One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `assigned_item`, `assigned_comment`,
+One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `automation`, `assigned_item`, `assigned_comment`,
 `mention`, `reply`, `due`, `status`, then `subscribed`. Nobody hears of what they did themselves, and a reopened thread is no news.
 
 | Operation | Does |

@@ -11,8 +11,7 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(automationMessages);
-const { describeApiError } = useApiErrorMessages();
-const { createRule, previewDraft } = useAutomationRequests(props.workspace.id);
+const { createRule } = useAutomationRequests(props.workspace.id);
 const openFromHere = useNavigationFromHere();
 const enableId = useId();
 const enableHintId = useId();
@@ -21,8 +20,10 @@ const content = shallowRef(EMPTY_RULE);
 const exclusions = shallowRef<readonly AutomationRulePlace[]>([]);
 const isEnabled = ref(false);
 const isCreated = ref(false);
-/** What the API refused last, in the rule or in its preview. */
-const refusal = shallowRef<RefusedRule>();
+const { refusal, send, previewDraft, explain } = useRuleRefusals(
+  props.workspace.id,
+  () => content.value,
+);
 
 reportUnsavedEdits(
   computed(
@@ -32,32 +33,22 @@ reportUnsavedEdits(
   ),
 );
 
-const { isSubmitting, error, submit } = useFormSubmission(async () => {
-  const sent = content.value;
-  refusal.value = undefined;
-  try {
-    const { id } = await createRule(props.place, {
-      name: sent.name,
-      enabled: isEnabled.value,
-      definition: toDefinition(sent),
-      grants: sent.grants,
-      exclusions: exclusions.value.map(toBranch),
-    });
-    // Nothing in the form is worth a question any more, which the page has to know before it is left.
-    isCreated.value = true;
-    await nextTick();
-    await openFromHere(`/${props.workspace.slug}/automation/${id}`);
-  } catch (failure) {
-    refusal.value = readRefusedRule(failure, sent);
-    throw failure;
-  }
-});
-const problem = computed(() => {
-  if (!error.value) return undefined;
-  if (isRefusal(error.value, "VALIDATION_FAILED")) return messages.value.edit.invalid;
-  if (isRefusal(error.value, "DELEGATION_EXCEEDED")) return messages.value.edit.delegation;
-  return describeApiError(error.value);
-});
+async function create(sent: AutomationContent): Promise<void> {
+  const { id } = await createRule(props.place, {
+    name: sent.name,
+    enabled: isEnabled.value,
+    definition: toDefinition(sent),
+    grants: sent.grants,
+    exclusions: exclusions.value.map(toBranch),
+  });
+  // Nothing in the form is worth a question any more, which the page has to know before it is left.
+  isCreated.value = true;
+  await nextTick();
+  await openFromHere(`/${props.workspace.slug}/automation/${id}`);
+}
+
+const { isSubmitting, error, submit } = useFormSubmission(() => send(create));
+const problem = computed(() => (error.value ? explain(error.value) : undefined));
 const exclusionsError = computed(() =>
   refusal.value && readRuleProblems(refusal.value.paths).exclusions
     ? messages.value.exclusions.refused
@@ -68,23 +59,6 @@ const previewBasis = computed(() => {
   const { filter, timeZone, grants } = content.value;
   return { filter, timeZone, grants, exclusions: exclusions.value };
 });
-
-async function loadMatches(): Promise<AutomationMatches> {
-  const previewed = content.value;
-  const { filter, timeZone, grants } = previewed;
-  refusal.value = undefined;
-  try {
-    return await previewDraft(props.place, {
-      filter,
-      timeZone,
-      grants,
-      exclusions: exclusions.value.map(toBranch),
-    });
-  } catch (failure) {
-    refusal.value = readRefusedRule(failure, previewed);
-    throw failure;
-  }
-}
 
 function exclude(branch: AutomationRulePlace): Promise<void> {
   exclusions.value = [...exclusions.value, branch];
@@ -144,6 +118,10 @@ function include(branch: AutomationRulePlace): Promise<void> {
         </Button>
       </div>
     </form>
-    <AutomationMatches :workspace-slug="workspace.slug" :basis="previewBasis" :load="loadMatches" />
+    <AutomationMatches
+      :workspace-slug="workspace.slug"
+      :basis="previewBasis"
+      :load="() => previewDraft(place, exclusions)"
+    />
   </div>
 </template>

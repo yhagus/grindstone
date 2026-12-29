@@ -124,7 +124,7 @@ func testFolderRestriction(t *testing.T, a identityAdmin) {
 }
 
 // guestMay is what the preset Guest permits in a project or folder.
-var guestMay = []string{"folder.view", "page.view", "comment.create", "work_item.view", "work_item.view_field"}
+var guestMay = []string{"folder.view", "page.view", "page.comment", "comment.create", "work_item.view", "work_item.view_field"}
 
 // velo is a project with two branches, of which one has a restricted folder.
 type velo struct {
@@ -259,7 +259,7 @@ func testSharedBranch(t *testing.T, a identityAdmin) {
 	for name, folder := range map[string]node{"Documentation": v.documentation, "Handbook": v.handbook, "Drafts": v.drafts, "Development": v.development} {
 		proposed[folder.ID] = v.propose(t, guestID, "folder", folder.ID, v.documentation.ID, guest)
 		if name == "Documentation" || name == "Handbook" {
-			requirePreview(t, proposed[folder.ID], "folder", v.documentation.ID, "Guest", "folder.view ALL ALLOWED", "page.view ALL ALLOWED",
+			requirePreview(t, proposed[folder.ID], "folder", v.documentation.ID, "Guest", "folder.view ALL ALLOWED", "page.view ALL ALLOWED", "page.comment ALL ALLOWED",
 				"comment.create ALL ALLOWED", "work_item.view ALL ALLOWED", "work_item.view_field ALL ALLOWED")
 		} else {
 			requirePreview(t, proposed[folder.ID], "", "", "")

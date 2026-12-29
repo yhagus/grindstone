@@ -74,16 +74,16 @@ export function useReminders(workspaceId: string): Reminders {
   useLiveUpdates(workspaceId, (message) => {
     if (message.type === "refused") return clear();
     if (message.type === "views" || !hasAsked) return;
-    if (message.type === "work_items") hideSources(message.removed);
+    if (message.type === "work_items" || message.type === "pages") hideSources(message.removed);
     reading.request();
   });
 
-  /** Takes away what the reminders say about these work items before the API is asked. */
-  function hideSources(itemIds: readonly string[]): void {
-    if (itemIds.length === 0) return;
+  /** Takes away what the reminders say about these work items or pages before the API is asked. */
+  function hideSources(lostIds: readonly string[]): void {
+    if (lostIds.length === 0) return;
     change((shown) => ({
       ...shown,
-      items: shown.items.map((reminder) => hideReminderSource(reminder, itemIds)),
+      items: shown.items.map((reminder) => hideReminderSource(reminder, lostIds)),
     }));
   }
 

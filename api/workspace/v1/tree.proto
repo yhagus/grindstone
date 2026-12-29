@@ -105,7 +105,7 @@ message NodeView {
   optional string workflow_id = 12;
 }
 
-// Tree holds what the caller finds in a workspace. A project or folder that only
+// Tree holds what the caller finds in a workspace. A project, folder or page that only
 // leads to something they may see is a path, without the optional fields.
 message Tree {
   message Project {
@@ -141,10 +141,26 @@ message Tree {
     // As in NodeView. Absent for a path too.
     optional string workflow_id = 12;
   }
+  message Page {
+    string id = 1;
+    string project_id = 2;
+    // What directly contains the page, as in PageView.
+    string parent_kind = 3;
+    string parent_id = 4;
+    bool path_only = 5;
+    optional string title = 6;
+    optional string icon = 7;
+    optional string visibility = 8;
+    optional google.protobuf.Timestamp updated_at = 9;
+    // What the caller may do with the page. Empty for a path.
+    repeated string permissions = 10;
+  }
   // By name, with the paths last.
   repeated Project projects = 1;
   // Each below its parent, and those with the same parent in their order.
   repeated Node nodes = 2;
+  // Each below what contains it, and those with the same parent in their order.
+  repeated Page pages = 3;
 }
 
 message GetTreeRequest { string workspace_id = 1; }

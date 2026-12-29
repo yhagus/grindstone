@@ -8,7 +8,7 @@ const TREE_PATH = "/api/v1/workspaces/{workspaceId}/tree";
  * only what gives transitions to roles or takes them away does.
  */
 const TREE_CHANGE_PATHS =
-  /^\/api\/v1\/workspaces\/\{workspaceId\}\/((projects|folders|lists|trash|scopes|roles)(\/|$)|workflows\/\{workflowId\}\/(grants|retirement|transitions\/\{transitionId\})$)/;
+  /^\/api\/v1\/workspaces\/\{workspaceId\}\/((projects|folders|lists|pages|trash|scopes|roles)(\/|$)|workflows\/\{workflowId\}\/(grants|retirement|transitions\/\{transitionId\})$)/;
 
 /**
  * Loads the tree of the open workspace again whenever it may have changed: when the user goes to another

@@ -37,6 +37,10 @@ const (
 	ManageModules         = "module.manage"
 	ViewPage              = "page.view"
 	CreatePage            = "page.create"
+	CommentPage           = "page.comment"
+	EditPage              = "page.edit"
+	SharePage             = "page.share"
+	DeletePage            = "page.delete"
 	CreateComment         = "comment.create"
 	ModerateComments      = "comment.moderate"
 	CreateAttachment      = "attachment.create"
@@ -193,8 +197,12 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: ManageFields, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: ManageCycles, Conditions: always, Target: NoTarget, On: projects, Available: true},
 		{Name: ManageModules, Conditions: always, Target: NoTarget, On: projects, Available: true},
-		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes},
-		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes},
+		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: CommentPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: EditPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: SharePage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: DeletePage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: ModerateComments, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: CreateAttachment, Conditions: conditional, Target: NoTarget, On: items, Available: true},

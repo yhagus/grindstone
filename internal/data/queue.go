@@ -24,6 +24,8 @@ const (
 	purgeTask   = "trash:purge"
 	reclaimTask = "storage:reclaim"
 	sweepTask   = "storage:sweep"
+	upkeepTask  = "page:upkeep"
+	versionTask = "page:versions"
 	// queueRetries covers transient database errors, for a delivery while claiming.
 	// Delivery retries are scheduled by the outbox itself.
 	queueRetries = 3
@@ -47,8 +49,8 @@ func queueRedis(addr string) asynq.RedisClientOpt {
 	return asynq.RedisClientOpt{Addr: addr, DialTimeout: time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 2 * time.Second}
 }
 
-// Queue hands the IDs of outbox events, expired deletions and unused files to
-// workers through Redis.
+// Queue hands the IDs of outbox events, expired deletions, unused files and pages with
+// new updates to workers through Redis.
 type Queue struct{ client *asynq.Client }
 
 // NewQueue connects lazily to Redis at addr. Close releases the connection.
@@ -82,6 +84,24 @@ func (q *Queue) EnqueuePurge(ctx context.Context, deletionID string) error {
 func (q *Queue) EnqueueReclaim(ctx context.Context, fileID string) error {
 	if err := q.enqueue(ctx, reclaimTask, fileID); err != nil {
 		return fmt.Errorf("enqueue unused file: %w", err)
+	}
+	return nil
+}
+
+// EnqueuePageUpkeep queues the ID of a page with new updates. A duplicate task is harmless,
+// because the upkeep starts from what is stored then.
+func (q *Queue) EnqueuePageUpkeep(ctx context.Context, pageID string) error {
+	if err := q.enqueue(ctx, upkeepTask, pageID); err != nil {
+		return fmt.Errorf("enqueue page upkeep: %w", err)
+	}
+	return nil
+}
+
+// EnqueuePageVersions queues the ID of a page that needs a version or has expired ones. A duplicate
+// task is harmless, because the worker looks again whether there is something to do.
+func (q *Queue) EnqueuePageVersions(ctx context.Context, pageID string) error {
+	if err := q.enqueue(ctx, versionTask, pageID); err != nil {
+		return fmt.Errorf("enqueue page versions: %w", err)
 	}
 	return nil
 }
@@ -132,6 +152,10 @@ type QueueTasks struct {
 	// file names. Both are nil without object storage.
 	Reclaim func(ctx context.Context, fileID string) error
 	Sweep   func(ctx context.Context) error
+	// SettlePage takes the ID of a page with new updates.
+	SettlePage func(ctx context.Context, pageID string) error
+	// KeepVersions takes the ID of a page that needs a version or has expired ones.
+	KeepVersions func(ctx context.Context, pageID string) error
 }
 
 // QueueServer runs queued tasks with bounded concurrency.
@@ -174,6 +198,10 @@ func (s *QueueServer) Start() error {
 		case deliverTask:
 		case purgeTask:
 			run, name, attr = s.tasks.Purge, "trash.purge", "trash.deletion_id"
+		case upkeepTask:
+			run, name, attr = s.tasks.SettlePage, "page.upkeep", "page.id"
+		case versionTask:
+			run, name, attr = s.tasks.KeepVersions, "page.versions", "page.id"
 		case reclaimTask:
 			run, name, attr = s.tasks.Reclaim, "storage.reclaim", "storage.file_id"
 		case sweepTask:

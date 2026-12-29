@@ -117,6 +117,26 @@
       "description": "NotificationSettingsService keeps how the caller wants to hear in one workspace."
     },
     {
+      "name": "PageService",
+      "description": "PageService arranges the pages of a workspace and says who can open each. A page\nthat the caller may not view is unknown to every operation."
+    },
+    {
+      "name": "PageAttachmentService",
+      "description": "PageAttachmentService attaches private files to the pages of a workspace, as\nAttachmentService does to its work items."
+    },
+    {
+      "name": "PageCommentService",
+      "description": "PageCommentService holds the discussions of the pages of a workspace, as CommentService does those of\nits work items, and what else leads from the text of a page to work and to news."
+    },
+    {
+      "name": "PageTemplateService",
+      "description": "PageTemplateService manages what new pages can start with. PageService.CreatePage makes a page\nfrom a template."
+    },
+    {
+      "name": "PageVersionService",
+      "description": "PageVersionService keeps earlier states of pages that people can compare and restore. A page\nthat the caller may not view, and its versions, are unknown to every operation."
+    },
+    {
       "name": "WorkflowService",
       "description": "WorkflowService manages the workflows that the projects and lists of a workspace\ncan use. TreeService tells which one a list has."
     },
@@ -150,7 +170,7 @@
     },
     {
       "name": "TrashService",
-      "description": "TrashService deletes projects, folders, lists and work items, brings them back and\nremoves them for good."
+      "description": "TrashService deletes projects, folders, lists, work items and pages, brings them back and\nremoves them for good."
     },
     {
       "name": "TreeService",
@@ -3492,6 +3512,2554 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/page-templates": {
+      "get": {
+        "description": "Lists templates by name. With a parentKind and a parentId those of the workspace and of its project, for whoever may create pages there. Fails as the creation of a page there does. Without them those that the caller manages, with workspace.update in the workspace or project.update in a project.",
+        "operationId": "PageTemplateService_ListPageTemplates",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPageTemplatesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "parentKind",
+            "description": "Where a page is to start. Without it the answer holds those that the caller manages.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "project",
+              "folder",
+              "page"
+            ]
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      },
+      "post": {
+        "description": "Adds a template for the pages of a project, which needs project.update there, or of the workspace, which needs workspace.update. With a pageId it gets a copy of what is on that page now, with files of its own, and otherwise it is empty. Whoever may create a page then can read the copy, also when they may not view that page. Fails with 400 VALIDATION_FAILED on pageId unless the caller can open the page, and on name for the 101st template of the project or workspace, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageTemplateService_CreatePageTemplate",
+        "responses": {
+          "201": {
+            "description": "The template was created.",
+            "schema": {
+              "$ref": "#/definitions/v1PageTemplateView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageTemplateServiceCreatePageTemplateBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}": {
+      "delete": {
+        "description": "Deletes the template. Pages from it stay. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageTemplateService_DeletePageTemplate",
+        "responses": {
+          "204": {
+            "description": "The template was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. A pageId replaces the content with a copy of what is on that page now, and content with another document, which can use the files that the template has. Pages from the template stay as they are. Fails with 400 VALIDATION_FAILED on pageId unless the caller can open the page, on content for one that the editor cannot show, for one that is larger than PAGE_MAX_SIZE_KB and for one beside a pageId, with 409 PAGE_TEMPLATE_CHANGED when the template changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageTemplateService_UpdatePageTemplate",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageTemplateView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageTemplateServiceUpdatePageTemplateBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}/attachments/{attachmentId}/download-link": {
+      "post": {
+        "description": "Answers with a link for the bytes of a file to which the template refers, as that of a page does. Give the parentKind and parentId of the page to create, or neither for a template that the caller manages.",
+        "operationId": "PageTemplateService_CreatePageTemplateDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/PageTemplateServiceCreatePageTemplateDownloadLinkBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}/content": {
+      "get": {
+        "description": "Reads what pages from the template start with, and names what that refers to as the references of a page do. Give the parentKind and parentId of the page to create, or neither to read a template that the caller manages. Answers 404 NOT_FOUND for a template that the list for the same parent lacks.",
+        "operationId": "PageTemplateService_GetPageTemplateContent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageTemplateContentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "parentKind",
+            "description": "Where a page is to start. Without it the template has to be one that the caller manages.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "project",
+              "folder",
+              "page"
+            ]
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/page-version-settings": {
+      "get": {
+        "description": "How many days the workspace keeps page versions without a name. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "PageVersionService_GetPageVersionSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      },
+      "patch": {
+        "description": "Changes how many days the workspace keeps page versions without a name, after a later one replaced them as the latest. It counts for existing versions too. The latest version and those with a name stay. Needs workspace.update in the whole workspace.",
+        "operationId": "PageVersionService_UpdatePageVersionSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageVersionServiceUpdatePageVersionSettingsBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages": {
+      "get": {
+        "description": "Finds the pages that the caller may view by a part of their title or of the text on them, in the order of the titles, wherever they are. The text is a few seconds behind what people write. The total counts no others. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "PageService_ListPages",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPagesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "query",
+            "description": "Text anywhere in the title. Every page without it.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Pages per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      },
+      "post": {
+        "description": "Creates a page that the caller owns, last among those with the same parent, which is a project, a folder or another page. Needs page.view and page.create there. With a templateId the page starts with a copy of the template and files of its own, and later changes of one do not reach the other. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, on templateId unless the template belongs to the workspace or to the project of the page, and with 409 PROJECT_ARCHIVED in an archived project.",
+        "operationId": "PageService_CreatePage",
+        "responses": {
+          "201": {
+            "description": "The page was created.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageServiceCreatePageBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}": {
+      "get": {
+        "description": "Shows a page at its permanent address, with its present ancestors. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one.",
+        "operationId": "PageService_GetPage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      },
+      "delete": {
+        "summary": "DeletePage takes the pages below along that are not in the Trash yet.",
+        "description": "Moves the page to the Trash with everything below it. What was in the Trash before stays a deletion of its own. Needs page.delete on the page, and fails with 409 PAGE_HIDDEN_SUB_PAGES when the caller may not view or not delete one of the pages below.",
+        "operationId": "TrashService_DeletePage",
+        "responses": {
+          "204": {
+            "description": "It is in the Trash."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TrashService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs page.edit. Fails with 409 PAGE_CHANGED when the page changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageService_UpdatePage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageServiceUpdatePageBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments": {
+      "get": {
+        "description": "Lists the completed files of a page, the newest first. Needs page.view. limits tell what the next upload has to respect, and are absent unless canAdd is true and the installation has object storage. Answers 404 NOT_FOUND for a page that the caller may not view.",
+        "operationId": "PageAttachmentService_ListPageAttachments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Attachments"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      },
+      "post": {
+        "description": "Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and then confirm the attachment. Nobody sees it before that. Needs page.edit or page.comment, and attachment.create too unless the audience of a private or restricted page decides. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file that the limits rule out, with 409 ATTACHMENT_LIMIT when the page has 200 files or, without page.edit, 100 from people who may not edit it now, with 409 ATTACHMENT_QUOTA_EXCEEDED when the workspace has no room, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "PageAttachmentService_CreatePageAttachment",
+        "responses": {
+          "201": {
+            "description": "The room was reserved.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentUpload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageAttachmentServiceCreatePageAttachmentBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}": {
+      "delete": {
+        "description": "Ends an upload of the caller that is not complete, frees its room at once and removes what was sent. A repeated call changes nothing. Needs page.view alone. Answers 404 NOT_FOUND for the upload of somebody else or for another page, and for one that ended and was cleaned up. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "PageAttachmentService_CancelPageUpload",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/confirmation": {
+      "post": {
+        "description": "Completes an upload after checking what arrived. A second confirmation answers with the same file and changes nothing. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another page. Fails with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409 ATTACHMENT_MISMATCH for another size or type, which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE when the object storage does not answer.",
+        "operationId": "PageAttachmentService_ConfirmPageAttachment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/download-link": {
+      "post": {
+        "description": "Answers with a link for the bytes of a completed file, under its name. The link takes requests for 60 seconds at most, and a transfer that started by then may finish. Needs page.view now. Answers 404 NOT_FOUND for a file that is not complete or belongs to another page, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not answer and when it lacks the bytes.",
+        "operationId": "PageAttachmentService_CreatePageDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/upload-link": {
+      "post": {
+        "description": "Answers with another link for an upload of the caller that is not complete, to try a transfer again. The reservation still ends at expiresAt. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another page. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409 ATTACHMENT_EXPIRED after the end of the reservation, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "PageAttachmentService_RenewPageUploadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentUpload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comment-threads": {
+      "get": {
+        "description": "Lists the discussion of a page: the pinned threads first, and otherwise the newest first, each with its 5 latest replies. A thread about a selected text has a passage, which tells where that text is now. Needs page.view. canComment and the other rights take into account that nothing changes while the project is archived. Answers 404 NOT_FOUND for a page that the caller may not view.",
+        "operationId": "PageCommentService_ListPageCommentThreads",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListCommentThreadsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the page before.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "description": "Threads per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments": {
+      "post": {
+        "summary": "CreatePageComment starts a thread or replies in one.",
+        "description": "Starts a thread, or replies in the one of threadId. passage makes a new thread be about a selected text, which it follows while the page changes. Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on body when it mentions somebody who cannot view the page or refers to something else than a completed file of it, on threadId for something else than the start of a thread there, on passage when the stored page has no text between the two positions or 500 threads are about a text of the page, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageCommentService_CreatePageComment",
+        "responses": {
+          "201": {
+            "description": "The comment was written.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageCommentServiceCreatePageCommentBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}": {
+      "delete": {
+        "description": "Deletes a comment with its text and reactions. The replies in its thread stay below an empty comment with isDeleted, which goes with the last of them. Needs what an edit needs. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageCommentService_DeletePageComment",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      },
+      "patch": {
+        "description": "Gives a comment another body. Needs page.comment for one's own comment, and for any other comment.moderate in the folder or project, page.delete on a private or restricted page, or to own the page. References that the body had already may stay. Fails with 409 COMMENT_CHANGED when the body changed after the edit started, and otherwise as the creation does.",
+        "operationId": "PageCommentService_UpdatePageComment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageCommentServiceUpdatePageCommentBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment": {
+      "delete": {
+        "description": "Ends the assignment of a comment. Without one it changes nothing. Needs page.view and page.comment. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageCommentService_UnassignPageComment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      },
+      "put": {
+        "summary": "AssignPageComment asks one person to follow a comment up, instead of whoever was asked before.",
+        "description": "Asks one person to follow the comment up, instead of whoever was asked before, and tells them in their inbox. They follow the page then, unless they stopped. Repeating it changes nothing. Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on userId for anybody but a member with an enabled Staff identity who may view the page, without telling why, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageCommentService_AssignPageComment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageCommentServiceAssignPageCommentBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment/completion": {
+      "delete": {
+        "description": "Opens a completed assignment again. Repeating it changes nothing. Needs what completing needs, and fails like that.",
+        "operationId": "PageCommentService_ReopenPageCommentAssignment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      },
+      "put": {
+        "summary": "CompletePageCommentAssignment says that the follow-up is done, whatever becomes of the thread.",
+        "description": "Marks the assignment of a comment as done. The thread and the notification stay as they are. Repeating it changes nothing. Needs page.view, and page.comment or to be the assignee. Answers 404 NOT_FOUND for a comment without an assignment. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageCommentService_CompletePageCommentAssignment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/pin": {
+      "delete": {
+        "description": "Puts a pinned thread back among the others. Repeating it changes nothing. Needs what pinning needs, and fails like that.",
+        "operationId": "PageCommentService_UnpinPageCommentThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentThread"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      },
+      "put": {
+        "description": "Puts a thread before those that are not pinned. Repeating it changes nothing. Needs comment.moderate in the folder or project, page.delete on a private or restricted page, or to own the page. Answers 404 NOT_FOUND for a reply and a deleted comment. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageCommentService_PinPageCommentThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentThread"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/reactions/{reaction}": {
+      "delete": {
+        "description": "Takes a reaction of the caller away. Repeating it changes nothing. Needs what adding it needs, and fails like that.",
+        "operationId": "PageCommentService_RemovePageCommentReaction",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "reaction",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      },
+      "put": {
+        "description": "Adds a reaction of the caller to a comment. Repeating it changes nothing. Needs page.view and page.comment. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageCommentService_AddPageCommentReaction",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "reaction",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/replies": {
+      "get": {
+        "description": "Lists replies of a thread, the oldest first. previousCursor of a page leads to the ones before it, and nextCursor to the ones after it. Needs page.view. Answers 404 NOT_FOUND for a comment that did not start a thread.",
+        "operationId": "PageCommentService_ListPageCommentReplies",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentReplies"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "description": "The comment that started the thread.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "previous_cursor or next_cursor of other replies. Without it the oldest ones.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "description": "Replies per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/resolution": {
+      "delete": {
+        "description": "Opens a resolved thread again. Repeating it changes nothing. Needs what resolving needs, and fails like that.",
+        "operationId": "PageCommentService_ReopenPageCommentThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentThread"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      },
+      "put": {
+        "description": "Marks a thread as resolved. Repeating it changes nothing. The thread still takes replies. Needs page.comment for a thread that the caller started, and for any other comment.moderate in the folder or project, page.delete on a private or restricted page, or to own the page. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageCommentService_ResolvePageCommentThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentThread"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/thread": {
+      "get": {
+        "summary": "GetPageCommentThread shows the thread of any comment, with the replies around it.",
+        "description": "Shows the thread of a comment: with up to 10 replies on each side of the comment when it is a reply, and with the latest replies when it started the thread. Needs page.view.",
+        "operationId": "PageCommentService_GetPageCommentThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CommentThread"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/work-items": {
+      "post": {
+        "summary": "ConvertPageComment creates a work item from a comment, once for each conversion key.",
+        "description": "Creates a work item from a comment and links the two. Needs page.view, page.comment there or to be the assignee, and everything that the creation of a work item needs in the list, whose checks and failures apply. Without a description the new work item gets the body of the comment, which needs work_item.edit_field for the description. A reference that leads nowhere at the new work item, such as one to a file, becomes its label. Repeating the request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Another key creates another work item. The assignment, the thread and the notifications stay as they are, and a failure changes nothing. Fails with 409 PROJECT_ARCHIVED for the page as well.",
+        "operationId": "PageCommentService_ConvertPageComment",
+        "responses": {
+          "201": {
+            "description": "The work item was created, by this request or by an earlier one with the key.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageCommentServiceConvertPageCommentBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comparison": {
+      "get": {
+        "description": "Says block by block what changed from one version to another, or to the page as it is now, and word by word within a changed text. Tables, lists and other nested blocks are compared inside. references names what either state refers to, as far as the caller may see it now. Needs page.view. Very long pages that differ much get a simplified answer.",
+        "operationId": "PageVersionService_ComparePageVersions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageComparison"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "from",
+            "description": "The ID of the earlier version.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "to",
+            "description": "The ID of the later version. Without it the page as it is now.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/content": {
+      "get": {
+        "summary": "GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.",
+        "description": "Reads what is on a page, with every edit that an editor was told is stored. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one. Edits go through the WebSocket at the same address with /live in place of /content, which README.md describes.",
+        "operationId": "PageService_GetPageContent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageContentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/export": {
+      "get": {
+        "summary": "ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.",
+        "description": "Downloads the page as a file, with every edit that an editor was told is stored. The reply is the file and not JSON. Its name follows the title and is in Content-Disposition. What the page refers to is named as far as the caller may know it now, and everything else is only \"(not available)\". The words that the file adds are in the language that the caller chose, or in that of Accept-Language. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, 409 PAGE_EXPORT_TOO_LARGE for a file beyond the limits of the installation, and 503 PAGE_EXPORT_BUSY while others are being written: try again after the seconds in Retry-After.",
+        "operationId": "PageService_ExportPage",
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "schema": {
+              "type": "string",
+              "format": "binary"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "type": "string",
+            "enum": [
+              "markdown",
+              "pdf"
+            ]
+          }
+        ],
+        "tags": [
+          "PageService"
+        ],
+        "produces": [
+          "text/markdown; charset=utf-8",
+          "application/pdf"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/mentionable-members": {
+      "get": {
+        "summary": "ListMentionableMembers finds the members who can view the page now, whom its text and its comments can name.",
+        "description": "Lists the members whom the text and the comments of the page can mention, and to whom a comment there can be assigned, by name: those with an enabled Staff identity who can view the page now. Needs page.comment or page.edit. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one.",
+        "operationId": "PageService_ListMentionableMembers",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListMentionableMembersResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "query",
+            "description": "A part of the name or the email address, in any case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move": {
+      "post": {
+        "description": "Moves a page with everything below it to a place in the same workspace, also in another project. It keeps its ID, its visibility and the people selected for it. While it inherits, it follows the audience at the new place. Needs page.edit, page.view and page.create at another parent, and page.share when others can view it there, or not all who could. Then nobody can get more than the caller holds, or it fails with 403 DELEGATION_EXCEEDED, and with 409 PAGE_OWNER_EXCLUDED when somebody else could not view a page of theirs any more, this one or one below. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, with 409 MOVE_INTO_DESCENDANT when that is the page itself or below it, with 409 PAGE_CHANGED when the page changed after the move started or beforeId is no page there that the caller may view, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageService_MovePage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageServiceMovePageBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/passages/{passageId}": {
+      "get": {
+        "summary": "GetPagePassage tells where the text is to which a thread or a work item refers.",
+        "description": "Tells where a text of the page is now, to which a thread or a work item refers. Needs page.view. Answers 404 NOT_FOUND for the ID of a thread about the whole page.",
+        "operationId": "PageCommentService_GetPagePassage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PagePassage"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "passageId",
+            "description": "The ID of a passage. That of a thread is the ID of its first comment.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/references": {
+      "get": {
+        "summary": "ListPageReferences names what the content of the page refers to, as far as the caller may know it now.",
+        "description": "Names what the page refers to: the people mentioned, pages, work items, and the files of images, videos and file blocks, each once in the order of the content. The content itself holds only their IDs. available tells whether the caller may see it now. A person is available while they can open the page. For everything else there is no name, also when nothing has the ID. A reference gives nobody access. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view.",
+        "operationId": "PageService_ListPageReferences",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageReferences"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/sharing": {
+      "get": {
+        "description": "Shows who can open the page. Needs page.share.",
+        "operationId": "PageService_GetPageSharing",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageSharing"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      },
+      "put": {
+        "description": "Chooses who can open the page, and with it every page below that inherits. An inherited page follows the page above it, and the roles when none above chose its audience. A private one is for its owner, who alone can make it private. A restricted one is for its owner and the people selected, whatever roles they or others have. Needs page.share. Somebody else than the owner who restricts the page without selecting themselves keeps what they hold. Fails with 400 VALIDATION_FAILED on people unless each is a member with an enabled Staff identity, is named once and the page gets restricted, with 403 DELEGATION_EXCEEDED when anybody would get more than the caller holds, with 409 PAGE_CHANGED when the page changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageService_SharePage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageSharing"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageServiceSharePageBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/subscription": {
+      "get": {
+        "description": "Tells whether the caller follows the page. Needs page.view.",
+        "operationId": "PageCommentService_GetPageSubscription",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageSubscription"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      },
+      "delete": {
+        "description": "Ends the news and replies of a page for the caller, until they follow it again. Assignments and mentions still arrive. Repeating it changes nothing. Needs page.view.",
+        "operationId": "PageCommentService_UnfollowPage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageSubscription"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      },
+      "put": {
+        "description": "Gives the caller the news of the discussion of a page in their inbox. Whoever creates the page, comments on it, is assigned to a comment or is mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs page.view.",
+        "operationId": "PageCommentService_FollowPage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageSubscription"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions": {
+      "get": {
+        "description": "Lists the versions of a page, the latest first. Needs page.view, like everything that reads versions. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one. A version has a name, repeats an earlier one, or was made by the application some time after an edit. authors wrote on the page since the version before.",
+        "operationId": "PageVersionService_ListPageVersions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPageVersionsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Versions per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      },
+      "post": {
+        "summary": "CreatePageVersion names what is on the page now.",
+        "description": "Names what is on the page now, with every edit that an editor was told is stored. The latest version gets the name when it holds the same, and a new one otherwise. A repeated request changes nothing. Needs page.edit. Fails with 409 PAGE_VERSION_NAMED when the latest version holds the same under another name, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageVersionService_CreatePageVersion",
+        "responses": {
+          "201": {
+            "description": "The version has the name.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageVersionServiceCreatePageVersionBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}": {
+      "get": {
+        "description": "Shows a version with what was on the page. references names what that refers to, as far as the caller may see it now. A file that the page no longer shows is still there. Needs page.view.",
+        "operationId": "PageVersionService_GetPageVersion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionContentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      },
+      "delete": {
+        "description": "Removes a version for good. The page and its other versions stay as they are. Needs page.delete. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageVersionService_DeletePageVersion",
+        "responses": {
+          "204": {
+            "description": "It is gone."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      },
+      "patch": {
+        "description": "Gives a version another name, or takes it away with an empty one. Its retention begins then, unless it is the latest. Needs page.edit. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageVersionService_UpdatePageVersion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageVersionServiceUpdatePageVersionBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}/restore": {
+      "post": {
+        "summary": "RestorePageVersion makes the content of a version current, as one more change of the page.",
+        "description": "Makes the content of a version current, as one more change that everybody who has the page open receives. Answers with the new version that holds it. What was on the page before stays as the version before that. A page that has the content already stays as it is, so a repeated request answers as the first one did. Needs page.edit. Fails with 409 PAGE_CHANGED when the page has another revision than the given one, with 409 PAGE_VERSION_UNUSABLE when a page cannot hold the content any more, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageVersionService_RestorePageVersion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/PageVersionServiceRestorePageVersionBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/work-items": {
+      "post": {
+        "summary": "CreatePageWorkItem creates a work item from a selected text of the page, once for each conversion key.",
+        "description": "Creates a work item from a selected text of the page, which leads back from the work item to the page while the reader may view that. Needs page.view and everything that the creation of a work item needs in the list, whose checks and failures apply. The page and its text stay as they are. A reference in the description that leads nowhere at the new work item becomes its label. Repeating the request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Fails with 400 VALIDATION_FAILED on passage when the stored page has no text between the two positions or 500 work items came from a text of the page.",
+        "operationId": "PageCommentService_CreatePageWorkItem",
+        "responses": {
+          "201": {
+            "description": "The work item was created, by this request or by an earlier one with the key.",
+            "schema": {
+              "$ref": "#/definitions/v1WorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageCommentServiceCreatePageWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageCommentService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/permissions": {
       "get": {
         "description": "Lists what roles of the workspace can grant, for its members. A permission that is not available yet cannot be added to a role.",
@@ -5694,6 +8262,83 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/recent-pages": {
+      "get": {
+        "description": "Lists the pages that the caller opened, the latest first. Nobody else sees them, and those that the caller may not view now are left out.",
+        "operationId": "PageService_ListRecentPages",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListRecentPagesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "description": "How many at most from 1 to 50. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recent-pages/{pageId}": {
+      "put": {
+        "summary": "VisitPage remembers for the caller alone that they opened the page.",
+        "description": "Remembers for the caller alone that they opened the page now. Answers 404 NOT_FOUND for a page that they may not view.",
+        "operationId": "PageService_VisitPage",
+        "responses": {
+          "204": {
+            "description": "It is the latest one."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/relationship-kinds": {
       "get": {
         "description": "Lists all kinds of relationships of a workspace, the oldest first, at most 50. Their names confer nothing. Answers 404 NOT_FOUND to anyone who is not a member.",
@@ -5893,7 +8538,7 @@
         ]
       },
       "post": {
-        "description": "Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that it repeats the first counts. source names a work item that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with 400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source.",
+        "description": "Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that it repeats the first counts. source names a work item or a page that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with 400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source.",
         "operationId": "ReminderService_CreateReminder",
         "responses": {
           "201": {
@@ -6760,7 +9405,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/trash/{deletionId}/restore": {
       "post": {
-        "description": "Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see. A work item returns to its list with the sub-items that went with it, and needs work_item.delete on each and work_item.create at their lists. It fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller lacks one of these, or the view, on a sub-item, and with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash.",
+        "description": "Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see. A work item returns to its list with the sub-items that went with it, and needs work_item.delete on each and work_item.create at their lists. It fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller lacks one of these, or the view, on a sub-item, and with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash. A page can return to a folder or another page of its project. That needs page.share when others can view it there, or not all who could, and fails with 409 PAGE_OWNER_EXCLUDED as a move does.",
         "operationId": "TrashService_RestoreDeletion",
         "responses": {
           "204": {
@@ -6804,7 +9449,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/tree": {
       "get": {
-        "description": "Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "description": "Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the caller may not view is left out, or has pathOnly when it leads to one that they may. Answers 404 NOT_FOUND to anyone who is not a member.",
         "operationId": "TreeService_GetTree",
         "responses": {
           "200": {
@@ -10938,7 +13583,7 @@
       "properties": {
         "body": {
           "type": "string",
-          "description": "Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text."
+          "description": "Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text."
         },
         "threadId": {
           "type": "string",
@@ -10960,7 +13605,7 @@
         },
         "body": {
           "type": "string",
-          "description": "Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text."
+          "description": "Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text."
         }
       },
       "required": [
@@ -11366,6 +14011,10 @@
             "module.manage",
             "page.view",
             "page.create",
+            "page.comment",
+            "page.edit",
+            "page.share",
+            "page.delete",
             "comment.create",
             "comment.moderate",
             "attachment.create",
@@ -12082,42 +14731,24 @@
         },
         "expandedBranches": {
           "$ref": "#/definitions/v1BranchIds",
-          "description": "The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."
+          "description": "The IDs of the projects, folders and pages that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."
         }
       }
     },
-    "NodeViewAncestor": {
+    "NotificationNotifiedPage": {
       "type": "object",
       "properties": {
         "id": {
           "type": "string",
           "format": "uuid"
         },
-        "kind": {
-          "type": "string",
-          "enum": [
-            "project",
-            "folder"
-          ]
-        },
-        "pathOnly": {
-          "type": "boolean",
-          "description": "Whether the caller may know no more than its place."
-        },
-        "name": {
-          "type": "string",
-          "description": "Absent for a path."
-        },
-        "identifier": {
-          "type": "string",
-          "description": "Absent for a path and for a folder."
+        "title": {
+          "type": "string"
         }
       },
-      "description": "Ancestor is the project or a folder that contains the node.",
       "required": [
         "id",
-        "kind",
-        "pathOnly"
+        "title"
       ]
     },
     "NotificationSettingsChannels": {
@@ -12205,6 +14836,576 @@
           "description": "The IANA time zone of the device. It counts while the preferences leave the time zone to the device."
         }
       }
+    },
+    "PageAttachmentServiceCreatePageAttachmentBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Without control characters."
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "name",
+        "contentType",
+        "sizeBytes"
+      ]
+    },
+    "PageCommentServiceAssignPageCommentBody": {
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Somebody who may view the page."
+        }
+      },
+      "required": [
+        "userId"
+      ]
+    },
+    "PageCommentServiceConvertPageCommentBody": {
+      "type": "object",
+      "properties": {
+        "conversionKey": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Made by the client for one creation. A repeated request with it answers the work item of the first one, whatever else it says."
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 500,
+          "minLength": 1
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "priorityId": {
+          "type": "string",
+          "description": "Empty for none. Without it the least urgent one."
+        },
+        "description": {
+          "type": "string",
+          "description": "Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item becomes its label.",
+          "maxLength": 50000
+        },
+        "labelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds"
+        },
+        "assignees": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds",
+          "description": "User IDs, up to 50."
+        },
+        "primaryAssigneeId": {
+          "type": "string",
+          "description": "One of assignees. Empty for none."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, not before start_date. Empty for none."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "An http or https URL. Empty for none."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "A work item of the same project, in any list. Empty for none."
+        },
+        "estimateId": {
+          "type": "string",
+          "description": "A value of the scale of the project. Empty for none."
+        }
+      },
+      "description": "ConvertPageCommentRequest describes the work item as CreateWorkItemRequest does.",
+      "required": [
+        "conversionKey",
+        "listId",
+        "title"
+      ]
+    },
+    "PageCommentServiceCreatePageCommentBody": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "description": "Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text."
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The comment that started the thread to reply in. Absent for a new thread."
+        },
+        "passage": {
+          "$ref": "#/definitions/v1PageSelection",
+          "description": "The selected text that a new thread is about. Leave it out for the whole page and in a reply."
+        }
+      },
+      "required": [
+        "body"
+      ]
+    },
+    "PageCommentServiceCreatePageWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "passage": {
+          "$ref": "#/definitions/v1PageSelection"
+        },
+        "conversionKey": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Made by the client for one creation. A repeated request with it answers the work item of the first one, whatever else it says."
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 500,
+          "minLength": 1
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "typeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "priorityId": {
+          "type": "string",
+          "description": "Empty for none. Without it the least urgent one."
+        },
+        "description": {
+          "type": "string",
+          "description": "Markdown. A reference that leads nowhere at the new work item becomes its label.",
+          "maxLength": 50000
+        },
+        "labelIds": {
+          "$ref": "#/definitions/v1WorkItemLabelIds"
+        },
+        "assignees": {
+          "$ref": "#/definitions/v1WorkItemAssigneeIds",
+          "description": "User IDs, up to 50."
+        },
+        "primaryAssigneeId": {
+          "type": "string",
+          "description": "One of assignees. Empty for none."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD. Empty for none."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD, not before start_date. Empty for none."
+        },
+        "reviewLink": {
+          "type": "string",
+          "description": "An http or https URL. Empty for none."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "A work item of the same project, in any list. Empty for none."
+        },
+        "estimateId": {
+          "type": "string",
+          "description": "A value of the scale of the project. Empty for none."
+        }
+      },
+      "description": "CreatePageWorkItemRequest describes the work item as CreateWorkItemRequest does.",
+      "required": [
+        "passage",
+        "conversionKey",
+        "listId",
+        "title"
+      ]
+    },
+    "PageCommentServiceUpdatePageCommentBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the comment that the edit started from. Send it exactly as received."
+        },
+        "body": {
+          "type": "string",
+          "description": "Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "body"
+      ]
+    },
+    "PagePassageWhereabouts": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the content to which from and to belong."
+        },
+        "from": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The position before the passage in the document of the editor, where the first block begins at 0."
+        },
+        "to": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The position after the passage."
+        },
+        "start": {
+          "type": "string",
+          "format": "byte",
+          "description": "The position before the passage for an open editor, as Y.encodeRelativePosition writes it, in Base64."
+        },
+        "end": {
+          "type": "string",
+          "format": "byte",
+          "description": "The position after the passage, like start."
+        },
+        "text": {
+          "type": "string",
+          "description": "The first 1000 characters of the passage as it is now."
+        }
+      },
+      "description": "Whereabouts tell where the passage is in the content of the page at one revision.",
+      "required": [
+        "revision",
+        "from",
+        "to",
+        "start",
+        "end",
+        "text"
+      ]
+    },
+    "PageServiceCreatePageBody": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        },
+        "parentKind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ]
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "inherited",
+            "private"
+          ],
+          "description": "Defaults to inherited."
+        },
+        "templateId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The template whose content the page starts with. Without it the page is empty."
+        }
+      },
+      "required": [
+        "title",
+        "parentKind",
+        "parentId"
+      ]
+    },
+    "PageServiceMovePageBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the page that the move started from. Send it exactly as received."
+        },
+        "parentKind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ]
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "beforeId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The ID of the page at the destination that this one goes before. Absent for the last place."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "parentKind",
+        "parentId"
+      ]
+    },
+    "PageServiceSharePageBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the page that the change started from. Send it exactly as received."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "inherited",
+            "private",
+            "restricted"
+          ]
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SharePageRequestPerson"
+          },
+          "description": "Those selected for a restricted page from now on, at most 200 and each once."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "visibility"
+      ]
+    },
+    "PageServiceUpdatePageBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the page that the edit started from. Send it exactly as received."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "PageTemplateServiceCreatePageTemplateBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "description": "The project whose pages can start with it. Empty for every page of the workspace. It never changes."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The page whose content the template copies. Without it the template is empty."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "PageTemplateServiceCreatePageTemplateDownloadLinkBody": {
+      "type": "object",
+      "properties": {
+        "parentKind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ],
+          "description": "Where a page is to start. Without it the template has to be one that the caller manages."
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "PageTemplateServiceUpdatePageTemplateBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the template that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The page whose present content replaces that of the template."
+        },
+        "content": {
+          "type": "object",
+          "description": "Replaces the content, in the JSON form of the editor. Name no page_id with it. Files that it no longer names leave the template.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        }
+      },
+      "description": "UpdatePageTemplateRequest changes the fields that are present.",
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "PageVersionServiceCreatePageVersionBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "PageVersionServiceRestorePageVersionBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the page that the caller decided on. Without it the version replaces whatever is there.",
+          "minimum": 0
+        }
+      }
+    },
+    "PageVersionServiceUpdatePageVersionBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Empty to remove the name.",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "PageVersionServiceUpdatePageVersionSettingsBody": {
+      "type": "object",
+      "properties": {
+        "retentionDays": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Days of 24 hours.",
+          "maximum": 3650,
+          "minimum": 1
+        }
+      },
+      "required": [
+        "retentionDays"
+      ]
+    },
+    "PageVersionViewAuthor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "Author is somebody who wrote on the page.",
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "PageVersionViewRestoredVersion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent once that version is gone."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "RestoredVersion is the version that was restored.",
+      "required": [
+        "createdAt"
+      ]
     },
     "PreviewAssignmentRequestProposed": {
       "type": "object",
@@ -12712,12 +15913,13 @@
           "type": "string",
           "enum": [
             "work_item",
+            "page",
             "comment"
           ]
         },
         "isAvailable": {
           "type": "boolean",
-          "description": "False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent."
+          "description": "False while the caller cannot reach it: without access, in the Trash or deleted. Then item, page and comment are absent."
         },
         "item": {
           "$ref": "#/definitions/ReminderSourceItem",
@@ -12725,6 +15927,10 @@
         },
         "comment": {
           "$ref": "#/definitions/ReminderSourceComment"
+        },
+        "page": {
+          "$ref": "#/definitions/SourceRemindedPage",
+          "description": "The page, or the one of the comment."
         }
       },
       "description": "Source is what the reminder is about, as the caller may see it now.",
@@ -13024,6 +16230,39 @@
         "updatedAt"
       ]
     },
+    "SourcePagePassage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quote": {
+          "type": "string",
+          "description": "The text that was selected."
+        }
+      },
+      "required": [
+        "id",
+        "quote"
+      ]
+    },
+    "SourceRemindedPage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ]
+    },
     "StatusCategoryServiceArrangeStatusCategoriesBody": {
       "type": "object",
       "properties": {
@@ -13174,7 +16413,7 @@
       "properties": {
         "parentId": {
           "type": "string",
-          "description": "Another folder of the same project, or empty for its root. Without it a folder\nor list returns to where it was. A project and a work item take none."
+          "description": "Another folder of the same project, or empty for its root. Without it a folder\nor list returns to where it was. For a page it can be another page as well. A project\nand a work item take none."
         }
       }
     },
@@ -13256,6 +16495,10 @@
               "module.manage",
               "page.view",
               "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete",
               "comment.create",
               "comment.moderate",
               "attachment.create",
@@ -13285,6 +16528,76 @@
         "id",
         "kind",
         "projectId",
+        "parentId",
+        "pathOnly",
+        "permissions"
+      ]
+    },
+    "TreePage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parentKind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ],
+          "description": "What directly contains the page, as in PageView."
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "pathOnly": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "inherited",
+            "private",
+            "restricted"
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "page.view",
+              "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete"
+            ]
+          },
+          "description": "What the caller may do with the page. Empty for a path."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "parentKind",
         "parentId",
         "pathOnly",
         "permissions"
@@ -13346,6 +16659,10 @@
               "module.manage",
               "page.view",
               "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete",
               "comment.create",
               "comment.moderate",
               "attachment.create",
@@ -14626,6 +17943,47 @@
         "itemTitle"
       ]
     },
+    "WorkItemViewSourcePage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        },
+        "comment": {
+          "$ref": "#/definitions/WorkItemViewSourcePageComment",
+          "description": "Exactly one of the two is there."
+        },
+        "passage": {
+          "$ref": "#/definitions/SourcePagePassage"
+        }
+      },
+      "description": "SourcePage is a page with the comment or the text from which the work item was created.",
+      "required": [
+        "id",
+        "title"
+      ]
+    },
+    "WorkItemViewSourcePageComment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id",
+        "threadId"
+      ]
+    },
     "WorkItemViewTransitions": {
       "type": "array",
       "items": {
@@ -15428,6 +18786,10 @@
         "canResolve": {
           "type": "boolean",
           "description": "Whether the caller may resolve and reopen the thread."
+        },
+        "passage": {
+          "$ref": "#/definitions/v1PagePassage",
+          "description": "The text of the page that the thread is about. Absent for one about the whole page, and on a work item."
         }
       },
       "required": [
@@ -15457,7 +18819,7 @@
         },
         "body": {
           "type": "string",
-          "description": "Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text."
+          "description": "Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text."
         },
         "mentions": {
           "type": "array",
@@ -15465,7 +18827,7 @@
             "type": "object",
             "$ref": "#/definitions/v1TextMention"
           },
-          "description": "Those whom the body mentions and who may view the work item now, by their present names. Show no name for any other mention in the body."
+          "description": "Those whom the body mentions and who may view the work item or page now, by their present names. Show no name for any other mention in the body."
         },
         "attachments": {
           "type": "array",
@@ -15473,7 +18835,7 @@
             "type": "object",
             "$ref": "#/definitions/v1TextAttachment"
           },
-          "description": "The files of the work item to which the body refers."
+          "description": "The files of the work item or page to which the body refers."
         },
         "reactions": {
           "type": "array",
@@ -15533,7 +18895,7 @@
           "description": "Whether the caller may create a work item from the comment, in a list where they may create one."
         }
       },
-      "description": "CommentView is one comment. A deleted one, which only stays while it has replies, has an\nempty body and neither an author nor reactions.",
+      "description": "CommentView is one comment on a work item or a page. A deleted one, which only stays while it has replies, has an\nempty body and neither an author nor reactions.",
       "required": [
         "id",
         "threadId",
@@ -16312,7 +19674,7 @@
             "due_dates",
             "followed_items"
           ],
-          "description": "assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a work item that the caller follows."
+          "description": "assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a work item, or news of the discussion of a page, that the caller follows."
         },
         "inbox": {
           "type": "boolean",
@@ -16359,7 +19721,8 @@
             "destination",
             "project",
             "folder",
-            "list"
+            "list",
+            "page"
           ]
         },
         "id": {
@@ -16628,7 +19991,7 @@
           "description": "The latest 5 of them, the newest first."
         }
       },
-      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item. A reminder has an entry of its own.",
+      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item or page. A reminder has an entry of its own.",
       "required": [
         "groupKey",
         "count",
@@ -16878,7 +20241,7 @@
         },
         "canComment": {
           "type": "boolean",
-          "description": "Whether the caller may comment on the work item now."
+          "description": "Whether the caller may comment on the work item or page now."
         }
       },
       "required": [
@@ -17063,6 +20426,37 @@
         "limit"
       ]
     },
+    "v1ListMentionableMembersResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1MentionableMember"
+          },
+          "description": "By name."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListModuleItemsResponse": {
       "type": "object",
       "properties": {
@@ -17100,6 +20494,75 @@
         "type": "object",
         "$ref": "#/definitions/v1SessionView"
       }
+    },
+    "v1ListPageTemplatesResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1PageTemplateView"
+      },
+      "description": "By name."
+    },
+    "v1ListPageVersionsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageVersionView"
+          },
+          "description": "The latest first."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListPagesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
     },
     "v1ListPermissionsResponse": {
       "type": "array",
@@ -17216,6 +20679,13 @@
         "page",
         "limit"
       ]
+    },
+    "v1ListRecentPagesResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1RecentPage"
+      }
     },
     "v1ListRemindersResponse": {
       "type": "object",
@@ -17748,6 +21218,27 @@
         "email"
       ]
     },
+    "v1MentionableMember": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        }
+      },
+      "description": "MentionableMember is a member who can view a page.",
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
     "v1ModuleLink": {
       "type": "object",
       "properties": {
@@ -17999,7 +21490,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "description": "The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."
+          "description": "The IDs of the projects, folders and pages that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."
         }
       },
       "required": [
@@ -18079,6 +21570,10 @@
               "module.manage",
               "page.view",
               "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete",
               "comment.create",
               "comment.moderate",
               "attachment.create",
@@ -18099,7 +21594,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/NodeViewAncestor"
+            "$ref": "#/definitions/v1NodeViewAncestor"
           },
           "description": "From the project down to the parent."
         },
@@ -18130,6 +21625,40 @@
         "updatedAt"
       ]
     },
+    "v1NodeViewAncestor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder"
+          ]
+        },
+        "pathOnly": {
+          "type": "boolean",
+          "description": "Whether the caller may know no more than its place."
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent for a path."
+        },
+        "identifier": {
+          "type": "string",
+          "description": "Absent for a path and for a folder."
+        }
+      },
+      "description": "Ancestor is the project or a folder that contains the node.",
+      "required": [
+        "id",
+        "kind",
+        "pathOnly"
+      ]
+    },
     "v1Notification": {
       "type": "object",
       "properties": {
@@ -18149,7 +21678,7 @@
             "subscribed",
             "reminder"
           ],
-          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first."
+          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first."
         },
         "actor": {
           "$ref": "#/definitions/v1WorkItemViewPerson",
@@ -18157,7 +21686,7 @@
         },
         "item": {
           "$ref": "#/definitions/v1NotificationItem",
-          "description": "The work item with its present key and title. Absent for a reminder that stands alone."
+          "description": "The work item with its present key and title. Absent for a reminder, and for what is about a page."
         },
         "comment": {
           "$ref": "#/definitions/v1NotificationComment",
@@ -18169,7 +21698,7 @@
         },
         "excerpt": {
           "type": "string",
-          "description": "Up to 200 characters of the comment, or of the description that mentions the caller, as it is now and without formatting. Empty for any other notification."
+          "description": "Up to 200 characters of the comment, or of the description or page that mentions the caller, as it is now and without formatting. Empty for any other notification."
         },
         "isRead": {
           "type": "boolean"
@@ -18193,6 +21722,10 @@
         "dueDate": {
           "type": "string",
           "description": "The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one."
+        },
+        "page": {
+          "$ref": "#/definitions/NotificationNotifiedPage",
+          "description": "The page with its present title, also for a comment there. Absent for anything else. A mention without a comment is in the text of the page."
         }
       },
       "description": "Notification tells one recipient about one event.",
@@ -18315,6 +21848,666 @@
         "projects",
         "digestHour",
         "timeZone"
+      ]
+    },
+    "v1PageBlockChange": {
+      "type": "object",
+      "properties": {
+        "change": {
+          "type": "string",
+          "enum": [
+            "unchanged",
+            "added",
+            "removed",
+            "changed"
+          ],
+          "description": "unchanged, added, removed or changed."
+        },
+        "node": {
+          "type": "object",
+          "description": "The block as the editor reads it, the earlier one when it is removed. That of a changed\nblock has no content: children or text have it.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "former": {
+          "type": "object",
+          "description": "The earlier type and attributes of a changed block, unless these are the same.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageBlockChange"
+          },
+          "description": "What a changed block holds, when that is blocks."
+        },
+        "text": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageTextChange"
+          },
+          "description": "What a changed block holds, when that is text."
+        }
+      },
+      "description": "PageBlockChange is a block of a comparison.",
+      "required": [
+        "change",
+        "node",
+        "children",
+        "text"
+      ]
+    },
+    "v1PageComparison": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/definitions/v1PageVersionView"
+        },
+        "to": {
+          "$ref": "#/definitions/v1PageVersionView",
+          "description": "Absent for the comparison with what is on the page now."
+        },
+        "toRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "That of the page for the later state."
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageBlockChange"
+          },
+          "description": "The blocks at the top of both states, in their order."
+        },
+        "simplified": {
+          "type": "boolean",
+          "description": "Whether the states differ so much that some blocks count as removed and added although\nparts of them are the same."
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageReference"
+          },
+          "description": "What either state refers to, each once, as far as the caller may know it now."
+        }
+      },
+      "description": "PageComparison says what changed on a page between two of its states.",
+      "required": [
+        "from",
+        "toRevision",
+        "blocks",
+        "simplified",
+        "references"
+      ]
+    },
+    "v1PageContentView": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Every stored edit adds one. A page that nobody wrote on has 0."
+        },
+        "content": {
+          "type": "object",
+          "description": "The document as the editor reads it: type is \"doc\" and content holds the blocks.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "text": {
+          "type": "string",
+          "description": "The text alone, with one line for each block."
+        }
+      },
+      "description": "PageContentView is what is on a page at one revision.",
+      "required": [
+        "revision",
+        "content",
+        "text"
+      ]
+    },
+    "v1PageOwner": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "PageOwner is the member who created a page.",
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "v1PagePassage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quote": {
+          "type": "string",
+          "description": "The first 1000 characters of what somebody selected, as plain text. A mention in it is @… and another reference …. It stays when the page changes."
+        },
+        "place": {
+          "$ref": "#/definitions/PagePassageWhereabouts",
+          "description": "Where the text is now. Absent once it is gone from the page."
+        }
+      },
+      "description": "PagePassage is a piece of the text of a page to which a thread or a work item refers.",
+      "required": [
+        "id",
+        "quote"
+      ]
+    },
+    "v1PageReference": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "user",
+            "page",
+            "work_item",
+            "attachment"
+          ],
+          "description": "user for a mention, page, work_item, or attachment for an image, a video and a file."
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether the caller may see it now. Otherwise nothing but the ID is there, which is also so for an ID that nothing has."
+        },
+        "name": {
+          "type": "string",
+          "description": "The present name or title. Absent unless it is available."
+        },
+        "key": {
+          "type": "string",
+          "description": "The present key of a work item. Absent for anything else."
+        },
+        "contentType": {
+          "type": "string",
+          "description": "The media type and size of a file. Absent for anything else."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "A whole number, like AttachmentView.size_bytes."
+        }
+      },
+      "description": "PageReference is something to which the nodes of a content refer by its ID.",
+      "required": [
+        "kind",
+        "id",
+        "available"
+      ]
+    },
+    "v1PageReferences": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageReference"
+          }
+        }
+      },
+      "description": "PageReferences are what a page refers to at one revision, each once.",
+      "required": [
+        "revision",
+        "items"
+      ]
+    },
+    "v1PageSelection": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "format": "byte",
+          "description": "One end of the selection in the Yjs document of the page: the bytes of Y.encodeRelativePosition in Base64. The two can come in either order, but the server has to have stored the text."
+        },
+        "end": {
+          "type": "string",
+          "format": "byte",
+          "description": "The other end, like start."
+        }
+      },
+      "description": "PageSelection is a selected text of a page between two positions, each as Y.encodeRelativePosition\nwrites it for the document of the page.",
+      "required": [
+        "start",
+        "end"
+      ]
+    },
+    "v1PageSharing": {
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "inherited",
+            "private",
+            "restricted"
+          ]
+        },
+        "inheritedFrom": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The page above whose audience this one follows. Absent when it chose its own and when the roles decide."
+        },
+        "owner": {
+          "$ref": "#/definitions/v1PageOwner",
+          "description": "Absent once the account is deleted."
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageSharingPerson"
+          },
+          "description": "By name."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "That of the page."
+        }
+      },
+      "description": "PageSharing says who can open a page.",
+      "required": [
+        "visibility",
+        "people",
+        "updatedAt"
+      ]
+    },
+    "v1PageSharingPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "page.view",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete"
+            ]
+          }
+        }
+      },
+      "description": "Person is somebody selected for a restricted page.",
+      "required": [
+        "id",
+        "name",
+        "email",
+        "permissions"
+      ]
+    },
+    "v1PageSubscription": {
+      "type": "object",
+      "properties": {
+        "isFollowing": {
+          "type": "boolean"
+        }
+      },
+      "description": "PageSubscription is whether the caller follows a page.",
+      "required": [
+        "isFollowing"
+      ]
+    },
+    "v1PageTemplateContentView": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "That of the template."
+        },
+        "content": {
+          "type": "object",
+          "description": "The document as the editor reads it: type is \"doc\" and content holds the blocks.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageReference"
+          },
+          "description": "What the content refers to, as far as the caller may know it now. The files are those of the template."
+        }
+      },
+      "description": "PageTemplateContentView is what pages from a template start with.",
+      "required": [
+        "updatedAt",
+        "content",
+        "references"
+      ]
+    },
+    "v1PageTemplateView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Empty for a template of the whole workspace."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "name",
+        "description",
+        "updatedAt"
+      ]
+    },
+    "v1PageTextChange": {
+      "type": "object",
+      "properties": {
+        "change": {
+          "type": "string",
+          "enum": [
+            "unchanged",
+            "added",
+            "removed",
+            "changed"
+          ],
+          "description": "unchanged, added, removed or changed, which is the same text in another format."
+        },
+        "node": {
+          "type": "object",
+          "description": "A text or another node in a line, as the editor reads it.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "former": {
+          "type": "object",
+          "description": "The node with its earlier format. Only for changed.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        }
+      },
+      "description": "PageTextChange is a piece of the text of a changed block.",
+      "required": [
+        "change",
+        "node"
+      ]
+    },
+    "v1PageVersionContentView": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "#/definitions/v1PageVersionView"
+        },
+        "content": {
+          "type": "object",
+          "description": "The document as PageContentView has it.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "text": {
+          "type": "string"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageReference"
+          },
+          "description": "What the content refers to, as far as the caller may know it now."
+        }
+      },
+      "description": "PageVersionContentView is a version with what was on the page.",
+      "required": [
+        "version",
+        "content",
+        "text",
+        "references"
+      ]
+    },
+    "v1PageVersionSettings": {
+      "type": "object",
+      "properties": {
+        "retentionDays": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "retentionDays"
+      ]
+    },
+    "v1PageVersionView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "That of the page when it had this content. A recovered version was never on the page and has the\nrevision with which the last edit in it arrived."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "automatic",
+            "named",
+            "restored",
+            "recovered"
+          ],
+          "description": "How the version came about: automatic, named, restored or recovered. A recovered one holds what\npeople wrote in a block without knowing that a restoration had replaced it. It gathers their\nedits, so its content can still grow."
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent without one."
+        },
+        "authors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/PageVersionViewAuthor"
+          },
+          "description": "Who changed the page since the version before, or wrote what was recovered, by name. Deleted\naccounts are left out."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the cleanup removes it, by the current retention. Absent for the latest version and for\none with a name."
+        },
+        "restoredFrom": {
+          "$ref": "#/definitions/PageVersionViewRestoredVersion",
+          "description": "Only for the kind restored."
+        }
+      },
+      "description": "PageVersionView is a version of a page without its content.",
+      "required": [
+        "id",
+        "revision",
+        "kind",
+        "authors",
+        "createdAt"
+      ]
+    },
+    "v1PageView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parentKind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ],
+          "description": "What directly contains the page."
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Empty for the default icon."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "inherited",
+            "private",
+            "restricted"
+          ]
+        },
+        "owner": {
+          "$ref": "#/definitions/v1PageOwner",
+          "description": "Absent once the account is deleted."
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "page.view",
+              "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete"
+            ]
+          },
+          "description": "What the caller may do with the page."
+        },
+        "ancestors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageViewAncestor"
+          },
+          "description": "From the project down to the parent."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "PageView is a page as the caller may see it.",
+      "required": [
+        "id",
+        "projectId",
+        "parentKind",
+        "parentId",
+        "title",
+        "icon",
+        "visibility",
+        "permissions",
+        "ancestors",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1PageViewAncestor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ]
+        },
+        "pathOnly": {
+          "type": "boolean",
+          "description": "Whether the caller may know no more than its place."
+        },
+        "name": {
+          "type": "string",
+          "description": "The title of a page. Absent for a path."
+        },
+        "identifier": {
+          "type": "string",
+          "description": "Absent for anything but a project that is no path."
+        }
+      },
+      "description": "Ancestor is the project, a folder or a page that contains the page.",
+      "required": [
+        "id",
+        "kind",
+        "pathOnly"
       ]
     },
     "v1Permissions": {
@@ -18535,6 +22728,10 @@
               "module.manage",
               "page.view",
               "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete",
               "comment.create",
               "comment.moderate",
               "attachment.create",
@@ -18712,6 +22909,23 @@
         "workspace",
         "createdAt",
         "expiresAt"
+      ]
+    },
+    "v1RecentPage": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/definitions/v1PageView"
+        },
+        "openedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "RecentPage is a page with the time when the caller last opened it.",
+      "required": [
+        "page",
+        "openedAt"
       ]
     },
     "v1RefreshRequest": {
@@ -18976,7 +23190,11 @@
         "commentId": {
           "type": "string",
           "format": "uuid",
-          "description": "A comment of the work item."
+          "description": "A comment on the work item or page."
+        },
+        "pageId": {
+          "type": "string",
+          "format": "uuid"
         }
       },
       "description": "ReminderTarget names what a reminder is about. Without any member it is about nothing."
@@ -19486,6 +23704,33 @@
         "activeIdentity"
       ]
     },
+    "v1SharePageRequestPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "page.view",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete"
+            ]
+          },
+          "description": "Everybody selected may view the page, whether it is named or not."
+        }
+      },
+      "description": "Person is a member to select for a restricted page.",
+      "required": [
+        "id"
+      ]
+    },
     "v1StatusCategories": {
       "type": "array",
       "items": {
@@ -19870,7 +24115,8 @@
             "project",
             "folder",
             "list",
-            "work_item"
+            "work_item",
+            "page"
           ],
           "description": "What was deleted."
         },
@@ -19880,7 +24126,7 @@
         },
         "name": {
           "type": "string",
-          "description": "The title of a work item."
+          "description": "The title of a work item or page."
         },
         "projectId": {
           "type": "string",
@@ -19974,12 +24220,21 @@
             "$ref": "#/definitions/TreeNode"
           },
           "description": "Each below its parent, and those with the same parent in their order."
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TreePage"
+          },
+          "description": "Each below what contains it, and those with the same parent in their order."
         }
       },
-      "description": "Tree holds what the caller finds in a workspace. A project or folder that only\nleads to something they may see is a path, without the optional fields.",
+      "description": "Tree holds what the caller finds in a workspace. A project, folder or page that only\nleads to something they may see is a path, without the optional fields.",
       "required": [
         "projects",
-        "nodes"
+        "nodes",
+        "pages"
       ]
     },
     "v1UpdateAdmissionSettingsRequest": {
@@ -21338,6 +25593,10 @@
         "sourceComment": {
           "$ref": "#/definitions/WorkItemViewSourceComment",
           "description": "The comment from which the work item was created. Absent for any other one, when the caller may not view the work item with the comment, and in a list of work items. The comment may be deleted while its thread is there."
+        },
+        "sourcePage": {
+          "$ref": "#/definitions/WorkItemViewSourcePage",
+          "description": "The page from which the work item was created, with the comment there or the text that somebody selected. Absent for any other one, when the caller may not view the page, and in a list of work items."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
@@ -21714,6 +25973,10 @@
             "module.manage",
             "page.view",
             "page.create",
+            "page.comment",
+            "page.edit",
+            "page.share",
+            "page.delete",
             "comment.create",
             "comment.moderate",
             "attachment.create",
@@ -21864,6 +26127,10 @@
             "module.manage",
             "page.view",
             "page.create",
+            "page.comment",
+            "page.edit",
+            "page.share",
+            "page.delete",
             "comment.create",
             "comment.moderate",
             "attachment.create",
@@ -22060,6 +26327,14 @@
             "PROJECT_CHANGED",
             "PROJECT_ARCHIVED",
             "TREE_CHANGED",
+            "PAGE_CHANGED",
+            "PAGE_OWNER_EXCLUDED",
+            "PAGE_HIDDEN_SUB_PAGES",
+            "PAGE_TEMPLATE_CHANGED",
+            "PAGE_VERSION_NAMED",
+            "PAGE_VERSION_UNUSABLE",
+            "PAGE_EXPORT_TOO_LARGE",
+            "PAGE_EXPORT_BUSY",
             "MOVE_INTO_DESCENDANT",
             "MOVE_OUTSIDE_PROJECT",
             "RESTORE_PARENT_UNAVAILABLE",

@@ -47,7 +47,7 @@ function handleAttached({ name }: RichTextName): void {
 
 const { uploads, remainingLimits, add, retry, cancel } = useAttachmentUploads(
   attachments,
-  props.openItem,
+  () => props.openItem.reload(),
   handleAttached,
 );
 

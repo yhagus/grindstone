@@ -1,3 +1,5 @@
+import type { LiveMessage } from "~/utils/liveConnection";
+
 /** How many threads or replies appear at once, and the most that the API puts into one answer. */
 const ENTRIES_AT_ONCE = 20;
 const MOST_ENTRIES = 100;
@@ -20,7 +22,8 @@ export interface Discussion {
   loadReplies(thread: CommentThread, direction: ReplyDirection): Promise<void>;
   /** Asks the API again for as much as is shown. */
   reload(): Promise<unknown>;
-  start(body: string): Promise<void>;
+  /** Starts a thread, on a page possibly about a passage of its text. */
+  start(comment: Omit<NewComment, "threadId">): Promise<void>;
   reply(thread: CommentThread, body: string): Promise<void>;
   /** `updatedAt` is that of the comment when the edit started. */
   edit(comment: WorkItemComment, updatedAt: string, body: string): Promise<void>;
@@ -36,8 +39,13 @@ export interface Discussion {
 
 interface DiscussionOptions {
   workspaceId: string;
-  /** The open work item. Each answer about it can bring other rights here. */
-  readItem: () => WorkItem;
+  requests: CommentRequests;
+  /** Gives another value whenever what the user may do here can have changed. */
+  readRights: () => unknown;
+  /** Whether the live message says that this discussion changed. */
+  isAbout: (message: LiveMessage) => boolean;
+  /** Whether to load every thread at once, and not only on request. */
+  isWhole?: boolean;
   /** The comment that the address names. */
   readLinkedId: () => string | undefined;
   /** Whether the user is typing something that belongs to a comment, which then stays without its text. */
@@ -54,26 +62,18 @@ interface DiscussionState {
 }
 
 /**
- * The discussion of the open work item. It follows the live connection: whatever changes, as much is loaded
+ * The discussion of the open work item or page. It follows the live connection: whatever changes, as much is loaded
  * again as was there before.
  */
 export function useDiscussion({
   workspaceId,
-  readItem,
+  requests,
+  readRights,
+  isAbout,
+  isWhole = false,
   readLinkedId,
   isNeeded,
 }: DiscussionOptions): Discussion {
-  const { $api } = useNuxtApp();
-  const path = { workspaceId, itemId: readItem().id };
-
-  function readPage(limit: number, cursor?: string) {
-    return unwrap(
-      $api.GET("/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comment-threads", {
-        params: { path, query: { limit, cursor } },
-      }),
-    );
-  }
-
   /** The thread of a comment, or `undefined` when there is none for this user. */
   async function readThread(
     commentId: string,
@@ -81,12 +81,7 @@ export function useDiscussion({
   ): Promise<CommentThread | undefined> {
     noteRequests(1);
     try {
-      return await unwrap(
-        $api.GET(
-          "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/thread",
-          { params: { path: { ...path, commentId } } },
-        ),
-      );
+      return await requests.readThread(commentId);
     } catch (refusal) {
       if (isUnavailableAddress(refusal)) return undefined;
       throw refusal;
@@ -101,14 +96,7 @@ export function useDiscussion({
   ): Promise<CommentReplies> | undefined {
     const cursor = direction === "earlier" ? replies.previousCursor : replies.nextCursor;
     if (!cursor) return undefined;
-    return unwrap(
-      $api.GET(
-        "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/replies",
-        {
-          params: { path: { ...path, commentId: comment.id }, query: { limit, cursor } },
-        },
-      ),
-    );
+    return requests.listReplies(comment.id, { limit, cursor });
   }
 
   /** Loads the replies between those in `fresh` and the ends of what was shown. */
@@ -171,11 +159,14 @@ export function useDiscussion({
   async function readThreads(before: DiscussionState | undefined, noteRequests: NoteRequests) {
     const shown = before?.threads ?? [];
     noteRequests(1);
-    let page = await readPage(toLimit(shown.length));
+    let page = await requests.listThreads({
+      limit: isWhole ? MOST_ENTRIES : toLimit(shown.length),
+    });
     let items = page.items;
-    while (page.nextCursor && !reachesAsFar(items, shown)) {
+    const isEnough = (): boolean => !isWhole && reachesAsFar(items, shown);
+    while (page.nextCursor && !isEnough()) {
       noteRequests(1);
-      page = await readPage(MOST_ENTRIES, page.nextCursor);
+      page = await requests.listThreads({ limit: MOST_ENTRIES, cursor: page.nextCursor });
       items = [...items, ...page.items];
     }
     const fresh = await Promise.all(
@@ -221,10 +212,10 @@ export function useDiscussion({
   });
 
   // What the user may do can change without another revision, so each answer of the API counts.
-  watch([readItem, readLinkedId], () => void load(), { immediate: true });
+  watch([readRights, readLinkedId], () => void load(), { immediate: true });
   const reading = createLiveReading(load, estimateRequests);
   useLiveUpdates(workspaceId, (message) => {
-    if (message.type === "comments" && message.changed.includes(path.itemId)) reading.request();
+    if (isAbout(message)) reading.request();
     if (message.type !== "work_items") return;
     const named = new Set([...message.changed, ...message.removed]);
     // The titles of the work items that came from a comment change and go with those.
@@ -295,10 +286,6 @@ export function useDiscussion({
     }
   }
 
-  function toParams({ id }: WorkItemComment) {
-    return { path: { ...path, commentId: id } };
-  }
-
   return {
     threads: computed(() =>
       state.value?.threads.filter(({ comment }) => comment.id !== state.value?.linked?.comment.id),
@@ -311,7 +298,10 @@ export function useDiscussion({
     reload: () => load(),
     loadMore: () =>
       extend(
-        ({ nextCursor }) => (nextCursor ? readPage(ENTRIES_AT_ONCE, nextCursor) : undefined),
+        ({ nextCursor }) =>
+          nextCursor
+            ? requests.listThreads({ limit: ENTRIES_AT_ONCE, cursor: nextCursor })
+            : undefined,
         (shown, { items, nextCursor }) => ({
           ...shown,
           threads: [
@@ -338,26 +328,12 @@ export function useDiscussion({
         },
       );
     },
-    async start(body) {
-      await sendChange(() =>
-        unwrap(
-          $api.POST("/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments", {
-            params: { path },
-            body: { body },
-          }),
-        ),
-      );
+    async start(comment) {
+      await sendChange(() => requests.create(comment));
       await load();
     },
     async reply({ comment }, body) {
-      const added = await sendChange(() =>
-        unwrap(
-          $api.POST("/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments", {
-            params: { path },
-            body: { body, threadId: comment.id },
-          }),
-        ),
-      );
+      const added = await sendChange(() => requests.create({ body, threadId: comment.id }));
       const isGapLeft = listShownThreads().some(
         (thread) => thread.comment.id === comment.id && thread.replies.nextCursor,
       );
@@ -365,75 +341,33 @@ export function useDiscussion({
       // The replies between those that were shown and this one follow with the next answer.
       if (isGapLeft) await load();
     },
-    async edit(comment, updatedAt, body) {
-      const changed = await sendChange(() =>
-        unwrap(
-          $api.PATCH("/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", {
-            params: toParams(comment),
-            body: { updatedAt, body },
-          }),
-        ),
-      );
-      updateThread(comment.threadId, (thread) => replaceComment(thread, changed));
+    async edit({ id, threadId }, updatedAt, body) {
+      const changed = await sendChange(() => requests.edit(id, { updatedAt, body }));
+      updateThread(threadId, (thread) => replaceComment(thread, changed));
     },
-    async remove(comment) {
-      await sendChange(() =>
-        unwrap(
-          $api.DELETE("/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", {
-            params: toParams(comment),
-          }),
-        ),
-      );
+    async remove({ id }) {
+      await sendChange(() => requests.remove(id));
       await load();
     },
-    async react(comment, reaction, isOn) {
-      const address =
-        "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}";
-      const params = { path: { ...path, commentId: comment.id, reaction } };
-      const changed = await sendChange(() =>
-        unwrap(isOn ? $api.PUT(address, { params }) : $api.DELETE(address, { params })),
-      );
-      updateThread(comment.threadId, (thread) => replaceComment(thread, changed));
+    async react({ id, threadId }, reaction, isOn) {
+      const changed = await sendChange(() => requests.react(id, reaction, isOn));
+      updateThread(threadId, (thread) => replaceComment(thread, changed));
     },
-    async assign(comment, userId) {
-      const address =
-        "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment";
-      const params = toParams(comment);
-      const changed = await sendChange(() =>
-        unwrap(
-          userId === undefined
-            ? $api.DELETE(address, { params })
-            : $api.PUT(address, { params, body: { userId } }),
-        ),
-      );
-      updateThread(comment.threadId, (thread) => replaceComment(thread, changed));
+    async assign({ id, threadId }, userId) {
+      const changed = await sendChange(() => requests.assign(id, userId));
+      updateThread(threadId, (thread) => replaceComment(thread, changed));
     },
-    async completeAssignment(comment, isDone) {
-      const address =
-        "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment/completion";
-      const params = toParams(comment);
-      const changed = await sendChange(() =>
-        unwrap(isDone ? $api.PUT(address, { params }) : $api.DELETE(address, { params })),
-      );
-      updateThread(comment.threadId, (thread) => replaceComment(thread, changed));
+    async completeAssignment({ id, threadId }, isDone) {
+      const changed = await sendChange(() => requests.completeAssignment(id, isDone));
+      updateThread(threadId, (thread) => replaceComment(thread, changed));
     },
     async pin({ comment }, isPinned) {
-      const address =
-        "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin";
-      const params = toParams(comment);
-      await sendChange(() =>
-        unwrap(isPinned ? $api.PUT(address, { params }) : $api.DELETE(address, { params })),
-      );
+      await sendChange(() => requests.pin(comment.id, isPinned));
       // It has another place among the threads.
       await load();
     },
     async resolve({ comment }, isResolved) {
-      const address =
-        "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution";
-      const params = toParams(comment);
-      const changed = await sendChange(() =>
-        unwrap(isResolved ? $api.PUT(address, { params }) : $api.DELETE(address, { params })),
-      );
+      const changed = await sendChange(() => requests.resolve(comment.id, isResolved));
       // The answer has only the latest replies.
       updateThread(comment.id, ({ replies }) => ({ ...changed, replies }));
     },

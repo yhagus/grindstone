@@ -136,8 +136,8 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 
 The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay on the device, below `account:` like the copies in [Preferences](#preferences), so the next user of the device starts with the defaults.
 
-- In a workspace, a section with a title can be hidden and moved. `<SidebarSettings>` does that with buttons, which work with a mouse, a finger and the keyboard. The star beside a link makes it a favorite. Projects, folders and lists become one through their menu, and all favorites share one order.
-- Hiding a section takes it out of the sidebar, the drawer and the bottom navigation, never out of reach: its screens stay open at their address, and the search of the sidebar still finds them. It also finds projects, folders and lists by name. It changes no permission.
+- In a workspace, a section with a title can be hidden and moved. `<SidebarSettings>` does that with buttons, which work with a mouse, a finger and the keyboard. The star beside a link makes it a favorite. Projects, folders, lists and pages become one through their menu, and all favorites share one order.
+- Hiding a section takes it out of the sidebar, the drawer and the bottom navigation, never out of reach: its screens stay open at their address, and the search of the sidebar still finds them. It also finds projects, folders, lists and pages by name. It changes no permission.
 - The API leaves out favorites that the user may not open now, and they return with the permission. When it refuses a list with such a favorite, the application loads the list and the permissions again and keeps the rest of the change.
 - While the permissions load, the sidebar leaves out what needs one. A change then still sends the whole arrangement, with the favorites and sections that are not in sight.
 - The section of the page that opens is always unfolded, without changing what is saved.
@@ -267,7 +267,7 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 `$live`, in `app/utils/liveConnection.ts`, is the one connection of the tab to `GET /api/v1/live`. The [README of the API](../README.md#live-updates) lists the messages and close codes. It knows nothing about work items: whatever else follows changes in a workspace uses it too.
 
 - `useLiveUpdates(workspaceId, listener)` listens for as long as the component is open. The connection is open only while somebody listens. In a workspace that is always so, because the frame listens for the counter of the [inbox](#inbox).
-- A message has IDs and never values. Ask the API for those, through `createLiveReading()`: it merges messages that come together, waits when they would cost too many requests, and reads nothing in a tab that nobody sees. What it calls to read passes each request that it sends to `noteRequests()`. What was missed there is read once, when the user returns. `useLiveReload()` does that for one answer, `useLiveItems()` for a section that shows other work items, `useLiveComments()` for what a comment changes, `useSourceAccess()` for the comment that is becoming a work item, and `useLiveWorkspace()` for the workspace, its permissions and its tree. That one also takes the workspace away when the membership ends.
+- A message has IDs and never values. Ask the API for those, through `createLiveReading()`: it merges messages that come together, waits when they would cost too many requests, and reads nothing in a tab that nobody sees. What it calls to read passes each request that it sends to `noteRequests()`. What was missed there is read once, when the user returns. `useLiveReload()` does that for one answer, `useLiveItems()` for a section that shows other work items, `useLiveComments()` for what a comment changes, `useSourceAccess()` for the comment that is becoming a work item, and `useLiveWorkspace()` for the workspace, its permissions and its tree, which it also reads after a `pages` message. That one also takes the workspace away when the membership ends.
 - Take away what `removed` names, and everything after `refused`, before you ask the API. Drop answers to requests from before that. A list that loads more pages on request holds them with `usePagedReading()`, which does so for its pages too: the discussion, the inbox and the reminders use it. Whatever holds a work item itself, such as an open control or the choice for a bulk edit, uses `useItemAccess()`: it hears of a loss at once, and after a `refresh` or an interruption one request, or two when some are archived or gone, asks which of them the user may still view.
 - Everything that the application reads by itself shares the budget in `app/utils/requestBudget.ts`, over all tabs of the browser: 30 requests at once and 42 a minute after that, of the 100 that the API allows. That includes retries and the return to a tab, for which a page uses `useReadOnReturn()`. What the user does never waits for it. What counts is what is sent: a read takes an estimate when it is planned, and the difference is taken or given back as soon as the read has noted its requests. The check after a change of the user's own counts too, but does not wait. What goes beyond the budget delays later reads by about 45 seconds at most, in addition to their own requests, and a tab that is hidden, closed or loaded again gives back what it has not sent. After a 429, nothing is read by itself for as long as `Retry-After` says, or else for a minute. Only the check of the session on each return is outside of this.
 - `subscribed` comes after each connection. What was read before can be out of date. `untilSubscribed()` lets a first read wait for that, one second at most.
@@ -339,7 +339,7 @@ To edit and create them:
 - `openCreation({ listId, values })` of `useWorkItemCreation()` opens `<WorkItemCreationDialog>` over any page of a workspace. Call it from every place where work comes up, such as a board, with the values that the place decides. Without a list, `findListToOffer()` takes the one that fits the open page. The key C, the menu "Create" and the commands call it too. With `source`, the work item comes from a comment, as [Follow-up of a comment](#follow-up-of-a-comment) explains.
 - `useWorkItemCreationSession()` holds the input of that dialog, also while another dialog is open in its place, and decides what becomes of it: a work item, a draft or, after a question, nothing. When a draft or template is gone, its values become input of the user. A template fills in what the user did not enter, and a question decides about the rest.
 - `/atlas/work-items/drafts` lists the drafts of the user, with `useWorkItemDrafts()`.
-- `useAssignablePeople()` has the people who could be assigned in a list, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
+- `useAssignablePeople()` has the people who could be assigned in a list, `usePeopleForComment()` those for a comment there or on a page, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
 - `<WorkItemHistory>` shows the history, with the names of the time of each change.
 
 ### Formatted text
@@ -350,7 +350,7 @@ A description is restricted Markdown in a string: three levels of headings, bold
 - `parseRichText()` in `app/utils/richText.ts` reads the Markdown for both, with markdown-it. The editor is Tiptap, and `app/utils/richTextSource.ts` writes its document with prosemirror-markdown. The Markdown support of Tiptap itself is not used, because it drops tables and images from the text and does not escape what somebody typed, such as `# 1`.
 - The model changes only when the user edits something. Each block that they leave alone keeps its Markdown to the letter, so an older plain text stays as it is.
 - The text names a person as `[@Name](mention:<user ID>)` and a file of the work item as `[name](attachment:<attachment ID>)`. Pass the names that the API gives for them as `mentions` and `attachments`. A reference without a name shows "someone" or "file", and never the name in the Markdown, which can be of somebody whom the user may not see. Never show the Markdown itself for the same reason.
-- `mentionPlace` lets the user mention the people who could be assigned there, and `files` refer to those files. `openAttachment` gets the ID of a file that the user wants to have.
+- `mentionPlace` lets the user mention the people who could be assigned in the list, or with a `pageId` those who can open that page, and `files` refer to those files. `openAttachment` gets the ID of a file that the user wants to have.
 - Tiptap is loaded with the first editor on the page. Import it only from the components of the editor, so that lists stay light.
 - In a browser test, `descriptionOf()` and `fillDescription()` in `tests/support/richText.ts` find and fill in the editor.
 
@@ -358,7 +358,7 @@ A new work item can mention only people who can view its list, and has no files 
 
 ### Discussions
 
-`<WorkItemDiscussion>` is a section of the open work item. `useDiscussion()` holds its threads and sends every change, and `provideDiscussionContext()` gives both to the parts below: `<DiscussionThread>`, `<DiscussionComment>` and `<CommentForm>`.
+Work items and [pages](#discussions-of-pages) have the same discussion. `<WorkItemDiscussion>` is a section of the open work item, and `<PageDiscussion>` stands beside the text of a page. Each makes a `useDiscussion()`, which holds the threads and sends every change, and a `DiscussionSubject`, which says in what the two differ, such as the files and where to look for people (`readMentionPlace()`). `<DiscussionThreads>` shows them and gives both to the parts below with `provideDiscussionContext()`: `<DiscussionThread>`, `<DiscussionComment>` and `<CommentForm>`. These know nothing about work items or pages. `createWorkItemComments()` and `createPageComments()` in `app/utils/commentRequests.ts` have the addresses of the API.
 
 - `?comment=<ID>` in the address of a work item, also beside `?item=ATL-142` over a list, leads to a comment or reply. Its thread then stands above the others with the replies around it, whichever page it is on. When the comment is not there for the user, the section says so without telling why. `toOpenWorkItem()` drops the parameter, because it belongs to one work item. `<LinkedDiscussionThread>` asks before the user leaves the thread while a file for it is on its way.
 - The live message `comments` names work items whose discussions changed. As much is then loaded again as was shown: pages of threads, and for each thread the replies back to the first one that was there. A `comments` message changes no work item, so lists ignore it. The titles of work items that came from a comment follow `work_items`.
@@ -371,17 +371,18 @@ A new work item can mention only people who can view its list, and has no files 
 
 The menu of a comment assigns it to somebody, with `<CommentAssignmentForm>`, and makes a work item of it. `<CommentFollowUp>` shows below the text who follows it up, whether that is done, and which work items came from it.
 
-- `openCreation({ source: { itemId, commentId } })` opens the usual form for a new work item, from a comment as from its entry in the inbox. It reads the comment first, and starts with its first line as the title and its text as the description.
+- `openCreation({ source: { itemId, commentId } })`, or with a `pageId`, opens the usual form for a new work item, from a comment as from its entry in the inbox. It reads the comment first, and starts with its first line as the title and its text as the description.
 - The session makes one `conversionKey` when the form opens and sends it with each attempt, so that a retry after a lost answer creates nothing twice. A form that opens later has another one, and names the work items that came from the comment before.
 - After a refusal, the session reads the comment again to tell whether that is gone or no longer the user's to convert, or whether the list or a value is the reason. The input stays either way. Once the comment is gone or out of reach, also before anybody sends the form, `useSourceAccess()` tells it: the form then loses the title and description that the user left as they were, says why, and can no longer be sent. There is no draft of such a form, because a draft cannot hold the link to the comment.
-- The open work item links back with `sourceComment`, through `?comment=`.
+- `<WorkItemOrigin>` links the open work item back to its `sourceComment` or `sourcePage`, through `?comment=` or `?passage=`. Without either, the user may not see where it came from.
+- `source` can also be a [passage](#discussions-of-pages) of a page. Only the title starts with its text then, because everybody who can view the work item reads that.
 
 ### Inbox
 
-`/atlas/inbox` has the notifications of the user in the workspace. The [README of the API](../README.md#inbox) says who gets which. Nothing on this page changes work. `<WorkItemFollowing>` on a work item lets the user get its updates or stop them.
+`/atlas/inbox` has the notifications of the user in the workspace. The [README of the API](../README.md#inbox) says who gets which. Nothing on this page changes work. `<WorkItemFollowing>` on a work item and `<PageFollowing>` on a page let the user get the updates or stop them.
 
 - `?view=` names one of `INBOX_VIEWS` in `app/utils/inbox.ts`. Each tab is a link with the unread notifications of its view.
-- `useInbox()` holds the entries of the open view and follows the live connection. A change of the user's own shows at once, and then the list is read again, as long as it was. It sends `asOf` with each change of whole entries, so that nothing changes that the user has not seen. A work item that goes takes its entries away before the API is asked, and an answer from before that does not count.
+- `useInbox()` holds the entries of the open view and follows the live connection. A change of the user's own shows at once, and then the list is read again, as long as it was. It sends `asOf` with each change of whole entries, so that nothing changes that the user has not seen. A work item or page that goes takes its entries away before the API is asked, and an answer from before that does not count.
 - `followInboxCounts()` runs once, in the frame, and keeps the counts for the navigation and the tabs. `useInboxCounts()` reads them. It also knows when the first unread snooze ends, because the API sends no message then, and raises `wakeUps`. A snooze of something already read is known only in the tab that chose it.
 - Opening the title of an entry marks the entry as read, and one of its other notifications marks that one. A comment opens through `?comment=`, as in [Discussions](#discussions).
 - `useKeptFocus()` keeps the focus while rows move, and gives it to the row in the place of one that goes. The browser keeps the scroll position. What the user chose stays chosen as long as it is in the view.
@@ -412,7 +413,7 @@ To add a group of events, add it to `NOTIFICATION_EVENTS` and `mapEvents()` in `
 
 The user sets private reminders, and nobody else sees one. The [README of the API](../README.md#reminders) says when they arrive. Say in the interface that they are private and that no due date changes.
 
-- `openReminder()` of `useReminderForm()` opens `<ReminderDialog>` over any page of a workspace. `source` is what a new reminder is about, and `reminder` is one to change. Without either, it stands alone and needs a note. A work item, the menu of a comment, the view "Reminders" of the inbox and a command call it.
+- `openReminder()` of `useReminderForm()` opens `<ReminderDialog>` over any page of a workspace. `source` is what a new reminder is about, a work item, a page or a comment, and `reminder` is one to change. Without either, it stands alone and needs a note. A work item, the menu of a comment, the view "Reminders" of the inbox and a command call it.
 - `useReminderSession()` holds the input and sends it. The time counts in the time zone of the preferences, or else that of the device, and the form names it. Whether a time is yet to come is up to the API, whose clock counts. A refusal keeps the input.
 - `<ScheduledReminders>` lists those to come with `useReminders()`, which follows the live connection as `useInbox()` does. A reminder that arrived is an entry of the inbox, with its note as the title and a link to its source.
 - `useReminderTexts()` says what a reminder is about. When a work item goes out of reach, the list, the inbox and the open form forget its key and title before they ask the API. The note and the time stay, because they are the user's own.
@@ -610,7 +611,7 @@ Requirements and decisions about a transition read the same for a temporary and 
 - `useProjectAddress(workspaceId)` gives the same project to a component elsewhere on the page. After a change, call its `replaceProject()` with the answer of the API.
 - A former identifier and one in small letters are replaced by the current one, with the rest of the link.
 - `useProjectAccess()` asks for the project again when the user goes to another page of it or comes back to the tab, when the API answers `NOT_FOUND` to a request about it, and when the tree shows a change of it. A page whose project was gone finds it as soon as that is back.
-- `<ArchivedNotice>` stands on every page of an archived project, and of its folders and lists. The pages then offer no change except unarchiving, deleting and who has access. `<ProjectLifecycle>` archives and deletes in the settings.
+- `<ArchivedNotice>` stands on every page of an archived project, and of its folders and lists. The pages then offer no change except unarchiving, deleting and who has access to the project and its folders. `<ProjectLifecycle>` archives and deletes in the settings.
 - `project.permissions` says what the user may do in the project, which can be more or less than in the workspace. A page with controls holds a `<ProjectAccessNotice>` for the case that the user loses one of them.
 - `app/router.options.ts` makes the address `projects/new` match only in small letters, so that a project can have the identifier `NEW`.
 
@@ -618,19 +619,19 @@ Requirements and decisions about a transition read the same for a temporary and 
 
 A change of the settings sends only the edited fields and the `updatedAt` that the edit started from. When the API answers `PROJECT_CHANGED`, `<ProjectSettingsForm>` loads the current project and puts the edit on top, like `<WorkspaceRoleForm>`.
 
-### Folders and lists
+### Folders, lists and pages
 
-A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both addresses stay the same when it is renamed or moved. `<TreeNodePage>` is the frame of both pages.
+A folder is at `/atlas/folders/<id>`, a list at `/atlas/lists/<id>` and a [page](#pages) at `/atlas/pages/<id>`. The address stays the same when it is renamed or moved. `<TreeNodePage>` is the frame of all three.
 
-`useWorkspaceTree()` holds the projects, folders and lists of the open workspace that the user finds there, in one shared answer. The sidebar, the drawer, the breadcrumbs, the pages and the dialogs all read it:
+`useWorkspaceTree()` holds the projects, folders, lists and pages of the open workspace that the user finds there, in one shared answer. The sidebar, the drawer, the breadcrumbs, the pages and the dialogs all read it:
 
 - `tree.find(id)`, `childrenOf(id)` and `ancestorsOf(id)` look things up. Keep the ID, never an entry, because each answer replaces the whole tree and with it drops what is gone.
-- An entry with `isPathOnly` only leads to something that the user may see. It has no name and no address. `nameEntry()` of `useTreeNames()` calls it "Project" or "Folder" in the language of the user.
-- `useTreeUpdates()` loads the tree again when the user goes to another page of the workspace or comes back to the tab, after each change of a project, folder, list, role or assignment and of the Trash, after a change of the grants of a workflow and a deletion of its transitions or statuses, which takes them from the roles, and when the API refuses something as hidden or forbidden. The request of such a change ends only after that. A component therefore needs no code to refresh the tree or to restore it after a refusal. When a change below another path matters to the tree, add the path to `TREE_CHANGE_PATHS` there. When the tree could not be loaded after a change, `isOutdated` says so and `<TreeNotice>` offers to try again.
+- An entry with `isPathOnly` only leads to something that the user may see. It has no name and no address. `nameEntry()` of `useTreeNames()` calls it "Project", "Folder" or "Page" in the language of the user.
+- `useTreeUpdates()` loads the tree again when the user goes to another page of the workspace or comes back to the tab, after each change of a project, folder, list, page, role or assignment and of the Trash, after a change of the grants of a workflow and a deletion of its transitions or statuses, which takes them from the roles, and when the API refuses something as hidden or forbidden. The request of such a change ends only after that. A component therefore needs no code to refresh the tree or to restore it after a refusal. When a change below another path matters to the tree, add the path to `TREE_CHANGE_PATHS` there. When the tree could not be loaded after a change, `isOutdated` says so and `<TreeNotice>` offers to try again.
 - `useTreeRequests()` creates, changes and moves, and `useTreeErrors()` explains the refusals. A form that changes an entry sends itself with `useTreeSubmission()`, which keeps the `updatedAt` that the edit started from. Where no form is open for that, `<TreeNotice>` shows what `useTreeNotice()` was told, and reads out what worked. A notice belongs to one workspace and never shows in another. For something that can end after the user has left, pass the ID of its workspace.
 - `useTreeMemory()` holds what no answer of the API has: moves on their way, notices and the branches that a page opened. `app/plugins/identity-data.ts` drops it when the session ends or changes its identity, and what the user has seen of a workspace when they leave that.
-- `useTreeActions()` lists what the user can do with an entry. The menu in the tree, the buttons and the menu on its page, and the commands for the open page all show this one list. To offer something new, add it there. `isFrequent` gives it a button of its own on the page. `<TreeDialog>`, which `openTreeDialog()` opens, holds the forms. The open page stays after each of them, except when it goes to the Trash with an entry: `moveToTrash()` of `useTreeTrash()` then returns the address of the nearest thing above it that is still there.
-- `isRestricted` of an entry says that only roles in it count there: a private project or a restricted folder. `<RestrictedMark>` shows it. "Share" in the list of actions opens `<FolderSharing>`, and "Restrict access" and "Lift restriction" open `<TreeRestrictForm>`. Sharing stays possible in an archived project.
+- `useTreeActions()` lists what the user can do with an entry. The menu in the tree, the buttons and the menu on its page, and the commands for the open page all show this one list. To offer something new, add it there. `isFrequent` gives it a button of its own on the page. `<TreeDialog>`, which `openTreeDialog()` opens, holds the forms. The open page stays after most of them. A new page opens, and when the open one goes to the Trash with an entry, `moveToTrash()` of `useTreeTrash()` returns the address of the nearest thing above it that is still there.
+- `isRestricted` of an entry says that only roles in it count there: a private project, a restricted folder, or a private or restricted page. `<RestrictedMark>` shows it. "Share" in the list of actions opens `<FolderSharing>` or `<PageSharing>`, and "Restrict access" and "Lift restriction" open `<TreeRestrictForm>`. In an archived project, roles in folders can still change, but nobody can share a page: `canSharePage()` says so, and the API refuses it.
 - The API names places where roles count only by their ID. `nameScope()` of `useTreeNames()` finds the name in the tree, or says "a folder you cannot open".
 - `isOpenPlace()` and the functions beside it in `app/utils/treeMoves.ts` say where something can go. The API refuses a place directly before a sibling that is path only, so none is offered.
 - `useTreeMoves()` sends every move, whether it comes from the dialog, "Move up" and "Move down" or from dragging. The last two show the result at once: the tree has it on top of the saved one until the API has answered, so a failure brings back the saved order, and nothing that is gone from the tree meanwhile. A move during another one waits for its end. When one fails, those that wait are dropped and named in the notice. When the user leaves the workspace, the move on its way still ends, and the notice names the others once they come back. When the move turns out to have cost the user the project, it says so and leaves a page that is gone.
@@ -640,13 +641,89 @@ A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both add
 
 `useTreeBranches()` alone knows which branches are open. The account remembers what the user opened and closed, up to 500 branches for each workspace, also those that are not in the tree at the moment. What a page or a move opens stays in memory, so opening a page sends nothing.
 
-`TREE_ICONS` in `app/utils/treeIcons.ts` holds the icons that a project, folder or list can have, with their names in both languages. The API stores only the name. Show an entry with `findEntryIcon()`, which has the default icon for a name that is not in the list. `<TreeIconField>` chooses one.
+`TREE_ICONS` in `app/utils/treeIcons.ts` holds the icons that a project, folder, list or page can have, with their names in both languages. The API stores only the name. Show an entry with `findEntryIcon()`, which has the default icon for a name that is not in the list. `<TreeIconField>` chooses one.
+
+### Pages
+
+A page is an entry of the tree like a folder, of the kind `page`, so its row, menu, move, favorite, icon and Trash need no code of their own. What differs:
+
+- `childrenOf()` gives the pages after the folders and lists. The two have separate orders, which `sharesOrder()` tells apart. Pages hold only pages, and one without any has no button to unfold it.
+- `canAdd()` and `canEdit()` in `app/utils/workspaceTree.ts` know the permissions of each kind. A page can move to another project, and `isOpenPlace()` leaves out a place that changes who can open it unless the user may share it.
+- `usePageCreation()` opens the form for a new page from the menu "Create" and the commands. `<PagePlacePicker>` searches the projects, folders and pages that can hold one, in the tree, which already has every title that the user may know.
+- `<PageSharing>` chooses who can open a page and what each selected person may do. `useRebasedEdit()` puts the edit on top of what somebody else saved, person by person. `findAudiencePage()` says which page above decides for one that inherits.
+- `useRecentPages()` records each page that opens. It keeps only the IDs, and the tree has the titles, so a page that the user loses leaves the list too.
+- `hidePages()` of `useWorkspaceTree()` drops what the live message `pages` names in `removed`, before the tree is read again. The open page then says that it is not available, like one that never existed.
+
+#### The text of a page
+
+`<PageText>` shows and edits the text, which the API keeps as a Yjs document. The [README of the API](../README.md#writing-on-pages) explains the messages, refusals and close codes.
+
+- `createPageSession()` in `app/utils/pageSession.ts` keeps the document of the tab in step with the API. It opens the connection again by itself, joins the keystrokes of 50 ms and has one edit on its way at a time. The document is the queue: after an interruption or a refusal, the next message carries everything that the API lacks. `hasUnsavedEdits` turns false only when the API says that the edits are stored.
+- That file, `pageProtocol.ts`, `pageAuthors.ts` and `pageExtensions.ts` import nothing from Vue or Nuxt, and name each other with `.ts`, as does `socketUpkeep.ts`, so Node.js runs them as they are. Keep it so: tests outside `web/` load them.
+- `listPageExtensions()` is everything that a page can contain. Add a node, mark or attribute to `internal/biz/page_schema.go` first, because the API refuses an edit with anything else. A tab with an older version of the application ends its editor when it receives something unknown, which the editor would otherwise delete for everybody.
+- Never call `setContent` on a page. It would replace what others write.
+- `usePageText()` ties the session to the component, to the network and to the signed-in session. `$authenticatePage` sends the access token, so no other code sees it. The text goes away as soon as the user may not view the page or acts under another identity. A user who only loses the right to edit keeps the text, and can copy it when something in it is unsaved.
+- A document can be replaced, for example when its Yjs client ID belongs to somebody else. `<PageTextEditor>` belongs to one document and has its ID as `key`.
+- `createSocketCheck()` and `createRetryDelays()` in `app/utils/socketUpkeep.ts` renew the token, find out whether the other side is still there and decide when to try again, for this connection and for `$live`.
+- `findPageStatus()` decides which state the user sees. Before the text is there, `trouble` of the session and the network of the device tell why it does not come, and `<PageText>` offers another attempt after a few seconds. `<PageStatusLine>` reads out problems and their end, and not each save.
+- `useRichTextLinks()`, `<RichTextLinkForm>` and `<RichTextToolbar>` serve this editor and `<RichTextEditor>`.
+- Keep a single copy of Yjs in the build. `dedupe` in `nuxt.config.ts` does that.
+
+#### The blocks of a page
+
+`app/utils/pageNodes.ts` has the tables, task lists, sections, callouts, diagrams, files and references of a page, with the Markdown to type for them. `<PageTextEditor>` draws them.
+
+- To add a block, add its node there, what draws it to `VIEWS` in `app/utils/pageNodeViews.ts`, its line to the menu in `usePageBlocks()` and its controls to `<PageBlockControls>`. A pasted attribute has to be one that the API accepts, so each `parseHTML` checks its value. A width, a name or an address from elsewhere is left out.
+- A reference or file holds only its ID. `usePageReferences()` asks the API what this reader may know of it, again after each message of the live connection that can change that, and once a new reference is saved. Until then, a node shows the name that the user just chose. Never write a name into the document.
+- Every component that draws a node gets the names, files and rights from `usePageResources()`. It stands outside the tree of components, so `useId()` gives the same ID in each.
+- `usePageAttachments()` and `useWorkItemAttachments()` share `useAttachments()` and the uploads. `usePageFiles()` puts a file into the text once it is attached. It keeps the place as a position that moves with the edits of others.
+- A link to a file ends after 60 seconds. `useFileLink()` gets another one when the browser cannot load the present one any more, and `<PageMedium>` goes on with a video where it stopped. Files are loaded from the storage, so a content security policy in front of the application has to allow its address in `img-src` and `media-src`, and `data:` in `img-src` for the diagrams. `nginx.conf.template` sets no policy.
+- Mermaid and the highlighter are loaded with the first diagram or the first code block with a language. A diagram is shown as an `<img>` with a data address, where nothing in it can run, load anything or change the page. It cannot choose its theme, because it has to be readable in both.
+- `<PageBlockControls>` shows what the user can do with the block at the cursor. Tab moves between the cells of a table, so `Alt+F10` leads from the text to these buttons and Escape back.
+- Whether a section is open is stored in the page, so it is so for everybody. Somebody who may only read opens it for themselves.
+
+#### Discussions of pages
+
+`<OpenPage>` holds the text and the discussion of a page. The discussion stands beside the text when both have room, and below it otherwise. A thread can be about a passage: a text that somebody selected. The [README of the API](../README.md#discussions-of-pages) says how it follows its text.
+
+- `usePagePassages()` is all that the text and the discussion know of each other: which passages to mark, what the user is commenting on, and where to go in the text. It has no Yjs, because the text loads apart from the page.
+- `app/utils/pagePassages.ts` turns a selection into the anchor that the API takes (`findText()`, `toAnchor()`), and the `place` that it answers into positions of the editor (`toRange()`). Node.js can import it, as well as `pagePassageMarks.ts`.
+- `PagePassageMarks` marks the passages for this reader alone. Never put a passage into the document, and add nothing to the schema for it. It moves them with the edits of the user, which keeps them when a paragraph is split, and follows those of others by their anchors. When such an edit takes away a part of a passage, or brings back its text, `outdated` rises and the discussion asks the API, which also finds passages by their words.
+- The marks differ by their line, and not only by color: dotted for a thread, a full line for the one that the user is looking at, dashed for the text of a comment that is not sent yet. Resolved threads are marked only while the user looks at them.
+- `<PagePassageMenu>` stands below the selection, because phones put their own menu above it. It comments, creates a work item, and opens the threads at the cursor. Ctrl+Alt+M comments too, Ctrl+Alt+N creates a work item, and Ctrl+Alt+Enter leads into the menu and back with the selection as it is, because Tab is taken in tables and lists. An Apple device has ⌘ in place of Ctrl. `findPassageAction()` in `app/utils/keyboard.ts` has these keys, and `<ShortcutHelp>` lists them. The menu listens before the editor, which claims each Enter and Escape. Somebody who may not edit has no cursor, so for them the arrow keys choose words and blocks (`moveChoice()`).
+- The API takes an anchor only once it has the text. The form for a comment opens at once and waits with sending, for a moment. The user keeps what they wrote when the text is not saved by then.
+- `?comment=<ID>` leads to a comment, and beside the text also to its passage. `?passage=<ID>` leads to a passage alone, such as the one that a work item came from, and says so when its text is gone. Closed sections around it open for this reader only.
+- Only people who can open the page are offered for mentions, in its text and its comments, and for assignment. `useMentionablePeople()` asks the API for each part of a name that the user types after `@`. Somebody can lose the page after that: the API then refuses the comment or assignment, and a mention in the text says "somebody".
+- All threads are loaded at once, because the text marks every open one and the filters are about all of them.
+- The text never asks for a new right to comment: `canComment` comes with the threads, which are read again after `pages`, `page_comments` and `refresh`.
+
+#### Exports of a page
+
+"Export as Markdown or PDF" in `useTreeActions()` opens `<PageExportForm>` for everybody who can open the page. `usePageExport()` does the work. The [README of the API](../README.md#exports-of-pages) lists what the files leave out, which the form sums up.
+
+- The file comes through `$api` with the access token and stays in the memory of the tab until the browser saves it. Never link to the address of the export, which answers only with a token. `startDownload()` is for the signed links of attachments.
+- `receiveFile()` and `saveFile()` in `app/utils/fileDownload.ts` serve any reply of the API that is a file. `readFileName()` takes the name from `Content-Disposition`.
+- A file has what is saved. `announcePageText()` tells the frame about the edits of the open page, and the export waits for those on their way. When edits stay unsaved, the user has to choose to export without them.
+- Closing the dialog stops the export.
+
+#### Page templates
+
+`usePageTemplates()` is the [catalog](#catalogs) of a project or the workspace, which `<PageTemplateSettings>` shows at `/atlas/settings/page-templates` and in the settings of the project. A further page of the workspace settings needs a line in `screens` of `settings.vue`. The text of a template always comes from a page, as a copy. `<PageTemplateForm>` makes one from the open page, wherever `usePageTemplatePlaces()` finds the right to it. `<PageCreateForm>` offers the templates of the chosen place, from `useOfferedPageTemplates()`.
+
+#### Page versions
+
+`/atlas/pages/<id>/versions` lists the versions of a page, `versions/<id>` shows one and `versions/compare?from=<id>&to=<id>` compares two. Without `to`, the later state is the page as it is now. "Versions" in `useTreeActions()` leads there. `usePageVersions()` has the requests, `usePageVersionTexts()` the names and refusals, and `<PageVersionFrame>` the frame and rights of all three pages. The [README of the API](../README.md#page-versions) explains kinds, retention and refusals.
+
+- `<PageReading>` draws a text of a page that nobody edits: a version, and a comparison. It has the nodes of the editor, without Yjs. Give it the `references` of the reply, which say what this reader may know of everything in the text at that moment. Use it for any other stored text of a page, always as `<LazyPageReading>` where the editor is not loaded yet.
+- `mergeComparison()` in `app/utils/pageComparison.ts` puts both states into one text, with the places of the changes. `createPageChangeMarks()` draws these: each block gets a label, each piece of text a line below or through it and words for screen readers, and a former format or type stands beside it. Color is never the only sign. A section with a change inside is open, and a diagram with another source shows as that source.
+- A restoration starts from a comparison with the page as it is now, so that the user has seen what it takes away. `toRevision` goes along as `revision`. After `PAGE_CHANGED`, the user compares again, or restores anyway, which leaves `revision` out. The API keeps what was there just before as a version in any case. An open editor receives the restored text through its session like any edit.
+- `<RetentionForm>` changes for how many days something is kept. `/atlas/trash` has it for deleted items and for page versions.
 
 ### Trash
 
 `/atlas/trash` lists what was deleted in the workspace, as far as the user may restore it or delete it for good. `useTrashRequests()` reads and changes it.
 
-- `<TrashItem>` first restores to the former place. When the API answers `RESTORE_PARENT_UNAVAILABLE`, refuses that place with `AUTH_FORBIDDEN` or rejects `parentId`, because the user no longer reaches it, `<TrashRestoreForm>` offers the other places in the project, from `listRestorePlaces()` in `app/utils/trash.ts`. A work item returns only to its own list, so `<TrashItem>` says what has to be restored first.
+- `<TrashItem>` first restores to the former place. When the API answers `RESTORE_PARENT_UNAVAILABLE`, refuses that place with `AUTH_FORBIDDEN` or `PAGE_OWNER_EXCLUDED`, or rejects `parentId`, because the user no longer reaches it, `<TrashRestoreForm>` offers the other places in the project, from `listRestorePlaces()` in `app/utils/trash.ts`. A work item returns only to its own list, so `<TrashItem>` says what has to be restored first.
 - The page follows the tree, so it shows what is deleted from the sidebar meanwhile, and links to what was restored once the tree has it.
 - `useTrashSettings()` says how long the workspace keeps what was deleted. `<TreeTrashForm>` and `<WorkItemTaskDialog>` name the date before a deletion, with `useTrashDeadline()`, and `<TrashRetention>` lets those with `trash.purge` in the whole workspace change the period.
 

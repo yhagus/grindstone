@@ -153,6 +153,9 @@ func build(mode string, lookup func(string) string) (*Config, error) {
 	if err := loadPush(cfg, lookup); err != nil {
 		return nil, err
 	}
+	if err := loadPages(cfg, lookup); err != nil {
+		return nil, err
+	}
 	if err := loadTelemetry(cfg, lookup); err != nil {
 		return nil, err
 	}

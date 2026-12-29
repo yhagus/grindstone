@@ -2,15 +2,15 @@ import { treeMessages } from "~/messages/tree";
 
 interface TreeMoves {
   /** Moves `node` for a form, which shows the refusal that this throws. */
-  moveTo(node: ReachedNode, container: ReachedEntry, beforeId?: string): Promise<void>;
+  moveTo(node: ReachedNode, container: TreeEntry, beforeId?: string): Promise<void>;
   /**
-   * Moves the folder or list `nodeId` and shows that at once. While another move is on its way, it waits
+   * Moves the folder, list or page `nodeId` and shows that at once. While another move is on its way, it waits
    * for the end of that, because it starts from the result. After a failure, the tree shows the saved order
    * again, those that waited are dropped, and `<TreeNotice>` explains all of that. When the user leaves the
    * workspace, those that still wait are dropped too, and they read about it when they come back.
    */
   moveAtOnce(nodeId: string, place: TreePlace): Promise<void>;
-  /** Moves it up (`-1`) or down (`1`) in its folder, in the same way. */
+  /** Moves it up (`-1`) or down (`1`) in what holds it, in the same way. */
   moveByOne(nodeId: string, step: -1 | 1): Promise<void>;
 }
 
@@ -23,7 +23,7 @@ interface Whereabouts {
 }
 
 /**
- * Moves folders and lists. The dialog, the menu, the commands and dragging all come here, so they send the
+ * Moves folders, lists and pages. The dialog, the menu, the commands and dragging all come here, so they send the
  * same request and end the same way.
  */
 export function useTreeMoves(): TreeMoves {
@@ -71,9 +71,12 @@ export function useTreeMoves(): TreeMoves {
     return true;
   }
 
-  function announcePlace({ id, name }: ReachedNode, container: ReachedEntry): void {
+  function announcePlace(node: ReachedNode, container: TreeEntry): void {
     if (!tree.value) return;
-    const siblings = tree.value.childrenOf(container.id);
+    const { id, name } = node;
+    const siblings = tree.value
+      .childrenOf(container.id)
+      .filter((sibling) => sharesOrder(sibling, node));
     // An outdated tree still has the former order.
     const place = isOutdated.value ? 0 : siblings.findIndex((sibling) => sibling.id === id) + 1;
     const destination = nameDestination(tree.value, container);
@@ -87,7 +90,7 @@ export function useTreeMoves(): TreeMoves {
     if (!tree.value) return;
     const node = tree.value.find(nodeId);
     const container = tree.value.find(place.containerId);
-    if (!node || !isReachedNode(node) || !container || container.isPathOnly) return;
+    if (!node || !isReachedNode(node) || !container) return;
 
     revealContainer(tree.value, container);
     const { workspaceId } = tree.value;
@@ -125,7 +128,7 @@ export function useTreeMoves(): TreeMoves {
     const node = tree.value.find(nodeId);
     const container = tree.value.find(containerId);
     // The tree may have changed while this waited.
-    if (!node || !isReachedNode(node) || !container || container.isPathOnly) {
+    if (!node || !isReachedNode(node) || !container) {
       const dropped = nameOthers(move, dropPendingMoves(workspaceId));
       reportProblem({ kind: "not-moved", name, dropped });
       return;

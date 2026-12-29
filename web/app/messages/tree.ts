@@ -1,15 +1,26 @@
-/** The folders and lists of the projects: the tree in the navigation, their pages and their dialogs. */
+/** The folders, lists and pages of the projects: the tree in the navigation, their pages and their dialogs. */
 export const treeMessages = defineMessages({
   en: {
     /** Also stand in for the name of something that the user may not know. */
-    kinds: { project: "Project", folder: "Folder", list: "List", work_item: "Work item" },
+    kinds: {
+      project: "Project",
+      folder: "Folder",
+      list: "List",
+      page: "Page",
+      work_item: "Work item",
+    },
     /** Stand in for the name of a place where roles count, within a sentence. */
     closed: { project: "a project you cannot open", folder: "a folder you cannot open" },
     /** The same while nobody knows yet whether the user can open it. */
     unnamed: { project: "a project", folder: "a folder" },
-    /** Said about what only those with a role in it can open. */
-    marks: { project: "Private", folder: "Restricted" },
-    loading: "Loading the folders and lists",
+    /** Said about what is closed to some who can open what holds it. */
+    marks: {
+      project: "Private",
+      folder: "Restricted",
+      privatePage: "Private",
+      restrictedPage: "Restricted",
+    },
+    loading: "Loading the folders, lists and pages",
     navigation: {
       title: "Project tree",
       loading: "Loading the projects",
@@ -21,6 +32,8 @@ export const treeMessages = defineMessages({
     actions: {
       createFolder: "New folder",
       createList: "New list",
+      createPage: "New page",
+      createSubpage: "New page below",
       rename: "Rename",
       changeIcon: "Change icon",
       chooseWorkflow: "Choose workflow",
@@ -37,13 +50,16 @@ export const treeMessages = defineMessages({
       more: (name: string) => `More actions for ${name}`,
     },
     contents: {
-      title: "Folders and lists",
-      empty: "There are no folders or lists here that you can open.",
+      title: "Folders, lists and pages",
+      empty: "There are no folders, lists or pages here that you can open.",
+      subpages: "Pages below",
+      noSubpages: "There are no pages below this one that you can open.",
       pathOnly: "You can open only something inside. The project tree leads there.",
     },
     unavailable: {
       folder: "This folder is not available",
       list: "This list is not available",
+      page: "This page is not available",
       detail:
         "The address may be wrong, or it may be closed to you. Ask somebody who manages the project for access.",
       backToProjects: "Go to the projects",
@@ -96,6 +112,7 @@ export const treeMessages = defineMessages({
     move: {
       title: (name: string) => `Move ${name}`,
       access: {
+        page: "A page that follows the place it is in gets the readers of the new place, and others may lose it. A private or restricted page keeps its readers. Everything below goes along. Links keep working.",
         folder:
           "Access follows the new place: people who can open that place can then open this folder too, and others may lose it. Roles given in this folder itself stay. Links keep working.",
         list: "Access follows the new place: people who can open that place can then open this list too, and others may lose it. Links keep working.",
@@ -107,6 +124,7 @@ export const treeMessages = defineMessages({
       before: {
         folder: (name: string) => `Before the folder ${name}`,
         list: (name: string) => `Before the list ${name}`,
+        page: (name: string) => `Before the page ${name}`,
       },
       end: "At the end",
       submit: "Move",
@@ -162,7 +180,7 @@ export const treeMessages = defineMessages({
       detail:
         "The project stays readable at the same addresses and is not on the way to deletion. It leaves the sidebar, and you find it among the archived projects.",
       effect:
-        "Nothing in it can change until somebody unarchives it, except who has access. It can still be deleted.",
+        "Nothing in it can change until somebody unarchives it, except who has access to the project and its folders. It can still be deleted.",
       submit: "Archive",
       submitting: "Archiving",
       done: (name: string) => `${name} is now archived.`,
@@ -185,13 +203,22 @@ export const treeMessages = defineMessages({
         project: "Nobody can open the project then, until somebody restores it.",
         folder: "Nobody can open the folder then, until somebody restores it.",
         list: "Nobody can open the list then, until somebody restores it.",
+        page: "Nobody can open the page then, until somebody restores it.",
       },
       /** What goes along, as far as the user sees it. */
-      contents: (folders: number, lists: number) => {
+      contents: (folders: number, lists: number, pages: number) => {
         const folderCount = folders === 1 ? "1 folder" : `${folders} folders`;
         const listCount = lists === 1 ? "1 list" : `${lists} lists`;
-        return `Everything in it goes along: ${folderCount} and ${listCount} that you can see, and also what is in it that you cannot see.`;
+        const pageCount = pages === 1 ? "1 page" : `${pages} pages`;
+        return `Everything in it goes along: ${folderCount}, ${listCount} and ${pageCount} that you can see, and also what is in it that you cannot see.`;
       },
+      /** The same for a page. */
+      subpages: (pages: number) => {
+        const pageCount = pages === 1 ? "1 page" : `${pages} pages`;
+        return `Everything below it goes along: ${pageCount}. If a page below it is closed to you, or you may not delete it, nothing goes to the Trash.`;
+      },
+      noSubpagesSeen:
+        "You see no page below it. If there is one that is closed to you, nothing goes to the Trash.",
       nothingSeen:
         "Everything in it goes along. You see nothing in it, but there may be something that is closed to you.",
       until: (date: string) =>
@@ -229,13 +256,17 @@ export const treeMessages = defineMessages({
     errors: {
       nameInvalid: "Enter a name of up to 200 characters.",
       destinationGone:
-        "Nothing was moved. The folder that you chose is gone or closed to you. Choose another place.",
+        "Nothing was moved. The place that you chose is gone or closed to you. Choose another one.",
       containerGone:
-        "Nothing was created. The folder that this should go into is gone or closed to you.",
+        "Nothing was created. The place that this should go into is gone or closed to you.",
       intoDescendant:
-        "Nothing was moved. A folder cannot go into itself or into a folder below it. Choose another place.",
+        "Nothing was moved. Nothing can go into itself or into something below it. Choose another place.",
       outsideProject:
         "Nothing was moved. Folders and lists stay in their project. Choose a place in the same one.",
+      exceeds:
+        "Nothing was moved. At the new place, people would get permissions for this page that you do not hold yourself. Choose another place, or ask somebody with more permissions.",
+      moveForbidden:
+        "Nothing was moved. You lack a permission for it, or for the new place. When other people could open a page there, or some no longer could, only somebody who may share it can move it.",
       forbidden:
         "Nothing was changed. You no longer have permission for this. Ask somebody who manages the project for access.",
       goneTitle: "Not available any more",
@@ -243,14 +274,25 @@ export const treeMessages = defineMessages({
     },
   },
   id: {
-    kinds: { project: "Proyek", folder: "Folder", list: "Daftar", work_item: "Item kerja" },
+    kinds: {
+      project: "Proyek",
+      folder: "Folder",
+      list: "Daftar",
+      page: "Halaman",
+      work_item: "Item kerja",
+    },
     closed: {
       project: "proyek yang tidak dapat Anda buka",
       folder: "folder yang tidak dapat Anda buka",
     },
     unnamed: { project: "sebuah proyek", folder: "sebuah folder" },
-    marks: { project: "Privat", folder: "Terbatas" },
-    loading: "Memuat folder dan daftar",
+    marks: {
+      project: "Privat",
+      folder: "Terbatas",
+      privatePage: "Privat",
+      restrictedPage: "Terbatas",
+    },
+    loading: "Memuat folder, daftar, dan halaman",
     navigation: {
       title: "Struktur proyek",
       loading: "Memuat proyek",
@@ -262,6 +304,8 @@ export const treeMessages = defineMessages({
     actions: {
       createFolder: "Folder baru",
       createList: "Daftar baru",
+      createPage: "Halaman baru",
+      createSubpage: "Halaman baru di bawahnya",
       rename: "Ganti nama",
       changeIcon: "Ganti ikon",
       chooseWorkflow: "Pilih alur kerja",
@@ -278,13 +322,16 @@ export const treeMessages = defineMessages({
       more: (name: string) => `Tindakan lain untuk ${name}`,
     },
     contents: {
-      title: "Folder dan daftar",
-      empty: "Tidak ada folder atau daftar yang dapat Anda buka di sini.",
+      title: "Folder, daftar, dan halaman",
+      empty: "Tidak ada folder, daftar, atau halaman yang dapat Anda buka di sini.",
+      subpages: "Halaman di bawahnya",
+      noSubpages: "Tidak ada halaman di bawahnya yang dapat Anda buka.",
       pathOnly: "Anda hanya dapat membuka sesuatu di dalamnya. Struktur proyek mengarah ke sana.",
     },
     unavailable: {
       folder: "Folder ini tidak tersedia",
       list: "Daftar ini tidak tersedia",
+      page: "Halaman ini tidak tersedia",
       detail:
         "Alamatnya mungkin salah, atau tertutup bagi Anda. Minta akses kepada orang yang mengelola proyeknya.",
       backToProjects: "Ke daftar proyek",
@@ -336,6 +383,7 @@ export const treeMessages = defineMessages({
     move: {
       title: (name: string) => `Pindahkan ${name}`,
       access: {
+        page: "Halaman yang mengikuti tempatnya mendapat pembaca tempat yang baru, dan orang lain mungkin kehilangan aksesnya. Halaman privat atau terbatas tetap memiliki pembacanya. Semua yang di bawahnya ikut. Tautan tetap berfungsi.",
         folder:
           "Akses mengikuti tempat yang baru: orang yang dapat membuka tempat itu lalu dapat membuka folder ini juga, dan orang lain mungkin kehilangan aksesnya. Peran yang diberikan di folder ini sendiri tetap ada. Tautan tetap berfungsi.",
         list: "Akses mengikuti tempat yang baru: orang yang dapat membuka tempat itu lalu dapat membuka daftar ini juga, dan orang lain mungkin kehilangan aksesnya. Tautan tetap berfungsi.",
@@ -347,6 +395,7 @@ export const treeMessages = defineMessages({
       before: {
         folder: (name: string) => `Sebelum folder ${name}`,
         list: (name: string) => `Sebelum daftar ${name}`,
+        page: (name: string) => `Sebelum halaman ${name}`,
       },
       end: "Paling akhir",
       submit: "Pindahkan",
@@ -402,7 +451,7 @@ export const treeMessages = defineMessages({
       detail:
         "Proyek tetap dapat dibaca di alamat yang sama dan tidak sedang menuju penghapusan. Proyek keluar dari bilah sisi, dan Anda menemukannya di antara proyek terarsip.",
       effect:
-        "Isinya tidak dapat diubah sampai seseorang membatalkan pengarsipannya, kecuali siapa yang memiliki akses. Proyek tetap dapat dihapus.",
+        "Isinya tidak dapat diubah sampai seseorang membatalkan pengarsipannya, kecuali siapa yang memiliki akses ke proyek dan foldernya. Proyek tetap dapat dihapus.",
       submit: "Arsipkan",
       submitting: "Mengarsipkan",
       done: (name: string) => `${name} sekarang diarsipkan.`,
@@ -427,9 +476,14 @@ export const treeMessages = defineMessages({
         folder:
           "Setelah ini tidak ada yang dapat membuka folder ini, sampai seseorang memulihkannya.",
         list: "Setelah ini tidak ada yang dapat membuka daftar ini, sampai seseorang memulihkannya.",
+        page: "Setelah ini tidak ada yang dapat membuka halaman ini, sampai seseorang memulihkannya.",
       },
-      contents: (folders: number, lists: number) =>
-        `Semua isinya ikut: ${folders} folder dan ${lists} daftar yang dapat Anda lihat, dan juga isi yang tidak dapat Anda lihat.`,
+      contents: (folders: number, lists: number, pages: number) =>
+        `Semua isinya ikut: ${folders} folder, ${lists} daftar, dan ${pages} halaman yang dapat Anda lihat, dan juga isi yang tidak dapat Anda lihat.`,
+      subpages: (pages: number) =>
+        `Semua yang di bawahnya ikut: ${pages} halaman. Jika ada halaman di bawahnya yang tertutup bagi Anda atau tidak boleh Anda hapus, tidak ada yang dipindahkan ke Sampah.`,
+      noSubpagesSeen:
+        "Anda tidak melihat halaman di bawahnya. Jika ada yang tertutup bagi Anda, tidak ada yang dipindahkan ke Sampah.",
       nothingSeen:
         "Semua isinya ikut. Anda tidak melihat apa pun di dalamnya, tetapi mungkin ada yang tertutup bagi Anda.",
       until: (date: string) =>
@@ -467,13 +521,17 @@ export const treeMessages = defineMessages({
     errors: {
       nameInvalid: "Masukkan nama sepanjang paling banyak 200 karakter.",
       destinationGone:
-        "Tidak ada yang dipindahkan. Folder yang Anda pilih sudah tidak ada atau tertutup bagi Anda. Pilih tempat lain.",
+        "Tidak ada yang dipindahkan. Tempat yang Anda pilih sudah tidak ada atau tertutup bagi Anda. Pilih tempat lain.",
       containerGone:
-        "Tidak ada yang dibuat. Folder tujuannya sudah tidak ada atau tertutup bagi Anda.",
+        "Tidak ada yang dibuat. Tempat tujuannya sudah tidak ada atau tertutup bagi Anda.",
       intoDescendant:
-        "Tidak ada yang dipindahkan. Folder tidak dapat masuk ke dalam dirinya sendiri atau folder di bawahnya. Pilih tempat lain.",
+        "Tidak ada yang dipindahkan. Tidak ada yang dapat masuk ke dalam dirinya sendiri atau ke sesuatu di bawahnya. Pilih tempat lain.",
       outsideProject:
         "Tidak ada yang dipindahkan. Folder dan daftar tetap berada di proyeknya. Pilih tempat di proyek yang sama.",
+      exceeds:
+        "Tidak ada yang dipindahkan. Di tempat yang baru, orang akan mendapat izin untuk halaman ini yang tidak Anda miliki sendiri. Pilih tempat lain, atau minta orang yang memiliki izin lebih banyak.",
+      moveForbidden:
+        "Tidak ada yang dipindahkan. Anda tidak memiliki izin untuk ini, atau untuk tempat yang baru. Jika di sana orang lain dapat membuka sebuah halaman, atau sebagian orang tidak lagi dapat membukanya, hanya orang yang boleh membagikannya yang dapat memindahkannya.",
       forbidden:
         "Tidak ada yang diubah. Anda tidak lagi memiliki izin untuk ini. Minta akses kepada orang yang mengelola proyeknya.",
       goneTitle: "Tidak tersedia lagi",

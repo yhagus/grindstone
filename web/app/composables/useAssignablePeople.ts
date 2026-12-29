@@ -30,11 +30,23 @@ export function useAssignablePeople(
   workspaceId: string,
   readListId: () => string | undefined,
 ): AssignablePeople {
-  const messages = useMessages(customFieldMessages);
-  const loaded = readListId()
-    ? useAssignableMembers(workspaceId, () => readListId() ?? "")
-    : useEveryMember(workspaceId);
+  return useNamedOptions(
+    readListId()
+      ? useAssignableMembers(workspaceId, () => readListId() ?? "")
+      : useEveryMember(workspaceId),
+  );
+}
 
+/** The people to whom a comment at the place could be assigned: on a page, those who can open it. */
+export function usePeopleForComment(readPlace: () => MentionPlace): AssignablePeople {
+  const { workspaceId, pageId } = readPlace();
+  return pageId
+    ? useNamedOptions(usePageMembers(workspaceId, pageId))
+    : useAssignablePeople(workspaceId, () => readPlace().listId);
+}
+
+function useNamedOptions(loaded: LoadedPeople): AssignablePeople {
+  const messages = useMessages(customFieldMessages);
   return {
     ...loaded,
     nameOptions(chosenIds, known = []) {
@@ -63,6 +75,16 @@ function useAssignableMembers(workspaceId: string, readListId: () => string): Lo
   const { answer, failure, reload } = useSharedAnswer(
     () => `workspace:${workspaceId}:list:${readListId()}:assignable-members`,
     () => loadEveryPage(loadPage),
+  );
+  return { people: answer, failure, reload };
+}
+
+function usePageMembers(workspaceId: string, pageId: string): LoadedPeople {
+  const { $api } = useNuxtApp();
+
+  const { answer, failure, reload } = useSharedAnswer(
+    `workspace:${workspaceId}:page:${pageId}:mentionable-members`,
+    () => loadEveryPage((query) => requestMentionableMembers($api, workspaceId, pageId, query)),
   );
   return { people: answer, failure, reload };
 }

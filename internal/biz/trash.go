@@ -15,6 +15,8 @@ const (
 	TrashedList              = TrashKind(ListNode)
 	// TrashedWorkItem is a work item with the sub-items that were not in the Trash yet.
 	TrashedWorkItem TrashKind = "work_item"
+	// TrashedPage is a page with everything below it that was not in the Trash yet.
+	TrashedPage TrashKind = "page"
 )
 
 // operations returns those of a folder or list. A project has only the ones of a
@@ -26,12 +28,14 @@ func (k TrashKind) operations() nodeOperations {
 		return nodeOperations{delete: DeleteProject, auditDelete: AuditProjectDelete}
 	case TrashedWorkItem:
 		return nodeOperations{create: CreateWorkItem, delete: DeleteWorkItem, auditDelete: AuditWorkItemDelete}
+	case TrashedPage:
+		return nodeOperations{create: CreatePage, delete: DeletePage, auditDelete: AuditPageDelete}
 	default:
 		return NodeKind(k).operations()
 	}
 }
 
-// Deletion is what went to the Trash together: a project, folder, list or work item and
+// Deletion is what went to the Trash together: a project, folder, list, work item or page and
 // everything in or below it that was not there before. What was deleted earlier keeps a
 // Deletion of its own.
 type Deletion struct {
@@ -75,6 +79,9 @@ type TrashedResource struct {
 	// itself included. Both are empty for anything else.
 	Key   string
 	Items []TrashedItem
+	// Page is the page of a TrashedPage, and PageAbove the one that held it, also when that is
+	// in the Trash. Both are nil for anything else.
+	Page, PageAbove *Page
 }
 
 // TrashedItem is a work item in the Trash as it decides about access.
@@ -91,18 +98,33 @@ func (r TrashedResource) node() Node {
 
 // scopeID returns the ID of the scope that decides who may do what with r.
 func (r TrashedResource) scopeID() string {
-	if r.Kind == TrashedProject {
+	switch r.Kind {
+	case TrashedProject:
 		return r.ResourceID
+	case TrashedPage:
+		return r.Page.ScopeID
 	}
 	return r.node().ScopeID()
 }
 
 // reaches reports whether the user may know of r in the Trash.
 func (s AccessState) reaches(userID string, r TrashedResource) bool {
-	if r.Kind != TrashedWorkItem {
+	switch r.Kind {
+	case TrashedWorkItem:
+		return s.decideOnTrashed(userID, r).Allows(ViewWorkItem)
+	case TrashedPage:
+		return s.DecideOnPage(userID, r.Page.PageAccess).Allows(ViewPage)
+	default:
 		return s.Decide(userID, r.scopeID()).Reaches()
 	}
-	return s.decideOnTrashed(userID, r).Allows(ViewWorkItem)
+}
+
+// mayDelete reports whether the user holds the permission to delete what r deleted.
+func (s AccessState) mayDelete(userID string, r TrashedResource) bool {
+	if r.Kind == TrashedPage {
+		return s.DecideOnPage(userID, r.Page.PageAccess).Allows(DeletePage)
+	}
+	return s.decideOnTrashed(userID, r).Allows(r.Kind.operations().delete)
 }
 
 // decideOnTrashed resolves the access of the user to what r deleted, without what went with
@@ -180,6 +202,8 @@ type TrashWriter interface {
 	nodePlacer
 	workItemReader
 	branchReader
+	pageMoveReader
+	pagePlacer
 	OutboxWriter
 	// DeletionWorkspace returns the ID of the workspace that has the deletion, or
 	// NotFound.
@@ -201,6 +225,10 @@ type TrashWriter interface {
 	// UntrashWorkItems is Untrash for a TrashedWorkItem. Each work item gets a later UpdatedAt
 	// and an entry in its history.
 	UntrashWorkItems(ctx context.Context, d Deletion, actorID string, at time.Time) ([]RecordedActivity, error)
+	// TrashPage is Trash for a TrashedPage. The pages below that are not in the Trash yet go along.
+	TrashPage(ctx context.Context, d Deletion) error
+	// UntrashPage is Untrash for a TrashedPage.
+	UntrashPage(ctx context.Context, d Deletion) error
 	// EndParents makes each work item top-level that stays after the purge of d while its
 	// parent does not, also one that is in the Trash because of another deletion. Each gets a
 	// later UpdatedAt and an entry in its history. actorID is empty for nobody. Call it before
@@ -208,7 +236,8 @@ type TrashWriter interface {
 	EndParents(ctx context.Context, d Deletion, actorID string, at time.Time) ([]RecordedActivity, error)
 	// Purge removes what d deleted and everything in it for good, also what was
 	// deleted there earlier, with the scopes and all that refers to them. For a
-	// TrashedWorkItem these are the work items that it took and no others.
+	// TrashedWorkItem these are the work items that it took and no others, and for a TrashedPage
+	// all pages below it.
 	Purge(ctx context.Context, d Deletion) error
 	// SetTrashRetention stores how many days the workspace keeps what was deleted.
 	SetTrashRetention(ctx context.Context, workspaceID string, days int) error

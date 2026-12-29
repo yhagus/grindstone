@@ -3,8 +3,10 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"mime"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/go-kratos/kratos/v3/transport"
@@ -49,6 +51,10 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterMembershipServiceHTTPServer(srv, services.Memberships)
 	workspacev1.RegisterProjectServiceHTTPServer(srv, services.Projects)
 	workspacev1.RegisterTreeServiceHTTPServer(srv, services.Trees)
+	workspacev1.RegisterPageServiceHTTPServer(srv, services.Pages)
+	workspacev1.RegisterPageAttachmentServiceHTTPServer(srv, services.PageAttachments)
+	workspacev1.RegisterPageTemplateServiceHTTPServer(srv, services.PageTemplates)
+	workspacev1.RegisterPageVersionServiceHTTPServer(srv, services.PageVersions)
 	workspacev1.RegisterTrashServiceHTTPServer(srv, services.Trash)
 	workspacev1.RegisterStatusCategoryServiceHTTPServer(srv, services.StatusCategories)
 	workspacev1.RegisterWorkItemTypeServiceHTTPServer(srv, services.WorkItemTypes)
@@ -65,6 +71,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterRelationshipServiceHTTPServer(srv, services.Relationships)
 	workspacev1.RegisterAttachmentServiceHTTPServer(srv, services.Attachments)
 	workspacev1.RegisterCommentServiceHTTPServer(srv, services.Comments)
+	workspacev1.RegisterPageCommentServiceHTTPServer(srv, services.PageComments)
 	workspacev1.RegisterInboxServiceHTTPServer(srv, services.Inbox)
 	workspacev1.RegisterReminderServiceHTTPServer(srv, services.Reminders)
 	workspacev1.RegisterNotificationSettingsServiceHTTPServer(srv, services.Notifications)
@@ -78,6 +85,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterWorkspaceRoleServiceHTTPServer(srv, services.WorkspaceRoles)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	srv.Handle(livePath, live.handler(guard, observer))
+	srv.Handle(pageLivePath, live.pageHandler(guard, observer))
 	if docsEnabled {
 		registerDocs(srv)
 	}
@@ -90,12 +98,12 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 // creations are the operations that answer 201 although others answer a POST
 // with the same view and 200.
 var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, workspacev1.OperationProjectServiceCreateProject,
-	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList, workspacev1.OperationWorkflowServiceCreateWorkflow,
-	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationCommentServiceConvertComment, workspacev1.OperationCycleServiceCreateCycle, workspacev1.OperationModuleServiceCreateModule, workspacev1.OperationAttachmentServiceCreateAttachment}
+	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList, workspacev1.OperationPageServiceCreatePage, workspacev1.OperationPageVersionServiceCreatePageVersion, workspacev1.OperationWorkflowServiceCreateWorkflow,
+	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationCommentServiceConvertComment, workspacev1.OperationPageCommentServiceConvertPageComment, workspacev1.OperationPageCommentServiceCreatePageWorkItem, workspacev1.OperationCycleServiceCreateCycle, workspacev1.OperationModuleServiceCreateModule, workspacev1.OperationAttachmentServiceCreateAttachment, workspacev1.OperationPageAttachmentServiceCreatePageAttachment}
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
-	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.DeleteWorkItemResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *workspacev1.DeleteStatusCategoryResponse, *workspacev1.DeleteWorkItemTypeResponse, *workspacev1.DeleteWorkItemPriorityResponse, *workspacev1.DeleteEstimationScaleResponse, *workspacev1.DeleteCycleResponse, *workspacev1.RemoveCycleItemResponse, *workspacev1.DeleteModuleResponse, *workspacev1.RemoveModuleItemResponse, *workspacev1.DeleteRelationshipKindResponse, *workspacev1.DeleteRelationshipResponse, *workspacev1.DeleteWorkItemDraftResponse, *workspacev1.DeleteWorkItemTemplateResponse, *workspacev1.CancelUploadResponse, *workspacev1.DeleteCommentResponse, *workspacev1.CancelReminderResponse, *workspacev1.DeleteSavedViewResponse, *workspacev1.DeleteLabelResponse, *workspacev1.DeleteCustomFieldResponse, *workspacev1.DeleteWorkflowResponse, *workspacev1.DeleteWorkflowTransitionResponse, *authv1.LogoutResponse, *authv1.SavePushSubscriptionResponse, *authv1.DeletePushSubscriptionResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
+	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.DeleteWorkItemResponse, *workspacev1.DeletePageResponse, *workspacev1.CancelPageUploadResponse, *workspacev1.DeletePageTemplateResponse, *workspacev1.DeletePageVersionResponse, *workspacev1.VisitPageResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *workspacev1.DeleteStatusCategoryResponse, *workspacev1.DeleteWorkItemTypeResponse, *workspacev1.DeleteWorkItemPriorityResponse, *workspacev1.DeleteEstimationScaleResponse, *workspacev1.DeleteCycleResponse, *workspacev1.RemoveCycleItemResponse, *workspacev1.DeleteModuleResponse, *workspacev1.RemoveModuleItemResponse, *workspacev1.DeleteRelationshipKindResponse, *workspacev1.DeleteRelationshipResponse, *workspacev1.DeleteWorkItemDraftResponse, *workspacev1.DeleteWorkItemTemplateResponse, *workspacev1.CancelUploadResponse, *workspacev1.DeleteCommentResponse, *workspacev1.DeletePageCommentResponse, *workspacev1.CancelReminderResponse, *workspacev1.DeleteSavedViewResponse, *workspacev1.DeleteLabelResponse, *workspacev1.DeleteCustomFieldResponse, *workspacev1.DeleteWorkflowResponse, *workspacev1.DeleteWorkflowTransitionResponse, *authv1.LogoutResponse, *authv1.SavePushSubscriptionResponse, *authv1.DeletePushSubscriptionResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
 		w.WriteHeader(http.StatusNoContent)
 		_, err := w.Write(nil)
 		return err
@@ -103,6 +111,9 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		w.WriteHeader(http.StatusAccepted)
 		_, err := w.Write(nil)
 		return err
+	}
+	if file, ok := value.(*workspacev1.ExportPageResponse); ok {
+		return encodeFile(w, file.ContentType, file.FileName, file.Content)
 	}
 	msg := value.(proto.Message)
 	data, err := (protojson.MarshalOptions{EmitUnpopulated: true}).Marshal(msg)
@@ -128,17 +139,29 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		w.Header().Set("Cache-Control", "no-store")
 	}
 	switch value.(type) {
-	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.EstimationScaleView, *workspacev1.RelationshipKindView, *workspacev1.RelationshipView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.CommentView, *workspacev1.Reminder, *workspacev1.WorkItemDraftView, *workspacev1.WorkItemTemplateView, *workspacev1.SavedView:
+	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.EstimationScaleView, *workspacev1.RelationshipKindView, *workspacev1.RelationshipView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.CommentView, *workspacev1.Reminder, *workspacev1.WorkItemDraftView, *workspacev1.WorkItemTemplateView, *workspacev1.PageTemplateView, *workspacev1.SavedView:
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}
-	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.WorkflowView, *workspacev1.WorkItemView, *workspacev1.CycleView, *workspacev1.ModuleView, *workspacev1.AttachmentUpload:
+	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.PageView, *workspacev1.PageVersionView, *workspacev1.WorkflowView, *workspacev1.WorkItemView, *workspacev1.CycleView, *workspacev1.ModuleView, *workspacev1.AttachmentUpload:
 		// Other operations answer a POST with something that exists already.
 		if tr, ok := transport.FromServerContext(r.Context()); ok && slices.Contains(creations, tr.Operation()) {
 			w.WriteHeader(http.StatusCreated)
 		}
 	}
 	_, err = w.Write(data)
+	return err
+}
+
+// encodeFile replies with a file that a browser saves under name. What is in it depends on the caller, so
+// no proxy or browser keeps it.
+func encodeFile(w http.ResponseWriter, contentType, name string, content []byte) error {
+	h := w.Header()
+	h.Set("Content-Type", contentType)
+	h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Length", strconv.Itoa(len(content)))
+	_, err := w.Write(content)
 	return err
 }
 

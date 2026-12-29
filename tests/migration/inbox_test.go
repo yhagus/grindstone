@@ -27,7 +27,7 @@ func testInbox(t *testing.T) {
 // follow has the owner of token follow the work item with PUT, or stop with DELETE.
 func (s team) follow(t *testing.T, token, method, itemID string, status int, code string) {
 	t.Helper()
-	b, _ := apiHTTP(t, s.base, method, s.path("work-items/"+itemID+"/subscription"), "", token, status, code)
+	b, _ := apiHTTP(t, s.base, method, s.commentPath(itemID, "/subscription"), "", token, status, code)
 	if want := method == "PUT"; status == 200 && decoded[struct{ IsFollowing bool }](t, b).IsFollowing != want {
 		t.Errorf("%s of the subscription answers %s, want isFollowing = %t", method, b, want)
 	}
@@ -83,6 +83,7 @@ type notification struct {
 	ID, Kind string
 	Actor    *person
 	Item     *struct{ ID, Key, Title string }
+	Page     *struct{ ID, Title string }
 	Comment  *struct{ ID, ThreadID string }
 	Change   *struct {
 		Kind                      string
@@ -104,6 +105,9 @@ func (n notification) String() string {
 	}
 	if n.Item != nil {
 		text += " on " + n.Item.Key
+	}
+	if n.Page != nil {
+		text += " on the page " + n.Page.Title
 	}
 	if n.Change != nil {
 		text += ": " + n.Change.Kind

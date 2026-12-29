@@ -3,14 +3,14 @@ import { AlarmClock } from "@lucide/vue";
 
 import { reminderMessages } from "~/messages/reminders";
 
-/** Lets the user set a private reminder about the open work item. */
-const props = defineProps<{ item: WorkItem }>();
+/** Lets the user set a private reminder about the open work item or page. */
+const props = defineProps<{ source: ReminderSource }>();
 
 const messages = useMessages(reminderMessages);
 const { openReminder } = useReminderForm();
 
 function handleClick(): void {
-  openReminder({ source: { kind: "work_item", isAvailable: true, item: props.item } });
+  openReminder({ source: props.source });
 }
 </script>
 

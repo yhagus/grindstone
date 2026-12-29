@@ -52,17 +52,22 @@ func (s *Store) Navigation(ctx context.Context, workspaceID, userID string) (biz
 	return row.entity(), err
 }
 
-// NodesByID implements the reading of favorites in biz.NavigationSnapshot.
-func (s *Store) NodesByID(ctx context.Context, workspaceID string, ids []string) ([]biz.Node, error) {
-	// PostgreSQL fails on a value that is no UUID, and reads some other notations.
+// wellFormed returns those of ids that are UUIDs. PostgreSQL fails on any other value, and
+// reads some other notations.
+func wellFormed(ids []string) []string {
 	known := []string{}
 	for _, id := range ids {
 		if len(id) == 36 && uuid.Validate(id) == nil {
 			known = append(known, id)
 		}
 	}
+	return known
+}
+
+// NodesByID implements the reading of favorites in biz.NavigationSnapshot.
+func (s *Store) NodesByID(ctx context.Context, workspaceID string, ids []string) ([]biz.Node, error) {
 	var rows []projectNode
-	if err := projectNodes(s.db.WithContext(ctx), workspaceID).Where("id IN ?", known).Find(&rows).Error; err != nil {
+	if err := projectNodes(s.db.WithContext(ctx), workspaceID).Where("id IN ?", wellFormed(ids)).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	nodes := make([]biz.Node, len(rows))

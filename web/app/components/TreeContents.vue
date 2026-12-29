@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { treeMessages } from "~/messages/tree";
 
-/** What is directly in the project or folder `container`, with links, in the order of the tree. */
+/** What is directly in the project, folder or page `container`, with links, in the order of the tree. */
 const props = defineProps<{ tree: WorkspaceTree; container: TreeEntry; workspaceSlug: string }>();
 
 const messages = useMessages(treeMessages);
@@ -21,7 +21,7 @@ const items = computed(() =>
 
 <template>
   <p v-if="items.length === 0" class="text-sm text-muted-foreground">
-    {{ messages.contents.empty }}
+    {{ container.kind === "page" ? messages.contents.noSubpages : messages.contents.empty }}
   </p>
   <ul v-else class="max-w-2xl divide-y border-y text-sm">
     <li

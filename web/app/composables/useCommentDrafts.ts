@@ -21,7 +21,7 @@ export interface CommentDrafts {
 }
 
 /**
- * What the user is typing in the discussion of a work item. It is kept apart from the forms, because a live
+ * What the user is typing in the discussion of a work item or page. It is kept apart from the forms, because a live
  * update can move or remove the comment below which a form stands. The page learns of it through
  * `reportUnsavedEdits()`.
  */

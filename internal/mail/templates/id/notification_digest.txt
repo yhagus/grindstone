@@ -2,12 +2,12 @@ Halo {{.Name}},
 
 Berikut yang belum dibaca di kotak masuk Anda di {{.Workspace}}:
 {{range .Items}}
-{{.Key}} {{.Title}}
+{{.Label}}
 {{.Link}}
 {{range .Lines}}- {{.Text}}
 {{end}}{{if .More}}- dan {{.More}} lagi
 {{end}}{{end}}{{if .More}}
-Item kerja lainnya: {{.More}}
+Item kerja dan halaman lainnya: {{.More}}
 {{end}}
 Buka kotak masuk Anda: {{.Inbox}}
 

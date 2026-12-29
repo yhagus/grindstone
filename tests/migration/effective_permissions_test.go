@@ -114,7 +114,7 @@ func testScopePreview(t *testing.T, a identityAdmin) {
 		if p.UserID != id || p.ResourceKind != "workspace" || p.ResourceID != s.w.ID || p.Recovery {
 			t.Errorf("preview = %+v, want it to name the user and the workspace", p)
 		}
-		requirePreview(t, p, "workspace", s.w.ID, "Guest", "folder.view ALL ALLOWED", "page.view ALL ALLOWED",
+		requirePreview(t, p, "workspace", s.w.ID, "Guest", "folder.view ALL ALLOWED", "page.view ALL ALLOWED", "page.comment ALL ALLOWED",
 			"comment.create ALL ALLOWED", "work_item.view ALL ALLOWED", "work_item.view_field ALL ALLOWED")
 	})
 	// The two roles combine, without the grants that only the whole workspace
@@ -230,8 +230,8 @@ func testPreviewAuthority(t *testing.T, a identityAdmin) {
 		a.state.SetIdentityEnabled(t, id, "staff", false)
 		requirePreview(t, s.preview(t, s.owner, id, "workspace", s.w.ID), "", "", "")
 		a.state.SetIdentityEnabled(t, id, "staff", true)
-		if got := s.preview(t, s.owner, id, "workspace", s.w.ID); len(got.Permissions) != 5 {
-			t.Errorf("permits %q, want the 5 grants of Guest again", got.list())
+		if got := s.preview(t, s.owner, id, "workspace", s.w.ID); len(got.Permissions) != 6 {
+			t.Errorf("permits %q, want the 6 grants of Guest again", got.list())
 		}
 	})
 	t.Run("a revoked role", func(t *testing.T) {

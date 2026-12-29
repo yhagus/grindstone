@@ -174,7 +174,7 @@ func immediate(ctx context.Context, r DeliverySnapshot, about NotificationEventP
 		return recipient{}, InboxNotification{}, err
 	}
 	page := InboxPage{View: UnreadInbox, Limit: 1, Latest: 1, NotificationID: about.NotificationID}
-	entries, err := r.InboxEntries(ctx, Actor{UserID: about.UserID, Identity: StaffIdentity}, about.WorkspaceID, page)
+	entries, err := inboxEntries(ctx, r, Actor{UserID: about.UserID, Identity: StaffIdentity}, about.WorkspaceID, page)
 	if err != nil {
 		return recipient{}, InboxNotification{}, err
 	}
@@ -231,7 +231,7 @@ func (d NotificationDelivery) digest(ctx context.Context, e OutboxEvent) error {
 			return NotificationMail{}, HeldUntil{until}
 		}
 		page := InboxPage{View: UnreadInbox, Limit: digestReach, Latest: digestReach, Digest: &DigestPeriod{about.Since, about.Until}}
-		entries, err := r.InboxEntries(ctx, Actor{UserID: about.UserID, Identity: StaffIdentity}, about.WorkspaceID, page)
+		entries, err := inboxEntries(ctx, r, Actor{UserID: about.UserID, Identity: StaffIdentity}, about.WorkspaceID, page)
 		if err != nil {
 			return NotificationMail{}, err
 		}

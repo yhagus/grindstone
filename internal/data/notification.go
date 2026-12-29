@@ -75,10 +75,10 @@ func (s *Store) InsertNotifications(ctx context.Context, workspaceID string, not
 			}
 			about := n.Source
 			// The clock is read after the wait for the lock.
-			created := tx.Exec(`INSERT INTO notifications(id, workspace_id, user_id, kind, event_key, group_key, item_id, page_id, comment_id, activity_id, reminder_id, change, fields, due_date, email, actor_id, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?::date, ?, (SELECT id FROM users WHERE id = ?), clock_timestamp())
+			created := tx.Exec(`INSERT INTO notifications(id, workspace_id, user_id, kind, event_key, group_key, item_id, page_id, comment_id, activity_id, reminder_id, change, fields, due_date, email, actor_id, automation_run_id, approval_id, approval_submission, approval_step, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?::date, ?, (SELECT id FROM users WHERE id = ?), ?, ?, NULLIF(?, 0), ?, clock_timestamp())
 				ON CONFLICT (user_id, event_key) DO NOTHING`, n.ID, workspaceID, n.UserID, n.Kind, n.EventKey, n.GroupKey, nullable(about.ItemID), nullable(about.PageID), nullable(about.CommentID),
-				nullable(about.ActivityID), nullable(about.ReminderID), nullable(string(about.Change)), anyOf(n.Fields), nullable(about.DueDate), n.Email, nullable(about.ActorID))
+				nullable(about.ActivityID), nullable(about.ReminderID), nullable(string(about.Change)), anyOf(n.Fields), nullable(about.DueDate), n.Email, nullable(about.ActorID), nullable(about.RunID), nullable(about.ApprovalID), about.Submission, about.Step)
 			if created.Error != nil {
 				return created.Error
 			}
@@ -197,11 +197,19 @@ const excerptSource = 1000
 type inboxRow struct {
 	ID, Kind, GroupKey    string
 	ActorID, ActorName    *string
+	AutomationRunID       *string
+	Source                automationSource `gorm:"embedded"`
 	ItemID, Key, Title    *string
 	PageID, PageTitle     *string
 	ProjectID, DueOn      *string
 	CommentID, ThreadID   *string
 	ReminderID            *string
+	ApprovalID            *string
+	ApprovalSubmission    int
+	ApprovalStep          *int
+	SubmissionState       biz.SubmissionState
+	FromStatusName        string
+	ToStatusName          string
 	Change                *string
 	SeenFields            string
 	StatusBefore          *string
@@ -214,12 +222,15 @@ type inboxRow struct {
 }
 
 func (row inboxRow) entity() biz.InboxNotification {
-	n := biz.InboxNotification{ID: row.ID, Kind: biz.NotificationKind(row.Kind), Actor: biz.NamedReference{ID: valueOf(row.ActorID), Name: valueOf(row.ActorName)},
+	n := biz.InboxNotification{ID: row.ID, Kind: biz.NotificationKind(row.Kind), Actor: biz.NamedReference{ID: valueOf(row.ActorID), Name: valueOf(row.ActorName)}, Automation: row.Source.of(row.AutomationRunID),
 		ReminderID: valueOf(row.ReminderID),
 		Item:       biz.ItemReference{ID: valueOf(row.ItemID), Key: valueOf(row.Key), Title: valueOf(row.Title)}, Page: biz.NamedReference{ID: valueOf(row.PageID), Name: valueOf(row.PageTitle)}, CommentID: valueOf(row.CommentID), ThreadID: valueOf(row.ThreadID),
 		ProjectID: valueOf(row.ProjectID), DueDate: valueOf(row.DueOn),
 		Change: biz.ActivityKind(valueOf(row.Change)), StatusBefore: valueOf(row.StatusBefore), StatusAfter: valueOf(row.StatusAfter), Text: valueOf(row.Text),
 		SnoozedUntil: row.AsleepUntil, IsRead: row.ReadAt != nil, IsArchived: row.ArchivedAt != nil, CreatedAt: row.CreatedAt}
+	if row.ApprovalID != nil {
+		n.Approval = &biz.NotifiedApproval{RequestID: *row.ApprovalID, Submission: row.ApprovalSubmission, Step: row.ApprovalStep, State: row.SubmissionState, From: row.FromStatusName, To: row.ToStatusName}
+	}
 	if row.SeenFields != "" {
 		n.Fields = strings.Split(row.SeenFields, ",")
 	}
@@ -251,16 +262,20 @@ func (s *Store) InboxEntries(ctx context.Context, actor biz.Actor, workspaceID s
 	}
 	var rows []inboxRow
 	err = db.Raw(`WITH numbered AS (?), heads AS (?)
-		SELECT numbered.*, CASE WHEN numbered.snoozed_until > CURRENT_TIMESTAMP THEN numbered.snoozed_until END AS asleep_until, actor.name AS actor_name, item.key, item.title, page.title AS page_title, COALESCE(described.project_id, page.project_id) AS project_id, to_char(numbered.due_date, 'YYYY-MM-DD') AS due_on, COALESCE(comment.root_id, comment.id) AS thread_id,
+		SELECT numbered.*, CASE WHEN numbered.snoozed_until > CURRENT_TIMESTAMP THEN numbered.snoozed_until END AS asleep_until, actor.name AS actor_name, `+sourceColumns+`, item.key, item.title, page.title AS page_title, COALESCE(described.project_id, page.project_id) AS project_id, to_char(numbered.due_date, 'YYYY-MM-DD') AS due_on, COALESCE(comment.root_id, comment.id) AS thread_id,
 			CASE WHEN comment.id IS NOT NULL THEN comment.body WHEN numbered.kind = @mention AND numbered.page_id IS NOT NULL THEN left(written.text, @excerpt) WHEN numbered.kind = @mention THEN described.description END AS text,
-			status.before ->> 'name' AS status_before, status.after ->> 'name' AS status_after
+			status.before ->> 'name' AS status_before, status.after ->> 'name' AS status_after,
+			submission.state AS submission_state, request.from_status_name, request.to_status_name
 		FROM heads JOIN numbered ON numbered.group_key = heads.group_key AND numbered.place <= @latest
 		LEFT JOIN users AS actor ON actor.id = numbered.actor_id
+		`+sourceJoins("numbered")+`
 		LEFT JOIN (?) AS item ON item.id = numbered.item_id
 		LEFT JOIN work_items AS described ON described.id = numbered.item_id
 		LEFT JOIN pages AS page ON page.id = numbered.page_id
 		LEFT JOIN page_texts AS written ON written.page_id = numbered.page_id
 		LEFT JOIN work_item_comments AS comment ON comment.id = numbered.comment_id
+		LEFT JOIN approval_requests AS request ON request.id = numbered.approval_id
+		LEFT JOIN approval_submissions AS submission ON submission.request_id = numbered.approval_id AND submission.number = numbered.approval_submission
 		LEFT JOIN LATERAL (
 			SELECT told.before, told.after FROM work_item_activities AS entry, jsonb_to_recordset(entry.changes) AS told(field text, before jsonb, after jsonb)
 			WHERE numbered.kind = @status AND entry.id = numbered.activity_id AND told.field = @field

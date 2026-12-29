@@ -96,14 +96,14 @@ func findPages(db, query *gorm.DB) ([]biz.Page, error) {
 // Store.WithAccessSnapshot.
 //
 // It decides as biz.AccessState.DecideOnPage does, whose rules it repeats in SQL. Change both
-// together.
+// together. The identity of an automation rule views none.
 func VisiblePages(db *gorm.DB, actor biz.Actor, workspaceID string) *gorm.DB {
 	const scopes = "SELECT id, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace AND NOT trashed"
-	return db.Raw(`WITH RECURSIVE `+scopedRights(scopes, "bool_or(permission = @view AND condition = 'ALL') AS view")+`
+	return db.Raw(`WITH RECURSIVE `+scopedRights(staffHoldings, scopes, "bool_or(permission = @view AND condition = 'ALL') AS view")+`
 		SELECT page.id FROM pages AS page
 		LEFT JOIN rights ON rights.scope_id = page.scope_id
 		LEFT JOIN pages AS audience ON audience.id = page.audience_id
-		WHERE page.workspace_id = @workspace AND page.deletion_id IS NULL AND `+eligibleActor+`
+		WHERE page.workspace_id = @workspace AND page.deletion_id IS NULL AND `+staffHoldings.eligible+`
 		AND CASE WHEN audience.id IS NULL THEN rights.view ELSE audience.owner_id = @user
 			OR EXISTS (SELECT FROM page_people WHERE page_id = audience.id AND page_people.user_id = @user AND permission = @view) END`,
 		map[string]any{"user": actor.UserID, "identity": actor.Identity, "workspace": workspaceID, "view": biz.ViewPage})

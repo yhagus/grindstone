@@ -25,6 +25,8 @@ const (
 	// ChildrenFinished asks that all sub-items are finished. Unlike the
 	// ChildrenPolicy, no setting and no confirmation gets around it.
 	ChildrenFinished RequirementKind = "children_finished"
+	// RequiredApproval is an approval by reviewers, as Requirement.Approval says.
+	RequiredApproval RequirementKind = "approval"
 )
 
 var standardFields = []string{DescriptionField, TypeItemField, PriorityItemField, EstimateField, LabelsField, AssigneesField, PrimaryField, StartDateField, DueDateField}
@@ -44,10 +46,13 @@ type Requirement struct {
 	// Hidden is set for a reader who may not view the field. Kind is RequiredField
 	// then, and Key and Name are empty.
 	Hidden bool
+	// Approval is nil unless Kind is RequiredApproval.
+	Approval *ApprovalPolicy
 }
 
-// validate returns InvalidRequirementKey and InvalidRequirementName, joined when both
-// hold, unless the key and the name fit the kind. A custom field can lack a name, which
+// validate returns InvalidRequirementKey, InvalidRequirementName, MisplacedApprovalPolicy and what
+// ApprovalPolicy.validate does, joined when several
+// hold, unless the key, the name and the policy fit the kind. A custom field can lack a name, which
 // it gets from defined.
 func (r Requirement) validate() error {
 	fits := r.Key == ""
@@ -64,13 +69,18 @@ func (r Requirement) validate() error {
 	if r.Name != "" && r.Kind != RequiredCustomField || utf8.RuneCountInString(r.Name) > maxRequirementName {
 		refused = errors.Join(refused, InvalidRequirementName)
 	}
+	if (r.Kind == RequiredApproval) != (r.Approval != nil) {
+		refused = errors.Join(refused, MisplacedApprovalPolicy)
+	} else if r.Approval != nil {
+		refused = errors.Join(refused, r.Approval.validate())
+	}
 	return refused
 }
 
 // defined returns r with the name of the custom field that it requires, one of fields, and
 // InvalidRequirementKey when there is none, nor one of kinds for a relationship. before are
 // the requirements that r replaces: one that was stored before the workspace defined these
-// stays with its name. A requirement of another kind stays as it is.
+// stays with its name. An approval is for ApprovalPolicy.defined, and a requirement of another kind stays as it is.
 func (r Requirement) defined(fields []CustomField, kinds []RelationshipKind, before []Requirement) (Requirement, error) {
 	switch r.Kind {
 	case RequiredCustomField:
@@ -120,7 +130,8 @@ func (r Requirement) viewTarget() (field string, shown bool) {
 
 // readRequirements returns requirements as the user may read them for the resource,
 // which is a scope when no work item is concerned. Those who manage workflows see
-// everything. s has to hold the scope of the whole workspace.
+// everything. A required approval shows that it has a material field that the user may not view, and the
+// ID alone of a role that they may not know. s has to hold the scope of the whole workspace.
 func (s AccessState) readRequirements(userID string, on Resource, requirements []Requirement) []Requirement {
 	views := s.fieldViewer(userID, on, ManageWorkflows)
 	read := slices.Clone(requirements)
@@ -128,8 +139,35 @@ func (s AccessState) readRequirements(userID string, on Resource, requirements [
 		if field, shown := r.viewTarget(); !shown && !views(field) {
 			read[i] = Requirement{ID: r.ID, Kind: RequiredField, Hidden: true}
 		}
+		if r.Approval != nil {
+			read[i].Approval = s.readPolicy(userID, on, *r.Approval, views)
+		}
 	}
 	return read
+}
+
+// readPolicy is readRequirements for an approval. views is the fieldViewer of the user.
+func (s AccessState) readPolicy(userID string, on Resource, p ApprovalPolicy, views func(key string) bool) *ApprovalPolicy {
+	read := ApprovalPolicy{Steps: slices.Clone(p.Steps), Material: slices.Clone(p.Material)}
+	for i, f := range read.Material {
+		if !ShownItemField(f.Key) && !views(f.Key) {
+			read.Material[i] = MaterialField{Kind: RequiredField, Hidden: true}
+		}
+	}
+	rights := s.DecideOn(userID, on)
+	if rights.Allows(RequestApproval) || s.readsRoles(userID) || s.Decide(userID, s.WorkspaceID).Allows(ManageWorkflows) {
+		return &read
+	}
+	for i, step := range read.Steps {
+		read.Steps[i].Roles = slices.Clone(step.Roles)
+		for n, role := range step.Roles {
+			if !slices.ContainsFunc(rights.Roles, func(held WorkspaceRole) bool { return held.ID == role.ID }) {
+				read.Steps[i].Roles[n] = NamedReference{ID: role.ID}
+				read.Steps[i].HiddenRoleIDs = append(read.Steps[i].HiddenRoleIDs, role.ID)
+			}
+		}
+	}
+	return &read
 }
 
 // fieldViewer returns whether the user may know that the resource, which is a scope when
@@ -177,6 +215,8 @@ type TransitionItem struct {
 	Relationships []string
 	ReviewLink    string
 	SubItems      []SubItem
+	// Approval is what approvalStanding says, and empty for a work item that nobody stored.
+	Approval ApprovalStanding
 }
 
 // unfinished returns the sub-items that are neither completed nor cancelled.
@@ -201,6 +241,8 @@ func (i TransitionItem) meets(r Requirement) bool {
 		return isWebLink(i.ReviewLink)
 	case ChildrenFinished:
 		return len(i.unfinished()) == 0
+	case RequiredApproval:
+		return i.Approval == ApprovalMet
 	default:
 		return false
 	}

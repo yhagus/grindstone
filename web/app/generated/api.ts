@@ -613,6 +613,147 @@ export interface paths {
         patch: operations["WorkspaceService_UpdateWorkspace"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/automation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListAutomationRules returns the rules that apply in one place, also those from above.
+         * @description Lists the automation rules that apply in a project, folder or list, or in the workspace without any of them: its own and those from above, from the workspace down. Rules from above do not reach into a private project or a restricted folder. Needs automation.view or automation.manage at the place. A rule from a place where the caller holds neither is hidden: it has only its ID, its state and, if they reach it, its place. Answers 404 NOT_FOUND for a place that the caller does not reach.
+         */
+        get: operations["AutomationService_ListAutomationRules"];
+        put?: never;
+        /** @description Adds a rule with an automation identity of its own, disabled unless enabled is true. Needs automation.manage at the place. The grants can be work_item.view, work_item.view_field, work_item.edit_field and comment.create with the condition ALL, and have to cover the rule: work_item.view always, view_field for each field in the trigger and the filter, comment.create for a comment, edit_field for assignees with view_field for primary_assignee to assign, and edit_field for due_date with view_field for start_date to set a due date. Fails with 403 DELEGATION_EXCEEDED unless the caller holds each of them at the place and wherever the rule reaches below it, with 400 VALIDATION_FAILED on each wrong position at once, such as definition.trigger.toStatusId, definition.filter.all.0.condition.field, definition.actions.1.userIds.0, grants and exclusions.0, on projectId, folderId and listId for more than one place, on name when the place has 100 rules already, and with 409 PROJECT_ARCHIVED. Something that is hidden from the caller, that is of another workspace and that does not exist get the same answer. */
+        post: operations["AutomationService_CreateAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PreviewAutomationRule finds the work items of a rule that nobody saved.
+         * @description Finds the work items that a rule with this place, filter, grants and exclusions would act on, without saving it. Only those count that both the rule and the caller may view, with every field in the filter. It changes nothing and leaves no trace. Needs automation.manage at the place, and fails with 400 VALIDATION_FAILED on positions such as filter.all.0.condition.field.
+         */
+        post: operations["AutomationService_PreviewAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns a rule. Needs automation.view or automation.manage at its place. problems names what keeps it from doing anything, such as a status that was retired or a grant that is missing. withheld names the parts of the definition that are missing because they name something that the caller may not view. */
+        get: operations["AutomationService_GetAutomationRule"];
+        put?: never;
+        post?: never;
+        /** @description Deletes a rule with its automation identity. Needs automation.manage at its place, and fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["AutomationService_DeleteAutomationRule"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. Needs automation.manage at the place of the rule. A grant that is new needs the same grant of the caller, and another definition needs all that the rule holds afterwards, or it fails with 403 DELEGATION_EXCEEDED. Taking grants away and disabling the rule needs neither. Another definition, and enabling the rule, checks the whole rule as its creation does. Fails with 409 AUTOMATION_RULE_CHANGED when the rule changed after the edit started, and with 409 PROJECT_ARCHIVED. */
+        patch: operations["AutomationService_UpdateAutomationRule"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/exclusions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * ExcludeFromAutomationRule keeps a rule away from one branch below its place.
+         * @description Keeps a rule away from a project, folder or list below its place, with everything in it. automation.manage at that branch is enough, without any right to the rule. So is automation.manage at the place of the rule. Repeating it changes nothing. Returns the rule as the branch finds it. Fails with 400 VALIDATION_FAILED on projectId, folderId and listId unless they name one place below that of the rule, and with 409 PROJECT_ARCHIVED.
+         */
+        put: operations["AutomationService_ExcludeFromAutomationRule"];
+        post?: never;
+        /** @description Lets a rule work in a branch again. It needs and answers what the exclusion does. */
+        delete: operations["AutomationService_IncludeInAutomationRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListAutomationMatches finds the work items of a saved rule.
+         * @description Finds the work items that a saved rule would act on now, enabled or not, as the preview of an unsaved one does. Needs automation.view or automation.manage at its place.
+         */
+        get: operations["AutomationService_ListAutomationMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListAutomationRuleRuns shows what became of the events that a rule waited for.
+         * @description Shows the runs of a rule, the newest first, also once the rule is deleted. Send nextCursor as cursor for the next page. Needs automation.view or automation.manage at the place of the rule. A run about a work item that the caller may not view now is left out, and so is one that another value of a field started which they may not view there. Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this history.
+         */
+        get: operations["AutomationService_ListAutomationRuleRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetAutomationRun returns one run in full, to which an AutomationSource leads.
+         * @description Returns a run in full: the rule as it was, what led to it, the result of every action and every attempt. Needs automation.view or automation.manage at the place of the rule or at the work item. Answers 404 NOT_FOUND for a run that the histories leave out.
+         */
+        get: operations["AutomationService_GetAutomationRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/custom-fields": {
         parameters: {
             query?: never;
@@ -3142,6 +3283,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the approval requests of a work item, the newest first, each with its latest submission. Send nextCursor as cursor for the next page. Needs work_item.view. Fails with 400 VALIDATION_FAILED on cursor for anything but a request of the work item. */
+        get: operations["ApprovalService_ListApprovalRequests"];
+        put?: never;
+        /** @description Asks reviewers whether the work item may take a transition from its present status, notifies those of the first step and tells the history of the work item. The answer moves nothing by itself. Needs work_item.view and approval.request. Fails with 409 STATUS_CHANGED when the work item is not in fromStatusId, 409 APPROVAL_OPEN while another request for the transition is pending, 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on toStatusId unless the workflow leads there, on steps that are missing or that the transition brings itself, on a member of userIds who asks or cannot see the work item, on a member of roleIds that nobody else holds there, and on a threshold above the number of people who could decide in the step now. When the transition requires an approval, the request takes its steps, and fails with 409 APPROVAL_OUT_OF_REACH when too few people could decide in one of them now, and 409 APPROVAL_ALREADY_MET while the work item has the approval. */
+        post: operations["ApprovalService_CreateApprovalRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns an approval request with its latest submission. Needs work_item.view. */
+        get: operations["ApprovalService_GetApprovalRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Approves the open step, or rejects the submission, which ends it. Enough approvals of different people open the next step or approve the submission. Needs work_item.view and no other permission: the caller has to be a reviewer of the step now, by name or by a role that they hold where the work item is, and gets 403 AUTH_FORBIDDEN otherwise and for what they requested or submitted themselves. Fails with 409 APPROVAL_ALREADY_DECIDED for a second decision in a step, 409 APPROVAL_STEP_NOT_OPEN before the earlier steps are over, 409 APPROVAL_CHANGED when the step is over or submission is not the pending one, 409 STATUS_CHANGED once the work item or its workflow left the transition, 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on reason. */
+        post: operations["ApprovalService_DecideApprovalRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists every submission of an approval request with the decisions about it, the latest first. Send nextCursor as cursor for the next page. Needs work_item.view. */
+        get: operations["ApprovalService_ListApprovalSubmissions"];
+        put?: never;
+        /**
+         * ResubmitApprovalRequest starts the review anew and keeps the former submissions.
+         * @description Starts another review after a rejection, a withdrawal or an invalidation, with the steps of the latest submission unless the request names others or the transition requires its own. The former submissions stay with their decisions. Fails with 409 APPROVAL_CHANGED unless submission is the latest one and rejected, withdrawn or invalidated. Needs what the creation needs, and otherwise fails like that.
+         */
+        post: operations["ApprovalService_ResubmitApprovalRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Ends the pending submission without a result. Needs work_item.view, and approval.request or to be who asked. Fails with 409 APPROVAL_CHANGED unless submission is the pending one, and with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED. */
+        put: operations["ApprovalService_WithdrawApprovalRequest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-reviewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListApprovalReviewers offers whom the caller can name as reviewers of the work item.
+         * @description Offers the reviewers that the caller can choose for a work item: a page of the other people who may view it, by name, and every role that one of them holds where it is. Needs work_item.view and approval.request.
+         */
+        get: operations["ApprovalService_ListApprovalReviewers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/archive": {
         parameters: {
             query?: never;
@@ -3242,6 +3493,46 @@ export interface paths {
         put?: never;
         /** @description Answers with another link for an upload of the caller that is not complete, to try a transfer again. The reservation still ends at expiresAt. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another work item. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409 ATTACHMENT_EXPIRED after the end of the reservation, with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage. */
         post: operations["AttachmentService_RenewUploadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PreviewAutomationEvent tells what each rule would do about an event of one work item.
+         * @description Tells for each rule that applies where a work item is what it would do about an event, judging the filter by the work item as it is now. It changes nothing and leaves no trace. Needs automation.view or automation.manage at the list and a view of the work item. Fails with 400 VALIDATION_FAILED on event unless it has what its kind needs.
+         */
+        post: operations["AutomationService_PreviewAutomationEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListWorkItemAutomationRuns shows what every rule did, or did not do, about a work item.
+         * @description Shows the runs of every rule about a work item, the newest first. Needs automation.view or automation.manage at its list and a view of the work item. A rule from a place where the caller may not see any is hidden. Everything else is as for the runs of a rule.
+         */
+        get: operations["AutomationService_ListWorkItemAutomationRuns"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3576,7 +3867,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or project.create in the whole workspace, or membership.assign_roles, project.update or list.update anywhere in it. Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list. */
+        /** @description Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or project.create in the whole workspace, or membership.assign_roles, project.update, list.update or automation.manage anywhere in it. Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list. */
         get: operations["WorkflowService_ListWorkflows"];
         put?: never;
         /** @description Creates a workflow with its statuses in the given order. Needs workflow.manage. Fails with 409 WORKFLOW_NAME_TAKEN, with 409 STATUS_NAME_TAKEN when two statuses share a name, and with 400 VALIDATION_FAILED on the categoryId of the first status whose category the workspace does not have. */
@@ -3725,7 +4016,7 @@ export interface paths {
         /**
          * CheckTransition judges a work item that exists only in the request, and stores
          *     nothing.
-         * @description Judges a transition of a work item that exists only in the request, and explains every part of the decision. It stores nothing and permits nothing, because a submission is decided again. With a listId the grants of the caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on listId unless this is the effective workflow of the list, and on every status that the workflow does not have.
+         * @description Judges a transition of a work item that exists only in the request, and explains every part of the decision. It stores nothing and permits nothing, because a submission is decided again. An approval counts only with the itemId of a stored work item, which the caller has to see, otherwise 404 NOT_FOUND. With a listId the grants of the caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on listId unless this is the effective workflow of the list, and on every status that the workflow does not have.
          */
         post: operations["WorkflowService_CheckTransition"];
         delete?: never;
@@ -3776,7 +4067,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition of another workflow, and with 400 VALIDATION_FAILED on the key or name that does not fit the kind. */
+        /** @description Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition of another workflow, and with 400 VALIDATION_FAILED on the key, name or approval that does not fit the kind, and on a person, role or field of an approval that the workspace does not have. With another approval than before, every pending request and every unused approval for the transition ends. */
         put: operations["WorkflowService_UpdateTransitionRequirements"];
         post?: never;
         delete?: never;
@@ -3837,6 +4128,114 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description MaterialField is a field whose change ends the approval. */
+        ApprovalPolicyMaterialField: {
+            /** @enum {string} */
+            kind: "field" | "custom_field";
+            /** @description For field one of title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date and review_link. For custom_field the key of a custom field of the workspace. Cycles, modules, the parent, relationships, files and the place of the work item cannot be material. */
+            key: string;
+        };
+        ApprovalPolicyViewPolicyStep: {
+            /** Format: int32 */
+            threshold: number;
+            reviewers: components["schemas"]["PolicyStepNamedReviewer"][];
+            roles: components["schemas"]["PolicyStepReviewingRole"][];
+        };
+        ApprovalPolicyViewVisibleField: {
+            /**
+             * @description field for a hidden one, whatever it is.
+             * @enum {string}
+             */
+            kind: "field" | "custom_field";
+            /** @description Absent for a hidden one. */
+            key?: string;
+            /** @description Of a custom field. */
+            name?: string;
+            /** @description Whether the caller may not view the field. */
+            isHidden: boolean;
+        };
+        ApprovalServiceCreateApprovalRequestBody: {
+            /**
+             * Format: uuid
+             * @description The status that the caller saw.
+             */
+            fromStatusId: string;
+            /** Format: uuid */
+            toStatusId: string;
+            /**
+             * @description In the order in which they open.
+             *     Leave them out when the transition requires an approval, which has its own steps.
+             */
+            steps?: components["schemas"]["v1ApprovalStepDefinition"][];
+        };
+        ApprovalServiceDecideApprovalRequestBody: {
+            /**
+             * Format: int32
+             * @description The number of the submission that the caller saw.
+             */
+            submission: number;
+            /**
+             * Format: int32
+             * @description The position of the step in the submission, from 0.
+             */
+            step: number;
+            /** @enum {string} */
+            decision: "approved" | "rejected";
+            /** @description Needed for a rejection, and refused with an approval. */
+            reason?: string;
+        };
+        ApprovalServiceResubmitApprovalRequestBody: {
+            /**
+             * Format: int32
+             * @description The number of the latest one that the caller saw.
+             */
+            submission: number;
+            /** @description Empty for the steps of the latest one, or for those that the transition requires. */
+            steps?: components["schemas"]["v1ApprovalStepDefinition"][];
+        };
+        ApprovalServiceWithdrawApprovalRequestBody: {
+            /**
+             * Format: int32
+             * @description The number of the submission that the caller saw.
+             */
+            submission: number;
+        };
+        /** @description Invalidation is what ended a submission or an approval without its reviewers. */
+        ApprovalSubmissionInvalidation: {
+            /**
+             * @description material_change is a change of a material field of the work item. policy_change is another approval that the transition requires, or its first or last one. transition_gone means that the transition was deleted, or that the work item came into another workflow.
+             * @enum {string}
+             */
+            reason: "material_change" | "policy_change" | "transition_gone";
+            /** @description The material fields that changed, as far as the caller may view them. */
+            fields: components["schemas"]["InvalidationMaterialChange"][];
+            /**
+             * Format: int32
+             * @description How many more changed.
+             */
+            hiddenFieldCount: number;
+        };
+        ApprovalSubmissionStep: {
+            /** Format: int32 */
+            threshold: number;
+            /**
+             * @description A waiting step opens when the one before is approved, and a closed one got no result because the submission ended before.
+             * @enum {string}
+             */
+            state: "waiting" | "open" | "approved" | "rejected" | "closed";
+            reviewers: components["schemas"]["StepReviewer"][];
+            roles: components["schemas"]["ApprovalSubmissionStepRole"][];
+            /** @description The first one first. */
+            decisions: components["schemas"]["StepDecision"][];
+        };
+        ApprovalSubmissionStepRole: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent when it is hidden, and once the role is deleted. */
+            name?: string;
+            /** @description Set for a caller who may neither request approvals here nor read the roles, and does not hold it. */
+            isHidden: boolean;
+        };
         AttachmentServiceCreateAttachmentBody: {
             /** @description Without control characters. */
             name: string;
@@ -3862,6 +4261,142 @@ export interface components {
              * @description What is left of the quota of the workspace.
              */
             availableBytes: number;
+        };
+        /** @description Action is what became of the action at the same position of the definition. */
+        AutomationRunDetailsAction: {
+            /**
+             * @description Whether the result would tell something that the caller may not view. Nothing else is there
+             *     then.
+             */
+            isHidden: boolean;
+            /**
+             * @description pending, done, failed or skipped, the last for the reason of the run.
+             * @enum {string}
+             */
+            state?: "pending" | "done" | "failed" | "skipped";
+            /** @description The code of the refusal, or attempts_exhausted. */
+            reason?: string;
+            /**
+             * Format: int32
+             * @description The number of the attempt that took it, absent without an effect.
+             */
+            attempt?: number;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        /** @description Attempt is one time that a worker took up the run. */
+        AutomationRunDetailsAttempt: {
+            /** Format: int32 */
+            number: number;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Absent while it goes on, and for one that was lost.
+             */
+            finishedAt?: string;
+            /**
+             * @description finished ended the run. error and interrupted, which is the regular end of a worker, are followed by another attempt while there is one left, and so is lost, whose worker was killed.
+             * @enum {string}
+             */
+            outcome: "running" | "finished" | "error" | "interrupted" | "lost";
+            /**
+             * Format: int32
+             * @description The position of the action that it did not get past.
+             */
+            stoppedAtAction?: number;
+        };
+        /** @description Cause is a run that led to this one. */
+        AutomationRunDetailsCause: {
+            /** @description Whether the caller may not see it. Nothing else is there then. */
+            isHidden: boolean;
+            /** Format: uuid */
+            runId?: string;
+            /** Format: uuid */
+            ruleId?: string;
+            /** @description The name of the rule at that time. */
+            ruleName?: string;
+        };
+        /** @description Rule is the rule as it was at the event. */
+        AutomationRunRule: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Whether the rule comes from a place where the caller may not see any. Then it has nothing
+             *     but its ID and, if they reach that, its place.
+             */
+            isHidden: boolean;
+            name?: string;
+            place?: components["schemas"]["v1AutomationRulePlace"];
+            isDeleted: boolean;
+            /**
+             * Format: date-time
+             * @description updated_at of the AutomationRule at the event.
+             */
+            updatedAt?: string;
+        };
+        AutomationServiceCreateAutomationRuleBody: {
+            /**
+             * Format: uuid
+             * @description At most one of projectId, folderId and listId.
+             */
+            projectId?: string;
+            /** Format: uuid */
+            folderId?: string;
+            /** Format: uuid */
+            listId?: string;
+            name: string;
+            /** @description Disabled without a choice. */
+            enabled?: boolean;
+            definition: components["schemas"]["v1AutomationDefinition"];
+            grants: components["schemas"]["v1WorkspaceGrants"];
+            exclusions?: components["schemas"]["v1AutomationBranch"][];
+        };
+        AutomationServiceExcludeFromAutomationRuleBody: {
+            /**
+             * Format: uuid
+             * @description At most one of projectId, folderId and listId.
+             */
+            projectId?: string;
+            /** Format: uuid */
+            folderId?: string;
+            /** Format: uuid */
+            listId?: string;
+        };
+        AutomationServicePreviewAutomationEventBody: {
+            event: components["schemas"]["v1AutomationEvent"];
+        };
+        AutomationServicePreviewAutomationRuleBody: {
+            /**
+             * Format: uuid
+             * @description At most one of projectId, folderId and listId.
+             */
+            projectId?: string;
+            /** Format: uuid */
+            folderId?: string;
+            /** Format: uuid */
+            listId?: string;
+            filter?: components["schemas"]["v1WorkItemExpression"];
+            timeZone?: string;
+            grants: components["schemas"]["v1WorkspaceGrants"];
+            exclusions?: components["schemas"]["v1AutomationBranch"][];
+            /**
+             * Format: int32
+             * @description How many work items to return. 20 without a choice.
+             */
+            limit?: number;
+        };
+        /** @description UpdateAutomationRuleRequest changes the fields that are present. */
+        AutomationServiceUpdateAutomationRuleBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the rule that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            enabled?: boolean;
+            definition?: components["schemas"]["v1AutomationDefinition"];
+            grants?: components["schemas"]["v1WorkspaceGrants"];
         };
         ChangeChangedField: {
             key: string;
@@ -4075,7 +4610,7 @@ export interface components {
         };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -4187,6 +4722,11 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
+        };
+        InvalidationMaterialChange: {
+            key: string;
+            /** @description Of a custom field that is still there. */
+            name?: string;
         };
         /**
          * @description Estimates count only the work items whose estimate the caller may view, and none that is
@@ -4329,6 +4869,31 @@ export interface components {
             sectionOrder?: components["schemas"]["v1NavigationNames"];
             favorites?: components["schemas"]["v1Favorites"];
             expandedBranches?: components["schemas"]["v1BranchIds"];
+        };
+        /** @description Approval is the approval request that the notification is about, as it is now. */
+        NotificationApproval: {
+            /** Format: uuid */
+            requestId: string;
+            /**
+             * Format: int32
+             * @description The number of the submission.
+             */
+            submission: number;
+            /**
+             * Format: int32
+             * @description The position of the step to review, from 0. Absent unless the kind is approval_requested.
+             */
+            step?: number;
+            /**
+             * @description That of the submission.
+             * @enum {string}
+             */
+            state: "pending" | "approved" | "rejected" | "withdrawn" | "invalidated";
+            /** @description The names of the statuses between which the transition leads. */
+            fromStatus: string;
+            toStatus: string;
+            /** @description Whether the caller can decide in the step now. */
+            canDecide: boolean;
         };
         NotificationNotifiedPage: {
             /** Format: uuid */
@@ -4635,11 +5200,33 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        PolicyStepNamedReviewer: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent once the account is deleted. */
+            name?: string;
+        };
+        PolicyStepReviewingRole: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent when it is hidden, and once the role is deleted. */
+            name?: string;
+            /** @description As in ApprovalSubmission. */
+            isHidden: boolean;
+        };
         /** @description Proposed is an assignment as ReplaceScopeAssignment would make it. */
         PreviewAssignmentRequestProposed: {
             /** Format: uuid */
             scopeId: string;
             roleIds: components["schemas"]["v1AssignedRoleIds"];
+        };
+        PreviewAutomationEventResponseOutcome: {
+            rule: components["schemas"]["v1AutomationRule"];
+            /**
+             * @description matched, disabled, excluded, broken, other_event, conditions_not_met or withheld.
+             * @enum {string}
+             */
+            outcome: "matched" | "disabled" | "excluded" | "broken" | "other_event" | "conditions_not_met" | "withheld";
         };
         ProjectServiceArchiveProjectBody: {
             /**
@@ -5004,6 +5591,23 @@ export interface components {
             isCompleted?: boolean;
             isCancelled?: boolean;
         };
+        StepDecision: {
+            reviewer?: components["schemas"]["v1WorkItemViewPerson"];
+            /** @enum {string} */
+            decision: "approved" | "rejected";
+            /** @description Absent for an approval. */
+            reason?: string;
+            /** Format: date-time */
+            decidedAt: string;
+        };
+        StepReviewer: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent once the account is deleted. */
+            name?: string;
+            /** @description Whether they may view the work item and decide now. */
+            isEligible: boolean;
+        };
         /** @description Requirement is a TransitionRequirementView with whether the item meets it. */
         TransitionCheckViewRequirement: {
             /** Format: uuid */
@@ -5012,11 +5616,16 @@ export interface components {
              * @description A field that the caller may not view has the kind field, whatever it is.
              * @enum {string}
              */
-            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished" | "approval";
             key?: string;
             name?: string;
             isMet: boolean;
             isHidden: boolean;
+            /**
+             * @description missing without a request, after its withdrawal and once a transition used the approval up. invalidated after a change of a material field or of the approval that the transition requires.
+             * @enum {string}
+             */
+            approvalState?: "missing" | "pending" | "rejected" | "invalidated" | "met";
         };
         TransitionGrantsViewGrant: {
             /** Format: uuid */
@@ -5052,7 +5661,7 @@ export interface components {
             restricted?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth. Absent for a list.
@@ -5097,7 +5706,7 @@ export interface components {
             archivedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth.
@@ -5216,13 +5825,14 @@ export interface components {
             enabled: boolean;
             roles: components["schemas"]["v1UserViewRole"][];
         };
-        /** @description Actor is who made a change. */
+        /** @description Actor is who made a change: a user, or the automation identity of a rule. */
         WorkItemActivityActor: {
             /** @enum {string} */
-            kind: "user";
+            kind: "user" | "automation";
             /**
              * Format: uuid
-             * @description Absent, like the name, once the account is deleted.
+             * @description Absent, like the name, once the account is deleted, and for a rule that is hidden from the caller.
+             *     Otherwise a rule keeps both.
              */
             id?: string;
             name?: string;
@@ -5630,12 +6240,6 @@ export interface components {
             threadId: string;
         };
         WorkItemViewTransitions: components["schemas"]["v1WorkItemViewTransition"][];
-        /** @description Place is a project or list. */
-        WorkflowImpactPlace: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-        };
         WorkflowServiceAddWorkflowStatusBody: {
             /**
              * Format: date-time
@@ -5681,6 +6285,11 @@ export interface components {
             /** @description Whether the caller accepts unfinished sub-items. */
             confirmed?: boolean;
             item: components["schemas"]["v1CheckTransitionRequestItem"];
+            /**
+             * Format: uuid
+             * @description A work item that the caller may view, whose approval counts as it is now. Without one there is none.
+             */
+            itemId?: string;
         };
         WorkflowServiceCreateWorkflowBody: {
             name: string;
@@ -5811,6 +6420,79 @@ export interface components {
             approvedDomains: string[];
             localSignInEnabled: boolean;
         };
+        /** @description ApprovalPolicy is the approval that a transition needs. */
+        v1ApprovalPolicy: {
+            /** @description Those of every request for the transition, in the order in which they open. */
+            steps: components["schemas"]["v1ApprovalStepDefinition"][];
+            materialFields?: components["schemas"]["ApprovalPolicyMaterialField"][];
+        };
+        /** @description ApprovalPolicyView is an ApprovalPolicy as the caller may read it. */
+        v1ApprovalPolicyView: {
+            steps: components["schemas"]["ApprovalPolicyViewPolicyStep"][];
+            materialFields: components["schemas"]["ApprovalPolicyViewVisibleField"][];
+        };
+        v1ApprovalRequestView: {
+            /** Format: uuid */
+            id: string;
+            fromStatus: components["schemas"]["v1ApprovalRequestViewStatus"];
+            toStatus: components["schemas"]["v1ApprovalRequestViewStatus"];
+            requester?: components["schemas"]["v1WorkItemViewPerson"];
+            /** Format: date-time */
+            createdAt: string;
+            submission: components["schemas"]["v1ApprovalSubmission"];
+            /** @description Whether the work item can still take the transition from its present status, whatever it requires. */
+            isCurrent: boolean;
+            canDecide: boolean;
+            canWithdraw: boolean;
+            canResubmit: boolean;
+        };
+        /** @description Status is named as it was when the approval was requested. */
+        v1ApprovalRequestViewStatus: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        /**
+         * @description ApprovalStepDefinition is a step to ask for. Its reviewers are the named people and whoever holds
+         *     one of the roles where the work item is when they decide.
+         */
+        v1ApprovalStepDefinition: {
+            /**
+             * Format: int32
+             * @description How many of them have to approve.
+             */
+            threshold: number;
+            userIds?: string[];
+            roleIds?: string[];
+        };
+        /** @description ApprovalSubmission is one round of a review. */
+        v1ApprovalSubmission: {
+            /**
+             * Format: int32
+             * @description From 1 in each request.
+             */
+            number: number;
+            /** @enum {string} */
+            state: "pending" | "approved" | "rejected" | "withdrawn" | "invalidated";
+            submittedBy?: components["schemas"]["v1WorkItemViewPerson"];
+            /** Format: date-time */
+            submittedAt: string;
+            /**
+             * Format: date-time
+             * @description Absent while it is pending.
+             */
+            closedAt?: string;
+            /** @description In the order in which they open. */
+            steps: components["schemas"]["ApprovalSubmissionStep"][];
+            /** @description Whether the transition required the approval at the submission. Otherwise it gates nothing. */
+            isRequired: boolean;
+            /**
+             * Format: date-time
+             * @description When the transition was taken, which used the approval up. Absent before, and unless is_required.
+             */
+            usedAt?: string;
+            invalidation?: components["schemas"]["ApprovalSubmissionInvalidation"];
+        };
         v1AssignedRoleIds: string[];
         /** @description AttachmentDownload says where to get the bytes of a completed file. */
         v1AttachmentDownload: {
@@ -5876,6 +6558,212 @@ export interface components {
             /** @description Whether the caller may add a file now. Nobody can to an archived work item or project. */
             canAdd: boolean;
             limits?: components["schemas"]["AttachmentsLimits"];
+        };
+        /** @description AutomationAction is one thing that a rule does to the work item. */
+        v1AutomationAction: {
+            /** @enum {string} */
+            kind: "assign" | "comment" | "notify" | "set_due_date";
+            /** @description The members to add to the assignees, or to notify. Only for assign and notify. */
+            userIds?: string[];
+            /** @description The body of the comment. Only for comment. */
+            text?: string;
+            /**
+             * Format: int32
+             * @description How many days after the event the work item is due, in the time zone of the rule.
+             */
+            days?: number;
+        };
+        /** @description AutomationBranch is exactly one of a project, a folder and a list. */
+        v1AutomationBranch: {
+            /**
+             * Format: uuid
+             * @description At most one of projectId, folderId and listId.
+             */
+            projectId?: string;
+            /** Format: uuid */
+            folderId?: string;
+            /** Format: uuid */
+            listId?: string;
+        };
+        /** @description AutomationDefinition says when a rule acts and what it does. */
+        v1AutomationDefinition: {
+            trigger?: components["schemas"]["v1AutomationEvent"];
+            filter?: components["schemas"]["v1WorkItemExpression"];
+            /** @description In this order. */
+            actions: components["schemas"]["v1AutomationAction"][];
+            /** @description An IANA name. Without a choice that of the project, and UTC for the workspace. */
+            timeZone?: string;
+        };
+        /** @description AutomationEvent is what starts a rule. */
+        v1AutomationEvent: {
+            /** @enum {string} */
+            kind: "work_item.created" | "status.entered" | "field.changed";
+            /**
+             * Format: uuid
+             * @description Only for status.entered. Absent for any former status.
+             */
+            fromStatusId?: string;
+            /**
+             * Format: uuid
+             * @description Only for status.entered, which needs it.
+             */
+            toStatusId?: string;
+            /** @description The key of a field. Only for field.changed, which needs it. */
+            field?: string;
+        };
+        /**
+         * @description AutomationMatches are the work items that a rule would act on now, as far as both the rule
+         *     and the caller may view them.
+         */
+        v1AutomationMatches: {
+            /** @description The newest first. */
+            items: components["schemas"]["v1AutomationMatchesItem"][];
+            /**
+             * Format: int32
+             * @description Every one that matches, whatever limit is.
+             */
+            total: number;
+            /**
+             * @description Those of the AutomationRule. While there is any problem, or definition.filter is withheld,
+             *     there are no items.
+             */
+            withheld: string[];
+            problems: string[];
+        };
+        v1AutomationMatchesItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+        };
+        v1AutomationRule: {
+            /** Format: uuid */
+            id: string;
+            /** @description Whether the rule comes from a place where the caller may not see any. */
+            isHidden: boolean;
+            name: string;
+            place: components["schemas"]["v1AutomationRulePlace"];
+            enabled: boolean;
+            /** @description Whether the rule leaves out the place that the caller asked about. Always false otherwise. */
+            isExcluded: boolean;
+            definition?: components["schemas"]["v1AutomationDefinition"];
+            /** @description The parts of the definition that are missing because they name something that the caller may not view, such as definition.filter. */
+            withheld: string[];
+            /** @description What the rule may do, in its place and below. */
+            grants: components["schemas"]["v1WorkspaceGrant"][];
+            exclusions: components["schemas"]["v1AutomationRulePlace"][];
+            /**
+             * Format: int32
+             * @description How many exclusions the caller does not reach.
+             */
+            hiddenExclusions: number;
+            /** @description The positions that keep the rule from doing anything, such as definition.actions.0. */
+            problems: string[];
+            canEdit: boolean;
+            /**
+             * Format: date-time
+             * @description Absent for a hidden rule.
+             */
+            updatedAt?: string;
+        };
+        /** @description Place is where the rule belongs, or a branch below that it leaves out. */
+        v1AutomationRulePlace: {
+            /**
+             * @description workspace, project, folder or list.
+             * @enum {string}
+             */
+            kind: "workspace" | "project" | "folder" | "list";
+            /**
+             * Format: uuid
+             * @description Absent for a place that the caller does not reach.
+             */
+            id?: string;
+            name?: string;
+        };
+        /** @description AutomationRun is one execution of a rule about one event of a work item. */
+        v1AutomationRun: {
+            /** Format: uuid */
+            id: string;
+            rule: components["schemas"]["AutomationRunRule"];
+            workItem: components["schemas"]["v1AutomationMatchesItem"];
+            /**
+             * Format: uuid
+             * @description The automation identity that acted.
+             */
+            identityId?: string;
+            trigger?: components["schemas"]["v1AutomationEvent"];
+            /**
+             * Format: uuid
+             * @description The entry in the history of the work item that is the event.
+             */
+            activityId: string;
+            /** Format: date-time */
+            happenedAt: string;
+            initiator?: components["schemas"]["v1WorkItemViewPerson"];
+            /**
+             * @description failed has an action that was refused, or gave up after the last attempt. skipped did not take every action, for its reason. withheld is one whose outcome would tell the caller about a field that they may not view on the work item.
+             * @enum {string}
+             */
+            state: "pending" | "done" | "failed" | "skipped" | "withheld";
+            /**
+             * @description Absent unless the run was skipped or gave up. rule_disabled and excluded can also be from the moment of the event, and loop and chain_limit always are: loop is a rule that ran in the chain before, and chain_limit a chain that got too long or spread too far. attempts_exhausted is an error that lasted through every attempt.
+             * @enum {string}
+             */
+            reason?: "rule_deleted" | "rule_disabled" | "rule_changed" | "rule_broken" | "missing_grant" | "excluded" | "out_of_place" | "work_item_unavailable" | "conditions_not_met" | "loop" | "chain_limit" | "attempts_exhausted";
+            /**
+             * Format: date-time
+             * @description Absent while it is pending or withheld.
+             */
+            finishedAt?: string;
+        };
+        v1AutomationRunDetails: {
+            run: components["schemas"]["v1AutomationRun"];
+            definition?: components["schemas"]["v1AutomationDefinition"];
+            /** @description As in AutomationRule. */
+            withheld: string[];
+            /**
+             * @description The rules that led to this run, the first one first. Empty when the event was the change of a
+             *     person.
+             */
+            chain: components["schemas"]["AutomationRunDetailsCause"][];
+            actions: components["schemas"]["AutomationRunDetailsAction"][];
+            /** @description Empty while the state is withheld. */
+            attempts: components["schemas"]["AutomationRunDetailsAttempt"][];
+        };
+        v1AutomationRunPage: {
+            /** @description The newest first. */
+            items: components["schemas"]["v1AutomationRun"][];
+            /**
+             * Format: uuid
+             * @description Absent on the last page.
+             */
+            nextCursor?: string;
+        };
+        /**
+         * @description AutomationSource says which automation rule did something, and who caused that. It stays when
+         *     the rule is deleted.
+         */
+        v1AutomationSource: {
+            /**
+             * Format: uuid
+             * @description Absent, like the ID and the name of the rule, while it is hidden.
+             */
+            identityId?: string;
+            /** Format: uuid */
+            ruleId?: string;
+            /** @description The name of the rule at that time. It stays when the rule is deleted. */
+            ruleName?: string;
+            /**
+             * Format: uuid
+             * @description The one execution of the rule to which this belongs.
+             */
+            runId: string;
+            initiator?: components["schemas"]["v1WorkItemViewPerson"];
+            /**
+             * @description Whether the caller cannot open the place of the rule, or that is gone or in the Trash. Then they
+             *     learn only that some rule did it.
+             */
+            isHidden: boolean;
         };
         v1BranchIds: string[];
         v1ChangePasswordRequest: {
@@ -5976,6 +6864,7 @@ export interface components {
             canComplete: boolean;
             /** @description Whether the caller may create a work item from the comment, in a list where they may create one. */
             canConvert: boolean;
+            automation?: components["schemas"]["v1AutomationSource"];
         };
         /** @description Assignment is who has to follow the comment up. */
         v1CommentViewAssignment: {
@@ -6256,10 +7145,10 @@ export interface components {
         /** @description EventDelivery is how the caller hears of one group of events. */
         v1EventDelivery: {
             /**
-             * @description assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a work item, or news of the discussion of a page, that the caller follows.
+             * @description assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review, their results and their end by a later change. followed_items is any other change of a work item, or news of the discussion of a page, that the caller follows.
              * @enum {string}
              */
-            event: "assignments" | "mentions" | "replies" | "status_changes" | "due_dates" | "followed_items";
+            event: "assignments" | "mentions" | "replies" | "status_changes" | "due_dates" | "approvals" | "followed_items";
             /** @description False mutes the events. Then no channel carries them. */
             inbox: boolean;
             /**
@@ -6363,7 +7252,7 @@ export interface components {
         };
         /**
          * @description InboxEntry is the notifications of a view that belong together: those about one thread, or
-         *     the others about one work item or page. A reminder has an entry of its own.
+         *     the others about one work item or page. An approval request and a reminder have an entry of their own.
          */
         v1InboxEntry: {
             /** @description Names the entry for a change of all of it. It stays the same. */
@@ -6450,6 +7339,55 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        v1ListApprovalRequestsResponse: {
+            /** @description The newest first. */
+            items: components["schemas"]["v1ApprovalRequestView"][];
+            /**
+             * Format: uuid
+             * @description Absent on the last page.
+             */
+            nextCursor?: string;
+            /** @description Whether the caller may request an approval of the work item now. */
+            canRequest: boolean;
+        };
+        v1ListApprovalReviewersResponse: {
+            /** @description Other people who may view the work item, by name. */
+            people: components["schemas"]["v1ListApprovalReviewersResponsePerson"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+            /** @description Every role that somebody else holds where the work item is, by name. */
+            roles: components["schemas"]["v1ListApprovalReviewersResponseRole"][];
+        };
+        v1ListApprovalReviewersResponsePerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
+        };
+        v1ListApprovalReviewersResponseRole: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description How many people besides the caller could decide now because of it.
+             */
+            peopleCount: number;
+        };
+        v1ListApprovalSubmissionsResponse: {
+            /** @description The latest first. */
+            items: components["schemas"]["v1ApprovalSubmission"][];
+            /**
+             * Format: int32
+             * @description Absent on the last page.
+             */
+            nextCursor?: number;
+        };
         v1ListAssignableMembersResponse: {
             /** @description By name. */
             items: components["schemas"]["ListAssignableMembersResponseMember"][];
@@ -6460,6 +7398,8 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        /** @description From the workspace down, and the oldest first in each place. */
+        v1ListAutomationRulesResponse: components["schemas"]["v1AutomationRule"][];
         v1ListCommentThreadsResponse: {
             /** @description The pinned ones first, and otherwise the newest first. */
             items: components["schemas"]["v1CommentThread"][];
@@ -6906,7 +7846,7 @@ export interface components {
              * @description What the caller may do there without a condition. For a list, in the folder
              *     or project it is in.
              */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /** @description From the project down to the parent. */
             ancestors: components["schemas"]["v1NodeViewAncestor"][];
             /** Format: date-time */
@@ -6934,10 +7874,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first.
+             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first.
              * @enum {string}
              */
-            kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder";
+            kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder" | "automation" | "approval_requested" | "approval_decided" | "approval_invalidated";
             actor?: components["schemas"]["v1WorkItemViewPerson"];
             item?: components["schemas"]["v1NotificationItem"];
             comment?: components["schemas"]["v1NotificationComment"];
@@ -6957,6 +7897,8 @@ export interface components {
             /** @description The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one. */
             dueDate?: string;
             page?: components["schemas"]["NotificationNotifiedPage"];
+            automation?: components["schemas"]["v1AutomationSource"];
+            approval?: components["schemas"]["NotificationApproval"];
         };
         /** @description Change is an entry in the history of the work item. */
         v1NotificationChange: {
@@ -7318,6 +8260,8 @@ export interface components {
             /** @description Whether a single key without a modifier runs a command. */
             singleKeyShortcuts: boolean;
         };
+        /** @description Every rule that applies where the work item is, in the order of ListAutomationRules. */
+        v1PreviewAutomationEventResponse: components["schemas"]["PreviewAutomationEventResponseOutcome"][];
         v1ProjectView: {
             /** Format: uuid */
             id: string;
@@ -7339,7 +8283,7 @@ export interface components {
             /** @description In the order of the project. */
             features: components["schemas"]["ProjectViewFeature"][];
             /** @description What the caller may do in the project without a condition. */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: date-time
              * @description Absent unless the project is archived.
@@ -7824,11 +8768,12 @@ export interface components {
          */
         v1TransitionRequirement: {
             /** @enum {string} */
-            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished" | "approval";
             /** @description For field one of description, type, priority, estimate, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of the workspace. Absent for the other kinds. */
             key?: string;
             /** @description Ignored for a custom field, which has a name already. Absent for the other kinds. */
             name?: string;
+            approval?: components["schemas"]["v1ApprovalPolicy"];
         };
         /**
          * @description TransitionRequirementView is something that a work item needs before it takes a
@@ -7841,13 +8786,14 @@ export interface components {
              * @description A field that the caller may not view has the kind field, whatever it is.
              * @enum {string}
              */
-            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished" | "approval";
             /** @description The field or the kind of relationship. Absent for the kinds without one. */
             key?: string;
             /** @description Of a custom field. */
             name?: string;
             /** @description Whether the caller may not view the field. It has no key and no name then. */
             isHidden: boolean;
+            approval?: components["schemas"]["v1ApprovalPolicyView"];
         };
         v1TransitionRequirements: components["schemas"]["v1TransitionRequirement"][];
         /** @description TrashItem is one deletion, with everything that went to the Trash in it. */
@@ -8056,14 +9002,15 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
+             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one. The kinds that begin with approval_ are about an approval request, without changes as well.
              * @enum {string}
              */
-            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "attached" | "parent_changed" | "moved" | "archived" | "unarchived" | "deleted" | "restored" | "commented" | "comment_deleted" | "thread_resolved" | "thread_reopened" | "comment_assigned" | "comment_unassigned" | "comment_assignment_completed" | "comment_assignment_reopened" | "comment_converted";
+            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "attached" | "parent_changed" | "moved" | "archived" | "unarchived" | "deleted" | "restored" | "commented" | "comment_deleted" | "thread_resolved" | "thread_reopened" | "comment_assigned" | "comment_unassigned" | "comment_assignment_completed" | "comment_assignment_reopened" | "comment_converted" | "approval_requested" | "approval_granted" | "approval_rejected" | "approval_withdrawn" | "approval_invalidated";
             actor: components["schemas"]["WorkItemActivityActor"];
             /** Format: date-time */
             at: string;
             changes: components["schemas"]["WorkItemActivityFieldChange"][];
+            automation?: components["schemas"]["v1AutomationSource"];
         };
         v1WorkItemAssigneeIds: string[];
         /** @description WorkItemChanges are what several work items get. Only the fields that are present change. */
@@ -8412,14 +9359,14 @@ export interface components {
             /** @description Another one as soon as anything here changes, also what is only counted. */
             impactRevision: string;
             /** @description By name. */
-            projects: components["schemas"]["WorkflowImpactPlace"][];
+            projects: components["schemas"]["v1WorkflowImpactPlace"][];
             /**
              * Format: int32
              * @description How many more there are that the caller may not see or that are in the Trash.
              */
             hiddenProjects: number;
             /** @description By name. */
-            lists: components["schemas"]["WorkflowImpactPlace"][];
+            lists: components["schemas"]["v1WorkflowImpactPlace"][];
             /**
              * Format: int32
              * @description How many more there are that the caller may not see or that are in the Trash.
@@ -8428,6 +9375,22 @@ export interface components {
             /** @description In the order of the workflow. */
             statuses: components["schemas"]["v1WorkflowImpactStatus"][];
             transitions: components["schemas"]["v1WorkflowImpactTransition"][];
+            /**
+             * @description The automation rules that name one of statuses, by name. They do nothing until somebody
+             *     repairs them when the status is retired.
+             */
+            automationRules: components["schemas"]["v1WorkflowImpactPlace"][];
+            /**
+             * Format: int32
+             * @description Those that the caller may not see.
+             */
+            hiddenAutomationRules: number;
+        };
+        /** @description Place is a project, a list or an automation rule. */
+        v1WorkflowImpactPlace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /** @description Status is one that the work in the lists loses. */
         v1WorkflowImpactStatus: {
@@ -8505,7 +9468,7 @@ export interface components {
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -8549,7 +9512,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -8595,7 +9558,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "PAGE_CHANGED" | "PAGE_OWNER_EXCLUDED" | "PAGE_HIDDEN_SUB_PAGES" | "PAGE_TEMPLATE_CHANGED" | "PAGE_VERSION_NAMED" | "PAGE_VERSION_UNUSABLE" | "PAGE_EXPORT_TOO_LARGE" | "PAGE_EXPORT_BUSY" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "PAGE_CHANGED" | "PAGE_OWNER_EXCLUDED" | "PAGE_HIDDEN_SUB_PAGES" | "PAGE_TEMPLATE_CHANGED" | "PAGE_VERSION_NAMED" | "PAGE_VERSION_UNUSABLE" | "PAGE_EXPORT_TOO_LARGE" | "PAGE_EXPORT_BUSY" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "AUTOMATION_RULE_CHANGED" | "APPROVAL_CHANGED" | "APPROVAL_OPEN" | "APPROVAL_STEP_NOT_OPEN" | "APPROVAL_ALREADY_DECIDED" | "APPROVAL_OUT_OF_REACH" | "APPROVAL_ALREADY_MET" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -8618,11 +9581,16 @@ export interface components {
                      * @description A field that the caller may not view has the kind field, whatever it is.
                      * @enum {string}
                      */
-                    kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+                    kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished" | "approval";
                     /** @description The field or the kind of relationship. Absent for the kinds without one and for a hidden field. */
                     key?: string;
                     /** @description Of a custom field. Absent for a hidden one. */
                     name?: string;
+                    /**
+                     * @description How far the approval is. Only for the kind approval, and absent for a caller who may not view the work item.
+                     * @enum {string}
+                     */
+                    approvalState?: "missing" | "pending" | "rejected" | "invalidated";
                     /** @description Whether the caller may not view the field. */
                     isHidden: boolean;
                 };
@@ -10251,6 +11219,387 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1WorkspaceView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ListAutomationRules: {
+        parameters: {
+            query?: {
+                /** @description At most one of projectId, folderId and listId. */
+                projectId?: string;
+                folderId?: string;
+                listId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListAutomationRulesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_CreateAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServiceCreateAutomationRuleBody"];
+            };
+        };
+        responses: {
+            /** @description The rule was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_PreviewAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServicePreviewAutomationRuleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationMatches"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_GetAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_DeleteAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_UpdateAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServiceUpdateAutomationRuleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ExcludeFromAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AutomationServiceExcludeFromAutomationRuleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_IncludeInAutomationRule: {
+        parameters: {
+            query?: {
+                /** @description At most one of projectId, folderId and listId. */
+                projectId?: string;
+                folderId?: string;
+                listId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ListAutomationMatches: {
+        parameters: {
+            query?: {
+                /** @description How many work items to return. 20 without a choice. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationMatches"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ListAutomationRuleRuns: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description 20 without a choice. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRunPage"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_GetAutomationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRunDetails"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -17567,6 +18916,296 @@ export interface operations {
             };
         };
     };
+    ApprovalService_ListApprovalRequests: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListApprovalRequestsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ApprovalService_CreateApprovalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalServiceCreateApprovalRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The approval was requested. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ApprovalRequestView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ApprovalService_GetApprovalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ApprovalRequestView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ApprovalService_DecideApprovalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalServiceDecideApprovalRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The decision counts. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ApprovalRequestView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ApprovalService_ListApprovalSubmissions: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListApprovalSubmissionsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ApprovalService_ResubmitApprovalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalServiceResubmitApprovalRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The request was submitted again. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ApprovalRequestView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ApprovalService_WithdrawApprovalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalServiceWithdrawApprovalRequestBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ApprovalRequestView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ApprovalService_ListApprovalReviewers: {
+        parameters: {
+            query?: {
+                /** @description A part of the name or the email address of a person, in any case. */
+                query?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListApprovalReviewersResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkItemService_ArchiveWorkItem: {
         parameters: {
             query?: never;
@@ -17788,6 +19427,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1AttachmentUpload"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_PreviewAutomationEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServicePreviewAutomationEventBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PreviewAutomationEventResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ListWorkItemAutomationRuns: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description 20 without a choice. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRunPage"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

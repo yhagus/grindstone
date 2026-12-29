@@ -128,7 +128,7 @@ func threadReply(t biz.ReachedThread, err error) (*v1.CommentThread, error) {
 }
 
 func commentView(c biz.ReachedComment) *v1.CommentView {
-	view := &v1.CommentView{Id: c.ID, ThreadId: c.ThreadID, Author: knownPerson(c.Author), Body: c.Body, Mentions: textMentions(c.Mentions), Attachments: textAttachments(c.Attachments),
+	view := &v1.CommentView{Id: c.ID, ThreadId: c.ThreadID, Author: knownPerson(c.Author), Automation: automationSource(c.Automation), Body: c.Body, Mentions: textMentions(c.Mentions), Attachments: textAttachments(c.Attachments),
 		IsEdited: c.Edited(), IsDeleted: c.Deleted(), CanEdit: c.Editable, CanDelete: c.Deletable, CanReact: c.Reactable,
 		Assignment: assignmentView(c.Assignment), CanAssign: c.Assignable, CanComplete: c.Completable, CanConvert: c.Convertible,
 		CreatedAt: timestamppb.New(c.CreatedAt), UpdatedAt: timestamppb.New(c.UpdatedAt)}

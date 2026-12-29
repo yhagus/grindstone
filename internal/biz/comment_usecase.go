@@ -308,54 +308,60 @@ type NewComment struct {
 // Create writes a comment. It needs CreateComment, and tells the history of a work item. It
 // returns UnknownThread, also for a reply, RefusedReferences about the body, PassageLimit and UnknownPassage.
 func (uc CommentUsecase) Create(ctx context.Context, actor Actor, workspaceID string, on Subject, n NewComment) (saved ReachedComment, err error) {
-	id, err := uuid.NewV7()
-	if err != nil {
-		return ReachedComment{}, err
-	}
 	err = uc.change(ctx, actor, newCommentAttempt(AuditCommentCreate, workspaceID, on, ""), on, nil, func(w WorkItemWriter, d discussion) error {
-		if err := d.require(ctx, w, d.creates); err != nil {
-			return err
-		}
-		// The wait for the lock is over, so later comments get a later time.
-		now := time.Now().UTC().Truncate(time.Microsecond)
-		c := Comment{ID: id.String(), WorkspaceID: d.about.within(), Subject: d.about.subject(), ThreadID: id.String(), Author: NamedReference{ID: actor.UserID}, Body: n.Body, CreatedAt: now, UpdatedAt: now}
-		if n.ThreadID != "" {
-			start, err := d.start(ctx, w, n.ThreadID, true)
-			if errors.Is(err, NotFound) {
-				return UnknownThread
-			}
-			if err != nil {
-				return err
-			}
-			c.ThreadID = start.ID
-		}
-		refs := referencesIn(c.Body)
-		if err := refs.require(ctx, w, d.about, "body"); err != nil {
-			return err
-		}
-		if err := w.InsertComment(ctx, c); err != nil {
-			return err
-		}
-		if n.Selection != nil && c.startsThread() {
-			if err := d.anchor(ctx, w, c, *n.Selection); err != nil {
-				return err
-			}
-		}
-		event := d.event(c)
-		event.MentionedIDs = refs.mentions
-		if err := uc.announce(ctx, w, CommentCreatedEvent, event); err != nil {
-			return err
-		}
-		if err := uc.tellHistory(ctx, w, ItemCommented, d); err != nil {
-			return err
-		}
-		saved, err = d.view(ctx, w, c.ID)
+		saved, err = uc.write(ctx, w, d, n)
 		return err
 	})
 	if err != nil {
 		return ReachedComment{}, err
 	}
 	return saved, nil
+}
+
+// write is Create in an open discussion.
+func (uc CommentUsecase) write(ctx context.Context, w WorkItemWriter, d discussion, n NewComment) (ReachedComment, error) {
+	if err := d.require(ctx, w, d.creates); err != nil {
+		return ReachedComment{}, err
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return ReachedComment{}, err
+	}
+	// The wait for the lock is over, so later comments get a later time.
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	c := Comment{ID: id.String(), WorkspaceID: d.about.within(), Subject: d.about.subject(), ThreadID: id.String(), Author: NamedReference{ID: d.actor.person()},
+		Automation: AutomationSource{RunID: d.actor.RunID}, Body: n.Body, CreatedAt: now, UpdatedAt: now}
+	if n.ThreadID != "" {
+		start, err := d.start(ctx, w, n.ThreadID, true)
+		if errors.Is(err, NotFound) {
+			return ReachedComment{}, UnknownThread
+		}
+		if err != nil {
+			return ReachedComment{}, err
+		}
+		c.ThreadID = start.ID
+	}
+	refs := referencesIn(c.Body)
+	if err := refs.require(ctx, w, d.about, "body"); err != nil {
+		return ReachedComment{}, err
+	}
+	if err := w.InsertComment(ctx, c); err != nil {
+		return ReachedComment{}, err
+	}
+	if n.Selection != nil && c.startsThread() {
+		if err := d.anchor(ctx, w, c, *n.Selection); err != nil {
+			return ReachedComment{}, err
+		}
+	}
+	event := d.event(c)
+	event.MentionedIDs = refs.mentions
+	if err := uc.announce(ctx, w, CommentCreatedEvent, event); err != nil {
+		return ReachedComment{}, err
+	}
+	if err := uc.tellHistory(ctx, w, ItemCommented, d); err != nil {
+		return ReachedComment{}, err
+	}
+	return d.view(ctx, w, c.ID)
 }
 
 // anchor makes the thread that c starts be about the selected text of the page. The lock of the workspace is
@@ -378,7 +384,7 @@ func (d discussion) anchor(ctx context.Context, w WorkItemWriter, c Comment, sel
 
 // event returns what an outbox event tells about c.
 func (d discussion) event(c Comment) CommentEvent {
-	return CommentEvent{WorkspaceID: c.WorkspaceID, ItemID: c.ItemID, PageID: c.PageID, CommentID: c.ID, ThreadID: c.ThreadID, ActorID: d.actor.UserID}
+	return CommentEvent{WorkspaceID: c.WorkspaceID, ItemID: c.ItemID, PageID: c.PageID, CommentID: c.ID, ThreadID: c.ThreadID, ActorID: d.actor.person(), RunID: d.actor.RunID}
 }
 
 // announce records an outbox event of the kind.

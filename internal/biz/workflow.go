@@ -128,8 +128,9 @@ func (p Project) effectiveWorkflowID(list Node) (string, WorkflowSource) {
 }
 
 // readsWorkflows reports whether the user may see the workflows of the workspace:
-// those who manage them, who see its roles as readsRoles decides, and who can
-// choose a workflow for a project or list in any scope. s has to hold every scope
+// those who manage them, who see its roles as readsRoles decides, who can
+// choose a workflow for a project or list in any scope, and who manage automation rules in
+// one, which name statuses. s has to hold every scope
 // and what the user holds there. Whoever reaches a list sees its effective workflow
 // without this.
 func (s AccessState) readsWorkflows(userID string) bool {
@@ -138,7 +139,7 @@ func (s AccessState) readsWorkflows(userID string) bool {
 	}
 	for scopeID := range s.Scopes {
 		decision := s.Decide(userID, scopeID)
-		if decision.Allows(CreateProject) || decision.Allows(UpdateProject) || decision.Allows(UpdateList) {
+		if decision.Allows(CreateProject) || decision.Allows(UpdateProject) || decision.Allows(UpdateList) || decision.Allows(ManageAutomations) {
 			return true
 		}
 	}
@@ -189,6 +190,7 @@ type WorkflowWriter interface {
 	impactWriter
 	customFieldReader
 	relationshipKindReader
+	policyReader
 	// StatusCategory returns the category with id of the workspace, or NotFound.
 	StatusCategory(ctx context.Context, workspaceID, id string) (StatusCategory, error)
 	// StatusCategories returns all categories of the workspace.

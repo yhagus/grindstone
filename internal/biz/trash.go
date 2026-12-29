@@ -91,6 +91,15 @@ type TrashedItem struct {
 	ListTrashed bool
 }
 
+// itemIDs returns the IDs of Items.
+func (r TrashedResource) itemIDs() []string {
+	ids := make([]string, len(r.Items))
+	for i, item := range r.Items {
+		ids[i] = item.ID
+	}
+	return ids
+}
+
 // node returns the folder or list as it was.
 func (r TrashedResource) node() Node {
 	return Node{ID: r.ResourceID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, Kind: NodeKind(r.Kind), ParentID: r.ParentID, Name: r.Name}
@@ -202,9 +211,9 @@ type TrashWriter interface {
 	nodePlacer
 	workItemReader
 	branchReader
+	ReferenceKeeper
 	pageMoveReader
 	pagePlacer
-	OutboxWriter
 	// DeletionWorkspace returns the ID of the workspace that has the deletion, or
 	// NotFound.
 	DeletionWorkspace(ctx context.Context, id string) (string, error)

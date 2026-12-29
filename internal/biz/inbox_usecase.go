@@ -58,6 +58,8 @@ type InboxSnapshot interface {
 	customFieldReader
 	visiblePageReader
 	reminderReader
+	navigationReader
+	approvalReader
 	// StaffNames returns those of the users with ids who are members of the workspace with an
 	// enabled Staff identity, by name.
 	StaffNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
@@ -67,7 +69,7 @@ type InboxSnapshot interface {
 	// work item or page that has them.
 	AttachedFiles(ctx context.Context, workspaceID string, ids []string) (map[string][]NamedReference, error)
 	// InboxEntries returns the entries of the page, those with the newest notification first,
-	// without the names of fields and without excerpts.
+	// without the names of fields and without excerpts. Read them with inboxEntries.
 	InboxEntries(ctx context.Context, actor Actor, workspaceID string, page InboxPage) ([]InboxEntry, error)
 	// InboxCounts returns how many unread notifications each view has.
 	InboxCounts(ctx context.Context, actor Actor, workspaceID string) (map[InboxView]int, error)
@@ -129,7 +131,7 @@ func (uc InboxUsecase) Entries(ctx context.Context, actor Actor, workspaceID str
 		if err != nil {
 			return err
 		}
-		found, err := r.InboxEntries(ctx, actor, workspace.ID, page)
+		found, err := inboxEntries(ctx, r, actor, workspace.ID, page)
 		if err != nil {
 			return err
 		}
@@ -146,12 +148,30 @@ func (uc InboxUsecase) Entries(ctx context.Context, actor Actor, workspaceID str
 		if err := remindOf(ctx, r, actor, workspace.ID, found); err != nil {
 			return err
 		}
+		if err := reviewOf(ctx, r, actor, workspace.ID, found); err != nil {
+			return err
+		}
 		return describeEntries(ctx, r, workspace.ID, found)
 	})
 	if err != nil {
 		return InboxEntries{}, err
 	}
 	return entries, nil
+}
+
+// inboxEntries returns the entries of the page without the rules that the actor may not know.
+func inboxEntries(ctx context.Context, r InboxSnapshot, actor Actor, workspaceID string, page InboxPage) ([]InboxEntry, error) {
+	found, err := r.InboxEntries(ctx, actor, workspaceID, page)
+	if err != nil {
+		return nil, err
+	}
+	var sources []*AutomationSource
+	for _, e := range found {
+		for n := range e.Latest {
+			sources = append(sources, &e.Latest[n].Automation)
+		}
+	}
+	return found, hideRules(ctx, r, actor, workspaceID, sources...)
 }
 
 // remindOf gives the notifications of reminders what these show now.
@@ -181,6 +201,43 @@ func remindOf(ctx context.Context, r InboxSnapshot, actor Actor, workspaceID str
 				e.Latest[i].Reminder = &shown[at]
 			}
 		}
+	}
+	return nil
+}
+
+// reviewOf tells of each notification about a step to review whether the actor can decide there now.
+func reviewOf(ctx context.Context, r InboxSnapshot, actor Actor, workspaceID string, entries []InboxEntry) error {
+	var asked []*InboxNotification
+	var requestIDs, itemIDs []string
+	for _, e := range entries {
+		for i := range e.Latest {
+			if n := &e.Latest[i]; n.Kind == ReviewNotification && n.Approval.State == SubmissionPending {
+				asked, requestIDs, itemIDs = append(asked, n), append(requestIDs, n.Approval.RequestID), append(itemIDs, n.Item.ID)
+			}
+		}
+	}
+	if len(asked) == 0 {
+		return nil
+	}
+	requests, err := r.ApprovalRequests(ctx, workspaceID, ApprovalQuery{IDs: requestIDs})
+	if err != nil {
+		return err
+	}
+	placed, err := r.PlacedItems(ctx, itemIDs)
+	if err != nil {
+		return err
+	}
+	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
+	if err != nil {
+		return err
+	}
+	for _, n := range asked {
+		i := slices.IndexFunc(requests, func(request ApprovalRequest) bool { return request.ID == n.Approval.RequestID })
+		if i < 0 {
+			continue
+		}
+		rights := state.DecideOn(actor.UserID, placed[n.Item.ID].resource(n.Item.ID))
+		n.Approval.Decidable = requests[i].Latest.openStep() == *n.Approval.Step && requests[i].awaits(actor.UserID, rights)
 	}
 	return nil
 }

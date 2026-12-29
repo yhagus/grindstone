@@ -24,6 +24,9 @@ type RecordAccess struct {
 	// Creator is the ID of the user who created the record, and Assignees a query
 	// for the IDs of its assignees. Without them the condition never holds.
 	Creator, Assignees string
+	// List is the ID of the list with the record. Without it the identity of a rule of a list
+	// views none.
+	List string
 	// ViewField is the permission to view a field. Its target is the key of the
 	// field.
 	ViewField string
@@ -37,6 +40,8 @@ type RecordAccess struct {
 	Targets map[string]string
 	// Open holds, by key, what everybody may know who may view the record.
 	Open map[string]string
+	// NeedsFields leaves out each record on which the actor may not view every one of Fields.
+	NeedsFields bool
 	// Where narrows the records, if it is not empty.
 	Where string
 	// Args are the parameters that the members above name, such as @project.
@@ -62,7 +67,13 @@ func (a RecordAccess) metConditions() string {
 func (a RecordAccess) visible(id string) string {
 	return `EXISTS (SELECT FROM ` + a.Table + ` AS other
 		JOIN rights ON rights.scope_id = other.scope_id
-		WHERE other.id = ` + id + ` AND other.workspace_id = @workspace AND rights.view && ` + strings.ReplaceAll(a.metConditions(), "record.", "other.") + `)`
+		WHERE other.id = ` + id + ` AND other.workspace_id = @workspace AND rights.view && ` + strings.ReplaceAll(a.metConditions()+a.confined(), "record.", "other.") + `)`
+}
+
+// confined returns the condition, after an AND, that keeps the identity of a rule of a list to the
+// records in that list. It holds for everybody else.
+func (a RecordAccess) confined() string {
+	return " AND NOT EXISTS (SELECT FROM held WHERE held.list_id IS NOT NULL AND held.list_id IS DISTINCT FROM " + cmp.Or(a.List, "NULL") + ")"
 }
 
 // VisibleRecords selects the records of the workspace that the actor may view:
@@ -82,18 +93,24 @@ func (a RecordAccess) visible(id string) string {
 // Change both together. The recovery of an owner is no part of it, because that
 // gives no access to records.
 func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAccess) *gorm.DB {
+	from := holdingsOf(actor)
 	args := map[string]any{"user": actor.UserID, "identity": actor.Identity, "workspace": workspaceID, "view": a.View, "view_field": a.ViewField}
+	maps.Copy(args, from.args)
 	maps.Copy(args, a.Args)
 	columns := []string{"record.id", "record.scope_id"}
 	for _, key := range slices.Sorted(maps.Keys(a.Open)) {
 		columns = append(columns, fmt.Sprintf(`%s AS "%s"`, a.Open[key], key))
 	}
+	needed := ""
 	rights := []string{"array_agg(condition) FILTER (WHERE permission = @view AND target = '') AS view"}
 	for i, key := range slices.Sorted(maps.Keys(a.Fields)) {
 		field := fmt.Sprintf("field_%d", i)
 		args[field] = cmp.Or(a.Targets[key], key)
 		rights = append(rights, fmt.Sprintf("array_agg(condition) FILTER (WHERE permission = @view_field AND target IN ('', @%[1]s)) AS %[1]s", field))
 		columns = append(columns, fmt.Sprintf(`CASE WHEN rights.%s && met.conditions THEN %s END AS "%s"`, field, a.Fields[key], key))
+		if a.NeedsFields {
+			needed += fmt.Sprintf(" AND rights.%s && met.conditions", field)
+		}
 	}
 	scopes := "SELECT id, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace"
 	if !a.InTrash {
@@ -106,25 +123,28 @@ func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAc
 	if a.Where != "" {
 		where = " AND (" + a.Where + ")"
 	}
-	return tx.Raw(`WITH RECURSIVE `+scopedRights(scopes, strings.Join(rights, ", "))+`
+	if from.confined {
+		where += a.confined()
+	}
+	return tx.Raw(`WITH RECURSIVE `+scopedRights(from, scopes, strings.Join(rights, ", "))+`
 		SELECT `+strings.Join(columns, ", ")+`
 		FROM `+a.Table+` AS record
 		JOIN rights ON rights.scope_id = record.scope_id
 		CROSS JOIN LATERAL (SELECT `+a.metConditions()+` AS conditions) AS met
-		WHERE record.workspace_id = @workspace AND rights.view && met.conditions`+where, args)
+		WHERE record.workspace_id = @workspace AND rights.view && met.conditions`+needed+where, args)
 }
 
-// scopedRights returns the parts of a WITH RECURSIVE clause that end with rights: what the actor
-// holds at each of scopes, a query, where any assignment reaches them. columns are aggregates over
-// role_permissions beside scope_id. It decides as biz.AccessState.DecideOn does and needs @user,
-// @identity and @workspace.
-func scopedRights(scopes, columns string) string {
+// scopedRights returns the parts of a WITH RECURSIVE clause that end with rights: what the actor,
+// whose grants are in from, holds at each of scopes, a query, where any assignment reaches them. columns are aggregates over
+// the grants beside scope_id. It decides as biz.AccessState.DecideOn does and needs @user,
+// @identity, @workspace and the arguments of from.
+func scopedRights(from holdings, scopes, columns string) string {
 	return `scopes AS (
 			` + scopes + `
 		), held AS (
-			SELECT scope_id, role_id FROM user_roles
-			JOIN scopes ON scopes.id = user_roles.scope_id
-			WHERE workspace_id = @workspace AND user_id = @user AND identity_type = 'staff' AND ` + eligibleActor + `
+			SELECT holding.scope_id, holding.role_id, holding.list_id FROM (` + from.held + `) AS holding
+			JOIN scopes ON scopes.id = holding.scope_id
+			WHERE ` + from.eligible + `
 		), decided AS (
 			SELECT scope_id, scope_id AS by_scope_id FROM held
 			UNION
@@ -135,7 +155,7 @@ func scopedRights(scopes, columns string) string {
 			SELECT decided.scope_id, ` + columns + `
 			FROM decided
 			JOIN held ON held.scope_id = decided.by_scope_id
-			JOIN role_permissions ON role_permissions.role_id = held.role_id
+			JOIN ` + from.grants + ` AS granted ON granted.role_id = held.role_id
 			GROUP BY decided.scope_id
 		)`
 }

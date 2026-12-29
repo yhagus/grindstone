@@ -202,6 +202,7 @@ func testBrowserPush(t *testing.T) {
 	t.Run("subscriptions", func(t *testing.T) { testPushSubscriptions(t, a, service) })
 	t.Run("quiet hours", func(t *testing.T) { testQuietHours(t, a, service) })
 	t.Run("a revocation before the message leaves", func(t *testing.T) { testRevokedPush(t, a, service) })
+	t.Run("the rule of a hidden place", func(t *testing.T) { testPushedRule(t, a, service) })
 }
 
 // pushTo prepares somebody who gets mentions by push in a new workplace.
@@ -431,6 +432,43 @@ func testQuietClockChange(t *testing.T, service *pushService, settings []string)
 	if came := service.take(); len(came) > 0 {
 		t.Errorf("the browser got %q in the quiet hours", came)
 	}
+}
+
+// testPushedRule has a rule mention ada, who cannot open its place once the message leaves.
+func testPushedRule(t *testing.T, a identityAdmin, service *pushService) {
+	s, _, ada, token := pushTo(t, a, service, "ruling", "RULE")
+	member := s.roles(t)["Member"]
+	open := s.itemsIn(t, "PUBLIC", s.flow)
+	s.assign(t, open.project.ID, ada, member)
+	s.newRule(t, "Layoffs", ofPlace("project", s.project.ID), `"enabled":true`, acting(onCreation, "", remarkingOn("[@Ada](mention:"+ada+")")), handingOff())
+	a.state.DelayEvents(t, "notification.push")
+	i := s.newItem(t, s.list.ID, "Plan", "")
+	s.settle(t)
+	event := a.state.LatestEventOf(t, "notification.push")
+	s.moveOne(t, open.list.ID, i)
+	send := func(want string) {
+		t.Helper()
+		a.state.MakeOutboxDue(t, event)
+		support.Poll(t, 30*time.Second, "the message", func() bool { e, _ := a.state.OutboxEvent(t, event); return e.State == "delivered" })
+		if came := service.take(); len(came) != 1 || !strings.Contains(came[0].Content, `"body":"`+want+`"`) {
+			t.Errorf("the browser got %q, want %q", came, want)
+		}
+	}
+	s.replace(t, s.owner, s.project.ID, ada, nil, []workspaceRole{member}, 200, "")
+	send("An automation mentioned you")
+
+	s.assign(t, s.project.ID, ada, member)
+	apiHTTP(t, s.base, "PATCH", "auth/me/preferences", `{"language":"id"}`, token, 200, "")
+	s.newItem(t, s.list.ID, "Plan", "")
+	s.settle(t)
+	event = a.state.LatestEventOf(t, "notification.push")
+	send("Layoffs menyebut Anda")
+	i = s.newItem(t, s.list.ID, "Plan", "")
+	s.settle(t)
+	event = a.state.LatestEventOf(t, "notification.push")
+	s.moveOne(t, open.list.ID, i)
+	s.replace(t, s.owner, s.project.ID, ada, nil, []workspaceRole{member}, 200, "")
+	send("Sebuah otomatisasi menyebut Anda")
 }
 
 func testRevokedPush(t *testing.T, a identityAdmin, service *pushService) {

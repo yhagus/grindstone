@@ -73,7 +73,8 @@ export function useReminders(workspaceId: string): Reminders {
   });
   useLiveUpdates(workspaceId, (message) => {
     if (message.type === "refused") return clear();
-    if (message.type === "views" || !hasAsked) return;
+    // What a rule or a review does to the inbox or a work item has a message of its own.
+    if (["views", "automation_runs", "approvals"].includes(message.type) || !hasAsked) return;
     if (message.type === "work_items" || message.type === "pages") hideSources(message.removed);
     reading.request();
   });

@@ -14,6 +14,11 @@ export const notificationSettingsMessages = defineMessages({
         detail: "Work that you follow gets another status.",
       },
       due_dates: { name: "Approaching due dates", detail: "Your work is due today or tomorrow." },
+      approvals: {
+        name: "Approvals",
+        detail:
+          "Somebody asks for your review, your request is decided, or a change ends an approval that you were part of.",
+      },
       followed_items: {
         name: "Other updates",
         detail: "Anything else changes in work you follow.",
@@ -123,6 +128,11 @@ export const notificationSettingsMessages = defineMessages({
       due_dates: {
         name: "Tenggat yang mendekat",
         detail: "Pekerjaan Anda jatuh tempo hari ini atau besok.",
+      },
+      approvals: {
+        name: "Persetujuan",
+        detail:
+          "Seseorang meminta tinjauan Anda, permintaan Anda diputuskan, atau suatu perubahan mengakhiri persetujuan yang melibatkan Anda.",
       },
       followed_items: {
         name: "Pembaruan lainnya",

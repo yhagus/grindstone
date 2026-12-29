@@ -85,6 +85,9 @@ func (f Favorite) openTo(member favoriteAccess) bool {
 			return state.Decide(userID, state.WorkspaceID).Allows(ManageFields)
 		case "settings":
 			return state.Decide(userID, state.WorkspaceID).Allows(UpdateWorkspace)
+		case "automation":
+			d := state.Decide(userID, state.WorkspaceID)
+			return d.Allows(ViewAutomations) || d.Allows(ManageAutomations)
 		}
 	case FavoriteProject:
 		return state.Scopes[f.ID].Kind == ProjectScope && state.Decide(userID, f.ID).Reaches()

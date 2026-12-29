@@ -111,11 +111,7 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 		if err != nil {
 			return err
 		}
-		e, err := uc.planEdit(ctx, w, actor, workspace.ID, id, patch, event.Details)
-		if err != nil {
-			return err
-		}
-		if err := uc.saveEdits(ctx, w, actor, workspace.ID, e); err != nil {
+		if err := uc.edit(ctx, w, actor, workspace.ID, id, patch, event.Details); err != nil {
 			return err
 		}
 		// The change can take away what allowed it, such as an assignment.
@@ -128,6 +124,16 @@ func (uc WorkItemUsecase) Update(ctx context.Context, actor Actor, workspaceID, 
 	return saved, nil
 }
 
+// edit is Update for a patch that is canonical, with everybody locked whom the change concerns.
+// attempt is as planEdit takes it.
+func (uc WorkItemUsecase) edit(ctx context.Context, w WorkItemWriter, actor Actor, workspaceID, id string, patch WorkItemPatch, attempt map[string]any) error {
+	e, err := uc.planEdit(ctx, w, actor, workspaceID, id, patch, attempt)
+	if err != nil {
+		return err
+	}
+	return uc.saveEdits(ctx, w, actor, workspaceID, e)
+}
+
 // itemEdit is a permitted change of a work item before it is stored.
 type itemEdit struct {
 	after WorkItem
@@ -136,6 +142,8 @@ type itemEdit struct {
 	custom []string
 	// changes are empty when after is the present state.
 	changes []FieldChange
+	// approval is the request whose approval the transition uses up, or nil.
+	approval *ApprovalRequest
 	// viewable is set when the actor may view the work item before the change.
 	viewable bool
 }
@@ -172,7 +180,7 @@ func (uc WorkItemUsecase) planEdit(ctx context.Context, w WorkItemWriter, actor 
 	if err != nil {
 		return itemEdit{}, err
 	}
-	kind := ItemUpdated
+	kind, approval := ItemUpdated, (*ApprovalRequest)(nil)
 	if moves {
 		kind = ItemTransitioned
 		relationships, err := w.Relationships(ctx, workspaceID, before.ID)
@@ -188,13 +196,14 @@ func (uc WorkItemUsecase) planEdit(ctx context.Context, w WorkItemWriter, actor 
 			// The number of unfinished sub-items would tell which of them belong to it.
 			along = nil
 		}
-		after.Status, err = RequireTransition(ctx, w, actor, workspaceID, SubmittedTransition{Resource: before.resource(), ListID: before.ListID,
+		permitted, err := RequireTransition(ctx, w, actor, workspaceID, SubmittedTransition{Resource: before.resource(), After: after, ListID: before.ListID,
 			StatusID: before.Status.ID, ExpectedStatusID: patch.ExpectedStatusID, ToStatusID: *patch.StatusID, Item: after.transitionItem(relationships, subItems), Along: along, Confirmed: patch.Confirmed})
 		if err != nil {
 			return itemEdit{}, err
 		}
+		after.Status, approval = permitted.To, permitted.Approval
 	}
-	return itemEdit{after: after, kind: kind, custom: custom, changes: itemChanges(before.WorkItem, after), viewable: before.Viewable()}, nil
+	return itemEdit{after: after, kind: kind, custom: custom, changes: itemChanges(before.WorkItem, after), approval: approval, viewable: before.Viewable()}, nil
 }
 
 // saveEdits stores edits of the workspace that change something. The history of each work
@@ -206,12 +215,17 @@ func (uc WorkItemUsecase) saveEdits(ctx context.Context, w WorkItemWriter, actor
 		if len(e.changes) == 0 {
 			continue
 		}
-		if err := w.UpdateWorkItem(ctx, e.after, actor.UserID); err != nil {
+		if err := w.UpdateWorkItem(ctx, e.after, actor.person()); err != nil {
 			return err
 		}
 		a, err := newItemActivity(e.kind, e.after, actor, e.changes)
 		if err != nil {
 			return err
+		}
+		if e.approval != nil {
+			if err := w.UseApproval(ctx, *e.approval, a.At); err != nil {
+				return err
+			}
 		}
 		values, activities = append(values, ChangedValues{e.after, e.custom}), append(activities, a)
 	}
@@ -221,7 +235,7 @@ func (uc WorkItemUsecase) saveEdits(ctx context.Context, w WorkItemWriter, actor
 	if err := w.SaveFieldValues(ctx, workspaceID, values...); err != nil {
 		return err
 	}
-	return uc.recordActivities(ctx, w, workspaceID, activities)
+	return uc.recordActivities(ctx, w, workspaceID, actor, activities)
 }
 
 // readForChange returns the work item with id and what the actor may do with it, also when

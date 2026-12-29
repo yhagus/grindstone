@@ -64,9 +64,24 @@ message Notification {
     optional string status_before = 3;
     optional string status_after = 4;
   }
+  // Approval is the approval request that the notification is about, as it is now.
+  message Approval {
+    string request_id = 1;
+    // The number of the submission.
+    int32 submission = 2;
+    // The position of the step to review, from 0. Absent unless the kind is approval_requested.
+    optional int32 step = 3;
+    // That of the submission.
+    string state = 4;
+    // The names of the statuses between which the transition leads.
+    string from_status = 5;
+    string to_status = 6;
+    // Whether the caller can decide in the step now.
+    bool can_decide = 7;
+  }
   string id = 1;
   string kind = 2;
-  // Absent once the account is deleted, and for what nobody did.
+  // Absent once the account is deleted, and for what nobody or an automation rule did.
   optional WorkItemView.Person actor = 3;
   // Absent for a reminder, which names its source itself, and for what is about a page.
   optional Item item = 4;
@@ -85,10 +100,14 @@ message Notification {
   optional string due_date = 13;
   // The page that it is about, also for a comment there. Absent for anything else.
   optional NotifiedPage page = 14;
+  // Absent unless an automation rule did it.
+  optional AutomationSource automation = 15;
+  // Absent unless the kind is approval_requested, approval_decided or approval_invalidated.
+  optional Approval approval = 16;
 }
 
 // InboxEntry is the notifications of a view that belong together: those about one thread, or
-// the others about one work item or page. A reminder has an entry of its own.
+// the others about one work item or page. An approval request and a reminder have an entry of their own.
 message InboxEntry {
   string group_key = 1;
   int32 count = 2;

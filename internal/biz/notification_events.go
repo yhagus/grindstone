@@ -12,12 +12,15 @@ import (
 // event is the key of its notifications, so an event that arrives twice has one effect.
 func (n Notifier) Handlers() map[string]OutboxHandler {
 	return map[string]OutboxHandler{
-		WorkItemChangedEvent: handlerOf(n.workItemChanged),
-		CommentCreatedEvent:  handlerOf(n.commentCreated),
-		CommentEditedEvent:   handlerOf(n.commentEdited),
-		CommentResolvedEvent: handlerOf(n.commentResolved),
-		CommentAssignedEvent: handlerOf(n.commentAssigned),
-		PageMentionedEvent:   handlerOf(n.pageMentioned),
+		WorkItemChangedEvent:     handlerOf(n.workItemChanged),
+		CommentCreatedEvent:      handlerOf(n.commentCreated),
+		CommentEditedEvent:       handlerOf(n.commentEdited),
+		CommentResolvedEvent:     handlerOf(n.commentResolved),
+		CommentAssignedEvent:     handlerOf(n.commentAssigned),
+		PageMentionedEvent:       handlerOf(n.pageMentioned),
+		ApprovalOpenedEvent:      handlerOf(n.approvalOpened),
+		ApprovalDecidedEvent:     handlerOf(n.approvalDecided),
+		ApprovalInvalidatedEvent: handlerOf(n.approvalInvalidated),
 		// Its notifications went with the comment.
 		CommentDeletedEvent: func(context.Context, OutboxEvent) error { return nil },
 	}
@@ -122,6 +125,8 @@ func (n Notifier) workItemChanged(ctx context.Context, eventID string, about Wor
 		return nil // What concerns anybody comes with the event of the comment.
 	case CommentAssigned, CommentUnassigned, CommentAssignmentCompleted, CommentAssignmentReopened, CommentConverted:
 		return nil // Only an assignee hears of a follow-up, by the event of the comment.
+	case ApprovalRequested, ApprovalGranted, ApprovalRejected, ApprovalWithdrawn, ApprovalInvalidated:
+		return nil // Reviewers and who asked hear of a review, by the event of the request.
 	}
 	var claims []NotificationClaim
 	var assigned, mentions, moved []string
@@ -160,14 +165,14 @@ func (n Notifier) workItemChanged(ctx context.Context, eventID string, about Wor
 			return own
 		})...)
 	}
-	source := NotificationSource{WorkspaceID: i.WorkspaceID, Subject: i.subject(), ActivityID: entry.ID, Change: entry.Kind, ActorID: entry.Actor.ID}
+	source := NotificationSource{WorkspaceID: i.WorkspaceID, Subject: i.subject(), ActivityID: entry.ID, Change: entry.Kind, ActorID: entry.Actor.ID, RunID: entry.Automation.RunID}
 	return n.Notify(ctx, source, eventID, claims)
 }
 
 func (e CommentEvent) subject() Subject { return Subject{ItemID: e.ItemID, PageID: e.PageID} }
 
 func (e CommentEvent) source(change ActivityKind) NotificationSource {
-	return NotificationSource{WorkspaceID: e.WorkspaceID, Subject: e.subject(), CommentID: e.CommentID, ThreadID: e.ThreadID, Change: change, ActorID: e.ActorID}
+	return NotificationSource{WorkspaceID: e.WorkspaceID, Subject: e.subject(), CommentID: e.CommentID, ThreadID: e.ThreadID, Change: change, ActorID: e.ActorID, RunID: e.RunID}
 }
 
 // place returns the subject of the event and its followers.
@@ -241,6 +246,83 @@ func (n Notifier) commentResolved(ctx context.Context, eventID string, about Com
 		return err
 	}
 	return n.Notify(ctx, about.source(ThreadResolved), eventID, claimsOf(SubscribedNotification, followers))
+}
+
+// approvalOpened asks everybody who can review the step now to decide, unless it is over already.
+func (n Notifier) approvalOpened(ctx context.Context, eventID string, about ApprovalEvent) error {
+	var submitterID string
+	var reviewers []string
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) error {
+		found, err := r.ApprovalRequests(ctx, about.WorkspaceID, ApprovalQuery{IDs: []string{about.RequestID}})
+		if err != nil {
+			return err
+		}
+		if len(found) == 0 {
+			return NotFound
+		}
+		request := found[0]
+		if latest := request.Latest; latest.State != SubmissionPending || latest.Number != about.Submission || latest.openStep() != about.Step {
+			return nil
+		}
+		i, err := r.WorkItem(ctx, about.WorkspaceID, about.ItemID)
+		if err != nil {
+			return err
+		}
+		panel, err := readPanel(ctx, r, i, request.Requester.ID, request.Latest.SubmittedBy.ID)
+		submitterID, reviewers = request.Latest.SubmittedBy.ID, panel.reviewers(request.Latest.Steps[about.Step])
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	source := about.source(ApprovalRequested, submitterID)
+	source.Step = &about.Step
+	return n.Notify(ctx, source, eventID, claimsOf(ReviewNotification, reviewers))
+}
+
+// approvalDecided tells those who asked for the approval.
+func (n Notifier) approvalDecided(ctx context.Context, eventID string, about ApprovalEvent) error {
+	return n.Notify(ctx, about.source(about.Change, about.ActorID), eventID, claimsOf(ReviewedNotification, about.RecipientIDs))
+}
+
+// approvalInvalidated tells everybody who decided about the submission, and those who could decide in the
+// step that was open. It says neither which field changed nor how: the request shows that to
+// whom the field shows.
+func (n Notifier) approvalInvalidated(ctx context.Context, eventID string, about ApprovalEvent) error {
+	var reviewers []string
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) error {
+		i, err := r.WorkItem(ctx, about.WorkspaceID, about.ItemID)
+		if err != nil {
+			return err
+		}
+		requests, err := r.ApprovalRequests(ctx, about.WorkspaceID, ApprovalQuery{IDs: []string{about.RequestID}})
+		if err != nil {
+			return err
+		}
+		// There can be a later submission by now.
+		submissions, err := r.ApprovalSubmissions(ctx, about.RequestID, about.Submission+1, 1)
+		if err != nil {
+			return err
+		}
+		if len(requests) == 0 || len(submissions) == 0 {
+			return NotFound
+		}
+		ended := submissions[0]
+		for _, d := range ended.Decisions {
+			reviewers = append(reviewers, d.Reviewer.ID)
+		}
+		open := ended.openStep()
+		if open == len(ended.Steps) {
+			return nil
+		}
+		panel, err := readPanel(ctx, r, i, requests[0].Requester.ID, ended.SubmittedBy.ID)
+		reviewers = append(reviewers, panel.reviewers(ended.Steps[open])...)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	return n.Notify(ctx, about.source(ApprovalInvalidated, about.ActorID), eventID, claimsOf(OutdatedNotification, canonicalIDs(reviewers)))
 }
 
 // pageMentioned tells those whom the text of a page newly mentions.

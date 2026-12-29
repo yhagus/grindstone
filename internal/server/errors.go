@@ -129,8 +129,16 @@ var fieldFailures = []struct {
 	{biz.OtherWorkflow, "listId", "Name a list with this effective workflow"},
 	{biz.UnknownSubItemStatus, "statusId", "Name a status of the workflow"},
 	{biz.InvalidRequirementKey, "key", "Name what this kind of requirement is about, such as a custom field of the workspace, or nothing when it needs no key"},
+	{biz.MisplacedApprovalPolicy, "approval", "Name the steps and material fields of an approval, and leave them out for another kind"},
 	{biz.InvalidRequirementName, "name", "Only a custom field has a name, of up to 100 characters"},
+	{biz.MalformedTrigger, "event", "Name what this kind of event needs and nothing else"},
+	{biz.MisplacedExclusion, "projectId", "Name a place below that of the rule"},
+	{biz.MisplacedExclusion, "folderId", "Name a place below that of the rule"},
+	{biz.MisplacedExclusion, "listId", "Name a place below that of the rule"},
 	{biz.UnknownTransition, "transitionId", "Name a transition of the workflow"},
+	{biz.UnavailableTransition, "toStatusId", "Name a status to which the workflow leads from the present one"},
+	{biz.UnknownApprovalStep, "step", "Name a step of the submission"},
+	{biz.MisplacedReason, "reason", "Say why you reject it, and leave the reason out of an approval"},
 	{biz.UnknownGrantedRole, "roleId", "Name a role of the workspace"},
 	{biz.RoleGrantLimit, "conditions", "The role has as many grants as it can"},
 }
@@ -218,21 +226,36 @@ func addRefusedValues(found violations, member string, refused biz.RefusedValues
 
 // queryFailures are what the client is told about a part of a query.
 var queryFailures = map[biz.Failure]string{
-	biz.UnknownQueryField:       "Name a field that you may view",
-	biz.UnsupportedOperator:     "Name an operator that the field supports",
-	biz.WrongOperandCount:       "Name as many operands as the operator needs",
-	biz.InvalidOperand:          "Name a value that the field can be compared with",
-	biz.MalformedExpression:     "Name exactly one of all, any and condition, with at least one entry",
-	biz.ExpressionTooDeep:       "Put a condition into at most 5 groups",
-	biz.ExpressionTooLarge:      "Name at most 100 conditions",
-	biz.UnsortableField:         "Name a field that has an order",
-	biz.UngroupableField:        "Name a field that has groups",
-	biz.UnknownGroup:            "Name the value of a group of the field in groupBy",
-	biz.UnknownRelationshipKind: "Name a directional kind of relationship of the workspace",
-	biz.MalformedSchedule:       "Name either from and to, or undated as true",
-	biz.InvalidScheduleDay:      "Name a day as YYYY-MM-DD",
-	biz.ReversedSchedule:        "Name a day that is not before from",
-	biz.ScheduleTooLong:         "Name at most 400 days, from and to included",
+	biz.UnknownQueryField:        "Name a field that you may view",
+	biz.UnsupportedOperator:      "Name an operator that the field supports",
+	biz.WrongOperandCount:        "Name as many operands as the operator needs",
+	biz.InvalidOperand:           "Name a value that the field can be compared with",
+	biz.MalformedExpression:      "Name exactly one of all, any and condition, with at least one entry",
+	biz.ExpressionTooDeep:        "Put a condition into at most 5 groups",
+	biz.ExpressionTooLarge:       "Name at most 100 conditions",
+	biz.UnsortableField:          "Name a field that has an order",
+	biz.UngroupableField:         "Name a field that has groups",
+	biz.UnknownGroup:             "Name the value of a group of the field in groupBy",
+	biz.UnknownRelationshipKind:  "Name a directional kind of relationship of the workspace",
+	biz.MalformedSchedule:        "Name either from and to, or undated as true",
+	biz.InvalidScheduleDay:       "Name a day as YYYY-MM-DD",
+	biz.ReversedSchedule:         "Name a day that is not before from",
+	biz.MissingGrant:             "Add the grants that this needs",
+	biz.UnknownReference:         "Name something of the workspace that you may see",
+	biz.PersonalOperand:          "Name a person, because a rule has no viewer",
+	biz.MalformedTrigger:         "Name what this kind of trigger needs and nothing else",
+	biz.MalformedAction:          "Name what this kind of action needs and nothing else",
+	biz.UntriggeringField:        "Name a field that can start a rule",
+	biz.MisplacedExclusion:       "Name one project, folder or list below the place of the rule",
+	biz.ReviewerIneligible:       "Name somebody else who can see the work item",
+	biz.ReviewerRoleUnavailable:  "Name a role that somebody else holds where the work item is",
+	biz.ThresholdOutOfReach:      "Name at most as many approvals as there are people who can decide",
+	biz.StepsMissing:             "Name at least one step",
+	biz.StepsChosen:              "Leave the steps out, because the transition brings its own",
+	biz.PolicyReviewerIneligible: "Name a member of the workspace",
+	biz.PolicyRoleUnknown:        "Name a role of the workspace",
+	biz.UnknownMaterialField:     "Name a field that a form for the work item edits, such as a custom field of the workspace",
+	biz.ScheduleTooLong:          "Name at most 400 days, from and to included",
 }
 
 func describe(err error) problem {
@@ -282,7 +305,7 @@ func describe(err error) problem {
 		biz.EstimationScaleChanged, biz.EstimationScaleNameTaken, biz.EstimationScaleInUse, biz.EstimationValueInUse,
 		biz.CycleChanged, biz.CyclesOverlap, biz.CycleAlreadyActive, biz.CycleNotPlanned, biz.CycleClosed, biz.CycleNotActive, biz.CycleNotClosed, biz.CycleAlreadyTransferred, biz.WorkItemInActiveCycle, biz.ParallelCyclesInUse,
 		biz.ModuleChanged, biz.ModuleArchived, biz.CommentChanged, biz.ReminderDelivered,
-		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.StatusEffectMismatch,
+		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.AutomationRuleChanged, biz.ApprovalChanged, biz.ApprovalOpen, biz.ApprovalStepNotOpen, biz.ApprovalDecided, biz.ApprovalOutOfReach, biz.ApprovalAlreadyMet, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems, biz.WorkItemEditsRefused,
 		biz.AttachmentQuotaExceeded, biz.AttachmentLimit, biz.AttachmentNotUploaded, biz.AttachmentMismatch, biz.AttachmentExpired, biz.AttachmentComplete,
@@ -317,11 +340,16 @@ func requirementDetails(unmet biz.UnmetRequirements) []detail {
 			message = "Add a link to the review"
 		case r.Kind == biz.ChildrenFinished:
 			message = "Finish all sub-items"
+		case r.Kind == biz.RequiredApproval:
+			message = "Get the approval of the reviewers"
 		}
 		details[i] = detail{Field: "statusId", Errors: []string{message},
 			Requirement: &unmetRequirement{ID: r.ID, Kind: string(r.Kind), Key: r.Key, Name: r.Name, IsHidden: r.Hidden}}
 		if r.Kind == biz.ChildrenFinished {
 			details[i].UnfinishedSubItems = describeItems(unmet.Unfinished)
+		}
+		if r.Kind == biz.RequiredApproval {
+			details[i].Requirement.ApprovalState = string(unmet.Approval)
 		}
 	}
 	return details

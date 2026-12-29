@@ -10,6 +10,8 @@ export interface QueryPlace {
   listId?: string;
   /** Stands alone: the personal work of the user, from the whole workspace. */
   inMyWork?: true;
+  /** Nobody in particular looks at the work items, as for an automation rule, so nothing can be compared with Me. */
+  hasNoViewer?: true;
 }
 
 /** Tells the place from every other one of the workspace, for the key of what is loaded there. */

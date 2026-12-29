@@ -37,7 +37,11 @@ type workflowTransition struct {
 func (row workflowTransition) entity() biz.Transition {
 	t := biz.Transition{ID: row.ID, FromStatusID: row.FromStatusID, ToStatusID: row.ToStatusID}
 	for _, r := range row.Requirements {
-		t.Requirements = append(t.Requirements, biz.Requirement{ID: r.ID, Kind: r.Kind, Key: r.Key, Name: r.Name})
+		required := biz.Requirement{ID: r.ID, Kind: r.Kind, Key: r.Key, Name: r.Name}
+		if r.Approval != nil {
+			required.Approval = r.Approval.entity()
+		}
+		t.Requirements = append(t.Requirements, required)
 	}
 	return t
 }
@@ -48,12 +52,45 @@ type requirementDocument struct {
 	Kind biz.RequirementKind `json:"kind"`
 	Key  string              `json:"key,omitempty"`
 	Name string              `json:"name,omitempty"`
+	// Approval is only for biz.RequiredApproval.
+	Approval *policyDocument `json:"approval,omitempty"`
+}
+
+// policyDocument is a biz.ApprovalPolicy within a requirementDocument.
+type policyDocument struct {
+	Steps          []stepDocument     `json:"steps"`
+	MaterialFields []materialDocument `json:"materialFields"`
+}
+
+type materialDocument struct {
+	Kind biz.RequirementKind `json:"kind"`
+	Key  string              `json:"key"`
+	Name string              `json:"name,omitempty"`
+}
+
+func (d policyDocument) entity() *biz.ApprovalPolicy {
+	p := &biz.ApprovalPolicy{}
+	for _, step := range d.Steps {
+		p.Steps = append(p.Steps, biz.NewApprovalStep(step.Threshold, step.UserIDs, step.RoleIDs))
+	}
+	for _, f := range d.MaterialFields {
+		p.Material = append(p.Material, biz.MaterialField{Kind: f.Kind, Key: f.Key, Name: f.Name})
+	}
+	return p
 }
 
 func requirementDocuments(requirements []biz.Requirement) []requirementDocument {
 	documents := make([]requirementDocument, len(requirements))
 	for i, r := range requirements {
 		documents[i] = requirementDocument{ID: r.ID, Kind: r.Kind, Key: r.Key, Name: r.Name}
+		if r.Approval == nil {
+			continue
+		}
+		policy := &policyDocument{Steps: stepDocuments(r.Approval.Steps), MaterialFields: []materialDocument{}}
+		for _, f := range r.Approval.Material {
+			policy.MaterialFields = append(policy.MaterialFields, materialDocument{Kind: f.Kind, Key: f.Key, Name: f.Name})
+		}
+		documents[i].Approval = policy
 	}
 	return documents
 }
@@ -130,7 +167,59 @@ func findWorkflows(query *gorm.DB) ([]biz.Workflow, error) {
 		found := &workflows[index[t.WorkflowID]]
 		found.Transitions = append(found.Transitions, t.entity())
 	}
-	return workflows, nil
+	return workflows, nameReviewers(query.Session(&gorm.Session{NewDB: true}), workflows)
+}
+
+// nameReviewers gives the people and roles in the approvals that the workflows require their present names.
+// Those that are gone stay without one.
+func nameReviewers(db *gorm.DB, workflows []biz.Workflow) error {
+	var steps []*biz.ApprovalStep
+	var userIDs, roleIDs []string
+	for _, wf := range workflows {
+		for _, t := range wf.Transitions {
+			for _, r := range t.Requirements {
+				if r.Approval == nil {
+					continue
+				}
+				for i := range r.Approval.Steps {
+					step := &r.Approval.Steps[i]
+					steps, userIDs, roleIDs = append(steps, step), append(userIDs, idsOf(step.Reviewers)...), append(roleIDs, idsOf(step.Roles)...)
+				}
+			}
+		}
+	}
+	people, err := namesIn(db, "users", userIDs)
+	if err != nil {
+		return err
+	}
+	roles, err := namesIn(db, "roles", roleIDs)
+	if err != nil {
+		return err
+	}
+	for _, step := range steps {
+		step.Reviewers, step.Roles = withNames(idsOf(step.Reviewers), people), withNames(idsOf(step.Roles), roles)
+	}
+	return nil
+}
+
+func idsOf(references []biz.NamedReference) []string {
+	ids := make([]string, len(references))
+	for i, r := range references {
+		ids[i] = r.ID
+	}
+	return ids
+}
+
+func (w workspaceWriter) TransitionBetween(ctx context.Context, workspaceID, fromStatusID, toStatusID string) (biz.Transition, error) {
+	var row workflowTransition
+	err := w.tx.WithContext(ctx).Where("workspace_id = ? AND from_status_id = ? AND to_status_id = ?", workspaceID, fromStatusID, toStatusID).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return biz.Transition{}, biz.NotFound
+	}
+	if err != nil {
+		return biz.Transition{}, err
+	}
+	return row.entity(), nil
 }
 
 func (w workspaceWriter) Workflow(ctx context.Context, workspaceID, id string) (biz.Workflow, error) {

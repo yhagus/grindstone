@@ -24,6 +24,7 @@ type commentReaction struct {
 type comment struct {
 	ID, ThreadID                                      string
 	Author                                            *person
+	Automation                                        *automationSource
 	Body                                              string
 	Mentions                                          []textMention
 	Attachments                                       []textAttachment

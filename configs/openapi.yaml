@@ -1185,6 +1185,131 @@ openapiOptions:
         description: Deletes a view for everybody. Needs what a change of the view does, and fails with 409 PROJECT_ARCHIVED.
         responses:
           "204": {description: The view was deleted.}
+    - method: api.workspace.v1.AutomationService.ListAutomationRules
+      option:
+        description: >-
+          Lists the automation rules that apply in a project, folder or list, or in the workspace without any of them: its own and those from
+          above, from the workspace down. Rules from above do not reach into a private project or a restricted folder. Needs
+          automation.view or automation.manage at the place. A rule from a place where the caller holds neither is hidden: it has only its ID, its
+          state and, if they reach it, its place. Answers 404 NOT_FOUND for a place that the caller does not reach.
+    - method: api.workspace.v1.AutomationService.CreateAutomationRule
+      option:
+        description: >-
+          Adds a rule with an automation identity of its own, disabled unless enabled is true. Needs automation.manage at the place. The
+          grants can be work_item.view, work_item.view_field, work_item.edit_field and comment.create with the condition ALL, and have to cover the
+          rule: work_item.view always, view_field for each field in the trigger and the filter, comment.create for a comment, edit_field for assignees with view_field
+          for primary_assignee to assign, and edit_field for due_date with view_field for start_date to set a due date. Fails with 403 DELEGATION_EXCEEDED unless the caller holds
+          each of them at the place and wherever the rule reaches below it, with 400 VALIDATION_FAILED on each wrong position at once, such as
+          definition.trigger.toStatusId, definition.filter.all.0.condition.field, definition.actions.1.userIds.0, grants and exclusions.0, on projectId,
+          folderId and listId for more than one place, on name when the place has 100 rules already, and with 409 PROJECT_ARCHIVED. Something that is hidden from the
+          caller, that is of another workspace and that does not exist get the same answer.
+        responses:
+          "201": {description: The rule was created., schema: {jsonSchema: {ref: .api.workspace.v1.AutomationRule}}}
+    - method: api.workspace.v1.AutomationService.GetAutomationRule
+      option:
+        description: >-
+          Returns a rule. Needs automation.view or automation.manage at its place. problems names what keeps it from doing anything, such as a status
+          that was retired or a grant that is missing. withheld names the parts of the definition that are missing because they name something that the caller may not view.
+    - method: api.workspace.v1.AutomationService.UpdateAutomationRule
+      option:
+        description: >-
+          Changes the given fields. Needs automation.manage at the place of the rule. A grant that is new needs the same grant of the
+          caller, and another definition needs all that the rule holds afterwards, or it fails with 403 DELEGATION_EXCEEDED. Taking grants away and disabling the rule needs neither.
+          Another definition, and enabling the rule, checks the whole rule as its creation does. Fails with 409 AUTOMATION_RULE_CHANGED when the rule changed after the edit
+          started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.AutomationService.DeleteAutomationRule
+      option:
+        description: Deletes a rule with its automation identity. Needs automation.manage at its place, and fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "204": {description: The rule was deleted.}
+    - method: api.workspace.v1.AutomationService.ExcludeFromAutomationRule
+      option:
+        description: >-
+          Keeps a rule away from a project, folder or list below its place, with everything in it. automation.manage at that branch is enough,
+          without any right to the rule. So is automation.manage at the place of the rule. Repeating it changes nothing. Returns the rule as the branch finds it. Fails
+          with 400 VALIDATION_FAILED on projectId, folderId and listId unless they name one place below that of the rule, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.AutomationService.IncludeInAutomationRule
+      option:
+        description: Lets a rule work in a branch again. It needs and answers what the exclusion does.
+    - method: api.workspace.v1.AutomationService.PreviewAutomationRule
+      option:
+        description: >-
+          Finds the work items that a rule with this place, filter, grants and exclusions would act on, without saving it. Only those count that both the rule and the
+          caller may view, with every field in the filter. It changes nothing and leaves no trace. Needs automation.manage at the place, and fails with 400
+          VALIDATION_FAILED on positions such as filter.all.0.condition.field.
+    - method: api.workspace.v1.AutomationService.ListAutomationMatches
+      option:
+        description: >-
+          Finds the work items that a saved rule would act on now, enabled or not, as the preview of an unsaved one does. Needs automation.view or automation.manage at its place.
+    - method: api.workspace.v1.AutomationService.PreviewAutomationEvent
+      option:
+        description: >-
+          Tells for each rule that applies where a work item is what it would do about an event, judging the filter by the work item as it is now. It changes nothing and leaves no trace.
+          Needs automation.view or automation.manage at the list and a view of the work item. Fails with 400 VALIDATION_FAILED on event unless it has what its kind needs.
+    - method: api.workspace.v1.AutomationService.ListAutomationRuleRuns
+      option:
+        description: >-
+          Shows the runs of a rule, the newest first, also once the rule is deleted. Send nextCursor as cursor for the next page. Needs automation.view or automation.manage at the place of the
+          rule. A run about a work item that the caller may not view now is left out, and so is one that another value of a field started which they may not view there.
+          Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this history.
+    - method: api.workspace.v1.AutomationService.ListWorkItemAutomationRuns
+      option:
+        description: >-
+          Shows the runs of every rule about a work item, the newest first. Needs automation.view or automation.manage at its list and a view of the work item. A rule from a place where the caller may
+          not see any is hidden. Everything else is as for the runs of a rule.
+    - method: api.workspace.v1.AutomationService.GetAutomationRun
+      option:
+        description: >-
+          Returns a run in full: the rule as it was, what led to it, the result of every action and every attempt. Needs automation.view or automation.manage at the place of the rule or at the
+          work item. Answers 404 NOT_FOUND for a run that the histories leave out.
+    - method: api.workspace.v1.ApprovalService.ListApprovalRequests
+      option:
+        description: >-
+          Lists the approval requests of a work item, the newest first, each with its latest submission. Send nextCursor as cursor for the next page. Needs work_item.view. Fails with 400
+          VALIDATION_FAILED on cursor for anything but a request of the work item.
+    - method: api.workspace.v1.ApprovalService.GetApprovalRequest
+      option: {description: Returns an approval request with its latest submission. Needs work_item.view.}
+    - method: api.workspace.v1.ApprovalService.ListApprovalSubmissions
+      option:
+        description: >-
+          Lists every submission of an approval request with the decisions about it, the latest first. Send nextCursor as cursor for the next page. Needs work_item.view.
+    - method: api.workspace.v1.ApprovalService.ListApprovalReviewers
+      option:
+        description: >-
+          Offers the reviewers that the caller can choose for a work item: a page of the other people who may view it, by name, and every role that one of them holds where it is. Needs
+          work_item.view and approval.request.
+    - method: api.workspace.v1.ApprovalService.CreateApprovalRequest
+      option:
+        description: >-
+          Asks reviewers whether the work item may take a transition from its present status, notifies those of the first step and tells the history of the work item. The answer moves nothing by itself.
+          Needs work_item.view and approval.request. Fails with 409 STATUS_CHANGED when the work item is not in fromStatusId, 409 APPROVAL_OPEN while another request for the transition is pending,
+          409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on toStatusId unless the workflow leads there, on steps that are missing or that the transition brings itself, on a member of userIds who asks or cannot see the work item, on a
+          member of roleIds that nobody else holds there, and on a threshold above the number of people who could decide in the step now.
+          When the transition requires an approval, the request takes its steps, and fails with 409 APPROVAL_OUT_OF_REACH when too few people could decide in one of them now, and 409 APPROVAL_ALREADY_MET while
+          the work item has the approval.
+        responses:
+          "201": {description: The approval was requested., schema: {jsonSchema: {ref: .api.workspace.v1.ApprovalRequestView}}}
+    - method: api.workspace.v1.ApprovalService.ResubmitApprovalRequest
+      option:
+        description: >-
+          Starts another review after a rejection, a withdrawal or an invalidation, with the steps of the latest submission unless the request names others or the transition requires its own. The former submissions stay with their decisions. Fails with 409
+          APPROVAL_CHANGED unless submission is the latest one and rejected, withdrawn or invalidated. Needs what the creation needs, and otherwise fails like that.
+        responses:
+          "201": {description: The request was submitted again., schema: {jsonSchema: {ref: .api.workspace.v1.ApprovalRequestView}}}
+    - method: api.workspace.v1.ApprovalService.DecideApprovalRequest
+      option:
+        description: >-
+          Approves the open step, or rejects the submission, which ends it. Enough approvals of different people open the next step or approve the submission. Needs work_item.view and no other permission:
+          the caller has to be a reviewer of the step now, by name or by a role that they hold where the work item is, and gets 403 AUTH_FORBIDDEN otherwise and for what they requested or submitted themselves.
+          Fails with 409 APPROVAL_ALREADY_DECIDED for a second decision in a step, 409 APPROVAL_STEP_NOT_OPEN before the earlier steps are over, 409 APPROVAL_CHANGED when the step is over or submission is not
+          the pending one, 409 STATUS_CHANGED once the work item or its workflow left the transition, 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on reason.
+        responses:
+          "201": {description: The decision counts., schema: {jsonSchema: {ref: .api.workspace.v1.ApprovalRequestView}}}
+    - method: api.workspace.v1.ApprovalService.WithdrawApprovalRequest
+      option:
+        description: >-
+          Ends the pending submission without a result. Needs work_item.view, and approval.request or to be who asked. Fails with 409 APPROVAL_CHANGED unless submission is the pending one, and with
+          409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
     - method: api.workspace.v1.WorkItemTemplateService.ListWorkItemTemplates
       option:
         description: >-
@@ -1232,7 +1357,7 @@ openapiOptions:
       option:
         description: >-
           Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or
-          project.create in the whole workspace, or membership.assign_roles, project.update or list.update anywhere in it.
+          project.create in the whole workspace, or membership.assign_roles, project.update, list.update or automation.manage anywhere in it.
           Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list.
     - method: api.workspace.v1.WorkflowService.CreateWorkflow
       option:
@@ -1304,12 +1429,13 @@ openapiOptions:
         description: >-
           Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow.
           Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition
-          of another workflow, and with 400 VALIDATION_FAILED on the key or name that does not fit the kind.
+          of another workflow, and with 400 VALIDATION_FAILED on the key, name or approval that does not fit the kind, and on a person, role or field of an approval that the workspace does not have. With another
+          approval than before, every pending request and every unused approval for the transition ends.
     - method: api.workspace.v1.WorkflowService.CheckTransition
       option:
         description: >-
           Judges a transition of a work item that exists only in the request, and explains every part of the decision. It
-          stores nothing and permits nothing, because a submission is decided again. With a listId the grants of the
+          stores nothing and permits nothing, because a submission is decided again. An approval counts only with the itemId of a stored work item, which the caller has to see, otherwise 404 NOT_FOUND. With a listId the grants of the
           caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those
           in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on
           listId unless this is the effective workflow of the list, and on every status that the workflow does not have.
@@ -2301,6 +2427,98 @@ openapiOptions:
       option: {jsonSchema: {required: [ids]}}
     - message: api.workspace.v1.UpdateSavedViewRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.AutomationRule
+      option: {jsonSchema: {required: [id, isHidden, name, place, enabled, isExcluded, withheld, grants, exclusions, hiddenExclusions, problems, canEdit]}}
+    - message: api.workspace.v1.AutomationRule.Place
+      option: {jsonSchema: {required: [kind]}}
+    - message: api.workspace.v1.AutomationDefinition
+      option: {jsonSchema: {required: [actions]}}
+    - message: api.workspace.v1.AutomationEvent
+      option: {jsonSchema: {required: [kind]}}
+    - message: api.workspace.v1.AutomationAction
+      option: {jsonSchema: {required: [kind]}}
+    - message: api.workspace.v1.CreateAutomationRuleRequest
+      option: {jsonSchema: {required: [name, definition, grants]}}
+    - message: api.workspace.v1.UpdateAutomationRuleRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.PreviewAutomationRuleRequest
+      option: {jsonSchema: {required: [grants]}}
+    - message: api.workspace.v1.AutomationMatches
+      option: {jsonSchema: {required: [items, total, withheld, problems]}}
+    - message: api.workspace.v1.AutomationMatches.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.PreviewAutomationEventRequest
+      option: {jsonSchema: {required: [event]}}
+    - message: api.workspace.v1.PreviewAutomationEventResponse.Outcome
+      option: {jsonSchema: {required: [rule, outcome]}}
+    - message: api.workspace.v1.AutomationRun
+      option: {jsonSchema: {required: [id, rule, workItem, activityId, happenedAt, state]}}
+    - message: api.workspace.v1.AutomationRun.Rule
+      option: {jsonSchema: {required: [id, isHidden, isDeleted]}}
+    - message: api.workspace.v1.AutomationRunDetails
+      option: {jsonSchema: {required: [run, withheld, chain, actions, attempts]}}
+    - message: api.workspace.v1.AutomationRunDetails.Action
+      option: {jsonSchema: {required: [isHidden]}}
+    - message: api.workspace.v1.AutomationRunDetails.Attempt
+      option: {jsonSchema: {required: [number, startedAt, outcome]}}
+    - message: api.workspace.v1.AutomationRunDetails.Cause
+      option: {jsonSchema: {required: [isHidden]}}
+    - message: api.workspace.v1.AutomationRunPage
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.ApprovalStepDefinition
+      option: {jsonSchema: {required: [threshold]}}
+    - message: api.workspace.v1.ApprovalSubmission
+      option: {jsonSchema: {required: [number, state, submittedAt, steps, isRequired]}}
+    - message: api.workspace.v1.ApprovalSubmission.Invalidation
+      option: {jsonSchema: {required: [reason, fields, hiddenFieldCount]}}
+    - message: api.workspace.v1.ApprovalSubmission.Invalidation.MaterialChange
+      option: {jsonSchema: {required: [key]}}
+    - message: api.workspace.v1.ApprovalPolicy
+      option: {jsonSchema: {required: [steps]}}
+    - message: api.workspace.v1.ApprovalPolicy.MaterialField
+      option: {jsonSchema: {required: [kind, key]}}
+    - message: api.workspace.v1.ApprovalPolicyView
+      option: {jsonSchema: {required: [steps, materialFields]}}
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep
+      option: {jsonSchema: {required: [threshold, reviewers, roles]}}
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep.NamedReviewer
+      option: {jsonSchema: {required: [id]}}
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep.ReviewingRole
+      option: {jsonSchema: {required: [id, isHidden]}}
+    - message: api.workspace.v1.ApprovalPolicyView.VisibleField
+      option: {jsonSchema: {required: [kind, isHidden]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step
+      option: {jsonSchema: {required: [threshold, state, reviewers, roles, decisions]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step.Reviewer
+      option: {jsonSchema: {required: [id, isEligible]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step.Role
+      option: {jsonSchema: {required: [id, isHidden]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step.Decision
+      option: {jsonSchema: {required: [decision, decidedAt]}}
+    - message: api.workspace.v1.ApprovalRequestView
+      option: {jsonSchema: {required: [id, fromStatus, toStatus, createdAt, submission, isCurrent, canDecide, canWithdraw, canResubmit]}}
+    - message: api.workspace.v1.ApprovalRequestView.Status
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.ListApprovalRequestsResponse
+      option: {jsonSchema: {required: [items, canRequest]}}
+    - message: api.workspace.v1.ListApprovalSubmissionsResponse
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.ListApprovalReviewersResponse
+      option: {jsonSchema: {required: [people, total, page, limit, roles]}}
+    - message: api.workspace.v1.ListApprovalReviewersResponse.Person
+      option: {jsonSchema: {required: [id, name, email]}}
+    - message: api.workspace.v1.ListApprovalReviewersResponse.Role
+      option: {jsonSchema: {required: [id, name, peopleCount]}}
+    - message: api.workspace.v1.CreateApprovalRequestRequest
+      option: {jsonSchema: {required: [fromStatusId, toStatusId]}}
+    - message: api.workspace.v1.ResubmitApprovalRequestRequest
+      option: {jsonSchema: {required: [submission]}}
+    - message: api.workspace.v1.DecideApprovalRequestRequest
+      option: {jsonSchema: {required: [submission, step, decision]}}
+    - message: api.workspace.v1.WithdrawApprovalRequestRequest
+      option: {jsonSchema: {required: [submission]}}
+    - message: api.workspace.v1.Notification.Approval
+      option: {jsonSchema: {required: [requestId, submission, state, fromStatus, toStatus, canDecide]}}
     - message: api.workspace.v1.WorkItemTemplateView
       option: {jsonSchema: {required: [id, projectId, name, description, values, updatedAt]}}
     - message: api.workspace.v1.CreateWorkItemTemplateRequest
@@ -2367,6 +2585,8 @@ openapiOptions:
       option: {jsonSchema: {required: [items, movedCount]}}
     - message: api.workspace.v1.WorkItemActivity
       option: {jsonSchema: {required: [id, kind, actor, at, changes]}}
+    - message: api.workspace.v1.AutomationSource
+      option: {jsonSchema: {required: [runId, isHidden]}}
     - message: api.workspace.v1.WorkItemActivity.Actor
       option: {jsonSchema: {required: [kind]}}
     - message: api.workspace.v1.WorkItemActivity.FieldChange
@@ -2392,7 +2612,7 @@ openapiOptions:
     - message: api.workspace.v1.TransitionCheckView.Requirement
       option: {jsonSchema: {required: [id, kind, isMet, isHidden]}}
     - message: api.workspace.v1.WorkflowImpact
-      option: {jsonSchema: {required: [impactRevision, projects, hiddenProjects, lists, hiddenLists, statuses, transitions]}}
+      option: {jsonSchema: {required: [impactRevision, projects, hiddenProjects, lists, hiddenLists, statuses, transitions, automationRules, hiddenAutomationRules]}}
     - message: api.workspace.v1.WorkflowImpact.Place
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.WorkflowImpact.Status
@@ -2611,9 +2831,9 @@ openapiOptions:
       option: &workspacePermission
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
-          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, page.view, page.create,
+          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, automation.view, automation.manage, page.view, page.create,
           page.comment, page.edit, page.share, page.delete,
-          comment.create, comment.moderate, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          comment.create, comment.moderate, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
       option: *workspacePermission
@@ -2687,11 +2907,27 @@ openapiOptions:
     - field: api.workspace.v1.TransitionRequirementView.kind
       option: &requirementKind
         description: A field that the caller may not view has the kind field, whatever it is.
-        enum: [field, custom_field, relationship, review_link, children_finished]
+        enum: [field, custom_field, relationship, review_link, children_finished, approval]
     - field: api.workspace.v1.TransitionCheckView.Requirement.kind
       option: *requirementKind
     - field: api.workspace.v1.TransitionRequirement.kind
-      option: {enum: [field, custom_field, relationship, review_link, children_finished]}
+      option: {enum: [field, custom_field, relationship, review_link, children_finished, approval]}
+    - field: api.workspace.v1.TransitionRequirement.approval
+      option: {description: "Needed for the kind approval, of which a transition has at most one, and refused for every other kind."}
+    - field: api.workspace.v1.ApprovalPolicy.MaterialField.kind
+      option: {enum: [field, custom_field]}
+    - field: api.workspace.v1.ApprovalPolicy.MaterialField.key
+      option:
+        description: >-
+          For field one of title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date and review_link. For custom_field the key of a custom field of the
+          workspace. Cycles, modules, the parent, relationships, files and the place of the work item cannot be material.
+    - field: api.workspace.v1.ApprovalPolicyView.VisibleField.kind
+      option: {enum: [field, custom_field]}
+    - field: api.workspace.v1.TransitionCheckView.Requirement.approval_state
+      option:
+        description: >-
+          missing without a request, after its withdrawal and once a transition used the approval up. invalidated after a change of a material field or of the approval that the transition requires.
+        enum: [missing, pending, rejected, invalidated, met]
     - field: api.workspace.v1.TransitionRequirement.key
       option:
         description: >-
@@ -2788,6 +3024,8 @@ openapiOptions:
       option: {description: The updatedAt of the draft that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateSavedViewRequest.updated_at
       option: {description: The updatedAt of the view that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.UpdateAutomationRuleRequest.updated_at
+      option: {description: The updatedAt of the rule that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateWorkItemTemplateRequest.updated_at
       option: {description: The updatedAt of the template that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateWorkItemRequest.assignees
@@ -2807,7 +3045,9 @@ openapiOptions:
     - field: api.workspace.v1.UpdateWorkItemsRequest.Item.updated_at
       option: {description: The updatedAt of the work item that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.WorkItemActivity.Actor.kind
-      option: {enum: [user]}
+      option: {enum: [user, automation]}
+    - field: api.workspace.v1.WorkItemActivity.automation
+      option: {description: "Absent unless the kind of the actor is automation, whose ID and name are those of the identity and the rule."}
     - field: api.workspace.v1.WorkItemActivity.kind
       option:
         description: >-
@@ -2816,7 +3056,8 @@ openapiOptions:
           archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own.
           commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned,
           comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
-        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted]
+          The kinds that begin with approval_ are about an approval request, without changes as well.
+        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted, approval_requested, approval_granted, approval_rejected, approval_withdrawn, approval_invalidated]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
       option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
@@ -4151,9 +4392,9 @@ openapiOptions:
     - field: api.workspace.v1.EventDelivery.event
       option:
         description: >-
-          assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a
+          assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review, their results and their end by a later change. followed_items is any other change of a
           work item, or news of the discussion of a page, that the caller follows.
-        enum: [assignments, mentions, replies, status_changes, due_dates, followed_items]
+        enum: [assignments, mentions, replies, status_changes, due_dates, approvals, followed_items]
     - field: api.workspace.v1.EventDelivery.inbox
       option: {description: "False mutes the events. Then no channel carries them."}
     - field: api.workspace.v1.EventDelivery.email
@@ -4180,15 +4421,28 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.WorkItemView.is_following
       option: {description: Whether the caller follows the work item. Absent in a list of work items.}
+    - field: api.workspace.v1.AutomationSource.identity_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationSource.rule_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationSource.rule_name
+      option: {description: The name of the rule at that time. It stays when the rule is deleted.}
+    - field: api.workspace.v1.AutomationSource.run_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationSource.initiator
+      option: {description: "Who caused the rule to run, by a change of their own that can have started other rules before. Absent once the account is deleted."}
     - field: api.workspace.v1.Notification.kind
       option:
         description: >-
           assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date
-          of a work item that is assigned to them. status is another status and
+          of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the
+          result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and
           subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first.
-        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder]
+        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder, automation, approval_requested, approval_decided, approval_invalidated]
     - field: api.workspace.v1.Notification.actor
-      option: {description: "Absent once the account is deleted, and for what nobody did."}
+      option: {description: "Absent once the account is deleted, and for what nobody or an automation rule did."}
+    - field: api.workspace.v1.Notification.automation
+      option: {description: Absent unless an automation rule did it.}
     - field: api.workspace.v1.Notification.item
       option: {description: "The work item with its present key and title. Absent for a reminder, and for what is about a page."}
     - field: api.workspace.v1.Notification.comment
@@ -4349,7 +4603,9 @@ openapiOptions:
     - field: api.workspace.v1.UpdateCommentRequest.body
       option: *commentBody
     - field: api.workspace.v1.CommentView.author
-      option: {description: Absent once the account or the comment is deleted.}
+      option: {description: "Absent once the account or the comment is deleted, and for a comment of an automation rule."}
+    - field: api.workspace.v1.CommentView.automation
+      option: {description: Absent unless an automation rule wrote the comment.}
     - field: api.workspace.v1.CommentView.mentions
       option: {description: "Those whom the body mentions and who may view the work item or page now, by their present names. Show no name for any other mention in the body."}
     - field: api.workspace.v1.CommentView.attachments
@@ -5044,6 +5300,258 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteSavedViewRequest.view_id
       option: *uuid
+    - field: api.workspace.v1.AutomationRule.id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRule.is_hidden
+      option: {description: Whether the rule comes from a place where the caller may not see any.}
+    - field: api.workspace.v1.AutomationRule.Place.kind
+      option: {enum: [workspace, project, folder, list]}
+    - field: api.workspace.v1.AutomationRule.Place.id
+      option: {format: uuid, description: Absent for a place that the caller does not reach.}
+    - field: api.workspace.v1.AutomationRule.definition
+      option: {description: Absent for a hidden rule.}
+    - field: api.workspace.v1.AutomationRule.withheld
+      option: {description: "The parts of the definition that are missing because they name something that the caller may not view, such as definition.filter."}
+    - field: api.workspace.v1.AutomationRule.hidden_exclusions
+      option: {description: How many exclusions the caller does not reach.}
+    - field: api.workspace.v1.AutomationRule.problems
+      option: {description: "The positions that keep the rule from doing anything, such as definition.actions.0."}
+    - field: api.workspace.v1.AutomationRule.updated_at
+      option: {description: Absent for a hidden rule.}
+    - field: api.workspace.v1.AutomationDefinition.trigger
+      option: {description: Required in a request. Absent in a reply that withholds it.}
+    - field: api.workspace.v1.AutomationDefinition.time_zone
+      option: {description: "An IANA name. Without a choice that of the project, and UTC for the workspace."}
+    - field: api.workspace.v1.AutomationEvent.kind
+      option: {enum: [work_item.created, status.entered, field.changed]}
+    - field: api.workspace.v1.AutomationEvent.from_status_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationEvent.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationAction.kind
+      option: {enum: [assign, comment, notify, set_due_date]}
+    - field: api.workspace.v1.AutomationAction.user_ids
+      option: *uuid
+    - field: api.workspace.v1.AutomationAction.days
+      option: {description: "How many days after the event the work item is due, in the time zone of the rule."}
+    - field: api.workspace.v1.AutomationBranch.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.AutomationBranch.folder_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationBranch.list_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRulesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRulesRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.ListAutomationRulesRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRulesRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreateAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.CreateAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.CreateAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationMatchesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationMatchesRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationEventRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationEventRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationMatches.Item.id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationEventResponse.Outcome.outcome
+      option: {enum: [matched, disabled, excluded, broken, other_event, conditions_not_met, withheld]}
+    - field: api.workspace.v1.AutomationRun.id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.Rule.id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.identity_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.activity_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRunDetails.Cause.run_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRunDetails.Cause.rule_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRunPage.next_cursor
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRuleRunsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRuleRunsRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRuleRunsRequest.cursor
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemAutomationRunsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemAutomationRunsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemAutomationRunsRequest.cursor
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRunRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRunRequest.run_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.state
+      option:
+        description: >-
+          failed has an action that was refused, or gave up after the last attempt. skipped did not take every action, for its reason. withheld is one whose outcome would tell the caller about a field that they
+          may not view on the work item.
+        enum: [pending, done, failed, skipped, withheld]
+    - field: api.workspace.v1.AutomationRun.reason
+      option:
+        description: >-
+          Absent unless the run was skipped or gave up. rule_disabled and excluded can also be from the moment of the event, and loop and chain_limit always are: loop is a rule that ran in the chain
+          before, and chain_limit a chain that got too long or spread too far. attempts_exhausted is an error that lasted through every attempt.
+        enum: [rule_deleted, rule_disabled, rule_changed, rule_broken, missing_grant, excluded, out_of_place, work_item_unavailable, conditions_not_met, loop, chain_limit, attempts_exhausted]
+    - field: api.workspace.v1.AutomationRunDetails.Action.state
+      option: {enum: [pending, done, failed, skipped]}
+    - field: api.workspace.v1.AutomationRunDetails.Attempt.outcome
+      option: {description: "finished ended the run. error and interrupted, which is the regular end of a worker, are followed by another attempt while there is one left, and so is lost, whose worker was killed.", enum: [running, finished, error, interrupted, lost]}
+    - field: api.workspace.v1.ApprovalPolicyView.PolicyStep.NamedReviewer.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalPolicyView.PolicyStep.ReviewingRole.id
+      option: *uuid
+    - field: api.workspace.v1.CheckTransitionRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalStepDefinition.user_ids
+      option: *uuid
+    - field: api.workspace.v1.ApprovalStepDefinition.role_ids
+      option: *uuid
+    - field: api.workspace.v1.ApprovalSubmission.Step.Reviewer.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalSubmission.Step.Role.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalRequestView.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalRequestView.Status.id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersResponse.Person.id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersResponse.Person.email
+      option: *email
+    - field: api.workspace.v1.ListApprovalReviewersResponse.Role.id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.from_status_id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsRequest.cursor
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsResponse.next_cursor
+      option: *uuid
+    - field: api.workspace.v1.Notification.Approval.request_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.GetApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalSubmissionsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalSubmissionsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ResubmitApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ResubmitApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.DecideApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DecideApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.GetApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalSubmissionsRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ResubmitApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.DecideApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalSubmission.state
+      option: &submissionState {enum: [pending, approved, rejected, withdrawn, invalidated]}
+    - field: api.workspace.v1.ApprovalSubmission.Invalidation.reason
+      option:
+        description: >-
+          material_change is a change of a material field of the work item. policy_change is another approval that the transition requires, or its first or last one. transition_gone means that the
+          transition was deleted, or that the work item came into another workflow.
+        enum: [material_change, policy_change, transition_gone]
+    - field: api.workspace.v1.Notification.Approval.state
+      option: *submissionState
+    - field: api.workspace.v1.ApprovalSubmission.Step.state
+      option: {description: "A waiting step opens when the one before is approved, and a closed one got no result because the submission ended before.", enum: [waiting, open, approved, rejected, closed]}
+    - field: api.workspace.v1.ApprovalSubmission.Step.Decision.decision
+      option: &approvalDecision {enum: [approved, rejected]}
+    - field: api.workspace.v1.DecideApprovalRequestRequest.decision
+      option: *approvalDecision
+    - field: api.workspace.v1.DecideApprovalRequestRequest.step
+      option: {description: "The position of the step in the submission, from 0."}
+    - field: api.workspace.v1.DecideApprovalRequestRequest.reason
+      option: {description: "Needed for a rejection, and refused with an approval."}
+    - field: api.workspace.v1.Notification.approval
+      option: {description: "The submission of the approval request as it is now. Absent for every other kind."}
     - field: api.workspace.v1.WorkItemTemplateView.id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemTemplatesRequest.workspace_id

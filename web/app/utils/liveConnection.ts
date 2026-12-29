@@ -5,6 +5,10 @@ export type LiveMessage =
   | { type: "work_items"; changed: readonly string[]; removed: readonly string[] }
   /** The discussions of these work items changed, and nothing else about them. */
   | { type: "comments"; changed: readonly string[] }
+  /** A run of an automation rule about these work items began or went on. */
+  | { type: "automation_runs"; changed: readonly string[] }
+  /** An approval request of these work items is new or changed, and nothing else about them. */
+  | { type: "approvals"; changed: readonly string[] }
   /** The same about pages. */
   | { type: "page_comments"; changed: readonly string[] }
   /**
@@ -325,6 +329,8 @@ function readMessage(data: unknown): ReceivedMessage | undefined {
         removed: readNames(removed) ?? [],
       };
     case "comments":
+    case "automation_runs":
+    case "approvals":
     case "page_comments":
       return { type, workspaceId, changed: readNames(changed) ?? [] };
     case "views":

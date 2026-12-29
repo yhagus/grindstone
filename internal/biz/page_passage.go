@@ -3,6 +3,7 @@ package biz
 import (
 	"bytes"
 	"context"
+	"iter"
 	"slices"
 	"strings"
 	"unicode"
@@ -57,11 +58,15 @@ type PassageTrace struct {
 	// passage whose block was written anew, as when somebody splits a paragraph or the page gets the
 	// content of an earlier version. Then the anchors lead nowhere, although the text is there.
 	Text, Before, After string
+	// KnownBy is on how many sides of a place everything has to be as around the passage, for that place to be the
+	// passage: 1, or 2 when another place with the same words can come to look like it. With 0 even that is
+	// not certain, and only the anchors lead to the passage. An end of the page counts as a side only beside another.
+	KnownBy int
 }
 
 func (t PassageTrace) equal(other PassageTrace) bool {
 	same := func(a, b PageAnchor) bool { return bytes.Equal(a.Start, b.Start) && bytes.Equal(a.End, b.End) }
-	return t.Text == other.Text && t.Before == other.Before && t.After == other.After && slices.EqualFunc(t.Anchors, other.Anchors, same)
+	return t.Text == other.Text && t.Before == other.Before && t.After == other.After && t.KnownBy == other.KnownBy && slices.EqualFunc(t.Anchors, other.Anchors, same)
 }
 
 // FoundPassage is where a passage is in one content of its page.
@@ -169,6 +174,8 @@ func (t placedText) around(first, last, limit int) (before, after string) {
 type surroundings struct {
 	// whole is set when all of that is still there. Nothing at all proves nothing.
 	whole bool
+	// empty is set when the page ended there and still does.
+	empty bool
 	// contradicts is set when even the nearest word is another one, or gone.
 	contradicts bool
 }
@@ -181,44 +188,101 @@ func compared(former, present string, nearest func([]string) string, has func(te
 	ignored := func(r rune) bool { return unicode.IsSpace(r) || r == utf8.RuneError }
 	was, is := strings.FieldsFunc(former, ignored), strings.FieldsFunc(present, ignored)
 	if len(was) == 0 {
-		return surroundings{}
+		return surroundings{empty: len(is) == 0}
 	}
 	whole := has(strings.Join(is, ""), strings.Join(was, ""))
 	return surroundings{whole: whole, contradicts: !whole && (len(is) == 0 || nearest(is) != nearest(was))}
 }
 
-// find returns where the text of the trace stands now. The same words can be in several places, also when their own
-// was deleted. So all on one side has to be as it was, the other side may not contradict, and only one place may be
-// the best.
-func (t placedText) find(trace PassageTrace) (PageSpan, bool) {
-	words := utf16.Encode([]rune(trace.Text))
+// compare compares what stands ahead of and behind the units from first up to last with what stood around the passage.
+func (t placedText) compare(trace PassageTrace, first, last int) (ahead, behind surroundings) {
+	// More than the trace has, because there can be more spaces now.
+	before, after := t.around(first, last, 4*passageContext)
+	ahead = compared(trace.Before, before, func(words []string) string { return words[len(words)-1] }, strings.HasSuffix)
+	behind = compared(trace.After, after, func(words []string) string { return words[0] }, strings.HasPrefix)
+	return ahead, behind
+}
+
+// wordsToFind returns the units of the text of the trace, or nothing when it cannot be looked for.
+func (t PassageTrace) wordsToFind() []uint16 {
+	words := utf16.Encode([]rune(t.Text))
 	// Of a longer passage the end is not known.
-	if len(words) == 0 || len(words) >= maxQuote-1 {
-		return PageSpan{}, false
+	if len(words) >= maxQuote-1 {
+		return nil
 	}
-	var found PageSpan
-	best, places, seen := 0, 0, 0
-	for first := range len(t.units) - len(words) + 1 {
-		last := first + len(words)
-		if !slices.Equal(t.units[first:last], words) {
+	return words
+}
+
+// places returns where the words stand, as indexes of their first units. They can overlap.
+func (t placedText) places(words []uint16) iter.Seq[int] {
+	return func(yield func(int) bool) {
+		if len(words) == 0 {
+			return
+		}
+		for first := range len(t.units) - len(words) + 1 {
+			// Nearly always the first unit differs, and a page can have millions.
+			if t.units[first] == words[0] && slices.Equal(t.units[first:first+len(words)], words) && !yield(first) {
+				return
+			}
+		}
+	}
+}
+
+// knownBy returns the PassageTrace.KnownBy of the passage with the trace, whose first unit is own. Deleting the passage
+// also changes what follows a place ahead of it, or what precedes a place behind it. The other side of that
+// place stays, so only a place where that side already looks like the passage can be taken for it.
+func (t placedText) knownBy(trace PassageTrace, own int) int {
+	words := trace.wordsToFind()
+	if len(words) == 0 {
+		return 0
+	}
+	sides, seen := 1, 0
+	for first := range t.places(words) {
+		if seen++; seen > maxPlaces {
+			return 0
+		}
+		if first == own {
 			continue
 		}
+		staying, behind := t.compare(trace, first, first+len(words))
+		if first > own {
+			staying = behind
+		}
+		switch {
+		case staying.whole:
+			return 0
+		case !staying.contradicts:
+			sides = 2
+		}
+	}
+	return sides
+}
+
+// find returns where the text of the trace stands now. The same words can be in several places, also when their own
+// was deleted. So all has to be as it was on as many sides as the trace asks for, the other side may not
+// contradict, and only one place may be the best.
+func (t placedText) find(trace PassageTrace) (PageSpan, bool) {
+	if trace.KnownBy == 0 {
+		return PageSpan{}, false
+	}
+	words := trace.wordsToFind()
+	var found PageSpan
+	best, places, seen := 0, 0, 0
+	for first := range t.places(words) {
 		if seen++; seen > maxPlaces {
 			return PageSpan{}, false
 		}
-		// More than the trace has, because there can be more spaces now.
-		before, after := t.around(first, last, 4*passageContext)
-		ahead := compared(trace.Before, before, func(words []string) string { return words[len(words)-1] }, strings.HasSuffix)
-		behind := compared(trace.After, after, func(words []string) string { return words[0] }, strings.HasPrefix)
+		last := first + len(words)
+		ahead, behind := t.compare(trace, first, last)
 		same := 0
-		if ahead.whole {
-			same++
-		}
-		if behind.whole {
-			same++
+		switch {
+		case ahead.whole && (behind.whole || behind.empty), behind.whole && ahead.empty:
+			same = 2
+		case ahead.whole || behind.whole:
+			same = 1
 		}
 		switch {
-		case same == 0 || same < best || ahead.contradicts || behind.contradicts:
+		case same < trace.KnownBy || same < best || ahead.contradicts || behind.contradicts:
 		case same == best:
 			places++
 		default:
@@ -248,7 +312,8 @@ func (c PageContents) openText(ctx context.Context, r PageUpdateReader, pageID s
 	return openPage{doc: doc, revision: revision, text: content.textWithPositions()}, nil
 }
 
-// trace returns the place of a span with what leads to it later. It reports false when no text is there.
+// trace returns the place of a span with what leads to it later, except for KnownBy. It reports false when no text is
+// there.
 func (p openPage) trace(s PageSpan) (FoundPassage, PassageTrace, bool, error) {
 	first, last := p.text.between(s)
 	text := limitedText(p.text.units[first:last])
@@ -268,7 +333,14 @@ func (p openPage) trace(s PageSpan) (FoundPassage, PassageTrace, bool, error) {
 	return place, trace, true, nil
 }
 
-// locate returns where the passage with the trace is now, with the trace that leads there from now on.
+// complete returns the trace of the place with its KnownBy. That reads the whole text, so only what is stored gets it.
+func (p openPage) complete(place FoundPassage, trace PassageTrace) PassageTrace {
+	first, _ := p.text.between(place.PageSpan)
+	trace.KnownBy = p.text.knownBy(trace, first)
+	return trace
+}
+
+// locate returns where the passage with the trace is now, with the trace that leads there from now on, as trace does.
 // It reports false when its text is gone.
 func (p openPage) locate(trace PassageTrace) (FoundPassage, PassageTrace, bool, error) {
 	var whole PageSpan
@@ -308,11 +380,14 @@ func (p openPage) selected(selection PageAnchor) (PagePassage, error) {
 	if len(begin) == 0 || len(end) == 0 {
 		return PagePassage{}, UnknownPassage
 	}
-	_, trace, found, err := p.trace(PageSpan{min(begin[0].From, end[0].From), max(begin[0].From, end[0].From)})
-	if err == nil && !found {
-		err = UnknownPassage
+	place, trace, found, err := p.trace(PageSpan{min(begin[0].From, end[0].From), max(begin[0].From, end[0].From)})
+	if err != nil {
+		return PagePassage{}, err
 	}
-	return PagePassage{Quote: trace.Text, PassageTrace: trace}, err
+	if !found {
+		return PagePassage{}, UnknownPassage
+	}
+	return PagePassage{Quote: trace.Text, PassageTrace: p.complete(place, trace)}, nil
 }
 
 // requireRoomForPassage returns PassageLimit when the page has as many passages of the kind as it can.

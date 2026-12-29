@@ -17,17 +17,18 @@ type pagePassage struct {
 	// Anchors is a list of biz.PageAnchor as JSON.
 	Anchors                     string
 	Text, TextBefore, TextAfter string
+	KnownBySides                int
 }
 
 func newPagePassage(p biz.PagePassage) (pagePassage, error) {
 	anchors, err := json.Marshal(p.Anchors)
 	return pagePassage{ID: p.ID, WorkspaceID: p.WorkspaceID, PageID: p.PageID, CommentID: nullable(p.CommentID), CreationKey: nullable(p.CreationKey), ItemID: nullable(p.ItemID),
-		Quote: p.Quote, Anchors: string(anchors), Text: p.Text, TextBefore: p.Before, TextAfter: p.After}, err
+		Quote: p.Quote, Anchors: string(anchors), Text: p.Text, TextBefore: p.Before, TextAfter: p.After, KnownBySides: p.KnownBy}, err
 }
 
 func (row pagePassage) entity() (biz.PagePassage, error) {
 	p := biz.PagePassage{ID: row.ID, WorkspaceID: row.WorkspaceID, PageID: row.PageID, CommentID: valueOf(row.CommentID), CreationKey: valueOf(row.CreationKey), ItemID: valueOf(row.ItemID),
-		Quote: row.Quote, PassageTrace: biz.PassageTrace{Text: row.Text, Before: row.TextBefore, After: row.TextAfter}}
+		Quote: row.Quote, PassageTrace: biz.PassageTrace{Text: row.Text, Before: row.TextBefore, After: row.TextAfter, KnownBy: row.KnownBySides}}
 	return p, json.Unmarshal([]byte(row.Anchors), &p.Anchors)
 }
 
@@ -132,8 +133,8 @@ func (s *Store) UpdatePassageTrace(ctx context.Context, id string, former, next 
 		return err
 	}
 	return s.db.WithContext(ctx).Model(&pagePassage{}).
-		Where("id = ? AND anchors = ?::jsonb AND text = ? AND text_before = ? AND text_after = ?", id, was.Anchors, was.Text, was.TextBefore, was.TextAfter).
-		UpdateColumns(map[string]any{"anchors": row.Anchors, "text": row.Text, "text_before": row.TextBefore, "text_after": row.TextAfter}).Error
+		Where("id = ? AND anchors = ?::jsonb AND text = ? AND text_before = ? AND text_after = ? AND known_by_sides = ?", id, was.Anchors, was.Text, was.TextBefore, was.TextAfter, was.KnownBySides).
+		UpdateColumns(map[string]any{"anchors": row.Anchors, "text": row.Text, "text_before": row.TextBefore, "text_after": row.TextAfter, "known_by_sides": row.KnownBySides}).Error
 }
 
 type pageMention struct {

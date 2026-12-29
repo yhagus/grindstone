@@ -69,14 +69,20 @@ func (s *State) RepeatThread(t *testing.T, commentID string, n int) {
 			INSERT INTO work_item_comments(id, workspace_id, page_id, author_id, body, created_at, updated_at)
 			SELECT gen_random_uuid(), workspace_id, page_id, author_id, body, created_at, updated_at FROM work_item_comments, generate_series(1, $2) WHERE id = $1
 			RETURNING id)
-		INSERT INTO page_passages(id, workspace_id, page_id, comment_id, quote, anchors, text, text_before, text_after)
-		SELECT added.id, workspace_id, page_id, added.id, quote, anchors, text, text_before, text_after FROM page_passages, added WHERE page_passages.id = $1`, commentID, n)
+		INSERT INTO page_passages(id, workspace_id, page_id, comment_id, quote, anchors, text, text_before, text_after, known_by_sides)
+		SELECT added.id, workspace_id, page_id, added.id, quote, anchors, text, text_before, text_after, known_by_sides FROM page_passages, added WHERE page_passages.id = $1`, commentID, n)
 }
 
 // PassagesAfter counts the passages of the page that stood after the text when the upkeep last found them.
 func (s *State) PassagesAfter(t *testing.T, pageID, text string) int {
 	t.Helper()
 	return s.count(t, "SELECT count(*) FROM page_passages WHERE page_id = $1 AND text_before = $2", pageID, text)
+}
+
+// PassagesKnownBy counts the passages of the page that need as many sides of what stood around them to be found again.
+func (s *State) PassagesKnownBy(t *testing.T, pageID string, sides int) int {
+	t.Helper()
+	return s.count(t, "SELECT count(*) FROM page_passages WHERE page_id = $1 AND known_by_sides = $2", pageID, sides)
 }
 
 // BreakPassage makes what leads to the passage unreadable until restore is called.

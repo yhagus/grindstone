@@ -12,6 +12,11 @@ function countGiven(step: ApprovalStep): number {
   return step.decisions.filter(({ decision }) => decision === "approved").length;
 }
 
+function describeDecision({ decision, reviewer }: ApprovalDecision): string {
+  const { decided, decidedOtherwise } = messages.value.step;
+  return (decided[decision] ?? decidedOtherwise)(namePerson(reviewer));
+}
+
 function isUndecided({ state }: ApprovalStep): boolean {
   return state === "open" || state === "waiting";
 }
@@ -37,7 +42,7 @@ function isUndecided({ state }: ApprovalStep): boolean {
       </p>
       <ul v-else :aria-label="messages.step.decisions" class="space-y-1">
         <li v-for="decision in step.decisions" :key="decision.decidedAt" class="wrap-anywhere">
-          {{ messages.step.decided[decision.decision](namePerson(decision.reviewer)) }}
+          {{ describeDecision(decision) }}
           <time :datetime="decision.decidedAt" class="text-muted-foreground">
             {{ formatDateTime(decision.decidedAt) }}
           </time>

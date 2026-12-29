@@ -26,7 +26,7 @@ defineSlots<{ default?(controls: { submit: () => Promise<void>; isSending: boole
 
 const messages = useMessages(commentMessages);
 const { describeApiError } = useApiErrorMessages();
-const { workspaceId, subject, drafts, openAttachment, announce } = useDiscussionContext();
+const { subject, drafts, openAttachment, announce } = useDiscussionContext();
 const { files } = subject.attachments;
 const field = useTemplateRef("field");
 const fileInput = useTemplateRef("fileInput");
@@ -135,7 +135,7 @@ function handleKeydown(event: KeyboardEvent): void {
       :is-disabled="isSending"
       :mentions="mentions"
       :attachments="[...(references ?? []), ...(files ?? [])]"
-      :mention-place="{ workspaceId, listId: subject.readListId() }"
+      :mention-place="subject.readMentionPlace()"
       :files="files ?? []"
       :open-attachment="openAttachment"
     />

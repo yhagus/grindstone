@@ -64,7 +64,7 @@ const subject: DiscussionSubject = {
   attachments,
   reloadFiles: () => attachments.reload(),
   isReadOnly: () => props.isArchived,
-  readListId: () => undefined,
+  readMentionPlace: () => ({ workspaceId: props.workspaceId, pageId }),
   readReminderSource: () => ({ page: props.page }),
   async start(body) {
     const { value: selected } = draft;

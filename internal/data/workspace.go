@@ -154,6 +154,24 @@ func (w workspaceWriter) LockWorkspace(ctx context.Context, id, userID string) (
 	return takeWorkspace(memberWorkspaces(tx, userID).Where("workspaces.id = ?", id))
 }
 
+func (w workspaceWriter) LockAutomation(ctx context.Context, workspaceID, identityID string) (biz.Workspace, error) {
+	if err := w.LockWorkspaceForCleanup(ctx, workspaceID); errors.Is(err, gorm.ErrRecordNotFound) {
+		return biz.Workspace{}, biz.NotFound
+	} else if err != nil {
+		return biz.Workspace{}, err
+	}
+	// A query of its own sees the identities that the lock waited for.
+	tx := w.tx.WithContext(ctx)
+	var identities int64
+	if err := tx.Model(&automationIdentity{}).Where("workspace_id = ? AND id = ?", workspaceID, identityID).Count(&identities).Error; err != nil {
+		return biz.Workspace{}, err
+	}
+	if identities == 0 {
+		return biz.Workspace{}, biz.Forbidden
+	}
+	return takeWorkspace(currentWorkspaces(tx).Where("workspaces.id = ?", workspaceID))
+}
+
 func (w workspaceWriter) InsertWorkspace(ctx context.Context, created biz.Workspace, membershipID string) (biz.Workspace, error) {
 	tx := w.tx.WithContext(ctx)
 	recordOf(tx).noteWorkspace(created.ID)

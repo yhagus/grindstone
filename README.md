@@ -1229,6 +1229,77 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 - A view can be added while the caller finds fewer than 100 in the place, and it has up to 100 shared ones. The conflict of an edit is 409
   `SAVED_VIEW_CHANGED`. The [audit trail](#audit-records) records changes of shared views, but nothing about personal ones.
 
+#### Automation rules
+
+An automation rule says what happens to a work item after an event: a trigger, a filter and actions in their order. It belongs to the workspace, a
+project, a folder or a list, and applies there and to everything below. This version stores rules and previews them, and does not run them yet. The paths follow
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/automation-rules?listId=<list ID>` | `automation.view` or `automation.manage` at the place | Lists the rules that apply there, from the workspace down |
+| `POST …/automation-rules` with `projectId`, `name`, `enabled`, `definition`, `grants` and `exclusions` | `automation.manage` at the place, and every grant | Adds a rule, disabled without `enabled` |
+| `GET …/automation-rules/{ruleId}` | `automation.view` or `automation.manage` at its place | Shows a rule |
+| `PATCH …/automation-rules/{ruleId}` with `{"updatedAt": "<updatedAt>", "enabled": true}` | `automation.manage` at its place, and the grants described below | Changes the given fields. `definition` and `grants` replace the whole former ones |
+| `DELETE …/automation-rules/{ruleId}` | `automation.manage` at its place | Deletes the rule |
+| `PUT …/automation-rules/{ruleId}/exclusions` with `{"folderId": "<folder ID>"}`, `DELETE …/automation-rules/{ruleId}/exclusions?folderId=<folder ID>` | `automation.manage` at the branch, or at the place of the rule | Keeps the rule away from a branch, or lets it back |
+| `POST …/automation-rules/preview` with `projectId`, `filter`, `grants` and `exclusions` | `automation.manage` at the place | Finds the work items of a rule that nobody saved |
+| `GET …/automation-rules/{ruleId}/matches?limit=20` | `automation.view` or `automation.manage` at its place | Finds the work items of a saved rule |
+| `POST …/work-items/{itemId}/automation-preview` with `{"event": {"kind": "status.entered", "toStatusId": "<status ID>"}}` | `automation.view` or `automation.manage` at the list, and a view of the work item | Tells what each rule there would do about the event |
+
+- The place is at most one of `projectId`, `folderId` and `listId`, and the workspace without them. It never changes, but a folder or list that moves takes its
+  rules along. The presets Owner and Admin hold both permissions.
+- `definition` is for example:
+
+```json
+{
+  "trigger": {"kind": "status.entered", "toStatusId": "<status ID>"},
+  "filter": {"all": [{"condition": {"field": "priority", "operator": "is_any_of", "operands": [{"text": "<priority ID>"}]}}]},
+  "actions": [{"kind": "assign", "userIds": ["<user ID>"]}, {"kind": "set_due_date", "days": 1}],
+  "timeZone": "Asia/Jakarta"
+}
+```
+
+| `trigger` | Needs | Waits for |
+| --- | --- | --- |
+| `work_item.created` | Nothing | A new work item |
+| `status.entered` | `toStatusId`, and `fromStatusId` unless any former status will do | A transition |
+| `field.changed` | `field`, the key of a standard or custom field that people edit | Another value |
+
+- `filter` is that of a [query](#queries-of-work-items), without `me`, because a rule has no viewer. Relative dates and days count in `timeZone`. Without
+  a choice it is that of the project, and UTC for the workspace.
+- A rule acts under an automation identity of its own, whoever caused the event. The identity is no user and no member: it cannot sign in and is in no list of people.
+  It holds the `grants` of the rule in its place and below, as those of a role there. They end at a private project and at a restricted folder below the place, and those
+  of a list rule count in that list alone.
+- A grant has the form of one in a role, with the condition `ALL`. `work_item.view`, `work_item.view_field`, `work_item.edit_field` and `comment.create` are possible, and the
+  rule has to hold what it needs:
+
+| For | Grants |
+| --- | --- |
+| Every rule | `work_item.view` |
+| Each field in the filter and the trigger that not everybody sees | `work_item.view_field` for it |
+| `assign` with `userIds` | `work_item.edit_field` for `assignees` and `work_item.view_field` for `primary_assignee` |
+| `comment` with `text` | `comment.create` |
+| `notify` with `userIds` | Nothing |
+| `set_due_date` with `days` after the event | `work_item.edit_field` for `due_date` and `work_item.view_field` for `start_date` |
+
+- Nobody can delegate more than they hold. A grant that is new to a rule needs the same grant of the caller, at the place and wherever the rule reaches below it. Another
+  `definition` needs all that the rule holds afterwards, so nobody can borrow the grants of a rule. Otherwise it answers 403 `DELEGATION_EXCEEDED`. Taking grants away, disabling and
+  deleting a rule need only `automation.manage`.
+- Whatever a rule names has to be there and visible to the caller: fields, statuses, people, projects, lists and everything else with an ID. 400 `VALIDATION_FAILED` names everything that is
+  wrong at its position, such as `definition.trigger.toStatusId`, `definition.filter.all.0.condition.operands.0`, `definition.actions.1` or `grants`. What is hidden, of another workspace or
+  unknown gets the same answer.
+- What a rule names can be gone later. `problems` lists the positions then, also of missing grants, and the rule does nothing until somebody repairs it. The
+  [impact](#workflows) of retiring a status names the rules about it as `automationRules` and counts those that the caller may not see in `hiddenAutomationRules`.
+- A rule from a place where the caller may not see any is in the list with `isHidden`, its ID and its state alone, so that they can still exclude their branch. `withheld` lists the parts
+  of a definition that are missing because they name something the caller may not view.
+- `isExcluded` in the list says that the rule leaves out the place that the caller asked about.
+- A preview changes nothing and leaves no trace: no history, no notification and no audit record. It finds only work items that both the rule and the caller may view, with every field in the
+  filter. For an event it judges the filter by the work item as it is now and answers `matched`, `disabled`, `excluded`, `broken`, `other_event`, `conditions_not_met` or, when the
+  answer would tell something hidden, `withheld`.
+- A place has up to 100 rules. The conflict of an edit is 409 `AUTOMATION_RULE_CHANGED`, and an exclusion counts as a change. In an archived project every change answers 409
+  `PROJECT_ARCHIVED`. The Trash hides the rules of a place and brings them back with it. The [audit trail](#audit-records) records every change.
+
 #### Live updates
 
 `GET /api/v1/live` opens a WebSocket that tells a client what to read again. It carries IDs and never values: the client
@@ -1710,7 +1781,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
 - `PATCH …/projects/{projectId}` with `workflowId` chooses the default and needs `project.update`.
   `PATCH …/lists/{listId}` chooses that of a list and needs `list.update`. An empty `workflowId` ends the choice.
 - Workflows can be read by whoever holds `workflow.manage` or `project.create` in the whole workspace, may
-  [read the roles](#roles-of-a-workspace), or holds `project.update` or `list.update` anywhere. Others receive 403.
+  [read the roles](#roles-of-a-workspace), or holds `project.update`, `list.update` or `automation.manage` anywhere. Others receive 403.
 - A status keeps its ID when its name, color, category or place changes. `effect` is that of its
   [category](#status-categories). A workflow has up to 100 statuses, and one more answers 400 `VALIDATION_FAILED` on
   `name`.
@@ -1729,6 +1800,8 @@ follow `/api/v1/workspaces/{workspaceId}`.
 - An impact names the projects, lists, statuses with their number of work items, and transitions with the roles that grant
   them. What the caller does not reach and what is in the Trash is only a number in `hiddenProjects` and `hiddenLists`. Work
   items there are counted and moved too. `roles` is empty for whoever may not read the grants.
+  `automationRules` names the [automation rules](#automation-rules) about the statuses that the work loses, and `hiddenAutomationRules` counts those that the caller may not see.
+  A rule about a retired status does nothing until somebody repairs it, and never matches another status.
 - `impactRevision` stands for everything in an impact. When something of it changed since, the change answers 409
   `IMPACT_CHANGED`: look again and decide again. A retirement needs it, and a project or list compares it when present.
 - The history of a work item records such a move with the names of both statuses, the actor and the time. Earlier entries
@@ -2031,7 +2104,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, cycle, module, work item template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, cycle, module, work item template, shared saved view, automation rule, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -2042,7 +2115,7 @@ members and invitations of a workspace, such as `workspace.member_remove` and
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
 project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of automation rules, such as `automation_rule.exclude` with a `rule_id` and the place, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

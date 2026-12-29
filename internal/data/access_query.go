@@ -24,6 +24,9 @@ type RecordAccess struct {
 	// Creator is the ID of the user who created the record, and Assignees a query
 	// for the IDs of its assignees. Without them the condition never holds.
 	Creator, Assignees string
+	// List is the ID of the list with the record. Without it the identity of a rule of a list
+	// views none.
+	List string
 	// ViewField is the permission to view a field. Its target is the key of the
 	// field.
 	ViewField string
@@ -37,6 +40,8 @@ type RecordAccess struct {
 	Targets map[string]string
 	// Open holds, by key, what everybody may know who may view the record.
 	Open map[string]string
+	// NeedsFields leaves out each record on which the actor may not view every one of Fields.
+	NeedsFields bool
 	// Where narrows the records, if it is not empty.
 	Where string
 	// Args are the parameters that the members above name, such as @project.
@@ -58,7 +63,8 @@ func (a RecordAccess) metConditions() string {
 
 // visible returns whether id, which is SQL, belongs to a record that the actor may view. Use
 // it in the values of a for VisibleRecords, to leave out a reference to any other record. It
-// looks up one record at a time, because PostgreSQL misjudges how many a join would find.
+// looks up one record at a time, because PostgreSQL misjudges how many a join would find. The
+// identity of a rule of a list also refers to the records beside its list, where its grants are.
 func (a RecordAccess) visible(id string) string {
 	return `EXISTS (SELECT FROM ` + a.Table + ` AS other
 		JOIN rights ON rights.scope_id = other.scope_id
@@ -82,18 +88,24 @@ func (a RecordAccess) visible(id string) string {
 // Change both together. The recovery of an owner is no part of it, because that
 // gives no access to records.
 func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAccess) *gorm.DB {
+	from := holdingsOf(actor)
 	args := map[string]any{"user": actor.UserID, "identity": actor.Identity, "workspace": workspaceID, "view": a.View, "view_field": a.ViewField}
+	maps.Copy(args, from.args)
 	maps.Copy(args, a.Args)
 	columns := []string{"record.id", "record.scope_id"}
 	for _, key := range slices.Sorted(maps.Keys(a.Open)) {
 		columns = append(columns, fmt.Sprintf(`%s AS "%s"`, a.Open[key], key))
 	}
+	needed := ""
 	rights := []string{"array_agg(condition) FILTER (WHERE permission = @view AND target = '') AS view"}
 	for i, key := range slices.Sorted(maps.Keys(a.Fields)) {
 		field := fmt.Sprintf("field_%d", i)
 		args[field] = cmp.Or(a.Targets[key], key)
 		rights = append(rights, fmt.Sprintf("array_agg(condition) FILTER (WHERE permission = @view_field AND target IN ('', @%[1]s)) AS %[1]s", field))
 		columns = append(columns, fmt.Sprintf(`CASE WHEN rights.%s && met.conditions THEN %s END AS "%s"`, field, a.Fields[key], key))
+		if a.NeedsFields {
+			needed += fmt.Sprintf(" AND rights.%s && met.conditions", field)
+		}
 	}
 	scopes := "SELECT id, parent_id, restricted FROM access_scopes WHERE workspace_id = @workspace"
 	if !a.InTrash {
@@ -106,12 +118,15 @@ func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAc
 	if a.Where != "" {
 		where = " AND (" + a.Where + ")"
 	}
+	if from.confined {
+		where += " AND NOT EXISTS (SELECT FROM held WHERE held.list_id IS NOT NULL AND held.list_id IS DISTINCT FROM " + cmp.Or(a.List, "NULL") + ")"
+	}
 	return tx.Raw(`WITH RECURSIVE scopes AS (
 			`+scopes+`
 		), held AS (
-			SELECT scope_id, role_id FROM user_roles
-			JOIN scopes ON scopes.id = user_roles.scope_id
-			WHERE workspace_id = @workspace AND user_id = @user AND identity_type = 'staff' AND `+eligibleActor+`
+			SELECT holding.scope_id, holding.role_id, holding.list_id FROM (`+from.held+`) AS holding
+			JOIN scopes ON scopes.id = holding.scope_id
+			WHERE `+from.eligible+`
 		), decided AS (
 			SELECT scope_id, scope_id AS by_scope_id FROM held
 			UNION
@@ -122,12 +137,12 @@ func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAc
 			SELECT decided.scope_id, `+strings.Join(rights, ", ")+`
 			FROM decided
 			JOIN held ON held.scope_id = decided.by_scope_id
-			JOIN role_permissions ON role_permissions.role_id = held.role_id
+			JOIN `+from.grants+` AS granted ON granted.role_id = held.role_id
 			GROUP BY decided.scope_id
 		)
 		SELECT `+strings.Join(columns, ", ")+`
 		FROM `+a.Table+` AS record
 		JOIN rights ON rights.scope_id = record.scope_id
 		CROSS JOIN LATERAL (SELECT `+a.metConditions()+` AS conditions) AS met
-		WHERE record.workspace_id = @workspace AND rights.view && met.conditions`+where, args)
+		WHERE record.workspace_id = @workspace AND rights.view && met.conditions`+needed+where, args)
 }

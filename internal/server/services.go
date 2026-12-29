@@ -32,6 +32,7 @@ type Services struct {
 	WorkItemMoves      *service.WorkItemMoveService
 	WorkItemDrafts     *service.WorkItemDraftService
 	SavedViews         *service.SavedViewService
+	Automations        *service.AutomationService
 	WorkItemTemplates  *service.WorkItemTemplateService
 	RelationshipKinds  *service.RelationshipKindService
 	EstimationScales   *service.EstimationScaleService

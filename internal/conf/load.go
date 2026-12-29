@@ -270,6 +270,11 @@ func loadWorker(cfg *Config, lookup func(string) string) error {
 		return errors.New("REMINDER_DISPATCH_INTERVAL must be a whole-second duration from 1s to 1h")
 	}
 	cfg.ReminderDispatchIntervalSeconds = int32(d / time.Second)
+	d, err = time.ParseDuration(lookup("RECURRENCE_DISPATCH_INTERVAL"))
+	if err != nil || d < time.Second || d > time.Hour || d%time.Second != 0 {
+		return errors.New("RECURRENCE_DISPATCH_INTERVAL must be a whole-second duration from 1s to 1h")
+	}
+	cfg.RecurrenceDispatchIntervalSeconds = int32(d / time.Second)
 	d, err = time.ParseDuration(lookup("NOTIFICATION_INTERVAL"))
 	if err != nil || d < time.Second || d > time.Hour || d%time.Second != 0 {
 		return errors.New("NOTIFICATION_INTERVAL must be a whole-second duration from 1s to 1h")

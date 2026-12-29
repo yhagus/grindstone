@@ -67,6 +67,9 @@ message Config {
   // How many days of people in projects and work items a timesheet can have.
   int32 timesheet_max_rows = 38;
 
+  // Pause between two searches for recurring work items that are due.
+  int32 recurrence_dispatch_interval_seconds = 39;
+
   // Browser and abuse controls. Numbered from 40 to leave room for other settings.
   repeated string cors_origins = 40;
   bool trust_proxy = 41;

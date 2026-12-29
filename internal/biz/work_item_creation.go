@@ -1,6 +1,7 @@
 package biz
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -259,6 +260,8 @@ type NewWorkItem struct {
 	// losesReferences makes words of the references in the description that lead nowhere,
 	// instead of refusing them.
 	losesReferences bool
+	// created is what the history calls the creation, or empty for ItemCreated.
+	created ActivityKind
 }
 
 // editedFields returns the keys of the fields for which n, which is canonical, needs a
@@ -359,7 +362,7 @@ func (uc WorkItemUsecase) create(ctx context.Context, w WorkItemWriter, actor Ac
 			return ReachedWorkItem{}, err
 		}
 	}
-	if err := uc.recordItemActivity(ctx, w, ItemCreated, created, actor, itemChanges(WorkItem{}, created)); err != nil {
+	if err := uc.recordItemActivity(ctx, w, cmp.Or(n.created, ItemCreated), created, actor, itemChanges(WorkItem{}, created)); err != nil {
 		return ReachedWorkItem{}, err
 	}
 	stored, err := w.WorkItem(ctx, workspaceID, created.ID)

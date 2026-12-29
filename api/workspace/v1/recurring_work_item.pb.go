@@ -1097,6 +1097,278 @@ func (*DeleteRecurringWorkItemResponse) Descriptor() ([]byte, []int) {
 	return file_api_workspace_v1_recurring_work_item_proto_rawDescGZIP(), []int{13}
 }
 
+// RecurringWorkItemOccurrence is what became of one date of a schedule.
+type RecurringWorkItemOccurrence struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Scheduled *RecurringDate         `protobuf:"bytes,2,opt,name=scheduled,proto3" json:"scheduled,omitempty"`
+	// created or failed.
+	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	// Absent for a failure, when the work item is deleted and when the caller may not view it.
+	Item *RecurringWorkItemOccurrence_Item `protobuf:"bytes,4,opt,name=item,proto3,oneof" json:"item,omitempty"`
+	// Why there is no work item. Only for failed.
+	Failure *RecurringWorkItemOccurrence_Failure `protobuf:"bytes,5,opt,name=failure,proto3,oneof" json:"failure,omitempty"`
+	// When the schedule last tried.
+	AttemptedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=attempted_at,json=attemptedAt,proto3" json:"attempted_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecurringWorkItemOccurrence) Reset() {
+	*x = RecurringWorkItemOccurrence{}
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecurringWorkItemOccurrence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecurringWorkItemOccurrence) ProtoMessage() {}
+
+func (x *RecurringWorkItemOccurrence) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecurringWorkItemOccurrence.ProtoReflect.Descriptor instead.
+func (*RecurringWorkItemOccurrence) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_recurring_work_item_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RecurringWorkItemOccurrence) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RecurringWorkItemOccurrence) GetScheduled() *RecurringDate {
+	if x != nil {
+		return x.Scheduled
+	}
+	return nil
+}
+
+func (x *RecurringWorkItemOccurrence) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *RecurringWorkItemOccurrence) GetItem() *RecurringWorkItemOccurrence_Item {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *RecurringWorkItemOccurrence) GetFailure() *RecurringWorkItemOccurrence_Failure {
+	if x != nil {
+		return x.Failure
+	}
+	return nil
+}
+
+func (x *RecurringWorkItemOccurrence) GetAttemptedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AttemptedAt
+	}
+	return nil
+}
+
+type ListRecurringWorkItemOccurrencesRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ScheduleId  string                 `protobuf:"bytes,2,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
+	// next_cursor of the page before.
+	Cursor        *string `protobuf:"bytes,3,opt,name=cursor,proto3,oneof" json:"cursor,omitempty"`
+	Limit         *int32  `protobuf:"varint,4,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRecurringWorkItemOccurrencesRequest) Reset() {
+	*x = ListRecurringWorkItemOccurrencesRequest{}
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRecurringWorkItemOccurrencesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRecurringWorkItemOccurrencesRequest) ProtoMessage() {}
+
+func (x *ListRecurringWorkItemOccurrencesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRecurringWorkItemOccurrencesRequest.ProtoReflect.Descriptor instead.
+func (*ListRecurringWorkItemOccurrencesRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_recurring_work_item_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListRecurringWorkItemOccurrencesRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ListRecurringWorkItemOccurrencesRequest) GetScheduleId() string {
+	if x != nil {
+		return x.ScheduleId
+	}
+	return ""
+}
+
+func (x *ListRecurringWorkItemOccurrencesRequest) GetCursor() string {
+	if x != nil && x.Cursor != nil {
+		return *x.Cursor
+	}
+	return ""
+}
+
+func (x *ListRecurringWorkItemOccurrencesRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+type ListRecurringWorkItemOccurrencesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The latest date first.
+	Items []*RecurringWorkItemOccurrence `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// Absent on the last page.
+	NextCursor    *string `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRecurringWorkItemOccurrencesResponse) Reset() {
+	*x = ListRecurringWorkItemOccurrencesResponse{}
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRecurringWorkItemOccurrencesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRecurringWorkItemOccurrencesResponse) ProtoMessage() {}
+
+func (x *ListRecurringWorkItemOccurrencesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRecurringWorkItemOccurrencesResponse.ProtoReflect.Descriptor instead.
+func (*ListRecurringWorkItemOccurrencesResponse) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_recurring_work_item_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListRecurringWorkItemOccurrencesResponse) GetItems() []*RecurringWorkItemOccurrence {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListRecurringWorkItemOccurrencesResponse) GetNextCursor() string {
+	if x != nil && x.NextCursor != nil {
+		return *x.NextCursor
+	}
+	return ""
+}
+
+type RetryRecurringWorkItemOccurrenceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ScheduleId    string                 `protobuf:"bytes,2,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
+	OccurrenceId  string                 `protobuf:"bytes,3,opt,name=occurrence_id,json=occurrenceId,proto3" json:"occurrence_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetryRecurringWorkItemOccurrenceRequest) Reset() {
+	*x = RetryRecurringWorkItemOccurrenceRequest{}
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetryRecurringWorkItemOccurrenceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetryRecurringWorkItemOccurrenceRequest) ProtoMessage() {}
+
+func (x *RetryRecurringWorkItemOccurrenceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetryRecurringWorkItemOccurrenceRequest.ProtoReflect.Descriptor instead.
+func (*RetryRecurringWorkItemOccurrenceRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_recurring_work_item_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *RetryRecurringWorkItemOccurrenceRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *RetryRecurringWorkItemOccurrenceRequest) GetScheduleId() string {
+	if x != nil {
+		return x.ScheduleId
+	}
+	return ""
+}
+
+func (x *RetryRecurringWorkItemOccurrenceRequest) GetOccurrenceId() string {
+	if x != nil {
+		return x.OccurrenceId
+	}
+	return ""
+}
+
 type RecurringWorkItemView_List struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1110,7 +1382,7 @@ type RecurringWorkItemView_List struct {
 
 func (x *RecurringWorkItemView_List) Reset() {
 	*x = RecurringWorkItemView_List{}
-	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1122,7 +1394,7 @@ func (x *RecurringWorkItemView_List) String() string {
 func (*RecurringWorkItemView_List) ProtoMessage() {}
 
 func (x *RecurringWorkItemView_List) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1176,7 +1448,7 @@ type RecurringWorkItemView_Person struct {
 
 func (x *RecurringWorkItemView_Person) Reset() {
 	*x = RecurringWorkItemView_Person{}
-	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[15]
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1188,7 +1460,7 @@ func (x *RecurringWorkItemView_Person) String() string {
 func (*RecurringWorkItemView_Person) ProtoMessage() {}
 
 func (x *RecurringWorkItemView_Person) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[15]
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1216,6 +1488,192 @@ func (x *RecurringWorkItemView_Person) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+type RecurringWorkItemOccurrence_Item struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Key           string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecurringWorkItemOccurrence_Item) Reset() {
+	*x = RecurringWorkItemOccurrence_Item{}
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecurringWorkItemOccurrence_Item) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecurringWorkItemOccurrence_Item) ProtoMessage() {}
+
+func (x *RecurringWorkItemOccurrence_Item) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecurringWorkItemOccurrence_Item.ProtoReflect.Descriptor instead.
+func (*RecurringWorkItemOccurrence_Item) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_recurring_work_item_proto_rawDescGZIP(), []int{14, 0}
+}
+
+func (x *RecurringWorkItemOccurrence_Item) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RecurringWorkItemOccurrence_Item) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *RecurringWorkItemOccurrence_Item) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+type RecurringWorkItemOccurrence_RefusedField struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The key of the field, as in the history of a work item.
+	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// The name of a custom field. Absent for any other field and for a deleted one.
+	Name *string `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// Whether the field is required and has no value. Otherwise its value is not possible.
+	IsMissing     bool `protobuf:"varint,3,opt,name=is_missing,json=isMissing,proto3" json:"is_missing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecurringWorkItemOccurrence_RefusedField) Reset() {
+	*x = RecurringWorkItemOccurrence_RefusedField{}
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecurringWorkItemOccurrence_RefusedField) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecurringWorkItemOccurrence_RefusedField) ProtoMessage() {}
+
+func (x *RecurringWorkItemOccurrence_RefusedField) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecurringWorkItemOccurrence_RefusedField.ProtoReflect.Descriptor instead.
+func (*RecurringWorkItemOccurrence_RefusedField) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_recurring_work_item_proto_rawDescGZIP(), []int{14, 1}
+}
+
+func (x *RecurringWorkItemOccurrence_RefusedField) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *RecurringWorkItemOccurrence_RefusedField) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *RecurringWorkItemOccurrence_RefusedField) GetIsMissing() bool {
+	if x != nil {
+		return x.IsMissing
+	}
+	return false
+}
+
+type RecurringWorkItemOccurrence_Failure struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Reason string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The fields that VALUES_REFUSED is about, as far as the caller may view them.
+	Fields []*RecurringWorkItemOccurrence_RefusedField `protobuf:"bytes,2,rep,name=fields,proto3" json:"fields,omitempty"`
+	// Whether there are fields that the caller may not view, or that the responsible person
+	// may not.
+	HasHiddenFields bool `protobuf:"varint,3,opt,name=has_hidden_fields,json=hasHiddenFields,proto3" json:"has_hidden_fields,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RecurringWorkItemOccurrence_Failure) Reset() {
+	*x = RecurringWorkItemOccurrence_Failure{}
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecurringWorkItemOccurrence_Failure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecurringWorkItemOccurrence_Failure) ProtoMessage() {}
+
+func (x *RecurringWorkItemOccurrence_Failure) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_recurring_work_item_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecurringWorkItemOccurrence_Failure.ProtoReflect.Descriptor instead.
+func (*RecurringWorkItemOccurrence_Failure) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_recurring_work_item_proto_rawDescGZIP(), []int{14, 2}
+}
+
+func (x *RecurringWorkItemOccurrence_Failure) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RecurringWorkItemOccurrence_Failure) GetFields() []*RecurringWorkItemOccurrence_RefusedField {
+	if x != nil {
+		return x.Fields
+	}
+	return nil
+}
+
+func (x *RecurringWorkItemOccurrence_Failure) GetHasHiddenFields() bool {
+	if x != nil {
+		return x.HasHiddenFields
+	}
+	return false
 }
 
 var File_api_workspace_v1_recurring_work_item_proto protoreflect.FileDescriptor
@@ -1363,7 +1821,49 @@ const file_api_workspace_v1_recurring_work_item_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1f\n" +
 	"\vschedule_id\x18\x02 \x01(\tR\n" +
 	"scheduleId\"!\n" +
-	"\x1fDeleteRecurringWorkItemResponse2\xfa\f\n" +
+	"\x1fDeleteRecurringWorkItemResponse\"\xc0\x05\n" +
+	"\x1bRecurringWorkItemOccurrence\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12=\n" +
+	"\tscheduled\x18\x02 \x01(\v2\x1f.api.workspace.v1.RecurringDateR\tscheduled\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12K\n" +
+	"\x04item\x18\x04 \x01(\v22.api.workspace.v1.RecurringWorkItemOccurrence.ItemH\x00R\x04item\x88\x01\x01\x12T\n" +
+	"\afailure\x18\x05 \x01(\v25.api.workspace.v1.RecurringWorkItemOccurrence.FailureH\x01R\afailure\x88\x01\x01\x12=\n" +
+	"\fattempted_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vattemptedAt\x1a>\n" +
+	"\x04Item\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
+	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x1aa\n" +
+	"\fRefusedField\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"is_missing\x18\x03 \x01(\bR\tisMissingB\a\n" +
+	"\x05_name\x1a\xa1\x01\n" +
+	"\aFailure\x12\x16\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\x12R\n" +
+	"\x06fields\x18\x02 \x03(\v2:.api.workspace.v1.RecurringWorkItemOccurrence.RefusedFieldR\x06fields\x12*\n" +
+	"\x11has_hidden_fields\x18\x03 \x01(\bR\x0fhasHiddenFieldsB\a\n" +
+	"\x05_itemB\n" +
+	"\n" +
+	"\b_failure\"\xcf\x01\n" +
+	"'ListRecurringWorkItemOccurrencesRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1f\n" +
+	"\vschedule_id\x18\x02 \x01(\tR\n" +
+	"scheduleId\x12%\n" +
+	"\x06cursor\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\x00R\x06cursor\x88\x01\x01\x12$\n" +
+	"\x05limit\x18\x04 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x01R\x05limit\x88\x01\x01B\t\n" +
+	"\a_cursorB\b\n" +
+	"\x06_limit\"\xa5\x01\n" +
+	"(ListRecurringWorkItemOccurrencesResponse\x12C\n" +
+	"\x05items\x18\x01 \x03(\v2-.api.workspace.v1.RecurringWorkItemOccurrenceR\x05items\x12$\n" +
+	"\vnext_cursor\x18\x02 \x01(\tH\x00R\n" +
+	"nextCursor\x88\x01\x01B\x0e\n" +
+	"\f_next_cursor\"\x92\x01\n" +
+	"'RetryRecurringWorkItemOccurrenceRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1f\n" +
+	"\vschedule_id\x18\x02 \x01(\tR\n" +
+	"scheduleId\x12#\n" +
+	"\roccurrence_id\x18\x03 \x01(\tR\foccurrenceId2\xfb\x10\n" +
 	"\x18RecurringWorkItemService\x12\xc1\x01\n" +
 	"\x16ListRecurringWorkItems\x12/.api.workspace.v1.ListRecurringWorkItemsRequest\x1a0.api.workspace.v1.ListRecurringWorkItemsResponse\"D\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x028\x126/api/v1/workspaces/{workspace_id}/recurring-work-items\x12\xc2\x01\n" +
 	"\x14GetRecurringWorkItem\x12-.api.workspace.v1.GetRecurringWorkItemRequest\x1a'.api.workspace.v1.RecurringWorkItemView\"R\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02F\x12D/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}\x12\xca\x01\n" +
@@ -1372,7 +1872,9 @@ const file_api_workspace_v1_recurring_work_item_proto_rawDesc = "" +
 	"\x17UpdateRecurringWorkItem\x120.api.workspace.v1.UpdateRecurringWorkItemRequest\x1a'.api.workspace.v1.RecurringWorkItemView\"U\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02I:\x01*2D/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}\x12\xcf\x01\n" +
 	"\x16PauseRecurringWorkItem\x12/.api.workspace.v1.PauseRecurringWorkItemRequest\x1a'.api.workspace.v1.RecurringWorkItemView\"[\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02O:\x01*\"J/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/pause\x12\xd2\x01\n" +
 	"\x17ResumeRecurringWorkItem\x120.api.workspace.v1.ResumeRecurringWorkItemRequest\x1a'.api.workspace.v1.RecurringWorkItemView\"\\\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02P:\x01*\"K/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/resume\x12\xd2\x01\n" +
-	"\x17DeleteRecurringWorkItem\x120.api.workspace.v1.DeleteRecurringWorkItemRequest\x1a1.api.workspace.v1.DeleteRecurringWorkItemResponse\"R\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02F*D/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}B\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
+	"\x17DeleteRecurringWorkItem\x120.api.workspace.v1.DeleteRecurringWorkItemRequest\x1a1.api.workspace.v1.DeleteRecurringWorkItemResponse\"R\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02F*D/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}\x12\xf9\x01\n" +
+	" ListRecurringWorkItemOccurrences\x129.api.workspace.v1.ListRecurringWorkItemOccurrencesRequest\x1a:.api.workspace.v1.ListRecurringWorkItemOccurrencesResponse\"^\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02R\x12P/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/occurrences\x12\x82\x02\n" +
+	" RetryRecurringWorkItemOccurrence\x129.api.workspace.v1.RetryRecurringWorkItemOccurrenceRequest\x1a-.api.workspace.v1.RecurringWorkItemOccurrence\"t\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02h\"f/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/occurrences/{occurrence_id}/retryB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
 var (
 	file_api_workspace_v1_recurring_work_item_proto_rawDescOnce sync.Once
@@ -1386,68 +1888,85 @@ func file_api_workspace_v1_recurring_work_item_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_recurring_work_item_proto_rawDescData
 }
 
-var file_api_workspace_v1_recurring_work_item_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_api_workspace_v1_recurring_work_item_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_api_workspace_v1_recurring_work_item_proto_goTypes = []any{
-	(*Recurrence)(nil),                      // 0: api.workspace.v1.Recurrence
-	(*RecurringDate)(nil),                   // 1: api.workspace.v1.RecurringDate
-	(*RecurringWorkItemView)(nil),           // 2: api.workspace.v1.RecurringWorkItemView
-	(*ListRecurringWorkItemsRequest)(nil),   // 3: api.workspace.v1.ListRecurringWorkItemsRequest
-	(*ListRecurringWorkItemsResponse)(nil),  // 4: api.workspace.v1.ListRecurringWorkItemsResponse
-	(*GetRecurringWorkItemRequest)(nil),     // 5: api.workspace.v1.GetRecurringWorkItemRequest
-	(*PreviewRecurringWorkItemRequest)(nil), // 6: api.workspace.v1.PreviewRecurringWorkItemRequest
-	(*RecurringWorkItemPreview)(nil),        // 7: api.workspace.v1.RecurringWorkItemPreview
-	(*CreateRecurringWorkItemRequest)(nil),  // 8: api.workspace.v1.CreateRecurringWorkItemRequest
-	(*UpdateRecurringWorkItemRequest)(nil),  // 9: api.workspace.v1.UpdateRecurringWorkItemRequest
-	(*PauseRecurringWorkItemRequest)(nil),   // 10: api.workspace.v1.PauseRecurringWorkItemRequest
-	(*ResumeRecurringWorkItemRequest)(nil),  // 11: api.workspace.v1.ResumeRecurringWorkItemRequest
-	(*DeleteRecurringWorkItemRequest)(nil),  // 12: api.workspace.v1.DeleteRecurringWorkItemRequest
-	(*DeleteRecurringWorkItemResponse)(nil), // 13: api.workspace.v1.DeleteRecurringWorkItemResponse
-	(*RecurringWorkItemView_List)(nil),      // 14: api.workspace.v1.RecurringWorkItemView.List
-	(*RecurringWorkItemView_Person)(nil),    // 15: api.workspace.v1.RecurringWorkItemView.Person
-	(*timestamppb.Timestamp)(nil),           // 16: google.protobuf.Timestamp
-	(*SavedWorkItemValues)(nil),             // 17: api.workspace.v1.SavedWorkItemValues
+	(*Recurrence)(nil),                               // 0: api.workspace.v1.Recurrence
+	(*RecurringDate)(nil),                            // 1: api.workspace.v1.RecurringDate
+	(*RecurringWorkItemView)(nil),                    // 2: api.workspace.v1.RecurringWorkItemView
+	(*ListRecurringWorkItemsRequest)(nil),            // 3: api.workspace.v1.ListRecurringWorkItemsRequest
+	(*ListRecurringWorkItemsResponse)(nil),           // 4: api.workspace.v1.ListRecurringWorkItemsResponse
+	(*GetRecurringWorkItemRequest)(nil),              // 5: api.workspace.v1.GetRecurringWorkItemRequest
+	(*PreviewRecurringWorkItemRequest)(nil),          // 6: api.workspace.v1.PreviewRecurringWorkItemRequest
+	(*RecurringWorkItemPreview)(nil),                 // 7: api.workspace.v1.RecurringWorkItemPreview
+	(*CreateRecurringWorkItemRequest)(nil),           // 8: api.workspace.v1.CreateRecurringWorkItemRequest
+	(*UpdateRecurringWorkItemRequest)(nil),           // 9: api.workspace.v1.UpdateRecurringWorkItemRequest
+	(*PauseRecurringWorkItemRequest)(nil),            // 10: api.workspace.v1.PauseRecurringWorkItemRequest
+	(*ResumeRecurringWorkItemRequest)(nil),           // 11: api.workspace.v1.ResumeRecurringWorkItemRequest
+	(*DeleteRecurringWorkItemRequest)(nil),           // 12: api.workspace.v1.DeleteRecurringWorkItemRequest
+	(*DeleteRecurringWorkItemResponse)(nil),          // 13: api.workspace.v1.DeleteRecurringWorkItemResponse
+	(*RecurringWorkItemOccurrence)(nil),              // 14: api.workspace.v1.RecurringWorkItemOccurrence
+	(*ListRecurringWorkItemOccurrencesRequest)(nil),  // 15: api.workspace.v1.ListRecurringWorkItemOccurrencesRequest
+	(*ListRecurringWorkItemOccurrencesResponse)(nil), // 16: api.workspace.v1.ListRecurringWorkItemOccurrencesResponse
+	(*RetryRecurringWorkItemOccurrenceRequest)(nil),  // 17: api.workspace.v1.RetryRecurringWorkItemOccurrenceRequest
+	(*RecurringWorkItemView_List)(nil),               // 18: api.workspace.v1.RecurringWorkItemView.List
+	(*RecurringWorkItemView_Person)(nil),             // 19: api.workspace.v1.RecurringWorkItemView.Person
+	(*RecurringWorkItemOccurrence_Item)(nil),         // 20: api.workspace.v1.RecurringWorkItemOccurrence.Item
+	(*RecurringWorkItemOccurrence_RefusedField)(nil), // 21: api.workspace.v1.RecurringWorkItemOccurrence.RefusedField
+	(*RecurringWorkItemOccurrence_Failure)(nil),      // 22: api.workspace.v1.RecurringWorkItemOccurrence.Failure
+	(*timestamppb.Timestamp)(nil),                    // 23: google.protobuf.Timestamp
+	(*SavedWorkItemValues)(nil),                      // 24: api.workspace.v1.SavedWorkItemValues
 }
 var file_api_workspace_v1_recurring_work_item_proto_depIdxs = []int32{
-	16, // 0: api.workspace.v1.RecurringDate.at:type_name -> google.protobuf.Timestamp
-	14, // 1: api.workspace.v1.RecurringWorkItemView.list:type_name -> api.workspace.v1.RecurringWorkItemView.List
+	23, // 0: api.workspace.v1.RecurringDate.at:type_name -> google.protobuf.Timestamp
+	18, // 1: api.workspace.v1.RecurringWorkItemView.list:type_name -> api.workspace.v1.RecurringWorkItemView.List
 	0,  // 2: api.workspace.v1.RecurringWorkItemView.recurrence:type_name -> api.workspace.v1.Recurrence
-	17, // 3: api.workspace.v1.RecurringWorkItemView.values:type_name -> api.workspace.v1.SavedWorkItemValues
+	24, // 3: api.workspace.v1.RecurringWorkItemView.values:type_name -> api.workspace.v1.SavedWorkItemValues
 	1,  // 4: api.workspace.v1.RecurringWorkItemView.next:type_name -> api.workspace.v1.RecurringDate
-	15, // 5: api.workspace.v1.RecurringWorkItemView.responsible:type_name -> api.workspace.v1.RecurringWorkItemView.Person
-	16, // 6: api.workspace.v1.RecurringWorkItemView.created_at:type_name -> google.protobuf.Timestamp
-	16, // 7: api.workspace.v1.RecurringWorkItemView.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 5: api.workspace.v1.RecurringWorkItemView.responsible:type_name -> api.workspace.v1.RecurringWorkItemView.Person
+	23, // 6: api.workspace.v1.RecurringWorkItemView.created_at:type_name -> google.protobuf.Timestamp
+	23, // 7: api.workspace.v1.RecurringWorkItemView.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 8: api.workspace.v1.ListRecurringWorkItemsResponse.items:type_name -> api.workspace.v1.RecurringWorkItemView
 	0,  // 9: api.workspace.v1.PreviewRecurringWorkItemRequest.recurrence:type_name -> api.workspace.v1.Recurrence
-	17, // 10: api.workspace.v1.PreviewRecurringWorkItemRequest.values:type_name -> api.workspace.v1.SavedWorkItemValues
+	24, // 10: api.workspace.v1.PreviewRecurringWorkItemRequest.values:type_name -> api.workspace.v1.SavedWorkItemValues
 	1,  // 11: api.workspace.v1.RecurringWorkItemPreview.dates:type_name -> api.workspace.v1.RecurringDate
 	0,  // 12: api.workspace.v1.CreateRecurringWorkItemRequest.recurrence:type_name -> api.workspace.v1.Recurrence
-	17, // 13: api.workspace.v1.CreateRecurringWorkItemRequest.values:type_name -> api.workspace.v1.SavedWorkItemValues
-	16, // 14: api.workspace.v1.UpdateRecurringWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
+	24, // 13: api.workspace.v1.CreateRecurringWorkItemRequest.values:type_name -> api.workspace.v1.SavedWorkItemValues
+	23, // 14: api.workspace.v1.UpdateRecurringWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 15: api.workspace.v1.UpdateRecurringWorkItemRequest.recurrence:type_name -> api.workspace.v1.Recurrence
-	17, // 16: api.workspace.v1.UpdateRecurringWorkItemRequest.values:type_name -> api.workspace.v1.SavedWorkItemValues
-	16, // 17: api.workspace.v1.PauseRecurringWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
-	16, // 18: api.workspace.v1.ResumeRecurringWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
-	3,  // 19: api.workspace.v1.RecurringWorkItemService.ListRecurringWorkItems:input_type -> api.workspace.v1.ListRecurringWorkItemsRequest
-	5,  // 20: api.workspace.v1.RecurringWorkItemService.GetRecurringWorkItem:input_type -> api.workspace.v1.GetRecurringWorkItemRequest
-	6,  // 21: api.workspace.v1.RecurringWorkItemService.PreviewRecurringWorkItem:input_type -> api.workspace.v1.PreviewRecurringWorkItemRequest
-	8,  // 22: api.workspace.v1.RecurringWorkItemService.CreateRecurringWorkItem:input_type -> api.workspace.v1.CreateRecurringWorkItemRequest
-	9,  // 23: api.workspace.v1.RecurringWorkItemService.UpdateRecurringWorkItem:input_type -> api.workspace.v1.UpdateRecurringWorkItemRequest
-	10, // 24: api.workspace.v1.RecurringWorkItemService.PauseRecurringWorkItem:input_type -> api.workspace.v1.PauseRecurringWorkItemRequest
-	11, // 25: api.workspace.v1.RecurringWorkItemService.ResumeRecurringWorkItem:input_type -> api.workspace.v1.ResumeRecurringWorkItemRequest
-	12, // 26: api.workspace.v1.RecurringWorkItemService.DeleteRecurringWorkItem:input_type -> api.workspace.v1.DeleteRecurringWorkItemRequest
-	4,  // 27: api.workspace.v1.RecurringWorkItemService.ListRecurringWorkItems:output_type -> api.workspace.v1.ListRecurringWorkItemsResponse
-	2,  // 28: api.workspace.v1.RecurringWorkItemService.GetRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemView
-	7,  // 29: api.workspace.v1.RecurringWorkItemService.PreviewRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemPreview
-	2,  // 30: api.workspace.v1.RecurringWorkItemService.CreateRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemView
-	2,  // 31: api.workspace.v1.RecurringWorkItemService.UpdateRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemView
-	2,  // 32: api.workspace.v1.RecurringWorkItemService.PauseRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemView
-	2,  // 33: api.workspace.v1.RecurringWorkItemService.ResumeRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemView
-	13, // 34: api.workspace.v1.RecurringWorkItemService.DeleteRecurringWorkItem:output_type -> api.workspace.v1.DeleteRecurringWorkItemResponse
-	27, // [27:35] is the sub-list for method output_type
-	19, // [19:27] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	24, // 16: api.workspace.v1.UpdateRecurringWorkItemRequest.values:type_name -> api.workspace.v1.SavedWorkItemValues
+	23, // 17: api.workspace.v1.PauseRecurringWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 18: api.workspace.v1.ResumeRecurringWorkItemRequest.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 19: api.workspace.v1.RecurringWorkItemOccurrence.scheduled:type_name -> api.workspace.v1.RecurringDate
+	20, // 20: api.workspace.v1.RecurringWorkItemOccurrence.item:type_name -> api.workspace.v1.RecurringWorkItemOccurrence.Item
+	22, // 21: api.workspace.v1.RecurringWorkItemOccurrence.failure:type_name -> api.workspace.v1.RecurringWorkItemOccurrence.Failure
+	23, // 22: api.workspace.v1.RecurringWorkItemOccurrence.attempted_at:type_name -> google.protobuf.Timestamp
+	14, // 23: api.workspace.v1.ListRecurringWorkItemOccurrencesResponse.items:type_name -> api.workspace.v1.RecurringWorkItemOccurrence
+	21, // 24: api.workspace.v1.RecurringWorkItemOccurrence.Failure.fields:type_name -> api.workspace.v1.RecurringWorkItemOccurrence.RefusedField
+	3,  // 25: api.workspace.v1.RecurringWorkItemService.ListRecurringWorkItems:input_type -> api.workspace.v1.ListRecurringWorkItemsRequest
+	5,  // 26: api.workspace.v1.RecurringWorkItemService.GetRecurringWorkItem:input_type -> api.workspace.v1.GetRecurringWorkItemRequest
+	6,  // 27: api.workspace.v1.RecurringWorkItemService.PreviewRecurringWorkItem:input_type -> api.workspace.v1.PreviewRecurringWorkItemRequest
+	8,  // 28: api.workspace.v1.RecurringWorkItemService.CreateRecurringWorkItem:input_type -> api.workspace.v1.CreateRecurringWorkItemRequest
+	9,  // 29: api.workspace.v1.RecurringWorkItemService.UpdateRecurringWorkItem:input_type -> api.workspace.v1.UpdateRecurringWorkItemRequest
+	10, // 30: api.workspace.v1.RecurringWorkItemService.PauseRecurringWorkItem:input_type -> api.workspace.v1.PauseRecurringWorkItemRequest
+	11, // 31: api.workspace.v1.RecurringWorkItemService.ResumeRecurringWorkItem:input_type -> api.workspace.v1.ResumeRecurringWorkItemRequest
+	12, // 32: api.workspace.v1.RecurringWorkItemService.DeleteRecurringWorkItem:input_type -> api.workspace.v1.DeleteRecurringWorkItemRequest
+	15, // 33: api.workspace.v1.RecurringWorkItemService.ListRecurringWorkItemOccurrences:input_type -> api.workspace.v1.ListRecurringWorkItemOccurrencesRequest
+	17, // 34: api.workspace.v1.RecurringWorkItemService.RetryRecurringWorkItemOccurrence:input_type -> api.workspace.v1.RetryRecurringWorkItemOccurrenceRequest
+	4,  // 35: api.workspace.v1.RecurringWorkItemService.ListRecurringWorkItems:output_type -> api.workspace.v1.ListRecurringWorkItemsResponse
+	2,  // 36: api.workspace.v1.RecurringWorkItemService.GetRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemView
+	7,  // 37: api.workspace.v1.RecurringWorkItemService.PreviewRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemPreview
+	2,  // 38: api.workspace.v1.RecurringWorkItemService.CreateRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemView
+	2,  // 39: api.workspace.v1.RecurringWorkItemService.UpdateRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemView
+	2,  // 40: api.workspace.v1.RecurringWorkItemService.PauseRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemView
+	2,  // 41: api.workspace.v1.RecurringWorkItemService.ResumeRecurringWorkItem:output_type -> api.workspace.v1.RecurringWorkItemView
+	13, // 42: api.workspace.v1.RecurringWorkItemService.DeleteRecurringWorkItem:output_type -> api.workspace.v1.DeleteRecurringWorkItemResponse
+	16, // 43: api.workspace.v1.RecurringWorkItemService.ListRecurringWorkItemOccurrences:output_type -> api.workspace.v1.ListRecurringWorkItemOccurrencesResponse
+	14, // 44: api.workspace.v1.RecurringWorkItemService.RetryRecurringWorkItemOccurrence:output_type -> api.workspace.v1.RecurringWorkItemOccurrence
+	35, // [35:45] is the sub-list for method output_type
+	25, // [25:35] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_recurring_work_item_proto_init() }
@@ -1462,13 +1981,17 @@ func file_api_workspace_v1_recurring_work_item_proto_init() {
 	file_api_workspace_v1_recurring_work_item_proto_msgTypes[6].OneofWrappers = []any{}
 	file_api_workspace_v1_recurring_work_item_proto_msgTypes[8].OneofWrappers = []any{}
 	file_api_workspace_v1_recurring_work_item_proto_msgTypes[9].OneofWrappers = []any{}
+	file_api_workspace_v1_recurring_work_item_proto_msgTypes[14].OneofWrappers = []any{}
+	file_api_workspace_v1_recurring_work_item_proto_msgTypes[15].OneofWrappers = []any{}
+	file_api_workspace_v1_recurring_work_item_proto_msgTypes[16].OneofWrappers = []any{}
+	file_api_workspace_v1_recurring_work_item_proto_msgTypes[21].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_recurring_work_item_proto_rawDesc), len(file_api_workspace_v1_recurring_work_item_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

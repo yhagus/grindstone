@@ -20,16 +20,20 @@ const _ = http.SupportPackageIsVersion3
 const OperationRecurringWorkItemServiceCreateRecurringWorkItem = "/api.workspace.v1.RecurringWorkItemService/CreateRecurringWorkItem"
 const OperationRecurringWorkItemServiceDeleteRecurringWorkItem = "/api.workspace.v1.RecurringWorkItemService/DeleteRecurringWorkItem"
 const OperationRecurringWorkItemServiceGetRecurringWorkItem = "/api.workspace.v1.RecurringWorkItemService/GetRecurringWorkItem"
+const OperationRecurringWorkItemServiceListRecurringWorkItemOccurrences = "/api.workspace.v1.RecurringWorkItemService/ListRecurringWorkItemOccurrences"
 const OperationRecurringWorkItemServiceListRecurringWorkItems = "/api.workspace.v1.RecurringWorkItemService/ListRecurringWorkItems"
 const OperationRecurringWorkItemServicePauseRecurringWorkItem = "/api.workspace.v1.RecurringWorkItemService/PauseRecurringWorkItem"
 const OperationRecurringWorkItemServicePreviewRecurringWorkItem = "/api.workspace.v1.RecurringWorkItemService/PreviewRecurringWorkItem"
 const OperationRecurringWorkItemServiceResumeRecurringWorkItem = "/api.workspace.v1.RecurringWorkItemService/ResumeRecurringWorkItem"
+const OperationRecurringWorkItemServiceRetryRecurringWorkItemOccurrence = "/api.workspace.v1.RecurringWorkItemService/RetryRecurringWorkItemOccurrence"
 const OperationRecurringWorkItemServiceUpdateRecurringWorkItem = "/api.workspace.v1.RecurringWorkItemService/UpdateRecurringWorkItem"
 
 type RecurringWorkItemServiceHTTPServer interface {
 	CreateRecurringWorkItem(context.Context, *CreateRecurringWorkItemRequest) (*RecurringWorkItemView, error)
 	DeleteRecurringWorkItem(context.Context, *DeleteRecurringWorkItemRequest) (*DeleteRecurringWorkItemResponse, error)
 	GetRecurringWorkItem(context.Context, *GetRecurringWorkItemRequest) (*RecurringWorkItemView, error)
+	// ListRecurringWorkItemOccurrences ListRecurringWorkItemOccurrences shows what became of the dates on which a schedule was due.
+	ListRecurringWorkItemOccurrences(context.Context, *ListRecurringWorkItemOccurrencesRequest) (*ListRecurringWorkItemOccurrencesResponse, error)
 	ListRecurringWorkItems(context.Context, *ListRecurringWorkItemsRequest) (*ListRecurringWorkItemsResponse, error)
 	PauseRecurringWorkItem(context.Context, *PauseRecurringWorkItemRequest) (*RecurringWorkItemView, error)
 	// PreviewRecurringWorkItem PreviewRecurringWorkItem shows when a schedule would be due, and saves nothing.
@@ -37,6 +41,9 @@ type RecurringWorkItemServiceHTTPServer interface {
 	// ResumeRecurringWorkItem ResumeRecurringWorkItem goes on with the next date from now. It makes up for nothing that
 	// the pause left out.
 	ResumeRecurringWorkItem(context.Context, *ResumeRecurringWorkItemRequest) (*RecurringWorkItemView, error)
+	// RetryRecurringWorkItemOccurrence RetryRecurringWorkItemOccurrence tries once more to create the work item of a failed
+	// occurrence, as the schedule is now.
+	RetryRecurringWorkItemOccurrence(context.Context, *RetryRecurringWorkItemOccurrenceRequest) (*RecurringWorkItemOccurrence, error)
 	UpdateRecurringWorkItem(context.Context, *UpdateRecurringWorkItemRequest) (*RecurringWorkItemView, error)
 }
 
@@ -50,6 +57,8 @@ func RegisterRecurringWorkItemServiceHTTPServer(s *http.Server, srv RecurringWor
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/pause", _RecurringWorkItemService_PauseRecurringWorkItem0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/resume", _RecurringWorkItemService_ResumeRecurringWorkItem0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}", _RecurringWorkItemService_DeleteRecurringWorkItem0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/occurrences", _RecurringWorkItemService_ListRecurringWorkItemOccurrences0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/occurrences/{occurrence_id}/retry", _RecurringWorkItemService_RetryRecurringWorkItemOccurrence0_HTTP_Handler(srv))
 }
 
 func _RecurringWorkItemService_ListRecurringWorkItems0_HTTP_Handler(srv RecurringWorkItemServiceHTTPServer) func(ctx http.Context) error {
@@ -228,10 +237,56 @@ func _RecurringWorkItemService_DeleteRecurringWorkItem0_HTTP_Handler(srv Recurri
 	}
 }
 
+func _RecurringWorkItemService_ListRecurringWorkItemOccurrences0_HTTP_Handler(srv RecurringWorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListRecurringWorkItemOccurrencesRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationRecurringWorkItemServiceListRecurringWorkItemOccurrences)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListRecurringWorkItemOccurrences(ctx, req.(*ListRecurringWorkItemOccurrencesRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListRecurringWorkItemOccurrencesResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _RecurringWorkItemService_RetryRecurringWorkItemOccurrence0_HTTP_Handler(srv RecurringWorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RetryRecurringWorkItemOccurrenceRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationRecurringWorkItemServiceRetryRecurringWorkItemOccurrence)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RetryRecurringWorkItemOccurrence(ctx, req.(*RetryRecurringWorkItemOccurrenceRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*RecurringWorkItemOccurrence)
+		return ctx.Result(200, reply)
+	}
+}
+
 type RecurringWorkItemServiceHTTPClient interface {
 	CreateRecurringWorkItem(ctx context.Context, req *CreateRecurringWorkItemRequest, opts ...http.CallOption) (rsp *RecurringWorkItemView, err error)
 	DeleteRecurringWorkItem(ctx context.Context, req *DeleteRecurringWorkItemRequest, opts ...http.CallOption) (rsp *DeleteRecurringWorkItemResponse, err error)
 	GetRecurringWorkItem(ctx context.Context, req *GetRecurringWorkItemRequest, opts ...http.CallOption) (rsp *RecurringWorkItemView, err error)
+	// ListRecurringWorkItemOccurrences ListRecurringWorkItemOccurrences shows what became of the dates on which a schedule was due.
+	ListRecurringWorkItemOccurrences(ctx context.Context, req *ListRecurringWorkItemOccurrencesRequest, opts ...http.CallOption) (rsp *ListRecurringWorkItemOccurrencesResponse, err error)
 	ListRecurringWorkItems(ctx context.Context, req *ListRecurringWorkItemsRequest, opts ...http.CallOption) (rsp *ListRecurringWorkItemsResponse, err error)
 	PauseRecurringWorkItem(ctx context.Context, req *PauseRecurringWorkItemRequest, opts ...http.CallOption) (rsp *RecurringWorkItemView, err error)
 	// PreviewRecurringWorkItem PreviewRecurringWorkItem shows when a schedule would be due, and saves nothing.
@@ -239,6 +294,9 @@ type RecurringWorkItemServiceHTTPClient interface {
 	// ResumeRecurringWorkItem ResumeRecurringWorkItem goes on with the next date from now. It makes up for nothing that
 	// the pause left out.
 	ResumeRecurringWorkItem(ctx context.Context, req *ResumeRecurringWorkItemRequest, opts ...http.CallOption) (rsp *RecurringWorkItemView, err error)
+	// RetryRecurringWorkItemOccurrence RetryRecurringWorkItemOccurrence tries once more to create the work item of a failed
+	// occurrence, as the schedule is now.
+	RetryRecurringWorkItemOccurrence(ctx context.Context, req *RetryRecurringWorkItemOccurrenceRequest, opts ...http.CallOption) (rsp *RecurringWorkItemOccurrence, err error)
 	UpdateRecurringWorkItem(ctx context.Context, req *UpdateRecurringWorkItemRequest, opts ...http.CallOption) (rsp *RecurringWorkItemView, err error)
 }
 
@@ -290,6 +348,23 @@ func (c *RecurringWorkItemServiceHTTPClientImpl) GetRecurringWorkItem(ctx contex
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationRecurringWorkItemServiceGetRecurringWorkItem),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListRecurringWorkItemOccurrences ListRecurringWorkItemOccurrences shows what became of the dates on which a schedule was due.
+func (c *RecurringWorkItemServiceHTTPClientImpl) ListRecurringWorkItemOccurrences(ctx context.Context, in *ListRecurringWorkItemOccurrencesRequest, opts ...http.CallOption) (*ListRecurringWorkItemOccurrencesResponse, error) {
+	var out ListRecurringWorkItemOccurrencesResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/occurrences"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationRecurringWorkItemServiceListRecurringWorkItemOccurrences),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
@@ -363,6 +438,24 @@ func (c *RecurringWorkItemServiceHTTPClientImpl) ResumeRecurringWorkItem(ctx con
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RetryRecurringWorkItemOccurrence RetryRecurringWorkItemOccurrence tries once more to create the work item of a failed
+// occurrence, as the schedule is now.
+func (c *RecurringWorkItemServiceHTTPClientImpl) RetryRecurringWorkItemOccurrence(ctx context.Context, in *RetryRecurringWorkItemOccurrenceRequest, opts ...http.CallOption) (*RecurringWorkItemOccurrence, error) {
+	var out RecurringWorkItemOccurrence
+	pattern := "/api/v1/workspaces/{workspace_id}/recurring-work-items/{schedule_id}/occurrences/{occurrence_id}/retry"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationRecurringWorkItemServiceRetryRecurringWorkItemOccurrence),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

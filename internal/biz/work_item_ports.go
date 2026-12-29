@@ -24,6 +24,7 @@ type itemDetailReader interface {
 	textReferenceReader
 	subscriptionReader
 	conversionReader
+	scheduleSourceReader
 }
 
 // itemPlaceReader reads the lists of work items and what work items there can be.

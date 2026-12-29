@@ -214,8 +214,10 @@ async function closePanel(): Promise<void> {
         :workspace-id="workspace.id"
         :transition="selected.transition"
         :can-manage="canManage"
+        :roles="grants?.roles"
         :edits="requirementEdits"
         :change="change"
+        @outdated="reloadGrants"
       />
     </WorkflowTransitionPanel>
 

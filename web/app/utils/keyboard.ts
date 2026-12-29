@@ -64,13 +64,41 @@ export function isModifiedPress(event: KeyboardEvent, key: string): boolean {
 
 /** The names of the keys to press together, for example `["Ctrl", "K"]`. */
 export function nameModifiedPress(key: string): string[] {
-  return [hasCommandKey() ? "⌘" : "Ctrl", key.toUpperCase()];
+  return [nameModifier(), key.toUpperCase()];
 }
 
-/** The keys that comment on the selected text of a page. */
-export function nameCommentKey(): string {
-  const [modifier] = nameModifiedPress("");
-  return `${modifier}+Alt+M`;
+/** What a key does in the text of a page, together with Alt and Ctrl or Cmd. Tiptap has none of these. */
+const PASSAGE_KEYS = {
+  comment: { code: "KeyM", name: "M" },
+  createItem: { code: "KeyN", name: "N" },
+  /** Leads from the text to the menu for the selection, and back. Tab is not free in tables and lists. */
+  menu: { code: "Enter", name: "Enter" },
+};
+export type PassageAction = keyof typeof PASSAGE_KEYS;
+
+/** What the press does with the selected text of a page. `undefined` for any other press. */
+export function findPassageAction(event: KeyboardEvent): PassageAction | undefined {
+  const hasModifier = event.ctrlKey || event.metaKey;
+  // AltGr counts as Ctrl+Alt too, and types a character.
+  if (!hasModifier || !event.altKey || event.getModifierState("AltGraph")) return undefined;
+  // Together with Alt, `key` is another character on many keyboards.
+  return (["comment", "createItem", "menu"] as const).find(
+    (action) => PASSAGE_KEYS[action].code === event.code,
+  );
+}
+
+/** The names of the keys to press together, for example `["Ctrl", "Alt", "M"]`. */
+export function namePassageKeys(action: PassageAction): string[] {
+  return [nameModifier(), "Alt", PASSAGE_KEYS[action].name];
+}
+
+/** The same within a sentence, for example `Ctrl+Alt+M`. */
+export function joinPassageKeys(action: PassageAction): string {
+  return namePassageKeys(action).join("+");
+}
+
+function nameModifier(): string {
+  return hasCommandKey() ? "⌘" : "Ctrl";
 }
 
 function hasCommandKey(): boolean {

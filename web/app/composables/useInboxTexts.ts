@@ -27,12 +27,23 @@ export function useInboxTexts(): InboxTexts {
     return notifications.other(actor, kinds[change?.kind ?? ""] ?? kinds.updated ?? "");
   }
 
+  function describeResult(
+    actor: string,
+    change: InboxNotification["change"],
+    approval: InboxNotification["approval"],
+  ): string {
+    if (!approval) return describeChange(actor, change);
+    const { approval_granted, approval_rejected } = messages.value.notifications;
+    const say = change?.kind === "approval_rejected" ? approval_rejected : approval_granted;
+    return say(actor, approval.fromStatus, approval.toStatus);
+  }
+
   return {
     nameSource(notification) {
       const { item, reminder } = notification;
       return item ? nameWorkItem(item) : nameReminder(reminder ?? { note: "" });
     },
-    describe({ kind, actor: person, automation, comment, change, dueDate, reminder }) {
+    describe({ kind, actor: person, automation, comment, change, approval, dueDate, reminder }) {
       const { notifications } = messages.value;
       const actor = person?.name ?? automation?.ruleName ?? itemTexts.value.details.deletedUser;
       switch (kind) {
@@ -54,6 +65,12 @@ export function useInboxTexts(): InboxTexts {
           return dueDate ? notifications.dueOn(formatCalendarDate(dueDate)) : notifications.due;
         case "automation":
           return notifications.automation(actor);
+        case "approval_requested":
+          return approval
+            ? notifications.approval_requested(actor, approval.fromStatus, approval.toStatus)
+            : describeChange(actor, change);
+        case "approval_decided":
+          return describeResult(actor, change, approval);
         case "reminder":
           return describeSource(reminder?.source);
         default:

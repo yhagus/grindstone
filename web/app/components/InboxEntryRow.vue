@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown } from "@lucide/vue";
+import type { Component } from "vue";
 
 import { inboxMessages } from "~/messages/inbox";
 
@@ -8,12 +9,15 @@ import { inboxMessages } from "~/messages/inbox";
  * button. Its links lead to what they are about. What a kind shows and offers on its own is in `INBOX_KINDS`.
  */
 const props = defineProps<{
+  workspaceId: string;
   workspaceSlug: string;
   entry: InboxEntry;
   latest: InboxNotification;
   view: InboxView;
   /** Whether to offer the automation runs about a work item. */
   canOpenRuns: (itemId: string) => boolean;
+  /** Reads the inbox again. */
+  reload: () => Promise<unknown>;
 }>();
 const emit = defineEmits<{
   act: [action: InboxAction, until?: string];
@@ -32,13 +36,8 @@ const isExpanded = ref(false);
 const name = computed(() => nameSource(props.latest));
 const kind = computed(() => INBOX_KINDS[props.latest.kind] ?? UNKNOWN_INBOX_KIND);
 /** Something newer in the entry does not take away what an earlier notification offers. */
-const offer = computed(() => {
-  for (const notification of props.entry.notifications) {
-    const actions = INBOX_KINDS[notification.kind]?.actions;
-    if (actions) return { actions, notification };
-  }
-  return undefined;
-});
+const actionsOffer = computed(() => findOffer("actions"));
+const panelOffer = computed(() => findOffer("panel"));
 const source = computed(() => toNotificationSource(props.workspaceSlug, props.latest));
 const others = computed(() =>
   props.entry.notifications.slice(1).map((notification) => ({
@@ -47,6 +46,16 @@ const others = computed(() =>
   })),
 );
 const earlierCount = computed(() => props.entry.count - props.entry.notifications.length);
+
+function findOffer(
+  part: "actions" | "panel",
+): { component: Component; notification: InboxNotification } | undefined {
+  for (const notification of props.entry.notifications) {
+    const component = INBOX_KINDS[notification.kind]?.[part];
+    if (component) return { component, notification };
+  }
+  return undefined;
+}
 
 function canOpenRun({ item }: InboxNotification): boolean {
   return item !== undefined && props.canOpenRuns(item.id);
@@ -102,6 +111,13 @@ function handleOpenOther(notification: InboxNotification): void {
         :source="latest.automation"
         :can-open="canOpenRun(latest)"
       />
+      <component
+        :is="panelOffer.component"
+        v-if="panelOffer"
+        :workspace-id="workspaceId"
+        :notification="panelOffer.notification"
+        :reload="reload"
+      />
       <template v-if="entry.count > 1">
         <button
           type="button"
@@ -146,7 +162,11 @@ function handleOpenOther(notification: InboxNotification): void {
       </template>
     </div>
     <div class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1">
-      <component :is="offer.actions" v-if="offer" :notification="offer.notification" />
+      <component
+        :is="actionsOffer.component"
+        v-if="actionsOffer"
+        :notification="actionsOffer.notification"
+      />
       <InboxActions
         :entries="[entry]"
         :view="view"

@@ -24,11 +24,14 @@ const (
 	// SubscribedNotification is any other change of a work item that the recipient follows.
 	SubscribedNotification NotificationKind = "subscribed"
 	ReminderNotification   NotificationKind = "reminder"
+	// AutomationNotification is what a rule wants the recipient to know. The event is not about
+	// them otherwise.
+	AutomationNotification NotificationKind = "automation"
 )
 
 // specificKinds has every kind, the most specific one first. An event that concerns somebody
 // in several ways becomes the first of these that they did not mute.
-var specificKinds = []NotificationKind{ReminderNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
+var specificKinds = []NotificationKind{ReminderNotification, AutomationNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
 	DueNotification, StatusNotification, SubscribedNotification}
 
 // NotificationSource is what a notification is about. It names records and holds nothing that
@@ -51,6 +54,9 @@ type NotificationSource struct {
 	DueDate string
 	// ActorID is empty for what nobody did. The actor gets no notification.
 	ActorID string
+	// RunID is the run of a rule that did it, and empty for anything else. Whoever caused the run
+	// gets a notification like everybody.
+	RunID string
 }
 
 // groupKey names the entry of the inbox to which notifications about s belong.
@@ -321,8 +327,10 @@ func (v InboxView) Kind() NotificationKind {
 type InboxNotification struct {
 	ID   string
 	Kind NotificationKind
-	// Actor is empty for what nobody did, and once the account is deleted.
+	// Actor is empty for what nobody or a rule did, and once the account is deleted.
 	Actor NamedReference
+	// Automation is empty unless a rule did it.
+	Automation AutomationSource
 	// ReminderID and Reminder are for a ReminderNotification. The reminder has its source
 	// itself, so Item, CommentID and Text are empty then.
 	ReminderID string

@@ -12,8 +12,10 @@ type Comment struct {
 	// ThreadID is the ID of the comment that started the thread, which is this one unless it is a
 	// reply. There are no replies to a reply.
 	ThreadID string
-	// Author is empty once the account or the comment is deleted.
+	// Author is empty once the account or the comment is deleted, and for one that a rule wrote.
 	Author NamedReference
+	// Automation is empty unless a rule wrote the comment, and once that is deleted.
+	Automation AutomationSource
 	// Body is Markdown, and empty once the comment is deleted.
 	Body      string
 	CreatedAt time.Time
@@ -353,7 +355,9 @@ type CommentEvent struct {
 	CommentID   string `json:"commentId"`
 	// ThreadID is that of the comment that started the thread. The thread can be gone.
 	ThreadID string `json:"threadId"`
-	ActorID  string `json:"actorId"`
+	// ActorID is empty for a rule, whose run is RunID then.
+	ActorID string `json:"actorId"`
+	RunID   string `json:"runId,omitempty"`
 	// MentionedIDs are the users whom the new body mentions and the former one did not.
 	MentionedIDs []string `json:"mentionedIds,omitempty"`
 	// AssigneeID is the new assignee, for a CommentAssignedEvent.

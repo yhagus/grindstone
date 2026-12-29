@@ -82,9 +82,11 @@ func testFollowing(t *testing.T, a identityAdmin) {
 type notification struct {
 	ID, Kind string
 	Actor    *person
-	Item     *struct{ ID, Key, Title string }
-	Comment  *struct{ ID, ThreadID string }
-	Change   *struct {
+	// Automation is nil for what no rule did.
+	Automation *automationSource
+	Item       *struct{ ID, Key, Title string }
+	Comment    *struct{ ID, ThreadID string }
+	Change     *struct {
 		Kind                      string
 		Fields                    []struct{ Key, Name string }
 		StatusBefore, StatusAfter string
@@ -101,6 +103,9 @@ func (n notification) String() string {
 	text := n.Kind
 	if n.Actor != nil {
 		text += " by " + n.Actor.Name
+	}
+	if n.Automation != nil {
+		text += " by rule " + n.Automation.RuleName + n.Automation.initiated()
 	}
 	if n.Item != nil {
 		text += " on " + n.Item.Key

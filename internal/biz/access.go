@@ -16,6 +16,16 @@ type Actor struct {
 	// Draft is what the rule of an AutomationIdentity may do while nobody stored it. Nil reads
 	// that from the stored one, at the moment of each check.
 	Draft *AutomationAuthority
+	// RunID is that of the AutomationRun in which an AutomationIdentity acts, and empty otherwise.
+	RunID string
+}
+
+// person returns the ID of the user who acts, and nothing for an automation identity.
+func (a Actor) person() string {
+	if a.Identity == AutomationIdentity {
+		return ""
+	}
+	return a.UserID
 }
 
 // AutomationAuthority is where an automation identity holds its grants.

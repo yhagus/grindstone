@@ -14281,19 +14281,20 @@
         "kind": {
           "type": "string",
           "enum": [
-            "user"
+            "user",
+            "automation"
           ]
         },
         "id": {
           "type": "string",
           "format": "uuid",
-          "description": "Absent, like the name, once the account is deleted."
+          "description": "Absent, like the name, once the account is deleted. A rule keeps both."
         },
         "name": {
           "type": "string"
         }
       },
-      "description": "Actor is who made a change.",
+      "description": "Actor is who made a change: a user, or the automation identity of a rule.",
       "required": [
         "kind"
       ]
@@ -16189,6 +16190,39 @@
         "kind"
       ]
     },
+    "v1AutomationSource": {
+      "type": "object",
+      "properties": {
+        "identityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ruleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ruleName": {
+          "type": "string",
+          "description": "The name of the rule at that time. It stays when the rule is deleted."
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The one execution of the rule to which this belongs."
+        },
+        "initiator": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Who caused the rule to run, by a change of their own that can have started other rules before. Absent once the account is deleted."
+        }
+      },
+      "description": "AutomationSource says which automation rule did something, and who caused that. It stays when\nthe rule is deleted.",
+      "required": [
+        "identityId",
+        "ruleId",
+        "ruleName",
+        "runId"
+      ]
+    },
     "v1BranchIds": {
       "type": "array",
       "items": {
@@ -16354,7 +16388,7 @@
         },
         "author": {
           "$ref": "#/definitions/v1WorkItemViewPerson",
-          "description": "Absent once the account or the comment is deleted."
+          "description": "Absent once the account or the comment is deleted, and for a comment of an automation rule."
         },
         "body": {
           "type": "string",
@@ -16432,6 +16466,10 @@
         "canConvert": {
           "type": "boolean",
           "description": "Whether the caller may create a work item from the comment, in a list where they may create one."
+        },
+        "automation": {
+          "$ref": "#/definitions/v1AutomationSource",
+          "description": "Absent unless an automation rule wrote the comment."
         }
       },
       "description": "CommentView is one comment. A deleted one, which only stays while it has replies, has an\nempty body and neither an author nor reactions.",
@@ -19058,13 +19096,14 @@
             "status",
             "due",
             "subscribed",
-            "reminder"
+            "reminder",
+            "automation"
           ],
-          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first."
+          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first."
         },
         "actor": {
           "$ref": "#/definitions/v1WorkItemViewPerson",
-          "description": "Absent once the account is deleted, and for what nobody did."
+          "description": "Absent once the account is deleted, and for what nobody or an automation rule did."
         },
         "item": {
           "$ref": "#/definitions/v1NotificationItem",
@@ -19104,6 +19143,10 @@
         "dueDate": {
           "type": "string",
           "description": "The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one."
+        },
+        "automation": {
+          "$ref": "#/definitions/v1AutomationSource",
+          "description": "Absent unless an automation rule did it."
         }
       },
       "description": "Notification tells one recipient about one event.",
@@ -21375,6 +21418,10 @@
             "type": "object",
             "$ref": "#/definitions/WorkItemActivityFieldChange"
           }
+        },
+        "automation": {
+          "$ref": "#/definitions/v1AutomationSource",
+          "description": "Absent unless the kind of the actor is automation, whose ID and name are those of the identity and the rule."
         }
       },
       "description": "WorkItemActivity is an entry in the history of a work item.",

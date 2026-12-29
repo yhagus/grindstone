@@ -30,7 +30,7 @@ type Notification struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Kind  string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
-	// Absent once the account is deleted, and for what nobody did.
+	// Absent once the account is deleted, and for what nobody or an automation rule did.
 	Actor *WorkItemView_Person `protobuf:"bytes,3,opt,name=actor,proto3,oneof" json:"actor,omitempty"`
 	// Absent for a reminder, which names its source itself.
 	Item    *Notification_Item    `protobuf:"bytes,4,opt,name=item,proto3,oneof" json:"item,omitempty"`
@@ -46,7 +46,9 @@ type Notification struct {
 	// Absent unless the kind is reminder.
 	Reminder *Reminder `protobuf:"bytes,12,opt,name=reminder,proto3,oneof" json:"reminder,omitempty"`
 	// The date as YYYY-MM-DD that a notification of the kind due is about. Absent for others.
-	DueDate       *string `protobuf:"bytes,13,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
+	DueDate *string `protobuf:"bytes,13,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
+	// Absent unless an automation rule did it.
+	Automation    *AutomationSource `protobuf:"bytes,14,opt,name=automation,proto3,oneof" json:"automation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -170,6 +172,13 @@ func (x *Notification) GetDueDate() string {
 		return *x.DueDate
 	}
 	return ""
+}
+
+func (x *Notification) GetAutomation() *AutomationSource {
+	if x != nil {
+		return x.Automation
+	}
+	return nil
 }
 
 // InboxEntry is the notifications of a view that belong together: those about one thread, or
@@ -980,7 +989,7 @@ var File_api_workspace_v1_inbox_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\n" +
-	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/reminder.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe1\b\n" +
+	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/reminder.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb9\t\n" +
 	"\fNotification\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12@\n" +
@@ -997,7 +1006,10 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
 	"\breminder\x18\f \x01(\v2\x1a.api.workspace.v1.ReminderH\x05R\breminder\x88\x01\x01\x12\x1e\n" +
-	"\bdue_date\x18\r \x01(\tH\x06R\adueDate\x88\x01\x01\x1a>\n" +
+	"\bdue_date\x18\r \x01(\tH\x06R\adueDate\x88\x01\x01\x12G\n" +
+	"\n" +
+	"automation\x18\x0e \x01(\v2\".api.workspace.v1.AutomationSourceH\aR\n" +
+	"automation\x88\x01\x01\x1a>\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
@@ -1023,7 +1035,8 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\a_changeB\x10\n" +
 	"\x0e_snoozed_untilB\v\n" +
 	"\t_reminderB\v\n" +
-	"\t_due_date\"\xa8\x01\n" +
+	"\t_due_dateB\r\n" +
+	"\v_automation\"\xa8\x01\n" +
 	"\n" +
 	"InboxEntry\x12\x1b\n" +
 	"\tgroup_key\x18\x01 \x01(\tR\bgroupKey\x12\x14\n" +
@@ -1120,6 +1133,7 @@ var file_api_workspace_v1_inbox_proto_goTypes = []any{
 	(*WorkItemView_Person)(nil),              // 13: api.workspace.v1.WorkItemView.Person
 	(*timestamppb.Timestamp)(nil),            // 14: google.protobuf.Timestamp
 	(*Reminder)(nil),                         // 15: api.workspace.v1.Reminder
+	(*AutomationSource)(nil),                 // 16: api.workspace.v1.AutomationSource
 }
 var file_api_workspace_v1_inbox_proto_depIdxs = []int32{
 	13, // 0: api.workspace.v1.Notification.actor:type_name -> api.workspace.v1.WorkItemView.Person
@@ -1129,27 +1143,28 @@ var file_api_workspace_v1_inbox_proto_depIdxs = []int32{
 	14, // 4: api.workspace.v1.Notification.snoozed_until:type_name -> google.protobuf.Timestamp
 	14, // 5: api.workspace.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
 	15, // 6: api.workspace.v1.Notification.reminder:type_name -> api.workspace.v1.Reminder
-	0,  // 7: api.workspace.v1.InboxEntry.notifications:type_name -> api.workspace.v1.Notification
-	1,  // 8: api.workspace.v1.ListInboxEntriesResponse.items:type_name -> api.workspace.v1.InboxEntry
-	14, // 9: api.workspace.v1.ListInboxEntriesResponse.as_of:type_name -> google.protobuf.Timestamp
-	14, // 10: api.workspace.v1.UpdateInboxRequest.until:type_name -> google.protobuf.Timestamp
-	12, // 11: api.workspace.v1.UpdateInboxRequest.snooze:type_name -> api.workspace.v1.UpdateInboxRequest.Snooze
-	14, // 12: api.workspace.v1.MarkInboxReadRequest.until:type_name -> google.protobuf.Timestamp
-	11, // 13: api.workspace.v1.Notification.Change.fields:type_name -> api.workspace.v1.Notification.Change.ChangedField
-	14, // 14: api.workspace.v1.UpdateInboxRequest.Snooze.until:type_name -> google.protobuf.Timestamp
-	3,  // 15: api.workspace.v1.InboxService.ListInboxEntries:input_type -> api.workspace.v1.ListInboxEntriesRequest
-	5,  // 16: api.workspace.v1.InboxService.GetInboxCounts:input_type -> api.workspace.v1.GetInboxCountsRequest
-	6,  // 17: api.workspace.v1.InboxService.UpdateInbox:input_type -> api.workspace.v1.UpdateInboxRequest
-	7,  // 18: api.workspace.v1.InboxService.MarkInboxRead:input_type -> api.workspace.v1.MarkInboxReadRequest
-	4,  // 19: api.workspace.v1.InboxService.ListInboxEntries:output_type -> api.workspace.v1.ListInboxEntriesResponse
-	2,  // 20: api.workspace.v1.InboxService.GetInboxCounts:output_type -> api.workspace.v1.InboxCounts
-	2,  // 21: api.workspace.v1.InboxService.UpdateInbox:output_type -> api.workspace.v1.InboxCounts
-	2,  // 22: api.workspace.v1.InboxService.MarkInboxRead:output_type -> api.workspace.v1.InboxCounts
-	19, // [19:23] is the sub-list for method output_type
-	15, // [15:19] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	16, // 7: api.workspace.v1.Notification.automation:type_name -> api.workspace.v1.AutomationSource
+	0,  // 8: api.workspace.v1.InboxEntry.notifications:type_name -> api.workspace.v1.Notification
+	1,  // 9: api.workspace.v1.ListInboxEntriesResponse.items:type_name -> api.workspace.v1.InboxEntry
+	14, // 10: api.workspace.v1.ListInboxEntriesResponse.as_of:type_name -> google.protobuf.Timestamp
+	14, // 11: api.workspace.v1.UpdateInboxRequest.until:type_name -> google.protobuf.Timestamp
+	12, // 12: api.workspace.v1.UpdateInboxRequest.snooze:type_name -> api.workspace.v1.UpdateInboxRequest.Snooze
+	14, // 13: api.workspace.v1.MarkInboxReadRequest.until:type_name -> google.protobuf.Timestamp
+	11, // 14: api.workspace.v1.Notification.Change.fields:type_name -> api.workspace.v1.Notification.Change.ChangedField
+	14, // 15: api.workspace.v1.UpdateInboxRequest.Snooze.until:type_name -> google.protobuf.Timestamp
+	3,  // 16: api.workspace.v1.InboxService.ListInboxEntries:input_type -> api.workspace.v1.ListInboxEntriesRequest
+	5,  // 17: api.workspace.v1.InboxService.GetInboxCounts:input_type -> api.workspace.v1.GetInboxCountsRequest
+	6,  // 18: api.workspace.v1.InboxService.UpdateInbox:input_type -> api.workspace.v1.UpdateInboxRequest
+	7,  // 19: api.workspace.v1.InboxService.MarkInboxRead:input_type -> api.workspace.v1.MarkInboxReadRequest
+	4,  // 20: api.workspace.v1.InboxService.ListInboxEntries:output_type -> api.workspace.v1.ListInboxEntriesResponse
+	2,  // 21: api.workspace.v1.InboxService.GetInboxCounts:output_type -> api.workspace.v1.InboxCounts
+	2,  // 22: api.workspace.v1.InboxService.UpdateInbox:output_type -> api.workspace.v1.InboxCounts
+	2,  // 23: api.workspace.v1.InboxService.MarkInboxRead:output_type -> api.workspace.v1.InboxCounts
+	20, // [20:24] is the sub-list for method output_type
+	16, // [16:20] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_inbox_proto_init() }

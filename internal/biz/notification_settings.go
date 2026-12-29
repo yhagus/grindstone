@@ -29,7 +29,8 @@ const (
 var NotificationEvents = []NotificationEvent{AssignmentEvents, MentionEvents, ReplyEvents, StatusEvents, DueDateEvents, FollowedItemEvents}
 
 // eventOf has the group of every kind for which there is a choice. The others always arrive in
-// the inbox and nowhere else: somebody who sets a reminder wants it.
+// the inbox and nowhere else: somebody who sets a reminder wants it, and who manages a rule chose
+// whom it notifies.
 var eventOf = map[NotificationKind]NotificationEvent{
 	AssignedItemNotification:    AssignmentEvents,
 	AssignedCommentNotification: AssignmentEvents,

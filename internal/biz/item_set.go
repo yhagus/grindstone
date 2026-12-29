@@ -245,7 +245,7 @@ func recordItemSets(ctx context.Context, w itemSetWriter, outbox *Outbox, actor 
 			return err
 		}
 	}
-	return recordActivities(ctx, w, outbox, workspaceID, activities)
+	return recordActivities(ctx, w, outbox, workspaceID, actor, activities)
 }
 
 // auditRefusal records the event when err refuses the actor. The histories of the work items

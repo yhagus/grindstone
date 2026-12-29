@@ -183,6 +183,7 @@ interface AutomationMessages {
     title: string;
     detail: string;
     item: string;
+    chooseItem: string;
     event: string;
     presentStatus: string;
     submit: string;
@@ -196,6 +197,8 @@ interface AutomationMessages {
     presentState: string;
     /** What a rule does, in a few words, and why. */
     outcomes: Record<AutomationOutcome["outcome"], { label: string; detail: string }>;
+    /** Stands for what a later version of the API knows. */
+    unknownOutcome: { label: string; detail: string };
   };
   summary: {
     trigger: string;
@@ -463,6 +466,7 @@ export const automationMessages = defineMessages<AutomationMessages>({
       detail:
         "Choose a work item and an event to see which rules would run and why the others would not. This is only a preview: no action is run and nothing is changed.",
       item: "Work item",
+      chooseItem: "Choose a work item.",
       event: "Event",
       presentStatus: "Its present status",
       submit: "Check the rules",
@@ -495,6 +499,10 @@ export const automationMessages = defineMessages<AutomationMessages>({
           label: "Not shown",
           detail: "The answer would tell you something that you may not view.",
         },
+      },
+      unknownOutcome: {
+        label: "Another answer",
+        detail: "This version of the page does not know the answer. Load the page again.",
       },
     },
     summary: {
@@ -767,6 +775,7 @@ export const automationMessages = defineMessages<AutomationMessages>({
       detail:
         "Pilih item kerja dan kejadian untuk melihat aturan mana yang akan berjalan dan mengapa yang lain tidak. Ini hanya pratinjau: tidak ada tindakan yang dijalankan dan tidak ada yang diubah.",
       item: "Item kerja",
+      chooseItem: "Pilih item kerja.",
       event: "Kejadian",
       presentStatus: "Statusnya sekarang",
       submit: "Periksa aturan",
@@ -800,6 +809,10 @@ export const automationMessages = defineMessages<AutomationMessages>({
           label: "Tidak ditampilkan",
           detail: "Jawabannya akan memberi tahu sesuatu yang tidak dapat Anda lihat.",
         },
+      },
+      unknownOutcome: {
+        label: "Jawaban lain",
+        detail: "Versi halaman ini belum mengenal jawabannya. Muat ulang halaman.",
       },
     },
     summary: {

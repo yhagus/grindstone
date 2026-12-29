@@ -101,6 +101,6 @@ async function handleChange(what = ""): Promise<void> {
       <p v-else class="text-sm text-muted-foreground">{{ messages.list.noInherited }}</p>
     </section>
 
-    <AutomationEventPreview :workspace="workspace" :place="place" />
+    <AutomationEventPreview :workspace="workspace" :place="place" :rules="rules" />
   </div>
 </template>

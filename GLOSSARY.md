@@ -134,7 +134,9 @@ _Avoid_ Sprint
 
 **Timer** — A time entry that is still being measured. It runs or is paused until its person stops it, which records the time.
 
-**Timesheet** — A person's time entries for a reporting period.
+**Timesheet** — The recorded time of a reporting period by day and week, for each person and project and as far as its viewer may view it. It compares work items with their estimates in hours or days, never with points or sizes.
+
+**Timesheet Export** — A timesheet as a private CSV, XLSX or PDF file of the person who asked for it. It shows the time as it was when the file was generated.
 
 **Report** — A measure of work presented for a selected period and set of records, optionally grouped or segmented by a field.
 

@@ -157,6 +157,10 @@
       "description": "TimeEntryService records the time that people spend on the work items of a workspace, by hand\nor with a timer. The server alone measures a timer."
     },
     {
+      "name": "TimesheetService",
+      "description": "TimesheetService adds up the recorded time that the caller may view, and writes it to files."
+    },
+    {
       "name": "TrashService",
       "description": "TrashService deletes projects, folders, lists and work items, brings them back and\nremoves them for good."
     },
@@ -6937,6 +6941,183 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/timesheet": {
+      "get": {
+        "description": "Adds up the recorded time of a period by day and week, for each person and project, and compares it with the estimates. Every member can ask. Only time that the caller may view counts: their own and, with time_entry.view_others, that of others, on work items that they may view. Nothing tells that there is more, so a project or person that they may not view is one without time. An interval across midnight counts for both days. The time zone and the first weekday are those of the preferences, and timeZone counts while these leave it to the device. Fails with 400 VALIDATION_FAILED on from and to for a period of no day or more than 366, and with 409 TIMESHEET_TOO_LARGE for more rows than the installation allows.",
+        "operationId": "TimesheetService_GetTimesheet",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Timesheet"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "from",
+            "description": "The first day of the period as YYYY-MM-DD.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "to",
+            "description": "The last day of the period as YYYY-MM-DD.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "personId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "timeZone",
+            "description": "The IANA time zone of the device. It counts while the preferences leave the time zone to the device.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "TimesheetService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/timesheet-exports": {
+      "get": {
+        "summary": "ListTimesheetExports lists the exports of the caller alone.",
+        "description": "Lists the exports of the caller that did not expire, the newest first. Needs timesheet.export in the workspace. Nobody sees those of others.",
+        "operationId": "TimesheetService_ListTimesheetExports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTimesheetExportsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TimesheetService"
+        ]
+      },
+      "post": {
+        "description": "Asks for a timesheet as a file. A worker generates it soon with the access that the caller has then, and the list of exports tells when it is ready. Needs timesheet.export in the workspace. The file is in the language of the preferences, or in that of Accept-Language while these leave it to the device. A caller has up to 20 exports, and one more replaces the oldest. Fails like the timesheet on the period, with 409 TIMESHEET_EXPORT_LIMIT while five wait, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "TimesheetService_CreateTimesheetExport",
+        "responses": {
+          "201": {
+            "description": "The export was accepted.",
+            "schema": {
+              "$ref": "#/definitions/v1TimesheetExportView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TimesheetServiceCreateTimesheetExportBody"
+            }
+          }
+        ],
+        "tags": [
+          "TimesheetService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/timesheet-exports/{exportId}/download-link": {
+      "post": {
+        "description": "Answers with a link for the file of an export of the caller. Whoever has it can read the file for 60 seconds. Needs timesheet.export, and a view of everything in the file as it is now. Fails with 409 TIMESHEET_EXPORT_OUTDATED when the caller may no longer view a person, a work item, the time of others on it or an estimate, which a new export leaves out, with 409 TIMESHEET_EXPORT_NOT_READY without a file, with 404 NOT_FOUND for an export of somebody else or an expired one, and with 503 SERVICE_UNAVAILABLE when the storage does not answer.",
+        "operationId": "TimesheetService_CreateTimesheetDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TimesheetDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "exportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TimesheetService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/transfer-ownership": {
       "post": {
         "description": "Makes another member the owner, as the owner, who stays a member. While the workspace has its owner preset, the successor receives it and the former owner the member preset instead. Fails with 409 WORKSPACE_SUCCESSOR_INELIGIBLE unless the successor is another member with an enabled Staff identity, 403 AUTH_FORBIDDEN for a caller who is not or no longer the owner and 404 NOT_FOUND for anyone who is not a member.",
@@ -12149,6 +12330,7 @@
             "time_entry.view_others",
             "time_entry.edit_others",
             "recurring_work_item.manage",
+            "timesheet.export",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -14168,6 +14350,167 @@
         "startedAt"
       ]
     },
+    "TimesheetEstimate": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "The value of the scale, such as 5 or L."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "POINTS",
+            "HOURS",
+            "DAYS"
+          ],
+          "description": "What the scale counts. Absent for sizes and custom values."
+        },
+        "seconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The estimate as time. Absent when it is none, because points, sizes and custom values are never converted."
+        },
+        "differenceSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "recordedSeconds without the estimate, below 0 for less than that. Absent like seconds."
+        }
+      },
+      "required": [
+        "label"
+      ]
+    },
+    "TimesheetItemTime": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "project": {
+          "$ref": "#/definitions/v1TimesheetProject"
+        },
+        "seconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The recorded time that the report counts."
+        },
+        "recordedSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "All recorded time on the work item that the caller may view, whatever the period and the person. The estimate is compared with it."
+        },
+        "estimate": {
+          "$ref": "#/definitions/TimesheetEstimate",
+          "description": "Absent without an estimate, and when the caller may not view it."
+        }
+      },
+      "description": "ItemTime compares the time on a work item with its estimate.",
+      "required": [
+        "id",
+        "key",
+        "title",
+        "project",
+        "seconds",
+        "recordedSeconds"
+      ]
+    },
+    "TimesheetPersonTotal": {
+      "type": "object",
+      "properties": {
+        "person": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent for deleted accounts."
+        },
+        "time": {
+          "$ref": "#/definitions/v1WorkedTime"
+        }
+      },
+      "required": [
+        "time"
+      ]
+    },
+    "TimesheetProjectTotal": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "$ref": "#/definitions/v1TimesheetProject"
+        },
+        "time": {
+          "$ref": "#/definitions/v1WorkedTime"
+        }
+      },
+      "required": [
+        "project",
+        "time"
+      ]
+    },
+    "TimesheetRow": {
+      "type": "object",
+      "properties": {
+        "person": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent for deleted accounts, which share a row in each project."
+        },
+        "project": {
+          "$ref": "#/definitions/v1TimesheetProject"
+        },
+        "time": {
+          "$ref": "#/definitions/v1WorkedTime"
+        }
+      },
+      "description": "Row is the time of one person in one project.",
+      "required": [
+        "project",
+        "time"
+      ]
+    },
+    "TimesheetServiceCreateTimesheetExportBody": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "pdf"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "description": "The first day of the period as YYYY-MM-DD."
+        },
+        "to": {
+          "type": "string",
+          "description": "The last day of the period as YYYY-MM-DD."
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "personId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The IANA time zone of the device. It counts while the preferences leave the time zone to the device.",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "format",
+        "from",
+        "to"
+      ]
+    },
     "TransitionCheckViewRequirement": {
       "type": "object",
       "properties": {
@@ -14329,6 +14672,7 @@
               "time_entry.view_others",
               "time_entry.edit_others",
               "recurring_work_item.manage",
+              "timesheet.export",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -14423,6 +14767,7 @@
               "time_entry.view_others",
               "time_entry.edit_others",
               "recurring_work_item.manage",
+              "timesheet.export",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -15707,6 +16052,42 @@
         "type": "object",
         "$ref": "#/definitions/v1WorkItemViewTransition"
       }
+    },
+    "WorkedTimeWorkedDay": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "description": "As YYYY-MM-DD."
+        },
+        "seconds": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "WorkedDay is a day by the clocks of the time zone.",
+      "required": [
+        "date",
+        "seconds"
+      ]
+    },
+    "WorkedTimeWorkedWeek": {
+      "type": "object",
+      "properties": {
+        "startDate": {
+          "type": "string",
+          "description": "As YYYY-MM-DD. The first week can begin before the period, and counts only what lies in it."
+        },
+        "seconds": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Only what lies in the period."
+        }
+      },
+      "required": [
+        "startDate",
+        "seconds"
+      ]
     },
     "WorkflowImpactPlace": {
       "type": "object",
@@ -18488,6 +18869,13 @@
         "canTrack"
       ]
     },
+    "v1ListTimesheetExportsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1TimesheetExportView"
+      }
+    },
     "v1ListTrashResponse": {
       "type": "object",
       "properties": {
@@ -19217,6 +19605,7 @@
               "time_entry.view_others",
               "time_entry.edit_others",
               "recurring_work_item.manage",
+              "timesheet.export",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -19713,6 +20102,7 @@
               "time_entry.view_others",
               "time_entry.edit_others",
               "recurring_work_item.manage",
+              "timesheet.export",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -21098,6 +21488,220 @@
         "type": "object",
         "$ref": "#/definitions/v1TimeSpan"
       }
+    },
+    "v1Timesheet": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "As YYYY-MM-DD, both included."
+        },
+        "to": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The IANA name of the time zone in which the days count."
+        },
+        "firstWeekday": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "saturday",
+            "sunday"
+          ],
+          "description": "The first day of the weeks."
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "hoursPerDay": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many hours one day of an estimate counts, for the comparison alone."
+        },
+        "total": {
+          "$ref": "#/definitions/v1WorkedTime"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TimesheetRow"
+          },
+          "description": "By person and project."
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TimesheetPersonTotal"
+          }
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TimesheetProjectTotal"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TimesheetItemTime"
+          },
+          "description": "The work items with time in the report, by project and key."
+        },
+        "canExport": {
+          "type": "boolean",
+          "description": "Whether the caller holds timesheet.export and the installation has object storage."
+        }
+      },
+      "description": "Timesheet is the recorded time of a period as far as the caller may view it. Nothing tells that\nthere is more.",
+      "required": [
+        "from",
+        "to",
+        "timeZone",
+        "firstWeekday",
+        "generatedAt",
+        "hoursPerDay",
+        "total",
+        "rows",
+        "people",
+        "projects",
+        "items",
+        "canExport"
+      ]
+    },
+    "v1TimesheetDownload": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "A signed link for one GET request to the object storage. Whoever has it can read the file, so keep it out of logs."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "TimesheetDownload is a private link for the bytes of one file.",
+      "required": [
+        "url",
+        "expiresAt"
+      ]
+    },
+    "v1TimesheetExportView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "pdf"
+          ],
+          "description": "csv, xlsx or pdf."
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "firstWeekday": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "saturday",
+            "sunday"
+          ],
+          "description": "The first day of the weeks."
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "What the caller chose, if anything."
+        },
+        "personId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "ready",
+            "failed"
+          ],
+          "description": "pending, ready or failed."
+        },
+        "failure": {
+          "type": "string",
+          "enum": [
+            "TOO_LARGE",
+            "ACCESS_LOST",
+            "GENERATION_FAILED"
+          ],
+          "description": "Why there is no file. TOO_LARGE for more rows than the installation allows, ACCESS_LOST when the caller lost timesheet.export before it was there. Present only for failed."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Present only for ready."
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The moment whose time entries the file shows. Present only for ready."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the export goes with its file."
+        }
+      },
+      "description": "TimesheetExportView is a file with a report, or one that is on its way.",
+      "required": [
+        "id",
+        "format",
+        "from",
+        "to",
+        "timeZone",
+        "firstWeekday",
+        "state",
+        "createdAt",
+        "expiresAt"
+      ]
+    },
+    "v1TimesheetProject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
     },
     "v1TokenPair": {
       "type": "object",
@@ -22900,6 +23504,36 @@
         "toStatusId"
       ]
     },
+    "v1WorkedTime": {
+      "type": "object",
+      "properties": {
+        "seconds": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkedTimeWorkedDay"
+          },
+          "description": "The days with recorded time in the period, the earliest first."
+        },
+        "weeks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/WorkedTimeWorkedWeek"
+          }
+        }
+      },
+      "description": "WorkedTime is recorded time in the period, as a sum and by day and week.",
+      "required": [
+        "seconds",
+        "days",
+        "weeks"
+      ]
+    },
     "v1WorkflowImpact": {
       "type": "object",
       "properties": {
@@ -23192,6 +23826,7 @@
             "time_entry.view_others",
             "time_entry.edit_others",
             "recurring_work_item.manage",
+            "timesheet.export",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -23346,6 +23981,7 @@
             "time_entry.view_others",
             "time_entry.edit_others",
             "recurring_work_item.manage",
+            "timesheet.export",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -23578,6 +24214,10 @@
             "TIMER_NOT_PAUSED",
             "TIMER_NOT_STOPPED",
             "RECURRING_WORK_ITEM_CHANGED",
+            "TIMESHEET_TOO_LARGE",
+            "TIMESHEET_EXPORT_LIMIT",
+            "TIMESHEET_EXPORT_NOT_READY",
+            "TIMESHEET_EXPORT_OUTDATED",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",

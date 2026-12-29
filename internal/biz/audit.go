@@ -133,6 +133,7 @@ const (
 	AuditRecurringItemPause          AuditAction = "recurring_work_item.pause"
 	AuditRecurringItemResume         AuditAction = "recurring_work_item.resume"
 	AuditRecurringItemDelete         AuditAction = "recurring_work_item.delete"
+	AuditTimesheetExport             AuditAction = "timesheet.export"
 	AuditSavedViewCreate             AuditAction = "saved_view.create"
 	AuditSavedViewUpdate             AuditAction = "saved_view.update"
 	AuditSavedViewDelete             AuditAction = "saved_view.delete"

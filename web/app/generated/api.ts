@@ -2000,6 +2000,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/timesheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Adds up the recorded time of a period by day and week, for each person and project, and compares it with the estimates. Every member can ask. Only time that the caller may view counts: their own and, with time_entry.view_others, that of others, on work items that they may view. Nothing tells that there is more, so a project or person that they may not view is one without time. An interval across midnight counts for both days. The time zone and the first weekday are those of the preferences, and timeZone counts while these leave it to the device. Fails with 400 VALIDATION_FAILED on from and to for a period of no day or more than 366, and with 409 TIMESHEET_TOO_LARGE for more rows than the installation allows. */
+        get: operations["TimesheetService_GetTimesheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/timesheet-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListTimesheetExports lists the exports of the caller alone.
+         * @description Lists the exports of the caller that did not expire, the newest first. Needs timesheet.export in the workspace. Nobody sees those of others.
+         */
+        get: operations["TimesheetService_ListTimesheetExports"];
+        put?: never;
+        /** @description Asks for a timesheet as a file. A worker generates it soon with the access that the caller has then, and the list of exports tells when it is ready. Needs timesheet.export in the workspace. The file is in the language of the preferences, or in that of Accept-Language while these leave it to the device. A caller has up to 20 exports, and one more replaces the oldest. Fails like the timesheet on the period, with 409 TIMESHEET_EXPORT_LIMIT while five wait, and with 503 SERVICE_UNAVAILABLE without object storage. */
+        post: operations["TimesheetService_CreateTimesheetExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/timesheet-exports/{exportId}/download-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Answers with a link for the file of an export of the caller. Whoever has it can read the file for 60 seconds. Needs timesheet.export, and a view of everything in the file as it is now. Fails with 409 TIMESHEET_EXPORT_OUTDATED when the caller may no longer view a person, a work item, the time of others on it or an estimate, which a new export leaves out, with 409 TIMESHEET_EXPORT_NOT_READY without a file, with 404 NOT_FOUND for an export of somebody else or an expired one, and with 503 SERVICE_UNAVAILABLE when the storage does not answer. */
+        post: operations["TimesheetService_CreateTimesheetDownloadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/transfer-ownership": {
         parameters: {
             query?: never;
@@ -3587,7 +3642,7 @@ export interface components {
         };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -4367,6 +4422,72 @@ export interface components {
              */
             endedAt?: string;
         };
+        TimesheetEstimate: {
+            /** @description The value of the scale, such as 5 or L. */
+            label: string;
+            /**
+             * @description What the scale counts. Absent for sizes and custom values.
+             * @enum {string}
+             */
+            unit?: "POINTS" | "HOURS" | "DAYS";
+            /**
+             * Format: int32
+             * @description The estimate as time. Absent when it is none, because points, sizes and custom values are never converted.
+             */
+            seconds?: number;
+            /**
+             * Format: int32
+             * @description recordedSeconds without the estimate, below 0 for less than that. Absent like seconds.
+             */
+            differenceSeconds?: number;
+        };
+        /** @description ItemTime compares the time on a work item with its estimate. */
+        TimesheetItemTime: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+            project: components["schemas"]["v1TimesheetProject"];
+            /**
+             * Format: int32
+             * @description The recorded time that the report counts.
+             */
+            seconds: number;
+            /**
+             * Format: int32
+             * @description All recorded time on the work item that the caller may view, whatever the period and the person. The estimate is compared with it.
+             */
+            recordedSeconds: number;
+            estimate?: components["schemas"]["TimesheetEstimate"];
+        };
+        TimesheetPersonTotal: {
+            person?: components["schemas"]["v1WorkItemViewPerson"];
+            time: components["schemas"]["v1WorkedTime"];
+        };
+        TimesheetProjectTotal: {
+            project: components["schemas"]["v1TimesheetProject"];
+            time: components["schemas"]["v1WorkedTime"];
+        };
+        /** @description Row is the time of one person in one project. */
+        TimesheetRow: {
+            person?: components["schemas"]["v1WorkItemViewPerson"];
+            project: components["schemas"]["v1TimesheetProject"];
+            time: components["schemas"]["v1WorkedTime"];
+        };
+        TimesheetServiceCreateTimesheetExportBody: {
+            /** @enum {string} */
+            format: "csv" | "xlsx" | "pdf";
+            /** @description The first day of the period as YYYY-MM-DD. */
+            from: string;
+            /** @description The last day of the period as YYYY-MM-DD. */
+            to: string;
+            /** Format: uuid */
+            projectId?: string;
+            /** Format: uuid */
+            personId?: string;
+            /** @description The IANA time zone of the device. It counts while the preferences leave the time zone to the device. */
+            timeZone?: string;
+        };
         /** @description Requirement is a TransitionRequirementView with whether the item meets it. */
         TransitionCheckViewRequirement: {
             /** Format: uuid */
@@ -4414,7 +4535,7 @@ export interface components {
             restricted?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth. Absent for a list.
@@ -4437,7 +4558,7 @@ export interface components {
             archivedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth.
@@ -4956,6 +5077,22 @@ export interface components {
             itemTitle: string;
         };
         WorkItemViewTransitions: components["schemas"]["v1WorkItemViewTransition"][];
+        /** @description WorkedDay is a day by the clocks of the time zone. */
+        WorkedTimeWorkedDay: {
+            /** @description As YYYY-MM-DD. */
+            date: string;
+            /** Format: int32 */
+            seconds: number;
+        };
+        WorkedTimeWorkedWeek: {
+            /** @description As YYYY-MM-DD. The first week can begin before the period, and counts only what lies in it. */
+            startDate: string;
+            /**
+             * Format: int32
+             * @description Only what lies in the period.
+             */
+            seconds: number;
+        };
         /** @description Place is a project or list. */
         WorkflowImpactPlace: {
             /** Format: uuid */
@@ -5963,6 +6100,7 @@ export interface components {
             /** @description Whether the caller may enter time and start a timer on the work item now. */
             canTrack: boolean;
         };
+        v1ListTimesheetExportsResponse: components["schemas"]["v1TimesheetExportView"][];
         v1ListTrashResponse: {
             items: components["schemas"]["v1TrashItem"][];
             /** Format: int32 */
@@ -6215,7 +6353,7 @@ export interface components {
              * @description What the caller may do there without a condition. For a list, in the folder
              *     or project it is in.
              */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /** @description From the project down to the parent. */
             ancestors: components["schemas"]["NodeViewAncestor"][];
             /** Format: date-time */
@@ -6370,7 +6508,7 @@ export interface components {
             /** @description In the order of the project. */
             features: components["schemas"]["ProjectViewFeature"][];
             /** @description What the caller may do in the project without a condition. */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: date-time
              * @description Absent unless the project is archived.
@@ -6887,6 +7025,102 @@ export interface components {
             endedAt: string;
         };
         v1TimeSpans: components["schemas"]["v1TimeSpan"][];
+        /**
+         * @description Timesheet is the recorded time of a period as far as the caller may view it. Nothing tells that
+         *     there is more.
+         */
+        v1Timesheet: {
+            /** @description As YYYY-MM-DD, both included. */
+            from: string;
+            to: string;
+            /** @description The IANA name of the time zone in which the days count. */
+            timeZone: string;
+            /**
+             * @description The first day of the weeks.
+             * @enum {string}
+             */
+            firstWeekday: "monday" | "saturday" | "sunday";
+            /** Format: date-time */
+            generatedAt: string;
+            /**
+             * Format: int32
+             * @description How many hours one day of an estimate counts, for the comparison alone.
+             */
+            hoursPerDay: number;
+            total: components["schemas"]["v1WorkedTime"];
+            /** @description By person and project. */
+            rows: components["schemas"]["TimesheetRow"][];
+            people: components["schemas"]["TimesheetPersonTotal"][];
+            projects: components["schemas"]["TimesheetProjectTotal"][];
+            /** @description The work items with time in the report, by project and key. */
+            items: components["schemas"]["TimesheetItemTime"][];
+            /** @description Whether the caller holds timesheet.export and the installation has object storage. */
+            canExport: boolean;
+        };
+        /** @description TimesheetDownload is a private link for the bytes of one file. */
+        v1TimesheetDownload: {
+            /** @description A signed link for one GET request to the object storage. Whoever has it can read the file, so keep it out of logs. */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        /** @description TimesheetExportView is a file with a report, or one that is on its way. */
+        v1TimesheetExportView: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description csv, xlsx or pdf.
+             * @enum {string}
+             */
+            format: "csv" | "xlsx" | "pdf";
+            from: string;
+            to: string;
+            timeZone: string;
+            /**
+             * @description The first day of the weeks.
+             * @enum {string}
+             */
+            firstWeekday: "monday" | "saturday" | "sunday";
+            /**
+             * Format: uuid
+             * @description What the caller chose, if anything.
+             */
+            projectId?: string;
+            /** Format: uuid */
+            personId?: string;
+            /**
+             * @description pending, ready or failed.
+             * @enum {string}
+             */
+            state: "pending" | "ready" | "failed";
+            /**
+             * @description Why there is no file. TOO_LARGE for more rows than the installation allows, ACCESS_LOST when the caller lost timesheet.export before it was there. Present only for failed.
+             * @enum {string}
+             */
+            failure?: "TOO_LARGE" | "ACCESS_LOST" | "GENERATION_FAILED";
+            /**
+             * Format: int64
+             * @description Present only for ready.
+             */
+            sizeBytes?: number;
+            /**
+             * Format: date-time
+             * @description The moment whose time entries the file shows. Present only for ready.
+             */
+            generatedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the export goes with its file.
+             */
+            expiresAt: string;
+        };
+        v1TimesheetProject: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         v1TokenPair: {
             accessToken: string;
             refreshToken: string;
@@ -7534,6 +7768,14 @@ export interface components {
             /** Format: uuid */
             toStatusId: string;
         };
+        /** @description WorkedTime is recorded time in the period, as a sum and by day and week. */
+        v1WorkedTime: {
+            /** Format: int32 */
+            seconds: number;
+            /** @description The days with recorded time in the period, the earliest first. */
+            days: components["schemas"]["WorkedTimeWorkedDay"][];
+            weeks: components["schemas"]["WorkedTimeWorkedWeek"][];
+        };
         /**
          * @description WorkflowImpact is what retiring statuses, or giving a project or list another workflow,
          *     touches. What is in the Trash and what the caller may not see is only counted.
@@ -7635,7 +7877,7 @@ export interface components {
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -7679,7 +7921,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -7725,7 +7967,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "TIME_ENTRY_CHANGED" | "TIME_TRACKING_DISABLED" | "TIMER_ALREADY_OPEN" | "TIMER_ALREADY_RUNNING" | "TIMER_NOT_RUNNING" | "TIMER_NOT_PAUSED" | "TIMER_NOT_STOPPED" | "RECURRING_WORK_ITEM_CHANGED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "TIME_ENTRY_CHANGED" | "TIME_TRACKING_DISABLED" | "TIMER_ALREADY_OPEN" | "TIMER_ALREADY_RUNNING" | "TIMER_NOT_RUNNING" | "TIMER_NOT_PAUSED" | "TIMER_NOT_STOPPED" | "RECURRING_WORK_ITEM_CHANGED" | "TIMESHEET_TOO_LARGE" | "TIMESHEET_EXPORT_LIMIT" | "TIMESHEET_EXPORT_NOT_READY" | "TIMESHEET_EXPORT_OUTDATED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -13451,6 +13693,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1ListOpenTimersResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TimesheetService_GetTimesheet: {
+        parameters: {
+            query?: {
+                /** @description The first day of the period as YYYY-MM-DD. */
+                from?: string;
+                /** @description The last day of the period as YYYY-MM-DD. */
+                to?: string;
+                projectId?: string;
+                personId?: string;
+                /** @description The IANA time zone of the device. It counts while the preferences leave the time zone to the device. */
+                timeZone?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Timesheet"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TimesheetService_ListTimesheetExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListTimesheetExportsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TimesheetService_CreateTimesheetExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimesheetServiceCreateTimesheetExportBody"];
+            };
+        };
+        responses: {
+            /** @description The export was accepted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TimesheetExportView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TimesheetService_CreateTimesheetDownloadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                exportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TimesheetDownload"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

@@ -3498,7 +3498,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/pages": {
       "get": {
-        "description": "Finds the pages that the caller may view by a part of their title, in the order of the titles, wherever they are. The total counts no others. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "description": "Finds the pages that the caller may view by a part of their title or of the text on them, in the order of the titles, wherever they are. The text is a few seconds behind what people write. The total counts no others. Answers 404 NOT_FOUND to anyone who is not a member.",
         "operationId": "PageService_ListPages",
         "responses": {
           "200": {
@@ -3701,6 +3701,46 @@
             "schema": {
               "$ref": "#/definitions/PageServiceUpdatePageBody"
             }
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/content": {
+      "get": {
+        "summary": "GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.",
+        "description": "Reads what is on a page, with every edit that an editor was told is stored. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one. Edits go through the WebSocket at the same address with /live in place of /content, which README.md describes.",
+        "operationId": "PageService_GetPageContent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageContentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -18988,6 +19028,33 @@
         "projects",
         "digestHour",
         "timeZone"
+      ]
+    },
+    "v1PageContentView": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Every stored edit adds one. A page that nobody wrote on has 0."
+        },
+        "content": {
+          "type": "object",
+          "description": "The document as the editor reads it: type is \"doc\" and content holds the blocks.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "text": {
+          "type": "string",
+          "description": "The text alone, with one line for each block."
+        }
+      },
+      "description": "PageContentView is what is on a page at one revision.",
+      "required": [
+        "revision",
+        "content",
+        "text"
       ]
     },
     "v1PageOwner": {

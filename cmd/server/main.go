@@ -18,6 +18,7 @@ import (
 	"grindstone/internal/biz"
 	"grindstone/internal/conf"
 	"grindstone/internal/data"
+	"grindstone/internal/document"
 	"grindstone/internal/mail"
 	"grindstone/internal/push"
 	"grindstone/internal/server"
@@ -123,7 +124,9 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
 	projects := &service.ProjectService{Projects: biz.ProjectUsecase{Repo: store, Catalog: catalog, Outbox: outbox, Audit: audit}}
 	trees := &service.TreeService{Tree: biz.TreeUsecase{Repo: store, Catalog: catalog, Outbox: outbox, Audit: audit}}
-	pages := &service.PageService{Pages: biz.PageUsecase{Repo: store, Catalog: catalog, Audit: audit}}
+	contents := biz.PageContents{Open: document.Open, MaxBytes: int(cfg.PageMaxBytes)}
+	pages := &service.PageService{Pages: biz.PageUsecase{Repo: store, Catalog: catalog, Audit: audit},
+		Contents: biz.PageContentUsecase{Repo: store, Contents: contents}}
 	trash := biz.TrashUsecase{Repo: store, Outbox: outbox, Audit: audit}
 	categories := &service.StatusCategoryService{Categories: biz.StatusCategoryUsecase{Repo: store, Audit: audit}}
 	types := &service.WorkItemTypeService{Types: biz.WorkItemChoiceUsecase{Kind: biz.TypeChoice, Repo: store, Audit: audit}}
@@ -167,13 +170,15 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Pages: pages, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
-		live := server.NewLive(auth.Auth, biz.NewLiveHub(store, logger), data.LiveFeed{Redis: cache, Logger: logger}, logger)
+		presence := data.NewPresence(cache, logger)
+		defer presence.Close()
+		live := server.NewLive(auth.Auth, biz.NewLiveHub(store, logger), newPageLive(cfg, logger, store, contents, presence, tel.Metrics), data.LiveFeed{Redis: cache, Logger: logger}, logger)
 		transports := server.NewTransports(cfg, services, guard, observer, live)
-		registerResourceFixture(transports, store, outbox)
+		registerResourceFixture(transports, store, outbox, contents)
 		servers = append(servers, transports...)
 	}
 	if role != roleAPI {
-		worker, cleanup, err := newWorker(cfg, logger, store, outbox, trash, channels, tel.Metrics)
+		worker, cleanup, err := newWorker(cfg, logger, store, outbox, trash, contents, channels, tel.Metrics)
 		if err != nil {
 			return err
 		}
@@ -208,9 +213,9 @@ func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox,
 	return biz.NewOutbox(key)
 }
 
-// newWorker wires the dispatchers of the outbox, the Trash, the reminders, the notifications and the object storage
+// newWorker wires the dispatchers of the outbox, the Trash, the reminders, the notifications, the pages and the object storage
 // and the queue processor. The returned cleanup closes the queue client after the worker stops.
-func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, trash biz.TrashUsecase, channels biz.NotificationChannels, jobs biz.JobRecorder) (*server.Worker, func(), error) {
+func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, trash biz.TrashUsecase, contents biz.PageContents, channels biz.NotificationChannels, jobs biz.JobRecorder) (*server.Worker, func(), error) {
 	logger = logger.With("component", "worker")
 	queue := data.NewQueue(cfg.RedisAddr)
 	send := mail.LocalSender{}.Send
@@ -245,7 +250,10 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 		Interval: time.Duration(cfg.ReminderDispatchIntervalSeconds) * time.Second}
 	notifications := &biz.NotificationScheduler{Repo: store, Notifier: notifier, Logger: logger,
 		Interval: time.Duration(cfg.NotificationIntervalSeconds) * time.Second}
-	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge}, []server.Dispatcher{dispatcher, cleaner, reminders, notifications}
+	upkeep := &biz.PageUpkeep{Repo: store, Contents: contents, CompactAfter: int(cfg.PageCompactAfter), Logger: logger, Jobs: jobs}
+	keeper := &biz.PageKeeper{Repo: store, Queue: queue, Logger: logger,
+		Interval: time.Duration(cfg.PageUpkeepIntervalSeconds) * time.Second}
+	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge, SettlePage: upkeep.Settle}, []server.Dispatcher{dispatcher, cleaner, reminders, notifications, keeper}
 	if cfg.ValidateStorage() == nil {
 		files := &biz.FileCleanup{Repo: store, Files: storage.New(cfg), Logger: logger, Jobs: jobs,
 			OrphanAge: orphanAge(cfg)}

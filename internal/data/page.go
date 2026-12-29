@@ -161,7 +161,9 @@ func (s *Store) PagesAbove(ctx context.Context, workspaceID string, ids []string
 func (s *Store) FindPages(ctx context.Context, actor biz.Actor, workspaceID, query string, offset, limit int) ([]biz.Page, int, error) {
 	db := s.db.WithContext(ctx)
 	matching := func() *gorm.DB {
-		return currentPages(db, workspaceID).Where("pages.id IN (?) AND pages.title ILIKE ?", VisiblePages(db, actor, workspaceID), likePattern(query))
+		return currentPages(db, workspaceID).Where("pages.id IN (?)", VisiblePages(db, actor, workspaceID)).
+			Where("pages.title ILIKE @part OR pages.id IN (SELECT page_id FROM page_texts WHERE workspace_id = @workspace AND text ILIKE @part)",
+				map[string]any{"part": likePattern(query), "workspace": workspaceID})
 	}
 	var count int64
 	if err := matching().Count(&count).Error; err != nil {

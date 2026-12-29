@@ -11,8 +11,12 @@ const props = defineProps<{
   workspaceId: string;
   itemId: string;
   request: ApprovalRequest;
-  /** Whether the address leads to it. */
+  /** Whether the user was led to it. */
   isLinked: boolean;
+  /** The approval that the transition requires now, if it requires one. */
+  policy?: ApprovalPolicy;
+  /** Whether the user may make the transition now, as far as the interface knows. */
+  canMove: boolean;
   /** Sends a change and ends once `request` is the state after it, also after a refusal. */
   change: (send: (calls: ApprovalCalls) => Promise<ApprovalRequest>) => Promise<void>;
   /** Runs what takes its own button away. */
@@ -24,8 +28,15 @@ const props = defineProps<{
 const emit = defineEmits<{ done: [outcome: ApprovalOutcome] }>();
 
 const messages = useMessages(approvalMessages);
-const { nameTransition, namePerson, describeSubmission, yourTurn, listAwaited, explainRefusal } =
-  useApprovalTexts();
+const {
+  nameTransition,
+  namePerson,
+  nameFields,
+  describeSubmission,
+  yourTurn,
+  listAwaited,
+  explainRefusal,
+} = useApprovalTexts();
 const { formatDateTime } = useDates();
 const titleId = useId();
 const stepsId = useId();
@@ -49,6 +60,21 @@ const progress = computed(() => {
   };
 });
 const isStuck = computed(() => submission.value.state === "pending" && !props.request.isCurrent);
+
+/** What the approval means for the transition, as long as it can still count. */
+const effects = computed((): string[] => {
+  const { state, isRequired, usedAt } = submission.value;
+  if (!props.policy || !["pending", "approved"].includes(state) || usedAt) return [];
+  const { required, notCounting, endsWith, ready, notGranted } = messages.value.request;
+  if (!isRequired) return [notCounting];
+  const lines: string[] = [];
+  if (state === "pending") lines.push(required);
+  // Elsewhere, the approval waits for the work item to return.
+  else if (props.request.isCurrent) lines.push(props.canMove ? ready : notGranted);
+  const material = nameFields(props.policy.materialFields);
+  if (material) lines.push(endsWith(material));
+  return lines;
+});
 
 const areStepsShown = ref(submission.value.state === "pending" || props.isLinked);
 watch(
@@ -93,7 +119,7 @@ function startResubmission(): void {
   };
 }
 
-async function resubmit(steps: ApprovalStepDefinition[]): Promise<void> {
+async function resubmit(steps?: ApprovalStepDefinition[]): Promise<void> {
   const { value: former } = resubmission;
   if (!former) return;
   await props.change((calls) => calls.resubmit(props.request.id, former.number, steps));
@@ -143,6 +169,11 @@ async function closeResubmission(): Promise<void> {
     <div v-if="rejection" class="border-l-2 border-destructive pl-3 wrap-anywhere">
       <p class="font-medium">{{ messages.request.rejection(namePerson(rejection.reviewer)) }}</p>
       <p class="whitespace-pre-line">{{ rejection.reason }}</p>
+    </div>
+
+    <ApprovalEnding :submission="submission" />
+    <div v-if="effects.length > 0" class="space-y-1 wrap-anywhere text-muted-foreground">
+      <p v-for="effect in effects" :key="effect">{{ effect }}</p>
     </div>
 
     <ApprovalDecisionForm
@@ -195,6 +226,7 @@ async function closeResubmission(): Promise<void> {
       :item-id="itemId"
       :start="resubmission.start"
       :known="resubmission.known"
+      :policy="policy"
       :requester-id="request.requester?.id"
       :submit-label="messages.resubmit.submit"
       :blocked="isResubmitBlocked ? messages.resubmit.impossible : undefined"
@@ -202,7 +234,7 @@ async function closeResubmission(): Promise<void> {
       :explain="explainRefusal"
       @closed="closeResubmission"
     >
-      <p>{{ messages.resubmit.detail }}</p>
+      <p>{{ policy ? messages.resubmit.detailDictated : messages.resubmit.detail }}</p>
     </ApprovalStepsForm>
 
     <template v-if="submission.number > 1">

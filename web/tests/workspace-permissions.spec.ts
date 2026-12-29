@@ -46,6 +46,7 @@ for (const text of MEMBER_LANGUAGES) {
       ).toHaveText([
         navigationText.home,
         navigationText.inbox,
+        navigationText.myWork,
         navigationText.work,
         navigationText.projects,
         navigationText.members,
@@ -86,6 +87,7 @@ for (const text of MEMBER_LANGUAGES) {
       ).toHaveText([
         navigationText.home,
         navigationText.inbox,
+        navigationText.myWork,
         navigationText.work,
         navigationText.projects,
         navigationText.members,
@@ -152,6 +154,7 @@ for (const text of MEMBER_LANGUAGES) {
       ).toHaveText([
         navigationText.home,
         navigationText.inbox,
+        navigationText.myWork,
         navigationText.work,
         navigationText.projects,
         navigationText.members,

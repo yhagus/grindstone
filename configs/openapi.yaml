@@ -1255,6 +1255,49 @@ openapiOptions:
       option:
         responses:
           "204": {description: The template was deleted.}
+    - method: api.workspace.v1.RecurringWorkItemService.ListRecurringWorkItems
+      option:
+        description: >-
+          Lists the schedules on which a list gets new work items, by name. Without a listId those of every list where the caller holds
+          recurring_work_item.manage. Answers 403 AUTH_FORBIDDEN without that permission, and 404 NOT_FOUND for a list that the caller does not reach.
+    - method: api.workspace.v1.RecurringWorkItemService.GetRecurringWorkItem
+      option:
+        description: Shows a schedule. Needs recurring_work_item.manage at its list.
+    - method: api.workspace.v1.RecurringWorkItemService.PreviewRecurringWorkItem
+      option:
+        description: >-
+          Shows the next dates of a schedule, up to 10 from now, and saves nothing. It needs what the creation needs and fails like it, on the values only when they are
+          there. A time that a clock change skips counts as if the clocks had not changed, so 02:30 becomes 03:30. Of a time that comes twice the first one counts.
+    - method: api.workspace.v1.RecurringWorkItemService.CreateRecurringWorkItem
+      option:
+        description: >-
+          Adds a schedule on which the list gets new work items. Needs recurring_work_item.manage and work_item.create there, and the right to every value. The caller
+          becomes responsible: the work items are created with their access. The values need a title and have to be possible in the list now. Otherwise it fails with 400 VALIDATION_FAILED on
+          the member of values, as the creation of a work item does. A parent and the work items of a custom field are not possible. It fails on a member of recurrence that the
+          pattern lacks or does not use, on endDate without any date from now on, on name for the 101st schedule of the list, and with 409 PROJECT_ARCHIVED and LIST_WITHOUT_WORKFLOW.
+        responses:
+          "201": {description: The schedule was created., schema: {jsonSchema: {ref: .api.workspace.v1.RecurringWorkItemView}}}
+    - method: api.workspace.v1.RecurringWorkItemService.UpdateRecurringWorkItem
+      option:
+        description: >-
+          Changes the given fields for the work items that are still to come. The next one is computed again from now, a paused schedule stays paused, and the caller becomes responsible. Values that the
+          caller may not view stay, and answer 403 AUTH_FORBIDDEN when the caller could not create a work item with them or names another list. Fails with 409 RECURRING_WORK_ITEM_CHANGED when
+          the schedule changed after the edit started, and otherwise as the creation does.
+    - method: api.workspace.v1.RecurringWorkItemService.PauseRecurringWorkItem
+      option:
+        description: >-
+          Stops the schedule until somebody resumes it. Everything else about it stays, and a paused one stays as it is. Needs recurring_work_item.manage, and works in an archived project.
+          Fails with 409 RECURRING_WORK_ITEM_CHANGED.
+    - method: api.workspace.v1.RecurringWorkItemService.ResumeRecurringWorkItem
+      option:
+        description: >-
+          Goes on with a paused schedule at its next date from now. What was due during the pause is left out. The caller becomes responsible and needs what the creation needs. One that is not paused stays as it is.
+          Fails with 409 RECURRING_WORK_ITEM_CHANGED, on endDate when no date is left, and otherwise as the creation does.
+    - method: api.workspace.v1.RecurringWorkItemService.DeleteRecurringWorkItem
+      option:
+        description: Deletes the schedule and leaves its work items. Needs recurring_work_item.manage, and fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "204": {description: The schedule was deleted.}
     - method: api.workspace.v1.WorkItemMoveService.PreviewWorkItemMove
       option:
         description: >-
@@ -1997,6 +2040,28 @@ openapiOptions:
       option: {jsonSchema: {required: [name]}}
     - message: api.workspace.v1.UpdateWorkItemTemplateRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.Recurrence
+      option: {jsonSchema: {required: [pattern]}}
+    - message: api.workspace.v1.RecurringDate
+      option: {jsonSchema: {required: [localTime, utcOffset, at]}}
+    - message: api.workspace.v1.RecurringWorkItemView
+      option: {jsonSchema: {required: [id, name, list, recurrence, timeZone, startDate, endDate, timeOfDay, values, hasHiddenValues, isPaused, createdAt, updatedAt]}}
+    - message: api.workspace.v1.RecurringWorkItemView.List
+      option: {jsonSchema: {required: [id, name, projectId, isAvailable]}}
+    - message: api.workspace.v1.RecurringWorkItemView.Person
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.PreviewRecurringWorkItemRequest
+      option: {jsonSchema: {required: [listId, recurrence, timeZone, startDate, timeOfDay]}}
+    - message: api.workspace.v1.RecurringWorkItemPreview
+      option: {jsonSchema: {required: [dates]}}
+    - message: api.workspace.v1.CreateRecurringWorkItemRequest
+      option: {jsonSchema: {required: [listId, name, recurrence, timeZone, startDate, timeOfDay, values]}}
+    - message: api.workspace.v1.UpdateRecurringWorkItemRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.PauseRecurringWorkItemRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ResumeRecurringWorkItemRequest
+      option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.ListAssignableMembersResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.ListAssignableMembersResponse.Member
@@ -2231,7 +2296,7 @@ openapiOptions:
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, page.view, page.create,
-          comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
       option: *workspacePermission
@@ -4458,6 +4523,94 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteWorkItemTemplateRequest.template_id
       option: *uuid
+    - field: api.workspace.v1.ListRecurringWorkItemsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListRecurringWorkItemsRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.GetRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetRecurringWorkItemRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewRecurringWorkItemRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreateRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateRecurringWorkItemRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.PauseRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PauseRecurringWorkItemRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.ResumeRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ResumeRecurringWorkItemRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteRecurringWorkItemRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.RecurringWorkItemView.id
+      option: *uuid
+    - field: api.workspace.v1.RecurringWorkItemView.List.id
+      option: *uuid
+    - field: api.workspace.v1.RecurringWorkItemView.List.project_id
+      option: *uuid
+    - field: api.workspace.v1.RecurringWorkItemView.Person.id
+      option: *uuid
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.updated_at
+      option: {description: "The updatedAt of the schedule that the caller saw. Send it exactly as received."}
+    - field: api.workspace.v1.PauseRecurringWorkItemRequest.updated_at
+      option: {description: "The updatedAt of the schedule that the caller saw. Send it exactly as received."}
+    - field: api.workspace.v1.ResumeRecurringWorkItemRequest.updated_at
+      option: {description: "The updatedAt of the schedule that the caller saw. Send it exactly as received."}
+    - field: api.workspace.v1.Recurrence.pattern
+      option: {description: "Monthly and quarterly use day, quarterly also quarterMonth, weekly uses weekdays, and custom recurs every interval units.", enum: [daily, weekly, monthly, quarterly, custom]}
+    - field: api.workspace.v1.Recurrence.weekdays
+      option: {description: "For weekly and for custom with weeks. An empty list is none."}
+    - field: api.workspace.v1.Recurrence.day
+      option: {description: "The day of the month from 1 to 31, for monthly, quarterly and custom with months. In a shorter month its last day counts."}
+    - field: api.workspace.v1.Recurrence.quarter_month
+      option: {description: "The first, second or third month of each quarter of the calendar, for quarterly."}
+    - field: api.workspace.v1.Recurrence.interval
+      option: {description: "Every how many units it recurs from the start date, 1 to 365, for custom."}
+    - field: api.workspace.v1.Recurrence.unit
+      option: {description: "For custom. The first week begins on the start date, whatever weekday that is. Of a month the calendar counts.", enum: [day, week, month]}
+    - field: api.workspace.v1.RecurringDate.local_time
+      option: {description: "The date and time that the clocks in the time zone show, such as 2040-03-14T09:30."}
+    - field: api.workspace.v1.RecurringDate.utc_offset
+      option: {description: "How far these clocks are from UTC then, such as +02:00."}
+    - field: api.workspace.v1.RecurringWorkItemView.time_zone
+      option: {description: The IANA name of the time zone in which the dates and the time count.}
+    - field: api.workspace.v1.RecurringWorkItemView.start_date
+      option: {description: As YYYY-MM-DD.}
+    - field: api.workspace.v1.RecurringWorkItemView.end_date
+      option: {description: "The last day on which it can recur, as YYYY-MM-DD. Empty for no end."}
+    - field: api.workspace.v1.RecurringWorkItemView.time_of_day
+      option: {description: "As HH:MM."}
+    - field: api.workspace.v1.RecurringWorkItemView.values
+      option: {description: What the work items start with. Those in fields that the caller may not view are missing.}
+    - field: api.workspace.v1.RecurringWorkItemView.has_hidden_values
+      option: {description: Whether there are values that the caller may not view.}
+    - field: api.workspace.v1.RecurringWorkItemView.next
+      option: {description: When the next work item is due. Absent while the schedule is paused and after its last date.}
+    - field: api.workspace.v1.RecurringWorkItemView.responsible
+      option: {description: "With whose access the schedule creates work items: who last saved or resumed it. Absent once the account is deleted."}
+    - field: api.workspace.v1.RecurringWorkItemView.List.is_available
+      option: {description: False while the list is in the Trash.}
+    - field: api.workspace.v1.PreviewRecurringWorkItemRequest.values
+      option: {description: Without them nothing checks them.}
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.end_date
+      option: {description: Empty for no end.}
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.values
+      option: {description: "They replace all former ones, except those that the caller may not view."}
     - field: api.workspace.v1.PreviewWorkItemMoveRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.PreviewWorkItemMoveRequest.list_id

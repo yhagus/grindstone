@@ -125,6 +125,10 @@
       "description": "ProjectService creates the projects of a workspace and shows each to those who\nmay see its content."
     },
     {
+      "name": "RecurringWorkItemService",
+      "description": "RecurringWorkItemService manages schedules on which a list gets new work items."
+    },
+    {
       "name": "RelationshipKindService",
       "description": "RelationshipKindService manages what links between the work items of a workspace mean."
     },
@@ -5695,6 +5699,338 @@
         ],
         "tags": [
           "ProjectService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items": {
+      "get": {
+        "description": "Lists the schedules on which a list gets new work items, by name. Without a listId those of every list where the caller holds recurring_work_item.manage. Answers 403 AUTH_FORBIDDEN without that permission, and 404 NOT_FOUND for a list that the caller does not reach.",
+        "operationId": "RecurringWorkItemService_ListRecurringWorkItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListRecurringWorkItemsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "description": "Without it those of every list where the caller manages them.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      },
+      "post": {
+        "description": "Adds a schedule on which the list gets new work items. Needs recurring_work_item.manage and work_item.create there, and the right to every value. The caller becomes responsible: the work items are created with their access. The values need a title and have to be possible in the list now. Otherwise it fails with 400 VALIDATION_FAILED on the member of values, as the creation of a work item does. A parent and the work items of a custom field are not possible. It fails on a member of recurrence that the pattern lacks or does not use, on endDate without any date from now on, on name for the 101st schedule of the list, and with 409 PROJECT_ARCHIVED and LIST_WITHOUT_WORKFLOW.",
+        "operationId": "RecurringWorkItemService_CreateRecurringWorkItem",
+        "responses": {
+          "201": {
+            "description": "The schedule was created.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RecurringWorkItemServiceCreateRecurringWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/preview": {
+      "post": {
+        "summary": "PreviewRecurringWorkItem shows when a schedule would be due, and saves nothing.",
+        "description": "Shows the next dates of a schedule, up to 10 from now, and saves nothing. It needs what the creation needs and fails like it, on the values only when they are there. A time that a clock change skips counts as if the clocks had not changed, so 02:30 becomes 03:30. Of a time that comes twice the first one counts.",
+        "operationId": "RecurringWorkItemService_PreviewRecurringWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemPreview"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RecurringWorkItemServicePreviewRecurringWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}": {
+      "get": {
+        "description": "Shows a schedule. Needs recurring_work_item.manage at its list.",
+        "operationId": "RecurringWorkItemService_GetRecurringWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      },
+      "delete": {
+        "description": "Deletes the schedule and leaves its work items. Needs recurring_work_item.manage, and fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "RecurringWorkItemService_DeleteRecurringWorkItem",
+        "responses": {
+          "204": {
+            "description": "The schedule was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields for the work items that are still to come. The next one is computed again from now, a paused schedule stays paused, and the caller becomes responsible. Values that the caller may not view stay, and answer 403 AUTH_FORBIDDEN when the caller could not create a work item with them or names another list. Fails with 409 RECURRING_WORK_ITEM_CHANGED when the schedule changed after the edit started, and otherwise as the creation does.",
+        "operationId": "RecurringWorkItemService_UpdateRecurringWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RecurringWorkItemServiceUpdateRecurringWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/pause": {
+      "post": {
+        "description": "Stops the schedule until somebody resumes it. Everything else about it stays, and a paused one stays as it is. Needs recurring_work_item.manage, and works in an archived project. Fails with 409 RECURRING_WORK_ITEM_CHANGED.",
+        "operationId": "RecurringWorkItemService_PauseRecurringWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RecurringWorkItemServicePauseRecurringWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/resume": {
+      "post": {
+        "summary": "ResumeRecurringWorkItem goes on with the next date from now. It makes up for nothing that\nthe pause left out.",
+        "description": "Goes on with a paused schedule at its next date from now. What was due during the pause is left out. The caller becomes responsible and needs what the creation needs. One that is not paused stays as it is. Fails with 409 RECURRING_WORK_ITEM_CHANGED, on endDate when no date is left, and otherwise as the creation does.",
+        "operationId": "RecurringWorkItemService_ResumeRecurringWorkItem",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecurringWorkItemView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RecurringWorkItemServiceResumeRecurringWorkItemBody"
+            }
+          }
+        ],
+        "tags": [
+          "RecurringWorkItemService"
         ]
       }
     },
@@ -11812,6 +12148,7 @@
             "time_entry.create",
             "time_entry.view_others",
             "time_entry.edit_others",
+            "recurring_work_item.manage",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -13028,6 +13365,179 @@
         "name"
       ]
     },
+    "RecurringWorkItemServiceCreateRecurringWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "recurrence": {
+          "$ref": "#/definitions/v1Recurrence"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The pattern and the exceptions are those of UpdatePreferencesRequest."
+        },
+        "startDate": {
+          "type": "string"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Empty for no end."
+        },
+        "timeOfDay": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "They need a title."
+        }
+      },
+      "required": [
+        "listId",
+        "name",
+        "recurrence",
+        "timeZone",
+        "startDate",
+        "timeOfDay",
+        "values"
+      ]
+    },
+    "RecurringWorkItemServicePauseRecurringWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the schedule that the caller saw. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "RecurringWorkItemServicePreviewRecurringWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "recurrence": {
+          "$ref": "#/definitions/v1Recurrence"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The pattern and the exceptions are those of UpdatePreferencesRequest."
+        },
+        "startDate": {
+          "type": "string"
+        },
+        "endDate": {
+          "type": "string"
+        },
+        "timeOfDay": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "Without them nothing checks them."
+        }
+      },
+      "description": "PreviewRecurringWorkItemRequest has the members of CreateRecurringWorkItemRequest that decide\nabout dates and work items.",
+      "required": [
+        "listId",
+        "recurrence",
+        "timeZone",
+        "startDate",
+        "timeOfDay"
+      ]
+    },
+    "RecurringWorkItemServiceResumeRecurringWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the schedule that the caller saw. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "RecurringWorkItemServiceUpdateRecurringWorkItemBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the schedule that the caller saw. Send it exactly as received."
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "recurrence": {
+          "$ref": "#/definitions/v1Recurrence"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The pattern and the exceptions are those of UpdatePreferencesRequest."
+        },
+        "startDate": {
+          "type": "string"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Empty for no end."
+        },
+        "timeOfDay": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "They replace all former ones, except those that the caller may not view."
+        }
+      },
+      "description": "UpdateRecurringWorkItemRequest changes the fields that are present, for the work items that\nare still to come.",
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "RecurringWorkItemViewList": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "isAvailable": {
+          "type": "boolean",
+          "description": "False while the list is in the Trash."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "projectId",
+        "isAvailable"
+      ]
+    },
     "RelationshipKindServiceCreateRelationshipKindBody": {
       "type": "object",
       "properties": {
@@ -13818,6 +14328,7 @@
               "time_entry.create",
               "time_entry.view_others",
               "time_entry.edit_others",
+              "recurring_work_item.manage",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -13911,6 +14422,7 @@
               "time_entry.create",
               "time_entry.view_others",
               "time_entry.edit_others",
+              "recurring_work_item.manage",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -17787,6 +18299,14 @@
         "limit"
       ]
     },
+    "v1ListRecurringWorkItemsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1RecurringWorkItemView"
+      },
+      "description": "By name."
+    },
     "v1ListRemindersResponse": {
       "type": "object",
       "properties": {
@@ -18696,6 +19216,7 @@
               "time_entry.create",
               "time_entry.view_others",
               "time_entry.edit_others",
+              "recurring_work_item.manage",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -19191,6 +19712,7 @@
               "time_entry.create",
               "time_entry.view_others",
               "time_entry.edit_others",
+              "recurring_work_item.manage",
               "attachment.create",
               "work_item.view",
               "work_item.view_field",
@@ -19371,6 +19893,189 @@
         "workspace",
         "createdAt",
         "expiresAt"
+      ]
+    },
+    "v1Recurrence": {
+      "type": "object",
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "enum": [
+            "daily",
+            "weekly",
+            "monthly",
+            "quarterly",
+            "custom"
+          ],
+          "description": "Monthly and quarterly use day, quarterly also quarterMonth, weekly uses weekdays, and custom recurs every interval units."
+        },
+        "weekdays": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "For weekly and for custom with weeks. An empty list is none."
+        },
+        "day": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The day of the month from 1 to 31, for monthly, quarterly and custom with months. In a shorter month its last day counts."
+        },
+        "quarterMonth": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The first, second or third month of each quarter of the calendar, for quarterly."
+        },
+        "interval": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Every how many units it recurs from the start date, 1 to 365, for custom."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month"
+          ],
+          "description": "For custom. The first week begins on the start date, whatever weekday that is. Of a month the calendar counts."
+        }
+      },
+      "description": "Recurrence is a pattern of dates. A member that the pattern does not use is absent.",
+      "required": [
+        "pattern"
+      ]
+    },
+    "v1RecurringDate": {
+      "type": "object",
+      "properties": {
+        "localTime": {
+          "type": "string",
+          "description": "The date and time that the clocks in the time zone show, such as 2040-03-14T09:30."
+        },
+        "utcOffset": {
+          "type": "string",
+          "description": "How far these clocks are from UTC then, such as +02:00."
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "RecurringDate is one date of a schedule.",
+      "required": [
+        "localTime",
+        "utcOffset",
+        "at"
+      ]
+    },
+    "v1RecurringWorkItemPreview": {
+      "type": "object",
+      "properties": {
+        "dates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RecurringDate"
+          },
+          "description": "The next ones from now, up to 10."
+        }
+      },
+      "required": [
+        "dates"
+      ]
+    },
+    "v1RecurringWorkItemView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "list": {
+          "$ref": "#/definitions/RecurringWorkItemViewList",
+          "description": "The list that gets the work items."
+        },
+        "recurrence": {
+          "$ref": "#/definitions/v1Recurrence"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The IANA name of the time zone in which the dates and the time count."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "As YYYY-MM-DD."
+        },
+        "endDate": {
+          "type": "string",
+          "description": "The last day on which it can recur, as YYYY-MM-DD. Empty for no end."
+        },
+        "timeOfDay": {
+          "type": "string",
+          "description": "As HH:MM."
+        },
+        "values": {
+          "$ref": "#/definitions/v1SavedWorkItemValues",
+          "description": "What the work items start with. Those in fields that the caller may not view are missing."
+        },
+        "hasHiddenValues": {
+          "type": "boolean",
+          "description": "Whether there are values that the caller may not view."
+        },
+        "isPaused": {
+          "type": "boolean"
+        },
+        "next": {
+          "$ref": "#/definitions/v1RecurringDate",
+          "description": "When the next work item is due. Absent while the schedule is paused and after its last date."
+        },
+        "responsible": {
+          "$ref": "#/definitions/v1RecurringWorkItemViewPerson",
+          "description": "With whose access the schedule creates work items: who last saved or resumed it. Absent once the account is deleted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "list",
+        "recurrence",
+        "timeZone",
+        "startDate",
+        "endDate",
+        "timeOfDay",
+        "values",
+        "hasHiddenValues",
+        "isPaused",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1RecurringWorkItemViewPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
       ]
     },
     "v1RefreshRequest": {
@@ -22486,6 +23191,7 @@
             "time_entry.create",
             "time_entry.view_others",
             "time_entry.edit_others",
+            "recurring_work_item.manage",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -22639,6 +23345,7 @@
             "time_entry.create",
             "time_entry.view_others",
             "time_entry.edit_others",
+            "recurring_work_item.manage",
             "attachment.create",
             "work_item.view",
             "work_item.view_field",
@@ -22870,6 +23577,7 @@
             "TIMER_NOT_RUNNING",
             "TIMER_NOT_PAUSED",
             "TIMER_NOT_STOPPED",
+            "RECURRING_WORK_ITEM_CHANGED",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",

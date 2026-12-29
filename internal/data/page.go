@@ -140,7 +140,7 @@ func (s *Store) Pages(ctx context.Context, workspaceID string) ([]biz.Page, erro
 // PagesByID implements the reading of favorites in biz.NavigationSnapshot.
 func (s *Store) PagesByID(ctx context.Context, workspaceID string, ids []string) ([]biz.Page, error) {
 	db := s.db.WithContext(ctx)
-	return findPages(db, currentPages(db, workspaceID).Where("pages.id IN ?", wellFormed(ids)))
+	return findPages(db, currentPages(db, workspaceID).Where("pages.id = ANY(?::uuid[])", anyOf(wellFormed(ids))))
 }
 
 // PagesAbove implements the reading of breadcrumbs in biz.PageSnapshot.

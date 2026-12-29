@@ -18,6 +18,8 @@ type Services struct {
 	Projects           *service.ProjectService
 	Trees              *service.TreeService
 	Pages              *service.PageService
+	PageAttachments    *service.PageAttachmentService
+	PageTemplates      *service.PageTemplateService
 	Trash              *service.TrashService
 	StatusCategories   *service.StatusCategoryService
 	WorkItemTypes      *service.WorkItemTypeService

@@ -65,3 +65,15 @@ func (s *State) StoredFiles(t *testing.T, workspaceID string) []string {
 	}
 	return files
 }
+
+// PageObjectKey is ObjectKey for an attachment of a page.
+func (s *State) PageObjectKey(t *testing.T, attachmentID string) string {
+	t.Helper()
+	var key string
+	err := s.db.QueryRowContext(t.Context(), `SELECT object_key FROM stored_files JOIN page_attachments AS attachment ON attachment.file_id = stored_files.id
+		WHERE attachment.id = $1`, attachmentID).Scan(&key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}

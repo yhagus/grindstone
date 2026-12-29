@@ -25,8 +25,14 @@ type CommentUsecase struct {
 	Items WorkItemUsecase
 }
 
+// discussionPlaceReader reads the work item of a discussion and what decides about access to it.
+type discussionPlaceReader interface {
+	ProjectReader
+	workItemReader
+}
+
 // openDiscussion returns the work item with itemID, or NotFound unless the actor may view it.
-func openDiscussion(ctx context.Context, r uploadChecker, actor Actor, workspaceID, itemID string) (discussion, error) {
+func openDiscussion(ctx context.Context, r discussionPlaceReader, actor Actor, workspaceID, itemID string) (discussion, error) {
 	i, err := r.WorkItem(ctx, workspaceID, strings.ToLower(itemID))
 	if err != nil {
 		return discussion{}, err

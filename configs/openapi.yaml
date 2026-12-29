@@ -1333,8 +1333,10 @@ openapiOptions:
       option:
         description: >-
           Creates a page that the caller owns, last among those with the same parent, which is a project, a folder or another
-          page. Needs page.view and page.create there. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open
-          the parent, and with 409 PROJECT_ARCHIVED in an archived project.
+          page. Needs page.view and page.create there. With a templateId the page starts with a copy of the template and files of
+          its own, and later changes of one do not reach the other. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open
+          the parent, on templateId unless the template belongs to the workspace or to the project of the page, and with 409
+          PROJECT_ARCHIVED in an archived project.
         responses:
           "201": {description: The page was created., schema: {jsonSchema: {ref: .api.workspace.v1.PageView}}}
     - method: api.workspace.v1.PageService.GetPage
@@ -1348,6 +1350,99 @@ openapiOptions:
           Reads what is on a page, with every edit that an editor was told is stored. Needs page.view. Answers 404 NOT_FOUND for a
           page that the caller may not view, like an unknown one. Edits go through the WebSocket at the same address with /live
           in place of /content, which README.md describes.
+    - method: api.workspace.v1.PageService.ListPageReferences
+      option:
+        description: >-
+          Names what the page refers to: the people mentioned, pages, work items, and the files of images, videos and file blocks,
+          each once in the order of the content. The content itself holds only their IDs. available tells whether the caller may see
+          it now. A person is available while they can open the page. For everything else there is no name, also when nothing has the
+          ID. A reference gives nobody access. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view.
+    - method: api.workspace.v1.PageAttachmentService.ListPageAttachments
+      option:
+        description: >-
+          Lists the completed files of a page, the newest first. Needs page.view. limits tell what the next upload has to respect,
+          and are absent unless canAdd is true and the installation has object storage. Answers 404 NOT_FOUND for a page that the
+          caller may not view.
+    - method: api.workspace.v1.PageAttachmentService.CreatePageAttachment
+      option:
+        description: >-
+          Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and
+          then confirm the attachment. Nobody sees it before that. Needs page.edit, and attachment.create too unless the audience
+          of a private or restricted page decides. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file
+          that the limits rule out, with 409 ATTACHMENT_LIMIT when the page has 200 files, with 409 ATTACHMENT_QUOTA_EXCEEDED
+          when the workspace has no room, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.
+        responses:
+          "201": {description: The room was reserved., schema: {jsonSchema: {ref: .api.workspace.v1.AttachmentUpload}}}
+    - method: api.workspace.v1.PageAttachmentService.ConfirmPageAttachment
+      option:
+        description: >-
+          Completes an upload after checking what arrived. A second confirmation answers with the same file and changes nothing.
+          Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another page. Fails
+          with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409 ATTACHMENT_MISMATCH for another size or type,
+          which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end, with 409 PROJECT_ARCHIVED, and with 503
+          SERVICE_UNAVAILABLE when the object storage does not answer.
+    - method: api.workspace.v1.PageAttachmentService.RenewPageUploadLink
+      option:
+        description: >-
+          Answers with another link for an upload of the caller that is not complete, to try a transfer again. The reservation
+          still ends at expiresAt. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or
+          for another page. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409 ATTACHMENT_EXPIRED after the end
+          of the reservation, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.
+    - method: api.workspace.v1.PageAttachmentService.CancelPageUpload
+      option:
+        description: >-
+          Ends an upload of the caller that is not complete, frees its room at once and removes what was sent. A repeated call
+          changes nothing. Needs page.view alone. Answers 404 NOT_FOUND for the upload of somebody else or for another page, and
+          for one that ended and was cleaned up. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503
+          SERVICE_UNAVAILABLE without object storage.
+        responses: *empty
+    - method: api.workspace.v1.PageAttachmentService.CreatePageDownloadLink
+      option:
+        description: >-
+          Answers with a link for the bytes of a completed file, under its name. The link takes requests for 60 seconds at most,
+          and a transfer that started by then may finish. Needs page.view now. Answers 404 NOT_FOUND for a file that is not
+          complete or belongs to another page, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not
+          answer and when it lacks the bytes.
+    - method: api.workspace.v1.PageTemplateService.ListPageTemplates
+      option:
+        description: >-
+          Lists templates by name. With a parentKind and a parentId those of the workspace and of its project, for whoever may
+          create pages there. Fails as the creation of a page there does. Without them those that the caller manages, with
+          workspace.update in the workspace or project.update in a project.
+    - method: api.workspace.v1.PageTemplateService.CreatePageTemplate
+      option:
+        description: >-
+          Adds a template for the pages of a project, which needs project.update there, or of the workspace, which needs
+          workspace.update. With a pageId it gets a copy of what is on that page now, with files of its own, and otherwise it is
+          empty. Whoever may create a page then can read the copy, also when they may not view that page. Fails with 400
+          VALIDATION_FAILED on pageId unless the caller can open the page, and on name for the 101st template of the project or
+          workspace, and with 409 PROJECT_ARCHIVED.
+        responses:
+          "201": {description: The template was created., schema: {jsonSchema: {ref: .api.workspace.v1.PageTemplateView}}}
+    - method: api.workspace.v1.PageTemplateService.GetPageTemplateContent
+      option:
+        description: >-
+          Reads what pages from the template start with, and names what that refers to as the references of a page do. Give the
+          parentKind and parentId of the page to create, or neither to read a template that the caller manages. Answers 404 NOT_FOUND for a
+          template that the list for the same parent lacks.
+    - method: api.workspace.v1.PageTemplateService.UpdatePageTemplate
+      option:
+        description: >-
+          Changes the given fields. A pageId replaces the content with a copy of what is on that page now, and content with
+          another document, which can use the files that the template has. Pages from the template stay as they are. Fails with
+          400 VALIDATION_FAILED on pageId unless the caller can open the page, on content for one that the editor cannot show, for one
+          that is larger than PAGE_MAX_SIZE_KB and for one beside a pageId, with 409 PAGE_TEMPLATE_CHANGED when the template changed after the edit
+          started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageTemplateService.DeletePageTemplate
+      option:
+        description: Deletes the template. Pages from it stay. Fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "204": {description: The template was deleted.}
+    - method: api.workspace.v1.PageTemplateService.CreatePageTemplateDownloadLink
+      option:
+        description: >-
+          Answers with a link for the bytes of a file to which the template refers, as that of a page does. Give the parentKind and parentId
+          of the page to create, or neither for a template that the caller manages.
     - method: api.workspace.v1.PageService.UpdatePage
       option:
         description: >-
@@ -2131,6 +2226,20 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.PageContentView
       option: {jsonSchema: {required: [revision, content, text]}}
+    - message: api.workspace.v1.PageReferences
+      option: {jsonSchema: {required: [revision, items]}}
+    - message: api.workspace.v1.PageReference
+      option: {jsonSchema: {required: [kind, id, available]}}
+    - message: api.workspace.v1.CreatePageAttachmentRequest
+      option: {jsonSchema: {required: [name, contentType, sizeBytes]}}
+    - message: api.workspace.v1.PageTemplateView
+      option: {jsonSchema: {required: [id, projectId, name, description, updatedAt]}}
+    - message: api.workspace.v1.PageTemplateContentView
+      option: {jsonSchema: {required: [updatedAt, content, references]}}
+    - message: api.workspace.v1.CreatePageTemplateRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.UpdatePageTemplateRequest
+      option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.PageView
       option:
         jsonSchema: {required: [id, projectId, parentKind, parentId, title, icon, visibility, permissions, ancestors, createdAt, updatedAt]}
@@ -2511,6 +2620,22 @@ openapiOptions:
       option: {description: "Every feature once, in the new order. One that is not available yet can be set in advance."}
     - field: api.workspace.v1.PageContentView.content
       option: {description: 'The document as the editor reads it: type is "doc" and content holds the blocks.'}
+    - field: api.workspace.v1.PageTemplateContentView.content
+      option: {description: 'The document as the editor reads it: type is "doc" and content holds the blocks.'}
+    - field: api.workspace.v1.ListPageTemplatesRequest.parent_kind
+      option: {enum: [project, folder, page]}
+    - field: api.workspace.v1.GetPageTemplateContentRequest.parent_kind
+      option: {enum: [project, folder, page]}
+    - field: api.workspace.v1.CreatePageTemplateDownloadLinkRequest.parent_kind
+      option: {enum: [project, folder, page]}
+    - field: api.workspace.v1.PageReference.kind
+      option: {enum: [user, page, work_item, attachment]}
+    - field: api.workspace.v1.PageReference.size_bytes
+      option: {type: [INTEGER], format: int64}
+    - field: api.workspace.v1.CreatePageAttachmentRequest.size_bytes
+      option: {type: [INTEGER], format: int64}
+    - field: api.workspace.v1.UpdatePageTemplateRequest.updated_at
+      option: {description: The updatedAt of the template that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.PageView.permissions
       option: &pagePermission {enum: [page.view, page.create, page.comment, page.edit, page.share, page.delete]}
     - field: api.workspace.v1.Tree.Page.permissions
@@ -4650,6 +4775,80 @@ openapiOptions:
     - field: api.workspace.v1.Tree.Project.id
       option: *uuid
     - field: api.workspace.v1.Tree.Node.id
+      option: *uuid
+    - field: api.workspace.v1.PageReference.id
+      option: *uuid
+    - field: api.workspace.v1.PageTemplateView.id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageReferencesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageReferencesRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageAttachmentsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageAttachmentsRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageAttachmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageAttachmentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmPageAttachmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmPageAttachmentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmPageAttachmentRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.RenewPageUploadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RenewPageUploadLinkRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.RenewPageUploadLinkRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CancelPageUploadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CancelPageUploadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CancelPageUploadRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageDownloadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageDownloadLinkRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageDownloadLinkRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageTemplatesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageTemplatesRequest.parent_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageTemplateContentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageTemplateContentRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageTemplateContentRequest.parent_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageTemplateRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageTemplateRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageTemplateRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageTemplateRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageTemplateRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateDownloadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateDownloadLinkRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateDownloadLinkRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateDownloadLinkRequest.parent_id
       option: *uuid
     - field: api.workspace.v1.PageView.id
       option: *uuid

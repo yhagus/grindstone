@@ -121,6 +121,14 @@
       "description": "PageService arranges the pages of a workspace and says who can open each. A page\nthat the caller may not view is unknown to every operation."
     },
     {
+      "name": "PageAttachmentService",
+      "description": "PageAttachmentService attaches private files to the pages of a workspace, as\nAttachmentService does to its work items."
+    },
+    {
+      "name": "PageTemplateService",
+      "description": "PageTemplateService manages what new pages can start with. PageService.CreatePage makes a page\nfrom a template."
+    },
+    {
       "name": "WorkflowService",
       "description": "WorkflowService manages the workflows that the projects and lists of a workspace\ncan use. TreeService tells which one a list has."
     },
@@ -3496,6 +3504,288 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/page-templates": {
+      "get": {
+        "description": "Lists templates by name. With a parentKind and a parentId those of the workspace and of its project, for whoever may create pages there. Fails as the creation of a page there does. Without them those that the caller manages, with workspace.update in the workspace or project.update in a project.",
+        "operationId": "PageTemplateService_ListPageTemplates",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPageTemplatesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "parentKind",
+            "description": "Where a page is to start. Without it the answer holds those that the caller manages.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "project",
+              "folder",
+              "page"
+            ]
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      },
+      "post": {
+        "description": "Adds a template for the pages of a project, which needs project.update there, or of the workspace, which needs workspace.update. With a pageId it gets a copy of what is on that page now, with files of its own, and otherwise it is empty. Whoever may create a page then can read the copy, also when they may not view that page. Fails with 400 VALIDATION_FAILED on pageId unless the caller can open the page, and on name for the 101st template of the project or workspace, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageTemplateService_CreatePageTemplate",
+        "responses": {
+          "201": {
+            "description": "The template was created.",
+            "schema": {
+              "$ref": "#/definitions/v1PageTemplateView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageTemplateServiceCreatePageTemplateBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}": {
+      "delete": {
+        "description": "Deletes the template. Pages from it stay. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageTemplateService_DeletePageTemplate",
+        "responses": {
+          "204": {
+            "description": "The template was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. A pageId replaces the content with a copy of what is on that page now, and content with another document, which can use the files that the template has. Pages from the template stay as they are. Fails with 400 VALIDATION_FAILED on pageId unless the caller can open the page, on content for one that the editor cannot show, for one that is larger than PAGE_MAX_SIZE_KB and for one beside a pageId, with 409 PAGE_TEMPLATE_CHANGED when the template changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageTemplateService_UpdatePageTemplate",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageTemplateView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageTemplateServiceUpdatePageTemplateBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}/attachments/{attachmentId}/download-link": {
+      "post": {
+        "description": "Answers with a link for the bytes of a file to which the template refers, as that of a page does. Give the parentKind and parentId of the page to create, or neither for a template that the caller manages.",
+        "operationId": "PageTemplateService_CreatePageTemplateDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/PageTemplateServiceCreatePageTemplateDownloadLinkBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}/content": {
+      "get": {
+        "description": "Reads what pages from the template start with, and names what that refers to as the references of a page do. Give the parentKind and parentId of the page to create, or neither to read a template that the caller manages. Answers 404 NOT_FOUND for a template that the list for the same parent lacks.",
+        "operationId": "PageTemplateService_GetPageTemplateContent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageTemplateContentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "parentKind",
+            "description": "Where a page is to start. Without it the template has to be one that the caller manages.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "project",
+              "folder",
+              "page"
+            ]
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageTemplateService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/pages": {
       "get": {
         "description": "Finds the pages that the caller may view by a part of their title or of the text on them, in the order of the titles, wherever they are. The text is a few seconds behind what people write. The total counts no others. Answers 404 NOT_FOUND to anyone who is not a member.",
@@ -3551,7 +3841,7 @@
         ]
       },
       "post": {
-        "description": "Creates a page that the caller owns, last among those with the same parent, which is a project, a folder or another page. Needs page.view and page.create there. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, and with 409 PROJECT_ARCHIVED in an archived project.",
+        "description": "Creates a page that the caller owns, last among those with the same parent, which is a project, a folder or another page. Needs page.view and page.create there. With a templateId the page starts with a copy of the template and files of its own, and later changes of one do not reach the other. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, on templateId unless the template belongs to the workspace or to the project of the page, and with 409 PROJECT_ARCHIVED in an archived project.",
         "operationId": "PageService_CreatePage",
         "responses": {
           "201": {
@@ -3708,6 +3998,271 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments": {
+      "get": {
+        "description": "Lists the completed files of a page, the newest first. Needs page.view. limits tell what the next upload has to respect, and are absent unless canAdd is true and the installation has object storage. Answers 404 NOT_FOUND for a page that the caller may not view.",
+        "operationId": "PageAttachmentService_ListPageAttachments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Attachments"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      },
+      "post": {
+        "description": "Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and then confirm the attachment. Nobody sees it before that. Needs page.edit, and attachment.create too unless the audience of a private or restricted page decides. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file that the limits rule out, with 409 ATTACHMENT_LIMIT when the page has 200 files, with 409 ATTACHMENT_QUOTA_EXCEEDED when the workspace has no room, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "PageAttachmentService_CreatePageAttachment",
+        "responses": {
+          "201": {
+            "description": "The room was reserved.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentUpload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageAttachmentServiceCreatePageAttachmentBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}": {
+      "delete": {
+        "description": "Ends an upload of the caller that is not complete, frees its room at once and removes what was sent. A repeated call changes nothing. Needs page.view alone. Answers 404 NOT_FOUND for the upload of somebody else or for another page, and for one that ended and was cleaned up. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "PageAttachmentService_CancelPageUpload",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/confirmation": {
+      "post": {
+        "description": "Completes an upload after checking what arrived. A second confirmation answers with the same file and changes nothing. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another page. Fails with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409 ATTACHMENT_MISMATCH for another size or type, which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE when the object storage does not answer.",
+        "operationId": "PageAttachmentService_ConfirmPageAttachment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/download-link": {
+      "post": {
+        "description": "Answers with a link for the bytes of a completed file, under its name. The link takes requests for 60 seconds at most, and a transfer that started by then may finish. Needs page.view now. Answers 404 NOT_FOUND for a file that is not complete or belongs to another page, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not answer and when it lacks the bytes.",
+        "operationId": "PageAttachmentService_CreatePageDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/upload-link": {
+      "post": {
+        "description": "Answers with another link for an upload of the caller that is not complete, to try a transfer again. The reservation still ends at expiresAt. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another page. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409 ATTACHMENT_EXPIRED after the end of the reservation, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "PageAttachmentService_RenewPageUploadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentUpload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageAttachmentService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/content": {
       "get": {
         "summary": "GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.",
@@ -3788,6 +4343,46 @@
             "schema": {
               "$ref": "#/definitions/PageServiceMovePageBody"
             }
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/references": {
+      "get": {
+        "summary": "ListPageReferences names what the content of the page refers to, as far as the caller may know it now.",
+        "description": "Names what the page refers to: the people mentioned, pages, work items, and the files of images, videos and file blocks, each once in the order of the content. The content itself holds only their IDs. available tells whether the caller may see it now. A person is available while they can open the page. For everything else there is no name, also when nothing has the ID. A reference gives nobody access. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view.",
+        "operationId": "PageService_ListPageReferences",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageReferences"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -12640,6 +13235,27 @@
         }
       }
     },
+    "PageAttachmentServiceCreatePageAttachmentBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Without control characters."
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "name",
+        "contentType",
+        "sizeBytes"
+      ]
+    },
     "PageServiceCreatePageBody": {
       "type": "object",
       "properties": {
@@ -12672,6 +13288,11 @@
             "private"
           ],
           "description": "Defaults to inherited."
+        },
+        "templateId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The template whose content the page starts with. Without it the page is empty."
         }
       },
       "required": [
@@ -12761,6 +13382,79 @@
           "pattern": "^[a-z0-9-]{0,64}$"
         }
       },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "PageTemplateServiceCreatePageTemplateBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "description": "The project whose pages can start with it. Empty for every page of the workspace. It never changes."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The page whose content the template copies. Without it the template is empty."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "PageTemplateServiceCreatePageTemplateDownloadLinkBody": {
+      "type": "object",
+      "properties": {
+        "parentKind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ],
+          "description": "Where a page is to start. Without it the template has to be one that the caller manages."
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "PageTemplateServiceUpdatePageTemplateBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the template that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The page whose present content replaces that of the template."
+        },
+        "content": {
+          "type": "object",
+          "description": "Replaces the content, in the JSON form of the editor. Name no page_id with it. Files that it no longer names leave the template.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        }
+      },
+      "description": "UpdatePageTemplateRequest changes the fields that are present.",
       "required": [
         "updatedAt"
       ]
@@ -17739,6 +18433,14 @@
         "$ref": "#/definitions/v1SessionView"
       }
     },
+    "v1ListPageTemplatesResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1PageTemplateView"
+      },
+      "description": "By name."
+    },
     "v1ListPagesResponse": {
       "type": "object",
       "properties": {
@@ -19074,6 +19776,73 @@
         "name"
       ]
     },
+    "v1PageReference": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "user",
+            "page",
+            "work_item",
+            "attachment"
+          ],
+          "description": "user for a mention, page, work_item, or attachment for an image, a video and a file."
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether the caller may see it now. Otherwise nothing but the ID is there, which is also so for an ID that nothing has."
+        },
+        "name": {
+          "type": "string",
+          "description": "The present name or title. Absent unless it is available."
+        },
+        "key": {
+          "type": "string",
+          "description": "The present key of a work item. Absent for anything else."
+        },
+        "contentType": {
+          "type": "string",
+          "description": "The media type and size of a file. Absent for anything else."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "A whole number, like AttachmentView.size_bytes."
+        }
+      },
+      "description": "PageReference is something to which the nodes of a content refer by its ID.",
+      "required": [
+        "kind",
+        "id",
+        "available"
+      ]
+    },
+    "v1PageReferences": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageReference"
+          }
+        }
+      },
+      "description": "PageReferences are what a page refers to at one revision, each once.",
+      "required": [
+        "revision",
+        "items"
+      ]
+    },
     "v1PageSharing": {
       "type": "object",
       "properties": {
@@ -19148,6 +19917,67 @@
         "name",
         "email",
         "permissions"
+      ]
+    },
+    "v1PageTemplateContentView": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "That of the template."
+        },
+        "content": {
+          "type": "object",
+          "description": "The document as the editor reads it: type is \"doc\" and content holds the blocks.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageReference"
+          },
+          "description": "What the content refers to, as far as the caller may know it now. The files are those of the template."
+        }
+      },
+      "description": "PageTemplateContentView is what pages from a template start with.",
+      "required": [
+        "updatedAt",
+        "content",
+        "references"
+      ]
+    },
+    "v1PageTemplateView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Empty for a template of the whole workspace."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "name",
+        "description",
+        "updatedAt"
       ]
     },
     "v1PageView": {
@@ -23085,6 +23915,7 @@
             "PROJECT_ARCHIVED",
             "TREE_CHANGED",
             "PAGE_CHANGED",
+            "PAGE_TEMPLATE_CHANGED",
             "MOVE_INTO_DESCENDANT",
             "MOVE_OUTSIDE_PROJECT",
             "RESTORE_PARENT_UNAVAILABLE",

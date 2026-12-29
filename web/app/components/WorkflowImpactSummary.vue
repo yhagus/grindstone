@@ -12,6 +12,8 @@ const props = withDefaults(
     staying?: readonly WorkflowStatus[];
     /** Whether the API names the roles to the user. Otherwise it leaves them out. */
     canSeeRoles: boolean;
+    /** Whether the statuses are gone afterwards, and not only for the lists that are affected. */
+    isRetirement?: boolean;
   }>(),
   { staying: () => [] },
 );
@@ -108,7 +110,11 @@ const transitions = computed(() => nameImpactedTransitions(props.impact, props.s
           {{ messages.impact.hiddenAutomationRules(impact.hiddenAutomationRules) }}
         </li>
       </WorkflowImpactGroup>
-      <p class="text-muted-foreground">{{ messages.impact.automationRulesStop }}</p>
+      <p class="text-muted-foreground">
+        {{
+          isRetirement ? messages.impact.automationRulesStop : messages.impact.automationRulesMiss
+        }}
+      </p>
     </template>
   </div>
 </template>

@@ -49,8 +49,6 @@ const activeOptionId = ref<string>();
 const fileOptions = computed((): RichTextOption[] =>
   (props.files ?? []).map(({ id, name }) => ({ id, name })),
 );
-/** The address in the open form for links, which is `undefined` for a new one. */
-const linkForm = shallowRef<{ address: string | undefined }>();
 
 const source = createRichTextSource();
 /** The Markdown of what the editor shows. */
@@ -76,6 +74,7 @@ const editor = new Editor({
   },
 });
 source.load(editor.state.doc, parsed);
+const { linkForm, toggleLinkForm, closeLinkForm, applyLink, removeLink } = useRichTextLinks(editor);
 onMounted(() => emit("ready"));
 onBeforeUnmount(() => editor.destroy());
 
@@ -242,32 +241,6 @@ function startAttachment(): void {
   editor.commands.focus();
   const { from, to } = editor.state.selection;
   openPicker({ kind: "files", range: { from, to } });
-}
-
-function toggleLinkForm(): void {
-  if (linkForm.value) return closeLinkForm();
-  const { href } = editor.getAttributes("link");
-  linkForm.value = { address: typeof href === "string" ? href : undefined };
-}
-
-function closeLinkForm(): void {
-  linkForm.value = undefined;
-  editor.commands.focus();
-}
-
-function applyLink(href: string): void {
-  const isNew = editor.state.selection.empty && !editor.isActive("link");
-  const chain = editor.chain().focus();
-  if (isNew) {
-    chain.insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] });
-  } else chain.extendMarkRange("link").setLink({ href });
-  chain.run();
-  linkForm.value = undefined;
-}
-
-function removeLink(): void {
-  editor.chain().focus().extendMarkRange("link").unsetLink().run();
-  linkForm.value = undefined;
 }
 </script>
 

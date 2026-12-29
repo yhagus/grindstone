@@ -176,7 +176,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "attachment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -421,6 +421,24 @@ var (
 		"startDate": text, "endDate": text, "timeOfDay": text, "values": *savedItemValues, "hasHiddenValues": boolean, "isPaused": boolean, "next?": *recurringDate,
 		"responsible?": *object(map[string]shape{"id": id, "name": text}), "createdAt": instant, "updatedAt": instant,
 	})
+	timesheetFormat  = oneOf("csv", "xlsx", "pdf")
+	timesheetWeekday = oneOf("monday", "saturday", "sunday")
+	workedTimeView   = object(map[string]shape{
+		"seconds": integer, "days": arrayOf(*object(map[string]shape{"date": text, "seconds": integer})), "weeks": arrayOf(*object(map[string]shape{"startDate": text, "seconds": integer})),
+	})
+	timesheetProjectView = object(map[string]shape{"id": id, "name": text})
+	timesheetView        = object(map[string]shape{
+		"from": text, "to": text, "timeZone": text, "firstWeekday": timesheetWeekday, "generatedAt": instant, "hoursPerDay": integer, "total": *workedTimeView, "canExport": boolean,
+		"rows":     arrayOf(*object(map[string]shape{"person?": *object(map[string]shape{"id": id, "name": text}), "project": *timesheetProjectView, "time": *workedTimeView})),
+		"people":   arrayOf(*object(map[string]shape{"person?": *object(map[string]shape{"id": id, "name": text}), "time": *workedTimeView})),
+		"projects": arrayOf(*object(map[string]shape{"project": *timesheetProjectView, "time": *workedTimeView})),
+		"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text, "project": *timesheetProjectView, "seconds": integer, "recordedSeconds": integer,
+			"estimate?": *object(map[string]shape{"label": text, "unit?": estimationUnit, "seconds?": integer, "differenceSeconds?": integer})})),
+	})
+	timesheetExportView = object(map[string]shape{
+		"id": id, "format": timesheetFormat, "from": text, "to": text, "timeZone": text, "firstWeekday": timesheetWeekday, "projectId?": id, "personId?": id,
+		"state": oneOf("pending", "ready", "failed"), "failure?": oneOf("TOO_LARGE", "ACCESS_LOST", "GENERATION_FAILED"), "sizeBytes?": integer, "generatedAt?": instant, "createdAt": instant, "expiresAt": instant,
+	})
 	inboxView    = oneOf("all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived")
 	inboxCounted = object(map[string]shape{"all": integer, "unread": integer, "mentions": integer, "replies": integer, "assignedComments": integer, "assignedWorkItems": integer,
 		"reminders": integer, "snoozed": integer, "archived": integer})
@@ -571,7 +589,7 @@ var (
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
 			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
-			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED", "RECURRING_WORK_ITEM_CHANGED",
+			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED", "RECURRING_WORK_ITEM_CHANGED", "TIMESHEET_TOO_LARGE", "TIMESHEET_EXPORT_LIMIT", "TIMESHEET_EXPORT_NOT_READY", "TIMESHEET_EXPORT_OUTDATED",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
@@ -975,6 +993,12 @@ var operations = map[string]operation{
 	"WorkItemTemplateService_UpdateWorkItemTemplate": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}", status: 200, reply: workItemTemplateView,
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "values?": *savedItemValues})},
 	"WorkItemTemplateService_DeleteWorkItemTemplate": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}", status: 204},
+	"TimesheetService_GetTimesheet": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/timesheet", status: 200, reply: timesheetView,
+		query: map[string]shape{"from": text, "to": text, "projectId": id, "personId": id, "timeZone": text}},
+	"TimesheetService_ListTimesheetExports": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/timesheet-exports", status: 200, reply: new(arrayOf(*timesheetExportView))},
+	"TimesheetService_CreateTimesheetExport": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/timesheet-exports", status: 201, reply: timesheetExportView,
+		request: object(map[string]shape{"format": timesheetFormat, "from": text, "to": text, "projectId?": id, "personId?": id, "timeZone?": text})},
+	"TimesheetService_CreateTimesheetDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/timesheet-exports/{exportId}/download-link", status: 200, reply: attachmentDownload},
 	"RecurringWorkItemService_ListRecurringWorkItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/recurring-work-items", status: 200, reply: new(arrayOf(*recurringWorkItemView)),
 		query: map[string]shape{"listId": id}},
 	"RecurringWorkItemService_GetRecurringWorkItem": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}", status: 200, reply: recurringWorkItemView},
@@ -2024,6 +2048,20 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "TimeEntryService_UpdateTimeEntry", request{token: owner, params: entryID, body: `{"updatedAt":"` + field(t, ended, "updatedAt") + spans})
 	c.ok(t, "TimeEntryService_DeleteTimeEntry", request{token: owner, params: entryID})
 	c.fail(t, "TimeEntryService_DeleteTimeEntry", request{token: owner, params: entryID}, 404, "NOT_FOUND")
+	// The time as a report and as a file.
+	c.ok(t, "TimesheetService_GetTimesheet", request{token: owner, params: itemID[:1], query: "?from=2026-03-01&to=2026-03-31&timeZone=Asia/Jakarta"})
+	c.fail(t, "TimesheetService_GetTimesheet", request{token: owner, params: itemID[:1], query: "?from=2026-03-01&to=2026-02-01"}, 400, "VALIDATION_FAILED", "to")
+	c.fail(t, "TimesheetService_GetTimesheet", request{token: owner, params: []string{unknown}, query: "?from=2026-03-01&to=2026-03-31"}, 404, "NOT_FOUND")
+	c.fail(t, "TimesheetService_CreateTimesheetExport", request{token: owner, params: itemID[:1], body: `{"from":"2026-03-01","to":"2026-03-31"}`}, 400, "VALIDATION_FAILED", "format")
+	sheet, _ := c.ok(t, "TimesheetService_CreateTimesheetExport", request{token: owner, params: itemID[:1],
+		body: `{"format":"csv","from":"2026-03-01","to":"2026-03-31","projectId":"` + timedProject[1] + `","personId":"` + unknown + `","timeZone":"Asia/Jakarta"}`})
+	sheetID := []string{itemID[0], field(t, sheet, "id")}
+	support.Poll(t, generationLimit, "the file of the timesheet", func() bool {
+		sheets, _ := c.ok(t, "TimesheetService_ListTimesheetExports", request{token: owner, params: itemID[:1]})
+		return field(t, sheets.([]any)[0], "state") == "ready"
+	})
+	c.ok(t, "TimesheetService_CreateTimesheetDownloadLink", request{token: owner, params: sheetID})
+	c.fail(t, "TimesheetService_CreateTimesheetDownloadLink", request{token: owner, params: []string{itemID[0], unknown}}, 404, "NOT_FOUND")
 	abandoned, _ := c.ok(t, "AttachmentService_CreateAttachment", attaching)
 	abandonedID := append(slices.Clone(itemID), field(t, abandoned, "id"))
 	c.ok(t, "AttachmentService_CancelUpload", request{token: owner, params: abandonedID})

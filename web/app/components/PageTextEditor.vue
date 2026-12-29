@@ -418,7 +418,7 @@ defineExpose({ copyText });
         v-if="picker.kind === 'people'"
         ref="pickerList"
         v-model:active-option-id="activeOptionId"
-        :place="{ workspaceId }"
+        :place="{ workspaceId, pageId }"
         :query="picker.query"
         @choose="choosePerson"
       />

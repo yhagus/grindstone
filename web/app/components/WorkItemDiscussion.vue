@@ -32,7 +32,7 @@ const subject: DiscussionSubject = {
   attachments: useWorkItemAttachments(props.workspace.id, props.openItem, itemId),
   reloadFiles: () => props.openItem.reload(),
   isReadOnly: () => props.openItem.isReadOnly.value,
-  readListId: () => props.item.listId,
+  readMentionPlace: () => ({ workspaceId: props.workspace.id, listId: props.item.listId }),
   readReminderSource: () => ({ item: props.item }),
   start: (body) => discussion.start({ body }),
 };

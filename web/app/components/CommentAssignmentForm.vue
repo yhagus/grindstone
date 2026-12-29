@@ -7,10 +7,9 @@ const emit = defineEmits<{ closed: [] }>();
 
 const messages = useMessages(commentMessages);
 const { describeApiError } = useApiErrorMessages();
-const { workspaceId, subject, discussion, perform } = useDiscussionContext();
-const { people, failure, reload, nameOptions } = useAssignablePeople(workspaceId, () =>
-  subject.readListId(),
-);
+const { subject, discussion, perform } = useDiscussionContext();
+const { people, failure, reload, nameOptions } = usePeopleForComment(subject.readMentionPlace);
+const isAccessLost = computed(() => subject.kind === "page" && isAccessRefused(failure.value));
 const form = useTemplateRef("form");
 
 const assignee = props.comment.assignment?.assignee;
@@ -73,7 +72,10 @@ function cancel(): void {
     @submit.prevent="submit"
     @keydown.esc.stop.prevent="cancel"
   >
-    <LoadFailure v-if="failure" :error="failure" @retry="reload" />
+    <p v-if="isAccessLost" role="alert" class="text-destructive">
+      {{ messages.followUp.accessLost }}
+    </p>
+    <LoadFailure v-else-if="failure" :error="failure" @retry="reload" />
     <p v-else-if="!people" role="status" class="text-muted-foreground">
       {{ messages.followUp.loadingPeople }}
     </p>

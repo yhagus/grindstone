@@ -171,14 +171,17 @@ const isEmpty = computed(() => {
   );
 });
 
-/** What the user did with files, which is read out. */
+/** What became of the files that the user chose last, which is read out. */
 const fileNotice = ref("");
+let addedNames: string[] = [];
 const { uploads, remainingLimits, addFiles, retry, cancel } = usePageFiles(
   editor,
   attachments,
   ({ id, name }, { type, size }) => {
     noteChosen({ kind: "attachment", id, name, contentType: type, sizeBytes: size });
-    fileNotice.value = contentTexts.value.files.attached(name);
+    // Several can arrive shortly after each other, and each has to be read out.
+    addedNames = [...addedNames, name];
+    fileNotice.value = contentTexts.value.files.attached(addedNames.join(", "));
   },
 );
 const fileInput = useTemplateRef<HTMLInputElement>("fileInput");
@@ -187,6 +190,7 @@ function handleFiles(files: readonly File[], position?: number): void {
   const { withoutStorage, notLoaded } = contentTexts.value.files;
   if (remainingLimits.value) {
     fileNotice.value = "";
+    addedNames = [];
     addFiles(files, position);
     return;
   }

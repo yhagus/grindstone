@@ -6684,17 +6684,23 @@ export interface components {
             id: string;
             /**
              * Format: int32
-             * @description That of the page when it had this content.
+             * @description That of the page when it had this content. A recovered version was never on the page and has the
+             *     revision with which the last edit in it arrived.
              */
             revision: number;
             /**
-             * @description How the version came about: automatic, named or restored.
+             * @description How the version came about: automatic, named, restored or recovered. A recovered one holds what
+             *     people wrote in a block without knowing that a restoration had replaced it. It gathers their
+             *     edits, so its content can still grow.
              * @enum {string}
              */
-            kind: "automatic" | "named" | "restored";
+            kind: "automatic" | "named" | "restored" | "recovered";
             /** @description Absent without one. */
             name?: string;
-            /** @description Who changed the page since the version before, by name. Deleted accounts are left out. */
+            /**
+             * @description Who changed the page since the version before, or wrote what was recovered, by name. Deleted
+             *     accounts are left out.
+             */
             authors: components["schemas"]["PageVersionViewAuthor"][];
             /** Format: date-time */
             createdAt: string;

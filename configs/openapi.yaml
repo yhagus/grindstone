@@ -2709,7 +2709,7 @@ openapiOptions:
     - field: api.workspace.v1.UpdatePageTemplateRequest.updated_at
       option: {description: The updatedAt of the template that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.PageVersionView.kind
-      option: {enum: [automatic, named, restored]}
+      option: {enum: [automatic, named, restored, recovered]}
     - field: api.workspace.v1.PageVersionContentView.content
       option: {description: "The document as PageContentView has it."}
     - field: api.workspace.v1.PageBlockChange.change

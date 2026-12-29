@@ -54,7 +54,7 @@ export const workItemCreationMessages = defineMessages({
           forbidden: "You may no longer create work items from this page.",
         },
         refused: {
-          gone: "Nothing was created. The selected text is no longer on the page, or you can no longer open the page, so its text is no longer in this form. What you entered yourself stays here, so you can still copy it.",
+          gone: "Nothing was created. The selected text is no longer on the page, you can no longer open the page, or as many work items as possible already come from its texts. So the text is no longer in this form. What you entered yourself stays here, so you can still copy it.",
           forbidden:
             "Nothing was created, because you may no longer create work items from this page. What you entered stays here, so you can still copy it.",
         },
@@ -151,7 +151,7 @@ export const workItemCreationMessages = defineMessages({
           forbidden: "Anda tidak lagi dapat membuat item kerja dari halaman ini.",
         },
         refused: {
-          gone: "Belum ada yang dibuat. Teks yang dipilih tidak ada lagi di halaman, atau Anda tidak lagi dapat membuka halamannya, jadi teksnya tidak ada lagi di formulir ini. Isian Anda sendiri tetap di sini, jadi masih dapat disalin.",
+          gone: "Belum ada yang dibuat. Teks yang dipilih tidak ada lagi di halaman, Anda tidak lagi dapat membuka halamannya, atau item kerja dari teks di halaman ini sudah mencapai jumlah terbanyak. Jadi teksnya tidak ada lagi di formulir ini. Isian Anda sendiri tetap di sini, jadi masih dapat disalin.",
           forbidden:
             "Belum ada yang dibuat, karena Anda tidak lagi dapat membuat item kerja dari halaman ini. Isian Anda tetap di sini, jadi masih dapat disalin.",
         },

@@ -6,7 +6,6 @@ export const pageContentMessages = defineMessages({
     blocks: {
       title: "Blocks",
       none: "No such block",
-      open: "Insert",
       names: {
         paragraph: "Text",
         heading1: "Heading 1",
@@ -128,7 +127,6 @@ export const pageContentMessages = defineMessages({
     blocks: {
       title: "Blok",
       none: "Blok tidak ditemukan",
-      open: "Sisipkan",
       names: {
         paragraph: "Teks",
         heading1: "Judul 1",

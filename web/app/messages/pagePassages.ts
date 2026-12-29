@@ -11,11 +11,27 @@ export const pagePassageMessages = defineMessages({
     waiting: "Waiting until the text is saved",
     unsaved: "The selected text is not saved yet. Try again once the page says that it is saved.",
     gone: "The selected text is no longer on the page. Select it again.",
+    /** The API does not say which of the two it is. */
+    refused:
+      "The selected text is no longer on the page, or there are already as many discussions about texts of this page as it can have. Select the text again, or comment on the whole page instead.",
     /** Describes the text for assistive technology, to somebody who may comment and not edit. */
-    readerHelp: (key: string) =>
-      `The left and right arrow keys choose a word. With Shift they choose more, and with Shift the up and down arrow keys choose whole blocks. ${key} writes a comment about it, and Tab leads to what else you can do.`,
-    /** The same for somebody who edits. */
-    editorHelp: (key: string) => `${key} writes a comment about the selected text.`,
+    readerHelp:
+      "The left and right arrow keys choose a word. With Shift they choose more, and with Shift the up and down arrow keys choose whole blocks.",
+    /** The same for everybody who can do something with the selected text. */
+    keyHelp: {
+      comment: (key: string) => `${key} writes a comment about the selected text.`,
+      createItem: (key: string) => `${key} creates a work item from it.`,
+      menu: (key: string) =>
+        `${key} leads to the menu for it, with the discussions about it, and back to the text.`,
+    },
+    /** In the list of shortcuts. */
+    shortcuts: {
+      title: "In the text of a page",
+      comment: "Comment on the selected text",
+      createItem: "Create a work item from the selected text",
+      menu: "Go to the menu for the selected text and its discussions, and back",
+      tools: "Go to the buttons for formatting and blocks",
+    },
     about: "Comment about this text:",
     aboutPage: "Comment on the whole page instead",
     quote: "Text that this thread is about",
@@ -49,9 +65,23 @@ export const pagePassageMessages = defineMessages({
     unsaved:
       "Teks yang dipilih belum tersimpan. Coba lagi setelah halaman menyatakan bahwa teks tersimpan.",
     gone: "Teks yang dipilih tidak ada lagi di halaman. Pilih lagi.",
-    readerHelp: (key: string) =>
-      `Tombol panah kiri dan kanan memilih sebuah kata. Dengan Shift, pilihan bertambah, dan dengan Shift tombol panah atas dan bawah memilih seluruh blok. ${key} menulis komentar tentang pilihan itu, dan Tab menuju tindakan lainnya.`,
-    editorHelp: (key: string) => `${key} menulis komentar tentang teks yang dipilih.`,
+    refused:
+      "Teks yang dipilih tidak ada lagi di halaman, atau diskusi tentang teks di halaman ini sudah mencapai jumlah terbanyak. Pilih lagi teksnya, atau komentari seluruh halaman saja.",
+    readerHelp:
+      "Tombol panah kiri dan kanan memilih sebuah kata. Dengan Shift, pilihan bertambah, dan dengan Shift tombol panah atas dan bawah memilih seluruh blok.",
+    keyHelp: {
+      comment: (key: string) => `${key} menulis komentar tentang teks yang dipilih.`,
+      createItem: (key: string) => `${key} membuat item kerja dari teks itu.`,
+      menu: (key: string) =>
+        `${key} menuju menu untuk teks itu, beserta diskusi tentangnya, dan kembali ke teks.`,
+    },
+    shortcuts: {
+      title: "Di dalam teks halaman",
+      comment: "Komentari teks yang dipilih",
+      createItem: "Buat item kerja dari teks yang dipilih",
+      menu: "Buka menu untuk teks yang dipilih dan diskusinya, lalu kembali",
+      tools: "Buka tombol untuk format dan blok",
+    },
     about: "Komentar tentang teks ini:",
     aboutPage: "Komentari seluruh halaman saja",
     quote: "Teks yang dibahas utas ini",

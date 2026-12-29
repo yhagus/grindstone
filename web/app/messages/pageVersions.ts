@@ -159,7 +159,8 @@ export const pageVersionMessages = defineMessages({
       cancel: "Cancel",
       done: (name: string) => `The page has the content of ${name} again.`,
       changed:
-        "Nothing was restored, because somebody changed the page after this comparison was made. Look at the changes again, and then decide.",
+        "Nothing was restored, because somebody changed the page after this comparison was made. Look at the changes again, or restore the version anyway. What is on the page just before that is kept as a version, also what others are writing now.",
+      anyway: "Restore anyway",
       reload: "Compare again",
       reloaded: "The comparison shows the page as it is now.",
       notReloaded: "The changes could not be loaded again. Try again in a moment.",
@@ -340,7 +341,8 @@ export const pageVersionMessages = defineMessages({
       cancel: "Batal",
       done: (name: string) => `Halaman kembali berisi seperti ${name}.`,
       changed:
-        "Tidak ada yang dipulihkan, karena seseorang mengubah halaman setelah perbandingan ini dibuat. Lihat lagi perubahannya, lalu putuskan.",
+        "Tidak ada yang dipulihkan, karena seseorang mengubah halaman setelah perbandingan ini dibuat. Lihat lagi perubahannya, atau tetap pulihkan versi ini. Isi halaman tepat sebelum itu disimpan sebagai versi, juga yang sedang ditulis orang lain.",
+      anyway: "Tetap pulihkan",
       reload: "Bandingkan lagi",
       reloaded: "Perbandingan menampilkan halaman seperti sekarang.",
       notReloaded: "Perubahannya tidak dapat dimuat lagi. Coba lagi sebentar lagi.",

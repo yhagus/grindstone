@@ -3,7 +3,7 @@ import { CircleCheck, CloudOff, Eye, LoaderCircle, RefreshCw, TriangleAlert } fr
 import type { Component } from "vue";
 
 import { pageTextMessages } from "~/messages/pageText";
-import { needsAction } from "~/utils/pageStatus";
+import { isKeptFromLoading, needsAction } from "~/utils/pageStatus";
 import type { PageStatus } from "~/utils/pageStatus";
 
 /** Whether the edits are saved, in words and a picture. It is read out only when something goes wrong or ends. */
@@ -11,6 +11,9 @@ const props = defineProps<{ status: PageStatus }>();
 
 const ICONS: Record<PageStatus, Component> = {
   opening: LoaderCircle,
+  offline: CloudOff,
+  unreachable: CloudOff,
+  tooMany: CloudOff,
   saved: CircleCheck,
   saving: LoaderCircle,
   viewing: Eye,
@@ -55,7 +58,8 @@ const announcement = useSettledText(() => {
       class="flex items-center gap-1.5 text-sm"
       :class="{
         'text-destructive': needsAction(status),
-        'text-warning': status === 'unsavedOffline' || status === 'reconnecting',
+        'text-warning':
+          status === 'unsavedOffline' || status === 'reconnecting' || isKeptFromLoading(status),
         'text-muted-foreground': isTurning || status === 'saved' || status === 'viewing',
       }"
     >

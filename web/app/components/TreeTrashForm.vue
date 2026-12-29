@@ -18,10 +18,18 @@ const deadline = useTrashDeadline(props.tree.workspaceId, () => messages.value.t
 const contents = computed(() => {
   if (props.entry.kind === "list") return undefined;
   const [, ...entries] = listBranch(props.tree, props.entry);
-  const { nothingSeen, contents: describeContents, subpages } = messages.value.trash;
+  const {
+    nothingSeen,
+    contents: describeContents,
+    noSubpagesSeen,
+    subpages,
+  } = messages.value.trash;
+  // Somebody who deletes a page has to know all that goes with it. What holds it takes everything along.
+  if (props.entry.kind === "page") {
+    return entries.length === 0 ? noSubpagesSeen : subpages(entries.length);
+  }
   if (entries.length === 0) return nothingSeen;
   const count = (counted: TreeEntryKind) => entries.filter(({ kind }) => kind === counted).length;
-  if (props.entry.kind === "page") return subpages(count("page"));
   return describeContents(count("folder"), count("list"), count("page"));
 });
 

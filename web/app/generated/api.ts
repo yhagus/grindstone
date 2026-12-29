@@ -1317,6 +1317,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comment-threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the discussion of a page: the pinned threads first, and otherwise the newest first, each with its 5 latest replies. A thread about a selected text has a passage, which tells where that text is now. Needs page.view. canComment and the other rights take into account that nothing changes while the project is archived. Answers 404 NOT_FOUND for a page that the caller may not view. */
+        get: operations["PageCommentService_ListPageCommentThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * CreatePageComment starts a thread or replies in one.
+         * @description Starts a thread, or replies in the one of threadId. passage makes a new thread be about a selected text, which it follows while the page changes. Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on body when it mentions somebody who cannot view the page or refers to something else than a completed file of it, on threadId for something else than the start of a thread there, on passage when the stored page has no text between the two positions, and with 409 PROJECT_ARCHIVED.
+         */
+        post: operations["PageCommentService_CreatePageComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a comment with its text and reactions. The replies in its thread stay below an empty comment with isDeleted, which goes with the last of them. Needs what an edit needs. Fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["PageCommentService_DeletePageComment"];
+        options?: never;
+        head?: never;
+        /** @description Gives a comment another body. Needs page.comment for one's own comment, and for any other comment.moderate in the folder or project, page.delete on a private or restricted page, or to own the page. References that the body had already may stay. Fails with 409 COMMENT_CHANGED when the body changed after the edit started, and otherwise as the creation does. */
+        patch: operations["PageCommentService_UpdatePageComment"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * AssignPageComment asks one person to follow a comment up, instead of whoever was asked before.
+         * @description Asks one person to follow the comment up, instead of whoever was asked before, and tells them in their inbox. They follow the page then, unless they stopped. Repeating it changes nothing. Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on userId for anybody but a member with an enabled Staff identity who may view the page, without telling why, and with 409 PROJECT_ARCHIVED.
+         */
+        put: operations["PageCommentService_AssignPageComment"];
+        post?: never;
+        /** @description Ends the assignment of a comment. Without one it changes nothing. Needs page.view and page.comment. Fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["PageCommentService_UnassignPageComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * CompletePageCommentAssignment says that the follow-up is done, whatever becomes of the thread.
+         * @description Marks the assignment of a comment as done. The thread and the notification stay as they are. Repeating it changes nothing. Needs page.view, and page.comment or to be the assignee. Answers 404 NOT_FOUND for a comment without an assignment. Fails with 409 PROJECT_ARCHIVED.
+         */
+        put: operations["PageCommentService_CompletePageCommentAssignment"];
+        post?: never;
+        /** @description Opens a completed assignment again. Repeating it changes nothing. Needs what completing needs, and fails like that. */
+        delete: operations["PageCommentService_ReopenPageCommentAssignment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Puts a thread before those that are not pinned. Repeating it changes nothing. Needs comment.moderate in the folder or project, page.delete on a private or restricted page, or to own the page. Answers 404 NOT_FOUND for a reply and a deleted comment. Fails with 409 PROJECT_ARCHIVED. */
+        put: operations["PageCommentService_PinPageCommentThread"];
+        post?: never;
+        /** @description Puts a pinned thread back among the others. Repeating it changes nothing. Needs what pinning needs, and fails like that. */
+        delete: operations["PageCommentService_UnpinPageCommentThread"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/reactions/{reaction}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Adds a reaction of the caller to a comment. Repeating it changes nothing. Needs page.view and page.comment. Fails with 409 PROJECT_ARCHIVED. */
+        put: operations["PageCommentService_AddPageCommentReaction"];
+        post?: never;
+        /** @description Takes a reaction of the caller away. Repeating it changes nothing. Needs what adding it needs, and fails like that. */
+        delete: operations["PageCommentService_RemovePageCommentReaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists replies of a thread, the oldest first. previousCursor of a page leads to the ones before it, and nextCursor to the ones after it. Needs page.view. Answers 404 NOT_FOUND for a comment that did not start a thread. */
+        get: operations["PageCommentService_ListPageCommentReplies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Marks a thread as resolved. Repeating it changes nothing. The thread still takes replies. Needs page.comment for a thread that the caller started, and for any other comment.moderate in the folder or project, page.delete on a private or restricted page, or to own the page. Fails with 409 PROJECT_ARCHIVED. */
+        put: operations["PageCommentService_ResolvePageCommentThread"];
+        post?: never;
+        /** @description Opens a resolved thread again. Repeating it changes nothing. Needs what resolving needs, and fails like that. */
+        delete: operations["PageCommentService_ReopenPageCommentThread"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/thread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetPageCommentThread shows the thread of any comment, with the replies around it.
+         * @description Shows the thread of a comment: with up to 10 replies on each side of the comment when it is a reply, and with the latest replies when it started the thread. Needs page.view.
+         */
+        get: operations["PageCommentService_GetPageCommentThread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ConvertPageComment creates a work item from a comment, once for each conversion key.
+         * @description Creates a work item from a comment and links the two. Needs page.view, page.comment there or to be the assignee, and everything that the creation of a work item needs in the list, whose checks and failures apply. Without a description the new work item gets the body of the comment, which needs work_item.edit_field for the description. A reference that leads nowhere at the new work item, such as one to a file, becomes its label. Repeating the request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Another key creates another work item. The assignment, the thread and the notifications stay as they are, and a failure changes nothing. Fails with 409 PROJECT_ARCHIVED for the page as well.
+         */
+        post: operations["PageCommentService_ConvertPageComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comparison": {
         parameters: {
             query?: never;
@@ -1391,6 +1599,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/passages/{passageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetPagePassage tells where the text is to which a thread or a work item refers.
+         * @description Tells where a text of the page is now, to which a thread or a work item refers. Needs page.view. Answers 404 NOT_FOUND for the ID of a thread about the whole page.
+         */
+        get: operations["PageCommentService_GetPagePassage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/references": {
         parameters: {
             query?: never;
@@ -1424,6 +1652,25 @@ export interface paths {
         put: operations["PageService_SharePage"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Tells whether the caller follows the page. Needs page.view. */
+        get: operations["PageCommentService_GetPageSubscription"];
+        /** @description Gives the caller the news of the discussion of a page in their inbox. Whoever creates the page, comments on it, is assigned to a comment or is mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs page.view. */
+        put: operations["PageCommentService_FollowPage"];
+        post?: never;
+        /** @description Ends the news and replies of a page for the caller, until they follow it again. Assignments and mentions still arrive. Repeating it changes nothing. Needs page.view. */
+        delete: operations["PageCommentService_UnfollowPage"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1483,6 +1730,26 @@ export interface paths {
          * @description Makes the content of a version current, as one more change that everybody who has the page open receives. Answers with the new version that holds it. What was on the page before stays as the version before that. A page that has the content already stays as it is, so a repeated request answers as the first one did. Needs page.edit. Fails with 409 PAGE_CHANGED when the page has another revision than the given one, with 409 PAGE_VERSION_UNUSABLE when a page cannot hold the content any more, and with 409 PROJECT_ARCHIVED.
          */
         post: operations["PageVersionService_RestorePageVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * CreatePageWorkItem creates a work item from a selected text of the page, once for each conversion key.
+         * @description Creates a work item from a selected text of the page, which leads back from the work item to the page while the reader may view that. Needs page.view and everything that the creation of a work item needs in the list, whose checks and failures apply. The page and its text stay as they are. A reference in the description that leads nowhere at the new work item becomes its label. Repeating the request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Fails with 400 VALIDATION_FAILED on passage when the stored page has no text between the two positions.
+         */
+        post: operations["PageCommentService_CreatePageWorkItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2138,7 +2405,7 @@ export interface paths {
          */
         get: operations["ReminderService_ListReminders"];
         put?: never;
-        /** @description Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that it repeats the first counts. source names a work item that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with 400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source. */
+        /** @description Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that it repeats the first counts. source names a work item or a page that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with 400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source. */
         post: operations["ReminderService_CreateReminder"];
         delete?: never;
         options?: never;
@@ -3634,7 +3901,7 @@ export interface components {
             estimateId?: string;
         };
         CommentServiceCreateCommentBody: {
-            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text. */
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text. */
             body: string;
             /**
              * Format: uuid
@@ -3648,7 +3915,7 @@ export interface components {
              * @description The updatedAt of the comment that the edit started from. Send it exactly as received.
              */
             updatedAt: string;
-            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text. */
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text. */
             body: string;
         };
         CommentViewConvertedItem: {
@@ -4043,6 +4310,11 @@ export interface components {
             favorites?: components["schemas"]["v1Favorites"];
             expandedBranches?: components["schemas"]["v1BranchIds"];
         };
+        NotificationNotifiedPage: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
         /** @description Channels are those that the installation offers besides the inbox. */
         NotificationSettingsChannels: {
             email: boolean;
@@ -4079,6 +4351,137 @@ export interface components {
             contentType: string;
             /** Format: int64 */
             sizeBytes: number;
+        };
+        PageCommentServiceAssignPageCommentBody: {
+            /**
+             * Format: uuid
+             * @description Somebody who may view the page.
+             */
+            userId: string;
+        };
+        /** @description ConvertPageCommentRequest describes the work item as CreateWorkItemRequest does. */
+        PageCommentServiceConvertPageCommentBody: {
+            /**
+             * Format: uuid
+             * @description Made by the client for one creation. A repeated request with it answers the work item of the first one, whatever else it says.
+             */
+            conversionKey: string;
+            /** Format: uuid */
+            listId: string;
+            title: string;
+            /** Format: uuid */
+            statusId?: string;
+            /** Format: uuid */
+            typeId?: string;
+            /** @description Empty for none. Without it the least urgent one. */
+            priorityId?: string;
+            /** @description Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item becomes its label. */
+            description?: string;
+            labelIds?: components["schemas"]["v1WorkItemLabelIds"];
+            assignees?: components["schemas"]["v1WorkItemAssigneeIds"];
+            /** @description One of assignees. Empty for none. */
+            primaryAssigneeId?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD, not before start_date. Empty for none. */
+            dueDate?: string;
+            /** @description An http or https URL. Empty for none. */
+            reviewLink?: string;
+            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none. */
+            customFields?: {
+                [key: string]: unknown;
+            };
+            /** @description A work item of the same project, in any list. Empty for none. */
+            parentId?: string;
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
+        };
+        PageCommentServiceCreatePageCommentBody: {
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text. */
+            body: string;
+            /**
+             * Format: uuid
+             * @description The comment that started the thread to reply in. Absent for a new thread.
+             */
+            threadId?: string;
+            passage?: components["schemas"]["v1PageSelection"];
+        };
+        /** @description CreatePageWorkItemRequest describes the work item as CreateWorkItemRequest does. */
+        PageCommentServiceCreatePageWorkItemBody: {
+            passage: components["schemas"]["v1PageSelection"];
+            /**
+             * Format: uuid
+             * @description Made by the client for one creation. A repeated request with it answers the work item of the first one, whatever else it says.
+             */
+            conversionKey: string;
+            /** Format: uuid */
+            listId: string;
+            title: string;
+            /** Format: uuid */
+            statusId?: string;
+            /** Format: uuid */
+            typeId?: string;
+            /** @description Empty for none. Without it the least urgent one. */
+            priorityId?: string;
+            /** @description Markdown. A reference that leads nowhere at the new work item becomes its label. */
+            description?: string;
+            labelIds?: components["schemas"]["v1WorkItemLabelIds"];
+            assignees?: components["schemas"]["v1WorkItemAssigneeIds"];
+            /** @description One of assignees. Empty for none. */
+            primaryAssigneeId?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD, not before start_date. Empty for none. */
+            dueDate?: string;
+            /** @description An http or https URL. Empty for none. */
+            reviewLink?: string;
+            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none. */
+            customFields?: {
+                [key: string]: unknown;
+            };
+            /** @description A work item of the same project, in any list. Empty for none. */
+            parentId?: string;
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
+        };
+        PageCommentServiceUpdatePageCommentBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the comment that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text. */
+            body: string;
+        };
+        /** @description Whereabouts tell where the passage is in the content of the page at one revision. */
+        PagePassageWhereabouts: {
+            /**
+             * Format: int32
+             * @description The revision of the content to which from and to belong.
+             */
+            revision: number;
+            /**
+             * Format: int32
+             * @description The position before the passage in the document of the editor, where the first block begins at 0.
+             */
+            from: number;
+            /**
+             * Format: int32
+             * @description The position after the passage.
+             */
+            to: number;
+            /**
+             * Format: byte
+             * @description The position before the passage for an open editor, as Y.encodeRelativePosition writes it, in Base64.
+             */
+            start: string;
+            /**
+             * Format: byte
+             * @description The position after the passage, like start.
+             */
+            end: string;
+            /** @description The first 1000 characters of the passage as it is now. */
+            text: string;
         };
         PageServiceCreatePageBody: {
             title: string;
@@ -4416,11 +4819,12 @@ export interface components {
         /** @description Source is what the reminder is about, as the caller may see it now. */
         ReminderSource: {
             /** @enum {string} */
-            kind: "work_item" | "comment";
-            /** @description False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent. */
+            kind: "work_item" | "page" | "comment";
+            /** @description False while the caller cannot reach it: without access, in the Trash or deleted. Then item, page and comment are absent. */
             isAvailable: boolean;
             item?: components["schemas"]["ReminderSourceItem"];
             comment?: components["schemas"]["ReminderSourceComment"];
+            page?: components["schemas"]["SourceRemindedPage"];
         };
         ReminderSourceComment: {
             /** Format: uuid */
@@ -4543,6 +4947,17 @@ export interface components {
             /** @enum {string} */
             layout?: "list" | "board" | "calendar" | "spreadsheet" | "gantt" | "timeline";
             definition?: components["schemas"]["v1SavedViewDefinition"];
+        };
+        SourcePagePassage: {
+            /** Format: uuid */
+            id: string;
+            /** @description The text that was selected. */
+            quote: string;
+        };
+        SourceRemindedPage: {
+            /** Format: uuid */
+            id: string;
+            title: string;
         };
         StatusCategoryServiceArrangeStatusCategoriesBody: {
             ids: components["schemas"]["v1StatusCategoryIds"];
@@ -5180,6 +5595,20 @@ export interface components {
             itemKey: string;
             itemTitle: string;
         };
+        /** @description SourcePage is a page with the comment or the text from which the work item was created. */
+        WorkItemViewSourcePage: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            comment?: components["schemas"]["WorkItemViewSourcePageComment"];
+            passage?: components["schemas"]["SourcePagePassage"];
+        };
+        WorkItemViewSourcePageComment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            threadId: string;
+        };
         WorkItemViewTransitions: components["schemas"]["v1WorkItemViewTransition"][];
         /** @description Place is a project or list. */
         WorkflowImpactPlace: {
@@ -5482,9 +5911,10 @@ export interface components {
             canPin: boolean;
             /** @description Whether the caller may resolve and reopen the thread. */
             canResolve: boolean;
+            passage?: components["schemas"]["v1PagePassage"];
         };
         /**
-         * @description CommentView is one comment. A deleted one, which only stays while it has replies, has an
+         * @description CommentView is one comment on a work item or a page. A deleted one, which only stays while it has replies, has an
          *     empty body and neither an author nor reactions.
          */
         v1CommentView: {
@@ -5496,11 +5926,11 @@ export interface components {
              */
             threadId: string;
             author?: components["schemas"]["v1WorkItemViewPerson"];
-            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text. */
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text. */
             body: string;
-            /** @description Those whom the body mentions and who may view the work item now, by their present names. Show no name for any other mention in the body. */
+            /** @description Those whom the body mentions and who may view the work item or page now, by their present names. Show no name for any other mention in the body. */
             mentions: components["schemas"]["v1TextMention"][];
-            /** @description The files of the work item to which the body refers. */
+            /** @description The files of the work item or page to which the body refers. */
             attachments: components["schemas"]["v1TextAttachment"][];
             /** @description Those that somebody chose, in a fixed order. */
             reactions: components["schemas"]["CommentViewReaction"][];
@@ -5806,7 +6236,7 @@ export interface components {
         /** @description EventDelivery is how the caller hears of one group of events. */
         v1EventDelivery: {
             /**
-             * @description assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a work item that the caller follows.
+             * @description assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a work item, or news of the discussion of a page, that the caller follows.
              * @enum {string}
              */
             event: "assignments" | "mentions" | "replies" | "status_changes" | "due_dates" | "followed_items";
@@ -5913,7 +6343,7 @@ export interface components {
         };
         /**
          * @description InboxEntry is the notifications of a view that belong together: those about one thread, or
-         *     the others about one work item. A reminder has an entry of its own.
+         *     the others about one work item or page. A reminder has an entry of its own.
          */
         v1InboxEntry: {
             /** @description Names the entry for a change of all of it. It stays the same. */
@@ -6015,7 +6445,7 @@ export interface components {
             items: components["schemas"]["v1CommentThread"][];
             /** @description Absent on the last page. */
             nextCursor?: string;
-            /** @description Whether the caller may comment on the work item now. */
+            /** @description Whether the caller may comment on the work item or page now. */
             canComment: boolean;
         };
         v1ListCycleItemsResponse: {
@@ -6467,7 +6897,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
+             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first.
              * @enum {string}
              */
             kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder";
@@ -6475,7 +6905,7 @@ export interface components {
             item?: components["schemas"]["v1NotificationItem"];
             comment?: components["schemas"]["v1NotificationComment"];
             change?: components["schemas"]["v1NotificationChange"];
-            /** @description Up to 200 characters of the comment, or of the description that mentions the caller, as it is now and without formatting. Empty for any other notification. */
+            /** @description Up to 200 characters of the comment, or of the description or page that mentions the caller, as it is now and without formatting. Empty for any other notification. */
             excerpt: string;
             isRead: boolean;
             isArchived: boolean;
@@ -6489,6 +6919,7 @@ export interface components {
             reminder?: components["schemas"]["v1Reminder"];
             /** @description The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one. */
             dueDate?: string;
+            page?: components["schemas"]["NotificationNotifiedPage"];
         };
         /** @description Change is an entry in the history of the work item. */
         v1NotificationChange: {
@@ -6590,6 +7021,14 @@ export interface components {
             id: string;
             name: string;
         };
+        /** @description PagePassage is a piece of the text of a page to which a thread or a work item refers. */
+        v1PagePassage: {
+            /** Format: uuid */
+            id: string;
+            /** @description The first 1000 characters of what somebody selected, as plain text. A mention in it is @… and another reference …. It stays when the page changes. */
+            quote: string;
+            place?: components["schemas"]["PagePassageWhereabouts"];
+        };
         /** @description PageReference is something to which the nodes of a content refer by its ID. */
         v1PageReference: {
             /**
@@ -6619,6 +7058,22 @@ export interface components {
             revision: number;
             items: components["schemas"]["v1PageReference"][];
         };
+        /**
+         * @description PageSelection is a selected text of a page between two positions, each as Y.encodeRelativePosition
+         *     writes it for the document of the page.
+         */
+        v1PageSelection: {
+            /**
+             * Format: byte
+             * @description One end of the selection in the Yjs document of the page: the bytes of Y.encodeRelativePosition in Base64. The two can come in either order, but the server has to have stored the text.
+             */
+            start: string;
+            /**
+             * Format: byte
+             * @description The other end, like start.
+             */
+            end: string;
+        };
         /** @description PageSharing says who can open a page. */
         v1PageSharing: {
             /** @enum {string} */
@@ -6644,6 +7099,10 @@ export interface components {
             name: string;
             email: string;
             permissions: ("page.view" | "page.comment" | "page.edit" | "page.share" | "page.delete")[];
+        };
+        /** @description PageSubscription is whether the caller follows a page. */
+        v1PageSubscription: {
+            isFollowing: boolean;
         };
         /** @description PageTemplateContentView is what pages from a template start with. */
         v1PageTemplateContentView: {
@@ -7016,9 +7475,11 @@ export interface components {
             itemId?: string;
             /**
              * Format: uuid
-             * @description A comment of the work item.
+             * @description A comment on the work item or page.
              */
             commentId?: string;
+            /** Format: uuid */
+            pageId?: string;
         };
         v1ResendVerificationRequest: {
             /** Format: email */
@@ -7877,6 +8338,7 @@ export interface components {
             /** @description Whether the caller follows the work item. Absent in a list of work items. */
             isFollowing?: boolean;
             sourceComment?: components["schemas"]["WorkItemViewSourceComment"];
+            sourcePage?: components["schemas"]["WorkItemViewSourcePage"];
         };
         v1WorkItemViewCycles: components["schemas"]["WorkItemViewCycle"][];
         v1WorkItemViewModules: components["schemas"]["WorkItemViewModule"][];
@@ -11822,6 +12284,592 @@ export interface operations {
             };
         };
     };
+    PageCommentService_ListPageCommentThreads: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description Threads per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListCommentThreadsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_CreatePageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageCommentServiceCreatePageCommentBody"];
+            };
+        };
+        responses: {
+            /** @description The comment was written. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_DeletePageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_UpdatePageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageCommentServiceUpdatePageCommentBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_AssignPageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageCommentServiceAssignPageCommentBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_UnassignPageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_CompletePageCommentAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_ReopenPageCommentAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_PinPageCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_UnpinPageCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_AddPageCommentReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+                reaction: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_RemovePageCommentReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+                reaction: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_ListPageCommentReplies: {
+        parameters: {
+            query?: {
+                /** @description previous_cursor or next_cursor of other replies. Without it the oldest ones. */
+                cursor?: string;
+                /** @description Replies per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                /** @description The comment that started the thread. */
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentReplies"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_ResolvePageCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_ReopenPageCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_GetPageCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_ConvertPageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageCommentServiceConvertPageCommentBody"];
+            };
+        };
+        responses: {
+            /** @description The work item was created, by this request or by an earlier one with the key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     PageVersionService_ComparePageVersions: {
         parameters: {
             query?: {
@@ -11963,6 +13011,40 @@ export interface operations {
             };
         };
     };
+    PageCommentService_GetPagePassage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                /** @description The ID of a passage. That of a thread is the ID of its first comment. */
+                passageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PagePassage"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     PageService_ListPageReferences: {
         parameters: {
             query?: never;
@@ -12050,6 +13132,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1PageSharing"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_GetPageSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageSubscription"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_FollowPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageSubscription"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_UnfollowPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageSubscription"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -12261,6 +13439,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1PageVersionView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_CreatePageWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageCommentServiceCreatePageWorkItemBody"];
+            };
+        };
+        responses: {
+            /** @description The work item was created, by this request or by an earlier one with the key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

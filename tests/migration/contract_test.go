@@ -385,11 +385,12 @@ var (
 	attachmentView = object(map[string]shape{
 		"id": id, "name": text, "contentType": text, "sizeBytes": integer, "createdBy?": *object(map[string]shape{"id": id, "name": text}), "createdAt": instant,
 	})
-	textMentions    = arrayOf(*object(map[string]shape{"userId": id, "name": text}))
-	textAttachments = arrayOf(*object(map[string]shape{"attachmentId": id, "name": text}))
-	reaction        = oneOf("thumbs_up", "thumbs_down", "smile", "celebrate", "confused", "heart", "rocket", "eyes")
-	commentView     = object(map[string]shape{
-		"id": id, "threadId": id, "author?": *object(map[string]shape{"id": id, "name": text}), "body": text, "mentions": textMentions, "attachments": textAttachments,
+	automationSourceView = *object(map[string]shape{"identityId": id, "ruleId": id, "ruleName": text, "runId": id, "initiator?": *object(map[string]shape{"id": id, "name": text})})
+	textMentions         = arrayOf(*object(map[string]shape{"userId": id, "name": text}))
+	textAttachments      = arrayOf(*object(map[string]shape{"attachmentId": id, "name": text}))
+	reaction             = oneOf("thumbs_up", "thumbs_down", "smile", "celebrate", "confused", "heart", "rocket", "eyes")
+	commentView          = object(map[string]shape{
+		"id": id, "threadId": id, "author?": *object(map[string]shape{"id": id, "name": text}), "automation?": automationSourceView, "body": text, "mentions": textMentions, "attachments": textAttachments,
 		"reactions": arrayOf(*object(map[string]shape{"reaction": reaction, "count": integer, "isMine": boolean})),
 		"isEdited":  boolean, "isDeleted": boolean, "canEdit": boolean, "canDelete": boolean, "canReact": boolean, "createdAt": instant, "updatedAt": instant,
 		"assignment?":    *object(map[string]shape{"assignee": *object(map[string]shape{"id": id, "name": text}), "assignedBy?": *object(map[string]shape{"id": id, "name": text}), "assignedAt": instant, "completedAt?": instant}),
@@ -411,8 +412,8 @@ var (
 	inboxEntriesView = object(map[string]shape{"nextCursor?": text, "asOf?": instant, "items": arrayOf(*object(map[string]shape{
 		"groupKey": text, "count": integer, "unreadCount": integer,
 		"notifications": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder"),
-			"actor?": *object(map[string]shape{"id": id, "name": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
+			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder", "automation"),
+			"automation?": automationSourceView, "actor?": *object(map[string]shape{"id": id, "name": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 			"comment?": *object(map[string]shape{"id": id, "threadId": id}),
 			"change?":  *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
 			"excerpt":  text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant, "dueDate?": text, "reminder?": *reminderView,
@@ -448,8 +449,9 @@ var (
 		"items": arrayOf(*object(map[string]shape{
 			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "attached", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored", "commented", "comment_deleted", "thread_resolved", "thread_reopened",
 				"comment_assigned", "comment_unassigned", "comment_assignment_completed", "comment_assignment_reopened", "comment_converted"), "at": instant,
-			"actor":   *object(map[string]shape{"kind": oneOf("user"), "id?": id, "name?": text}),
-			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
+			"actor":       *object(map[string]shape{"kind": oneOf("user", "automation"), "id?": id, "name?": text}),
+			"automation?": automationSourceView,
+			"changes":     arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
 	})
 	myWorkGroup         = oneOf("today", "overdue", "upcoming", "no_due_date", "created", "subscribed", "delegated", "completed")

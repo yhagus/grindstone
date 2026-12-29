@@ -44,6 +44,11 @@ type PageEdit struct {
 	Update []byte
 	// Clients are the IDs of the replicas that wrote the new content. A deletion names none.
 	Clients []uint64
+	// Buried is set by PageDocument.Apply when a part of the new content is gone at once: somebody had
+	// deleted its place, or the edit deletes it itself.
+	Buried bool
+	// Removed is set by PageDocument.Replace when blocks went away, with what others write in them later.
+	Removed bool
 }
 
 var (
@@ -87,6 +92,8 @@ type PageUpdateWriter interface {
 	// AddPageUpdate stores the next update and announces it to every replica of the API once
 	// the transaction is committed. Call it with the document locked.
 	AddPageUpdate(ctx context.Context, pageID string, u PageUpdate) error
+	// AddPageReplacement stores what PageRecoverer needs. Call it with the document locked.
+	AddPageReplacement(ctx context.Context, pageID string, r PageReplacement) error
 }
 
 // PageContentSnapshot reads the content of pages and what decides access to it at one moment.
@@ -96,6 +103,8 @@ type PageContentSnapshot interface {
 	PageUpdateReader
 	// LiveSessions is that of LiveRepo.
 	LiveSessions(ctx context.Context, sessions []LiveSession) ([]LiveSession, error)
+	// Preferences returns what the user chose, or the defaults.
+	Preferences(ctx context.Context, userID string) (Preferences, error)
 	// PageClients returns to whom those of the client IDs belong that somebody claimed on the
 	// page. The user is empty for the application and for a deleted account.
 	PageClients(ctx context.Context, pageID string, clients []uint64) (map[uint64]string, error)
@@ -107,6 +116,7 @@ type PageContentWriter interface {
 	PageAccessReader
 	ProjectReader
 	PageUpdateWriter
+	PageRecoverer
 	// ShareSession reports whether the session can go on under its identity, and keeps it from
 	// ending until the transaction ends. Call it after LockStaff.
 	ShareSession(ctx context.Context, session LiveSession) (bool, error)
@@ -133,6 +143,10 @@ type PageContent struct {
 type PageContents struct {
 	// Open returns an empty document.
 	Open func() PageDocument
+	// Recover returns what was lost of an update that arrived after the replacement, and nothing when the
+	// replacement took nothing of it away. earlier returns the other updates since the replacement, on which
+	// the late one can build.
+	Recover func(r PageReplacement, late PageUpdate, earlier func() ([]PageUpdate, error)) (PageRecovery, error)
 	// MaxBytes limits PageDocument.State.
 	MaxBytes int
 }
@@ -166,7 +180,8 @@ func (c PageContents) Read(ctx context.Context, r PageUpdateReader, pageID strin
 
 // Write makes content that of the page, as one more change after those that are stored. Everybody
 // who has the page open receives it once the transaction is committed, and it is merged with what
-// they write meanwhile. Content that the page has already changes nothing.
+// they write meanwhile. What they write in a block that the change removes becomes a version of
+// its own, see PageRecovery. Content that the page has already changes nothing.
 //
 // Call Write in a transaction after LockForChange and after RequirePage returned page. It
 // returns an error that wraps ErrInvalidPageContent for content that no editor shows, and
@@ -182,6 +197,7 @@ func (c PageContents) Write(ctx context.Context, w PageUpdateWriter, page Page, 
 	if err != nil {
 		return PageContent{}, err
 	}
+	before := doc.State()
 	edit, err := doc.Replace(content)
 	if err != nil {
 		return PageContent{}, err
@@ -199,6 +215,11 @@ func (c PageContents) Write(ctx context.Context, w PageUpdateWriter, page Page, 
 		revision++
 		if err := w.AddPageUpdate(ctx, page.ID, PageUpdate{Revision: revision, Body: edit.Update}); err != nil {
 			return PageContent{}, err
+		}
+		if edit.Removed {
+			if err := w.AddPageReplacement(ctx, page.ID, PageReplacement{Revision: revision, Before: before, Change: edit.Update}); err != nil {
+				return PageContent{}, err
+			}
 		}
 	}
 	saved, err := doc.Content()

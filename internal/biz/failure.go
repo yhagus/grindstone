@@ -137,6 +137,11 @@ const (
 	// PageTemplateChanged rejects an edit of a template of pages that changed after the edit
 	// started.
 	PageTemplateChanged Failure = "PAGE_TEMPLATE_CHANGED"
+	// PageExportTooLarge stops an export whose file would be larger, or take longer to write,
+	// than the installation allows.
+	PageExportTooLarge Failure = "PAGE_EXPORT_TOO_LARGE"
+	// PageExportBusy stops an export while as many are being written as the server allows.
+	PageExportBusy Failure = "PAGE_EXPORT_BUSY"
 	// UnknownPageTemplate rejects a page that starts from a template which its place does not
 	// offer.
 	UnknownPageTemplate Failure = "UNKNOWN_PAGE_TEMPLATE"

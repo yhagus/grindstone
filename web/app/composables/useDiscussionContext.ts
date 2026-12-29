@@ -10,7 +10,7 @@ export interface DiscussionContext {
   readItem: () => WorkItem;
   discussion: Discussion;
   drafts: CommentDrafts;
-  attachments: WorkItemAttachments;
+  attachments: OwnerAttachments;
   openAttachment: (attachmentId: string) => void;
   /** The comment that the address names. */
   linkedId: Readonly<Ref<string | undefined>>;

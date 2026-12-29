@@ -3,6 +3,8 @@ export type TreeTask =
   | "create-folder"
   | "create-list"
   | "create-page"
+  | "save-template"
+  | "export"
   | "rename"
   | "change-icon"
   | "choose-workflow"

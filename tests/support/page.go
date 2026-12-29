@@ -30,6 +30,18 @@ func (s *State) BackdatePageVersion(t *testing.T, id string, age time.Duration) 
 	s.exec(t, "UPDATE page_versions SET superseded_at = $1 WHERE id = $2 AND superseded_at IS NOT NULL", time.Now().UTC().Add(-age), id)
 }
 
+// PageReplacements counts the changes of the page after which late edits can be recovered.
+func (s *State) PageReplacements(t *testing.T, pageID string) int {
+	t.Helper()
+	return s.count(t, "SELECT count(*) FROM page_replacements WHERE page_id = $1", pageID)
+}
+
+// BackdatePageReplacements makes them that old.
+func (s *State) BackdatePageReplacements(t *testing.T, pageID string, age time.Duration) {
+	t.Helper()
+	s.exec(t, "UPDATE page_replacements SET replaced_at = $1 WHERE page_id = $2", time.Now().UTC().Add(-age), pageID)
+}
+
 func (s *State) count(t *testing.T, query string, args ...any) int {
 	t.Helper()
 	var count int

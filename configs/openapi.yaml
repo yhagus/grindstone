@@ -1357,6 +1357,18 @@ openapiOptions:
           each once in the order of the content. The content itself holds only their IDs. available tells whether the caller may see
           it now. A person is available while they can open the page. For everything else there is no name, also when nothing has the
           ID. A reference gives nobody access. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view.
+    - method: api.workspace.v1.PageService.ExportPage
+      option:
+        description: >-
+          Downloads the page as a file, with every edit that an editor was told is stored. The reply is the file and not JSON. Its
+          name follows the title and is in Content-Disposition. What the page refers to is named as far as the caller may know it
+          now, and everything else is only "(not available)". The words that the file adds are in the language that the caller
+          chose, or in that of Accept-Language. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, 409
+          PAGE_EXPORT_TOO_LARGE for a file beyond the limits of the installation, and 503 PAGE_EXPORT_BUSY while others are being
+          written: try again after the seconds in Retry-After.
+        produces: [text/markdown; charset=utf-8, application/pdf]
+        responses:
+          "200": {description: The file., schema: {jsonSchema: {type: [STRING], format: binary}}}
     - method: api.workspace.v1.PageAttachmentService.ListPageAttachments
       option:
         description: >-
@@ -2860,7 +2872,7 @@ openapiOptions:
     - field: api.workspace.v1.UpdatePageTemplateRequest.updated_at
       option: {description: The updatedAt of the template that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.PageVersionView.kind
-      option: {enum: [automatic, named, restored]}
+      option: {enum: [automatic, named, restored, recovered]}
     - field: api.workspace.v1.PageVersionContentView.content
       option: {description: "The document as PageContentView has it."}
     - field: api.workspace.v1.PageBlockChange.change
@@ -5357,6 +5369,12 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.GetPageContentRequest.page_id
       option: *uuid
+    - field: api.workspace.v1.ExportPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ExportPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ExportPageRequest.format
+      option: {enum: [markdown, pdf], required: [format]}
     - field: api.workspace.v1.GetPageSharingRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.GetPageSharingRequest.page_id

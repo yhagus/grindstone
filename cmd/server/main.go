@@ -124,9 +124,9 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		TTL: time.Duration(cfg.InvitationSeconds) * time.Second}}
 	projects := &service.ProjectService{Projects: biz.ProjectUsecase{Repo: store, Catalog: catalog, Outbox: outbox, Audit: audit}}
 	trees := &service.TreeService{Tree: biz.TreeUsecase{Repo: store, Catalog: catalog, Outbox: outbox, Audit: audit}}
-	contents := biz.PageContents{Open: document.Open, MaxBytes: int(cfg.PageMaxBytes)}
+	contents := biz.PageContents{Open: document.Open, Recover: document.Recover, MaxBytes: int(cfg.PageMaxBytes)}
 	pages := &service.PageService{Pages: biz.PageUsecase{Repo: store, Catalog: catalog, Contents: contents, Audit: audit},
-		Contents: biz.PageContentUsecase{Repo: store, Contents: contents}}
+		Contents: biz.PageContentUsecase{Repo: store, Contents: contents}, Exports: newPageExports(cfg, logger, store, contents)}
 	trash := biz.TrashUsecase{Repo: store, Outbox: outbox, Audit: audit}
 	categories := &service.StatusCategoryService{Categories: biz.StatusCategoryUsecase{Repo: store, Audit: audit}}
 	types := &service.WorkItemTypeService{Types: biz.WorkItemChoiceUsecase{Kind: biz.TypeChoice, Repo: store, Audit: audit}}

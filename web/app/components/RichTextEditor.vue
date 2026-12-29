@@ -160,18 +160,9 @@ function createMentionSuggestion(): Extension {
   });
 }
 
-/** Wider than the list, so that it stays inside the frame. */
-const PICKER_ROOM = 272;
-
 function openPicker(next: Picker): void {
-  const box = frame.value?.getBoundingClientRect();
-  if (!box) return;
-  const cursor = editor.view.coordsAtPos(next.range.from);
-  const farthest = Math.max(box.width - PICKER_ROOM, 0);
-  pickerPosition.value = {
-    left: `${Math.min(cursor.left - box.left, farthest)}px`,
-    top: `${cursor.bottom - box.top + 4}px`,
-  };
+  if (!frame.value) return;
+  pickerPosition.value = placeBelowText(editor.view, frame.value, next.range.from);
   picker.value = next;
 }
 

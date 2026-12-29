@@ -24,6 +24,17 @@ export const pageMessages = defineMessages({
       more: (shown: number, total: number) =>
         `The first ${shown} of ${total} places. Type more to narrow them down.`,
     },
+    /** The choice of a page, in the shape of `place`. */
+    choice: {
+      chosen: (page: string) => `Chosen: ${page}`,
+      none: "No page is chosen.",
+      search: "Search for a page",
+      results: "Pages",
+      choose: (page: string) => `Choose ${page}`,
+      noMatch: "No page matches.",
+      more: (shown: number, total: number) =>
+        `The first ${shown} of ${total} pages. Type more to narrow them down.`,
+    },
     sharing: {
       detail:
         "Only members of this workspace can open a page. There is no link for people outside it.",
@@ -105,6 +116,16 @@ export const pageMessages = defineMessages({
       noMatch: "Tidak ada tempat yang cocok yang boleh Anda tambahi halaman.",
       more: (shown: number, total: number) =>
         `${shown} pertama dari ${total} tempat. Ketik lebih banyak untuk mempersempitnya.`,
+    },
+    choice: {
+      chosen: (page: string) => `Dipilih: ${page}`,
+      none: "Belum ada halaman yang dipilih.",
+      search: "Cari halaman",
+      results: "Halaman",
+      choose: (page: string) => `Pilih ${page}`,
+      noMatch: "Tidak ada halaman yang cocok.",
+      more: (shown: number, total: number) =>
+        `${shown} pertama dari ${total} halaman. Ketik lebih banyak untuk mempersempitnya.`,
     },
     sharing: {
       detail:

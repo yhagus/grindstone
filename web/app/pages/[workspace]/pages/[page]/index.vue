@@ -31,7 +31,7 @@ watch(
     :node-id="pageId"
     :workspace-slug="workspace.slug"
   >
-    <LazyPageText :workspace-id="workspace.id" :page-id="pageId" />
+    <LazyPageText :workspace-id="workspace.id" :workspace-slug="workspace.slug" :page-id="pageId" />
     <section :aria-labelledby="subpagesId" class="space-y-4">
       <h2 :id="subpagesId" class="text-xl font-semibold">{{ messages.contents.subpages }}</h2>
       <TreeContents :tree="known" :container="node" :workspace-slug="workspace.slug" />

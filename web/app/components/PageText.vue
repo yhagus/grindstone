@@ -11,7 +11,7 @@ import { needsAction } from "~/utils/pageStatus";
  * The text of a page, which several people can write at once. It is saved by itself. The connection decides
  * who may see and edit it, so the text goes away as soon as the user may not open the page any more.
  */
-const props = defineProps<{ workspaceId: string; pageId: string }>();
+const props = defineProps<{ workspaceId: string; workspaceSlug: string; pageId: string }>();
 
 const messages = useMessages(pageTextMessages);
 const { state, document, status, participants, startOver, finishSaving } = usePageText(
@@ -65,10 +65,6 @@ function handleStartOver(): void {
   startOver();
   title.value?.focus();
 }
-
-function reloadApplication(): void {
-  window.location.reload();
-}
 </script>
 
 <template>
@@ -108,22 +104,17 @@ function reloadApplication(): void {
         {{ detail }}
       </p>
 
-      <Alert v-if="isOutdated" variant="warning">
-        <TriangleAlert aria-hidden="true" />
-        <AlertTitle>{{ messages.outdated.title }}</AlertTitle>
-        <AlertDescription>
-          <p>{{ messages.outdated.detail }}</p>
-          <Button variant="outline" class="mt-2 touch-target" @click="reloadApplication">
-            {{ messages.outdated.reload }}
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <PageOutdatedNotice v-if="isOutdated" />
       <PageTextEditor
         v-else-if="state.isLoaded"
         ref="editor"
         :key="document.doc.guid"
         :document="document"
         :can-edit="canEdit"
+        :is-saved="!state.hasUnsavedEdits"
+        :workspace-id="workspaceId"
+        :workspace-slug="workspaceSlug"
+        :page-id="pageId"
         @outdated="isOutdated = true"
       />
       <p v-else role="status" class="min-h-64 text-sm text-muted-foreground">

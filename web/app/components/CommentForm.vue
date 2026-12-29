@@ -40,7 +40,7 @@ const body = computed({
 
 const { uploads, remainingLimits, add, retry, cancel } = useAttachmentUploads(
   attachments,
-  openItem,
+  () => openItem.reload(),
   (file) => field.value?.insertAttachment(file),
 );
 const isUploading = computed(() => uploads.value.some(({ state }) => isUploadRunning(state)));

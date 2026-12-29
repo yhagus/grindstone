@@ -5269,6 +5269,61 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/export": {
+      "get": {
+        "summary": "ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.",
+        "description": "Downloads the page as a file, with every edit that an editor was told is stored. The reply is the file and not JSON. Its name follows the title and is in Content-Disposition. What the page refers to is named as far as the caller may know it now, and everything else is only \"(not available)\". The words that the file adds are in the language that the caller chose, or in that of Accept-Language. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, 409 PAGE_EXPORT_TOO_LARGE for a file beyond the limits of the installation, and 503 PAGE_EXPORT_BUSY while others are being written: try again after the seconds in Retry-After.",
+        "operationId": "PageService_ExportPage",
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "schema": {
+              "type": "string",
+              "format": "binary"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "type": "string",
+            "enum": [
+              "markdown",
+              "pdf"
+            ]
+          }
+        ],
+        "tags": [
+          "PageService"
+        ],
+        "produces": [
+          "text/markdown; charset=utf-8",
+          "application/pdf"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move": {
       "post": {
         "description": "Moves a page with everything below it to a place in the same workspace, also in another project. It keeps its ID, its visibility and the people selected for it. While it inherits, it follows the audience at the new place. Needs page.edit, page.view and page.create at another parent, and page.share when it inherits from another page than before. Then nobody can get more than the caller holds, or it fails with 403 DELEGATION_EXCEEDED. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, with 409 MOVE_INTO_DESCENDANT when that is the page itself or below it, with 409 PAGE_CHANGED when the page changed after the move started or beforeId is no page there that the caller may view, and with 409 PROJECT_ARCHIVED.",
@@ -22152,16 +22207,17 @@
         "revision": {
           "type": "integer",
           "format": "int32",
-          "description": "That of the page when it had this content."
+          "description": "That of the page when it had this content. A recovered version was never on the page and has the\nrevision with which the last edit in it arrived."
         },
         "kind": {
           "type": "string",
           "enum": [
             "automatic",
             "named",
-            "restored"
+            "restored",
+            "recovered"
           ],
-          "description": "How the version came about: automatic, named or restored."
+          "description": "How the version came about: automatic, named, restored or recovered. A recovered one holds what\npeople wrote in a block without knowing that a restoration had replaced it. It gathers their\nedits, so its content can still grow."
         },
         "name": {
           "type": "string",
@@ -22173,7 +22229,7 @@
             "type": "object",
             "$ref": "#/definitions/PageVersionViewAuthor"
           },
-          "description": "Who changed the page since the version before, by name. Deleted accounts are left out."
+          "description": "Who changed the page since the version before, or wrote what was recovered, by name. Deleted\naccounts are left out."
         },
         "createdAt": {
           "type": "string",
@@ -26144,6 +26200,8 @@
             "PAGE_TEMPLATE_CHANGED",
             "PAGE_VERSION_NAMED",
             "PAGE_VERSION_UNUSABLE",
+            "PAGE_EXPORT_TOO_LARGE",
+            "PAGE_EXPORT_BUSY",
             "MOVE_INTO_DESCENDANT",
             "MOVE_OUTSIDE_PROJECT",
             "RESTORE_PARENT_UNAVAILABLE",

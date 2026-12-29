@@ -39,6 +39,7 @@ func testPageVersions(t *testing.T) {
 	t.Run("restore", func(t *testing.T) { testRestoredPageVersion(t, a) })
 	t.Run("repeated restores", func(t *testing.T) { testRepeatedPageRestores(t, a) })
 	t.Run("edits during a restore", func(t *testing.T) { testEditsDuringPageRestore(t, a) })
+	t.Run("late edits", func(t *testing.T) { testLatePageEdits(t, a) })
 	t.Run("versions that no longer fit", func(t *testing.T) { testUnusablePageVersion(t, a) })
 	t.Run("names", func(t *testing.T) { testNamedPageVersions(t, a) })
 	t.Run("automatic versions", func(t *testing.T) { testAutomaticPageVersions(t, a) })
@@ -218,13 +219,23 @@ func testEditsDuringPageRestore(t *testing.T, a identityAdmin) {
 	// Every edit that was stored before the restoration is in the version before it, wherever between Ada's edits
 	// that was. The page had revision 6 before she began.
 	versions := s.versions(t, s.page, "").Items
+	current := s.contentOf(t, s.owner, s.page).Text
+	// The first letter changes the block, so the restoration replaces it. The letters after that are in a version of
+	// their own, together with those before.
+	if versions[0].Kind == "recovered" {
+		if got, want := s.versionText(t, s.page, versions[0].ID), "first AB\nmiddle\nsecond AB\n"+strings.Repeat("x", 30)+"end"; got != want {
+			t.Errorf("the recovered version has %q, want %q", got, want)
+		}
+		versions = versions[1:]
+	} else if letters := strings.Count(s.versionText(t, s.page, versions[1].ID)+current, "x"); letters != 30 {
+		t.Errorf("the page and the version before the restoration have %d letters of Ada, want 30", letters)
+	}
 	if len(versions) != 3 || versions[0].Kind != "restored" || versions[1].Revision != versions[0].Revision-1 {
 		t.Fatalf("the page has %+v, want the restored version, the one before it and the first", versions)
 	}
 	if got, want := s.versionText(t, s.page, versions[1].ID), "first AB\nmiddle\nsecond AB\n"+strings.Repeat("x", versions[1].Revision-6)+"end"; got != want {
 		t.Errorf("the version before the restoration has %q, want %q", got, want)
 	}
-	current := s.contentOf(t, s.owner, s.page).Text
 	lines := strings.Split(current, "\n")
 	if len(lines) < 4 || lines[0] != "first A" || lines[1] != "middle by Bo" || lines[2] != "second A" {
 		t.Errorf("the page has %q, want both restored paragraphs and what Bo wrote between them", current)
@@ -546,6 +557,37 @@ func testPageComparison(t *testing.T, a identityAdmin) {
 	if _, named := got["to"]; named || string(got["toRevision"]) != "2" {
 		t.Errorf("the comparison with the page names %s at %s, want no version", got["to"], got["toRevision"])
 	}
+	// A table shows the row that is new and the cell with other words.
+	cell := func(kind, text string) string { return `{"type":"` + kind + `","content":[` + line(text) + `]}` }
+	row := func(cells ...string) string {
+		return `{"type":"tableRow","content":[` + strings.Join(cells, ",") + `]}`
+	}
+	table := func(rows ...string) string {
+		return `{"type":"table","content":[` + strings.Join(rows, ",") + `]}`
+	}
+	head := row(cell("tableHeader", "Task"), cell("tableHeader", "State"))
+	write(table(head, row(cell("tableCell", "Write the plan"), cell("tableCell", "still open"))))
+	tasks := s.nameVersion(t, s.owner, s.page, "Tasks", 201, "")
+	write(table(head, row(cell("tableCell", "Write the plan"), cell("tableCell", "now done")), row(cell("tableCell", "Review budget"), cell("tableCell", "later"))))
+	requireBlocks(compare("from="+tasks.ID), `{"change":"changed","node":{"type":"table"},"text":[],"children":[`+strings.Join([]string{
+		kept("unchanged", head),
+		`{"change":"changed","node":{"type":"tableRow"},"text":[],"children":[` + kept("unchanged", cell("tableCell", "Write the plan")) + `,
+			{"change":"changed","node":{"type":"tableCell"},"text":[],"children":[
+				{"change":"changed","node":{"type":"paragraph"},"children":[],"text":[` + piece("removed", "still open") + `,` + piece("added", "now done") + `]}]}]}`,
+		kept("added", row(cell("tableCell", "Review budget"), cell("tableCell", "later"))),
+	}, ",")+`]}`)
+	// References are IDs in versions and comparisons, as on the page.
+	mention := func(text string) string {
+		return `{"type":"paragraph","content":[{"type":"text","text":"` + text + ` "},{"type":"mention","attrs":{"id":"` + s.memberID + `"}},{"type":"text","text":" "},{"type":"pageReference","attrs":{"id":"` + s.page.ID + `"}}]}`
+	}
+	write(mention("Ask"))
+	asked := s.nameVersion(t, s.owner, s.page, "Asked", 201, "")
+	if got := s.versionText(t, s.page, asked.ID); got != "Ask @… …" {
+		t.Errorf("the version has the text %q, want no name of the person or the page", got)
+	}
+	write(line("Alone"), mention("Ask"))
+	requireBlocks(compare("from="+asked.ID), kept("added", line("Alone")), kept("unchanged", mention("Ask")))
+
 	// In the other direction, and with itself.
 	write(line("Alpha"))
 	short := s.nameVersion(t, s.owner, s.page, "Short", 201, "")

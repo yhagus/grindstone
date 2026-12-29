@@ -106,6 +106,14 @@ message Config {
   int32 page_version_after_edits = 95;
   // Pause between two searches for pages that need a version or have expired ones.
   int32 page_version_interval_seconds = 96;
+  // How many exports of pages one server writes at the same time.
+  int32 page_export_concurrency = 97;
+  // What one exported file can hold.
+  int64 page_export_max_bytes = 98;
+  // What the images for one exported file can hold together.
+  int64 page_export_max_image_bytes = 99;
+  // How many pixels one image can have.
+  int64 page_export_max_image_pixels = 100;
 
   // Browser push. Numbered from 80 to leave room for other settings.
   string vapid_private_key = 80; // In hex. Empty disables browser push.

@@ -20,7 +20,7 @@ const content = shallowRef(EMPTY_RULE);
 const exclusions = shallowRef<readonly AutomationRulePlace[]>([]);
 const isEnabled = ref(false);
 const isCreated = ref(false);
-const { refusal, send, previewDraft, explain } = useRuleRefusals(
+const { refusal, isDelegationRefused, send, previewDraft, explain } = useRuleRefusals(
   props.workspace.id,
   () => content.value,
 );
@@ -80,7 +80,7 @@ function include(branch: AutomationRulePlace): Promise<void> {
         :workspace-id="workspace.id"
         :place="place"
         :refusal="refusal"
-        :is-delegation-refused="isRefusal(error, 'DELEGATION_EXCEEDED')"
+        :is-delegation-refused="isDelegationRefused"
       />
       <AutomationExclusions
         v-if="place.kind !== 'list'"

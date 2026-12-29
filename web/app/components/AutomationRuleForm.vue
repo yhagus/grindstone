@@ -28,6 +28,7 @@ const isDefinitionLocked = computed(() => props.rule.withheld.length > 0);
 const wasSaved = ref(false);
 const {
   refusal: latestRefusal,
+  isDelegationRefused,
   send: sendRule,
   previewDraft,
   explain,
@@ -101,7 +102,7 @@ function loadPreview(): Promise<AutomationMatches> {
         :workspace-id="workspace.id"
         :place="rule.place"
         :refusal="refusal"
-        :is-delegation-refused="isRefusal(error, 'DELEGATION_EXCEEDED')"
+        :is-delegation-refused="isDelegationRefused"
         :contested="contested"
       >
         <template v-if="isDefinitionLocked" #definition>

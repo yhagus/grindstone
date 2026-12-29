@@ -3,6 +3,8 @@ import { automationMessages } from "~/messages/automations";
 interface RuleRefusals {
   /** What the API refused last in the rule or in its preview. */
   refusal: Readonly<ShallowRef<RefusedRule | undefined>>;
+  /** Whether the user would pass on more than they may, until they edit the permissions. */
+  isDelegationRefused: ComputedRef<boolean>;
   /** Runs `request` with the rule as it is now, and notes what the API refuses in it. */
   send(request: (sent: AutomationContent) => Promise<void>): Promise<void>;
   /** The work items that the rule would find if it was saved like this in `place`. */
@@ -24,6 +26,7 @@ export function useRuleRefusals(
   const { describeApiError } = useApiErrorMessages();
   const requests = useAutomationRequests(workspaceId);
   const refusal = shallowRef<RefusedRule>();
+  const refusedGrants = shallowRef<readonly WorkspaceGrant[]>();
 
   async function noteRefusal<Result>(
     request: (sent: AutomationContent) => Promise<Result>,
@@ -40,7 +43,17 @@ export function useRuleRefusals(
 
   return {
     refusal,
-    send: noteRefusal,
+    isDelegationRefused: computed(() => refusedGrants.value === readContent().grants),
+    async send(request) {
+      const { grants } = readContent();
+      refusedGrants.value = undefined;
+      try {
+        await noteRefusal(request);
+      } catch (failure) {
+        if (isRefusal(failure, "DELEGATION_EXCEEDED")) refusedGrants.value = grants;
+        throw failure;
+      }
+    },
     previewDraft: (place, exclusions) =>
       noteRefusal(({ filter, timeZone, grants }) =>
         requests.previewDraft(place, {
@@ -57,6 +70,7 @@ export function useRuleRefusals(
     },
     clear() {
       refusal.value = undefined;
+      refusedGrants.value = undefined;
     },
   };
 }

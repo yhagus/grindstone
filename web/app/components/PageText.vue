@@ -65,10 +65,6 @@ function handleStartOver(): void {
   startOver();
   title.value?.focus();
 }
-
-function reloadApplication(): void {
-  window.location.reload();
-}
 </script>
 
 <template>
@@ -108,16 +104,7 @@ function reloadApplication(): void {
         {{ detail }}
       </p>
 
-      <Alert v-if="isOutdated" variant="warning">
-        <TriangleAlert aria-hidden="true" />
-        <AlertTitle>{{ messages.outdated.title }}</AlertTitle>
-        <AlertDescription>
-          <p>{{ messages.outdated.detail }}</p>
-          <Button variant="outline" class="mt-2 touch-target" @click="reloadApplication">
-            {{ messages.outdated.reload }}
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <PageOutdatedNotice v-if="isOutdated" />
       <PageTextEditor
         v-else-if="state.isLoaded"
         ref="editor"

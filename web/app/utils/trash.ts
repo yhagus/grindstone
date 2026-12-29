@@ -6,9 +6,6 @@ import type { ReachedEntry, WorkspaceTree } from "./workspaceTree";
 /** Something that was deleted, with everything that went to the Trash together with it. */
 export type TrashedItem = components["schemas"]["v1TrashItem"];
 
-/** What the API takes, in days. */
-export const TRASH_RETENTION = { least: 1, most: 3650 } as const;
-
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 /** What to call it: a work item has a key besides its title. */

@@ -12,6 +12,7 @@ import (
 // automationSource says which rule did something, and for whom.
 type automationSource struct {
 	IdentityID, RuleID, RuleName, RunID string
+	IsHidden                            bool
 	Initiator                           *person
 }
 

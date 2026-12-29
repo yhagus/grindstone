@@ -113,8 +113,32 @@ type AutomationSource struct {
 	// RunID is empty for what no rule did.
 	RunID                        string
 	RuleID, RuleName, IdentityID string
+	// ScopeID is the scope that decides who may open the place of the rule, as the run stored that. It
+	// is empty once the place is gone or in the Trash.
+	ScopeID string
+	// Hidden is set by hideRules, for an actor who may not know which rule it was.
+	Hidden bool
 	// Initiator is empty once the account is deleted.
 	Initiator NamedReference
+}
+
+// hideRules takes the rule out of each of sources whose place the actor does not reach. Whatever shows
+// a source to somebody has to come here.
+func hideRules(ctx context.Context, r navigationReader, actor Actor, workspaceID string, sources ...*AutomationSource) error {
+	sources = slices.DeleteFunc(sources, func(s *AutomationSource) bool { return s.RunID == "" })
+	if len(sources) == 0 {
+		return nil
+	}
+	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
+	if err != nil {
+		return err
+	}
+	for _, s := range sources {
+		if s.ScopeID != workspaceID && !state.Decide(actor.UserID, s.ScopeID).Reaches() {
+			*s = AutomationSource{RunID: s.RunID, Hidden: true, Initiator: s.Initiator}
+		}
+	}
+	return nil
 }
 
 // AutomationRunEvent carries out a recorded run.

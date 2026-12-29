@@ -62,6 +62,7 @@ func testAutomationHistory(t *testing.T) {
 	t.Run("the last attempt", func(t *testing.T) { testLostRuns(t, a) })
 	t.Run("revoked rights", func(t *testing.T) { testRevokedHistory(t, a) })
 	t.Run("the rule of another place", func(t *testing.T) { testHiddenRunRules(t, a) })
+	t.Run("the name of a rule elsewhere", func(t *testing.T) { testHiddenRuleNames(t, a) })
 	t.Run("a deleted field", func(t *testing.T) { testForgottenFields(t, a) })
 	t.Run("a deleted rule", func(t *testing.T) { testOutlivedRules(t, a) })
 	t.Run("pages", func(t *testing.T) { testRunPages(t, a) })
@@ -460,6 +461,56 @@ func testHiddenRunRules(t *testing.T, a identityAdmin) {
 	if !got.Run.Rule.IsHidden || got.Run.Rule.ID != rule.ID || got.Definition != nil || len(got.Actions)+len(got.Attempts)+len(got.Chain) != 0 || strings.Contains(body, "Policy") || strings.Contains(body, "Welcome") || strings.Contains(body, "done") {
 		t.Errorf("the reader finds %s, want only that a rule ran", body)
 	}
+}
+
+// testHiddenRuleNames moves what a rule did out of the project of the rule. Who cannot open that learns
+// that some automation did it, and for whom.
+func testHiddenRuleNames(t *testing.T, a identityAdmin) {
+	h := a.newDesk(t, "history-names", "NAMES")
+	open := h.itemsIn(t, "OPEN", h.flow)
+	member := h.roles(t)["Member"]
+	readerID, reader := h.member(t, "history-names-reader")
+	h.assign(t, h.project.ID, readerID, member)
+	h.assign(t, open.project.ID, readerID, member)
+	rule := h.newRule(t, "Layoffs", ofPlace("project", h.project.ID), `"enabled":true`, acting(onCreation, "", remarkingOn("Welcome"), notifying(readerID)), handingOff())
+	item := h.newItem(t, h.list.ID, "Item", "")
+	h.settle(t)
+	item = h.moveOne(t, open.list.ID, item)
+
+	// told requires what the history, the discussion and the inbox say about the rule.
+	told := func(when, token string, want automationSource) {
+		t.Helper()
+		history, _ := apiHTTP(t, h.base, "GET", h.path("work-items/"+item.ID+"/activities"), "", token, 200, "")
+		discussion, _ := apiHTTP(t, h.base, "GET", h.commentPath(item.ID, "/comment-threads"), "", token, 200, "")
+		news, _ := apiHTTP(t, h.base, "GET", h.path("inbox"), "", reader, 200, "")
+		entries, _ := h.history(t, token, item.ID, "limit=100")
+		commented := entries[slices.IndexFunc(entries, func(e activityEntry) bool { return e.Kind == "commented" })]
+		found := map[string]*automationSource{"history": commented.Automation, "discussion": decoded[commentThreads](t, discussion).Items[0].Comment.Automation}
+		if token == reader {
+			found["inbox"] = decoded[inboxPage](t, news).Items[0].Notifications[0].Automation
+		}
+		for where, got := range found {
+			if got == nil || got.RunID == "" || got.initiated() != " for history-names" {
+				t.Fatalf("%s the %s says %+v, want the run and who began it", when, where, got)
+			}
+			if got.RuleID != want.RuleID || got.RuleName != want.RuleName || got.IdentityID != want.IdentityID || got.IsHidden != want.IsHidden {
+				t.Errorf("%s the %s says %+v, want %+v", when, where, got, want)
+			}
+		}
+		if commented.Actor.Kind != "automation" || commented.Actor.ID != want.IdentityID || commented.Actor.Name != want.RuleName {
+			t.Errorf("%s the actor is %+v, want %+v", when, commented.Actor, want)
+		}
+		if all := string(history) + string(discussion) + string(news); want.IsHidden && token == reader && (strings.Contains(all, "Layoffs") || strings.Contains(all, rule.ID)) {
+			t.Errorf("%s the reader learns of the rule: %s", when, all)
+		}
+	}
+	named := automationSource{RuleID: rule.ID, RuleName: "Layoffs", IdentityID: h.requireRuns(t, h.owner, "work-items/"+item.ID, "Layoffs on OPEN-1: done")[0].IdentityID}
+	told("with the project", reader, named)
+	h.replace(t, h.owner, h.project.ID, readerID, nil, []workspaceRole{member}, 200, "")
+	told("without the project", reader, automationSource{IsHidden: true})
+	told("without the project of the reader", h.owner, named)
+	h.discard(t, h.owner, "project", h.project.ID)
+	told("with the project in the Trash", h.owner, automationSource{IsHidden: true})
 }
 
 // testForgottenFields deletes a field that only some could view.

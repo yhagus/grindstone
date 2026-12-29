@@ -28,11 +28,18 @@ var texts = func() map[biz.Language]*template.Template {
 
 var indonesianMonths = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 
+// hiddenRules name a rule of which the recipient may only know that it was one.
+var hiddenRules = map[biz.Language]string{biz.English: "An automation", biz.Indonesian: "Sebuah otomatisasi"}
+
 // Text says what happened in one line, without naming the work item and without quoting it.
 func Text(language biz.Language, n biz.InboxNotification) (string, error) {
 	var text strings.Builder
+	actor := cmp.Or(n.Actor.Name, n.Automation.RuleName)
+	if n.Automation.Hidden {
+		actor = hiddenRules[language.OrDefault()]
+	}
 	err := texts[language.OrDefault()].Execute(&text, struct{ Kind, Actor, Change, StatusBefore, StatusAfter, Due string }{
-		string(n.Kind), cmp.Or(n.Actor.Name, n.Automation.RuleName), string(n.Change), n.StatusBefore, n.StatusAfter, date(language, n.DueDate)})
+		string(n.Kind), actor, string(n.Change), n.StatusBefore, n.StatusAfter, date(language, n.DueDate)})
 	if err != nil {
 		return "", fmt.Errorf("render notification: %w", err)
 	}

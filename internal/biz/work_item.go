@@ -63,7 +63,7 @@ type Assignee struct {
 
 // resource returns what decides access to i as it is now.
 func (i WorkItem) resource() Resource {
-	return Resource{Kind: WorkItemResource, ID: i.ID, ScopeID: i.ScopeID, CreatorID: i.CreatedBy.ID, AssigneeIDs: referenceIDs(i.assigned())}
+	return Resource{Kind: WorkItemResource, ID: i.ID, ScopeID: i.ScopeID, ListID: i.ListID, CreatorID: i.CreatedBy.ID, AssigneeIDs: referenceIDs(i.assigned())}
 }
 
 // reference names i as it is called now.

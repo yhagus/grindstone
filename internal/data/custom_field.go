@@ -117,7 +117,11 @@ func (w workspaceWriter) DeleteCustomField(ctx context.Context, f biz.CustomFiel
 }
 
 func (w workspaceWriter) RevokeField(ctx context.Context, f biz.CustomField) ([]biz.RoleGrant, error) {
-	return revokeTargets(w.tx.WithContext(ctx), f.WorkspaceID, []string{biz.ViewWorkItemField, biz.EditWorkItemField}, []string{f.Key})
+	tx := w.tx.WithContext(ctx)
+	if err := revokeAutomationField(tx, f.WorkspaceID, f.Key); err != nil {
+		return nil, err
+	}
+	return revokeTargets(tx, f.WorkspaceID, []string{biz.ViewWorkItemField, biz.EditWorkItemField}, []string{f.Key})
 }
 
 func (w workspaceWriter) IsFieldRequired(ctx context.Context, f biz.CustomField) (bool, error) {

@@ -613,6 +613,107 @@ export interface paths {
         patch: operations["WorkspaceService_UpdateWorkspace"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/automation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListAutomationRules returns the rules that apply in one place, also those from above.
+         * @description Lists the automation rules that apply in a project, folder or list, or in the workspace without any of them: its own and those from above, from the workspace down. Rules from above do not reach into a private project or a restricted folder. Needs automation.view or automation.manage at the place. A rule from a place where the caller holds neither is hidden: it has only its ID, its state and, if they reach it, its place. Answers 404 NOT_FOUND for a place that the caller does not reach.
+         */
+        get: operations["AutomationService_ListAutomationRules"];
+        put?: never;
+        /** @description Adds a rule with an automation identity of its own, disabled unless enabled is true. Needs automation.manage at the place. The grants can be work_item.view, work_item.view_field, work_item.edit_field and comment.create with the condition ALL, and have to cover the rule: work_item.view always, view_field for each field in the trigger and the filter, comment.create for a comment, edit_field for assignees with view_field for primary_assignee to assign, and edit_field for due_date with view_field for start_date to set a due date. Fails with 403 DELEGATION_EXCEEDED unless the caller holds each of them at the place and wherever the rule reaches below it, with 400 VALIDATION_FAILED on each wrong position at once, such as definition.trigger.toStatusId, definition.filter.all.0.condition.field, definition.actions.1.userIds.0, grants and exclusions.0, on projectId, folderId and listId for more than one place, on name when the place has 100 rules already, and with 409 PROJECT_ARCHIVED. Something that is hidden from the caller, that is of another workspace and that does not exist get the same answer. */
+        post: operations["AutomationService_CreateAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PreviewAutomationRule finds the work items of a rule that nobody saved.
+         * @description Finds the work items that a rule with this place, filter, grants and exclusions would act on, without saving it. Only those count that both the rule and the caller may view, with every field in the filter. It changes nothing and leaves no trace. Needs automation.manage at the place, and fails with 400 VALIDATION_FAILED on positions such as filter.all.0.condition.field.
+         */
+        post: operations["AutomationService_PreviewAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns a rule. Needs automation.view or automation.manage at its place. problems names what keeps it from doing anything, such as a status that was retired or a grant that is missing. withheld names the parts of the definition that are missing because they name something that the caller may not view. */
+        get: operations["AutomationService_GetAutomationRule"];
+        put?: never;
+        post?: never;
+        /** @description Deletes a rule with its automation identity. Needs automation.manage at its place, and fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["AutomationService_DeleteAutomationRule"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. Needs automation.manage at the place of the rule. A grant that is new needs the same grant of the caller, and another definition needs all that the rule holds afterwards, or it fails with 403 DELEGATION_EXCEEDED. Taking grants away and disabling the rule needs neither. Another definition, and enabling the rule, checks the whole rule as its creation does. Fails with 409 AUTOMATION_RULE_CHANGED when the rule changed after the edit started, and with 409 PROJECT_ARCHIVED. */
+        patch: operations["AutomationService_UpdateAutomationRule"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/exclusions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * ExcludeFromAutomationRule keeps a rule away from one branch below its place.
+         * @description Keeps a rule away from a project, folder or list below its place, with everything in it. automation.manage at that branch is enough, without any right to the rule. So is automation.manage at the place of the rule. Repeating it changes nothing. Returns the rule as the branch finds it. Fails with 400 VALIDATION_FAILED on projectId, folderId and listId unless they name one place below that of the rule, and with 409 PROJECT_ARCHIVED.
+         */
+        put: operations["AutomationService_ExcludeFromAutomationRule"];
+        post?: never;
+        /** @description Lets a rule work in a branch again. It needs and answers what the exclusion does. */
+        delete: operations["AutomationService_IncludeInAutomationRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListAutomationMatches finds the work items of a saved rule.
+         * @description Finds the work items that a saved rule would act on now, enabled or not, as the preview of an unsaved one does. Needs automation.view or automation.manage at its place.
+         */
+        get: operations["AutomationService_ListAutomationMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/custom-fields": {
         parameters: {
             query?: never;
@@ -2538,6 +2639,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PreviewAutomationEvent tells what each rule would do about an event of one work item.
+         * @description Tells for each rule that applies where a work item is what it would do about an event, judging the filter by the work item as it is now. It changes nothing and leaves no trace. Needs automation.view or automation.manage at the list and a view of the work item. Fails with 400 VALIDATION_FAILED on event unless it has what its kind needs.
+         */
+        post: operations["AutomationService_PreviewAutomationEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comment-threads": {
         parameters: {
             query?: never;
@@ -3153,6 +3274,69 @@ export interface components {
              */
             availableBytes: number;
         };
+        AutomationServiceCreateAutomationRuleBody: {
+            /**
+             * Format: uuid
+             * @description At most one of projectId, folderId and listId.
+             */
+            projectId?: string;
+            /** Format: uuid */
+            folderId?: string;
+            /** Format: uuid */
+            listId?: string;
+            name: string;
+            /** @description Disabled without a choice. */
+            enabled?: boolean;
+            definition: components["schemas"]["v1AutomationDefinition"];
+            grants: components["schemas"]["v1WorkspaceGrants"];
+            exclusions?: components["schemas"]["v1AutomationBranch"][];
+        };
+        AutomationServiceExcludeFromAutomationRuleBody: {
+            /**
+             * Format: uuid
+             * @description At most one of projectId, folderId and listId.
+             */
+            projectId?: string;
+            /** Format: uuid */
+            folderId?: string;
+            /** Format: uuid */
+            listId?: string;
+        };
+        AutomationServicePreviewAutomationEventBody: {
+            event: components["schemas"]["v1AutomationEvent"];
+        };
+        AutomationServicePreviewAutomationRuleBody: {
+            /**
+             * Format: uuid
+             * @description At most one of projectId, folderId and listId.
+             */
+            projectId?: string;
+            /** Format: uuid */
+            folderId?: string;
+            /** Format: uuid */
+            listId?: string;
+            filter?: components["schemas"]["v1WorkItemExpression"];
+            timeZone?: string;
+            grants: components["schemas"]["v1WorkspaceGrants"];
+            exclusions?: components["schemas"]["v1AutomationBranch"][];
+            /**
+             * Format: int32
+             * @description How many work items to return. 20 without a choice.
+             */
+            limit?: number;
+        };
+        /** @description UpdateAutomationRuleRequest changes the fields that are present. */
+        AutomationServiceUpdateAutomationRuleBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the rule that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            enabled?: boolean;
+            definition?: components["schemas"]["v1AutomationDefinition"];
+            grants?: components["schemas"]["v1WorkspaceGrants"];
+        };
         ChangeChangedField: {
             key: string;
             /** @description Absent for a field that is no custom one. */
@@ -3365,7 +3549,7 @@ export interface components {
         };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -3668,6 +3852,14 @@ export interface components {
             /** Format: uuid */
             scopeId: string;
             roleIds: components["schemas"]["v1AssignedRoleIds"];
+        };
+        PreviewAutomationEventResponseOutcome: {
+            rule: components["schemas"]["v1AutomationRule"];
+            /**
+             * @description matched, disabled, excluded, broken, other_event, conditions_not_met or withheld.
+             * @enum {string}
+             */
+            outcome: "matched" | "disabled" | "excluded" | "broken" | "other_event" | "conditions_not_met" | "withheld";
         };
         ProjectServiceArchiveProjectBody: {
             /**
@@ -4067,7 +4259,7 @@ export interface components {
             restricted?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth. Absent for a list.
@@ -4090,7 +4282,7 @@ export interface components {
             archivedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth.
@@ -4609,12 +4801,6 @@ export interface components {
             itemTitle: string;
         };
         WorkItemViewTransitions: components["schemas"]["v1WorkItemViewTransition"][];
-        /** @description Place is a project or list. */
-        WorkflowImpactPlace: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-        };
         WorkflowServiceAddWorkflowStatusBody: {
             /**
              * Format: date-time
@@ -4855,6 +5041,127 @@ export interface components {
             /** @description Whether the caller may add a file now. Nobody can to an archived work item or project. */
             canAdd: boolean;
             limits?: components["schemas"]["AttachmentsLimits"];
+        };
+        /** @description AutomationAction is one thing that a rule does to the work item. */
+        v1AutomationAction: {
+            /** @enum {string} */
+            kind: "assign" | "comment" | "notify" | "set_due_date";
+            /** @description The members to add to the assignees, or to notify. Only for assign and notify. */
+            userIds?: string[];
+            /** @description The body of the comment. Only for comment. */
+            text?: string;
+            /**
+             * Format: int32
+             * @description How many days after the event the work item is due, in the time zone of the rule.
+             */
+            days?: number;
+        };
+        /** @description AutomationBranch is exactly one of a project, a folder and a list. */
+        v1AutomationBranch: {
+            /**
+             * Format: uuid
+             * @description At most one of projectId, folderId and listId.
+             */
+            projectId?: string;
+            /** Format: uuid */
+            folderId?: string;
+            /** Format: uuid */
+            listId?: string;
+        };
+        /** @description AutomationDefinition says when a rule acts and what it does. */
+        v1AutomationDefinition: {
+            trigger?: components["schemas"]["v1AutomationEvent"];
+            filter?: components["schemas"]["v1WorkItemExpression"];
+            /** @description In this order. */
+            actions: components["schemas"]["v1AutomationAction"][];
+            /** @description An IANA name. Without a choice that of the project, and UTC for the workspace. */
+            timeZone?: string;
+        };
+        /** @description AutomationEvent is what starts a rule. */
+        v1AutomationEvent: {
+            /** @enum {string} */
+            kind: "work_item.created" | "status.entered" | "field.changed";
+            /**
+             * Format: uuid
+             * @description Only for status.entered. Absent for any former status.
+             */
+            fromStatusId?: string;
+            /**
+             * Format: uuid
+             * @description Only for status.entered, which needs it.
+             */
+            toStatusId?: string;
+            /** @description The key of a field. Only for field.changed, which needs it. */
+            field?: string;
+        };
+        /**
+         * @description AutomationMatches are the work items that a rule would act on now, as far as both the rule
+         *     and the caller may view them.
+         */
+        v1AutomationMatches: {
+            /** @description The newest first. */
+            items: components["schemas"]["v1AutomationMatchesItem"][];
+            /**
+             * Format: int32
+             * @description Every one that matches, whatever limit is.
+             */
+            total: number;
+            /**
+             * @description Those of the AutomationRule. While there is any problem, or definition.filter is withheld,
+             *     there are no items.
+             */
+            withheld: string[];
+            problems: string[];
+        };
+        v1AutomationMatchesItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+        };
+        v1AutomationRule: {
+            /** Format: uuid */
+            id: string;
+            /** @description Whether the rule comes from a place where the caller may not see any. */
+            isHidden: boolean;
+            name: string;
+            place: components["schemas"]["v1AutomationRulePlace"];
+            enabled: boolean;
+            /** @description Whether the rule leaves out the place that the caller asked about. Always false otherwise. */
+            isExcluded: boolean;
+            definition?: components["schemas"]["v1AutomationDefinition"];
+            /** @description The parts of the definition that are missing because they name something that the caller may not view, such as definition.filter. */
+            withheld: string[];
+            /** @description What the rule may do, in its place and below. */
+            grants: components["schemas"]["v1WorkspaceGrant"][];
+            exclusions: components["schemas"]["v1AutomationRulePlace"][];
+            /**
+             * Format: int32
+             * @description How many exclusions the caller does not reach.
+             */
+            hiddenExclusions: number;
+            /** @description The positions that keep the rule from doing anything, such as definition.actions.0. */
+            problems: string[];
+            canEdit: boolean;
+            /**
+             * Format: date-time
+             * @description Absent for a hidden rule.
+             */
+            updatedAt?: string;
+        };
+        /** @description Place is where the rule belongs, or a branch below that it leaves out. */
+        v1AutomationRulePlace: {
+            /**
+             * @description workspace, project, folder or list.
+             * @enum {string}
+             */
+            kind: "workspace" | "project" | "folder" | "list";
+            /**
+             * Format: uuid
+             * @description Absent for a place that the caller does not reach.
+             */
+            id?: string;
+            name?: string;
         };
         v1BranchIds: string[];
         v1ChangePasswordRequest: {
@@ -5438,6 +5745,8 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        /** @description From the workspace down, and the oldest first in each place. */
+        v1ListAutomationRulesResponse: components["schemas"]["v1AutomationRule"][];
         v1ListCommentThreadsResponse: {
             /** @description The pinned ones first, and otherwise the newest first. */
             items: components["schemas"]["v1CommentThread"][];
@@ -5845,7 +6154,7 @@ export interface components {
              * @description What the caller may do there without a condition. For a list, in the folder
              *     or project it is in.
              */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /** @description From the project down to the parent. */
             ancestors: components["schemas"]["NodeViewAncestor"][];
             /** Format: date-time */
@@ -5968,6 +6277,8 @@ export interface components {
             /** @description Whether a single key without a modifier runs a command. */
             singleKeyShortcuts: boolean;
         };
+        /** @description Every rule that applies where the work item is, in the order of ListAutomationRules. */
+        v1PreviewAutomationEventResponse: components["schemas"]["PreviewAutomationEventResponseOutcome"][];
         v1ProjectView: {
             /** Format: uuid */
             id: string;
@@ -5989,7 +6300,7 @@ export interface components {
             /** @description In the order of the project. */
             features: components["schemas"]["ProjectViewFeature"][];
             /** @description What the caller may do in the project without a condition. */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: date-time
              * @description Absent unless the project is archived.
@@ -7044,14 +7355,14 @@ export interface components {
             /** @description Another one as soon as anything here changes, also what is only counted. */
             impactRevision: string;
             /** @description By name. */
-            projects: components["schemas"]["WorkflowImpactPlace"][];
+            projects: components["schemas"]["v1WorkflowImpactPlace"][];
             /**
              * Format: int32
              * @description How many more there are that the caller may not see or that are in the Trash.
              */
             hiddenProjects: number;
             /** @description By name. */
-            lists: components["schemas"]["WorkflowImpactPlace"][];
+            lists: components["schemas"]["v1WorkflowImpactPlace"][];
             /**
              * Format: int32
              * @description How many more there are that the caller may not see or that are in the Trash.
@@ -7060,6 +7371,22 @@ export interface components {
             /** @description In the order of the workflow. */
             statuses: components["schemas"]["v1WorkflowImpactStatus"][];
             transitions: components["schemas"]["v1WorkflowImpactTransition"][];
+            /**
+             * @description The automation rules that name one of statuses, by name. They do nothing until somebody
+             *     repairs them when the status is retired.
+             */
+            automationRules: components["schemas"]["v1WorkflowImpactPlace"][];
+            /**
+             * Format: int32
+             * @description Those that the caller may not see.
+             */
+            hiddenAutomationRules: number;
+        };
+        /** @description Place is a project, a list or an automation rule. */
+        v1WorkflowImpactPlace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /** @description Status is one that the work in the lists loses. */
         v1WorkflowImpactStatus: {
@@ -7137,7 +7464,7 @@ export interface components {
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -7181,7 +7508,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -7227,7 +7554,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "AUTOMATION_RULE_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -8883,6 +9210,318 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1WorkspaceView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ListAutomationRules: {
+        parameters: {
+            query?: {
+                /** @description At most one of projectId, folderId and listId. */
+                projectId?: string;
+                folderId?: string;
+                listId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListAutomationRulesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_CreateAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServiceCreateAutomationRuleBody"];
+            };
+        };
+        responses: {
+            /** @description The rule was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_PreviewAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServicePreviewAutomationRuleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationMatches"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_GetAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_DeleteAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_UpdateAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServiceUpdateAutomationRuleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ExcludeFromAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AutomationServiceExcludeFromAutomationRuleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_IncludeInAutomationRule: {
+        parameters: {
+            query?: {
+                /** @description At most one of projectId, folderId and listId. */
+                projectId?: string;
+                folderId?: string;
+                listId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ListAutomationMatches: {
+        parameters: {
+            query?: {
+                /** @description How many work items to return. 20 without a choice. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AutomationMatches"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -14471,6 +15110,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1AttachmentUpload"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_PreviewAutomationEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServicePreviewAutomationEventBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PreviewAutomationEventResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

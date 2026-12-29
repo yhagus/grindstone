@@ -1176,6 +1176,67 @@ openapiOptions:
         description: Deletes a view for everybody. Needs what a change of the view does, and fails with 409 PROJECT_ARCHIVED.
         responses:
           "204": {description: The view was deleted.}
+    - method: api.workspace.v1.AutomationService.ListAutomationRules
+      option:
+        description: >-
+          Lists the automation rules that apply in a project, folder or list, or in the workspace without any of them: its own and those from
+          above, from the workspace down. Rules from above do not reach into a private project or a restricted folder. Needs
+          automation.view or automation.manage at the place. A rule from a place where the caller holds neither is hidden: it has only its ID, its
+          state and, if they reach it, its place. Answers 404 NOT_FOUND for a place that the caller does not reach.
+    - method: api.workspace.v1.AutomationService.CreateAutomationRule
+      option:
+        description: >-
+          Adds a rule with an automation identity of its own, disabled unless enabled is true. Needs automation.manage at the place. The
+          grants can be work_item.view, work_item.view_field, work_item.edit_field and comment.create with the condition ALL, and have to cover the
+          rule: work_item.view always, view_field for each field in the trigger and the filter, comment.create for a comment, edit_field for assignees with view_field
+          for primary_assignee to assign, and edit_field for due_date with view_field for start_date to set a due date. Fails with 403 DELEGATION_EXCEEDED unless the caller holds
+          each of them at the place and wherever the rule reaches below it, with 400 VALIDATION_FAILED on each wrong position at once, such as
+          definition.trigger.toStatusId, definition.filter.all.0.condition.field, definition.actions.1.userIds.0, grants and exclusions.0, on projectId,
+          folderId and listId for more than one place, on name when the place has 100 rules already, and with 409 PROJECT_ARCHIVED. Something that is hidden from the
+          caller, that is of another workspace and that does not exist get the same answer.
+        responses:
+          "201": {description: The rule was created., schema: {jsonSchema: {ref: .api.workspace.v1.AutomationRule}}}
+    - method: api.workspace.v1.AutomationService.GetAutomationRule
+      option:
+        description: >-
+          Returns a rule. Needs automation.view or automation.manage at its place. problems names what keeps it from doing anything, such as a status
+          that was retired or a grant that is missing. withheld names the parts of the definition that are missing because they name something that the caller may not view.
+    - method: api.workspace.v1.AutomationService.UpdateAutomationRule
+      option:
+        description: >-
+          Changes the given fields. Needs automation.manage at the place of the rule. A grant that is new needs the same grant of the
+          caller, and another definition needs all that the rule holds afterwards, or it fails with 403 DELEGATION_EXCEEDED. Taking grants away and disabling the rule needs neither.
+          Another definition, and enabling the rule, checks the whole rule as its creation does. Fails with 409 AUTOMATION_RULE_CHANGED when the rule changed after the edit
+          started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.AutomationService.DeleteAutomationRule
+      option:
+        description: Deletes a rule with its automation identity. Needs automation.manage at its place, and fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "204": {description: The rule was deleted.}
+    - method: api.workspace.v1.AutomationService.ExcludeFromAutomationRule
+      option:
+        description: >-
+          Keeps a rule away from a project, folder or list below its place, with everything in it. automation.manage at that branch is enough,
+          without any right to the rule. So is automation.manage at the place of the rule. Repeating it changes nothing. Returns the rule as the branch finds it. Fails
+          with 400 VALIDATION_FAILED on projectId, folderId and listId unless they name one place below that of the rule, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.AutomationService.IncludeInAutomationRule
+      option:
+        description: Lets a rule work in a branch again. It needs and answers what the exclusion does.
+    - method: api.workspace.v1.AutomationService.PreviewAutomationRule
+      option:
+        description: >-
+          Finds the work items that a rule with this place, filter, grants and exclusions would act on, without saving it. Only those count that both the rule and the
+          caller may view, with every field in the filter. It changes nothing and leaves no trace. Needs automation.manage at the place, and fails with 400
+          VALIDATION_FAILED on positions such as filter.all.0.condition.field.
+    - method: api.workspace.v1.AutomationService.ListAutomationMatches
+      option:
+        description: >-
+          Finds the work items that a saved rule would act on now, enabled or not, as the preview of an unsaved one does. Needs automation.view or automation.manage at its place.
+    - method: api.workspace.v1.AutomationService.PreviewAutomationEvent
+      option:
+        description: >-
+          Tells for each rule that applies where a work item is what it would do about an event, judging the filter by the work item as it is now. It changes nothing and leaves no trace.
+          Needs automation.view or automation.manage at the list and a view of the work item. Fails with 400 VALIDATION_FAILED on event unless it has what its kind needs.
     - method: api.workspace.v1.WorkItemTemplateService.ListWorkItemTemplates
       option:
         description: >-
@@ -1915,6 +1976,30 @@ openapiOptions:
       option: {jsonSchema: {required: [ids]}}
     - message: api.workspace.v1.UpdateSavedViewRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.AutomationRule
+      option: {jsonSchema: {required: [id, isHidden, name, place, enabled, isExcluded, withheld, grants, exclusions, hiddenExclusions, problems, canEdit]}}
+    - message: api.workspace.v1.AutomationRule.Place
+      option: {jsonSchema: {required: [kind]}}
+    - message: api.workspace.v1.AutomationDefinition
+      option: {jsonSchema: {required: [actions]}}
+    - message: api.workspace.v1.AutomationEvent
+      option: {jsonSchema: {required: [kind]}}
+    - message: api.workspace.v1.AutomationAction
+      option: {jsonSchema: {required: [kind]}}
+    - message: api.workspace.v1.CreateAutomationRuleRequest
+      option: {jsonSchema: {required: [name, definition, grants]}}
+    - message: api.workspace.v1.UpdateAutomationRuleRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.PreviewAutomationRuleRequest
+      option: {jsonSchema: {required: [grants]}}
+    - message: api.workspace.v1.AutomationMatches
+      option: {jsonSchema: {required: [items, total, withheld, problems]}}
+    - message: api.workspace.v1.AutomationMatches.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.PreviewAutomationEventRequest
+      option: {jsonSchema: {required: [event]}}
+    - message: api.workspace.v1.PreviewAutomationEventResponse.Outcome
+      option: {jsonSchema: {required: [rule, outcome]}}
     - message: api.workspace.v1.WorkItemTemplateView
       option: {jsonSchema: {required: [id, projectId, name, description, values, updatedAt]}}
     - message: api.workspace.v1.CreateWorkItemTemplateRequest
@@ -2006,7 +2091,7 @@ openapiOptions:
     - message: api.workspace.v1.TransitionCheckView.Requirement
       option: {jsonSchema: {required: [id, kind, isMet, isHidden]}}
     - message: api.workspace.v1.WorkflowImpact
-      option: {jsonSchema: {required: [impactRevision, projects, hiddenProjects, lists, hiddenLists, statuses, transitions]}}
+      option: {jsonSchema: {required: [impactRevision, projects, hiddenProjects, lists, hiddenLists, statuses, transitions, automationRules, hiddenAutomationRules]}}
     - message: api.workspace.v1.WorkflowImpact.Place
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.WorkflowImpact.Status
@@ -2154,7 +2239,7 @@ openapiOptions:
       option: &workspacePermission
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
-          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, page.view, page.create,
+          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, automation.view, automation.manage, page.view, page.create,
           comment.create, comment.moderate, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
@@ -2330,6 +2415,8 @@ openapiOptions:
       option: {description: The updatedAt of the draft that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateSavedViewRequest.updated_at
       option: {description: The updatedAt of the view that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.UpdateAutomationRuleRequest.updated_at
+      option: {description: The updatedAt of the rule that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateWorkItemTemplateRequest.updated_at
       option: {description: The updatedAt of the template that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateWorkItemRequest.assignees
@@ -4274,6 +4361,112 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteSavedViewRequest.view_id
       option: *uuid
+    - field: api.workspace.v1.AutomationRule.id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRule.is_hidden
+      option: {description: Whether the rule comes from a place where the caller may not see any.}
+    - field: api.workspace.v1.AutomationRule.Place.kind
+      option: {enum: [workspace, project, folder, list]}
+    - field: api.workspace.v1.AutomationRule.Place.id
+      option: {format: uuid, description: Absent for a place that the caller does not reach.}
+    - field: api.workspace.v1.AutomationRule.definition
+      option: {description: Absent for a hidden rule.}
+    - field: api.workspace.v1.AutomationRule.withheld
+      option: {description: "The parts of the definition that are missing because they name something that the caller may not view, such as definition.filter."}
+    - field: api.workspace.v1.AutomationRule.hidden_exclusions
+      option: {description: How many exclusions the caller does not reach.}
+    - field: api.workspace.v1.AutomationRule.problems
+      option: {description: "The positions that keep the rule from doing anything, such as definition.actions.0."}
+    - field: api.workspace.v1.AutomationRule.updated_at
+      option: {description: Absent for a hidden rule.}
+    - field: api.workspace.v1.AutomationDefinition.trigger
+      option: {description: Required in a request. Absent in a reply that withholds it.}
+    - field: api.workspace.v1.AutomationDefinition.time_zone
+      option: {description: "An IANA name. Without a choice that of the project, and UTC for the workspace."}
+    - field: api.workspace.v1.AutomationEvent.kind
+      option: {enum: [work_item.created, status.entered, field.changed]}
+    - field: api.workspace.v1.AutomationEvent.from_status_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationEvent.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationAction.kind
+      option: {enum: [assign, comment, notify, set_due_date]}
+    - field: api.workspace.v1.AutomationAction.days
+      option: {description: "How many days after the event the work item is due, in the time zone of the rule."}
+    - field: api.workspace.v1.AutomationBranch.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.AutomationBranch.folder_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationBranch.list_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRulesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRulesRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.ListAutomationRulesRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRulesRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreateAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.CreateAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.CreateAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationMatchesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationMatchesRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationEventRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationEventRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationMatches.Item.id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationEventResponse.Outcome.outcome
+      option: {enum: [matched, disabled, excluded, broken, other_event, conditions_not_met, withheld]}
     - field: api.workspace.v1.WorkItemTemplateView.id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemTemplatesRequest.workspace_id

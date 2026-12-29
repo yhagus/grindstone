@@ -1,3 +1,4 @@
+import { automationRunMessages } from "~/messages/automationRuns";
 import { inboxMessages } from "~/messages/inbox";
 import { workItemMessages } from "~/messages/workItems";
 
@@ -12,6 +13,7 @@ interface InboxTexts {
 export function useInboxTexts(): InboxTexts {
   const messages = useMessages(inboxMessages);
   const itemTexts = useMessages(workItemMessages);
+  const runTexts = useMessages(automationRunMessages);
   const { nameField } = useWorkItemFieldNames();
   const { formatCalendarDate } = useDates();
   const { nameReminder, describeSource } = useReminderTexts();
@@ -45,7 +47,11 @@ export function useInboxTexts(): InboxTexts {
     },
     describe({ kind, actor: person, automation, comment, change, approval, dueDate, reminder }) {
       const { notifications } = messages.value;
-      const actor = person?.name ?? automation?.ruleName ?? itemTexts.value.details.deletedUser;
+      const actor =
+        person?.name ??
+        automation?.ruleName ??
+        (automation?.isHidden ? runTexts.value.hiddenActor : undefined) ??
+        itemTexts.value.details.deletedUser;
       switch (kind) {
         case "assigned_item":
           return notifications.assigned_item(actor);

@@ -10,12 +10,7 @@ export type ApiClient = Client<paths>;
 type ErrorResponse = components["schemas"]["ErrorResponse"];
 
 /** The API's own codes, and one for an answer that came from something else, such as a proxy. */
-export type ApiErrorCode =
-  | ErrorResponse["errorCode"]
-  | "UNEXPECTED_RESPONSE"
-  // The API answers these too, but its document does not list them yet.
-  | "APPROVAL_OUT_OF_REACH"
-  | "APPROVAL_ALREADY_MET";
+export type ApiErrorCode = ErrorResponse["errorCode"] | "UNEXPECTED_RESPONSE";
 
 /** The API refused the request. Branch on `errorCode`, never on `message`. */
 export class ApiError extends Error {

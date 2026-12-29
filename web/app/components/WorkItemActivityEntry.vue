@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { automationRunMessages } from "~/messages/automationRuns";
 import { customFieldMessages } from "~/messages/customFields";
 import { workItemMessages } from "~/messages/workItems";
 
@@ -17,6 +18,7 @@ const props = defineProps<{
 const SUB_ITEMS_FIELD = "sub_items";
 
 const messages = useMessages(workItemMessages);
+const runTexts = useMessages(automationRunMessages);
 const customTexts = useMessages(customFieldMessages);
 const { nameField } = useWorkItemFieldNames();
 const { formatCalendarDate, formatDateTime } = useDates();
@@ -27,6 +29,7 @@ const actor = computed(() => {
   // The cleanup of the Trash ends the parent of what stays, in nobody's name.
   const unnamed =
     props.entry.kind === "parent_changed" ? history.userOrCleanup : details.deletedUser;
+  if (props.entry.automation?.isHidden) return runTexts.value.hiddenActor;
   return props.entry.actor.name ?? unnamed;
 });
 const action = computed(() => {

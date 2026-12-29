@@ -13,6 +13,7 @@ import {
   UserX,
 } from "@lucide/vue";
 
+import { automationRunMessages } from "~/messages/automationRuns";
 import { commentMessages } from "~/messages/comments";
 import { reminderMessages } from "~/messages/reminders";
 import { workItemMessages } from "~/messages/workItems";
@@ -24,6 +25,7 @@ defineSlots<{ default?(): unknown }>();
 
 const messages = useMessages(commentMessages);
 const itemTexts = useMessages(workItemMessages);
+const runTexts = useMessages(automationRunMessages);
 const { describeApiError } = useApiErrorMessages();
 const { formatDateTime } = useDates();
 const { workspaceSlug, discussion, drafts, linkedId, openAttachment, perform, readItem } =
@@ -43,6 +45,7 @@ const author = computed(
   () =>
     props.comment.author?.name ??
     props.comment.automation?.ruleName ??
+    (props.comment.automation?.isHidden ? runTexts.value.hiddenActor : undefined) ??
     itemTexts.value.details.deletedUser,
 );
 const label = computed(() =>

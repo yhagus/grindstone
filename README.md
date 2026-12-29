@@ -379,6 +379,7 @@ An Administrator manages other users with these operations. A Staff session gets
 - Disabling an identity keeps its roles. Sessions that act under it get 401 on
   their next request, and a refresh moves them to the identity that is left.
   Enabling it again revives no earlier access token.
+- Disabling `staff` pauses the running [timers](#time-on-work-items) of the user in all workspaces.
 - Disabling both identities deactivates the account.
 - An identity added this way has no roles, so it grants nothing yet.
 - The owner of a workspace stays: deleting that user or disabling their `staff`
@@ -1587,7 +1588,9 @@ People record the time that they spend on a work item, by hand or with a timer, 
 - The intervals of an entry end after their start, do not overlap and are over. Anything else answers 400 `VALIDATION_FAILED` on `intervals`.
 - While a project does not track time, new time and `resume` answer 409 `TIME_TRACKING_DISABLED`. What is there can still be read, stopped, corrected and deleted.
 - A running timer pauses when its project stops tracking or is archived, when its work item is archived, goes to the Trash or moves to a project that does not track time, and when its
-  person leaves the workspace or loses the account. A new timer also pauses one on a work item that its person may no longer view.
+  person leaves the workspace, loses the account or has the [`staff` identity](#managing-identities-and-sessions) disabled. Enabling that again leaves it paused.
+- A timer goes on when its person may no longer view the work item. It is missing in their `GET …/timers`, and every operation on it answers them 404 `NOT_FOUND`. It pauses when they start or
+  resume another timer in the workspace, and whoever has the rights for the time of others there can stop, correct or delete it. If they may view the work item again while it runs, all of that time counts.
 - Time follows its work item when that moves, and goes when it is purged. The entries of a deleted account stay without a `person`.
 - The history and `updatedAt` of the work item tell nothing about time, because their readers may not view it. The [audit trail](#audit-records) records refused changes, and
   those of the time of somebody else.
@@ -1619,7 +1622,7 @@ A timesheet adds up the recorded time of a period by day and week, for each pers
   with the membership.
 - A link answers 409 `TIMESHEET_EXPORT_NOT_READY` without a file, and `TIMESHEET_EXPORT_OUTDATED` once its owner may no longer view a person, a work item in its project, the time of others on it or an
   estimate in the file. A new export leaves these out.
-- Texts in CSV and XLSX files are never formulas. A CSV file has a `'` before a text that starts like one. Hours are decimal numbers.
+- Texts in CSV and XLSX files are never formulas. A CSV file has a `'` before each `=`, `+`, `-` or `@` at the start of a text or after a `;` in it, because some programs separate cells there. Hours are decimal numbers.
 - A PDF embeds [DejaVu Sans and GNU Unifont](internal/timesheet/fonts), which have a shape for nearly every character below U+10000. An emoji and other characters beyond that become `�`. Letters of Arabic stay unconnected, and so do
   the joined signs of Indic scripts.
 - Without object storage the report works and an export answers 503 `SERVICE_UNAVAILABLE`.
@@ -2030,7 +2033,7 @@ response with the email you sent, not with what the server's own mapping
 function returns.
 
 One entry point is still missing. No operation on work items changes several parts such as relationships and sub-items at
-once, filters by hidden fields or works in the background, so `tests/migration` checks
+once, filters by hidden fields or queues a change of its caller for a worker, so `tests/migration` checks
 these against a server built with the tag `resourcefixture`. Its operations are in
 `cmd/server/internal/resourcefixture`, and the test creates their tables.
 

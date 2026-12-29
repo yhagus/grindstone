@@ -2583,7 +2583,7 @@ export interface paths {
         /** @description Lists the approval requests of a work item, the newest first, each with its latest submission. Send nextCursor as cursor for the next page. Needs work_item.view. Fails with 400 VALIDATION_FAILED on cursor for anything but a request of the work item. */
         get: operations["ApprovalService_ListApprovalRequests"];
         put?: never;
-        /** @description Asks reviewers whether the work item may take a transition from its present status, notifies those of the first step and tells the history of the work item. The answer moves nothing by itself. Needs work_item.view and approval.request. Fails with 409 STATUS_CHANGED when the work item is not in fromStatusId, 409 APPROVAL_OPEN while another request for the transition is pending, 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on toStatusId unless the workflow leads there, on a member of userIds who asks or cannot see the work item, on a member of roleIds that nobody else holds there, and on a threshold above the number of people who could decide in the step now. */
+        /** @description Asks reviewers whether the work item may take a transition from its present status, notifies those of the first step and tells the history of the work item. The answer moves nothing by itself. Needs work_item.view and approval.request. Fails with 409 STATUS_CHANGED when the work item is not in fromStatusId, 409 APPROVAL_OPEN while another request for the transition is pending, 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on toStatusId unless the workflow leads there, on steps that are missing or that the transition brings itself, on a member of userIds who asks or cannot see the work item, on a member of roleIds that nobody else holds there, and on a threshold above the number of people who could decide in the step now. When the transition requires an approval, the request takes its steps, and fails with 409 APPROVAL_OUT_OF_REACH when too few people could decide in one of them now, and 409 APPROVAL_ALREADY_MET while the work item has the approval. */
         post: operations["ApprovalService_CreateApprovalRequest"];
         delete?: never;
         options?: never;
@@ -2637,7 +2637,7 @@ export interface paths {
         put?: never;
         /**
          * ResubmitApprovalRequest starts the review anew and keeps the former submissions.
-         * @description Starts another review after a rejection or withdrawal, with the steps of the latest submission unless the request names others. The former submissions stay with their decisions. Fails with 409 APPROVAL_CHANGED unless submission is the latest one and rejected or withdrawn. Needs what the creation needs, and otherwise fails like that.
+         * @description Starts another review after a rejection, a withdrawal or an invalidation, with the steps of the latest submission unless the request names others or the transition requires its own. The former submissions stay with their decisions. Fails with 409 APPROVAL_CHANGED unless submission is the latest one and rejected, withdrawn or invalidated. Needs what the creation needs, and otherwise fails like that.
          */
         post: operations["ApprovalService_ResubmitApprovalRequest"];
         delete?: never;
@@ -3306,7 +3306,7 @@ export interface paths {
         /**
          * CheckTransition judges a work item that exists only in the request, and stores
          *     nothing.
-         * @description Judges a transition of a work item that exists only in the request, and explains every part of the decision. It stores nothing and permits nothing, because a submission is decided again. With a listId the grants of the caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on listId unless this is the effective workflow of the list, and on every status that the workflow does not have.
+         * @description Judges a transition of a work item that exists only in the request, and explains every part of the decision. It stores nothing and permits nothing, because a submission is decided again. An approval counts only with the itemId of a stored work item, which the caller has to see, otherwise 404 NOT_FOUND. With a listId the grants of the caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on listId unless this is the effective workflow of the list, and on every status that the workflow does not have.
          */
         post: operations["WorkflowService_CheckTransition"];
         delete?: never;
@@ -3357,7 +3357,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition of another workflow, and with 400 VALIDATION_FAILED on the key or name that does not fit the kind. */
+        /** @description Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow. Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition of another workflow, and with 400 VALIDATION_FAILED on the key, name or approval that does not fit the kind, and on a person, role or field of an approval that the workspace does not have. With another approval than before, every pending request and every unused approval for the transition ends. */
         put: operations["WorkflowService_UpdateTransitionRequirements"];
         post?: never;
         delete?: never;
@@ -3426,8 +3426,11 @@ export interface components {
             fromStatusId: string;
             /** Format: uuid */
             toStatusId: string;
-            /** @description In the order in which they open. */
-            steps: components["schemas"]["v1ApprovalStepDefinition"][];
+            /**
+             * @description In the order in which they open.
+             *     Leave them out when the transition requires an approval, which has its own steps.
+             */
+            steps?: components["schemas"]["v1ApprovalStepDefinition"][];
         };
         ApprovalServiceDecideApprovalRequestBody: {
             /**
@@ -3451,7 +3454,7 @@ export interface components {
              * @description The number of the latest one that the caller saw.
              */
             submission: number;
-            /** @description Empty for the steps of the latest one. */
+            /** @description Empty for the steps of the latest one, or for those that the transition requires. */
             steps?: components["schemas"]["v1ApprovalStepDefinition"][];
         };
         ApprovalServiceWithdrawApprovalRequestBody: {
@@ -3461,26 +3464,25 @@ export interface components {
              */
             submission: number;
         };
-        ApprovalSubmissionStep: {
-            /** Format: int32 */
-            threshold: number;
+        /** @description Invalidation is what ended a submission or an approval without its reviewers. */
+        ApprovalSubmissionInvalidation: {
             /**
-             * @description A waiting step opens when the one before is approved, and a closed one got no result because the submission ended before.
+             * @description material_change is a change of a material field of the work item. policy_change is another approval that the transition requires, or its first or last one. transition_gone means that the transition was deleted, or that the work item came into another workflow.
              * @enum {string}
              */
-            state: "waiting" | "open" | "approved" | "rejected" | "closed";
-            reviewers: components["schemas"]["StepReviewer"][];
-            roles: components["schemas"]["ApprovalSubmissionStepRole"][];
-            /** @description The first one first. */
-            decisions: components["schemas"]["StepDecision"][];
+            reason: "material_change" | "policy_change" | "transition_gone";
+            /** @description The material fields that changed, as far as the caller may view them. */
+            fields: components["schemas"]["ApprovalSubmissionInvalidationField"][];
+            /**
+             * Format: int32
+             * @description How many more changed.
+             */
+            hiddenFieldCount: number;
         };
-        ApprovalSubmissionStepRole: {
-            /** Format: uuid */
-            id: string;
-            /** @description Absent when it is hidden, and once the role is deleted. */
+        ApprovalSubmissionInvalidationField: {
+            key: string;
+            /** @description Of a custom field that is still there. */
             name?: string;
-            /** @description Set for a caller who may neither request approvals here nor read the roles, and does not hold it. */
-            isHidden: boolean;
         };
         AttachmentServiceCreateAttachmentBody: {
             /** @description Without control characters. */
@@ -3891,19 +3893,6 @@ export interface components {
             revision: string;
             fields: components["schemas"]["v1FieldActivations"];
         };
-        FieldConfigurationField: {
-            field: components["schemas"]["v1CustomFieldView"];
-            /**
-             * @description Whether the project or the list itself decides about the field.
-             * @enum {string}
-             */
-            source: "project" | "list";
-            isEnabled: boolean;
-            /** @description Whether a work item needs a value. */
-            isRequired: boolean;
-            /** @description null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items. */
-            defaultValue: unknown;
-        };
         GetDiagnosticsResponseFiles: {
             /** Format: int64 */
             files: number;
@@ -4142,7 +4131,7 @@ export interface components {
              * @description That of the submission.
              * @enum {string}
              */
-            state: "pending" | "approved" | "rejected" | "withdrawn";
+            state: "pending" | "approved" | "rejected" | "withdrawn" | "invalidated";
             /** @description The names of the statuses between which the transition leads. */
             fromStatus: string;
             toStatus: string;
@@ -4553,14 +4542,6 @@ export interface components {
             /** Format: date-time */
             decidedAt: string;
         };
-        StepReviewer: {
-            /** Format: uuid */
-            id: string;
-            /** @description Absent once the account is deleted. */
-            name?: string;
-            /** @description Whether they may view the work item and decide now. */
-            isEligible: boolean;
-        };
         /** @description Requirement is a TransitionRequirementView with whether the item meets it. */
         TransitionCheckViewRequirement: {
             /** Format: uuid */
@@ -4569,11 +4550,16 @@ export interface components {
              * @description A field that the caller may not view has the kind field, whatever it is.
              * @enum {string}
              */
-            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished" | "approval";
             key?: string;
             name?: string;
             isMet: boolean;
             isHidden: boolean;
+            /**
+             * @description missing without a request, after its withdrawal and once a transition used the approval up. invalidated after a change of a material field or of the approval that the transition requires.
+             * @enum {string}
+             */
+            approvalState?: "missing" | "pending" | "rejected" | "invalidated" | "met";
         };
         TransitionGrantsViewGrant: {
             /** Format: uuid */
@@ -5195,6 +5181,11 @@ export interface components {
             /** @description Whether the caller accepts unfinished sub-items. */
             confirmed?: boolean;
             item: components["schemas"]["v1CheckTransitionRequestItem"];
+            /**
+             * Format: uuid
+             * @description A work item that the caller may view, whose approval counts as it is now. Without one there is none.
+             */
+            itemId?: string;
         };
         WorkflowServiceCreateWorkflowBody: {
             name: string;
@@ -5325,6 +5316,57 @@ export interface components {
             approvedDomains: string[];
             localSignInEnabled: boolean;
         };
+        /** @description ApprovalPolicy is the approval that a transition needs. */
+        v1ApprovalPolicy: {
+            /** @description Those of every request for the transition, in the order in which they open. */
+            steps: components["schemas"]["v1ApprovalStepDefinition"][];
+            materialFields?: components["schemas"]["v1ApprovalPolicyMaterialField"][];
+        };
+        /** @description MaterialField is a field whose change ends the approval. */
+        v1ApprovalPolicyMaterialField: {
+            /** @enum {string} */
+            kind: "field" | "custom_field";
+            /** @description For field one of title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date and review_link. For custom_field the key of a custom field of the workspace. Cycles, modules, the parent, relationships, files and the place of the work item cannot be material. */
+            key: string;
+        };
+        /** @description ApprovalPolicyView is an ApprovalPolicy as the caller may read it. */
+        v1ApprovalPolicyView: {
+            steps: components["schemas"]["v1ApprovalPolicyViewStep"][];
+            materialFields: components["schemas"]["v1ApprovalPolicyViewMaterialField"][];
+        };
+        v1ApprovalPolicyViewMaterialField: {
+            /**
+             * @description field for a hidden one, whatever it is.
+             * @enum {string}
+             */
+            kind: "field" | "custom_field";
+            /** @description Absent for a hidden one. */
+            key?: string;
+            /** @description Of a custom field. */
+            name?: string;
+            /** @description Whether the caller may not view the field. */
+            isHidden: boolean;
+        };
+        v1ApprovalPolicyViewStep: {
+            /** Format: int32 */
+            threshold: number;
+            reviewers: components["schemas"]["v1ApprovalPolicyViewStepReviewer"][];
+            roles: components["schemas"]["v1ApprovalPolicyViewStepRole"][];
+        };
+        v1ApprovalPolicyViewStepReviewer: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent once the account is deleted. */
+            name?: string;
+        };
+        v1ApprovalPolicyViewStepRole: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent when it is hidden, and once the role is deleted. */
+            name?: string;
+            /** @description As in ApprovalSubmission. */
+            isHidden: boolean;
+        };
         v1ApprovalRequestView: {
             /** Format: uuid */
             id: string;
@@ -5367,7 +5409,7 @@ export interface components {
              */
             number: number;
             /** @enum {string} */
-            state: "pending" | "approved" | "rejected" | "withdrawn";
+            state: "pending" | "approved" | "rejected" | "withdrawn" | "invalidated";
             submittedBy?: components["schemas"]["v1WorkItemViewPerson"];
             /** Format: date-time */
             submittedAt: string;
@@ -5377,7 +5419,44 @@ export interface components {
              */
             closedAt?: string;
             /** @description In the order in which they open. */
-            steps: components["schemas"]["ApprovalSubmissionStep"][];
+            steps: components["schemas"]["v1ApprovalSubmissionStep"][];
+            /** @description Whether the transition required the approval at the submission. Otherwise it gates nothing. */
+            isRequired: boolean;
+            /**
+             * Format: date-time
+             * @description When the transition was taken, which used the approval up. Absent before, and unless is_required.
+             */
+            usedAt?: string;
+            invalidation?: components["schemas"]["ApprovalSubmissionInvalidation"];
+        };
+        v1ApprovalSubmissionStep: {
+            /** Format: int32 */
+            threshold: number;
+            /**
+             * @description A waiting step opens when the one before is approved, and a closed one got no result because the submission ended before.
+             * @enum {string}
+             */
+            state: "waiting" | "open" | "approved" | "rejected" | "closed";
+            reviewers: components["schemas"]["v1ApprovalSubmissionStepReviewer"][];
+            roles: components["schemas"]["v1ApprovalSubmissionStepRole"][];
+            /** @description The first one first. */
+            decisions: components["schemas"]["StepDecision"][];
+        };
+        v1ApprovalSubmissionStepReviewer: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent once the account is deleted. */
+            name?: string;
+            /** @description Whether they may view the work item and decide now. */
+            isEligible: boolean;
+        };
+        v1ApprovalSubmissionStepRole: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent when it is hidden, and once the role is deleted. */
+            name?: string;
+            /** @description Set for a caller who may neither request approvals here nor read the roles, and does not hold it. */
+            isHidden: boolean;
         };
         v1AssignedRoleIds: string[];
         /** @description AttachmentDownload says where to get the bytes of a completed file. */
@@ -6022,7 +6101,7 @@ export interface components {
         /** @description EventDelivery is how the caller hears of one group of events. */
         v1EventDelivery: {
             /**
-             * @description assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review and their results. followed_items is any other change of a work item that the caller follows.
+             * @description assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review, their results and their end by a later change. followed_items is any other change of a work item that the caller follows.
              * @enum {string}
              */
             event: "assignments" | "mentions" | "replies" | "status_changes" | "due_dates" | "approvals" | "followed_items";
@@ -6071,7 +6150,20 @@ export interface components {
             /** @description Differs after every change of the configuration, also of what the caller may not know. */
             revision: string;
             /** @description In their order. In a list those of the project come first. */
-            fields: components["schemas"]["FieldConfigurationField"][];
+            fields: components["schemas"]["v1FieldConfigurationField"][];
+        };
+        v1FieldConfigurationField: {
+            field: components["schemas"]["v1CustomFieldView"];
+            /**
+             * @description Whether the project or the list itself decides about the field.
+             * @enum {string}
+             */
+            source: "project" | "list";
+            isEnabled: boolean;
+            /** @description Whether a work item needs a value. */
+            isRequired: boolean;
+            /** @description null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items. */
+            defaultValue: unknown;
         };
         v1ForgotPasswordRequest: {
             /** Format: email */
@@ -6699,10 +6791,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, and approval_decided the result of one that they made. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
+             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
              * @enum {string}
              */
-            kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder" | "automation" | "approval_requested" | "approval_decided";
+            kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder" | "automation" | "approval_requested" | "approval_decided" | "approval_invalidated";
             actor?: components["schemas"]["v1WorkItemViewPerson"];
             item?: components["schemas"]["v1NotificationItem"];
             comment?: components["schemas"]["v1NotificationComment"];
@@ -7302,11 +7394,12 @@ export interface components {
          */
         v1TransitionRequirement: {
             /** @enum {string} */
-            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished" | "approval";
             /** @description For field one of description, type, priority, estimate, labels, assignees, primary_assignee, start_date and due_date. For custom_field the key of a custom field of the workspace. For relationship the outwardKey or inwardKey of a kind of the workspace. Absent for the other kinds. */
             key?: string;
             /** @description Ignored for a custom field, which has a name already. Absent for the other kinds. */
             name?: string;
+            approval?: components["schemas"]["v1ApprovalPolicy"];
         };
         /**
          * @description TransitionRequirementView is something that a work item needs before it takes a
@@ -7319,13 +7412,14 @@ export interface components {
              * @description A field that the caller may not view has the kind field, whatever it is.
              * @enum {string}
              */
-            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+            kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished" | "approval";
             /** @description The field or the kind of relationship. Absent for the kinds without one. */
             key?: string;
             /** @description Of a custom field. */
             name?: string;
             /** @description Whether the caller may not view the field. It has no key and no name then. */
             isHidden: boolean;
+            approval?: components["schemas"]["v1ApprovalPolicyView"];
         };
         v1TransitionRequirements: components["schemas"]["v1TransitionRequirement"][];
         /** @description TrashItem is one deletion, with everything that went to the Trash in it. */
@@ -7535,7 +7629,7 @@ export interface components {
              * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one. The kinds that begin with approval_ are about an approval request, without changes as well.
              * @enum {string}
              */
-            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "attached" | "parent_changed" | "moved" | "archived" | "unarchived" | "deleted" | "restored" | "commented" | "comment_deleted" | "thread_resolved" | "thread_reopened" | "comment_assigned" | "comment_unassigned" | "comment_assignment_completed" | "comment_assignment_reopened" | "comment_converted" | "approval_requested" | "approval_granted" | "approval_rejected" | "approval_withdrawn";
+            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "attached" | "parent_changed" | "moved" | "archived" | "unarchived" | "deleted" | "restored" | "commented" | "comment_deleted" | "thread_resolved" | "thread_reopened" | "comment_assigned" | "comment_unassigned" | "comment_assignment_completed" | "comment_assignment_reopened" | "comment_converted" | "approval_requested" | "approval_granted" | "approval_rejected" | "approval_withdrawn" | "approval_invalidated";
             actor: components["schemas"]["WorkItemActivityActor"];
             /** Format: date-time */
             at: string;
@@ -7629,7 +7723,7 @@ export interface components {
             /** @description By name. */
             labels: components["schemas"]["v1LabelView"][];
             /** @description The enabled custom fields of the list, as far as the caller may know. */
-            fields: components["schemas"]["FieldConfigurationField"][];
+            fields: components["schemas"]["v1FieldConfigurationField"][];
             /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields. estimate is missing while the project does not estimate. */
             editableFields: string[];
             defaultAssignee?: components["schemas"]["v1WorkItemViewPerson"];
@@ -8110,11 +8204,16 @@ export interface components {
                      * @description A field that the caller may not view has the kind field, whatever it is.
                      * @enum {string}
                      */
-                    kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished";
+                    kind: "field" | "custom_field" | "relationship" | "review_link" | "children_finished" | "approval";
                     /** @description The field or the kind of relationship. Absent for the kinds without one and for a hidden field. */
                     key?: string;
                     /** @description Of a custom field. Absent for a hidden one. */
                     name?: string;
+                    /**
+                     * @description How far the approval is. Only for the kind approval, and absent for a caller who may not view the work item.
+                     * @enum {string}
+                     */
+                    approvalState?: "missing" | "pending" | "rejected" | "invalidated";
                     /** @description Whether the caller may not view the field. */
                     isHidden: boolean;
                 };

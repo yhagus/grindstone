@@ -60,6 +60,9 @@ const (
 	ApprovalGranted   ActivityKind = "approval_granted"
 	ApprovalRejected  ActivityKind = "approval_rejected"
 	ApprovalWithdrawn ActivityKind = "approval_withdrawn"
+	// ApprovalInvalidated is the end of a submission or an approval by a change of the work item or of the
+	// transition. Its actor made that change.
+	ApprovalInvalidated ActivityKind = "approval_invalidated"
 )
 
 // WorkItemActivity is an entry in the history of a work item. Nothing changes it later
@@ -103,12 +106,15 @@ func newItemActivity(kind ActivityKind, i WorkItem, actor Actor, changes []Field
 		At: time.Now().UTC(), Changes: changes}, nil
 }
 
-// itemFieldValues are the fields that the history follows besides custom ones, in the order in which people see
-// them. A field without a value is nil.
-var itemFieldValues = []struct {
+// itemFieldValue reads one field of a work item as FieldChange holds it.
+type itemFieldValue struct {
 	key   string
 	value func(WorkItem) any
-}{
+}
+
+// itemFieldValues are the fields that the history follows besides custom ones, in the order in which people see
+// them. A field without a value is nil.
+var itemFieldValues = []itemFieldValue{
 	{titleField, func(i WorkItem) any { return textValue(i.Title) }},
 	{StatusItemField, func(i WorkItem) any { return referenceValue(NamedReference{i.Status.ID, i.Status.Name}) }},
 	{DescriptionField, func(i WorkItem) any { return textValue(i.Description) }},
@@ -467,12 +473,12 @@ func (uc WorkItemUsecase) recordActivities(ctx context.Context, w WorkItemWriter
 
 // activityRecorder adds to the history of work items and tells who waits for that.
 type activityRecorder interface {
-	activityWriter
+	approvalKeeper
 	runPlanner
-	OutboxWriter
 }
 
-// recordActivities is WorkItemUsecase.recordActivities for other changes of work items.
+// recordActivities is WorkItemUsecase.recordActivities for other changes of work items. It ends the
+// approvals that a change made invalid, so call it once the change is stored.
 func recordActivities(ctx context.Context, w activityRecorder, outbox *Outbox, workspaceID string, actor Actor, activities []WorkItemActivity) error {
 	if err := w.InsertActivities(ctx, activities); err != nil {
 		return err
@@ -484,5 +490,17 @@ func recordActivities(ctx context.Context, w activityRecorder, outbox *Outbox, w
 	if err := announceActivities(ctx, w, outbox, workspaceID, recorded); err != nil {
 		return err
 	}
-	return startRules(ctx, w, outbox, workspaceID, actor, activities)
+	if err := startRules(ctx, w, outbox, workspaceID, actor, activities); err != nil {
+		return err
+	}
+	var changed []string
+	for _, a := range activities {
+		if a.Kind != ItemCreated && len(a.Changes) > 0 {
+			changed = append(changed, a.ItemID)
+		}
+	}
+	if len(changed) == 0 {
+		return nil
+	}
+	return reviewApprovals(ctx, w, outbox, workspaceID, actor, canonicalIDs(changed))
 }

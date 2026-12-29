@@ -409,8 +409,10 @@ var (
 		"source?": *object(map[string]shape{"kind": oneOf("work_item", "comment"), "isAvailable": boolean, "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 			"comment?": *object(map[string]shape{"id": id, "threadId": id, "excerpt": text})})})
 	reminderTarget    = object(map[string]shape{"itemId?": id, "commentId?": id})
-	submissionState   = oneOf("pending", "approved", "rejected", "withdrawn")
+	submissionState   = oneOf("pending", "approved", "rejected", "withdrawn", "invalidated")
 	approvalSubmitted = object(map[string]shape{"number": integer, "state": submissionState, "submittedBy?": *object(map[string]shape{"id": id, "name": text}), "submittedAt": instant, "closedAt?": instant,
+		"isRequired": boolean, "usedAt?": instant, "invalidation?": *object(map[string]shape{"reason": oneOf("material_change", "policy_change", "transition_gone"),
+			"fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "hiddenFieldCount": integer}),
 		"steps": arrayOf(*object(map[string]shape{"threshold": integer, "state": oneOf("waiting", "open", "approved", "rejected", "closed"),
 			"reviewers": arrayOf(*object(map[string]shape{"id": id, "name?": text, "isEligible": boolean})), "roles": arrayOf(*object(map[string]shape{"id": id, "name?": text, "isHidden": boolean})),
 			"decisions": arrayOf(*object(map[string]shape{"reviewer?": *object(map[string]shape{"id": id, "name": text}), "decision": oneOf("approved", "rejected"), "reason?": text, "decidedAt": instant}))}))})
@@ -420,7 +422,7 @@ var (
 	inboxEntriesView = object(map[string]shape{"nextCursor?": text, "asOf?": instant, "items": arrayOf(*object(map[string]shape{
 		"groupKey": text, "count": integer, "unreadCount": integer,
 		"notifications": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder", "automation", "approval_requested", "approval_decided"),
+			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder", "automation", "approval_requested", "approval_decided", "approval_invalidated"),
 			"automation?": automationSourceView, "actor?": *object(map[string]shape{"id": id, "name": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 			"comment?": *object(map[string]shape{"id": id, "threadId": id}),
 			"change?":  *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
@@ -458,7 +460,7 @@ var (
 		"items": arrayOf(*object(map[string]shape{
 			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "attached", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored", "commented", "comment_deleted", "thread_resolved", "thread_reopened",
 				"comment_assigned", "comment_unassigned", "comment_assignment_completed", "comment_assignment_reopened", "comment_converted",
-				"approval_requested", "approval_granted", "approval_rejected", "approval_withdrawn"), "at": instant,
+				"approval_requested", "approval_granted", "approval_rejected", "approval_withdrawn", "approval_invalidated"), "at": instant,
 			"actor":       *object(map[string]shape{"kind": oneOf("user", "automation"), "id?": id, "name?": text}),
 			"automation?": automationSourceView,
 			"changes":     arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
@@ -521,10 +523,15 @@ var (
 	})
 	newOrder           = object(map[string]shape{"ids": arrayOf(id), "expectedIds": arrayOf(id)})
 	workflowStatusView = object(map[string]shape{"id": id, "name": text, "color": text, "categoryId": id, "effect": categoryEffect})
-	requirementKind    = oneOf("field", "custom_field", "relationship", "review_link", "children_finished")
+	requirementKind    = oneOf("field", "custom_field", "relationship", "review_link", "children_finished", "approval")
 	childrenPolicy     = oneOf("allow", "warn", "block")
-	requirementView    = object(map[string]shape{"id": id, "kind": requirementKind, "key?": text, "name?": text, "isHidden": boolean})
-	workflowView       = object(map[string]shape{
+	requirementView    = object(map[string]shape{"id": id, "kind": requirementKind, "key?": text, "name?": text, "isHidden": boolean,
+		"approval?": *object(map[string]shape{
+			"steps": arrayOf(*object(map[string]shape{"threshold": integer, "reviewers": arrayOf(*object(map[string]shape{"id": id, "name?": text})),
+				"roles": arrayOf(*object(map[string]shape{"id": id, "name?": text, "isHidden": boolean}))})),
+			"materialFields": arrayOf(*object(map[string]shape{"kind": oneOf("field", "custom_field"), "key?": text, "name?": text, "isHidden": boolean})),
+		})})
+	workflowView = object(map[string]shape{
 		"id": id, "name": text, "description": text, "childrenPolicy": childrenPolicy, "createdAt": instant, "updatedAt": instant,
 		"statuses":    arrayOf(*workflowStatusView),
 		"transitions": arrayOf(*object(map[string]shape{"id": id, "fromStatusId": id, "toStatusId": id, "requirements": arrayOf(*requirementView)})),
@@ -538,7 +545,7 @@ var (
 	transitionCheckView = object(map[string]shape{
 		"outcome": oneOf("allowed", "confirmation_required", "refused"), "hasTransition": boolean, "isGranted": boolean,
 		"requirements": arrayOf(*object(map[string]shape{
-			"id": id, "kind": requirementKind, "key?": text, "name?": text, "isMet": boolean, "isHidden": boolean})),
+			"id": id, "kind": requirementKind, "key?": text, "name?": text, "isMet": boolean, "isHidden": boolean, "approvalState?": oneOf("missing", "pending", "rejected", "invalidated", "met")})),
 		"childrenPolicy?": childrenPolicy, "unfinishedChildren": arrayOf(text),
 	})
 	proposedItem = object(map[string]shape{
@@ -604,7 +611,7 @@ var (
 		"details?": arrayOf(*object(map[string]shape{"field": text, "errors": arrayOf(text),
 			"errorCode?": oneOf("VALIDATION_FAILED", "AUTH_FORBIDDEN", "NOT_FOUND", "STATUS_CHANGED", "WORK_ITEM_CHANGED", "PROJECT_ARCHIVED", "WORK_ITEM_ARCHIVED",
 				"TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED"),
-			"requirement?":        *object(map[string]shape{"id?": id, "kind": requirementKind, "key?": text, "name?": text, "isHidden": boolean}),
+			"requirement?":        *object(map[string]shape{"id?": id, "kind": requirementKind, "key?": text, "name?": text, "isHidden": boolean, "approvalState?": oneOf("missing", "pending", "rejected", "invalidated")}),
 			"unfinishedSubItems?": *object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "total": integer, "hiddenCount": integer}),
 			"conflictingItems?":   *object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "total": integer, "hiddenCount": integer})})),
 	})
@@ -997,7 +1004,7 @@ var operations = map[string]operation{
 	"ApprovalService_ListApprovalRequests": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests", status: 200,
 		reply: object(map[string]shape{"items": arrayOf(*approvalView), "nextCursor?": id, "canRequest": boolean}), query: map[string]shape{"cursor": id, "limit": integer}},
 	"ApprovalService_CreateApprovalRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests", status: 201, reply: approvalView,
-		request: object(map[string]shape{"fromStatusId": id, "toStatusId": id, "steps": approvalSteps})},
+		request: object(map[string]shape{"fromStatusId": id, "toStatusId": id, "steps?": approvalSteps})},
 	"ApprovalService_GetApprovalRequest": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}", status: 200, reply: approvalView},
 	"ApprovalService_ListApprovalSubmissions": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/approval-requests/{requestId}/submissions", status: 200,
 		reply: object(map[string]shape{"items": arrayOf(*approvalSubmitted), "nextCursor?": integer}), query: map[string]shape{"cursor": integer, "limit": integer}},
@@ -1056,9 +1063,10 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "fromStatusId": id, "toStatusId": id})},
 	"WorkflowService_DeleteWorkflowTransition": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}", status: 204},
 	"WorkflowService_UpdateTransitionRequirements": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transitions/{transitionId}/requirements", status: 200, reply: workflowView,
-		request: object(map[string]shape{"updatedAt": instant, "requirements": arrayOf(*object(map[string]shape{"kind": requirementKind, "key?": text, "name?": text}))})},
+		request: object(map[string]shape{"updatedAt": instant, "requirements": arrayOf(*object(map[string]shape{"kind": requirementKind, "key?": text, "name?": text,
+			"approval?": *object(map[string]shape{"steps": approvalSteps, "materialFields?": arrayOf(*object(map[string]shape{"kind": oneOf("field", "custom_field"), "key": text}))})}))})},
 	"WorkflowService_CheckTransition": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/transition-checks", status: 200, reply: transitionCheckView,
-		request: object(map[string]shape{"fromStatusId": id, "toStatusId": id, "listId?": id, "confirmed?": boolean, "item": *proposedItem})},
+		request: object(map[string]shape{"fromStatusId": id, "toStatusId": id, "listId?": id, "itemId?": id, "confirmed?": boolean, "item": *proposedItem})},
 	"WorkflowService_GetTransitionGrants": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/grants", status: 200, reply: transitionGrants},
 	"WorkflowService_UpdateTransitionGrants": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/workflows/{workflowId}/grants", status: 200, reply: transitionGrants,
 		request: object(map[string]shape{"changes": arrayOf(*object(map[string]shape{
@@ -2136,6 +2144,12 @@ func testResponses(t *testing.T, base, inbox string) {
 	transitionID := field(t, designed.(map[string]any)["transitions"].([]any)[0], "id")
 	requiring := request{token: owner, params: append(slices.Clone(workflowID), transitionID), body: changing(designed, `"requirements":[{"kind":"custom_field","key":"qa_engineer","name":"QA engineer"},{"kind":"review_link"}]`)}
 	designed, _ = c.ok(t, "WorkflowService_UpdateTransitionRequirements", requiring)
+	reviewing := request{token: owner, params: requiring.params, body: changing(designed, `"requirements":[{"kind":"approval","approval":{"steps":[{"threshold":1,"userIds":["`+assigneeID+`"],"roleIds":[]}],"materialFields":[{"kind":"field","key":"title"},{"kind":"custom_field","key":"qa_engineer"}]}}]`)}
+	designed, _ = c.ok(t, "WorkflowService_UpdateTransitionRequirements", reviewing)
+	c.fail(t, "WorkflowService_UpdateTransitionRequirements", request{token: owner, params: requiring.params, body: changing(designed, `"requirements":[{"kind":"approval"}]`)}, 400, "VALIDATION_FAILED", "requirements.0.approval")
+	c.ok(t, "WorkflowService_CheckTransition", request{token: owner, params: workflowID, body: `{"fromStatusId":"`+statusIDs[1]+`","toStatusId":"`+statusIDs[0]+`","item":{}}`})
+	requiring.body = changing(designed, `"requirements":[{"kind":"custom_field","key":"qa_engineer","name":"QA engineer"},{"kind":"review_link"}]`)
+	designed, _ = c.ok(t, "WorkflowService_UpdateTransitionRequirements", requiring)
 	c.fail(t, "WorkflowService_UpdateTransitionRequirements", requiring, 409, "WORKFLOW_CHANGED")
 	c.fail(t, "WorkflowService_UpdateTransitionRequirements", request{token: owner, params: requiring.params, body: changing(designed, `"requirements":[{"kind":"field"}]`)}, 400, "VALIDATION_FAILED", "requirements.0.key")
 	c.ok(t, "WorkflowService_CheckTransition", request{token: owner, params: workflowID, body: `{"fromStatusId":"` + statusIDs[1] + `","toStatusId":"` + statusIDs[0] +
@@ -2278,7 +2292,7 @@ func testResponses(t *testing.T, base, inbox string) {
 		return request{token: guestToken, params: toldID, body: `{"fromStatusId":"` + field(t, told, "statusId") + `","toStatusId":"` + reviewed + `","steps":[{` + step + `}]}`}
 	}
 	named := asking(`"threshold":1,"userIds":["` + assigneeID + `"]`)
-	c.fail(t, "ApprovalService_CreateApprovalRequest", request{token: guestToken, params: toldID}, 400, "VALIDATION_FAILED", "fromStatusId", "steps", "toStatusId")
+	c.fail(t, "ApprovalService_CreateApprovalRequest", request{token: guestToken, params: toldID}, 400, "VALIDATION_FAILED", "fromStatusId", "toStatusId")
 	c.fail(t, "ApprovalService_CreateApprovalRequest", asking(`"threshold":3,"userIds":["`+assigneeID+`","`+unknown+`"],"roleIds":["`+unknown+`"]`), 400, "VALIDATION_FAILED", "steps.0.roleIds.0", "steps.0.threshold", "steps.0.userIds.1")
 	asked, _ := c.ok(t, "ApprovalService_CreateApprovalRequest", named)
 	c.fail(t, "ApprovalService_CreateApprovalRequest", named, 409, "APPROVAL_OPEN")

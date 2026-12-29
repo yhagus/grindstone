@@ -15,10 +15,13 @@ type SubmissionState string
 const (
 	SubmissionPending SubmissionState = "pending"
 	// SubmissionApproved, SubmissionRejected and SubmissionWithdrawn are final. The request can be submitted
-	// again after the last two.
+	// again after the last two and SubmissionInvalidated.
 	SubmissionApproved  SubmissionState = "approved"
 	SubmissionRejected  SubmissionState = "rejected"
 	SubmissionWithdrawn SubmissionState = "withdrawn"
+	// SubmissionInvalidated ends a pending or approved submission after a change of the work item or its
+	// transition. The decisions stay, and the request can be submitted again.
+	SubmissionInvalidated SubmissionState = "invalidated"
 )
 
 // ApprovalOutcome is what a reviewer decides.
@@ -31,7 +34,7 @@ const (
 
 // ApprovalRequest asks reviewers whether a work item may take one directed transition. It grants
 // nothing itself: whoever takes the transition needs the right for it and everything that it
-// requires.
+// requires. An approval can be among that, see ApprovalPolicy.
 type ApprovalRequest struct {
 	ID, WorkspaceID, ItemID string
 	// From and To have the names that the statuses had at the request. They can be gone.
@@ -60,6 +63,15 @@ type ApprovalSubmission struct {
 	ClosedAt *time.Time
 	// Decisions are in the order in which they were made.
 	Decisions []ApprovalDecision
+	// Policy is what Transition.approvalDigest returned at the submission, and empty when the transition
+	// required no approval, so that the submission counts for nothing.
+	Policy string
+	// Material are the WorkItem.materialDigests of the submission by the key of the field.
+	Material map[string]string
+	// UsedAt is when the transition was taken for which the approval counted. It counts no more.
+	UsedAt *time.Time
+	// Invalidation is nil unless State is SubmissionInvalidated.
+	Invalidation *ApprovalInvalidation
 }
 
 // ApprovalStep is one stage of a review, in which the reviewers decide independently of one another.
@@ -71,6 +83,8 @@ type ApprovalStep struct {
 	// Roles make everybody a reviewer who holds one of them where the work item is, at the moment
 	// of the decision. A deleted one has no name.
 	Roles []NamedReference
+	// HiddenRoleIDs are those of Roles whose names the reader of an ApprovalPolicy may not know.
+	HiddenRoleIDs []string
 }
 
 // NewApprovalStep returns a step without names for the people and roles with the IDs.
@@ -163,15 +177,19 @@ func (r ApprovalRequest) awaits(userID string, rights Decision) bool {
 
 // resubmittable reports whether a submission can follow the latest one.
 func (r ApprovalRequest) resubmittable() bool {
-	return r.Latest.State == SubmissionRejected || r.Latest.State == SubmissionWithdrawn
+	return slices.Contains([]SubmissionState{SubmissionRejected, SubmissionWithdrawn, SubmissionInvalidated}, r.Latest.State)
 }
 
 // ApprovalQuery chooses requests: the newest ones about ItemID after the one with the ID After, or those
 // with IDs.
 type ApprovalQuery struct {
 	ItemID, After string
-	Limit         int
-	IDs           []string
+	// FromStatusID and ToStatusID choose the requests about ItemID for one transition, unless they are
+	// empty.
+	FromStatusID, ToStatusID string
+	// Limit is 0 for all of them.
+	Limit int
+	IDs   []string
 }
 
 // approvalReader reads approval requests. It does not ask whether the caller may see them.
@@ -189,6 +207,10 @@ type approvalReader interface {
 // decisions, submissions and changes of the work item wait for one another.
 type approvalWriter interface {
 	approvalReader
+	approvalKeeper
+	policyReader
+	// TransitionBetween returns the transition with its requirements, or NotFound.
+	TransitionBetween(ctx context.Context, workspaceID, fromStatusID, toStatusID string) (Transition, error)
 	// PendingApproval reports whether the work item has a pending request for the transition.
 	PendingApproval(ctx context.Context, itemID, fromStatusID, toStatusID string) (bool, error)
 	// InsertApprovalRequest stores r with its first submission. It takes the names of the statuses from
@@ -198,8 +220,8 @@ type approvalWriter interface {
 	InsertApprovalSubmission(ctx context.Context, r ApprovalRequest) error
 	// InsertApprovalDecision stores the last decision of the latest submission of r.
 	InsertApprovalDecision(ctx context.Context, r ApprovalRequest) error
-	// CloseApproval stores the state of the latest submission of r, which was pending.
-	CloseApproval(ctx context.Context, r ApprovalRequest) error
+	// UseApproval stores that a transition used up the approved latest submission of r.
+	UseApproval(ctx context.Context, r ApprovalRequest, at time.Time) error
 }
 
 // ApprovalStepState says how far a step got.
@@ -225,6 +247,16 @@ type ReachedApproval struct {
 type ReachedSubmission struct {
 	ApprovalSubmission
 	Steps []ReachedStep
+	// Invalidation is nil unless the submission was invalidated.
+	Invalidation *ReachedInvalidation
+}
+
+// ReachedInvalidation is an ApprovalInvalidation as one user sees it.
+type ReachedInvalidation struct {
+	Reason InvalidationReason
+	// Fields are the changed fields that the user may view, and Hidden is how many more there are.
+	Fields []ChangedField
+	Hidden int
 }
 
 // ReachedStep is a step as one user sees it.
@@ -265,8 +297,12 @@ func (s ApprovalSubmission) stepState(step int) ApprovalStepState {
 	}
 }
 
-// ApprovalStepsPart is the member of a request that holds the steps to ask for.
-const ApprovalStepsPart QueryPart = "steps"
+const (
+	// ApprovalStepsPart is the member of a request that holds the steps to ask for.
+	ApprovalStepsPart QueryPart = "steps"
+	// ApprovalPart is the member of a requirement that holds an ApprovalPolicy.
+	ApprovalPart QueryPart = "approval"
+)
 
 // approvalPanel tells who can review a work item at one moment.
 type approvalPanel struct {
@@ -363,6 +399,8 @@ const (
 	ApprovalOpenedEvent = "approval.opened"
 	// ApprovalDecidedEvent says that the reviewers approved or rejected a submission.
 	ApprovalDecidedEvent = "approval.decided"
+	// ApprovalInvalidatedEvent says that a submission or an approval holds no longer.
+	ApprovalInvalidatedEvent = "approval.invalidated"
 )
 
 // ApprovalEvent is what the consumers of the outbox learn about an approval request.
@@ -373,14 +411,17 @@ type ApprovalEvent struct {
 	Submission  int    `json:"submission"`
 	// Step is for an ApprovalOpenedEvent.
 	Step int `json:"step"`
-	// ActorID and Change are for an ApprovalDecidedEvent: who made the last decision, and the kind of
-	// its entry in the history. RecipientIDs are those who asked.
+	// ActorID is who made the last decision for an ApprovalDecidedEvent, and who made the change for an
+	// ApprovalInvalidatedEvent. RunID is the run of the rule that did instead.
+	// Change is the kind of the entry in the history for an ApprovalDecidedEvent, and RecipientIDs are those
+	// who asked.
 	ActorID      string       `json:"actorId,omitempty"`
+	RunID        string       `json:"runId,omitempty"`
 	Change       ActivityKind `json:"change,omitempty"`
 	RecipientIDs []string     `json:"recipientIds,omitempty"`
 }
 
 // source returns what a notification about the event is about.
 func (e ApprovalEvent) source(change ActivityKind, actorID string) NotificationSource {
-	return NotificationSource{WorkspaceID: e.WorkspaceID, ItemID: e.ItemID, ApprovalID: e.RequestID, Submission: e.Submission, Change: change, ActorID: actorID}
+	return NotificationSource{WorkspaceID: e.WorkspaceID, ItemID: e.ItemID, ApprovalID: e.RequestID, Submission: e.Submission, Change: change, ActorID: actorID, RunID: e.RunID}
 }

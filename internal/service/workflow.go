@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -155,9 +156,42 @@ func optional(text string) *string {
 func requirementViews(requirements []biz.Requirement) []*v1.TransitionRequirementView {
 	views := make([]*v1.TransitionRequirementView, len(requirements))
 	for i, r := range requirements {
-		views[i] = &v1.TransitionRequirementView{Id: r.ID, Kind: string(r.Kind), Key: optional(r.Key), Name: optional(r.Name), IsHidden: r.Hidden}
+		views[i] = &v1.TransitionRequirementView{Id: r.ID, Kind: string(r.Kind), Key: optional(r.Key), Name: optional(r.Name), IsHidden: r.Hidden, Approval: policyView(r.Approval)}
 	}
 	return views
+}
+
+func policyView(p *biz.ApprovalPolicy) *v1.ApprovalPolicyView {
+	if p == nil {
+		return nil
+	}
+	view := &v1.ApprovalPolicyView{}
+	for _, step := range p.Steps {
+		shown := &v1.ApprovalPolicyView_Step{Threshold: int32(step.Threshold)}
+		for _, reviewer := range step.Reviewers {
+			shown.Reviewers = append(shown.Reviewers, &v1.ApprovalPolicyView_Step_Reviewer{Id: reviewer.ID, Name: optional(reviewer.Name)})
+		}
+		for _, role := range step.Roles {
+			shown.Roles = append(shown.Roles, &v1.ApprovalPolicyView_Step_Role{Id: role.ID, Name: optional(role.Name), IsHidden: slices.Contains(step.HiddenRoleIDs, role.ID)})
+		}
+		view.Steps = append(view.Steps, shown)
+	}
+	for _, f := range p.Material {
+		view.MaterialFields = append(view.MaterialFields, &v1.ApprovalPolicyView_MaterialField{Kind: string(f.Kind), Key: optional(f.Key), Name: optional(f.Name), IsHidden: f.Hidden})
+	}
+	return view
+}
+
+// approvalPolicy returns what the request asks for, or nil.
+func approvalPolicy(in *v1.ApprovalPolicy) *biz.ApprovalPolicy {
+	if in == nil {
+		return nil
+	}
+	p := &biz.ApprovalPolicy{Steps: approvalSteps(in.Steps)}
+	for _, f := range in.MaterialFields {
+		p.Material = append(p.Material, biz.MaterialField{Kind: biz.RequirementKind(f.Kind), Key: f.Key})
+	}
+	return p
 }
 
 // listWorkflowView shows the workflow of a list with the grants that the caller has
@@ -185,7 +219,7 @@ func (s *WorkflowService) AddWorkflowTransition(ctx context.Context, in *v1.AddW
 func (s *WorkflowService) UpdateTransitionRequirements(ctx context.Context, in *v1.UpdateTransitionRequirementsRequest) (*v1.WorkflowView, error) {
 	requirements := make([]biz.Requirement, len(in.Requirements.Values))
 	for i, r := range in.Requirements.Values {
-		requirements[i] = biz.Requirement{Kind: biz.RequirementKind(r.Kind), Key: r.GetKey(), Name: r.GetName()}
+		requirements[i] = biz.Requirement{Kind: biz.RequirementKind(r.Kind), Key: r.GetKey(), Name: r.GetName(), Approval: approvalPolicy(r.Approval)}
 	}
 	return workflowReply(s.Workflows.SetRequirements(ctx, CurrentActor(ctx), in.WorkspaceId, in.WorkflowId, in.TransitionId, in.UpdatedAt.AsTime(), requirements))
 }
@@ -196,7 +230,7 @@ func (s *WorkflowService) CheckTransition(ctx context.Context, in *v1.CheckTrans
 		item.SubItems = append(item.SubItems, biz.SubItem{Title: child.Title, StatusID: child.StatusId})
 	}
 	check, err := s.Tree.CheckTransition(ctx, CurrentActor(ctx), in.WorkspaceId, biz.ProposedTransition{WorkflowID: in.WorkflowId,
-		FromStatusID: in.FromStatusId, ToStatusID: in.ToStatusId, ListID: in.GetListId(), Item: item,
+		FromStatusID: in.FromStatusId, ToStatusID: in.ToStatusId, ListID: in.GetListId(), ItemID: in.GetItemId(), Item: item,
 		CreatedByActor: in.Item.GetIsCreatedByMe(), AssignedToActor: in.Item.GetIsAssignedToMe(), Confirmed: in.GetConfirmed()})
 	if err != nil {
 		return nil, err
@@ -207,8 +241,12 @@ func (s *WorkflowService) CheckTransition(ctx context.Context, in *v1.CheckTrans
 		out.UnfinishedChildren = append(out.UnfinishedChildren, child.Title)
 	}
 	for _, r := range check.Requirements {
-		out.Requirements = append(out.Requirements, &v1.TransitionCheckView_Requirement{Id: r.ID, Kind: string(r.Kind), Key: optional(r.Key),
-			Name: optional(r.Name), IsMet: r.Met, IsHidden: r.Hidden})
+		shown := &v1.TransitionCheckView_Requirement{Id: r.ID, Kind: string(r.Kind), Key: optional(r.Key),
+			Name: optional(r.Name), IsMet: r.Met, IsHidden: r.Hidden}
+		if r.Kind == biz.RequiredApproval {
+			shown.ApprovalState = optional(string(check.Approval))
+		}
+		out.Requirements = append(out.Requirements, shown)
 	}
 	return out, nil
 }

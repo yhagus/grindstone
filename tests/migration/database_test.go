@@ -122,6 +122,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("automation runs", testAutomationRuns)
 	t.Run("automation history", testAutomationHistory)
 	t.Run("approvals", testApprovals)
+	t.Run("approval enforcement", testApprovalEnforcement)
 	t.Run("found work items", testFoundWorkItems)
 	t.Run("queried work items", testQueriedWorkItems)
 	t.Run("field activations", testFieldActivations)

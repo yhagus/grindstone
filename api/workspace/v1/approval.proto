@@ -77,6 +77,19 @@ message ApprovalStepDefinition {
 
 // ApprovalSubmission is one round of a review.
 message ApprovalSubmission {
+  // Invalidation is what ended a submission or an approval without its reviewers.
+  message Invalidation {
+    message Field {
+      string key = 1;
+      // Of a custom field that is still there.
+      optional string name = 2;
+    }
+    string reason = 1;
+    // The material fields that changed, as far as the caller may view them.
+    repeated Field fields = 2;
+    // How many more changed.
+    int32 hidden_field_count = 3;
+  }
   message Step {
     message Reviewer {
       string id = 1;
@@ -117,6 +130,12 @@ message ApprovalSubmission {
   optional google.protobuf.Timestamp closed_at = 5;
   // In the order in which they open.
   repeated Step steps = 6;
+  // Whether the transition required the approval at the submission. Otherwise it gates nothing.
+  bool is_required = 7;
+  // When the transition was taken, which used the approval up. Absent before, and unless is_required.
+  optional google.protobuf.Timestamp used_at = 8;
+  // Absent unless the state is invalidated.
+  optional Invalidation invalidation = 9;
 }
 
 message ApprovalRequestView {
@@ -209,7 +228,8 @@ message CreateApprovalRequestRequest {
   string from_status_id = 3 [(buf.validate.field).string.uuid = true];
   string to_status_id = 4 [(buf.validate.field).string.uuid = true];
   // In the order in which they open.
-  repeated ApprovalStepDefinition steps = 5 [(buf.validate.field).repeated = {min_items: 1 max_items: 10}];
+  // Leave them out when the transition requires an approval, which has its own steps.
+  repeated ApprovalStepDefinition steps = 5 [(buf.validate.field).repeated.max_items = 10];
 }
 message ResubmitApprovalRequestRequest {
   string workspace_id = 1;
@@ -217,7 +237,7 @@ message ResubmitApprovalRequestRequest {
   string request_id = 3;
   // The number of the latest one that the caller saw.
   int32 submission = 4 [(buf.validate.field).int32.gte = 1];
-  // Empty for the steps of the latest one.
+  // Empty for the steps of the latest one, or for those that the transition requires.
   repeated ApprovalStepDefinition steps = 5 [(buf.validate.field).repeated.max_items = 10];
 }
 message DecideApprovalRequestRequest {

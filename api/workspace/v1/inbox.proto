@@ -96,7 +96,7 @@ message Notification {
   optional string due_date = 13;
   // Absent unless an automation rule did it.
   optional AutomationSource automation = 14;
-  // Absent unless the kind is approval_requested or approval_decided.
+  // Absent unless the kind is approval_requested, approval_decided or approval_invalidated.
   optional Approval approval = 15;
 }
 

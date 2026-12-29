@@ -47,3 +47,7 @@ A page stores only the IDs of the users, pages, work items and files to which it
 ## Discussions
 
 Pages and work items support threaded replies, reactions, mentions, attachments, editing, deletion, pinning, resolution and assignment. Page comments can also refer to selected text. An [assigned comment](0011-separate-inbox-from-my-work.md#inbox) appears in the recipient's Inbox and can be converted into a work item.
+
+Whoever may comment on a page need not be able to edit it, so a discussion leaves no mark in the document. It keeps positions of the document's own replication format, which follow
+the text, and beside them the words of the passage with what stands around them, because the editor writes a paragraph anew when somebody splits it. A place is only shown when it is certain.
+Otherwise the discussion says that its text is gone and shows what was selected. A work item from a selection names the passage and never copies its text by itself: the readers of the two differ.

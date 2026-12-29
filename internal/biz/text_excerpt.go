@@ -70,7 +70,12 @@ func excerptOf(markdown string, known resolvedReferences) string {
 		}
 		return ast.WalkContinue, nil
 	})
-	line := strings.Join(strings.Fields(plain.String()), " ")
+	return shortened(plain.String())
+}
+
+// shortened returns the start of a text without formatting, in one line.
+func shortened(plain string) string {
+	line := strings.Join(strings.Fields(plain), " ")
 	if utf8.RuneCountInString(line) <= excerptLength {
 		return line
 	}

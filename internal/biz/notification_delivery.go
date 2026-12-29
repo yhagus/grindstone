@@ -38,7 +38,7 @@ const (
 	// digestReach is how many entries of the inbox, and how many notifications of each, are
 	// read for a digest.
 	digestReach = 200
-	// digestItems is how many work items a digest shows, and digestLines how many
+	// digestItems is how many work items and pages a digest shows, and digestLines how many
 	// notifications about each. The mail tells how many more there are.
 	digestItems = 50
 	digestLines = 5
@@ -51,13 +51,15 @@ type NotificationMail struct {
 	WorkspaceName string
 	WorkspaceSlug string
 	Items         []NotifiedItem
-	// More is how many work items it leaves out.
+	// More is how many work items and pages it leaves out.
 	More int
 }
 
-// NotifiedItem is a work item with the notifications about it, the newest first.
+// NotifiedItem is a work item or a page with the notifications about it, the newest first. Item or
+// Page is empty.
 type NotifiedItem struct {
 	Item          ItemReference
+	Page          NamedReference
 	Notifications []InboxNotification
 	// More is how many notifications it leaves out.
 	More int
@@ -192,7 +194,7 @@ func immediate(ctx context.Context, r DeliverySnapshot, about NotificationEventP
 func (d NotificationDelivery) mail(ctx context.Context, e OutboxEvent) error {
 	return deliver(ctx, d.Repo, e, func(r DeliverySnapshot, about NotificationEventPayload) (NotificationMail, error) {
 		to, found, err := immediate(ctx, r, about, func(chosen EventDelivery) DeliveryPace { return chosen.Email })
-		return to.mail(NotifiedItem{Item: found.Item, Notifications: []InboxNotification{found}}), err
+		return to.mail(NotifiedItem{Item: found.Item, Page: found.Page, Notifications: []InboxNotification{found}}), err
 	}, func(m NotificationMail) error { return d.Mail.SendNotification(ctx, e.ID, m) })
 }
 
@@ -243,7 +245,7 @@ func (d NotificationDelivery) digest(ctx context.Context, e OutboxEvent) error {
 	}, func(m NotificationMail) error { return d.Mail.SendDigest(ctx, e.ID, m) })
 }
 
-// digested returns what the member still wants by mail, by work item: those of entries, in
+// digested returns what the member still wants by mail, by work item and page: those of entries, in
 // their order. Each has the notifications of its threads and its own.
 func (s NotificationSettings) digested(entries []InboxEntry) []NotifiedItem {
 	var items []NotifiedItem
@@ -252,10 +254,10 @@ func (s NotificationSettings) digested(entries []InboxEntry) []NotifiedItem {
 			if s.delivery(n.Kind, n.ProjectID).Email == NoDelivery {
 				continue
 			}
-			i := slices.IndexFunc(items, func(known NotifiedItem) bool { return known.Item.ID == n.Item.ID })
+			i := slices.IndexFunc(items, func(known NotifiedItem) bool { return known.Item.ID == n.Item.ID && known.Page.ID == n.Page.ID })
 			if i < 0 {
 				i = len(items)
-				items = append(items, NotifiedItem{Item: n.Item})
+				items = append(items, NotifiedItem{Item: n.Item, Page: n.Page})
 			}
 			items[i].Notifications = append(items[i].Notifications, n)
 		}

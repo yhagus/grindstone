@@ -58,7 +58,7 @@ type attachmentPlace struct {
 }
 
 // findAttachmentPlace returns the owner of files for the actor, or NotFound unless they may view it. To
-// add a file, a work item needs CreateAttachment. A page needs EditPage, and CreateAttachment too
+// add a file, a work item needs CreateAttachment. A page needs EditPage or, for its discussion, CommentPage, and CreateAttachment too
 // when the roles decide about it. A private or restricted page has an audience instead of roles.
 func findAttachmentPlace(ctx context.Context, r attachmentPlaceReader, actor Actor, workspaceID string, owner AttachmentOwner) (attachmentPlace, error) {
 	if owner.Kind == PageAttachment {
@@ -66,7 +66,7 @@ func findAttachmentPlace(ctx context.Context, r attachmentPlaceReader, actor Act
 		if err != nil {
 			return attachmentPlace{}, err
 		}
-		place := attachmentPlace{AttachmentOwner: page.attachmentOwner(), WorkspaceID: workspaceID, projectID: page.ProjectID, mayAdd: rights.Allows(EditPage)}
+		place := attachmentPlace{AttachmentOwner: page.attachmentOwner(), WorkspaceID: workspaceID, projectID: page.ProjectID, mayAdd: rights.Allows(EditPage) || rights.Allows(CommentPage)}
 		if place.mayAdd && page.Audience == nil {
 			state, err := r.ActorAccess(ctx, actor, workspaceID, page.ScopeID)
 			if err != nil {

@@ -136,7 +136,7 @@ func (s *NotificationScheduler) notifyAssignees(ctx context.Context, due []Appro
 	for i, d := range due {
 		assignees[i] = d.UserID
 	}
-	source := NotificationSource{WorkspaceID: due[0].WorkspaceID, ItemID: due[0].ItemID, DueDate: due[0].DueDate}
+	source := NotificationSource{WorkspaceID: due[0].WorkspaceID, Subject: Subject{ItemID: due[0].ItemID}, DueDate: due[0].DueDate}
 	if err := s.Notifier.Notify(ctx, source, due[0].EventKey, claimsOf(DueNotification, assignees, DueDateField)); err != nil {
 		return err
 	}

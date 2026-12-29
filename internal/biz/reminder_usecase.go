@@ -21,8 +21,9 @@ type ReminderWriter interface {
 	workspaceLocker
 	// WorkItem returns the work item with id, or NotFound.
 	WorkItem(ctx context.Context, workspaceID, id string) (WorkItem, error)
-	// Comment returns the comment with id of the work item, or NotFound.
-	Comment(ctx context.Context, workspaceID, itemID, id string) (Comment, error)
+	PageAccessReader
+	// Comment is that of commentReader.
+	Comment(ctx context.Context, workspaceID string, on Subject, id string) (Comment, error)
 	// Reminder returns the reminder with id that the user has in the workspace, or NotFound.
 	Reminder(ctx context.Context, workspaceID, userID, id string) (Reminder, error)
 	InsertReminder(ctx context.Context, r Reminder) error
@@ -45,8 +46,11 @@ type ReminderUsecase struct {
 }
 
 // ReminderTarget names the source of a reminder, and nothing when it is empty. A comment
-// needs its work item.
-type ReminderTarget struct{ ItemID, CommentID string }
+// needs its work item or page.
+type ReminderTarget struct {
+	Subject
+	CommentID string
+}
 
 // ReminderPatch holds the changes of a reminder. Nil leaves a part as it is.
 type ReminderPatch struct {
@@ -203,12 +207,14 @@ func (patch ReminderPatch) apply(ctx context.Context, w ReminderWriter, actor Ac
 	if err := requireReminderSource(ctx, w, actor, r.WorkspaceID, source); err != nil {
 		return err
 	}
-	r.ItemID, r.CommentID = source.ItemID, source.CommentID
+	r.Subject, r.CommentID = source.Subject, source.CommentID
 	switch {
 	case source.CommentID != "":
 		r.SourceKind = CommentReminder
 	case source.ItemID != "":
 		r.SourceKind = ItemReminder
+	case source.PageID != "":
+		r.SourceKind = PageReminder
 	default:
 		r.SourceKind = ""
 	}
@@ -218,16 +224,21 @@ func (patch ReminderPatch) apply(ctx context.Context, w ReminderWriter, actor Ac
 // requireReminderSource returns UnknownReminderSource unless the actor may view what target
 // names, if it names something.
 func requireReminderSource(ctx context.Context, w ReminderWriter, actor Actor, workspaceID string, target ReminderTarget) error {
-	if target.ItemID == "" {
+	if target.Subject == (Subject{}) {
 		return nil
 	}
-	i, err := w.WorkItem(ctx, workspaceID, target.ItemID)
-	if err == nil {
-		_, err = reachWorkItem(ctx, w, actor, i)
+	var err error
+	if target.PageID != "" {
+		_, _, err = RequirePage(ctx, w, actor, workspaceID, target.PageID)
+	} else {
+		var i WorkItem
+		if i, err = w.WorkItem(ctx, workspaceID, target.ItemID); err == nil {
+			_, err = reachWorkItem(ctx, w, actor, i)
+		}
 	}
 	if err == nil && target.CommentID != "" {
 		var c Comment
-		if c, err = w.Comment(ctx, workspaceID, target.ItemID, target.CommentID); err == nil && c.deleted() {
+		if c, err = w.Comment(ctx, workspaceID, target.Subject, target.CommentID); err == nil && c.deleted() {
 			err = NotFound
 		}
 	}

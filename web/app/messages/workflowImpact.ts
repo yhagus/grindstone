@@ -23,6 +23,17 @@ export const workflowImpactMessages = defineMessages({
       losingRoles: (roles: string) => `Roles that lose it: ${roles}`,
       noRole: "No role has it.",
       rolesHidden: "You do not have permission to see which roles lose these transitions.",
+      automationRules: (count: number) =>
+        countInEnglish(
+          count,
+          "automation rule names these statuses",
+          "automation rules name these statuses",
+        ),
+      hiddenAutomationRules: (count: number) => `${count} that you may not see`,
+      automationRulesStop:
+        "These rules do nothing any more until somebody repairs them. They never move on to another status by themselves.",
+      automationRulesMiss:
+        "These rules wait for or look at statuses that the affected lists no longer have, so they no longer work as intended there.",
     },
     replacements: {
       title: "Replacements",
@@ -102,6 +113,12 @@ export const workflowImpactMessages = defineMessages({
       noRole: "Tidak ada peran yang memilikinya.",
       rolesHidden:
         "Anda tidak memiliki izin untuk melihat peran mana yang kehilangan transisi ini.",
+      automationRules: (count: number) => `${count} aturan otomatisasi menyebut status ini`,
+      hiddenAutomationRules: (count: number) => `${count} yang tidak dapat Anda lihat`,
+      automationRulesStop:
+        "Aturan ini tidak melakukan apa pun lagi sampai seseorang memperbaikinya. Aturan tidak pernah beralih sendiri ke status lain.",
+      automationRulesMiss:
+        "Aturan ini menunggu atau memeriksa status yang tidak lagi dimiliki daftar yang terdampak, sehingga di sana tidak lagi bekerja seperti yang dimaksudkan.",
     },
     replacements: {
       title: "Pengganti",

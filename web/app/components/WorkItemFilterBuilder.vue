@@ -17,29 +17,18 @@ const props = defineProps<{
 const expression = defineModel<WorkItemExpression | undefined>({ required: true });
 
 const messages = useMessages(workItemFilterMessages);
-const { fields, failure, reload } = useWorkItemQueryFields(props.workspaceId);
 const frame = useTemplateRef("frame");
 
-/** The filter as the model has it. Every edit makes new objects, so an old one shows what was refused. */
+/** The filter as the model has it. */
 const applied = shallowRef(startFilter(expression.value));
 const edited = shallowRef(applied.value);
 const isEdited = computed(() => !isSame(toExpression(edited.value), toExpression(applied.value)));
-const mostConditions = computed(() => MOST_CONDITIONS - (props.hasFixedCondition ? 1 : 0));
 
 watch(expression, (current) => {
   if (isSame(current, toExpression(applied.value))) return;
   applied.value = startFilter(current);
   edited.value = applied.value;
 });
-
-const openProblems = computed(() =>
-  (props.problems ?? [])
-    .map((path) => locateProblem(applied.value, path))
-    .filter(
-      ({ nodeId }) =>
-        findFilterNode(edited.value, nodeId) === findFilterNode(applied.value, nodeId),
-    ),
-);
 
 /** Whether the answer to what the user just applied is still on its way. */
 let isAwaitingAnswer = false;
@@ -76,35 +65,30 @@ async function clear(): Promise<void> {
 </script>
 
 <template>
-  <LoadFailure v-if="failure" :error="failure" @retry="reload" />
-  <p v-else-if="!fields" role="status" class="text-sm text-muted-foreground">
-    {{ messages.loading }}
-  </p>
-  <form v-else ref="frame" class="space-y-3" novalidate @submit.prevent="apply">
-    <WorkItemFilterGroup
+  <form ref="frame" novalidate @submit.prevent="apply">
+    <WorkItemFilterFields
       v-model="edited"
       :workspace-id="workspaceId"
-      :place="place ?? {}"
-      :fields="fields"
-      :problems="openProblems"
-      :depth="hasFixedCondition ? 2 : 1"
-      :most="mostConditions"
-      :is-full="countConditions(edited) >= mostConditions"
-    />
-    <div class="flex flex-wrap items-center gap-2">
-      <Button type="submit" class="touch-target">{{ messages.apply }}</Button>
-      <Button
-        v-if="expression || edited.nodes.length > 0"
-        type="button"
-        variant="outline"
-        class="touch-target"
-        @click="clear"
-      >
-        {{ messages.clear }}
-      </Button>
-      <p role="status" class="text-sm text-muted-foreground">
-        {{ isEdited ? messages.unsaved : "" }}
-      </p>
-    </div>
+      :place="place"
+      :refused="applied"
+      :problems="problems"
+      :has-fixed-condition="hasFixedCondition"
+    >
+      <div class="flex flex-wrap items-center gap-2">
+        <Button type="submit" class="touch-target">{{ messages.apply }}</Button>
+        <Button
+          v-if="expression || edited.nodes.length > 0"
+          type="button"
+          variant="outline"
+          class="touch-target"
+          @click="clear"
+        >
+          {{ messages.clear }}
+        </Button>
+        <p role="status" class="text-sm text-muted-foreground">
+          {{ isEdited ? messages.unsaved : "" }}
+        </p>
+      </div>
+    </WorkItemFilterFields>
   </form>
 </template>

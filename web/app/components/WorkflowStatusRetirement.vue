@@ -269,7 +269,7 @@ defineExpose({ open });
       </p>
       <LoadFailure v-if="failure" :error="failure" @retry="load" />
       <template v-if="impact">
-        <WorkflowImpactSummary :impact="impact" :staying="staying" can-see-roles />
+        <WorkflowImpactSummary :impact="impact" :staying="staying" can-see-roles is-retirement />
         <Alert v-if="hasItems && staying.length === 0" variant="destructive">
           <CircleAlert aria-hidden="true" />
           <AlertDescription>{{ messages.retirement.noneStays }}</AlertDescription>

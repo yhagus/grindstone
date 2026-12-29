@@ -5,7 +5,7 @@ import { workItemFilterMessages } from "~/messages/workItemFilters";
 
 /**
  * Chooses several of the values of `field`, such as statuses or people, behind a button that names those
- * chosen. A person can be Me, whoever looks at the work items. A value that nobody can name any more stays
+ * chosen. A person can be Me, whoever looks at the work items, where somebody does. A value that nobody can name any more stays
  * until the user takes it out.
  */
 const props = defineProps<{
@@ -38,7 +38,8 @@ const options = computed<Record<string, string> | undefined>(() => {
   if (!loaded.value) return undefined;
   const { me, unknownValue } = messages.value;
   const unknown = Object.fromEntries(chosen.value.map((value) => [value, unknownValue]));
-  return { ...(props.field.kind === "person" && { [ME]: me }), ...unknown, ...loaded.value };
+  const canBeMe = props.field.kind === "person" && !props.place.hasNoViewer;
+  return { ...(canBeMe && { [ME]: me }), ...unknown, ...loaded.value };
 });
 const summary = computed(() => {
   if (chosen.value.length === 0) return messages.value.chooseValues;

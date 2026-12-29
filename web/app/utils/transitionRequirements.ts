@@ -6,6 +6,9 @@ import {
   toApprovalPolicyDraft,
 } from "./approvalPolicies";
 import type { ApprovalPolicyDraft } from "./approvalPolicies";
+import { findRequiredRequest } from "./approvals";
+import type { ApprovalRequest } from "./approvals";
+import type { TransitionEnds } from "./transitions";
 import type { Workflow } from "./workflows";
 
 /** What a work item needs before it takes a transition, as the API stores it. */
@@ -135,6 +138,16 @@ export function readUnmetRequirements(error: unknown): JudgedRequirement[] {
   return error.details.flatMap(({ requirement }) =>
     requirement ? [{ ...requirement, isMet: false }] : [],
   );
+}
+
+/** How far the approval for the transition is, from the requests about the work item. */
+export function readApprovalState(
+  requests: readonly ApprovalRequest[],
+  ends: TransitionEnds,
+): ApprovalState {
+  const state = findRequiredRequest(requests, ends)?.submission.state;
+  if (state === "approved") return "met";
+  return state === undefined || state === "withdrawn" ? "missing" : state;
 }
 
 /** The name of a custom field says nothing, because the API takes it from the field. An approval counts with its steps and fields. */

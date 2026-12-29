@@ -32,6 +32,7 @@ const { submissions, failure, hasEarlier, loadEarlier, reload } = useApprovalSub
             {{ formatDateTime(submission.submittedAt) }}
           </time>
         </p>
+        <ApprovalEnding :submission="submission" />
         <ApprovalSteps :steps="submission.steps" />
       </li>
     </ol>

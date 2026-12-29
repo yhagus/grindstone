@@ -58,10 +58,11 @@ export function readInboxView(
 /** Where the notification leads. `undefined` for one that is about nothing the user can open. */
 export function toNotificationSource(
   slug: string,
-  { item, comment, reminder }: InboxNotification,
-): { path: string; query?: { comment: string } } | undefined {
+  { item, comment, approval, reminder }: InboxNotification,
+): { path: string; query?: { comment: string } | { approval: string } } | undefined {
   if (!item) return toReminderSourceLink(slug, reminder?.source);
   const path = toWorkItemPath(slug, item.key);
+  if (approval) return { path, query: { approval: approval.requestId } };
   return comment ? { path, query: { comment: comment.id } } : { path };
 }
 

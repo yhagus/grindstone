@@ -325,12 +325,12 @@ export function toWorkItemPath(slug: string, key: string): string {
 /**
  * The open page with the work item over it, as the user likes to see one. `query` is that of the page.
  * Without a key, it is the page alone. `commentId` leads to a comment of the work item. One that is in the
- * address already belongs to the work item before.
+ * address already belongs to the work item before, and so does an approval request.
  */
 export function toOpenWorkItem(
   query: LocationQuery,
   key: string | undefined,
   commentId?: string,
 ): { query: LocationQueryRaw } {
-  return { query: { ...query, item: key, comment: commentId } };
+  return { query: { ...query, item: key, comment: commentId, approval: undefined } };
 }

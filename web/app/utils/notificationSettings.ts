@@ -22,6 +22,7 @@ export const NOTIFICATION_EVENTS = [
   "replies",
   "status_changes",
   "due_dates",
+  "approvals",
   "followed_items",
 ] as const satisfies NotificationEventGroup[];
 
@@ -53,6 +54,7 @@ function mapEvents<Value>(
     replies: read("replies"),
     status_changes: read("status_changes"),
     due_dates: read("due_dates"),
+    approvals: read("approvals"),
     followed_items: read("followed_items"),
   };
 }

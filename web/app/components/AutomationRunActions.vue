@@ -40,7 +40,7 @@ const results = computed(() => {
         <div class="min-w-0 flex-1 space-y-1">
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <span class="min-w-0 font-medium wrap-anywhere">{{ name }}</span>
-            <AutomationMark :icon="icon" :text="label" :colors="colors" />
+            <StateMark :icon="icon" :text="label" :colors="colors" />
           </div>
           <p v-if="detail">{{ detail }}</p>
           <p v-if="attempt && finishedAt" class="text-muted-foreground">

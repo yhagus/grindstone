@@ -103,37 +103,17 @@ function withdraw(): Promise<void> {
   );
 }
 
-/** What the open form for another submission begins with, and which one that follows. */
-const resubmission = shallowRef<{
-  number: number;
-  start: ApprovalStepDraft[];
-  known: KnownReviewers;
-}>();
+const isResubmitting = ref(false);
 const resubmitButton = useTemplateRef("resubmitButton");
-const isResubmitBlocked = computed(
-  () => !props.request.canResubmit || resubmission.value?.number !== submission.value.number,
-);
 
-function startResubmission(): void {
-  const { number, steps } = submission.value;
-  resubmission.value = {
-    number,
-    start: toApprovalStepDrafts(steps),
-    known: listKnownReviewers(steps),
-  };
-}
-
-async function resubmit(steps?: ApprovalStepDefinition[]): Promise<void> {
-  const { value: former } = resubmission;
-  if (!former) return;
-  await props.change((calls) => calls.resubmit(props.request.id, former.number, steps));
-  resubmission.value = undefined;
+function finishResubmission(): void {
+  isResubmitting.value = false;
   areStepsShown.value = true;
   emit("done", "resubmitted");
 }
 
 async function closeResubmission(): Promise<void> {
-  resubmission.value = undefined;
+  isResubmitting.value = false;
   await nextTick();
   resubmitButton.value?.querySelector("button")?.focus();
 }
@@ -150,8 +130,8 @@ async function closeResubmission(): Promise<void> {
     <header class="space-y-1">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 :id="titleId" class="font-semibold wrap-anywhere">{{ title }}</h3>
-        <AutomationMark v-bind="describeSubmission(submission.state)" />
-        <AutomationMark v-if="turn" v-bind="yourTurn" />
+        <StateMark v-bind="describeSubmission(submission.state)" />
+        <StateMark v-if="turn" v-bind="yourTurn" />
       </div>
       <p class="wrap-anywhere text-muted-foreground">
         {{ messages.request.requestedBy(namePerson(request.requester)) }} ·
@@ -201,14 +181,14 @@ async function closeResubmission(): Promise<void> {
         <ChevronDown aria-hidden="true" :class="{ '-rotate-90': !areStepsShown }" />
         {{ stepsLabel }}
       </Button>
-      <span v-if="request.canResubmit && !resubmission" ref="resubmitButton" class="inline-flex">
+      <span v-if="request.canResubmit && !isResubmitting" ref="resubmitButton" class="inline-flex">
         <Button
           type="button"
           variant="outline"
           size="sm"
           class="touch-target"
           :aria-label="messages.decide.actionFor(messages.resubmit.open, title)"
-          @click="startResubmission"
+          @click="isResubmitting = true"
         >
           {{ messages.resubmit.open }}
         </Button>
@@ -225,22 +205,16 @@ async function closeResubmission(): Promise<void> {
 
     <div v-show="areStepsShown" :id="stepsId"><ApprovalSteps :steps="submission.steps" /></div>
 
-    <ApprovalStepsForm
-      v-if="resubmission"
+    <ApprovalResubmission
+      v-if="isResubmitting"
       :workspace-id="workspaceId"
       :item-id="itemId"
-      :start="resubmission.start"
-      :known="resubmission.known"
+      :request="request"
       :policy="policy"
-      :requester-id="request.requester?.id"
-      :submit-label="messages.resubmit.submit"
-      :blocked="isResubmitBlocked ? messages.resubmit.impossible : undefined"
-      :send="resubmit"
-      :explain="explainRefusal"
+      :change="change"
       @closed="closeResubmission"
-    >
-      <p>{{ policy ? messages.resubmit.detailDictated : messages.resubmit.detail }}</p>
-    </ApprovalStepsForm>
+      @resubmitted="finishResubmission"
+    />
 
     <template v-if="submission.number > 1">
       <Button

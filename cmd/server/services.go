@@ -22,10 +22,10 @@ func newUserServices(store *data.Store, auth *biz.AuthUsecase, audit *biz.Audito
 	return users, roles
 }
 
-// newAttachments builds the use case for the files of work items. Without the storage keys
-// nobody can add one.
-func newAttachments(cfg *conf.Config, logger *slog.Logger, items biz.WorkItemUsecase) biz.AttachmentUsecase {
-	attachments := biz.AttachmentUsecase{Items: items, Logger: logger}
+// newAttachments builds the use case for the files of work items and pages. Without the
+// storage keys nobody can add one.
+func newAttachments(cfg *conf.Config, logger *slog.Logger, store *data.Store, items biz.WorkItemUsecase) biz.AttachmentUsecase {
+	attachments := biz.AttachmentUsecase{Repo: store, Items: items, Logger: logger}
 	if cfg.ValidateStorage() != nil {
 		return attachments
 	}

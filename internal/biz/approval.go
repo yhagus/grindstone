@@ -184,9 +184,6 @@ func (r ApprovalRequest) resubmittable() bool {
 // with IDs.
 type ApprovalQuery struct {
 	ItemID, After string
-	// FromStatusID and ToStatusID choose the requests about ItemID for one transition, unless they are
-	// empty.
-	FromStatusID, ToStatusID string
 	// Limit is 0 for all of them.
 	Limit int
 	IDs   []string
@@ -198,6 +195,11 @@ type approvalReader interface {
 	// work item in the Trash are left out. It returns UnknownCursor when the work item has no request
 	// with the ID q.After.
 	ApprovalRequests(ctx context.Context, workspaceID string, q ApprovalQuery) ([]ApprovalRequest, error)
+	// TransitionApprovals returns the requests that can decide how far i meets the approval that t
+	// requires: those that are pending, or approved and not used up, for the policy with that digest, and
+	// the one that was submitted last for any policy. Their latest submissions lack the steps and
+	// decisions, and Current is not set.
+	TransitionApprovals(ctx context.Context, i WorkItem, t Transition, policy string) ([]ApprovalRequest, error)
 	// ApprovalSubmissions returns limit submissions of the request with numbers below before, or the
 	// latest ones when that is 0, the latest first.
 	ApprovalSubmissions(ctx context.Context, requestID string, before, limit int) ([]ApprovalSubmission, error)

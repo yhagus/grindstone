@@ -18,6 +18,12 @@ func (s *State) PlaceWorkItem(t *testing.T, id, listID, statusID string) {
 	s.exec(t, "UPDATE work_items SET list_id = $2, status_id = $3 WHERE id = $1", id, listID, statusID)
 }
 
+// DescribeWorkItem gives a work item another description without the operation that tells of it.
+func (s *State) DescribeWorkItem(t *testing.T, id, description string) {
+	t.Helper()
+	s.exec(t, "UPDATE work_items SET description = $2 WHERE id = $1", id, description)
+}
+
 // InsertSubItems stores n sub-items of a work item without a history. Each is a copy of it
 // with its assignees and custom fields, under the next key of the project. Archived ones went
 // before anything that a test archives.

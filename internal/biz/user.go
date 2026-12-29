@@ -46,8 +46,10 @@ type UserRepo interface {
 	//
 	// UpdateUser returns the IDs of the sessions a new password revoked.
 	UpdateUser(ctx context.Context, id string, patch UserPatch, rule VerificationRule) (Profile, []string, error)
-	// DeleteUser returns the IDs of the sessions it ended.
-	DeleteUser(ctx context.Context, id string, rule VerificationRule) ([]string, error)
+	// DeleteUser returns the IDs of the sessions it ended. It locks every workspace in which the
+	// deletion changes what others work with, and calls follow for each of them, in the transaction
+	// and after the deletion.
+	DeleteUser(ctx context.Context, id string, rule VerificationRule, follow func(ctx context.Context, w ReferenceKeeper, workspaceID string) error) ([]string, error)
 	// SetIdentity enables or disables an identity of the user and adds it when
 	// they lack it. Disabling voids the access tokens issued for it.
 	SetIdentity(ctx context.Context, userID string, kind IdentityType, enabled bool, rule VerificationRule) (Profile, error)

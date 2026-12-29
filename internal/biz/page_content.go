@@ -101,6 +101,9 @@ type PageContentSnapshot interface {
 	PageReferenceReader
 	ProjectReader
 	PageUpdateReader
+	// ViewsPage reports whether the actor may view the page, in one query that is the same for a
+	// page that they may not view and for one that does not exist.
+	ViewsPage(ctx context.Context, actor Actor, workspaceID, pageID string) (bool, error)
 	// LiveSessions is that of LiveRepo.
 	LiveSessions(ctx context.Context, sessions []LiveSession) ([]LiveSession, error)
 	// Preferences returns what the user chose, or the defaults.
@@ -117,11 +120,15 @@ type PageContentWriter interface {
 	ProjectReader
 	PageUpdateWriter
 	PageRecoverer
+	// LockAuthor is LockStaff for somebody who edits a page. Two edits of one user wait for each
+	// other, so that these cannot put off the end of the session or of the account by overlapping.
+	LockAuthor(ctx context.Context, id string) (eligible bool, err error)
 	// ShareSession reports whether the session can go on under its identity, and keeps it from
-	// ending until the transaction ends. Call it after LockStaff.
+	// ending until the transaction ends. Call it after LockAuthor.
 	ShareSession(ctx context.Context, session LiveSession) (bool, error)
 	// ShareWorkspace keeps the workspace as LockWorkspace found it, without keeping others from
-	// doing the same. A transaction must not call LockWorkspace afterwards.
+	// doing the same. It waits for whoever called LockWorkspace before. A transaction must not call
+	// LockWorkspace afterwards.
 	ShareWorkspace(ctx context.Context, id string) error
 }
 

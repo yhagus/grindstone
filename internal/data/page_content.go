@@ -68,6 +68,12 @@ func (s *Store) PageClients(ctx context.Context, pageID string, clients []uint64
 	return pageClients(s.db.WithContext(ctx), pageID, storedClients(clients))
 }
 
+// LockAuthor implements biz.PageContentWriter.
+func (w workspaceWriter) LockAuthor(ctx context.Context, id string) (bool, error) {
+	_, eligible, err := lockStaff(w.tx.WithContext(ctx), "NO KEY UPDATE", "id = ?", id)
+	return eligible, err
+}
+
 // ShareSession implements biz.PageContentWriter.
 func (w workspaceWriter) ShareSession(ctx context.Context, live biz.LiveSession) (bool, error) {
 	tx := w.tx.WithContext(ctx)
@@ -83,8 +89,12 @@ func (w workspaceWriter) ShareSession(ctx context.Context, live biz.LiveSession)
 // ShareWorkspace implements biz.PageContentWriter. Everything that changes the rights in a workspace holds
 // it for update.
 func (w workspaceWriter) ShareWorkspace(ctx context.Context, id string) error {
+	tx := w.tx.WithContext(ctx)
+	if err := queueForWorkspace(tx, id, true); err != nil {
+		return err
+	}
 	var locked []string
-	return w.tx.WithContext(ctx).Raw("SELECT id FROM workspaces WHERE id = ? FOR SHARE", id).Scan(&locked).Error
+	return tx.Raw("SELECT id FROM workspaces WHERE id = ? FOR SHARE", id).Scan(&locked).Error
 }
 
 // LockPageDocument implements biz.PageUpdateWriter.

@@ -175,13 +175,26 @@ type PageSeat struct {
 }
 
 // Join opens the page for a caller whom AuthUsecase.Authenticate returned. The listener learns the
-// rest, also when the caller may not view the page. Join returns RateLimited when the user has
-// too many pages open, and any other error when nobody can tell whether they may. Call Leave at the
-// end unless Join fails.
+// rest, also when the caller may not view the page any more. Join returns NotFound when they may not
+// view it, before it reads what is on the page or waits for anybody who has it open, so that the time
+// tells nothing about a hidden page. It returns RateLimited when the user has too many pages open,
+// and any other error when nobody can tell whether they may. Call Leave at the end unless Join fails.
 func (h *PageRooms) Join(ctx context.Context, caller Identity, workspaceID, pageID string, listener PageListener) (*PageSeat, error) {
 	s := &PageSeat{session: LiveSession{ID: caller.SessionID, UserID: caller.Profile.ID, Generation: caller.Generation},
 		actor: Actor{UserID: caller.Profile.ID, Identity: caller.Active}, name: caller.Profile.Name, listener: listener, outdated: true, clients: map[uint64]bool{}}
-	r, err := h.enter(pageKey{pageKeyID(workspaceID), pageKeyID(pageID)}, s.session)
+	key := pageKey{pageKeyID(workspaceID), pageKeyID(pageID)}
+	views := false
+	err := h.repo.WithPageContentSnapshot(ctx, func(from PageContentSnapshot) (err error) {
+		views, err = from.ViewsPage(ctx, s.actor, key.workspaceID, key.pageID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !views {
+		return nil, NotFound
+	}
+	r, err := h.enter(key, s.session)
 	if err != nil {
 		return nil, err
 	}
@@ -675,7 +688,7 @@ func (r *pageRoom) store(ctx context.Context, s *PageSeat, update []byte) (store
 // requireEditor returns the page when the client may edit it now. Neither the session nor the rights
 // can end before the transaction does, so nothing is stored after that was committed.
 func (r *pageRoom) requireEditor(ctx context.Context, w PageContentWriter, s *PageSeat) (Page, error) {
-	eligible, err := w.LockStaff(ctx, s.actor.UserID)
+	eligible, err := w.LockAuthor(ctx, s.actor.UserID)
 	if err != nil {
 		return Page{}, err
 	}

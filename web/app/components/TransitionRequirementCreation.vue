@@ -4,9 +4,9 @@ import { transitionRequirementMessages } from "~/messages/transitionRequirements
 /** Describes a requirement to add to a transition that has `existing` already. */
 const props = defineProps<{
   workspaceId: string;
-  existing: readonly RequirementContent[];
+  existing: readonly EditedRequirement[];
 }>();
-const emit = defineEmits<{ add: [requirement: RequirementContent] }>();
+const emit = defineEmits<{ add: [requirement: EditedRequirement] }>();
 
 const messages = useMessages(transitionRequirementMessages);
 const { nameField } = useRequirementTexts(props.workspaceId);
@@ -30,7 +30,7 @@ const key = ref("");
 const wasTried = ref(false);
 reportUnsavedEdits(computed(() => kind.value !== startKind.value || key.value !== ""));
 
-const described = computed<RequirementContent>(() => {
+const described = computed<EditedRequirement>(() => {
   switch (kind.value) {
     case "field":
     case "relationship":
@@ -41,6 +41,8 @@ const described = computed<RequirementContent>(() => {
         key: key.value,
         name: customFields.value?.find((field) => field.key === key.value)?.name,
       };
+    case "approval":
+      return { kind: kind.value, approval: startApprovalPolicy() };
     default:
       return { kind: kind.value };
   }
@@ -104,6 +106,13 @@ const loading = computed(() => {
   }
 });
 
+/** What a requirement without a key means. */
+const kindHint = computed(() => {
+  const { reviewLinkHint, childrenHint, approvalHint } = messages.value.edit;
+  if (kind.value === "approval") return approvalHint;
+  return kind.value === "review_link" ? reviewLinkHint : childrenHint;
+});
+
 const keyName = computed(() => {
   const { field, relationship, customField } = messages.value.edit;
   if (kind.value === "custom_field") return customField;
@@ -162,7 +171,7 @@ async function handleSubmit(): Promise<void> {
     />
     <div v-else class="space-y-1 text-sm sm:self-center">
       <p class="text-muted-foreground">
-        {{ kind === "review_link" ? messages.edit.reviewLinkHint : messages.edit.childrenHint }}
+        {{ kindHint }}
       </p>
       <p v-if="isUsed">{{ messages.edit.exists }}</p>
     </div>

@@ -44,6 +44,8 @@ export function useRequirementTexts(workspaceId: string): RequirementTexts {
           return needs.reviewLink;
         case "children_finished":
           return needs.childrenFinished;
+        case "approval":
+          return needs.approval;
       }
     },
   };

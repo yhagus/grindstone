@@ -99,6 +99,8 @@ export const inboxMessages = defineMessages({
         `${actor} gave the last approval of your request: ${from} → ${to}`,
       approval_rejected: (actor: string, from: string, to: string) =>
         `${actor} rejected your request for approval: ${from} → ${to}`,
+      approval_invalidated: (actor: string, from: string, to: string) =>
+        `${actor} made an approval invalid that you were part of: ${from} → ${to}`,
     },
     following: {
       follow: "Follow",
@@ -202,6 +204,8 @@ export const inboxMessages = defineMessages({
         `${actor} memberikan persetujuan terakhir untuk permintaan Anda: ${from} → ${to}`,
       approval_rejected: (actor: string, from: string, to: string) =>
         `${actor} menolak permintaan persetujuan Anda: ${from} → ${to}`,
+      approval_invalidated: (actor: string, from: string, to: string) =>
+        `${actor} membuat persetujuan yang melibatkan Anda tidak berlaku lagi: ${from} → ${to}`,
     },
     following: {
       follow: "Ikuti",

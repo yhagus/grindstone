@@ -41,13 +41,13 @@ const {
   `workspace:${props.workspaceId}:work-item:${props.itemId}:approval-reviewers`,
   useApprovalCalls(props.workspaceId, props.itemId).loadReviewers,
 );
-const offer = computed(
-  () =>
-    reviewers.value && {
-      ...reviewers.value,
-      people: reviewers.value.people.filter(({ id }) => id !== props.requesterId),
-    },
-);
+const offer = computed((): ApprovalOffer | undefined => {
+  if (!reviewers.value) return undefined;
+  const { people, roles } = reviewers.value;
+  const others = people.filter(({ id }) => id !== props.requesterId);
+  // The API offers only roles that one of the people holds, so without others the requester holds them all.
+  return { people: others, roles: others.length > 0 ? roles : [] };
+});
 
 const steps = shallowRef(props.start);
 /** The steps as the user last tried to send them, and what is wrong with those. */

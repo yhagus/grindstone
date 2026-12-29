@@ -1,5 +1,6 @@
 import type { components } from "../generated/api";
 import type { ApiClient } from "./api";
+import { encodeAccessToken } from "./pageProtocol";
 import type { IdentityRecord, SessionEnd } from "./sharedSession";
 
 /**
@@ -78,6 +79,8 @@ interface SessionParts {
    * session or the connection has ended. Throws when no new token arrives.
    */
   authenticateSocket(socket: WebSocket, isRefused: boolean): Promise<number | undefined>;
+  /** The same for the connection to an open page, which has messages of its own. */
+  authenticatePageSocket(socket: WebSocket, isRefused: boolean): Promise<number | undefined>;
 }
 
 const LOGOUT_PATH = "/api/v1/auth/logout";
@@ -349,9 +352,10 @@ export function createSession(authApi: ApiClient): SessionParts {
     return refusal ?? fetch(secondRequest);
   }
 
-  async function authenticateSocket(
+  async function sendAccessToken(
     socket: WebSocket,
     isRefused: boolean,
+    toMessage: (accessToken: string) => string | Uint8Array<ArrayBuffer>,
   ): Promise<number | undefined> {
     followRecord();
     const before = state.value;
@@ -362,7 +366,7 @@ export function createSession(authApi: ApiClient): SessionParts {
     const tab = state.value;
     if (!tab.isSignedIn || tab.id !== before.id || !tab.accessToken) return undefined;
     if (socket.readyState !== WebSocket.OPEN) return undefined;
-    socket.send(JSON.stringify({ type: "authenticate", accessToken: tab.accessToken }));
+    socket.send(toMessage(tab.accessToken));
     return Math.max(0, (tab.renewAt ?? 0) - Date.now());
   }
 
@@ -464,7 +468,12 @@ export function createSession(authApi: ApiClient): SessionParts {
   return {
     session,
     fetchWithSession,
-    authenticateSocket,
+    authenticateSocket: (socket, isRefused) =>
+      sendAccessToken(socket, isRefused, (accessToken) =>
+        JSON.stringify({ type: "authenticate", accessToken }),
+      ),
+    authenticatePageSocket: (socket, isRefused) =>
+      sendAccessToken(socket, isRefused, encodeAccessToken),
     async restore() {
       followRecord();
       try {

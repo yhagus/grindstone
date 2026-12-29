@@ -13,7 +13,8 @@ const props = defineProps<{
 
 const messages = useMessages(timesheetMessages);
 const { formatCalendarDate } = useDates();
-const { choice, span, query, filters, choose, showDays, step, filter } = props.period;
+const { choice, span, query, filters, choose, showDays, step, filter, detail, showDetail } =
+  props.period;
 const { projects, people, nameProject, namePerson, isIncomplete } = useTimesheetNames(
   props.workspaceId,
 );
@@ -61,6 +62,14 @@ const personOptions = computed(() => {
         :hint="isIncomplete ? messages.filters.peopleUnavailable : undefined"
         class="w-full sm:w-56"
         @update:model-value="filter('person', $event)"
+      />
+      <SelectField
+        v-if="query && isLongPeriod(span)"
+        :model-value="detail"
+        :name="messages.columns.label"
+        :options="messages.columns.options"
+        class="w-full sm:w-44"
+        @update:model-value="showDetail"
       />
     </div>
     <TimesheetDaysForm v-if="choice === 'custom'" :span="span" @submit="showDays" />

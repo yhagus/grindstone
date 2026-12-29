@@ -42,6 +42,13 @@ const rows = computed(() =>
 /** What the user did last, to be read out. */
 const notice = ref("");
 const noticeElement = useTemplateRef("noticeElement");
+const removedNotice = useRemovedScheduleNotice();
+
+onMounted(() => {
+  // Not before the element is there, because a screen reader reads out only what changes in it.
+  notice.value = removedNotice.value;
+  removedNotice.value = "";
+});
 
 async function handleChange(done: string): Promise<void> {
   notice.value = done;

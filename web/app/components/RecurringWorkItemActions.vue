@@ -23,7 +23,7 @@ const requests = useRecurringWorkItemRequests(props.workspace.id);
 const isPaused = computed(() => props.schedule.isPaused);
 /** Nobody can resume it for as long as there is an obstacle, but everybody who manages it can pause it. */
 const canSwitch = computed(() => !isPaused.value || !props.obstacle);
-const canEdit = computed(() => !props.obstacle || props.obstacle === "trashed");
+const canEdit = computed(() => canEditSchedule(props.obstacle));
 const canRemove = computed(() => props.obstacle !== "archived");
 
 async function handleSwitch(): Promise<void> {

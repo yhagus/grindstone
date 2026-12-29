@@ -4,7 +4,15 @@ import { timeTrackingMessages } from "~/messages/timeTracking";
 export type TimeOutcome =
   | { kind: "stopped" | "added"; seconds: number }
   | {
-      kind: "started" | "paused" | "resumed" | "discarded" | "described" | "corrected" | "deleted";
+      kind:
+        | "started"
+        | "paused"
+        | "resumed"
+        | "discarded"
+        | "described"
+        | "inputDiscarded"
+        | "corrected"
+        | "deleted";
     };
 
 export interface TimeOutcomeControl {

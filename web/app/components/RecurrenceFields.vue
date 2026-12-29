@@ -51,7 +51,7 @@ function change(edits: Partial<RecurrenceContent>): void {
         type="number"
         name="interval"
         min="1"
-        max="365"
+        :max="LONGEST_INTERVAL"
         step="1"
         inputmode="numeric"
         :label="messages.fields.interval"

@@ -10,13 +10,11 @@ const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
   place: AutomationPlace;
   rule: AutomationRule;
-  statuses: Record<string, string> | undefined;
 }>();
 /** Something changed. `done` says what the user did, if they did it. */
 const emit = defineEmits<{ changed: [done?: string] }>();
 
 const messages = useMessages(automationMessages);
-const { describeEvent } = useAutomationTexts(props.workspace.id);
 const { namePlace, nameExclusions, findRulesPath, canManage, isArchived } = useAutomationPlaces(
   () => props.workspace,
 );
@@ -72,9 +70,13 @@ async function toggleExclusion(): Promise<void> {
       {{ messages.list.hidden.detail(namePlace(rule.place)) }}
     </p>
     <template v-else>
-      <p v-if="rule.definition?.trigger" class="wrap-anywhere">
-        {{ describeEvent(rule.definition.trigger, statuses) }}
-      </p>
+      <!-- An inherited rule can wait for a status that no list of the open place has. -->
+      <AutomationEventSummary
+        v-if="rule.definition?.trigger"
+        :workspace-id="workspace.id"
+        :place="rule.place"
+        :event="rule.definition.trigger"
+      />
       <p v-else>{{ messages.summary.trigger }}: {{ messages.summary.hiddenPart }}</p>
       <p v-if="isInherited" class="text-muted-foreground">
         <NuxtLink

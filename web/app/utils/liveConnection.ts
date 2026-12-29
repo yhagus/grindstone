@@ -80,9 +80,9 @@ const LOST_AFTER_MS = 3_000;
 const LINGER_MS = 2_000;
 const SUBSCRIBE_PATIENCE_MS = 1_000;
 
-/** The address of the connection for an API at `apiBaseUrl`, which is empty for the address of the page. */
-export function toLiveAddress(apiBaseUrl: string): string {
-  const address = new URL(`${apiBaseUrl}/api/v1/live`, window.location.origin);
+/** The address of a connection to an API at `apiBaseUrl`, which is empty for the address of the page. */
+export function toLiveAddress(apiBaseUrl: string, path = "/api/v1/live"): string {
+  const address = new URL(`${apiBaseUrl}${path}`, window.location.origin);
   address.protocol = address.protocol === "https:" ? "wss:" : "ws:";
   return address.href;
 }

@@ -9,6 +9,7 @@ export const richTextMessages = defineMessages({
       heading3: "Heading 3",
       bold: "Bold",
       italic: "Italic",
+      underline: "Underline",
       strike: "Strikethrough",
       code: "Code",
       bulletList: "Bulleted list",
@@ -20,6 +21,8 @@ export const richTextMessages = defineMessages({
       link: "Link",
       mention: "Mention somebody",
       attachment: "Refer to an attachment",
+      undo: "Undo",
+      redo: "Redo",
     },
     link: {
       title: "Link",
@@ -59,6 +62,7 @@ export const richTextMessages = defineMessages({
       heading3: "Judul 3",
       bold: "Tebal",
       italic: "Miring",
+      underline: "Garis bawah",
       strike: "Coret",
       code: "Kode",
       bulletList: "Daftar berpoin",
@@ -70,6 +74,8 @@ export const richTextMessages = defineMessages({
       link: "Tautan",
       mention: "Sebut seseorang",
       attachment: "Rujuk lampiran",
+      undo: "Urungkan",
+      redo: "Ulangi",
     },
     link: {
       title: "Tautan",

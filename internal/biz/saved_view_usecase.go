@@ -110,7 +110,7 @@ func (p foundPlace) views(ctx context.Context, r savedViewReader, workspaceID st
 }
 
 // Views returns the views that the actor finds in the place, in their own order. Those that
-// they did not arrange come last, the oldest first. It returns AmbiguousPlace.
+// they did not arrange come last, the oldest first. It returns AmbiguousPlace and MisplacedMyWork.
 func (uc SavedViewUsecase) Views(ctx context.Context, actor Actor, workspaceID string, place ViewPlace) (views []ReachedView, err error) {
 	if place, err = place.canonical(); err != nil {
 		return nil, err
@@ -159,7 +159,7 @@ func (uc SavedViewUsecase) View(ctx context.Context, actor Actor, workspaceID, i
 }
 
 // Create adds v for the actor. Only its place, name, visibility, layout and definition count.
-// It returns AmbiguousPlace, ChoiceLimit, UnstorableDefinition and RefusedDefinition.
+// It returns AmbiguousPlace, MisplacedMyWork, SharedMyWork, ChoiceLimit, UnstorableDefinition and RefusedDefinition.
 func (uc SavedViewUsecase) Create(ctx context.Context, actor Actor, workspaceID string, v SavedView) (_ ReachedView, err error) {
 	event := AuditEvent{Action: AuditSavedViewCreate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"name": v.Name}}
 	v.Place.describe(event.Details)
@@ -170,6 +170,9 @@ func (uc SavedViewUsecase) Create(ctx context.Context, actor Actor, workspaceID 
 	}()
 	if v.Place, err = v.Place.canonical(); err != nil {
 		return ReachedView{}, err
+	}
+	if v.Place.MyWork && v.Shared {
+		return ReachedView{}, SharedMyWork
 	}
 	var saved ReachedView
 	err = uc.Repo.WithSavedViewTransaction(ctx, func(w SavedViewWriter) error {
@@ -284,7 +287,7 @@ func (patch SavedViewPatch) details(viewID string) map[string]any {
 
 // Update applies patch to the view with id. The view stays that of its owner, so an actor who
 // ends the sharing of somebody else's view does not find it any more. Update returns
-// SavedViewChanged when the view is no longer as the patch started from, ViewWithoutOwner,
+// SavedViewChanged when the view is no longer as the patch started from, ViewWithoutOwner, SharedMyWork,
 // UnstorableDefinition and RefusedDefinition, and ChoiceLimit when the place has no room for
 // one more shared view.
 func (uc SavedViewUsecase) Update(ctx context.Context, actor Actor, workspaceID, id string, patch SavedViewPatch) (_ ReachedView, err error) {
@@ -332,10 +335,13 @@ func (uc SavedViewUsecase) Update(ctx context.Context, actor Actor, workspaceID,
 	return saved, nil
 }
 
-// requireShareable returns ViewWithoutOwner or ChoiceLimit when v, which is in p, cannot
-// become personal or shared, whichever it is not.
+// requireShareable returns ViewWithoutOwner, SharedMyWork or ChoiceLimit when v, which is in p,
+// cannot become personal or shared, whichever it is not.
 func (p foundPlace) requireShareable(ctx context.Context, w SavedViewWriter, v SavedView) error {
 	if !v.Shared {
+		if v.Place.MyWork {
+			return SharedMyWork
+		}
 		shared, _, err := w.CountSavedViews(ctx, v.WorkspaceID, v.OwnerID, v.Place)
 		if err == nil && shared >= maxSavedViews {
 			return ChoiceLimit
@@ -405,7 +411,7 @@ func (uc SavedViewUsecase) change(ctx context.Context, actor Actor, workspaceID,
 
 // Arrange saves the order of the views that the actor finds in the place, for them alone, and
 // returns them as Views does. It ignores the IDs of all others. A project that is set aside
-// takes it too, because it changes nothing there. It returns AmbiguousPlace.
+// takes it too, because it changes nothing there. It returns AmbiguousPlace and MisplacedMyWork.
 func (uc SavedViewUsecase) Arrange(ctx context.Context, actor Actor, workspaceID string, place ViewPlace, ids []string) (views []ReachedView, err error) {
 	if place, err = place.canonical(); err != nil {
 		return nil, err

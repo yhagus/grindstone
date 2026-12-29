@@ -1,4 +1,5 @@
 import {
+  AlarmClock,
   AppWindow,
   ArrowDown,
   ArrowLeftRight,
@@ -21,6 +22,7 @@ import { commandMessages } from "~/messages/commands";
 import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
 import { preferenceMessages } from "~/messages/preferences";
+import { reminderMessages } from "~/messages/reminders";
 import { treeMessages } from "~/messages/tree";
 import { workItemCreationMessages } from "~/messages/workItemCreation";
 import { workItemMessages } from "~/messages/workItems";
@@ -76,6 +78,8 @@ export function useCommands(identity: DashboardIdentity): Commands {
   const itemTexts = useMessages(workItemMessages);
   const creationTexts = useMessages(workItemCreationMessages);
   const { canCreate, openCreation } = useWorkItemCreation();
+  const reminderTexts = useMessages(reminderMessages);
+  const { openReminder } = useReminderForm();
 
   const {
     data: workspaces,
@@ -170,6 +174,13 @@ export function useCommands(identity: DashboardIdentity): Commands {
       icon: NotebookPen,
       scope: "workspace",
       run: () => navigateTo(toDraftsPath(openWorkspace.value?.slug ?? "")),
+    },
+    {
+      id: "set-reminder",
+      label: reminderTexts.value.set,
+      icon: AlarmClock,
+      scope: "workspace",
+      run: () => openReminder(),
     },
     {
       id: "toggle-sidebar",

@@ -22,6 +22,8 @@ type WorkItemQuery struct {
 	ItemIDs []string
 	// Schedule is nil to find work items whatever their dates are.
 	Schedule *WorkItemSchedule
+	// MyWork chooses a group of the personal work of the viewer. Empty chooses all.
+	MyWork MyWorkGroup
 	// Expression is nil to find all.
 	Expression *WorkItemExpression
 	// Sorts order the work items. The newest come first where these make no difference.
@@ -88,12 +90,15 @@ type ItemGroup struct {
 type ResolvedQuery struct {
 	WorkItemFilter
 	// ItemIDs and Schedule are those of the WorkItemQuery.
-	ItemIDs    []string
-	Schedule   *WorkItemSchedule
+	ItemIDs  []string
+	Schedule *WorkItemSchedule
+	// Expression is that of the WorkItemQuery and its MyWork together.
 	Expression *ResolvedExpression
-	Sorts      []ResolvedSort
-	GroupBy    *QueryField
-	Group      *string
+	// Personal is set for a query of MyWork, which only finds what the viewer has a part in.
+	Personal bool
+	Sorts    []ResolvedSort
+	GroupBy  *QueryField
+	Group    *string
 	// ReachedScopes are the IDs of the projects and folders whose names the viewer may know,
 	// with those of the lists and labels in them. The order must not tell any other name.
 	// They are missing when there is nothing to order.
@@ -146,6 +151,9 @@ type workItemQueryReader interface {
 	// MatchingWorkItems finds with it as q.Group. items are those of all groups, each once, in
 	// no order. It ignores q.Group and q.After.
 	GroupedWorkItems(ctx context.Context, actor Actor, workspaceID string, q ResolvedQuery, groups []string) (items []WorkItem, starts map[string]GroupedItems, err error)
+	// CountPersonalWorkItems returns for each of groups, by its place, how many work items it
+	// matches of those that MatchingWorkItems finds for a Personal query without an Expression.
+	CountPersonalWorkItems(ctx context.Context, actor Actor, workspaceID string, groups []ResolvedExpression) ([]int, error)
 	// FieldActivationsAt returns what the projects and lists with placeIDs decide about the
 	// custom fields, by the ID of the place, each in their order.
 	FieldActivationsAt(ctx context.Context, workspaceID string, placeIDs, fieldIDs []string) (map[string][]FieldActivation, error)
@@ -337,6 +345,14 @@ func readQueryViewer(ctx context.Context, r WorkItemSnapshot, actor Actor, works
 // and AmbiguousPlace, joined.
 func (v queryViewer) resolveQuery(q WorkItemQuery) (ResolvedQuery, error) {
 	resolved, problems := v.resolveFields(q)
+	if q.MyWork != "" {
+		resolved.Personal = true
+		mine := []ResolvedExpression{v.myWork(q.MyWork)}
+		if resolved.Expression != nil {
+			mine = append(mine, *resolved.Expression)
+		}
+		resolved.Expression = &ResolvedExpression{All: mine}
+	}
 	if len(q.Sorts) > 0 || q.GroupBy != "" {
 		resolved.ReachedScopes = v.access.reachedScopes(v.userID)
 	}
@@ -416,6 +432,7 @@ type queryIdentity struct {
 	WorkItemFilter
 	ItemIDs    []string          `json:",omitempty"`
 	Schedule   *WorkItemSchedule `json:",omitempty"`
+	MyWork     MyWorkGroup       `json:",omitempty"`
 	Expression *WorkItemExpression
 	Sorts      []sortIdentity
 	GroupBy    string
@@ -431,7 +448,7 @@ type sortIdentity struct {
 
 // identity tells q for a user apart from every other query.
 func (q WorkItemQuery) identity(workspaceID, userID string) (string, error) {
-	identity := queryIdentity{WorkItemFilter: q.WorkItemFilter, ItemIDs: q.ItemIDs, Schedule: q.Schedule, Expression: q.Expression, GroupBy: q.GroupBy, Group: q.Group, TimeZone: q.TimeZone}
+	identity := queryIdentity{WorkItemFilter: q.WorkItemFilter, ItemIDs: q.ItemIDs, Schedule: q.Schedule, MyWork: q.MyWork, Expression: q.Expression, GroupBy: q.GroupBy, Group: q.Group, TimeZone: q.TimeZone}
 	for _, s := range q.Sorts {
 		identity.Sorts = append(identity.Sorts, sortIdentity(s))
 	}

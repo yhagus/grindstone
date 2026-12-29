@@ -45,6 +45,8 @@ for (const text of MEMBER_LANGUAGES) {
         page.getByRole("navigation", { name: navigationText.staffNavigation }).getByRole("link"),
       ).toHaveText([
         navigationText.home,
+        navigationText.inbox,
+        navigationText.myWork,
         navigationText.work,
         navigationText.projects,
         navigationText.members,
@@ -84,6 +86,8 @@ for (const text of MEMBER_LANGUAGES) {
         page.getByRole("navigation", { name: navigationText.staffNavigation }).getByRole("link"),
       ).toHaveText([
         navigationText.home,
+        navigationText.inbox,
+        navigationText.myWork,
         navigationText.work,
         navigationText.projects,
         navigationText.members,
@@ -149,6 +153,8 @@ for (const text of MEMBER_LANGUAGES) {
         page.getByRole("navigation", { name: navigationText.staffNavigation }).getByRole("link"),
       ).toHaveText([
         navigationText.home,
+        navigationText.inbox,
+        navigationText.myWork,
         navigationText.work,
         navigationText.projects,
         navigationText.members,

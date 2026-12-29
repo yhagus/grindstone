@@ -23,6 +23,8 @@ export interface OpenView {
   isFilterUnreadable: ComputedRef<boolean>;
   /** Changes what is shown, for the user alone. It leads to the first page unless the work items stay the same. */
   edit(changes: Partial<ViewState>): void;
+  /** The address with these changes, for a link that does the same. */
+  linkWith(changes: Partial<ViewState>): RouteLocationRaw;
 
   /** Whether the user changed the open view without saving that. */
   isChanged: ComputedRef<boolean>;
@@ -32,6 +34,8 @@ export interface OpenView {
   isOutdated: ComputedRef<boolean>;
   linkTo(viewId?: string): RouteLocationRaw;
 
+  /** Whether others can find a view of the place. Those of My Work are always personal. */
+  canShare: boolean;
   /** Saves the changes for everybody who finds the view. After a refusal they stay as they are. */
   save(): Promise<void>;
   discard(): void;
@@ -48,6 +52,7 @@ export interface OpenView {
 /** The parts of the address that belong to the parts of a view. */
 const TEXT_OF: Record<keyof ViewState, keyof ViewTexts> = {
   layout: "view",
+  myWork: "work",
   query: "search",
   archived: "show",
   filter: "filter",
@@ -68,7 +73,6 @@ const PARTS_OF_LOOK: readonly (keyof ViewState)[] = [
   "ganttLinks",
   "timelineScale",
 ];
-const DEFAULT_TEXTS = writeView(DEFAULT_VIEW);
 
 /**
  * The view that a page of work items shows. The address names a saved one as `?tab=<ID>` and holds each part
@@ -79,13 +83,17 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
   const router = useRouter();
   const api = useSavedViews(workspaceId, place);
   const { views, failure, reload, show } = api;
+  const defaultTexts = writeView({
+    ...DEFAULT_VIEW,
+    myWork: place.inMyWork ? DEFAULT_MY_WORK_GROUP : undefined,
+  });
 
   const openId = computed(() => (typeof route.query.tab === "string" ? route.query.tab : ""));
   const open = computed(() => views.value?.find(({ id }) => id === openId.value));
   const goneName = ref<string>();
 
   const savedTexts = computed(() =>
-    open.value ? writeView(toViewState(open.value)) : DEFAULT_TEXTS,
+    open.value ? writeView(toViewState(open.value)) : defaultTexts,
   );
   const texts = computed(() => readViewTexts(route.query, savedTexts.value));
   const changes = computed(() => findViewChanges(texts.value, savedTexts.value));
@@ -97,6 +105,7 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
   const linksText = computed(() => texts.value.links);
   const shown: Readonly<ViewState> = reactive({
     layout: computed(() => readLayout(texts.value.view)),
+    myWork: computed(() => (place.inMyWork ? readMyWorkGroup(texts.value.work) : undefined)),
     query: computed(() => texts.value.search),
     archived: computed(() => texts.value.show === "archived"),
     filter: computed(() => readExpression(filterText.value)),
@@ -137,7 +146,7 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
 
   /** The address of the page without any part of a view, but with what else it holds. */
   function clearedQuery(): LocationQueryRaw {
-    return { ...route.query, ...findViewChanges(DEFAULT_TEXTS, DEFAULT_TEXTS), page: undefined };
+    return { ...route.query, ...findViewChanges(defaultTexts, defaultTexts), page: undefined };
   }
 
   watch(open, (view, previous) => {
@@ -149,7 +158,7 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
     void router.replace({
       query: {
         ...route.query,
-        ...findViewChanges(lastTexts, DEFAULT_TEXTS),
+        ...findViewChanges(lastTexts, defaultTexts),
         tab: undefined,
       },
     });
@@ -158,14 +167,13 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
     if (viewId) goneName.value = undefined;
   });
 
-  function edit(edits: Partial<ViewState>): void {
+  function linkWith(edits: Partial<ViewState>): RouteLocationRaw {
     const edited = writeView({ ...shown, ...edits });
     const next = { ...texts.value };
     for (const part of listFields(edits)) next[TEXT_OF[part]] = edited[TEXT_OF[part]];
     const isSameWork = listFields(edits).every((part) => PARTS_OF_LOOK.includes(part));
     const page = isSameWork ? route.query.page : undefined;
-    const query = { ...route.query, ...findViewChanges(next, savedTexts.value), page };
-    void router.replace({ query });
+    return { query: { ...route.query, ...findViewChanges(next, savedTexts.value), page } };
   }
 
   function linkTo(viewId?: string): RouteLocationRaw {
@@ -236,7 +244,11 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
     goneName: readonly(goneName),
     shown,
     isFilterUnreadable: computed(() => filterText.value !== "" && shown.filter === undefined),
-    edit,
+    edit(edits) {
+      void router.replace(linkWith(edits));
+    },
+    linkWith,
+    canShare: !place.inMyWork,
     isChanged,
     hasChanges: (viewId) => unsaved.has(viewId),
     isOutdated: computed(() => {

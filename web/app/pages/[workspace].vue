@@ -66,6 +66,7 @@ watch(
   <div v-if="workspace">
     <NuxtPage :workspace="workspace" :page-key="toPageKey" />
     <WorkItemCreationDialog :key="workspace.id" :workspace="workspace" />
+    <ReminderDialog :key="workspace.id" :workspace="workspace" />
   </div>
 
   <div v-else-if="isUnavailable" class="space-y-4">

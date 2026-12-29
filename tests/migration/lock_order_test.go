@@ -1,6 +1,7 @@
 package migration_test
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -62,6 +63,27 @@ func testLockOrder(t *testing.T) {
 		t.Helper()
 		meetAt(t, a.state.HoldRow(t, table, id), first, second)
 	}
+	t.Run("news of an account that is busy", func(t *testing.T) {
+		s := a.newWorkplace(t, "busy-actor", "BUSY")
+		ada, adaToken := s.member(t, "busy-ada", s.roles(t)["Member"])
+		item := s.newItem(t, s.list.ID, "Ship", "")
+		a.state.DelayEvents(t, "comment.created")
+		s.said(t, s.owner, item.ID, "", "[@Ada](mention:"+ada+")")
+		event := a.state.LatestEventOf(t, "comment.created")
+		release := a.state.HoldRow(t, "users", s.w.OwnerID)
+		a.state.MakeOutboxDue(t, event)
+		a.state.AwaitBlocked(t, 1)
+		// The delivery waits for the actor and holds up nobody's inbox meanwhile.
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		status, _, err := tryHTTP(ctx, a.base, "PATCH", s.path("inbox"), `{"groupKeys":["item:`+item.ID+`"],"isRead":true}`, adaToken)
+		release()
+		if err != nil || status != 200 {
+			t.Errorf("a change of the inbox answers %d and %v, want 200 at once", status, err)
+		}
+		s.settle(t)
+		s.requireArrived(t, adaToken, "mention BUSY-1")
+	})
 	const rounds = 3
 
 	for round := range rounds {
@@ -156,6 +178,23 @@ func testLockOrder(t *testing.T) {
 				}
 			}
 			a.requireMembers(t, hostToken, w.ID, host)
+		})
+		// The deletion changes the comment and the reaction of the account in either order.
+		t.Run("the end of an account and the deletion of its comment", func(t *testing.T) {
+			s := a.newWorkplace(t, fmt.Sprintf("commented-%d", round), "TALK")
+			item := s.newItem(t, s.list.ID, "Ship", "")
+			for _, deletionFirst := range []bool{false, true} {
+				id, token := s.member(t, fmt.Sprintf("commenting-%t-%d", deletionFirst, round), s.roles(t)["Member"])
+				c := s.said(t, token, item.ID, "", "mine")
+				s.react(t, token, "PUT", item.ID, c.ID, "heart", 200, "")
+				remove := request("DELETE", s.commentPath(item.ID, "/comments/"+c.ID), "", s.owner, 204)
+				end := request("DELETE", "users/"+id, "", a.token, 204)
+				if deletionFirst {
+					meet(t, "work_item_comments", c.ID, end, remove)
+				} else {
+					meet(t, "work_item_comments", c.ID, remove, end)
+				}
+			}
 		})
 		// A deletion ends the membership without the workspace, which a save locks.
 		t.Run("the end of an account and a save of its navigation", func(t *testing.T) {

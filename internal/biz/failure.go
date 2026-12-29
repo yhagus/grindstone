@@ -13,6 +13,13 @@ func (f Failure) Error() string { return string(f) }
 const (
 	// NotFound reports that the addressed resource does not exist.
 	NotFound Failure = "NOT_FOUND"
+	// PushUnavailable rejects a browser that asks for push messages while the installation
+	// has no key for them.
+	PushUnavailable Failure = "PUSH_UNAVAILABLE"
+	// InvalidPushEndpoint rejects an address for push messages that is no plain https one.
+	InvalidPushEndpoint Failure = "INVALID_PUSH_ENDPOINT"
+	// InvalidPushKeys rejects keys of a browser for which nothing can be encrypted.
+	InvalidPushKeys Failure = "INVALID_PUSH_KEYS"
 	// Unauthenticated rejects a request without a valid access token.
 	Unauthenticated Failure = "AUTH_UNAUTHENTICATED"
 	// Forbidden rejects a request the caller may not make.
@@ -107,6 +114,8 @@ const (
 	RestoreParentUnavailable Failure = "RESTORE_PARENT_UNAVAILABLE"
 	// AmbiguousPlace rejects a query in more than one of a project, a folder and a list.
 	AmbiguousPlace Failure = "AMBIGUOUS_PLACE"
+	// MisplacedMyWork rejects My Work together with a project, a folder or a list as one place.
+	MisplacedMyWork Failure = "MISPLACED_MY_WORK"
 	// MisplacedGroupLimit rejects a limit for each group in a query without groups, for one
 	// group and for a later page.
 	MisplacedGroupLimit Failure = "MISPLACED_GROUP_LIMIT"
@@ -206,6 +215,26 @@ const (
 	// ParallelCyclesInUse stops the end of parallel cycles in a project while cycles overlap
 	// or several are active.
 	ParallelCyclesInUse Failure = "PARALLEL_CYCLES_IN_USE"
+	// CommentChanged rejects an edit that started from an earlier text of the comment.
+	CommentChanged Failure = "COMMENT_CHANGED"
+	// InvalidReminderTime rejects a local time that does not exist in the calendar or whose
+	// moment is over.
+	InvalidReminderTime Failure = "INVALID_REMINDER_TIME"
+	// UnknownReminderSource rejects a reminder about something that the actor may not view. It
+	// does not tell whether it exists.
+	UnknownReminderSource Failure = "UNKNOWN_REMINDER_SOURCE"
+	// ReminderDelivered rejects a change of a reminder that arrived already.
+	ReminderDelivered Failure = "REMINDER_DELIVERED"
+	// CommentAssigneeIneligible rejects the assignment of a comment to anybody but a member with an
+	// enabled Staff identity who may view the work item. It does not say why.
+	CommentAssigneeIneligible Failure = "COMMENT_ASSIGNEE_INELIGIBLE"
+	// UnknownThread rejects a reply to something that is not the start of a thread of the work
+	// item.
+	UnknownThread Failure = "UNKNOWN_THREAD"
+	// UnavailableReference rejects a text that newly mentions somebody who cannot view the work
+	// item, or that newly refers to something else than a complete file of it.
+	// RefusedReferences says where.
+	UnavailableReference Failure = "UNAVAILABLE_REFERENCE"
 	// ModuleChanged rejects a change that started from an earlier state of the module.
 	ModuleChanged Failure = "MODULE_CHANGED"
 	// ModuleArchived stops every change of a module that is set aside, except its deletion and
@@ -426,6 +455,8 @@ const (
 	// ViewWithoutOwner rejects to end the sharing of a view whose owner left the workspace or
 	// is deleted, because nobody could find it then.
 	ViewWithoutOwner Failure = "VIEW_WITHOUT_OWNER"
+	// SharedMyWork rejects a shared view in My Work, where everybody has their own.
+	SharedMyWork Failure = "SHARED_MY_WORK"
 	// UnstorableDefinition rejects the definition of a saved view that is too long or that
 	// PostgreSQL cannot keep.
 	UnstorableDefinition Failure = "UNSTORABLE_DEFINITION"

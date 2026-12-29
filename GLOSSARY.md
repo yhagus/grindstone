@@ -170,11 +170,23 @@ _Avoid_ Saved search
 
 **Discussion** — A comment and its replies on a work item or page. A page discussion can refer to a particular selection of text.
 
+**Thread** — One comment of a discussion together with its replies. People can resolve it, reopen it and pin it before the others.
+
 **Assigned Comment** — A comment that asks a specific person to follow up. The recipient can track it in their Inbox and turn it into a work item.
 
 **Inbox** — A person's collection of notifications, assigned comments and reminders.
 
-**My Work** — A personal view of work items across the projects a person can access in one workspace.
+**Notification** — A message to one person about one event that concerns them. It has its own read, snoozed and archived state, apart from the work.
+
+**Digest** — One mail a day with the unread notifications of a person in a workspace, for the events they chose for it. When its hour is in their Quiet Hours, it leaves at the end of these.
+
+**Quiet Hours** — The part of each day in which nothing interrupts a person outside the application. What would leave then waits until they end, while the Inbox goes on.
+
+**Subscription** — A person's choice to get the updates of a work item in their Inbox. Taking part in the work starts it, and unfollowing ends it.
+
+**My Work** — A personal view of work items across the projects a person can access in one workspace. It groups those assigned to them by due date, and shows what they created, follow, delegated and completed.
+
+**Delegated Work Item** — An open work item to which a person assigned somebody else.
 
 **Personal Reminder** — A private prompt scheduled by a user for themselves, either on its own or linked to a work item, comment or page.
 

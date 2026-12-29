@@ -219,6 +219,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/push-subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * SavePushSubscription replaces the subscription of the session. It ends with the session.
+         * @description Lets the browser of this session receive notifications by Web Push, instead of any subscription it had. Send the endpoint and the keys of PushSubscription.toJSON(), without its other members. The subscription ends with the session, and with one of another session for the same endpoint. Fails with 409 PUSH_UNAVAILABLE while the installation has no key for push.
+         */
+        put: operations["PushService_SavePushSubscription"];
+        post?: never;
+        /** @description Ends the subscription of the browser of this session. Repeating it changes nothing. */
+        delete: operations["PushService_DeletePushSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -718,6 +739,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count. Only a reminder stays, without its source. */
+        get: operations["InboxService_ListInboxEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * UpdateInbox changes the state of chosen notifications and of whole entries.
+         * @description Marks notifications as read or unread, sets them aside until a moment, or archives them, and the opposite. Name single ones, or whole entries as far as they are in the view and arrived until the moment asOf of the list. Leaves out what the caller does not find. Changes neither work items nor discussions, and nobody else's inbox. Answers the new counts.
+         */
+        patch: operations["InboxService_UpdateInbox"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/inbox/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Counts the unread notifications of each view, without those whose source the caller may not view now. */
+        get: operations["InboxService_GetInboxCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/inbox/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MarkInboxRead marks everything in a view as read, up to a moment.
+         * @description Marks everything in the view as read that arrived until the moment asOf of the list, and answers the new counts. What came later stays unread.
+         */
+        post: operations["InboxService_MarkInboxRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/invitations": {
         parameters: {
             query?: never;
@@ -948,6 +1027,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/my-work/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+         * @description Counts the work items in each group of the personal work of the caller. A query with the name of a group in myWork finds them. The day is the present one in the time zone of their preferences, or in timeZone while these leave it to the device. A work item with a due date that the caller may not view counts in noDueDate, and one with hidden assignees counts as assigned to nobody. Fails with 400 VALIDATION_FAILED on timeZone for an unknown one.
+         */
+        get: operations["WorkItemService_GetMyWorkCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/navigation": {
         parameters: {
             query?: never;
@@ -964,6 +1063,44 @@ export interface paths {
         head?: never;
         /** @description Changes the given fields and leaves the others as they are, so devices can save different fields at the same time. A list replaces the former one. Fails with 400 VALIDATION_FAILED on favorites for one that does not exist or that the caller may not open. */
         patch: operations["NavigationService_UpdateNavigation"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows how the caller wants to hear of events in the workspace, with the default for what they never chose, and which channels the installation offers besides the inbox. Reminders are not among the events: they always arrive in the inbox. */
+        get: operations["NotificationSettingsService_GetNotificationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes the given parts and leaves the others as they are. Each group of events in the list is replaced as a whole. A choice for a channel that the installation does not offer is kept and has no effect. */
+        patch: operations["NotificationSettingsService_UpdateNotificationSettings"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/notification-settings/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * ReplaceProjectNotificationSettings replaces every choice for one project.
+         * @description Replaces every choice of the caller for one project. A group that is not in the list follows the choice for the workspace, so an empty list ends all of them. Answers 404 NOT_FOUND for a project that the caller does not reach.
+         */
+        put: operations["NotificationSettingsService_ReplaceProjectNotificationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/permissions": {
@@ -1565,6 +1702,48 @@ export interface paths {
         patch: operations["RelationshipKindService_UpdateRelationshipKind"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListReminders shows those that did not arrive yet, the next one first.
+         * @description Lists the reminders of the caller in the workspace that did not arrive yet, the next one first. nextCursor leads on. Nobody else can read them, administrators included. A source that the caller cannot reach now shows only its kind, and the note stays.
+         */
+        get: operations["ReminderService_ListReminders"];
+        put?: never;
+        /** @description Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that it repeats the first counts. source names a work item that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with 400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source. */
+        post: operations["ReminderService_CreateReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reminders/{reminderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * CancelReminder removes a reminder that did not arrive yet.
+         * @description Removes a reminder, which then never arrives. Fails with 409 REMINDER_DELIVERED once it arrived.
+         */
+        delete: operations["ReminderService_CancelReminder"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given members, and the moment only with localTime or timeZone. An empty source ends the link. Fails with 409 REMINDER_DELIVERED once the reminder arrived, and otherwise as the creation does. */
+        patch: operations["ReminderService_UpdateReminder"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/roles": {
         parameters: {
             query?: never;
@@ -2022,7 +2201,7 @@ export interface paths {
         put?: never;
         /**
          * QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
-         * @description Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that does not match or that the caller may not view is just missing, and a hidden date is none, so a work item with only hidden dates is undated. With fields, the work items have the values of these custom fields. With groupLimit, every group comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one place, on schedule for neither days nor undated or both, on schedule.from and schedule.to for a day that does not exist, a range that ends before it begins and one of more than 400 days, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
+         * @description Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing. Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item that they may not view. myWork, itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that does not match or that the caller may not view is just missing, and a hidden date is none, so a work item with only hidden dates is undated. With fields, the work items have the values of these custom fields. With groupLimit, every group comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400 VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist, that is gone or that the caller may view nowhere, on operator for one that the field does not have, and on operands.0 for a value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one place, on schedule for neither days nor undated or both, on schedule.from and schedule.to for a day that does not exist, a range that ends before it begins and one of more than 400 days, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
          */
         post: operations["WorkItemService_QueryWorkItems"];
         delete?: never;
@@ -2126,10 +2305,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the saved views of a project, folder or list, or of the workspace without any of them: the shared ones and the personal ones of the caller. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over work items and gives access to none. Run its definition as a query, which finds only what the caller may view. Answers 404 NOT_FOUND for a place that the caller does not reach. */
+        /** @description Lists the saved views of a project, folder or list, of My Work, or of the workspace without any of them: the shared ones and the personal ones of the caller. My Work has only personal ones. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over work items and gives access to none. Run its definition as a query, which finds only what the caller may view. Answers 404 NOT_FOUND for a place that the caller does not reach. */
         get: operations["SavedViewService_ListSavedViews"];
         put?: never;
-        /** @description Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400 VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field, definition.groupBy, definition.properties.0, definition.options.spreadsheet.columnWidths.<key> and definition.options.gantt.links.0.kindId. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED. */
+        /** @description Adds a view of the caller to a place that they reach. A personal one exists for nobody else. A shared one is for everybody who reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400 VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field, definition.groupBy, definition.properties.0, definition.options.spreadsheet.columnWidths.<key> and definition.options.gantt.links.0.kindId. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more than one place, on inMyWork together with any of these, on visibility for a shared view in My Work, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED. */
         post: operations["SavedViewService_CreateSavedView"];
         delete?: never;
         options?: never;
@@ -2172,7 +2351,7 @@ export interface paths {
         delete: operations["SavedViewService_DeleteSavedView"];
         options?: never;
         head?: never;
-        /** @description Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace. */
+        /** @description Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace, or to share one in My Work. */
         patch: operations["SavedViewService_UpdateSavedView"];
         trace?: never;
     };
@@ -2359,6 +2538,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comment-threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the discussion of a work item: the pinned threads first, and otherwise the newest first, each with its 5 latest replies. Needs work_item.view there. canComment and the other rights take into account that nothing changes while the work item or its project is archived. Answers 404 NOT_FOUND for a work item that the caller may not view. */
+        get: operations["CommentService_ListCommentThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * CreateComment starts a thread or replies in one.
+         * @description Starts a thread, or replies in the one of threadId, and tells the history of the work item. Needs work_item.view and comment.create. Fails with 400 VALIDATION_FAILED on body when it mentions somebody who cannot view the work item or refers to something else than a completed file of it, on threadId for something else than the start of a thread there, and with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+         */
+        post: operations["CommentService_CreateComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a comment with its text and reactions, and tells the history of the work item. The replies in its thread stay below an empty comment with isDeleted, which goes with the last of them. Needs what an edit needs. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED. */
+        delete: operations["CommentService_DeleteComment"];
+        options?: never;
+        head?: never;
+        /** @description Gives a comment another body. Needs comment.create for one's own comment, and comment.moderate for any other. References that the body had already may stay. Fails with 409 COMMENT_CHANGED when the body changed after the edit started, and otherwise as the creation does. */
+        patch: operations["CommentService_UpdateComment"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * AssignComment asks one person to follow a comment up, instead of whoever was asked before.
+         * @description Asks one person to follow the comment up, instead of whoever was asked before, and tells them in their inbox and the history of the work item. They follow the work item then, unless they stopped. Repeating it changes nothing. Needs comment.create. Fails with 400 VALIDATION_FAILED on userId for anybody but a member with an enabled Staff identity who may view the work item, without telling why, and with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+         */
+        put: operations["CommentService_AssignComment"];
+        post?: never;
+        /** @description Ends the assignment of a comment and tells the history of the work item. Without one it changes nothing. Needs comment.create, and fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED. */
+        delete: operations["CommentService_UnassignComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * CompleteCommentAssignment says that the follow-up is done, whatever becomes of the thread.
+         * @description Marks the assignment of a comment as done and tells the history of the work item. The thread, the notification and the work item stay as they are. Repeating it changes nothing. Needs comment.create or to be the assignee. Answers 404 NOT_FOUND for a comment without an assignment, and fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+         */
+        put: operations["CommentService_CompleteCommentAssignment"];
+        post?: never;
+        /** @description Opens a completed assignment again. Repeating it changes nothing. Needs what completing needs, and fails like that. */
+        delete: operations["CommentService_ReopenCommentAssignment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Puts a thread before those that are not pinned. Repeating it changes nothing. Needs comment.moderate. Answers 404 NOT_FOUND for a reply and a deleted comment. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED. */
+        put: operations["CommentService_PinCommentThread"];
+        post?: never;
+        /** @description Puts a pinned thread back among the others. Repeating it changes nothing. Needs what pinning needs, and fails like that. */
+        delete: operations["CommentService_UnpinCommentThread"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Adds a reaction of the caller to a comment. Repeating it changes nothing. Needs work_item.view and comment.create. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED. */
+        put: operations["CommentService_AddCommentReaction"];
+        post?: never;
+        /** @description Takes a reaction of the caller away. Repeating it changes nothing. Needs what adding it needs, and fails like that. */
+        delete: operations["CommentService_RemoveCommentReaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists replies of a thread, the oldest first. previousCursor of a page leads to the ones before it, and nextCursor to the ones after it. Needs work_item.view. Answers 404 NOT_FOUND for a comment that did not start a thread. */
+        get: operations["CommentService_ListCommentReplies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Marks a thread as resolved and tells the history of the work item. Repeating it changes nothing. The thread still takes replies. Needs comment.create for a thread that the caller started, and comment.moderate for any other. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED. */
+        put: operations["CommentService_ResolveCommentThread"];
+        post?: never;
+        /** @description Opens a resolved thread again. Repeating it changes nothing. Needs what resolving needs, and fails like that. */
+        delete: operations["CommentService_ReopenCommentThread"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/thread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetCommentThread shows the thread of any comment, with the replies around it.
+         * @description Shows the thread of a comment: with up to 10 replies on each side of the comment when it is a reply, and with the latest replies when it started the thread. Needs work_item.view.
+         */
+        get: operations["CommentService_GetCommentThread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ConvertComment creates a work item from a comment, once for each conversion key.
+         * @description Creates a work item from a comment and links the two. Needs a view of the comment, comment.create there or to be the assignee, and everything that the creation of a work item needs in the list, whose checks and failures apply. Without a description the new work item gets the body of the comment, which needs work_item.edit_field for the description. A reference that leads nowhere at the new work item, such as one to a file, becomes its label. Repeating the request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Another key creates another work item. The assignment, the thread and the notifications stay as they are, and a failure changes nothing. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED for the comment as well.
+         */
+        post: operations["CommentService_ConvertComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/parent": {
         parameters: {
             query?: never;
@@ -2391,6 +2778,27 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * FollowWorkItem gives the caller the updates of a work item in their inbox.
+         * @description Gives the caller the updates of a work item in their inbox. Whoever creates it, is assigned to it or to a comment, comments on it or is mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs work_item.view, also for an archived work item.
+         */
+        put: operations["WorkItemService_FollowWorkItem"];
+        post?: never;
+        /** @description Ends the updates and replies of a work item for the caller, until they follow it again. Assignments and mentions still arrive. Repeating it changes nothing. Needs work_item.view. */
+        delete: operations["WorkItemService_UnfollowWorkItem"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2745,6 +3153,11 @@ export interface components {
              */
             availableBytes: number;
         };
+        ChangeChangedField: {
+            key: string;
+            /** @description Absent for a field that is no custom one. */
+            name?: string;
+        };
         CheckTransitionRequestSubItem: {
             title: string;
             /**
@@ -2752,6 +3165,82 @@ export interface components {
              * @description A status of the workflow.
              */
             statusId: string;
+        };
+        CommentServiceAssignCommentBody: {
+            /**
+             * Format: uuid
+             * @description Somebody who may view the work item.
+             */
+            userId: string;
+        };
+        /** @description ConvertCommentRequest describes the work item as CreateWorkItemRequest does. */
+        CommentServiceConvertCommentBody: {
+            /**
+             * Format: uuid
+             * @description Made by the client for one conversion. A repeated request with it answers the work item of the first one, whatever else it says.
+             */
+            conversionKey: string;
+            /** Format: uuid */
+            listId: string;
+            title: string;
+            /** Format: uuid */
+            statusId?: string;
+            /** Format: uuid */
+            typeId?: string;
+            /** @description Empty for none. Without it the least urgent one. */
+            priorityId?: string;
+            /** @description Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item becomes its label. */
+            description?: string;
+            labelIds?: components["schemas"]["v1WorkItemLabelIds"];
+            assignees?: components["schemas"]["v1WorkItemAssigneeIds"];
+            /** @description One of assignees. Empty for none. */
+            primaryAssigneeId?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD, not before start_date. Empty for none. */
+            dueDate?: string;
+            /** @description An http or https URL. Empty for none. */
+            reviewLink?: string;
+            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none. */
+            customFields?: {
+                [key: string]: unknown;
+            };
+            /** @description A work item of the same project, in any list. Empty for none. */
+            parentId?: string;
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
+        };
+        CommentServiceCreateCommentBody: {
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text. */
+            body: string;
+            /**
+             * Format: uuid
+             * @description The comment that started the thread to reply in. Absent for a new thread.
+             */
+            threadId?: string;
+        };
+        CommentServiceUpdateCommentBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the comment that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text. */
+            body: string;
+        };
+        CommentViewConvertedItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+        };
+        CommentViewReaction: {
+            /** @enum {string} */
+            reaction: "thumbs_up" | "thumbs_down" | "smile" | "celebrate" | "confused" | "heart" | "rocket" | "eyes";
+            /** Format: int32 */
+            count: number;
+            /** @description Whether the caller is among them. */
+            isMine: boolean;
         };
         CustomFieldServiceCreateCustomFieldBody: {
             /** @description Names the field in grants, requirements and values. No standard field has it. */
@@ -2876,7 +3365,7 @@ export interface components {
         };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -2951,6 +3440,36 @@ export interface components {
              * @description What counts for the quota: complete files and pending uploads.
              */
             usedBytes: number;
+        };
+        InboxServiceMarkInboxReadBody: {
+            /**
+             * @description all holds what is neither snoozed nor archived, and unread, mentions, replies, assigned_comments, assigned_work_items and reminders a part of that. snoozed holds what is set aside until later, and archived what is put away. Defaults to all.
+             * @enum {string}
+             */
+            view?: "all" | "unread" | "mentions" | "replies" | "assigned_comments" | "assigned_work_items" | "reminders" | "snoozed" | "archived";
+            /**
+             * Format: date-time
+             * @description The asOf of the list that the caller saw, exactly as received.
+             */
+            until: string;
+        };
+        InboxServiceUpdateInboxBody: {
+            notificationIds?: string[];
+            /** @description Whole entries, as far as they are in the view. */
+            groupKeys?: string[];
+            /**
+             * @description all holds what is neither snoozed nor archived, and unread, mentions, replies, assigned_comments, assigned_work_items and reminders a part of that. snoozed holds what is set aside until later, and archived what is put away. Defaults to all.
+             * @enum {string}
+             */
+            view?: "all" | "unread" | "mentions" | "replies" | "assigned_comments" | "assigned_work_items" | "reminders" | "snoozed" | "archived";
+            /**
+             * Format: date-time
+             * @description The asOf of the list that showed the groups. Without it their later notifications change as well. It does not concern notificationIds.
+             */
+            until?: string;
+            isRead?: boolean;
+            isArchived?: boolean;
+            snooze?: components["schemas"]["UpdateInboxRequestSnooze"];
         };
         InstallationWorkspaceViewOwner: {
             /** Format: uuid */
@@ -3113,6 +3632,36 @@ export interface components {
             name?: string;
             /** @description Absent for a path and for a folder. */
             identifier?: string;
+        };
+        /** @description Channels are those that the installation offers besides the inbox. */
+        NotificationSettingsChannels: {
+            email: boolean;
+            push: boolean;
+            /** @description The applicationServerKey for which a browser subscribes, in URL-safe Base64. Absent without push. */
+            pushPublicKey?: string;
+        };
+        NotificationSettingsProjectOverride: {
+            /** Format: uuid */
+            projectId: string;
+            name: string;
+            /** @description Only the groups with a choice for this project. */
+            events: components["schemas"]["v1EventDelivery"][];
+        };
+        NotificationSettingsServiceReplaceProjectNotificationSettingsBody: {
+            /**
+             * @description What is not among them follows the choice for the whole workspace. An empty list ends every
+             *     choice for the project.
+             */
+            events: components["schemas"]["v1EventDelivery"][];
+        };
+        NotificationSettingsServiceUpdateNotificationSettingsBody: {
+            /** @description The groups to change. The others stay as they are. */
+            events?: components["schemas"]["v1EventDelivery"][];
+            quietHours?: components["schemas"]["UpdateNotificationSettingsRequestQuietHoursChange"];
+            /** Format: int32 */
+            digestHour?: number;
+            /** @description The IANA time zone of the device. It counts while the preferences leave the time zone to the device. */
+            timeZone?: string;
         };
         /** @description Proposed is an assignment as ReplaceScopeAssignment would make it. */
         PreviewAssignmentRequestProposed: {
@@ -3299,10 +3848,57 @@ export interface components {
             /** @description The work items whose links to find, up to 500. */
             itemIds: string[];
         };
+        ReminderServiceCreateReminderBody: {
+            note?: string;
+            /** @description The date and time without an offset, such as 2027-03-14T09:30. The moment has to be yet to come. */
+            localTime: string;
+            /** @description The IANA name of the time zone in which the time counts. */
+            timeZone: string;
+            source?: components["schemas"]["v1ReminderTarget"];
+        };
+        ReminderServiceUpdateReminderBody: {
+            /** @description Empty to remove it. */
+            note?: string;
+            localTime?: string;
+            /** @description The pattern and the exceptions are those of UpdatePreferencesRequest. */
+            timeZone?: string;
+            source?: components["schemas"]["v1ReminderTarget"];
+        };
+        /** @description Source is what the reminder is about, as the caller may see it now. */
+        ReminderSource: {
+            /** @enum {string} */
+            kind: "work_item" | "comment";
+            /** @description False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent. */
+            isAvailable: boolean;
+            item?: components["schemas"]["ReminderSourceItem"];
+            comment?: components["schemas"]["ReminderSourceComment"];
+        };
+        ReminderSourceComment: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The comment that started the thread, which is this one unless it is a reply.
+             */
+            threadId: string;
+            /** @description The start of its text, without formatting. */
+            excerpt: string;
+        };
+        ReminderSourceItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+        };
         RoleServiceUpdateRoleBody: {
             name?: string;
             description?: string;
             permissions?: components["schemas"]["v1Permissions"];
+        };
+        /** @description Keys are in URL-safe Base64 without padding, as the browser writes them. */
+        SavePushSubscriptionRequestKeys: {
+            p256dh: string;
+            auth: string;
         };
         SavedViewOptionsCalendar: {
             /**
@@ -3364,6 +3960,8 @@ export interface components {
             /** @enum {string} */
             layout: "list" | "board" | "calendar" | "spreadsheet" | "gantt" | "timeline";
             definition?: components["schemas"]["v1SavedViewDefinition"];
+            /** @description True for My Work, without the three above. Its views are personal. */
+            inMyWork?: boolean;
         };
         SavedViewServiceDuplicateSavedViewBody: {
             /** @description That of the first view without one. */
@@ -3380,6 +3978,8 @@ export interface components {
             /** Format: uuid */
             listId?: string;
             ids: string[];
+            /** @description True for My Work, without the three above. Its views are personal. */
+            inMyWork?: boolean;
         };
         /** @description UpdateSavedViewRequest changes the fields that are present. */
         SavedViewServiceUpdateSavedViewBody: {
@@ -3467,7 +4067,7 @@ export interface components {
             restricted?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth. Absent for a list.
@@ -3490,7 +4090,7 @@ export interface components {
             archivedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth.
@@ -3581,6 +4181,16 @@ export interface components {
             statusReplacements?: components["schemas"]["v1StatusReplacements"];
             /** @description That of the WorkflowImpact that the caller saw. */
             impactRevision?: string;
+        };
+        UpdateInboxRequestSnooze: {
+            /**
+             * Format: date-time
+             * @description Absent to end it.
+             */
+            until?: string;
+        };
+        UpdateNotificationSettingsRequestQuietHoursChange: {
+            hours?: components["schemas"]["v1QuietHours"];
         };
         UserServiceSetUserIdentityBody: {
             enabled: boolean;
@@ -3854,6 +4464,11 @@ export interface components {
             groupLimit?: number;
             itemIds?: components["schemas"]["v1WorkItemIds"];
             schedule?: components["schemas"]["QueryWorkItemsRequestSchedule"];
+            /**
+             * @description A group of the personal work of the caller: assigned to them, open and due today, before or after it, or without a due date. Or open and created by them, followed by them, or assigned by them to somebody else. Or assigned to them and completed or cancelled.
+             * @enum {string}
+             */
+            myWork?: "today" | "overdue" | "upcoming" | "no_due_date" | "created" | "subscribed" | "delegated" | "completed";
         };
         WorkItemServiceUnarchiveWorkItemBody: {
             /**
@@ -3981,6 +4596,17 @@ export interface components {
             key?: string;
             title?: string;
             isHidden: boolean;
+        };
+        /** @description SourceComment is a comment of another work item. It may be deleted while its thread is there. */
+        WorkItemViewSourceComment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            threadId: string;
+            /** Format: uuid */
+            itemId: string;
+            itemKey: string;
+            itemTitle: string;
         };
         WorkItemViewTransitions: components["schemas"]["v1WorkItemViewTransition"][];
         /** @description Place is a project or list. */
@@ -4258,6 +4884,89 @@ export interface components {
             /** @description Whether the caller is assigned to it, for grants with ASSIGNED_TO_ME. */
             isAssignedToMe?: boolean;
         };
+        /** @description CommentReplies are some replies of a thread, the oldest first. */
+        v1CommentReplies: {
+            items: components["schemas"]["v1CommentView"][];
+            /** @description Leads to the replies before these. Absent without any, and on a page that next_cursor led to. */
+            previousCursor?: string;
+            /** @description Leads to the replies after these. Absent without any, and on a page that previous_cursor led to. */
+            nextCursor?: string;
+        };
+        v1CommentThread: {
+            comment: components["schemas"]["v1CommentView"];
+            replies: components["schemas"]["v1CommentReplies"];
+            /**
+             * Format: int32
+             * @description How many there are on all pages.
+             */
+            replyCount: number;
+            isPinned: boolean;
+            /**
+             * Format: date-time
+             * @description Absent unless the thread is resolved.
+             */
+            resolvedAt?: string;
+            resolvedBy?: components["schemas"]["v1WorkItemViewPerson"];
+            canPin: boolean;
+            /** @description Whether the caller may resolve and reopen the thread. */
+            canResolve: boolean;
+        };
+        /**
+         * @description CommentView is one comment. A deleted one, which only stays while it has replies, has an
+         *     empty body and neither an author nor reactions.
+         */
+        v1CommentView: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The comment that started the thread, which is this one unless it is a reply.
+             */
+            threadId: string;
+            author?: components["schemas"]["v1WorkItemViewPerson"];
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text. */
+            body: string;
+            /** @description Those whom the body mentions and who may view the work item now, by their present names. Show no name for any other mention in the body. */
+            mentions: components["schemas"]["v1TextMention"][];
+            /** @description The files of the work item to which the body refers. */
+            attachments: components["schemas"]["v1TextAttachment"][];
+            /** @description Those that somebody chose, in a fixed order. */
+            reactions: components["schemas"]["CommentViewReaction"][];
+            isEdited: boolean;
+            /** @description Whether only the place of the comment is left for its replies. */
+            isDeleted: boolean;
+            canEdit: boolean;
+            canDelete: boolean;
+            canReact: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Changes with the body alone.
+             */
+            updatedAt: string;
+            assignment?: components["schemas"]["v1CommentViewAssignment"];
+            /** @description The work items that were created from the comment and that the caller may view, the oldest conversion first. */
+            convertedItems: components["schemas"]["CommentViewConvertedItem"][];
+            /** @description Whether the caller may assign the comment and end an assignment. */
+            canAssign: boolean;
+            /** @description Whether the caller may complete and reopen the assignment. */
+            canComplete: boolean;
+            /** @description Whether the caller may create a work item from the comment, in a list where they may create one. */
+            canConvert: boolean;
+        };
+        /** @description Assignment is who has to follow the comment up. */
+        v1CommentViewAssignment: {
+            assignee: components["schemas"]["v1WorkItemViewPerson"];
+            assignedBy?: components["schemas"]["v1WorkItemViewPerson"];
+            /** Format: date-time */
+            assignedAt: string;
+            /**
+             * Format: date-time
+             * @description Absent while the follow-up is open.
+             */
+            completedAt?: string;
+        };
         v1CreateRoleRequest: {
             name: string;
             description?: string;
@@ -4522,6 +5231,23 @@ export interface components {
             /** @description A decimal string with up to 15 digits before the point and 6 after it, such as 0.5, and not below 0. */
             amount?: string;
         };
+        /** @description EventDelivery is how the caller hears of one group of events. */
+        v1EventDelivery: {
+            /**
+             * @description assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a work item that the caller follows.
+             * @enum {string}
+             */
+            event: "assignments" | "mentions" | "replies" | "status_changes" | "due_dates" | "followed_items";
+            /** @description False mutes the events. Then no channel carries them. */
+            inbox: boolean;
+            /**
+             * @description daily collects them for the digest.
+             * @enum {string}
+             */
+            email: "off" | "immediate" | "daily";
+            /** @enum {string} */
+            push: "off" | "immediate";
+        };
         v1ExpectedRoleIds: string[];
         /**
          * @description Favorite points to something the member pinned. The server decides which
@@ -4592,6 +5318,44 @@ export interface components {
             workspaces: components["schemas"]["GetDiagnosticsResponseWorkspaceUsage"][];
         };
         v1GrantConditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
+        /** @description InboxCounts is how many unread notifications each view has. */
+        v1InboxCounts: {
+            /** Format: int32 */
+            all: number;
+            /** Format: int32 */
+            unread: number;
+            /** Format: int32 */
+            mentions: number;
+            /** Format: int32 */
+            replies: number;
+            /** Format: int32 */
+            assignedComments: number;
+            /** Format: int32 */
+            assignedWorkItems: number;
+            /** Format: int32 */
+            reminders: number;
+            /** Format: int32 */
+            snoozed: number;
+            /** Format: int32 */
+            archived: number;
+        };
+        /**
+         * @description InboxEntry is the notifications of a view that belong together: those about one thread, or
+         *     the others about one work item. A reminder has an entry of its own.
+         */
+        v1InboxEntry: {
+            /** @description Names the entry for a change of all of it. It stays the same. */
+            groupKey: string;
+            /**
+             * Format: int32
+             * @description How many notifications of the view the entry holds.
+             */
+            count: number;
+            /** Format: int32 */
+            unreadCount: number;
+            /** @description The latest 5 of them, the newest first. */
+            notifications: components["schemas"]["v1Notification"][];
+        };
         /**
          * @description InstallationWorkspaceView is what an Administrator sees of a workspace,
          *     whose content and members stay private.
@@ -4674,6 +5438,14 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        v1ListCommentThreadsResponse: {
+            /** @description The pinned ones first, and otherwise the newest first. */
+            items: components["schemas"]["v1CommentThread"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
+            /** @description Whether the caller may comment on the work item now. */
+            canComment: boolean;
+        };
         v1ListCycleItemsResponse: {
             /** @description The newest first. */
             items: components["schemas"]["v1WorkItemView"][];
@@ -4693,6 +5465,17 @@ export interface components {
             page: number;
             /** Format: int32 */
             limit: number;
+        };
+        v1ListInboxEntriesResponse: {
+            /** @description By their latest notification, the newest first. */
+            items: components["schemas"]["v1InboxEntry"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
+            /**
+             * Format: date-time
+             * @description The moment up to which the pages of this list reach. Send it as until, exactly as received. Absent in an empty view.
+             */
+            asOf?: string;
         };
         v1ListInstallationWorkspacesResponse: {
             items: components["schemas"]["v1InstallationWorkspaceView"][];
@@ -4759,6 +5542,11 @@ export interface components {
             page: number;
             /** Format: int32 */
             limit: number;
+        };
+        v1ListRemindersResponse: {
+            items: components["schemas"]["v1Reminder"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
         };
         v1ListRolesResponse: components["schemas"]["v1RoleView"][];
         /** @description In the order of the caller. Those that they did not arrange come last, the oldest first. */
@@ -4987,6 +5775,41 @@ export interface components {
              */
             movedCount: number;
         };
+        /**
+         * @description MyWorkCounts has a number for each group of the personal work of the caller. All leave out
+         *     what is archived, and all but completed what is completed or cancelled. A field that the
+         *     caller may not view on a work item counts as having no value there.
+         */
+        v1MyWorkCounts: {
+            /**
+             * Format: int32
+             * @description Assigned to the caller and due on the present day, in their time zone.
+             */
+            today: number;
+            /** Format: int32 */
+            overdue: number;
+            /** Format: int32 */
+            upcoming: number;
+            /** Format: int32 */
+            noDueDate: number;
+            /** Format: int32 */
+            created: number;
+            /**
+             * Format: int32
+             * @description Those that the caller follows.
+             */
+            subscribed: number;
+            /**
+             * Format: int32
+             * @description Those to which the caller assigned somebody else who is still assigned.
+             */
+            delegated: number;
+            /**
+             * Format: int32
+             * @description Assigned to the caller, and completed or cancelled.
+             */
+            completed: number;
+        };
         v1Navigation: {
             /**
              * Format: int32
@@ -5022,7 +5845,7 @@ export interface components {
              * @description What the caller may do there without a condition. For a list, in the folder
              *     or project it is in.
              */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /** @description From the project down to the parent. */
             ancestors: components["schemas"]["NodeViewAncestor"][];
             /** Format: date-time */
@@ -5031,6 +5854,74 @@ export interface components {
             updatedAt: string;
             /** @description The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder. */
             workflowId?: string;
+        };
+        /** @description Notification tells one recipient about one event. */
+        v1Notification: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
+             * @enum {string}
+             */
+            kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder";
+            actor?: components["schemas"]["v1WorkItemViewPerson"];
+            item?: components["schemas"]["v1NotificationItem"];
+            comment?: components["schemas"]["v1NotificationComment"];
+            change?: components["schemas"]["v1NotificationChange"];
+            /** @description Up to 200 characters of the comment, or of the description that mentions the caller, as it is now and without formatting. Empty for any other notification. */
+            excerpt: string;
+            isRead: boolean;
+            isArchived: boolean;
+            /**
+             * Format: date-time
+             * @description Absent unless the notification is set aside until then.
+             */
+            snoozedUntil?: string;
+            /** Format: date-time */
+            createdAt: string;
+            reminder?: components["schemas"]["v1Reminder"];
+            /** @description The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one. */
+            dueDate?: string;
+        };
+        /** @description Change is an entry in the history of the work item. */
+        v1NotificationChange: {
+            /** @description The kind of an entry in the history of a work item. */
+            kind: string;
+            /** @description The changed fields that the caller may view now. Empty for a kind that says enough by itself. */
+            fields: components["schemas"]["ChangeChangedField"][];
+            /** @description The names of the statuses at that time. Absent unless the notification is about them. */
+            statusBefore?: string;
+            statusAfter?: string;
+        };
+        v1NotificationComment: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The comment that started the thread, which is this one unless it is a reply.
+             */
+            threadId: string;
+        };
+        v1NotificationItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
+        };
+        v1NotificationSettings: {
+            channels: components["schemas"]["NotificationSettingsChannels"];
+            /** @description Every group of events with the choice for the whole workspace. */
+            events: components["schemas"]["v1EventDelivery"][];
+            /** @description The projects with choices of their own, as far as the caller reaches them now. Each has only the groups with a choice there. */
+            projects: components["schemas"]["NotificationSettingsProjectOverride"][];
+            quietHours?: components["schemas"]["v1QuietHours"];
+            /**
+             * Format: int32
+             * @description The hour from 0 to 23 at which the daily digest leaves.
+             */
+            digestHour: number;
+            /** @description The time zone in which the hours are: that of the preferences, else the latest one of the device, else UTC. */
+            timeZone: string;
         };
         v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read")[];
         v1Preferences: {
@@ -5098,7 +5989,7 @@ export interface components {
             /** @description In the order of the project. */
             features: components["schemas"]["ProjectViewFeature"][];
             /** @description What the caller may do in the project without a condition. */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: date-time
              * @description Absent unless the project is archived.
@@ -5144,6 +6035,13 @@ export interface components {
             items?: components["schemas"]["QueryWorkItemsResponseItems"];
             /** @description The cursor for the rest of the group, with the same query and the value as group. Absent when nothing follows. */
             nextCursor?: string;
+        };
+        /** @description QuietHours is the part of each day in which no mail and no push message leaves at once. */
+        v1QuietHours: {
+            /** @description HH:MM in the time zone of the caller. */
+            from: string;
+            /** @description HH:MM in the time zone of the caller. Before from for hours that pass midnight. */
+            until: string;
         };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
@@ -5238,6 +6136,34 @@ export interface components {
              */
             hiddenCount: number;
         };
+        v1Reminder: {
+            /** Format: uuid */
+            id: string;
+            /** @description Plain text, not Markdown. Empty without a note. */
+            note: string;
+            /** @description The date and time as the caller chose them, such as 2027-03-14T09:30. With remindAt it tells when a clock change moved it. */
+            localTime: string;
+            /** @description The IANA name of the time zone in which the time was chosen. */
+            timeZone: string;
+            /**
+             * Format: date-time
+             * @description The moment of the reminder. It stays when the caller prefers another time zone later.
+             */
+            remindAt: string;
+            source?: components["schemas"]["ReminderSource"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description ReminderTarget names what a reminder is about. Without any member it is about nothing. */
+        v1ReminderTarget: {
+            /** Format: uuid */
+            itemId?: string;
+            /**
+             * Format: uuid
+             * @description A comment of the work item.
+             */
+            commentId?: string;
+        };
         v1ResendVerificationRequest: {
             /** Format: email */
             email: string;
@@ -5268,6 +6194,14 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /**
+         * @description SavePushSubscriptionRequest has the endpoint and the keys of PushSubscription.toJSON() in a
+         *     browser, and no other member of it.
+         */
+        v1SavePushSubscriptionRequest: {
+            endpoint: string;
+            keys: components["schemas"]["SavePushSubscriptionRequestKeys"];
+        };
         v1SavedView: {
             /** Format: uuid */
             id: string;
@@ -5291,6 +6225,8 @@ export interface components {
             canEdit: boolean;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Whether the place is My Work of the caller, instead of any above. */
+            inMyWork: boolean;
         };
         /**
          * @description SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show
@@ -5306,6 +6242,11 @@ export interface components {
             groupBy?: string;
             properties?: components["schemas"]["v1PropertyKeys"];
             options?: components["schemas"]["v1SavedViewOptions"];
+            /**
+             * @description A group of the personal work of the caller: assigned to them, open and due today, before or after it, or without a due date. Or open and created by them, followed by them, or assigned by them to somebody else. Or assigned to them and completed or cancelled.
+             * @enum {string}
+             */
+            myWork?: "today" | "overdue" | "upcoming" | "no_due_date" | "created" | "subscribed" | "delegated" | "completed";
         };
         /**
          * @description SavedViewOptions has a message for each layout with settings of its own. They stay while
@@ -5434,6 +6375,20 @@ export interface components {
             replacementId: string;
         };
         v1StatusReplacements: components["schemas"]["v1StatusReplacement"][];
+        /** @description TextAttachment is a file to which a text refers. */
+        v1TextAttachment: {
+            /** Format: uuid */
+            attachmentId: string;
+            name: string;
+        };
+        v1TextAttachments: components["schemas"]["v1TextAttachment"][];
+        /** @description TextMention is somebody whom a text mentions, as they are called now. */
+        v1TextMention: {
+            /** Format: uuid */
+            userId: string;
+            name: string;
+        };
+        v1TextMentions: components["schemas"]["v1TextMention"][];
         v1TokenPair: {
             accessToken: string;
             refreshToken: string;
@@ -5734,10 +6689,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own.
+             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
              * @enum {string}
              */
-            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "attached" | "parent_changed" | "moved" | "archived" | "unarchived" | "deleted" | "restored";
+            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "attached" | "parent_changed" | "moved" | "archived" | "unarchived" | "deleted" | "restored" | "commented" | "comment_deleted" | "thread_resolved" | "thread_reopened" | "comment_assigned" | "comment_unassigned" | "comment_assignment_completed" | "comment_assignment_reopened" | "comment_converted";
             actor: components["schemas"]["WorkItemActivityActor"];
             /** Format: date-time */
             at: string;
@@ -5966,6 +6921,10 @@ export interface components {
             updatedAt: string;
             isAvailable: boolean;
         };
+        /** @description WorkItemSubscription is whether the caller follows a work item. */
+        v1WorkItemSubscription: {
+            isFollowing: boolean;
+        };
         v1WorkItemTemplateView: {
             /** Format: uuid */
             id: string;
@@ -6048,6 +7007,11 @@ export interface components {
             estimateLabel?: string;
             cycles?: components["schemas"]["v1WorkItemViewCycles"];
             modules?: components["schemas"]["v1WorkItemViewModules"];
+            descriptionMentions?: components["schemas"]["v1TextMentions"];
+            descriptionAttachments?: components["schemas"]["v1TextAttachments"];
+            /** @description Whether the caller follows the work item. Absent in a list of work items. */
+            isFollowing?: boolean;
+            sourceComment?: components["schemas"]["WorkItemViewSourceComment"];
         };
         v1WorkItemViewCycles: components["schemas"]["WorkItemViewCycle"][];
         v1WorkItemViewModules: components["schemas"]["WorkItemViewModule"][];
@@ -6173,7 +7137,7 @@ export interface components {
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -6217,7 +7181,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -6263,7 +7227,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -6798,6 +7762,68 @@ export interface operations {
                 "application/json": components["schemas"]["v1ResetPasswordRequest"];
             };
         };
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PushService_SavePushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description SavePushSubscriptionRequest has the endpoint and the keys of PushSubscription.toJSON() in a
+         *     browser, and no other member of it.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1SavePushSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PushService_DeletePushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Done. The body is empty. */
             204: {
@@ -8336,6 +9362,145 @@ export interface operations {
             };
         };
     };
+    InboxService_ListInboxEntries: {
+        parameters: {
+            query?: {
+                /** @description all holds what is neither snoozed nor archived, and unread, mentions, replies, assigned_comments, assigned_work_items and reminders a part of that. snoozed holds what is set aside until later, and archived what is put away. Defaults to all. */
+                view?: "all" | "unread" | "mentions" | "replies" | "assigned_comments" | "assigned_work_items" | "reminders" | "snoozed" | "archived";
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description Entries per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListInboxEntriesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InboxService_UpdateInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InboxServiceUpdateInboxBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1InboxCounts"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InboxService_GetInboxCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1InboxCounts"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InboxService_MarkInboxRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxServiceMarkInboxReadBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1InboxCounts"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     MembershipService_ListWorkspaceInvitations: {
         parameters: {
             query?: {
@@ -8946,6 +10111,40 @@ export interface operations {
             };
         };
     };
+    WorkItemService_GetMyWorkCounts: {
+        parameters: {
+            query?: {
+                /** @description As in QueryWorkItemsRequest. */
+                timeZone?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1MyWorkCounts"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     NavigationService_GetNavigation: {
         parameters: {
             query?: never;
@@ -8999,6 +10198,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1Navigation"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    NotificationSettingsService_GetNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1NotificationSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    NotificationSettingsService_UpdateNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingsServiceUpdateNotificationSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1NotificationSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    NotificationSettingsService_ReplaceProjectNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingsServiceReplaceProjectNotificationSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1NotificationSettings"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -10777,6 +12078,143 @@ export interface operations {
             };
         };
     };
+    ReminderService_ListReminders: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description Reminders per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListRemindersResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReminderService_CreateReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderServiceCreateReminderBody"];
+            };
+        };
+        responses: {
+            /** @description The reminder was set. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Reminder"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReminderService_CancelReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                reminderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reminder was cancelled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReminderService_UpdateReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                reminderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReminderServiceUpdateReminderBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Reminder"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkspaceRoleService_ListWorkspaceRoles: {
         parameters: {
             query?: {
@@ -12368,6 +13806,8 @@ export interface operations {
                 projectId?: string;
                 folderId?: string;
                 listId?: string;
+                /** @description True for My Work, without the three above. Its views are personal. */
+                inMyWork?: boolean;
             };
             header?: never;
             path: {
@@ -13044,6 +14484,592 @@ export interface operations {
             };
         };
     };
+    CommentService_ListCommentThreads: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description Threads per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListCommentThreadsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_CreateComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentServiceCreateCommentBody"];
+            };
+        };
+        responses: {
+            /** @description The comment was written. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_DeleteComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_UpdateComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentServiceUpdateCommentBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_AssignComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentServiceAssignCommentBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_UnassignComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_CompleteCommentAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_ReopenCommentAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_PinCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_UnpinCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_AddCommentReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+                reaction: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_RemoveCommentReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+                reaction: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_ListCommentReplies: {
+        parameters: {
+            query?: {
+                /** @description previous_cursor or next_cursor of other replies. Without it the oldest ones. */
+                cursor?: string;
+                /** @description Replies per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                /** @description The comment that started the thread. */
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentReplies"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_ResolveCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_ReopenCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_GetCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CommentService_ConvertComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentServiceConvertCommentBody"];
+            };
+        };
+        responses: {
+            /** @description The work item was created, by this request or by an earlier one with the key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkItemService_ChangeWorkItemParent: {
         parameters: {
             query?: never;
@@ -13102,6 +15128,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1ListSubItemsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemService_FollowWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemSubscription"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkItemService_UnfollowWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemSubscription"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

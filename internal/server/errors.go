@@ -32,6 +32,8 @@ var fieldFailures = []struct {
 	{biz.WorkspaceOwnerRequired, "ownerEmail", "Name the owner"},
 	{biz.UnknownFavorite, "favorites", "Unknown favorite"},
 	{biz.UnknownTimeZone, "timeZone", "Unknown time zone"},
+	{biz.InvalidPushEndpoint, "endpoint", "Name the https address of the subscription"},
+	{biz.InvalidPushKeys, "keys", "Name the keys of the subscription"},
 	{biz.ProjectLeadIneligible, "leadId", "Name a member who can see the project"},
 	{biz.ProjectAssigneeIneligible, "defaultAssigneeId", "Name a member who can see the project"},
 	{biz.UnknownFeatures, "features", "Name every feature once"},
@@ -40,6 +42,8 @@ var fieldFailures = []struct {
 	{biz.AmbiguousPlace, "projectId", "Name at most one of a project, a folder and a list"},
 	{biz.AmbiguousPlace, "folderId", "Name at most one of a project, a folder and a list"},
 	{biz.AmbiguousPlace, "listId", "Name at most one of a project, a folder and a list"},
+	{biz.MisplacedMyWork, "inMyWork", "Name no project, folder or list with it"},
+	{biz.SharedMyWork, "visibility", "A view in My Work is personal"},
 	{biz.MisplacedGroupLimit, "groupLimit", "Name groupBy, and neither group nor cursor"},
 	{biz.UnknownParent, "parentId", "Name a folder of the project that you can open"},
 	{biz.AmbiguousCategory, "isStarted", "Set at most one of the flags"},
@@ -83,6 +87,10 @@ var fieldFailures = []struct {
 	{biz.InvalidModuleLink, "url", "Name an http or https address"},
 	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
+	{biz.CommentAssigneeIneligible, "userId", "Name a member who can see the work item"},
+	{biz.UnknownThread, "threadId", "Name the comment that started a thread of the work item"},
+	{biz.InvalidReminderTime, "localTime", "Name a date and time that is yet to come"},
+	{biz.UnknownReminderSource, "source", "Name a work item that you can view, or a comment of it"},
 	{biz.UnknownCursor, "cursor", "Name the nextCursor of a page"},
 	{biz.InvalidInverseName, "inverseName", "Name the other direction of a directional kind differently, and leave it out for another one"},
 	{biz.UnknownRelationshipKind, "kindId", "Name a kind of relationship of the workspace"},
@@ -159,6 +167,14 @@ func asViolations(err error) error {
 	if refused, ok := errors.AsType[biz.RefusedQuery](err); ok {
 		for _, p := range refused {
 			found.add(prefix+p.Position(), queryFailures[p.Failure])
+		}
+	}
+	if refused, ok := errors.AsType[biz.RefusedReferences](err); ok {
+		if refused.Mentions {
+			found.add(prefix+refused.Field, "Mention people who can see the work item")
+		}
+		if refused.Attachments {
+			found.add(prefix+refused.Field, "Refer to completed files of the work item")
 		}
 	}
 	for _, f := range fieldFailures {
@@ -244,7 +260,7 @@ func describe(err error) problem {
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
 	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.LastAdministrator, biz.RoleProtected,
-		biz.RegistrationModeUnavailable, biz.SignInProviderRequired, biz.InvitationUnavailable,
+		biz.RegistrationModeUnavailable, biz.SignInProviderRequired, biz.InvitationUnavailable, biz.PushUnavailable,
 		biz.WorkspaceChanged, biz.WorkspaceOwnerIneligible, biz.WorkspaceSlugReserved, biz.WorkspaceSlugTaken,
 		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed,
 		biz.WorkspaceSuccessorIneligible, biz.RoleChanged, biz.RoleInUse, biz.AssignmentsChanged,
@@ -255,7 +271,7 @@ func describe(err error) problem {
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
 		biz.EstimationScaleChanged, biz.EstimationScaleNameTaken, biz.EstimationScaleInUse, biz.EstimationValueInUse,
 		biz.CycleChanged, biz.CyclesOverlap, biz.CycleAlreadyActive, biz.CycleNotPlanned, biz.CycleClosed, biz.CycleNotActive, biz.CycleNotClosed, biz.CycleAlreadyTransferred, biz.WorkItemInActiveCycle, biz.ParallelCyclesInUse,
-		biz.ModuleChanged, biz.ModuleArchived,
+		biz.ModuleChanged, biz.ModuleArchived, biz.CommentChanged, biz.ReminderDelivered,
 		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems, biz.WorkItemEditsRefused,

@@ -80,7 +80,21 @@ func (w watcher) authenticate(t *testing.T, token string) {
 	w.send(t, `{"type":"authenticate","accessToken":"`+token+`"}`)
 }
 
+// next returns the next message that is not about the inbox. A worker fills that whenever it gets
+// to it, which testLiveInbox covers.
 func (w watcher) next(t *testing.T) string {
+	t.Helper()
+	for {
+		if message := w.read(t); !isInbox(message) {
+			return message
+		}
+	}
+}
+
+func isInbox(message string) bool { return strings.HasPrefix(message, `{"type":"inbox",`) }
+
+// read returns the next message.
+func (w watcher) read(t *testing.T) string {
 	t.Helper()
 	_ = w.socket.SetReadDeadline(time.Now().Add(liveLimit))
 	_, message, err := w.socket.ReadMessage()
@@ -135,11 +149,14 @@ func idsOf(items []workItem) []string {
 }
 
 // expectEnd requires that the server closes the connection with the code, and sends nothing
-// before.
+// before but about the inbox.
 func (w watcher) expectEnd(t *testing.T, code int) {
 	t.Helper()
 	_ = w.socket.SetReadDeadline(time.Now().Add(liveLimit))
 	_, message, err := w.socket.ReadMessage()
+	for err == nil && isInbox(string(message)) {
+		_, message, err = w.socket.ReadMessage()
+	}
 	if !websocket.IsCloseError(err, code) {
 		t.Fatalf("received %q and %v, want the close code %d", message, err, code)
 	}

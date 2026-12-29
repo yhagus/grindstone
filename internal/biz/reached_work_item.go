@@ -24,7 +24,30 @@ type ReachedWorkItem struct {
 	// hides reports whether the user may not view the work item with an ID, which has to be
 	// one to which this one refers.
 	hides func(id string) bool
+	// described are the references of the description that lead somewhere. In a list of work
+	// items they are missing, like the description.
+	described resolvedReferences
+	// isFollowing is missing in a list of work items too.
+	isFollowing bool
+	// source is the comment from which the work item was created, if there is one that the user
+	// may know. It is missing in a list of work items too.
+	source *SourceComment
 }
+
+// DescribedPeople returns those whom the description mentions and who may view the work item
+// now, by name. They belong to the description, so leave them out with it.
+func (i ReachedWorkItem) DescribedPeople() []NamedReference { return i.described.mentions }
+
+// DescribedFiles returns the files of the work item to which the description refers, as
+// DescribedPeople does the people.
+func (i ReachedWorkItem) DescribedFiles() []NamedReference { return i.described.attachments }
+
+// Following reports whether the user follows the work item, except in a list of them.
+func (i ReachedWorkItem) Following() bool { return i.isFollowing }
+
+// Source returns the comment from which the work item was created, except in a list of work items.
+// It is nil without one, and while the user may not view the work item with the comment.
+func (i ReachedWorkItem) Source() *SourceComment { return i.source }
 
 // Viewable reports whether the user may view the work item at all. Otherwise tell them
 // nothing about it but its ID and UpdatedAt, after a change that they could make.
@@ -135,9 +158,13 @@ func (i ReachedWorkItem) EditableFields() []string {
 // shownItemFields are the keys in a history that need no grant of ViewWorkItemField.
 var shownItemFields = []string{titleField, StatusItemField, ParentField, SubItemsField, ListField, ProjectField, KeyField}
 
+// ShownItemField reports whether whoever may view a work item may view the field in its history
+// without a grant of ViewWorkItemField.
+func ShownItemField(key string) bool { return slices.Contains(shownItemFields, key) }
+
 // viewsItemField is ReachedWorkItem.Views for the decision on a work item.
 func (d Decision) viewsItemField(key string) bool {
-	return slices.Contains(shownItemFields, key) || d.Permits(Action{Permission: ViewWorkItemField, Target: key})
+	return ShownItemField(key) || d.Permits(Action{Permission: ViewWorkItemField, Target: key})
 }
 
 // reachWorkItem returns i with the rights of the actor, or NotFound unless they may view
@@ -165,6 +192,17 @@ func (i ReachedWorkItem) detailed(ctx context.Context, r itemDetailReader, actor
 		return ReachedWorkItem{}, err
 	}
 	if i.hides, err = hiddenItems(ctx, r, actor, i.WorkspaceID, i.referredItems()); err != nil {
+		return ReachedWorkItem{}, err
+	}
+	if i.Views(DescriptionField) {
+		if i.described, err = referencesIn(i.Description).resolve(ctx, r, i.WorkItem); err != nil {
+			return ReachedWorkItem{}, err
+		}
+	}
+	if i.isFollowing, err = r.IsFollowing(ctx, i.ID, actor.UserID); err != nil {
+		return ReachedWorkItem{}, err
+	}
+	if i.source, err = i.sourceComment(ctx, r, actor); err != nil {
 		return ReachedWorkItem{}, err
 	}
 	i.transitions, err = r.TransitionsFrom(ctx, i.WorkspaceID, []string{i.Status.ID})

@@ -132,15 +132,19 @@ func (s *Store) Activities(ctx context.Context, workspaceID, itemID string, view
 		}
 		query = query.Where("(entry.at, entry.id) < (?, ?::uuid)", last.At, last.ID)
 	}
+	return findActivities(query.Order("entry.at DESC, entry.id DESC").Limit(limit))
+}
+
+// findActivities returns the entries that query selects as "entry".
+func findActivities(query *gorm.DB) ([]biz.WorkItemActivity, error) {
 	var rows []struct {
-		ID, Kind  string
-		ActorID   *string
-		ActorName *string
-		At        time.Time
-		Changes   string
+		ID, WorkspaceID, ItemID, Kind string
+		ActorID, ActorName            *string
+		At                            time.Time
+		Changes                       string
 	}
-	err := query.Select("entry.id, entry.kind, entry.actor_id, users.name AS actor_name, entry.at, entry.changes").
-		Joins("LEFT JOIN users ON users.id = entry.actor_id").Order("entry.at DESC, entry.id DESC").Limit(limit).Scan(&rows).Error
+	err := query.Select("entry.id, entry.workspace_id, entry.item_id, entry.kind, entry.actor_id, users.name AS actor_name, entry.at, entry.changes").
+		Joins("LEFT JOIN users ON users.id = entry.actor_id").Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -150,13 +154,25 @@ func (s *Store) Activities(ctx context.Context, workspaceID, itemID string, view
 		if err := json.Unmarshal([]byte(row.Changes), &changes); err != nil {
 			return nil, err
 		}
-		entries[i] = biz.WorkItemActivity{ID: row.ID, WorkspaceID: workspaceID, ItemID: itemID, Kind: biz.ActivityKind(row.Kind),
+		entries[i] = biz.WorkItemActivity{ID: row.ID, WorkspaceID: row.WorkspaceID, ItemID: row.ItemID, Kind: biz.ActivityKind(row.Kind),
 			Actor: biz.NamedReference{ID: valueOf(row.ActorID), Name: valueOf(row.ActorName)}, At: row.At}
 		for _, c := range changes {
 			entries[i].Changes = append(entries[i].Changes, biz.FieldChange(c))
 		}
 	}
 	return entries, nil
+}
+
+// Activity returns the entry with id in the history of the work item, or biz.NotFound.
+func (s *Store) Activity(ctx context.Context, workspaceID, itemID, id string) (biz.WorkItemActivity, error) {
+	entries, err := findActivities(s.db.WithContext(ctx).Table("work_item_activities AS entry").Where("entry.workspace_id = ? AND entry.item_id = ? AND entry.id = ?", workspaceID, itemID, id))
+	if err != nil {
+		return biz.WorkItemActivity{}, err
+	}
+	if len(entries) == 0 {
+		return biz.WorkItemActivity{}, biz.NotFound
+	}
+	return entries[0], nil
 }
 
 // ReplaceStatuses implements biz.WorkItems. One statement moves the work items and tells

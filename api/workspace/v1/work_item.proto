@@ -34,6 +34,11 @@ service WorkItemService {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-query" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+  rpc GetMyWorkCounts(GetMyWorkCountsRequest) returns (MyWorkCounts) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/my-work/counts"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc CreateWorkItem(CreateWorkItemRequest) returns (WorkItemView) {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items" body: "*"};
     option (api.policy.v1.access) = {staff: true};
@@ -77,6 +82,15 @@ service WorkItemService {
   }
   rpc ListWorkItemActivities(ListWorkItemActivitiesRequest) returns (ListWorkItemActivitiesResponse) {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/activities"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // FollowWorkItem gives the caller the updates of a work item in their inbox.
+  rpc FollowWorkItem(FollowWorkItemRequest) returns (WorkItemSubscription) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/subscription"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UnfollowWorkItem(UnfollowWorkItemRequest) returns (WorkItemSubscription) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/subscription"};
     option (api.policy.v1.access) = {staff: true};
   }
 }
@@ -128,6 +142,14 @@ message WorkItemView {
     optional string title = 3;
     bool is_hidden = 4;
   }
+  // SourceComment is a comment of another work item. It may be deleted while its thread is there.
+  message SourceComment {
+    string id = 1;
+    string thread_id = 2;
+    string item_id = 3;
+    string item_key = 4;
+    string item_title = 5;
+  }
 
   string id = 1;
   optional string key = 2;
@@ -177,7 +199,40 @@ message WorkItemView {
   optional Cycles cycles = 26;
   // Those that are not archived, by name.
   optional Modules modules = 27;
+  // The people whom the description mentions and who may view the work item now. Absent as the
+  // description is.
+  optional TextMentions description_mentions = 28;
+  // The files of the work item to which the description refers. Absent as the description is.
+  optional TextAttachments description_attachments = 29;
+  // Whether the caller follows the work item. Absent in a list of work items.
+  optional bool is_following = 30;
+  // The comment from which the work item was created. Absent for any other one, when the caller may
+  // not view the work item with the comment, and in a list of work items.
+  optional SourceComment source_comment = 31;
 }
+// WorkItemSubscription is whether the caller follows a work item.
+message WorkItemSubscription { bool is_following = 1; }
+message FollowWorkItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+}
+message UnfollowWorkItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+}
+// TextMention is somebody whom a text mentions, as they are called now.
+message TextMention {
+  string user_id = 1;
+  string name = 2;
+}
+// TextAttachment is a file to which a text refers.
+message TextAttachment {
+  string attachment_id = 1;
+  string name = 2;
+}
+// Lists of their own, so that a field can be absent instead of empty.
+message TextMentions { repeated TextMention values = 1; }
+message TextAttachments { repeated TextAttachment values = 1; }
 
 message GetWorkItemFormRequest {
   string workspace_id = 1;
@@ -366,6 +421,8 @@ message QueryWorkItemsRequest {
   optional WorkItemIds item_ids = 16;
   // A date that the caller may not view on a work item counts as none there.
   optional Schedule schedule = 17;
+  // A group of the personal work of the caller, as MyWorkCounts describes it.
+  optional string my_work = 18 [(buf.validate.field).string = {in: ["today", "overdue", "upcoming", "no_due_date", "created", "subscribed", "delegated", "completed"]}];
 }
 // A list of its own, so that an empty one is refused and does not mean all work items.
 message WorkItemIds {
@@ -407,6 +464,33 @@ message QueryWorkItemsResponse {
   // The work items that the shown values of custom fields refer to, each once. Absent
   // without fields.
   optional References references = 5;
+}
+
+message GetMyWorkCountsRequest {
+  string workspace_id = 1;
+  // As in QueryWorkItemsRequest.
+  optional string time_zone = 2 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^([A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*)?$"
+    not_in: ["Local", "Factory"]
+  }];
+}
+// MyWorkCounts has a number for each group of the personal work of the caller. All leave out
+// what is archived, and all but completed what is completed or cancelled. A field that the
+// caller may not view on a work item counts as having no value there.
+message MyWorkCounts {
+  // Assigned to the caller and due on the present day, in their time zone.
+  int32 today = 1;
+  int32 overdue = 2;
+  int32 upcoming = 3;
+  int32 no_due_date = 4;
+  int32 created = 5;
+  // Those that the caller follows.
+  int32 subscribed = 6;
+  // Those to which the caller assigned somebody else who is still assigned.
+  int32 delegated = 7;
+  // Assigned to the caller, and completed or cancelled.
+  int32 completed = 8;
 }
 
 message WorkItemLabelIds {

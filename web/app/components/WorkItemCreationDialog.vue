@@ -19,18 +19,22 @@ const explainDraftRefusal = useDraftRefusals();
 const { openDialog, showDialog, closeDialog, returnFocus } = useFrameDialogs();
 const request = useCreationRequest();
 const creation = useWorkItemCreationSession(props.workspace.id);
-const { session, isActive, hasInput, isCreating, isSavingDraft, outcome } = creation;
+const { session, opening, isActive, hasInput, isCreating, isSavingDraft, outcome } = creation;
 const leaving = useTemplateRef("leaving");
 
 const isShown = computed(() => isActive.value && openDialog.value === "create-work-item");
-const title = computed(() =>
-  session.value?.draft || creation.openingDraft.value
-    ? messages.value.resume.title
-    : itemTexts.value.create.title,
+const isConversion = computed(
+  () => session.value?.conversion !== undefined || opening.value?.request.source !== undefined,
 );
+const title = computed(() => {
+  if (isConversion.value) return messages.value.conversion.title;
+  return session.value?.draft || opening.value
+    ? messages.value.resume.title
+    : itemTexts.value.create.title;
+});
 const savingDraft = computed(() =>
-  // The answer decides whether there is anything left to save.
-  isCreating.value
+  // The answer decides whether there is anything left to save. A draft would lose the link to a comment.
+  isCreating.value || isConversion.value
     ? undefined
     : {
         label: messages.value.draft.save,
@@ -94,7 +98,9 @@ onBeforeUnmount(() => {
       <DialogContent class="max-w-2xl" @close-auto-focus="returnFocus">
         <div class="space-y-2 pr-8">
           <DialogTitle>{{ title }}</DialogTitle>
-          <DialogDescription>{{ messages.detail }}</DialogDescription>
+          <DialogDescription>
+            {{ isConversion ? messages.conversion.detail : messages.detail }}
+          </DialogDescription>
         </div>
         <WorkItemCreationForm
           v-if="session"
@@ -102,13 +108,16 @@ onBeforeUnmount(() => {
           :creation="creation"
           @open="openCreated"
         />
+        <p v-else-if="opening?.conversionRefusal" role="alert" class="text-sm">
+          {{ messages.conversion.unavailable[opening.conversionRefusal] }}
+        </p>
         <LoadFailure
-          v-else-if="creation.openingDraft.value?.failure"
-          :error="creation.openingDraft.value.failure"
-          @retry="creation.begin({ draftId: creation.openingDraft.value.draftId })"
+          v-else-if="opening?.failure"
+          :error="opening.failure"
+          @retry="creation.begin(opening.request)"
         />
         <p v-else role="status" class="text-sm text-muted-foreground">
-          {{ messages.resume.loading }}
+          {{ isConversion ? messages.conversion.loading : messages.resume.loading }}
         </p>
       </DialogContent>
     </Dialog>

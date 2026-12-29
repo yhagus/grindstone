@@ -1,0 +1,236 @@
+package biz
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+)
+
+// Handlers returns the consumers of the outbox events that notify people, by kind. The ID of the
+// event is the key of its notifications, so an event that arrives twice has one effect.
+func (n Notifier) Handlers() map[string]OutboxHandler {
+	return map[string]OutboxHandler{
+		WorkItemChangedEvent: handlerOf(n.workItemChanged),
+		CommentCreatedEvent:  handlerOf(n.commentCreated),
+		CommentEditedEvent:   handlerOf(n.commentEdited),
+		CommentResolvedEvent: handlerOf(n.commentResolved),
+		CommentAssignedEvent: handlerOf(n.commentAssigned),
+		// Its notifications went with the comment.
+		CommentDeletedEvent: func(context.Context, OutboxEvent) error { return nil },
+	}
+}
+
+// handlerOf returns a handler that reads the payload of the event for handle.
+func handlerOf[P any](handle func(ctx context.Context, eventID string, about P) error) OutboxHandler {
+	return func(ctx context.Context, e OutboxEvent) error {
+		var about P
+		if json.Unmarshal(e.Payload, &about) != nil {
+			return fmt.Errorf("unreadable payload: %w", ErrUndeliverable)
+		}
+		err := handle(ctx, e.ID, about)
+		if errors.Is(err, NotFound) {
+			// What the event is about is gone or in the Trash.
+			return nil
+		}
+		return err
+	}
+}
+
+func claimsOf(kind NotificationKind, userIDs []string, fields ...string) []NotificationClaim {
+	claims := make([]NotificationClaim, len(userIDs))
+	for i, id := range userIDs {
+		claims[i] = NotificationClaim{UserID: id, Kind: kind, Fields: fields}
+	}
+	return claims
+}
+
+// mentioned makes those of the users with ids who may view i, and one of the fields if there are
+// any, follow it, and returns their claims.
+func (n Notifier) mentioned(ctx context.Context, i WorkItem, ids []string, fields ...string) ([]NotificationClaim, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var viewers []string
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) error {
+		people, err := mentionable(ctx, r, i, ids)
+		if err != nil || len(people) == 0 {
+			return err
+		}
+		_, permits, err := NotificationSource{WorkspaceID: i.WorkspaceID, ItemID: i.ID}.permits(ctx, r)
+		if err != nil {
+			return err
+		}
+		for _, p := range people {
+			if permits(NotificationClaim{UserID: p.ID, Fields: fields}) {
+				viewers = append(viewers, p.ID)
+			}
+		}
+		return nil
+	})
+	if err != nil || len(viewers) == 0 {
+		return nil, err
+	}
+	return claimsOf(MentionNotification, viewers, fields...), n.Repo.FollowMentioned(ctx, i.WorkspaceID, i.ID, viewers)
+}
+
+// followingClaims tells each of the followers about entry as news of the work item. It leaves out
+// the changed fields that own returns for them, about which they have a more specific claim: when
+// they muted that, the field does not come back under another name.
+func followingClaims(entry WorkItemActivity, followers []string, own func(userID string) []string) []NotificationClaim {
+	if entry.Kind != ItemUpdated && entry.Kind != ItemTransitioned {
+		// Every other kind says something without its fields.
+		return claimsOf(SubscribedNotification, followers)
+	}
+	changed := make([]string, len(entry.Changes))
+	for i, c := range entry.Changes {
+		changed[i] = c.Identity()
+	}
+	var claims []NotificationClaim
+	for _, id := range followers {
+		if rest := without(changed, own(id)); len(rest) > 0 {
+			// What is left of a transition is a change like any other.
+			claims = append(claims, NotificationClaim{UserID: id, Kind: SubscribedNotification, Fields: rest, Change: ItemUpdated})
+		}
+	}
+	return claims
+}
+
+// workItemChanged tells the new assignees, those whom the description mentions now, and the
+// followers about an entry in the history.
+func (n Notifier) workItemChanged(ctx context.Context, eventID string, about WorkItemEvent) error {
+	var i WorkItem
+	var entry WorkItemActivity
+	var followers []string
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) (err error) {
+		if entry, err = r.Activity(ctx, about.WorkspaceID, about.ItemID, about.ActivityID); err != nil {
+			return err
+		}
+		if i, err = r.WorkItem(ctx, about.WorkspaceID, about.ItemID); err != nil {
+			return err
+		}
+		followers, err = r.Followers(ctx, i.ID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	switch entry.Kind {
+	case ItemCommented, CommentDeleted, ThreadResolved, ThreadReopened:
+		return nil // What concerns anybody comes with the event of the comment.
+	case CommentAssigned, CommentUnassigned, CommentAssignmentCompleted, CommentAssignmentReopened, CommentConverted:
+		return nil // Only an assignee hears of a follow-up, by the event of the comment.
+	}
+	var claims []NotificationClaim
+	var assigned, mentions, moved []string
+	for _, c := range entry.Changes {
+		switch c.Identity() {
+		case AssigneesField:
+			assigned = without(storedReferenceIDs(c.After), storedReferenceIDs(c.Before))
+			// Who lost the assignment meanwhile has nothing to do any more.
+			current := slices.DeleteFunc(slices.Clone(assigned), func(id string) bool { return !slices.Contains(referenceIDs(i.assigned()), id) })
+			claims = append(claims, claimsOf(AssignedItemNotification, current, AssigneesField)...)
+		case DescriptionField:
+			before, _ := c.Before.(string)
+			after, _ := c.After.(string)
+			mentions = canonicalIDs(addedReferences(before, after).mentions)
+		case StatusItemField:
+			moved = []string{StatusItemField}
+		}
+	}
+	mentioned, err := n.mentioned(ctx, i, mentions, DescriptionField)
+	if err != nil {
+		return err
+	}
+	claims = append(claims, mentioned...)
+	if entry.Kind != ItemCreated {
+		if len(moved) > 0 {
+			claims = append(claims, claimsOf(StatusNotification, followers)...)
+		}
+		claims = append(claims, followingClaims(entry, followers, func(userID string) []string {
+			own := slices.Clone(moved)
+			if slices.Contains(assigned, userID) {
+				own = append(own, AssigneesField)
+			}
+			if slices.Contains(mentions, userID) {
+				own = append(own, DescriptionField)
+			}
+			return own
+		})...)
+	}
+	source := NotificationSource{WorkspaceID: i.WorkspaceID, ItemID: i.ID, ActivityID: entry.ID, Change: entry.Kind, ActorID: entry.Actor.ID}
+	return n.Notify(ctx, source, eventID, claims)
+}
+
+func (e CommentEvent) source(change ActivityKind) NotificationSource {
+	return NotificationSource{WorkspaceID: e.WorkspaceID, ItemID: e.ItemID, CommentID: e.CommentID, ThreadID: e.ThreadID, Change: change, ActorID: e.ActorID}
+}
+
+// item returns the work item of the event and its followers.
+func (e CommentEvent) item(ctx context.Context, r NotificationReader) (i WorkItem, followers []string, err error) {
+	if i, err = r.WorkItem(ctx, e.WorkspaceID, e.ItemID); err != nil {
+		return WorkItem{}, nil, err
+	}
+	followers, err = r.Followers(ctx, i.ID)
+	return i, followers, err
+}
+
+// commentCreated tells those whom the comment mentions, the followers who wrote in its thread,
+// and the other followers.
+func (n Notifier) commentCreated(ctx context.Context, eventID string, about CommentEvent) error {
+	var i WorkItem
+	var followers, authors []string
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) (err error) {
+		if i, followers, err = about.item(ctx, r); err != nil || about.ThreadID == about.CommentID {
+			return err
+		}
+		authors, err = r.ThreadAuthors(ctx, about.ThreadID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	claims, err := n.mentioned(ctx, i, about.MentionedIDs)
+	if err != nil {
+		return err
+	}
+	replied := slices.DeleteFunc(authors, func(id string) bool { return !slices.Contains(followers, id) })
+	// Whoever muted a mention or a reply does not get it as news of the work item instead.
+	others := without(followers, slices.Concat(canonicalIDs(about.MentionedIDs), replied))
+	claims = slices.Concat(claims, claimsOf(ReplyNotification, replied), claimsOf(SubscribedNotification, others))
+	return n.Notify(ctx, about.source(ItemCommented), eventID, claims)
+}
+
+// commentEdited tells those whom only the new text mentions.
+func (n Notifier) commentEdited(ctx context.Context, eventID string, about CommentEvent) error {
+	if len(about.MentionedIDs) == 0 {
+		return nil
+	}
+	var i WorkItem
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) (err error) {
+		i, _, err = about.item(ctx, r)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	claims, err := n.mentioned(ctx, i, about.MentionedIDs)
+	if err != nil {
+		return err
+	}
+	return n.Notify(ctx, about.source(ItemCommented), eventID, claims)
+}
+
+// commentResolved tells the followers.
+func (n Notifier) commentResolved(ctx context.Context, eventID string, about CommentEvent) error {
+	var followers []string
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) (err error) {
+		_, followers, err = about.item(ctx, r)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	return n.Notify(ctx, about.source(ThreadResolved), eventID, claimsOf(SubscribedNotification, followers))
+}

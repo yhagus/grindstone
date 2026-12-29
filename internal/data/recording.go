@@ -109,11 +109,17 @@ type record struct {
 	before map[string]biz.ItemAccess
 	// views are the scopes of the places whose shared views changed.
 	views []string
+	// discussions are the IDs of the work items whose comments changed.
+	discussions []string
+	// inboxes are the IDs of the users whose notifications changed.
+	inboxes []string
+	// subscriptions are those that began or ended.
+	subscriptions []biz.SubscriptionChange
 
 	// sessionIDs are the sessions that the transaction names, if it does.
 	sessionIDs []string
 
-	wroteItems, wroteSessions, wide, anySession bool
+	wroteItems, wroteComments, wroteSessions, wide, anySession bool
 }
 
 // tableEffect says what a write to a table means for live connections.
@@ -126,6 +132,9 @@ const (
 	noEffect
 	// itemEffect is for parts of a work item. Its writer names the work item in the record.
 	itemEffect
+	// commentEffect is for the discussion of a work item. Its writer names the work item with
+	// noteDiscussion.
+	commentEffect
 	// sessionEffect is for sessions. A new row ends none. Its writer can name the changed ones
 	// in the record, and otherwise each session counts as changed.
 	sessionEffect
@@ -139,6 +148,9 @@ var tableEffects = map[string]tableEffect{
 	"audit_events": noEffect, "outbox_events": noEffect, "verification_tokens": noEffect, "spent_refresh_tokens": noEffect,
 	"installation_settings": noEffect, "invitations": noEffect, "workspace_invitations": noEffect, "workspace_invitation_roles": noEffect,
 	"user_preferences": noEffect, "workspace_navigations": noEffect, "work_item_displays": noEffect,
+	// noteSubscriptions and noteInboxes describe these.
+	"work_item_subscriptions": noEffect, "notifications": noEffect, "reminders": noEffect,
+	"notification_settings": noEffect, "notification_choices": noEffect, "push_subscriptions": noEffect,
 	"work_item_drafts": noEffect, "work_item_templates": noEffect,
 	// The work items and places in the Trash change as well.
 	"deletions": noEffect, "work_item_activities": noEffect,
@@ -150,6 +162,8 @@ var tableEffects = map[string]tableEffect{
 	"work_items": itemEffect, "work_item_assignees": itemEffect, "work_item_labels": itemEffect, "work_item_keys": itemEffect,
 	"work_item_field_values": itemEffect, "work_item_links": itemEffect, "work_item_estimates": itemEffect,
 	"cycle_memberships": itemEffect, "module_items": itemEffect,
+
+	"work_item_comments": commentEffect, "comment_reactions": commentEffect, "comment_assignments": commentEffect, "comment_conversions": commentEffect,
 
 	"sessions": sessionEffect,
 	"users":    accountEffect, "user_identities": accountEffect, "user_provider_links": accountEffect,
@@ -179,6 +193,8 @@ func (r *record) read(statement string) {
 			r.wide = true
 		case itemEffect:
 			r.wroteItems = true
+		case commentEffect:
+			r.wroteComments = true
 		case sessionEffect:
 			r.wroteSessions = r.wroteSessions || !onlyInserts(statement, write[2])
 		case accountEffect:
@@ -201,9 +217,9 @@ func (r *record) change() biz.LiveChange {
 	if r.anySession || r.wroteSessions && len(r.sessionIDs) == 0 {
 		c.Sessions = biz.SessionChange{All: true}
 	}
-	in := biz.WorkspaceChange{Wide: r.wide || r.wroteItems && len(r.items) == 0 || len(r.items) > biz.MaxLiveItems}
+	in := biz.WorkspaceChange{Wide: r.wide || r.wroteItems && len(r.items) == 0 || r.wroteComments && len(r.discussions) == 0 || len(r.items) > biz.MaxLiveItems}
 	if !in.Wide {
-		in.Views = r.views
+		in.Views, in.Discussions, in.Inboxes = r.views, r.discussions, r.inboxes
 		for _, id := range r.items {
 			i := biz.ItemChange{ID: id}
 			if before, differs := r.before[id]; differs {
@@ -211,8 +227,14 @@ func (r *record) change() biz.LiveChange {
 			}
 			in.Items = append(in.Items, i)
 		}
+		for _, s := range r.subscriptions {
+			// The subscriber learns of a changed work item anyway.
+			if !slices.Contains(r.items, s.ItemID) {
+				in.Subscriptions = append(in.Subscriptions, s)
+			}
+		}
 	}
-	if !in.Wide && len(in.Items) == 0 && len(in.Views) == 0 {
+	if !in.Wide && len(in.Items)+len(in.Views)+len(in.Discussions)+len(in.Inboxes)+len(in.Subscriptions) == 0 {
 		return c
 	}
 	if len(r.workspaces) == 0 {
@@ -259,6 +281,30 @@ func (r *record) noteItems(ids ...string) {
 		if !slices.Contains(r.items, id) {
 			r.items = append(r.items, id)
 		}
+	}
+}
+
+// noteDiscussion names the work item whose comments the transaction changes.
+func (r *record) noteDiscussion(itemID string) {
+	if !slices.Contains(r.discussions, itemID) {
+		r.discussions = append(r.discussions, itemID)
+	}
+}
+
+// noteInboxes names the users whose notifications the transaction changes.
+func (r *record) noteInboxes(userIDs ...string) {
+	for _, id := range userIDs {
+		if !slices.Contains(r.inboxes, id) {
+			r.inboxes = append(r.inboxes, id)
+		}
+	}
+}
+
+// noteSubscriptions names the users who began to follow the work item in the transaction, or
+// stopped.
+func (r *record) noteSubscriptions(itemID string, userIDs ...string) {
+	for _, id := range userIDs {
+		r.subscriptions = append(r.subscriptions, biz.SubscriptionChange{ItemID: itemID, UserID: id})
 	}
 }
 

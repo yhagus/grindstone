@@ -10,6 +10,7 @@ type Schemas = components["schemas"];
 type NewItem = Omit<Schemas["WorkItemServiceCreateWorkItemBody"], "listId">;
 type NewField = Pick<Schemas["v1CustomFieldView"], "key" | "name" | "type"> & {
   config?: { options: readonly { name: string; color: string }[] };
+  isRequired?: boolean;
 };
 
 interface NewStatus {
@@ -95,14 +96,16 @@ export async function createWorkplace(
     const listId = tree.nodes.find(({ name }) => name === "Design")?.id ?? "no list Design";
 
     const customFields: Schemas["v1CustomFieldView"][] = [];
-    for (const field of fields) customFields.push(await create("custom-fields", field));
+    for (const { isRequired: _, ...field } of fields) {
+      customFields.push(await create("custom-fields", field));
+    }
     if (customFields.length > 0) {
       const place = `${root}/projects/${project.id}/fields`;
       const { revision } = await read<{ revision: string }>(`projects/${project.id}/fields`);
-      const active = customFields.map((field) => ({
+      const active = customFields.map((field, index) => ({
         fieldId: field.id,
         isEnabled: true,
-        isRequired: false,
+        isRequired: fields[index]?.isRequired ?? false,
       }));
       const activation = await request.put(place, { headers, data: { revision, fields: active } });
       expect(activation.status()).toBe(200);
@@ -168,6 +171,20 @@ export async function createProject(
     expect(answer.status()).toBe(201);
     const tree: Schemas["v1Tree"] = await (await request.get(`${root}/tree`, { headers })).json();
     return tree.nodes.find((node) => node.name === listName)?.id ?? `no list ${listName}`;
+  });
+}
+
+/** The ID of a project that `user` can open, by its name. */
+export async function findProjectId(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  user: Account,
+  name: string,
+): Promise<string> {
+  return asUser(request, user, async (headers) => {
+    const answer = await request.get(`${apiUrl}/api/v1/workspaces/${id}/tree`, { headers });
+    const { projects }: Schemas["v1Tree"] = await answer.json();
+    return projects.find((project) => project.name === name)?.id ?? `no project ${name}`;
   });
 }
 

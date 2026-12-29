@@ -70,7 +70,7 @@ for (const text of COMMAND_LANGUAGES) {
       await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
 
       const commands = await openCommands(page, text);
-      await expect(commands.getByRole("option")).toHaveCount(23);
+      await expect(commands.getByRole("option")).toHaveCount(26);
       expect(await readGroups(commands)).toEqual(text.groupsInWorkspace);
 
       const [first, second, third] = Object.values(text.groupsInWorkspace)[0] ?? [];

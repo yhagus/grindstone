@@ -1,7 +1,9 @@
 import {
+  CalendarCheck,
   FolderKanban,
   FolderPlus,
   House,
+  Inbox,
   KeyRound,
   LayoutDashboard,
   ListTodo,
@@ -76,6 +78,19 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         isFrequent: true,
       },
       {
+        id: INBOX_DESTINATION,
+        path: "/inbox",
+        label: defineMessages({ en: "Inbox", id: "Kotak masuk" }),
+        icon: Inbox,
+        isFrequent: true,
+      },
+      {
+        id: "my-work",
+        path: "/my-work",
+        label: defineMessages({ en: "My Work", id: "Pekerjaan Saya" }),
+        icon: CalendarCheck,
+      },
+      {
         id: "work-items",
         path: "/work-items",
         label: defineMessages({ en: "Work items", id: "Item kerja" }),
@@ -100,7 +115,6 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         path: "/members",
         label: defineMessages({ en: "Members", id: "Anggota" }),
         icon: UsersRound,
-        isFrequent: true,
       },
     ],
   },

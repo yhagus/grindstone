@@ -37,6 +37,9 @@ func checkProduction(cfg *Config) error {
 			return errors.New("CORS_ORIGINS must list deployed origins in production, not local or example hosts")
 		}
 	}
+	if contact, isMail := strings.CutPrefix(cfg.VapidSubject, "mailto:"); cfg.VapidPrivateKey != "" && isMail && reservedMail(contact) {
+		return errors.New("VAPID_SUBJECT must be an address that push services can reach in production, not an example domain")
+	}
 	if !cfg.SendsMail() {
 		return nil // The settings below only matter to delivered mail.
 	}

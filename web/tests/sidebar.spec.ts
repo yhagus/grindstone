@@ -28,6 +28,8 @@ const LANGUAGES = [
     navigation: "Staff navigation",
     menu: "Menu",
     home: "Home",
+    inbox: "Inbox",
+    myWork: "My Work",
     work: "Work items",
     projects: "Projects",
     workflows: "Workflows",
@@ -71,6 +73,8 @@ const LANGUAGES = [
     navigation: "Navigasi Staf",
     menu: "Menu",
     home: "Beranda",
+    inbox: "Kotak masuk",
+    myWork: "Pekerjaan Saya",
     work: "Item kerja",
     projects: "Proyek",
     workflows: "Alur kerja",
@@ -208,6 +212,8 @@ for (const text of LANGUAGES) {
       const navigation = page.getByRole("navigation", { name: text.navigation });
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
+        text.inbox,
+        text.myWork,
         text.work,
         text.projects,
         text.roles,
@@ -225,6 +231,8 @@ for (const text of LANGUAGES) {
       await search.press("Escape");
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
+        text.inbox,
+        text.myWork,
         text.work,
         text.projects,
         text.roles,
@@ -247,6 +255,8 @@ for (const text of LANGUAGES) {
       await page.keyboard.press("Escape");
       await expect(navigation.getByRole("link")).toHaveText([
         text.home,
+        text.inbox,
+        text.myWork,
         text.work,
         text.projects,
         text.members,
@@ -402,6 +412,8 @@ test("keeps the sidebars of two workspaces apart on every device", async ({
     device.getByRole("navigation", { name: "Staff navigation" }).getByRole("link"),
   ).toHaveText([
     "Home",
+    "Inbox",
+    "My Work",
     "Work items",
     "Projects",
     "Members",

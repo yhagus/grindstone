@@ -28,6 +28,8 @@ type workItem struct {
 type workItemAssignee struct {
 	WorkspaceID, ItemID, UserID string
 	IsPrimary                   bool
+	// AssignedBy is nil when nobody knows, or once their account is deleted.
+	AssignedBy *string
 }
 
 type workItemLabel struct{ WorkspaceID, ProjectID, ItemID, LabelID string }
@@ -290,6 +292,19 @@ func (s *Store) MemberNames(ctx context.Context, workspaceID string, ids []strin
 	return names, err
 }
 
+func (w workspaceWriter) StaffNames(ctx context.Context, workspaceID string, ids []string) ([]biz.NamedReference, error) {
+	return (&Store{db: w.tx}).StaffNames(ctx, workspaceID, ids)
+}
+
+// StaffNames implements biz.WorkItemSnapshot.
+func (s *Store) StaffNames(ctx context.Context, workspaceID string, ids []string) ([]biz.NamedReference, error) {
+	var names []biz.NamedReference
+	err := s.db.WithContext(ctx).Table("workspace_memberships").Select("users.id, users.name").Joins("JOIN users ON users.id = workspace_memberships.user_id").
+		Joins("JOIN user_identities ON user_identities.user_id = users.id AND user_identities.identity_type = ? AND user_identities.enabled", biz.StaffIdentity).
+		Where("workspace_memberships.workspace_id = ? AND users.id = ANY(?::uuid[])", workspaceID, anyOf(ids)).Order("users.name, users.id").Scan(&names).Error
+	return names, err
+}
+
 // newWorkItemRow returns what is stored of i itself.
 func newWorkItemRow(i biz.WorkItem) workItem {
 	return workItem{ID: i.ID, WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, ListID: i.ListID, StatusID: i.Status.ID, TypeID: i.Type.ID, PriorityID: nullable(i.Priority.ID),
@@ -313,10 +328,15 @@ func (w workspaceWriter) InsertWorkItem(ctx context.Context, i biz.WorkItem) err
 	if err := tx.Create(&workItemKey{WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, Number: number, ItemID: &i.ID, IsCurrent: true}).Error; err != nil {
 		return err
 	}
-	return saveItemLists(tx, i)
+	if i.CreatedBy.ID != "" {
+		if err := follow(tx, i.WorkspaceID, i.ID, i.CreatedBy.ID); err != nil {
+			return err
+		}
+	}
+	return saveItemLists(tx, i, i.CreatedBy.ID)
 }
 
-func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem) error {
+func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem, editorID string) error {
 	tx := w.tx.WithContext(ctx)
 	if err := noteItemsBefore(ctx, tx, i.ID); err != nil {
 		return err
@@ -336,12 +356,13 @@ func (w workspaceWriter) UpdateWorkItem(ctx context.Context, i biz.WorkItem) err
 	if err := tx.Model(&workItem{}).Where("workspace_id = ? AND id = ?", i.WorkspaceID, i.ID).UpdateColumns(changes).Error; err != nil {
 		return err
 	}
-	return saveItemLists(tx, i)
+	return saveItemLists(tx, i, editorID)
 }
 
 // saveItemLists makes the labels and assignees of i its only ones, and leaves alone those
-// that it has already. It stores the estimate too.
-func saveItemLists(tx *gorm.DB, i biz.WorkItem) error {
+// that it has already. The user with assignerID assigned the new assignees. It stores the
+// estimate too.
+func saveItemLists(tx *gorm.DB, i biz.WorkItem, assignerID string) error {
 	if err := saveEstimate(tx, i); err != nil {
 		return err
 	}
@@ -360,7 +381,7 @@ func saveItemLists(tx *gorm.DB, i biz.WorkItem) error {
 	assignees, userIDs := make([]workItemAssignee, len(i.Assignees)), make([]string, len(i.Assignees))
 	primary := ""
 	for n, a := range i.Assignees {
-		assignees[n], userIDs[n] = workItemAssignee{WorkspaceID: i.WorkspaceID, ItemID: i.ID, UserID: a.ID, IsPrimary: a.Primary}, a.ID
+		assignees[n], userIDs[n] = workItemAssignee{WorkspaceID: i.WorkspaceID, ItemID: i.ID, UserID: a.ID, IsPrimary: a.Primary, AssignedBy: nullable(assignerID)}, a.ID
 		if a.Primary {
 			primary = a.ID
 		}
@@ -373,8 +394,12 @@ func saveItemLists(tx *gorm.DB, i biz.WorkItem) error {
 	if err != nil || len(assignees) == 0 {
 		return err
 	}
-	return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "item_id"}, {Name: "user_id"}}, DoUpdates: clause.AssignmentColumns([]string{"is_primary"})}).
+	err = tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "item_id"}, {Name: "user_id"}}, DoUpdates: clause.AssignmentColumns([]string{"is_primary"})}).
 		Create(&assignees).Error
+	if err != nil {
+		return err
+	}
+	return follow(tx, i.WorkspaceID, i.ID, userIDs...)
 }
 
 // IsWorkItemChoiceUsed reports whether a work item, also one in the Trash, has the type or

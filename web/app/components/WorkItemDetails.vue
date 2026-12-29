@@ -100,6 +100,11 @@ watch(isUnavailable, (isStillUnavailable) => {
             {{ item.sourceComment.itemKey }}: {{ item.sourceComment.itemTitle }}
           </NuxtLink>
         </p>
+        <WorkItemScheduleSource
+          v-if="item.sourceSchedule"
+          :workspace-slug="workspace.slug"
+          :source="item.sourceSchedule"
+        />
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
           <NuxtLink
             :to="toWorkItemPath(workspace.slug, item.key)"

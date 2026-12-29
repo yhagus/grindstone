@@ -5,7 +5,7 @@ import type { components } from "~/generated/api";
 import { recurringWorkItemMessages } from "~/messages/recurringWorkItems";
 import { workItemMessages } from "~/messages/workItems";
 
-/** One schedule: when it is due and what its work items start with. Each further part is a section below. */
+/** One schedule: when it is due, what its work items start with and what became of its dates. Each further part is a section below. */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
   tree: WorkspaceTree;
@@ -135,5 +135,7 @@ async function handleRemoval(): Promise<void> {
       </dl>
       <p v-if="schedule.hasHiddenValues" class="text-sm">{{ messages.page.hiddenValues }}</p>
     </section>
+
+    <ScheduleOccurrences :workspace="workspace" :schedule="schedule" :reload-schedule="reload" />
   </div>
 </template>

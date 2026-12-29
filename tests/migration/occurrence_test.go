@@ -333,12 +333,13 @@ func testStoppedOccurrences(t *testing.T, a identityAdmin) {
 		s.state.AwaitBlocked(t, 2)
 		release()
 		changing.Wait()
+		// The worker looks once more, and would be in the way of the next change.
+		s.awaitWorker(t, "Mark after "+change.method)
 	}
-	s.awaitWorker(t, "Mark")
 	s.requireOccurrences(t, s.owner, late.ID)
 	s.requireOccurrences(t, s.owner, paused.ID)
-	if items := s.foundItems(t, s.owner, ""); len(items) != 1 || items[0].Title != "Mark" {
-		t.Errorf("there are the work items %+v, want Mark alone", items)
+	if items := s.foundItems(t, s.owner, ""); len(items) != 2 || !strings.HasPrefix(items[0].Title, "Mark") || !strings.HasPrefix(items[1].Title, "Mark") {
+		t.Errorf("there are the work items %+v, want the two marks alone", items)
 	}
 
 	// After its last date a schedule has no other.
@@ -348,7 +349,7 @@ func testStoppedOccurrences(t *testing.T, a identityAdmin) {
 	s.state.MakeOccurrenceLast(t, ending.ID, "2026-03-02T09:00:00Z")
 	s.awaitOccurrences(t, ending.ID, 2)
 	s.awaitWorker(t, "End")
-	s.requireOccurrences(t, s.owner, ending.ID, "2026-03-02T09:00+00:00 created STOP-3 Ending", onDue+"created STOP-2 Ending")
+	s.requireOccurrences(t, s.owner, ending.ID, "2026-03-02T09:00+00:00 created STOP-4 Ending", onDue+"created STOP-3 Ending")
 	if got := s.readRecurring(t, s.owner, ending.ID, 200, ""); got.Next != nil || got.IsPaused {
 		t.Errorf("the ended schedule is %+v, want no next date and no pause", got)
 	}

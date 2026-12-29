@@ -215,8 +215,8 @@ type textReferenceReader interface {
 	// StaffNames returns those of the users with ids who are members of the workspace with an
 	// enabled Staff identity, by name.
 	StaffNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
-	// Attachments returns the complete files of the work item, the newest first.
-	Attachments(ctx context.Context, workspaceID, itemID string) ([]Attachment, error)
+	// Attachments is that of attachmentReader.
+	Attachments(ctx context.Context, workspaceID string, owner AttachmentOwner) ([]Attachment, error)
 }
 
 // mentionable returns those of the users with ids, by name, who can view i.
@@ -242,7 +242,7 @@ func attachedAmong(ctx context.Context, r textReferenceReader, i WorkItem, ids [
 	if len(ids) == 0 || i.ID == "" {
 		return nil, nil
 	}
-	files, err := r.Attachments(ctx, i.WorkspaceID, i.ID)
+	files, err := r.Attachments(ctx, i.WorkspaceID, i.attachmentOwner())
 	if err != nil {
 		return nil, err
 	}

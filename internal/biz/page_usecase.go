@@ -52,6 +52,7 @@ type PageWriter interface {
 	pagePathReader
 	ProjectReader
 	pagePlacer
+	pageStarter
 	// PagePeople is that of PageSnapshot.
 	PagePeople(ctx context.Context, pageID string) ([]PagePerson, error)
 	// InsertPage adds p, last among the pages with the same parent.
@@ -81,7 +82,9 @@ type pagePlacer interface {
 type PageUsecase struct {
 	Repo    PageRepo
 	Catalog WorkspaceCatalog
-	Audit   *Auditor
+	// Contents writes what a page from a template starts with.
+	Contents PageContents
+	Audit    *Auditor
 }
 
 // Page returns the page with id.
@@ -181,15 +184,21 @@ type NewPage struct {
 	Inside      PagePlace
 	// Visibility is InheritedPage or PrivatePage.
 	Visibility PageVisibility
+	// TemplateID names what the page starts with. It is empty for an empty page.
+	TemplateID string
 }
 
 // Create adds a page that the actor owns, last among those in the same place. It needs
 // ViewPage and CreatePage there, and returns UnknownPagePlace unless the actor can open the
-// place.
+// place. A page from a template is a copy with files of its own. For one, Create returns
+// UnknownPageTemplate and OversizedPageTemplate too.
 func (uc PageUsecase) Create(ctx context.Context, actor Actor, workspaceID string, n NewPage) (_ ReachedPage, err error) {
 	n.Inside.ID = strings.ToLower(n.Inside.ID)
 	// The audit trail has other readers than the page, so it never names the title.
 	details := map[string]any{"parent_kind": n.Inside.Kind, "parent_id": n.Inside.ID, "visibility": n.Visibility}
+	if n.TemplateID != "" {
+		details["template_id"] = strings.ToLower(n.TemplateID)
+	}
 	event := AuditEvent{Action: AuditPageCreate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: details}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
 	id, err := uuid.NewV7()
@@ -216,6 +225,11 @@ func (uc PageUsecase) Create(ctx context.Context, actor Actor, workspaceID strin
 		}
 		if err := w.InsertPage(ctx, page); err != nil {
 			return err
+		}
+		if n.TemplateID != "" {
+			if err := uc.Contents.startFromTemplate(ctx, w, actor, page, n.TemplateID); err != nil {
+				return err
+			}
 		}
 		created, err = uc.stored(ctx, w, actor, page)
 		return err

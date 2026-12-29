@@ -446,6 +446,9 @@ var (
 		"projects":    arrayOf(*object(map[string]shape{"projectId": id, "name": text, "events": eventDeliveries})),
 		"quietHours?": *quietHours, "digestHour": integer, "timeZone": text,
 	})
+	pageTemplateView  = object(map[string]shape{"id": id, "projectId": text, "name": text, "description": text, "updatedAt": instant})
+	pageReferenceView = object(map[string]shape{"kind": oneOf("user", "page", "work_item", "attachment"), "id": id, "available": boolean,
+		"name?": text, "key?": text, "contentType?": text, "sizeBytes?": integer})
 	attachmentsView = object(map[string]shape{
 		"items": arrayOf(*attachmentView), "canAdd": boolean,
 		"limits?": *object(map[string]shape{"maxFileBytes": integer, "allowedTypes": arrayOf(text), "availableBytes": integer}),
@@ -564,7 +567,7 @@ var (
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
-			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "PAGE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
+			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "PAGE_CHANGED", "PAGE_TEMPLATE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
@@ -719,10 +722,31 @@ var operations = map[string]operation{
 		reply: object(map[string]shape{"items": arrayOf(*pageView), "total": integer, "page": integer, "limit": integer}),
 		query: map[string]shape{"query": text, "page": integer, "limit": integer}},
 	"PageService_CreatePage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages", status: 201, reply: pageView,
-		request: object(map[string]shape{"title": text, "icon?": text, "parentKind": pagePlace, "parentId": id, "visibility?": oneOf("inherited", "private")})},
+		request: object(map[string]shape{"title": text, "icon?": text, "parentKind": pagePlace, "parentId": id, "visibility?": oneOf("inherited", "private"), "templateId?": id})},
 	"PageService_GetPage": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 200, reply: pageView},
 	"PageService_GetPageContent": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/content", status: 200,
 		reply: object(map[string]shape{"revision": integer, "content": mapOf(anyValue), "text": text})},
+	"PageService_ListPageReferences": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/references", status: 200,
+		reply: object(map[string]shape{"revision": integer, "items": arrayOf(*pageReferenceView)})},
+	"PageAttachmentService_ListPageAttachments": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments", status: 200, reply: attachmentsView},
+	"PageAttachmentService_CreatePageAttachment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments", status: 201, reply: attachmentUpload,
+		request: object(map[string]shape{"name": text, "contentType": text, "sizeBytes": integer})},
+	"PageAttachmentService_ConfirmPageAttachment":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/confirmation", status: 200, reply: attachmentView},
+	"PageAttachmentService_RenewPageUploadLink":    {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/upload-link", status: 200, reply: attachmentUpload},
+	"PageAttachmentService_CancelPageUpload":       {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}", status: 204},
+	"PageAttachmentService_CreatePageDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/download-link", status: 200, reply: attachmentDownload},
+	"PageTemplateService_ListPageTemplates": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/page-templates", status: 200, reply: new(arrayOf(*pageTemplateView)),
+		query: map[string]shape{"parentKind": pagePlace, "parentId": id}},
+	"PageTemplateService_CreatePageTemplate": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/page-templates", status: 201, reply: pageTemplateView,
+		request: object(map[string]shape{"projectId?": text, "name": text, "description?": text, "pageId?": id})},
+	"PageTemplateService_GetPageTemplateContent": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}/content", status: 200,
+		reply: object(map[string]shape{"updatedAt": instant, "content": mapOf(anyValue), "references": arrayOf(*pageReferenceView)}),
+		query: map[string]shape{"parentKind": pagePlace, "parentId": id}},
+	"PageTemplateService_UpdatePageTemplate": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}", status: 200, reply: pageTemplateView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "pageId?": id, "content?": mapOf(anyValue)})},
+	"PageTemplateService_DeletePageTemplate": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}", status: 204},
+	"PageTemplateService_CreatePageTemplateDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}/attachments/{attachmentId}/download-link", status: 200, reply: attachmentDownload,
+		request: object(map[string]shape{"parentKind?": pagePlace, "parentId?": id})},
 	"PageService_UpdatePage": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 200, reply: pageView,
 		request: object(map[string]shape{"updatedAt": instant, "title?": text, "icon?": text})},
 	"PageService_MovePage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move", status: 200, reply: pageView,
@@ -1554,6 +1578,45 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "PageService_VisitPage", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
 	c.ok(t, "PageService_ListRecentPages", request{token: owner, params: workspaceID, query: "?limit=5"})
 	c.fail(t, "PageService_ListRecentPages", request{token: owner, params: workspaceID, query: "?limit=51"}, 400, "VALIDATION_FAILED", "limit")
+	// The files of a page, and a template with them.
+	inFolder := `"parentKind":"folder","parentId":"` + folderID[1] + `"`
+	attached := request{token: owner, params: documentID, body: attachmentBody("notes.txt", "text/plain", 5)}
+	c.fail(t, "PageAttachmentService_CreatePageAttachment", request{token: owner, params: documentID}, 400, "VALIDATION_FAILED", "contentType", "name", "sizeBytes")
+	taken, _ := c.ok(t, "PageAttachmentService_CreatePageAttachment", attached)
+	pageFileID := append(slices.Clone(documentID), field(t, taken, "id"))
+	c.fail(t, "PageAttachmentService_ConfirmPageAttachment", request{token: owner, params: pageFileID}, 409, "ATTACHMENT_NOT_UPLOADED")
+	c.ok(t, "PageAttachmentService_RenewPageUploadLink", request{token: owner, params: pageFileID})
+	(upload{URL: field(t, taken, "url"), Headers: map[string]string{"Content-Type": "text/plain"}}).send(t, "hello")
+	c.ok(t, "PageAttachmentService_ConfirmPageAttachment", request{token: owner, params: pageFileID})
+	c.fail(t, "PageAttachmentService_CancelPageUpload", request{token: owner, params: pageFileID}, 409, "ATTACHMENT_COMPLETE")
+	taken, _ = c.ok(t, "PageAttachmentService_CreatePageAttachment", attached)
+	c.ok(t, "PageAttachmentService_CancelPageUpload", request{token: owner, params: append(slices.Clone(documentID), field(t, taken, "id"))})
+	c.ok(t, "PageAttachmentService_ListPageAttachments", request{token: owner, params: documentID})
+	c.ok(t, "PageAttachmentService_CreatePageDownloadLink", request{token: owner, params: pageFileID})
+	contractTeam := team{identityAdmin: identityAdmin{base: c.base}, owner: owner}
+	contractTeam.w.ID = workspaceID[0]
+	contractTeam.openEditor(t, c.base, owner, wikiPage{ID: documentID[1]}).save(t, nodes(t, inLine(refer("pageReference", unknown), refer("pageReference", documentID[1]))+","+media("file", pageFileID[2])))
+	c.ok(t, "PageService_GetPageContent", request{token: owner, params: documentID})
+	c.ok(t, "PageService_ListPageReferences", request{token: owner, params: documentID})
+	c.fail(t, "PageService_ListPageReferences", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.fail(t, "PageTemplateService_CreatePageTemplate", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "name")
+	pageTemplate, _ := c.ok(t, "PageTemplateService_CreatePageTemplate", request{token: owner, params: workspaceID, body: `{"name":"Plan","description":"","projectId":"","pageId":"` + documentID[1] + `"}`})
+	pageTemplateID := []string{workspaceID[0], field(t, pageTemplate, "id")}
+	c.ok(t, "PageTemplateService_ListPageTemplates", request{token: owner, params: workspaceID, query: "?parentKind=folder&parentId=" + folderID[1]})
+	c.fail(t, "PageTemplateService_ListPageTemplates", request{token: owner, params: workspaceID, query: "?parentKind=list&parentId=here"}, 400, "VALIDATION_FAILED", "parentId", "parentKind")
+	started, _ := c.ok(t, "PageTemplateService_GetPageTemplateContent", request{token: owner, params: pageTemplateID, query: "?parentKind=folder&parentId=" + folderID[1]})
+	references := started.(map[string]any)["references"].([]any)
+	templateFileID := append(slices.Clone(pageTemplateID), field(t, references[len(references)-1], "id"))
+	c.ok(t, "PageTemplateService_CreatePageTemplateDownloadLink", request{token: owner, params: templateFileID, body: `{` + inFolder + `}`})
+	c.fail(t, "PageTemplateService_CreatePageTemplateDownloadLink", request{token: owner, params: append(slices.Clone(pageTemplateID), unknown)}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"title":"Copy","templateId":"` + pageTemplateID[1] + `",` + inFolder + `}`})
+	c.fail(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"title":"Copy","templateId":"` + unknown + `",` + inFolder + `}`}, 400, "VALIDATION_FAILED", "templateId")
+	revisingTemplate := request{token: owner, params: pageTemplateID, body: changing(pageTemplate, `"name":"Outline","content":{"type":"doc"}`)}
+	c.ok(t, "PageTemplateService_UpdatePageTemplate", revisingTemplate)
+	c.fail(t, "PageTemplateService_UpdatePageTemplate", revisingTemplate, 409, "PAGE_TEMPLATE_CHANGED")
+	c.fail(t, "PageTemplateService_UpdatePageTemplate", request{token: owner, params: pageTemplateID}, 400, "VALIDATION_FAILED", "updatedAt")
+	c.ok(t, "PageTemplateService_DeletePageTemplate", request{token: owner, params: pageTemplateID})
+	c.fail(t, "PageTemplateService_DeletePageTemplate", request{token: owner, params: pageTemplateID}, 404, "NOT_FOUND")
 	c.ok(t, "TrashService_DeletePage", request{token: owner, params: documentID})
 	c.fail(t, "TrashService_DeletePage", request{token: owner, params: documentID}, 404, "NOT_FOUND")
 

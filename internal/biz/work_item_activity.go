@@ -17,7 +17,10 @@ type ActivityKind string
 
 const (
 	ItemCreated ActivityKind = "created"
-	ItemUpdated ActivityKind = "updated"
+	// ItemCreatedBySchedule is ItemCreated by a RecurringWorkItem, whose responsible person is
+	// the actor.
+	ItemCreatedBySchedule ActivityKind = "created_by_schedule"
+	ItemUpdated           ActivityKind = "updated"
 	// ItemTransitioned is a change of the status by a transition, together with the fields
 	// that changed in the same request.
 	ItemTransitioned ActivityKind = "transitioned"

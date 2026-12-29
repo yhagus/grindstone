@@ -142,7 +142,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	relationships := &service.RelationshipService{Items: items.Items}
 	attachments := &service.AttachmentService{Attachments: newAttachments(cfg, logger, items.Items)}
 	comments := &service.CommentService{Comments: biz.CommentUsecase{Items: items.Items}}
-	recurring := &service.RecurringWorkItemService{Schedules: biz.RecurringItemUsecase{Repo: store, Audit: audit}}
+	recurring := &service.RecurringWorkItemService{Schedules: biz.RecurringItemUsecase{Repo: store, Audit: audit},
+		Occurrences: biz.OccurrenceUsecase{Repo: store, Items: items.Items, Audit: audit}}
 	timeEntries := &service.TimeEntryService{Entries: biz.TimeEntryUsecase{Items: items.Items}}
 	timesheets := &service.TimesheetService{Timesheets: newTimesheets(cfg, logger, store, outbox, audit)}
 	inbox := &service.InboxService{Inbox: biz.InboxUsecase{Repo: store}}
@@ -176,7 +177,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		servers = append(servers, transports...)
 	}
 	if role != roleAPI {
-		worker, cleanup, err := newWorker(cfg, logger, store, outbox, trash, channels, tel.Metrics)
+		worker, cleanup, err := newWorker(cfg, logger, store, outbox, trash, recurring.Occurrences, channels, tel.Metrics)
 		if err != nil {
 			return err
 		}
@@ -211,9 +212,9 @@ func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox,
 	return biz.NewOutbox(key)
 }
 
-// newWorker wires the dispatchers of the outbox, the Trash, the reminders, the notifications and the object storage
+// newWorker wires the dispatchers of the outbox, the Trash, the reminders, the recurring work items, the notifications and the object storage
 // and the queue processor. The returned cleanup closes the queue client after the worker stops.
-func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, trash biz.TrashUsecase, channels biz.NotificationChannels, jobs biz.JobRecorder) (*server.Worker, func(), error) {
+func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, trash biz.TrashUsecase, recurring biz.OccurrenceUsecase, channels biz.NotificationChannels, jobs biz.JobRecorder) (*server.Worker, func(), error) {
 	logger = logger.With("component", "worker")
 	queue := data.NewQueue(cfg.RedisAddr)
 	send := mail.LocalSender{}.Send
@@ -246,9 +247,11 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 		Interval: time.Duration(cfg.TrashCleanupIntervalSeconds) * time.Second}
 	reminders := &biz.ReminderDispatcher{Repo: store, Logger: logger,
 		Interval: time.Duration(cfg.ReminderDispatchIntervalSeconds) * time.Second}
+	occurrences := &biz.OccurrenceDispatcher{Occurrences: recurring, Logger: logger,
+		Interval: time.Duration(cfg.RecurrenceDispatchIntervalSeconds) * time.Second}
 	notifications := &biz.NotificationScheduler{Repo: store, Notifier: notifier, Logger: logger,
 		Interval: time.Duration(cfg.NotificationIntervalSeconds) * time.Second}
-	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge}, []server.Dispatcher{dispatcher, cleaner, reminders, notifications}
+	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge}, []server.Dispatcher{dispatcher, cleaner, reminders, occurrences, notifications}
 	if cfg.ValidateStorage() == nil {
 		objects := storage.New(cfg)
 		generator := &biz.TimesheetGenerator{Repo: store, Files: objects, Renderer: timesheet.Renderer{}, MaxRows: int(cfg.TimesheetMaxRows), Logger: logger}

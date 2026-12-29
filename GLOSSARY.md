@@ -110,6 +110,8 @@ _Avoid_ Issue, ticket, task
 
 **Schedule** — When a recurring work item is due: a pattern of dates, a start, perhaps an end, a time of day and the time zone in which these count. It can be paused.
 
+**Occurrence** — One date on which a schedule was due, with the work item that it brought or the reason why there is none. A failed one can be tried again after a repair, and never gets a second work item.
+
 **Responsible Person** — Who last saved or resumed a recurring work item. It creates work items with their access.
 
 ### Planning and reporting

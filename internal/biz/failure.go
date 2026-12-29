@@ -237,6 +237,8 @@ const (
 	InvalidTimeSpans Failure = "INVALID_TIME_SPANS"
 	// RecurringItemChanged rejects a change that started from an earlier state of the schedule.
 	RecurringItemChanged Failure = "RECURRING_WORK_ITEM_CHANGED"
+	// RecurringItemPaused stops another attempt to create a work item of a paused schedule.
+	RecurringItemPaused Failure = "RECURRING_WORK_ITEM_PAUSED"
 	// RecurrenceOver rejects a schedule without a date from now on.
 	RecurrenceOver Failure = "RECURRENCE_OVER"
 	// InvalidRecurrenceWeekdays rejects a pattern without the weekdays that it needs, or with

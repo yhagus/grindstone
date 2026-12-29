@@ -74,6 +74,8 @@ type Config struct {
 	TimesheetExportSeconds int32 `protobuf:"varint,37,opt,name=timesheet_export_seconds,json=timesheetExportSeconds,proto3" json:"timesheet_export_seconds,omitempty"`
 	// How many days of people in projects and work items a timesheet can have.
 	TimesheetMaxRows int32 `protobuf:"varint,38,opt,name=timesheet_max_rows,json=timesheetMaxRows,proto3" json:"timesheet_max_rows,omitempty"`
+	// Pause between two searches for recurring work items that are due.
+	RecurrenceDispatchIntervalSeconds int32 `protobuf:"varint,39,opt,name=recurrence_dispatch_interval_seconds,json=recurrenceDispatchIntervalSeconds,proto3" json:"recurrence_dispatch_interval_seconds,omitempty"`
 	// Browser and abuse controls. Numbered from 40 to leave room for other settings.
 	CorsOrigins []string  `protobuf:"bytes,40,rep,name=cors_origins,json=corsOrigins,proto3" json:"cors_origins,omitempty"`
 	TrustProxy  bool      `protobuf:"varint,41,opt,name=trust_proxy,json=trustProxy,proto3" json:"trust_proxy,omitempty"`
@@ -405,6 +407,13 @@ func (x *Config) GetTimesheetMaxRows() int32 {
 	return 0
 }
 
+func (x *Config) GetRecurrenceDispatchIntervalSeconds() int32 {
+	if x != nil {
+		return x.RecurrenceDispatchIntervalSeconds
+	}
+	return 0
+}
+
 func (x *Config) GetCorsOrigins() []string {
 	if x != nil {
 		return x.CorsOrigins
@@ -687,7 +696,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xcb\x14\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\x9c\x15\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -732,7 +741,8 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\"reminder_dispatch_interval_seconds\x18# \x01(\x05R\x1freminderDispatchIntervalSeconds\x12B\n" +
 	"\x1dnotification_interval_seconds\x18$ \x01(\x05R\x1bnotificationIntervalSeconds\x128\n" +
 	"\x18timesheet_export_seconds\x18% \x01(\x05R\x16timesheetExportSeconds\x12,\n" +
-	"\x12timesheet_max_rows\x18& \x01(\x05R\x10timesheetMaxRows\x12!\n" +
+	"\x12timesheet_max_rows\x18& \x01(\x05R\x10timesheetMaxRows\x12O\n" +
+	"$recurrence_dispatch_interval_seconds\x18' \x01(\x05R!recurrenceDispatchIntervalSeconds\x12!\n" +
 	"\fcors_origins\x18( \x03(\tR\vcorsOrigins\x12\x1f\n" +
 	"\vtrust_proxy\x18) \x01(\bR\n" +
 	"trustProxy\x12*\n" +

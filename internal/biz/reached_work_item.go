@@ -32,6 +32,9 @@ type ReachedWorkItem struct {
 	// source is the comment from which the work item was created, if there is one that the user
 	// may know. It is missing in a list of work items too.
 	source *SourceComment
+	// schedule is the schedule that created the work item, if one did. It is missing in a list of
+	// work items too.
+	schedule *SourceSchedule
 }
 
 // DescribedPeople returns those whom the description mentions and who may view the work item
@@ -48,6 +51,10 @@ func (i ReachedWorkItem) Following() bool { return i.isFollowing }
 // Source returns the comment from which the work item was created, except in a list of work items.
 // It is nil without one, and while the user may not view the work item with the comment.
 func (i ReachedWorkItem) Source() *SourceComment { return i.source }
+
+// Schedule returns the schedule that created the work item, nil without one and in a list of work
+// items.
+func (i ReachedWorkItem) Schedule() *SourceSchedule { return i.schedule }
 
 // Viewable reports whether the user may view the work item at all. Otherwise tell them
 // nothing about it but its ID and UpdatedAt, after a change that they could make.
@@ -203,6 +210,9 @@ func (i ReachedWorkItem) detailed(ctx context.Context, r itemDetailReader, actor
 		return ReachedWorkItem{}, err
 	}
 	if i.source, err = i.sourceComment(ctx, r, actor); err != nil {
+		return ReachedWorkItem{}, err
+	}
+	if i.schedule, err = i.sourceSchedule(ctx, r, actor); err != nil {
 		return ReachedWorkItem{}, err
 	}
 	i.transitions, err = r.TransitionsFrom(ctx, i.WorkspaceID, []string{i.Status.ID})

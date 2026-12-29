@@ -414,13 +414,20 @@ func testApprovalRoles(t *testing.T, a identityAdmin) {
 	member := s.roles(t)["Member"]
 	basics := all("folder.view", "work_item.view")
 	quality, reader := s.role(t, "Quality", basics...), s.role(t, "Reader", basics...)
-	_, dev := s.member(t, "roles-dev", member)
+	_, dev := s.member(t, "roles-dev", member, quality)
+	_, hana := s.member(t, "roles-hana", member, quality)
 	eve, eveToken := s.member(t, "roles-eve", quality)
 	fay, fayToken := s.member(t, "roles-fay", reader)
 	gil, gilToken := s.member(t, "roles-gil", quality)
 	_, edge := s.draw(t, s.flow, "Pending", "Done")
 	item := s.newItem(t, s.list.ID, "Release", "")
 	r, _ := s.requestApproval(t, dev, item.ID, requesting(edge, roleStep(2, quality), `{"threshold":1,"userIds":["`+eve+`"],"roleIds":["`+quality.ID+`"]}`), 201, "")
+
+	// The role makes nobody a reviewer of what they asked for themselves.
+	s.decide(t, dev, item.ID, r.ID, decision(1, 0, ""), 403, "AUTH_FORBIDDEN")
+	if s.approval(t, dev, item.ID, r.ID).CanDecide || !s.approval(t, hana, item.ID, r.ID).CanDecide {
+		t.Error("hana can decide by her role, and dev cannot, who asked")
+	}
 
 	// What counts are the roles at the moment of the decision, where the work item is.
 	s.replace(t, s.owner, s.w.ID, eve, []workspaceRole{reader}, []workspaceRole{quality}, 200, "")
@@ -443,8 +450,14 @@ func testApprovalRoles(t *testing.T, a identityAdmin) {
 	s.decide(t, eveToken, item.ID, both.ID, decision(1, 0, ""), 409, "APPROVAL_ALREADY_DECIDED")
 	s.requireReview(t, item.ID, both.ID, "1 pending: open (roles-eve approved)")
 
-	// Whoever left the workspace or lost the work item decides no more, and what they decided stays.
+	// Whoever submits the request again cannot decide either, beside who made it.
 	s.withdrawApproval(t, dev, item.ID, both.ID, 1, 200, "")
+	s.resubmit(t, hana, item.ID, both.ID, 1, "", 201, "")
+	s.decide(t, hana, item.ID, both.ID, decision(2, 0, ""), 403, "AUTH_FORBIDDEN")
+	s.decide(t, dev, item.ID, both.ID, decision(2, 0, ""), 403, "AUTH_FORBIDDEN")
+	s.withdrawApproval(t, dev, item.ID, both.ID, 2, 200, "")
+
+	// Whoever left the workspace or lost the work item decides no more, and what they decided stays.
 	last, _ := s.requestApproval(t, dev, item.ID, requesting(edge, `{"threshold":2,"userIds":["`+gil+`","`+eve+`"],"roleIds":["`+quality.ID+`"]}`), 201, "")
 	s.decide(t, eveToken, item.ID, last.ID, decision(1, 0, ""), 201, "")
 	s.replace(t, s.owner, s.w.ID, fay, nil, []workspaceRole{reader, quality}, 200, "")

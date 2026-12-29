@@ -212,6 +212,26 @@ func testLockOrder(t *testing.T) {
 		}
 		s.requirePageTree(t, s.owner, "WRITE: Plan")
 	})
+	// Nothing in the project names the user but the files of a template that they made there, so only
+	// these make the purge wait for them.
+	t.Run("the end of an account and a purge of the files of its page template", func(t *testing.T) {
+		for i, deletionFirst := range []bool{false, true} {
+			s := a.newPageTeam(t, fmt.Sprintf("purged-templates-%d", i))
+			files := []string{media("file", s.attachToPage(t, s.owner, s.page, "one.txt", "one").ID), media("file", s.attachToPage(t, s.owner, s.page, "two.txt", "two").ID)}
+			s.openEditor(t, a.base, s.owner, s.page).save(t, nodes(t, strings.Join(files, ",")))
+			id, token := s.team.member(t, fmt.Sprintf("template-maker-%d", i), s.roles(t)["Admin"])
+			s.newTemplate(t, token, "With files", ofPage(s.page)+","+ofProject(s.project))
+			purge := request("DELETE", s.path("trash/"+s.discard(t, s.owner, "project", s.project.ID)), "", s.owner, 204)
+			end := request("DELETE", "users/"+id, "", a.token, 204)
+			if deletionFirst {
+				meet(t, "users", id, end, purge)
+			} else {
+				meet(t, "users", id, purge, end)
+			}
+			s.requirePageTemplates(t, s.owner, "")
+			s.requireTrash(t, s.owner)
+		}
+	})
 	const rounds = 3
 
 	for round := range rounds {

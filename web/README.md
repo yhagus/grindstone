@@ -435,6 +435,7 @@ Work items always come from `POST …/work-item-query`, through `useWorkItemQuer
 - `app/utils/workItemExpressions.ts` holds a filter without any interface: its type as the API takes and stores it, the tree that somebody edits, the address and the paths of a refusal. `app/utils/workItemQueryFields.ts` says which fields there are and how they compare. It repeats `internal/biz/work_item_query_field.go`, so change both.
 - `<WorkItemFilterBuilder>` edits an expression wherever one is needed. The model changes when the user applies the edit. Give it the paths that `readQueryProblems()` finds in a refusal, and it marks these conditions and moves the focus there. A condition about a field that is gone, or that the user may not view, stays with its key until the user repairs or removes it.
 - `useWorkItemQuery()` can add a condition of the page to every request, such as the cycle that it shows, which the user can neither see nor drop. `<PlannedItemPages>` gives it that for the work items of a cycle or module and for those to add, and takes the paths of a refusal back to the filter of the user. Set `has-fixed-condition` on `<WorkItemQueryControls>` too, because the condition counts towards the limits. Without a `layout`, these controls offer neither groups nor properties, and `useWorkItemQueryAddress()` keeps the filter and the order of such a page.
+- `<WorkItemFilterFields>` is the same without a form and without the button that applies: the model is the tree of `startFilter()` and changes with every edit. Use it within a larger form, with `useFilterDraft()`, which keeps the expression of that form in step and finds the conditions of a refusal. `hasNoViewer` in the place leaves out Me, for an expression that nobody in particular looks through. `<WorkItemFilterSummary>` writes a filter in words.
 - `<WorkItemSortFields>` edits the order, up to three fields.
 - `useQueryFieldChoices()` has what a condition can name. It asks for the statuses at one list for each workflow, because not every member may list the workflows. Somebody who reaches only a folder of a project cannot find out its scale, so they can choose from the values of every scale of the workspace.
 - In the address, `?filter=` holds the expression as JSON and `?sort=priority,-due_date` the order.
@@ -584,7 +585,7 @@ Enter a value with `<CustomFieldInput>` wherever a work item has one. It takes t
 
 A change that takes statuses away from work items first shows its impact and asks for replacements. That is the removal of statuses in the designer, another default workflow in the settings of a project, and another workflow for a list:
 
-- `useImpactPreview()` loads the impact, always anew. `<WorkflowImpactSummary>` shows it, and `<StatusReplacementFields>` chooses a replacement for each status with work items, one by one or the same for all. What the user cannot open is only a number.
+- `useImpactPreview()` loads the impact, always anew. `<WorkflowImpactSummary>` shows it, and `<StatusReplacementFields>` chooses a replacement for each status with work items, one by one or the same for all. What the user cannot open is only a number. It also names the [automation rules](#automation) about the statuses that go, which need a repair afterwards.
 - Each status has `replacementIds`, the statuses that the user may choose. Without `workflow.manage`, these are the ones that reports count in the same way. `<StatusReplacementFields>` names the others and says who may choose them.
 - The replacements are stored as the user chose them. Read them with `readReplacement()` and `listReplacements()` in `app/utils/workflowImpact.ts`, which leave out what is no longer possible. The choices therefore survive every reload of the impact.
 - Send the `impactRevision` of the impact that the user saw. When the API answers `IMPACT_CHANGED`, `STATUS_REPLACEMENT_REQUIRED` or `STATUS_EFFECT_MISMATCH`, load the impact again, explain it with `useImpactRefusals()` and wait for a new confirmation.
@@ -599,6 +600,19 @@ Requirements and decisions about a transition read the same for a temporary and 
 - The page `check` offers only what the chosen transition asks for, and marks its result as outdated once something is different. A confirmation is a check of its own with `confirmed`. With a list, `useCheckedWorkflow()` asks what counts there. Whoever may not read the workflows opens the page from a list, as `check?list=<id>`.
 
 `<TransitionMatrix>` changes the grants of all roles and saves them together, up to `MOST_GRANT_CHANGES` at once. "Set several at once" applies to what the lists above the matrix leave in it, so to one role, one transition or everything. The designer, the matrix and the editor of a role change the same grants. `useTransitionGrants()` loads them for the first two. When the API answers `ROLE_CHANGED`, the page loads the current grants, and `useRebasedEdit()` puts the edits on top. `DELEGATION_EXCEEDED` also meets the owner, who has to give a transition to a role of their own first, and save that before passing it on.
+
+### Automation
+
+The workspace, each project, each folder and each list have a page `automation`, such as `/atlas/lists/<id>/automation`. Those with `automation.view` or `automation.manage` there find it in the navigation of the place. The [README of the API](../README.md#automation-rules) describes the rules themselves.
+
+- `<AutomationRules>` is that page for any place: its own rules, those from above, and `<AutomationEventPreview>`, which says what each rule would do about an event of one work item. A rule from above can be excluded from the open place there, and included again. One with `isHidden` says where it comes from and that its details are left out.
+- Every rule has its own page at `/atlas/automation/<id>`, wherever it belongs. `/atlas/automation/new` writes a new one, for the place that `?project=`, `?folder=` or `?list=` names. `useAutomationPlaces()` names these places, finds their addresses and says whether the user may manage rules there.
+- `<AutomationRuleFields>` holds everything that users edit of a rule. `<AutomationRuleCreation>` and `<AutomationRuleForm>` are the forms around it. `app/utils/automations.ts` turns a rule into the `AutomationContent` that these edit and back. To add an action or an event, give it its texts, its fields in `<AutomationActions>` or `<AutomationEventFields>`, and its cases there, which the type check then lists.
+- `readRuleProblems()` sorts the positions of a refusal and those in the `problems` of a stored rule alike, such as `definition.actions.0`. Each marks its part until the user edits that.
+- `listMissingGrants()` says which permissions a rule needs for what it does and does not have, and `<AutomationGrants>` adds them with one button. It repeats `internal/biz/automation_check.go`, and `OPEN_QUERY_FIELDS` repeats which fields need no permission, so change both.
+- When the API answers `AUTOMATION_RULE_CHANGED`, the form loads the current rule, and `useRebasedEdit()` puts the edit on top. An exclusion changes the rule too, but is saved at once and disturbs no edit.
+- Whoever may not view everything that a rule names gets it with `withheld`. The form then shows `<AutomationDefinitionSummary>` in place of the fields and never sends the definition, which would delete the missing part.
+- `<AutomationMatches>` shows the work items that a rule would act on now. With unsaved edits it asks about the draft, and otherwise about the stored rule, because only the API knows the exclusions that the user cannot open. No preview runs anything, and the page says so.
 
 ### Projects
 
@@ -620,7 +634,7 @@ A change of the settings sends only the edited fields and the `updatedAt` that t
 
 ### Folders and lists
 
-A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both addresses stay the same when it is renamed or moved. `<TreeNodePage>` is the frame of both pages.
+A folder is at `/atlas/folders/<id>` and a list at `/atlas/lists/<id>`. Both addresses stay the same when it is renamed or moved. `<TreeNodePage>` is the frame of both pages, and of the further pages below them, which `<FolderNavigation>` and `<ListNavigation>` link to.
 
 `useWorkspaceTree()` holds the projects, folders and lists of the open workspace that the user finds there, in one shared answer. The sidebar, the drawer, the breadcrumbs, the pages and the dialogs all read it:
 

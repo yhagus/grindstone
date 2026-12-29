@@ -156,6 +156,7 @@ func testTimesheets(t *testing.T) {
 	t.Run("estimates", func(t *testing.T) { testTimesheetEstimates(t, a) })
 	t.Run("files", func(t *testing.T) { testTimesheetFiles(t, a) })
 	t.Run("words in files", func(t *testing.T) { testTimesheetWords(t, a) })
+	t.Run("other separators in files", func(t *testing.T) { testTimesheetSeparators(t, a) })
 	t.Run("access to files", func(t *testing.T) { testTimesheetFileAccess(t, a) })
 	t.Run("the end of files", func(t *testing.T) { testTimesheetExpiry(t, a, store) })
 	t.Run("limits", func(t *testing.T) { testTimesheetLimits(t, a) })

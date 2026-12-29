@@ -90,6 +90,7 @@ func testTimeTracking(t *testing.T) {
 	t.Run("work that is set aside", func(t *testing.T) { testTimeSetAside(t, a) })
 	t.Run("moved work", func(t *testing.T) { testMovedTime(t, a) })
 	t.Run("people who leave", func(t *testing.T) { testTimeOfLeavers(t, a) })
+	t.Run("a disabled person", func(t *testing.T) { testTimeOfDisabled(t, a) })
 	t.Run("live", func(t *testing.T) { testLiveTime(t, a) })
 }
 
@@ -612,6 +613,50 @@ func testTimeOfLeavers(t *testing.T, a identityAdmin) {
 		t.Errorf("ended %+v, want it recorded", ended)
 	}
 	s.purge(t, s.owner, s.discard(t, s.owner, "work_item", item.ID), 204, "")
+}
+
+// testTimeOfDisabled disables the Staff identity of somebody whose timers run in two workspaces.
+func testTimeOfDisabled(t *testing.T, a identityAdmin) {
+	s, other := a.newTimedWorkplace(t, "time-disabled", "HERE"), a.newTimedWorkplace(t, "time-disabled-too", "THERE")
+	ada, token := s.member(t, "time-disabled-ada", s.roles(t)["Member"])
+	s.state.AddMember(t, other.w.ID, ada)
+	other.assign(t, other.w.ID, ada, other.roles(t)["Member"])
+	_, bob := s.member(t, "time-disabled-bob", s.roles(t)["Member"])
+	item, there := s.newItem(t, s.list.ID, "Ship", ""), other.newItem(t, other.list.ID, "Ship", "")
+	timer := s.startTimer(t, token, item.ID, "", 201, "")
+	other.startTimer(t, token, there.ID, "", 201, "")
+	s.startTimer(t, bob, item.ID, "", 201, "")
+	s.startTimer(t, s.owner, item.ID, "", 201, "")
+	a.state.PassTime(t, timer.ID, 10*time.Minute)
+
+	// What leaves the person able to work leaves the timer alone.
+	set := func(id, identity string, enabled bool, by string, status int, code string) {
+		t.Helper()
+		apiHTTP(t, a.base, "PUT", "users/"+id+"/identities/"+identity, enabledBody(enabled), by, status, code)
+	}
+	set(ada, "administrator", false, a.token, 200, "")
+	set(ada, "staff", false, bob, 403, "AUTH_FORBIDDEN")
+	set(s.w.OwnerID, "staff", false, a.token, 409, "WORKSPACE_OWNER_PROTECTED")
+	s.requireTimer(t, token, "running")
+	s.requireTimer(t, s.owner, "running")
+
+	set(ada, "staff", false, a.token, 200, "")
+	for what, left := range map[string]timeEntries{"one workspace": s.time(t, s.owner, item.ID, ""), "the other one": other.time(t, other.owner, there.ID, "")} {
+		n := slices.IndexFunc(left.Items, func(e timeEntry) bool { return e.Person != nil && e.Person.ID == ada })
+		if n < 0 || left.Items[n].State != "paused" {
+			t.Errorf("%s has %+v, want the timer of Ada paused", what, left.Items)
+		}
+	}
+	s.requireTimer(t, bob, "running")
+
+	set(ada, "staff", true, a.token, 200, "")
+	token = a.signIn(t, "time-disabled-ada").AccessToken
+	other.requireTimer(t, token, "paused")
+	paused := s.requireTimer(t, token, "paused")
+	if paused.minutes() != "10" {
+		t.Errorf("the timer is %+v, want the 10 minutes before the end of the identity", paused)
+	}
+	s.clock(t, token, "resume", item.ID, paused, 200, "")
 }
 
 // timersOn returns the open timer of the owner of token on the work item.

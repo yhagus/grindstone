@@ -93,6 +93,11 @@ func setIdentity(tx *gorm.DB, userID string, kind biz.IdentityType, enabled bool
 	if err != nil || enabled {
 		return err
 	}
+	if kind == biz.StaffIdentity {
+		if err := pauseTimers(tx, "entry.user_id = @user", map[string]any{"user": userID}); err != nil {
+			return err
+		}
+	}
 	return tx.Model(&session{}).Where("user_id = ? AND active_identity = ? AND revoked_at IS NULL", userID, kind).
 		Update("identity_generation", gorm.Expr("identity_generation + 1")).Error
 }

@@ -49,6 +49,14 @@
       "description": "AttachmentService attaches private files to the work items of a workspace. The browser\nsends the bytes to the object storage itself, through a link for one object."
     },
     {
+      "name": "WorkspaceRoleService",
+      "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
+    },
+    {
+      "name": "AutomationService",
+      "description": "AutomationService keeps the rules that act on work items after an event. A rule belongs to a\nworkspace, a project, a folder or a list and applies there and below. It acts with its own\ngrants, whoever caused the event."
+    },
+    {
       "name": "CustomFieldService",
       "description": "CustomFieldService shows and changes the custom fields that a workspace defines."
     },
@@ -131,10 +139,6 @@
     {
       "name": "RelationshipService",
       "description": "RelationshipService links the work items of a workspace."
-    },
-    {
-      "name": "WorkspaceRoleService",
-      "description": "WorkspaceRoleService manages the roles of a workspace and who holds them at\neach scope. The roles of the installation belong to api.role.v1."
     },
     {
       "name": "WorkItemDisplayService",
@@ -1746,6 +1750,413 @@
         ],
         "tags": [
           "WorkspaceService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules": {
+      "get": {
+        "summary": "ListAutomationRules returns the rules that apply in one place, also those from above.",
+        "description": "Lists the automation rules that apply in a project, folder or list, or in the workspace without any of them: its own and those from above, from the workspace down. Rules from above do not reach into a private project or a restricted folder. Needs automation.view or automation.manage at the place. A rule from a place where the caller holds neither is hidden: it has only its ID, its state and, if they reach it, its place. Answers 404 NOT_FOUND for a place that the caller does not reach.",
+        "operationId": "AutomationService_ListAutomationRules",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAutomationRulesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "description": "At most one of projectId, folderId and listId.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "folderId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      },
+      "post": {
+        "description": "Adds a rule with an automation identity of its own, disabled unless enabled is true. Needs automation.manage at the place. The grants can be work_item.view, work_item.view_field, work_item.edit_field and comment.create with the condition ALL, and have to cover the rule: work_item.view always, view_field for each field in the trigger and the filter, comment.create for a comment, edit_field for assignees with view_field for primary_assignee to assign, and edit_field for due_date with view_field for start_date to set a due date. Fails with 403 DELEGATION_EXCEEDED unless the caller holds each of them at the place and wherever the rule reaches below it, with 400 VALIDATION_FAILED on each wrong position at once, such as definition.trigger.toStatusId, definition.filter.all.0.condition.field, definition.actions.1.userIds.0, grants and exclusions.0, on projectId, folderId and listId for more than one place, on name when the place has 100 rules already, and with 409 PROJECT_ARCHIVED. Something that is hidden from the caller, that is of another workspace and that does not exist get the same answer.",
+        "operationId": "AutomationService_CreateAutomationRule",
+        "responses": {
+          "201": {
+            "description": "The rule was created.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRule"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AutomationServiceCreateAutomationRuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/preview": {
+      "post": {
+        "summary": "PreviewAutomationRule finds the work items of a rule that nobody saved.",
+        "description": "Finds the work items that a rule with this place, filter, grants and exclusions would act on, without saving it. Only those count that both the rule and the caller may view, with every field in the filter. It changes nothing and leaves no trace. Needs automation.manage at the place, and fails with 400 VALIDATION_FAILED on positions such as filter.all.0.condition.field.",
+        "operationId": "AutomationService_PreviewAutomationRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationMatches"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AutomationServicePreviewAutomationRuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}": {
+      "get": {
+        "description": "Returns a rule. Needs automation.view or automation.manage at its place. problems names what keeps it from doing anything, such as a status that was retired or a grant that is missing. withheld names the parts of the definition that are missing because they name something that the caller may not view.",
+        "operationId": "AutomationService_GetAutomationRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRule"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      },
+      "delete": {
+        "description": "Deletes a rule with its automation identity. Needs automation.manage at its place, and fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "AutomationService_DeleteAutomationRule",
+        "responses": {
+          "204": {
+            "description": "The rule was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs automation.manage at the place of the rule. A grant that is new needs the same grant of the caller, and another definition needs all that the rule holds afterwards, or it fails with 403 DELEGATION_EXCEEDED. Taking grants away and disabling the rule needs neither. Another definition, and enabling the rule, checks the whole rule as its creation does. Fails with 409 AUTOMATION_RULE_CHANGED when the rule changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "AutomationService_UpdateAutomationRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRule"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AutomationServiceUpdateAutomationRuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/exclusions": {
+      "delete": {
+        "description": "Lets a rule work in a branch again. It needs and answers what the exclusion does.",
+        "operationId": "AutomationService_IncludeInAutomationRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRule"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "description": "At most one of projectId, folderId and listId.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "folderId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "listId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      },
+      "put": {
+        "summary": "ExcludeFromAutomationRule keeps a rule away from one branch below its place.",
+        "description": "Keeps a rule away from a project, folder or list below its place, with everything in it. automation.manage at that branch is enough, without any right to the rule. So is automation.manage at the place of the rule. Repeating it changes nothing. Returns the rule as the branch finds it. Fails with 400 VALIDATION_FAILED on projectId, folderId and listId unless they name one place below that of the rule, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "AutomationService_ExcludeFromAutomationRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationRule"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/AutomationServiceExcludeFromAutomationRuleBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/matches": {
+      "get": {
+        "summary": "ListAutomationMatches finds the work items of a saved rule.",
+        "description": "Finds the work items that a saved rule would act on now, enabled or not, as the preview of an unsaved one does. Needs automation.view or automation.manage at its place.",
+        "operationId": "AutomationService_ListAutomationMatches",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AutomationMatches"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "description": "How many work items to return. 20 without a choice.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AutomationService"
         ]
       }
     },
@@ -8777,6 +9188,54 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-preview": {
+      "post": {
+        "summary": "PreviewAutomationEvent tells what each rule would do about an event of one work item.",
+        "description": "Tells for each rule that applies where a work item is what it would do about an event, judging the filter by the work item as it is now. It changes nothing and leaves no trace. Needs automation.view or automation.manage at the list and a view of the work item. Fails with 400 VALIDATION_FAILED on event unless it has what its kind needs.",
+        "operationId": "AutomationService_PreviewAutomationEvent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PreviewAutomationEventResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AutomationServicePreviewAutomationEventBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comment-threads": {
       "get": {
         "description": "Lists the discussion of a work item: the pinned threads first, and otherwise the newest first, each with its 5 latest replies. Needs work_item.view there. canComment and the other rights take into account that nothing changes while the work item or its project is archived. Answers 404 NOT_FOUND for a work item that the caller may not view.",
@@ -9965,7 +10424,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/workflows": {
       "get": {
-        "description": "Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or project.create in the whole workspace, or membership.assign_roles, project.update or list.update anywhere in it. Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list.",
+        "description": "Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or project.create in the whole workspace, or membership.assign_roles, project.update, list.update or automation.manage anywhere in it. Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list.",
         "operationId": "WorkflowService_ListWorkflows",
         "responses": {
           "200": {
@@ -10808,6 +11267,149 @@
         "availableBytes"
       ]
     },
+    "AutomationServiceCreateAutomationRuleBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Disabled without a choice."
+        },
+        "definition": {
+          "$ref": "#/definitions/v1AutomationDefinition"
+        },
+        "grants": {
+          "$ref": "#/definitions/v1WorkspaceGrants"
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationBranch"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "definition",
+        "grants"
+      ]
+    },
+    "AutomationServiceExcludeFromAutomationRuleBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "AutomationServicePreviewAutomationEventBody": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "$ref": "#/definitions/v1AutomationEvent",
+          "description": "Without from_status_id the work item comes from its present status."
+        }
+      },
+      "required": [
+        "event"
+      ]
+    },
+    "AutomationServicePreviewAutomationRuleBody": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "grants": {
+          "$ref": "#/definitions/v1WorkspaceGrants"
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationBranch"
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many work items to return. 20 without a choice."
+        }
+      },
+      "required": [
+        "grants"
+      ]
+    },
+    "AutomationServiceUpdateAutomationRuleBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the rule that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "definition": {
+          "$ref": "#/definitions/v1AutomationDefinition",
+          "description": "It replaces the whole former one."
+        },
+        "grants": {
+          "$ref": "#/definitions/v1WorkspaceGrants",
+          "description": "They replace all former ones."
+        }
+      },
+      "description": "UpdateAutomationRuleRequest changes the fields that are present.",
+      "required": [
+        "updatedAt"
+      ]
+    },
     "ChangeChangedField": {
       "type": "object",
       "properties": {
@@ -11364,6 +11966,8 @@
             "field.manage",
             "cycle.manage",
             "module.manage",
+            "automation.view",
+            "automation.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -12222,6 +12826,31 @@
       "required": [
         "scopeId",
         "roleIds"
+      ]
+    },
+    "PreviewAutomationEventResponseOutcome": {
+      "type": "object",
+      "properties": {
+        "rule": {
+          "$ref": "#/definitions/v1AutomationRule"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "matched",
+            "disabled",
+            "excluded",
+            "broken",
+            "other_event",
+            "conditions_not_met",
+            "withheld"
+          ],
+          "description": "matched, disabled, excluded, broken, other_event, conditions_not_met or withheld."
+        }
+      },
+      "required": [
+        "rule",
+        "outcome"
       ]
     },
     "ProjectServiceArchiveProjectBody": {
@@ -13254,6 +13883,8 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "automation.view",
+              "automation.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -13344,6 +13975,8 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "automation.view",
+              "automation.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -14633,23 +15266,6 @@
         "$ref": "#/definitions/v1WorkItemViewTransition"
       }
     },
-    "WorkflowImpactPlace": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "description": "Place is a project or list.",
-      "required": [
-        "id",
-        "name"
-      ]
-    },
     "WorkflowServiceAddWorkflowStatusBody": {
       "type": "object",
       "properties": {
@@ -15286,6 +15902,291 @@
       "required": [
         "items",
         "canAdd"
+      ]
+    },
+    "v1AutomationAction": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "assign",
+            "comment",
+            "notify",
+            "set_due_date"
+          ]
+        },
+        "userIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "The members to add to the assignees, or to notify. Only for assign and notify."
+        },
+        "text": {
+          "type": "string",
+          "description": "The body of the comment. Only for comment."
+        },
+        "days": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many days after the event the work item is due, in the time zone of the rule."
+        }
+      },
+      "description": "AutomationAction is one thing that a rule does to the work item.",
+      "required": [
+        "kind"
+      ]
+    },
+    "v1AutomationBranch": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "At most one of projectId, folderId and listId."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "description": "AutomationBranch is exactly one of a project, a folder and a list."
+    },
+    "v1AutomationDefinition": {
+      "type": "object",
+      "properties": {
+        "trigger": {
+          "$ref": "#/definitions/v1AutomationEvent",
+          "description": "Required in a request. Absent in a reply that withholds it."
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression",
+          "description": "As in a query of work items, but without me. Absent for every work item."
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationAction"
+          },
+          "description": "In this order."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "An IANA name. Without a choice that of the project, and UTC for the workspace."
+        }
+      },
+      "description": "AutomationDefinition says when a rule acts and what it does.",
+      "required": [
+        "actions"
+      ]
+    },
+    "v1AutomationEvent": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "work_item.created",
+            "status.entered",
+            "field.changed"
+          ]
+        },
+        "fromStatusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Only for status.entered. Absent for any former status."
+        },
+        "toStatusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Only for status.entered, which needs it."
+        },
+        "field": {
+          "type": "string",
+          "description": "The key of a field. Only for field.changed, which needs it."
+        }
+      },
+      "description": "AutomationEvent is what starts a rule.",
+      "required": [
+        "kind"
+      ]
+    },
+    "v1AutomationMatches": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationMatchesItem"
+          },
+          "description": "The newest first."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Every one that matches, whatever limit is."
+        },
+        "withheld": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Those of the AutomationRule. While there is any problem, or definition.filter is withheld,\nthere are no items."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "AutomationMatches are the work items that a rule would act on now, as far as both the rule\nand the caller may view them.",
+      "required": [
+        "items",
+        "total",
+        "withheld",
+        "problems"
+      ]
+    },
+    "v1AutomationMatchesItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
+      ]
+    },
+    "v1AutomationRule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the rule comes from a place where the caller may not see any."
+        },
+        "name": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/definitions/v1AutomationRulePlace"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "isExcluded": {
+          "type": "boolean",
+          "description": "Whether the rule leaves out the place that the caller asked about. Always false otherwise."
+        },
+        "definition": {
+          "$ref": "#/definitions/v1AutomationDefinition",
+          "description": "Absent for a hidden rule."
+        },
+        "withheld": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The parts of the definition that are missing because they name something that the caller may not view, such as definition.filter."
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkspaceGrant"
+          },
+          "description": "What the rule may do, in its place and below."
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationRulePlace"
+          }
+        },
+        "hiddenExclusions": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many exclusions the caller does not reach."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The positions that keep the rule from doing anything, such as definition.actions.0."
+        },
+        "canEdit": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent for a hidden rule."
+        }
+      },
+      "required": [
+        "id",
+        "isHidden",
+        "name",
+        "place",
+        "enabled",
+        "isExcluded",
+        "withheld",
+        "grants",
+        "exclusions",
+        "hiddenExclusions",
+        "problems",
+        "canEdit"
+      ]
+    },
+    "v1AutomationRulePlace": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "project",
+            "folder",
+            "list"
+          ],
+          "description": "workspace, project, folder or list."
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent for a place that the caller does not reach."
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "Place is where the rule belongs, or a branch below that it leaves out.",
+      "required": [
+        "kind"
       ]
     },
     "v1BranchIds": {
@@ -16861,6 +17762,14 @@
         "limit"
       ]
     },
+    "v1ListAutomationRulesResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1AutomationRule"
+      },
+      "description": "From the workspace down, and the oldest first in each place."
+    },
     "v1ListCommentThreadsResponse": {
       "type": "object",
       "properties": {
@@ -18077,6 +18986,8 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "automation.view",
+              "automation.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -18460,6 +19371,14 @@
         "singleKeyShortcuts"
       ]
     },
+    "v1PreviewAutomationEventResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/PreviewAutomationEventResponseOutcome"
+      },
+      "description": "Every rule that applies where the work item is, in the order of ListAutomationRules."
+    },
     "v1ProjectView": {
       "type": "object",
       "properties": {
@@ -18533,6 +19452,8 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "automation.view",
+              "automation.manage",
               "page.view",
               "page.create",
               "comment.create",
@@ -21439,7 +22360,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/WorkflowImpactPlace"
+            "$ref": "#/definitions/v1WorkflowImpactPlace"
           },
           "description": "By name."
         },
@@ -21452,7 +22373,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/WorkflowImpactPlace"
+            "$ref": "#/definitions/v1WorkflowImpactPlace"
           },
           "description": "By name."
         },
@@ -21475,6 +22396,19 @@
             "type": "object",
             "$ref": "#/definitions/v1WorkflowImpactTransition"
           }
+        },
+        "automationRules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WorkflowImpactPlace"
+          },
+          "description": "The automation rules that name one of statuses, by name. They do nothing until somebody\nrepairs them when the status is retired."
+        },
+        "hiddenAutomationRules": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Those that the caller may not see."
         }
       },
       "description": "WorkflowImpact is what retiring statuses, or giving a project or list another workflow,\ntouches. What is in the Trash and what the caller may not see is only counted.",
@@ -21485,7 +22419,26 @@
         "lists",
         "hiddenLists",
         "statuses",
-        "transitions"
+        "transitions",
+        "automationRules",
+        "hiddenAutomationRules"
+      ]
+    },
+    "v1WorkflowImpactPlace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "Place is a project, a list or an automation rule.",
+      "required": [
+        "id",
+        "name"
       ]
     },
     "v1WorkflowImpactStatus": {
@@ -21712,6 +22665,8 @@
             "field.manage",
             "cycle.manage",
             "module.manage",
+            "automation.view",
+            "automation.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -21862,6 +22817,8 @@
             "field.manage",
             "cycle.manage",
             "module.manage",
+            "automation.view",
+            "automation.manage",
             "page.view",
             "page.create",
             "comment.create",
@@ -22098,6 +23055,7 @@
             "WORK_ITEM_DRAFT_USED",
             "WORK_ITEM_TEMPLATE_CHANGED",
             "SAVED_VIEW_CHANGED",
+            "AUTOMATION_RULE_CHANGED",
             "RELATIONSHIP_KIND_CHANGED",
             "RELATIONSHIP_KIND_NAME_TAKEN",
             "RELATIONSHIP_KIND_IN_USE",

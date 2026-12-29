@@ -940,10 +940,15 @@ type WorkflowImpact struct {
 	Lists       []*WorkflowImpact_Place `protobuf:"bytes,4,rep,name=lists,proto3" json:"lists,omitempty"`
 	HiddenLists int32                   `protobuf:"varint,5,opt,name=hidden_lists,json=hiddenLists,proto3" json:"hidden_lists,omitempty"`
 	// In the order of the workflow.
-	Statuses      []*WorkflowImpact_Status     `protobuf:"bytes,6,rep,name=statuses,proto3" json:"statuses,omitempty"`
-	Transitions   []*WorkflowImpact_Transition `protobuf:"bytes,7,rep,name=transitions,proto3" json:"transitions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Statuses    []*WorkflowImpact_Status     `protobuf:"bytes,6,rep,name=statuses,proto3" json:"statuses,omitempty"`
+	Transitions []*WorkflowImpact_Transition `protobuf:"bytes,7,rep,name=transitions,proto3" json:"transitions,omitempty"`
+	// The automation rules that name one of statuses, by name. They do nothing until somebody
+	// repairs them when the status is retired.
+	AutomationRules []*WorkflowImpact_Place `protobuf:"bytes,8,rep,name=automation_rules,json=automationRules,proto3" json:"automation_rules,omitempty"`
+	// Those that the caller may not see.
+	HiddenAutomationRules int32 `protobuf:"varint,9,opt,name=hidden_automation_rules,json=hiddenAutomationRules,proto3" json:"hidden_automation_rules,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *WorkflowImpact) Reset() {
@@ -1023,6 +1028,20 @@ func (x *WorkflowImpact) GetTransitions() []*WorkflowImpact_Transition {
 		return x.Transitions
 	}
 	return nil
+}
+
+func (x *WorkflowImpact) GetAutomationRules() []*WorkflowImpact_Place {
+	if x != nil {
+		return x.AutomationRules
+	}
+	return nil
+}
+
+func (x *WorkflowImpact) GetHiddenAutomationRules() int32 {
+	if x != nil {
+		return x.HiddenAutomationRules
+	}
+	return 0
 }
 
 // StatusReplacements name each status once.
@@ -2227,7 +2246,7 @@ func (x *CreateWorkflowRequest_Status) GetCategoryId() string {
 	return ""
 }
 
-// Place is a project or list.
+// Place is a project, a list or an automation rule.
 type WorkflowImpact_Place struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -3015,7 +3034,7 @@ const file_api_workspace_v1_workflow_proto_rawDesc = "" +
 	"workflowId\x12A\n" +
 	"\n" +
 	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x12=\n" +
-	"\x03ids\x18\x04 \x01(\v2#.api.workspace.v1.WorkflowStatusIdsB\x06\xbaH\x03\xc8\x01\x01R\x03ids\"\xbe\x05\n" +
+	"\x03ids\x18\x04 \x01(\v2#.api.workspace.v1.WorkflowStatusIdsB\x06\xbaH\x03\xc8\x01\x01R\x03ids\"\xc9\x06\n" +
 	"\x0eWorkflowImpact\x12'\n" +
 	"\x0fimpact_revision\x18\x01 \x01(\tR\x0eimpactRevision\x12B\n" +
 	"\bprojects\x18\x02 \x03(\v2&.api.workspace.v1.WorkflowImpact.PlaceR\bprojects\x12'\n" +
@@ -3023,7 +3042,9 @@ const file_api_workspace_v1_workflow_proto_rawDesc = "" +
 	"\x05lists\x18\x04 \x03(\v2&.api.workspace.v1.WorkflowImpact.PlaceR\x05lists\x12!\n" +
 	"\fhidden_lists\x18\x05 \x01(\x05R\vhiddenLists\x12C\n" +
 	"\bstatuses\x18\x06 \x03(\v2'.api.workspace.v1.WorkflowImpact.StatusR\bstatuses\x12M\n" +
-	"\vtransitions\x18\a \x03(\v2+.api.workspace.v1.WorkflowImpact.TransitionR\vtransitions\x1a+\n" +
+	"\vtransitions\x18\a \x03(\v2+.api.workspace.v1.WorkflowImpact.TransitionR\vtransitions\x12Q\n" +
+	"\x10automation_rules\x18\b \x03(\v2&.api.workspace.v1.WorkflowImpact.PlaceR\x0fautomationRules\x126\n" +
+	"\x17hidden_automation_rules\x18\t \x01(\x05R\x15hiddenAutomationRules\x1a+\n" +
 	"\x05Place\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x1ax\n" +
@@ -3280,61 +3301,62 @@ var file_api_workspace_v1_workflow_proto_depIdxs = []int32{
 	33, // 12: api.workspace.v1.WorkflowImpact.lists:type_name -> api.workspace.v1.WorkflowImpact.Place
 	34, // 13: api.workspace.v1.WorkflowImpact.statuses:type_name -> api.workspace.v1.WorkflowImpact.Status
 	35, // 14: api.workspace.v1.WorkflowImpact.transitions:type_name -> api.workspace.v1.WorkflowImpact.Transition
-	15, // 15: api.workspace.v1.StatusReplacements.values:type_name -> api.workspace.v1.StatusReplacement
-	45, // 16: api.workspace.v1.RetireStatusesRequest.updated_at:type_name -> google.protobuf.Timestamp
-	36, // 17: api.workspace.v1.RetireStatusesRequest.statuses:type_name -> api.workspace.v1.RetireStatusesRequest.Status
-	45, // 18: api.workspace.v1.AddWorkflowTransitionRequest.updated_at:type_name -> google.protobuf.Timestamp
-	21, // 19: api.workspace.v1.TransitionRequirements.values:type_name -> api.workspace.v1.TransitionRequirement
-	45, // 20: api.workspace.v1.UpdateTransitionRequirementsRequest.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 21: api.workspace.v1.UpdateTransitionRequirementsRequest.requirements:type_name -> api.workspace.v1.TransitionRequirements
-	38, // 22: api.workspace.v1.CheckTransitionRequest.item:type_name -> api.workspace.v1.CheckTransitionRequest.Item
-	41, // 23: api.workspace.v1.TransitionCheckView.requirements:type_name -> api.workspace.v1.TransitionCheckView.Requirement
-	42, // 24: api.workspace.v1.TransitionGrantsView.roles:type_name -> api.workspace.v1.TransitionGrantsView.Role
-	43, // 25: api.workspace.v1.TransitionGrantsView.grants:type_name -> api.workspace.v1.TransitionGrantsView.Grant
-	44, // 26: api.workspace.v1.UpdateTransitionGrantsRequest.changes:type_name -> api.workspace.v1.UpdateTransitionGrantsRequest.Change
-	0,  // 27: api.workspace.v1.WorkflowView.Transition.requirements:type_name -> api.workspace.v1.TransitionRequirementView
-	39, // 28: api.workspace.v1.CheckTransitionRequest.Item.fields:type_name -> api.workspace.v1.CheckTransitionRequest.Item.FieldsEntry
-	40, // 29: api.workspace.v1.CheckTransitionRequest.Item.custom_fields:type_name -> api.workspace.v1.CheckTransitionRequest.Item.CustomFieldsEntry
-	37, // 30: api.workspace.v1.CheckTransitionRequest.Item.children:type_name -> api.workspace.v1.CheckTransitionRequest.SubItem
-	28, // 31: api.workspace.v1.UpdateTransitionGrantsRequest.Change.conditions:type_name -> api.workspace.v1.GrantConditions
-	28, // 32: api.workspace.v1.UpdateTransitionGrantsRequest.Change.expected_conditions:type_name -> api.workspace.v1.GrantConditions
-	2,  // 33: api.workspace.v1.WorkflowService.ListWorkflows:input_type -> api.workspace.v1.ListWorkflowsRequest
-	4,  // 34: api.workspace.v1.WorkflowService.CreateWorkflow:input_type -> api.workspace.v1.CreateWorkflowRequest
-	5,  // 35: api.workspace.v1.WorkflowService.GetWorkflow:input_type -> api.workspace.v1.GetWorkflowRequest
-	6,  // 36: api.workspace.v1.WorkflowService.UpdateWorkflow:input_type -> api.workspace.v1.UpdateWorkflowRequest
-	7,  // 37: api.workspace.v1.WorkflowService.DeleteWorkflow:input_type -> api.workspace.v1.DeleteWorkflowRequest
-	9,  // 38: api.workspace.v1.WorkflowService.AddWorkflowStatus:input_type -> api.workspace.v1.AddWorkflowStatusRequest
-	10, // 39: api.workspace.v1.WorkflowService.UpdateWorkflowStatus:input_type -> api.workspace.v1.UpdateWorkflowStatusRequest
-	12, // 40: api.workspace.v1.WorkflowService.ArrangeWorkflowStatuses:input_type -> api.workspace.v1.ArrangeWorkflowStatusesRequest
-	16, // 41: api.workspace.v1.WorkflowService.PreviewStatusRetirement:input_type -> api.workspace.v1.PreviewStatusRetirementRequest
-	17, // 42: api.workspace.v1.WorkflowService.RetireStatuses:input_type -> api.workspace.v1.RetireStatusesRequest
-	18, // 43: api.workspace.v1.WorkflowService.AddWorkflowTransition:input_type -> api.workspace.v1.AddWorkflowTransitionRequest
-	19, // 44: api.workspace.v1.WorkflowService.DeleteWorkflowTransition:input_type -> api.workspace.v1.DeleteWorkflowTransitionRequest
-	23, // 45: api.workspace.v1.WorkflowService.UpdateTransitionRequirements:input_type -> api.workspace.v1.UpdateTransitionRequirementsRequest
-	24, // 46: api.workspace.v1.WorkflowService.CheckTransition:input_type -> api.workspace.v1.CheckTransitionRequest
-	27, // 47: api.workspace.v1.WorkflowService.GetTransitionGrants:input_type -> api.workspace.v1.GetTransitionGrantsRequest
-	29, // 48: api.workspace.v1.WorkflowService.UpdateTransitionGrants:input_type -> api.workspace.v1.UpdateTransitionGrantsRequest
-	3,  // 49: api.workspace.v1.WorkflowService.ListWorkflows:output_type -> api.workspace.v1.ListWorkflowsResponse
-	1,  // 50: api.workspace.v1.WorkflowService.CreateWorkflow:output_type -> api.workspace.v1.WorkflowView
-	1,  // 51: api.workspace.v1.WorkflowService.GetWorkflow:output_type -> api.workspace.v1.WorkflowView
-	1,  // 52: api.workspace.v1.WorkflowService.UpdateWorkflow:output_type -> api.workspace.v1.WorkflowView
-	8,  // 53: api.workspace.v1.WorkflowService.DeleteWorkflow:output_type -> api.workspace.v1.DeleteWorkflowResponse
-	1,  // 54: api.workspace.v1.WorkflowService.AddWorkflowStatus:output_type -> api.workspace.v1.WorkflowView
-	1,  // 55: api.workspace.v1.WorkflowService.UpdateWorkflowStatus:output_type -> api.workspace.v1.WorkflowView
-	1,  // 56: api.workspace.v1.WorkflowService.ArrangeWorkflowStatuses:output_type -> api.workspace.v1.WorkflowView
-	13, // 57: api.workspace.v1.WorkflowService.PreviewStatusRetirement:output_type -> api.workspace.v1.WorkflowImpact
-	1,  // 58: api.workspace.v1.WorkflowService.RetireStatuses:output_type -> api.workspace.v1.WorkflowView
-	1,  // 59: api.workspace.v1.WorkflowService.AddWorkflowTransition:output_type -> api.workspace.v1.WorkflowView
-	20, // 60: api.workspace.v1.WorkflowService.DeleteWorkflowTransition:output_type -> api.workspace.v1.DeleteWorkflowTransitionResponse
-	1,  // 61: api.workspace.v1.WorkflowService.UpdateTransitionRequirements:output_type -> api.workspace.v1.WorkflowView
-	25, // 62: api.workspace.v1.WorkflowService.CheckTransition:output_type -> api.workspace.v1.TransitionCheckView
-	26, // 63: api.workspace.v1.WorkflowService.GetTransitionGrants:output_type -> api.workspace.v1.TransitionGrantsView
-	26, // 64: api.workspace.v1.WorkflowService.UpdateTransitionGrants:output_type -> api.workspace.v1.TransitionGrantsView
-	49, // [49:65] is the sub-list for method output_type
-	33, // [33:49] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	33, // 15: api.workspace.v1.WorkflowImpact.automation_rules:type_name -> api.workspace.v1.WorkflowImpact.Place
+	15, // 16: api.workspace.v1.StatusReplacements.values:type_name -> api.workspace.v1.StatusReplacement
+	45, // 17: api.workspace.v1.RetireStatusesRequest.updated_at:type_name -> google.protobuf.Timestamp
+	36, // 18: api.workspace.v1.RetireStatusesRequest.statuses:type_name -> api.workspace.v1.RetireStatusesRequest.Status
+	45, // 19: api.workspace.v1.AddWorkflowTransitionRequest.updated_at:type_name -> google.protobuf.Timestamp
+	21, // 20: api.workspace.v1.TransitionRequirements.values:type_name -> api.workspace.v1.TransitionRequirement
+	45, // 21: api.workspace.v1.UpdateTransitionRequirementsRequest.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 22: api.workspace.v1.UpdateTransitionRequirementsRequest.requirements:type_name -> api.workspace.v1.TransitionRequirements
+	38, // 23: api.workspace.v1.CheckTransitionRequest.item:type_name -> api.workspace.v1.CheckTransitionRequest.Item
+	41, // 24: api.workspace.v1.TransitionCheckView.requirements:type_name -> api.workspace.v1.TransitionCheckView.Requirement
+	42, // 25: api.workspace.v1.TransitionGrantsView.roles:type_name -> api.workspace.v1.TransitionGrantsView.Role
+	43, // 26: api.workspace.v1.TransitionGrantsView.grants:type_name -> api.workspace.v1.TransitionGrantsView.Grant
+	44, // 27: api.workspace.v1.UpdateTransitionGrantsRequest.changes:type_name -> api.workspace.v1.UpdateTransitionGrantsRequest.Change
+	0,  // 28: api.workspace.v1.WorkflowView.Transition.requirements:type_name -> api.workspace.v1.TransitionRequirementView
+	39, // 29: api.workspace.v1.CheckTransitionRequest.Item.fields:type_name -> api.workspace.v1.CheckTransitionRequest.Item.FieldsEntry
+	40, // 30: api.workspace.v1.CheckTransitionRequest.Item.custom_fields:type_name -> api.workspace.v1.CheckTransitionRequest.Item.CustomFieldsEntry
+	37, // 31: api.workspace.v1.CheckTransitionRequest.Item.children:type_name -> api.workspace.v1.CheckTransitionRequest.SubItem
+	28, // 32: api.workspace.v1.UpdateTransitionGrantsRequest.Change.conditions:type_name -> api.workspace.v1.GrantConditions
+	28, // 33: api.workspace.v1.UpdateTransitionGrantsRequest.Change.expected_conditions:type_name -> api.workspace.v1.GrantConditions
+	2,  // 34: api.workspace.v1.WorkflowService.ListWorkflows:input_type -> api.workspace.v1.ListWorkflowsRequest
+	4,  // 35: api.workspace.v1.WorkflowService.CreateWorkflow:input_type -> api.workspace.v1.CreateWorkflowRequest
+	5,  // 36: api.workspace.v1.WorkflowService.GetWorkflow:input_type -> api.workspace.v1.GetWorkflowRequest
+	6,  // 37: api.workspace.v1.WorkflowService.UpdateWorkflow:input_type -> api.workspace.v1.UpdateWorkflowRequest
+	7,  // 38: api.workspace.v1.WorkflowService.DeleteWorkflow:input_type -> api.workspace.v1.DeleteWorkflowRequest
+	9,  // 39: api.workspace.v1.WorkflowService.AddWorkflowStatus:input_type -> api.workspace.v1.AddWorkflowStatusRequest
+	10, // 40: api.workspace.v1.WorkflowService.UpdateWorkflowStatus:input_type -> api.workspace.v1.UpdateWorkflowStatusRequest
+	12, // 41: api.workspace.v1.WorkflowService.ArrangeWorkflowStatuses:input_type -> api.workspace.v1.ArrangeWorkflowStatusesRequest
+	16, // 42: api.workspace.v1.WorkflowService.PreviewStatusRetirement:input_type -> api.workspace.v1.PreviewStatusRetirementRequest
+	17, // 43: api.workspace.v1.WorkflowService.RetireStatuses:input_type -> api.workspace.v1.RetireStatusesRequest
+	18, // 44: api.workspace.v1.WorkflowService.AddWorkflowTransition:input_type -> api.workspace.v1.AddWorkflowTransitionRequest
+	19, // 45: api.workspace.v1.WorkflowService.DeleteWorkflowTransition:input_type -> api.workspace.v1.DeleteWorkflowTransitionRequest
+	23, // 46: api.workspace.v1.WorkflowService.UpdateTransitionRequirements:input_type -> api.workspace.v1.UpdateTransitionRequirementsRequest
+	24, // 47: api.workspace.v1.WorkflowService.CheckTransition:input_type -> api.workspace.v1.CheckTransitionRequest
+	27, // 48: api.workspace.v1.WorkflowService.GetTransitionGrants:input_type -> api.workspace.v1.GetTransitionGrantsRequest
+	29, // 49: api.workspace.v1.WorkflowService.UpdateTransitionGrants:input_type -> api.workspace.v1.UpdateTransitionGrantsRequest
+	3,  // 50: api.workspace.v1.WorkflowService.ListWorkflows:output_type -> api.workspace.v1.ListWorkflowsResponse
+	1,  // 51: api.workspace.v1.WorkflowService.CreateWorkflow:output_type -> api.workspace.v1.WorkflowView
+	1,  // 52: api.workspace.v1.WorkflowService.GetWorkflow:output_type -> api.workspace.v1.WorkflowView
+	1,  // 53: api.workspace.v1.WorkflowService.UpdateWorkflow:output_type -> api.workspace.v1.WorkflowView
+	8,  // 54: api.workspace.v1.WorkflowService.DeleteWorkflow:output_type -> api.workspace.v1.DeleteWorkflowResponse
+	1,  // 55: api.workspace.v1.WorkflowService.AddWorkflowStatus:output_type -> api.workspace.v1.WorkflowView
+	1,  // 56: api.workspace.v1.WorkflowService.UpdateWorkflowStatus:output_type -> api.workspace.v1.WorkflowView
+	1,  // 57: api.workspace.v1.WorkflowService.ArrangeWorkflowStatuses:output_type -> api.workspace.v1.WorkflowView
+	13, // 58: api.workspace.v1.WorkflowService.PreviewStatusRetirement:output_type -> api.workspace.v1.WorkflowImpact
+	1,  // 59: api.workspace.v1.WorkflowService.RetireStatuses:output_type -> api.workspace.v1.WorkflowView
+	1,  // 60: api.workspace.v1.WorkflowService.AddWorkflowTransition:output_type -> api.workspace.v1.WorkflowView
+	20, // 61: api.workspace.v1.WorkflowService.DeleteWorkflowTransition:output_type -> api.workspace.v1.DeleteWorkflowTransitionResponse
+	1,  // 62: api.workspace.v1.WorkflowService.UpdateTransitionRequirements:output_type -> api.workspace.v1.WorkflowView
+	25, // 63: api.workspace.v1.WorkflowService.CheckTransition:output_type -> api.workspace.v1.TransitionCheckView
+	26, // 64: api.workspace.v1.WorkflowService.GetTransitionGrants:output_type -> api.workspace.v1.TransitionGrantsView
+	26, // 65: api.workspace.v1.WorkflowService.UpdateTransitionGrants:output_type -> api.workspace.v1.TransitionGrantsView
+	50, // [50:66] is the sub-list for method output_type
+	34, // [34:50] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_workflow_proto_init() }

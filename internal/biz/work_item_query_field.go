@@ -159,22 +159,29 @@ func usableFields(state AccessState, userID string, custom []CustomField) map[st
 	var decisions []Decision
 	for holder := range state.Assignments {
 		if holder.UserID == userID {
-			decisions = append(decisions, state.DecideOn(userID, Resource{Kind: WorkItemResource, ScopeID: holder.ScopeID, CreatorID: userID, AssigneeIDs: []string{userID}}))
+			decisions = append(decisions, state.DecideOn(userID, Resource{Kind: WorkItemResource, ScopeID: holder.ScopeID, ListID: state.ListID, CreatorID: userID, AssigneeIDs: []string{userID}}))
 		}
 	}
-	usable := map[string]QueryField{}
-	for _, c := range custom {
-		f := customQueryFields[c.Type]
-		f.Key, f.Custom = c.Key, &c
-		usable[c.Key] = f
-	}
-	for _, f := range standardQueryFields {
-		usable[f.Key] = f
-	}
+	usable := allQueryFields(custom)
 	maps.DeleteFunc(usable, func(key string, f QueryField) bool {
 		return !f.open && !slices.ContainsFunc(decisions, func(d Decision) bool {
 			return d.Allows(ViewWorkItem) && d.Permits(Action{Permission: ViewWorkItemField, Target: key})
 		})
 	})
 	return usable
+}
+
+// allQueryFields returns every field by key, whoever may view it. custom are all of the
+// workspace.
+func allQueryFields(custom []CustomField) map[string]QueryField {
+	all := map[string]QueryField{}
+	for _, c := range custom {
+		f := customQueryFields[c.Type]
+		f.Key, f.Custom = c.Key, &c
+		all[c.Key] = f
+	}
+	for _, f := range standardQueryFields {
+		all[f.Key] = f
+	}
+	return all
 }

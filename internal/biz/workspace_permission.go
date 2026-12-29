@@ -35,6 +35,8 @@ const (
 	ManageFields          = "field.manage"
 	ManageCycles          = "cycle.manage"
 	ManageModules         = "module.manage"
+	ViewAutomations       = "automation.view"
+	ManageAutomations     = "automation.manage"
 	ViewPage              = "page.view"
 	CreatePage            = "page.create"
 	CreateComment         = "comment.create"
@@ -193,6 +195,8 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: ManageFields, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: ManageCycles, Conditions: always, Target: NoTarget, On: projects, Available: true},
 		{Name: ManageModules, Conditions: always, Target: NoTarget, On: projects, Available: true},
+		{Name: ViewAutomations, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: ManageAutomations, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items, Available: true},

@@ -1,0 +1,264 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/role.proto";
+import "api/workspace/v1/work_item_expression.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// AutomationService keeps the rules that act on work items after an event. A rule belongs to a
+// workspace, a project, a folder or a list and applies there and below. It acts with its own
+// grants, whoever caused the event.
+service AutomationService {
+  // ListAutomationRules returns the rules that apply in one place, also those from above.
+  rpc ListAutomationRules(ListAutomationRulesRequest) returns (ListAutomationRulesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/automation-rules"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateAutomationRule(CreateAutomationRuleRequest) returns (AutomationRule) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/automation-rules" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // PreviewAutomationRule finds the work items of a rule that nobody saved.
+  rpc PreviewAutomationRule(PreviewAutomationRuleRequest) returns (AutomationMatches) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/automation-rules/preview" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetAutomationRule(GetAutomationRuleRequest) returns (AutomationRule) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateAutomationRule(UpdateAutomationRuleRequest) returns (AutomationRule) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteAutomationRule(DeleteAutomationRuleRequest) returns (DeleteAutomationRuleResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ListAutomationMatches finds the work items of a saved rule.
+  rpc ListAutomationMatches(ListAutomationMatchesRequest) returns (AutomationMatches) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/matches"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ExcludeFromAutomationRule keeps a rule away from one branch below its place.
+  rpc ExcludeFromAutomationRule(ExcludeFromAutomationRuleRequest) returns (AutomationRule) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/exclusions" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc IncludeInAutomationRule(IncludeInAutomationRuleRequest) returns (AutomationRule) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/exclusions"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // PreviewAutomationEvent tells what each rule would do about an event of one work item.
+  rpc PreviewAutomationEvent(PreviewAutomationEventRequest) returns (PreviewAutomationEventResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/automation-preview" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message AutomationRule {
+  // Place is where the rule belongs, or a branch below that it leaves out.
+  message Place {
+    // workspace, project, folder or list.
+    string kind = 1;
+    // Absent, like the name, for a place that the caller does not reach.
+    optional string id = 2;
+    optional string name = 3;
+  }
+  string id = 1;
+  // Whether the rule comes from a place where the caller may not see any. Then it has nothing
+  // but its state and its place.
+  bool is_hidden = 2;
+  string name = 3;
+  Place place = 4;
+  bool enabled = 5;
+  // Whether the rule leaves out the place that the caller asked about. Always false otherwise.
+  bool is_excluded = 6;
+  optional AutomationDefinition definition = 7;
+  // The parts of the definition that name something that the caller may not view, such as
+  // definition.filter. They are missing there.
+  repeated string withheld = 8;
+  // What the rule may do, in its place and below.
+  repeated WorkspaceGrant grants = 9;
+  repeated Place exclusions = 10;
+  // The exclusions that the caller does not reach.
+  int32 hidden_exclusions = 11;
+  // The positions that keep the rule from doing anything, such as definition.actions.0.
+  repeated string problems = 12;
+  bool can_edit = 13;
+  optional google.protobuf.Timestamp updated_at = 14;
+}
+
+// AutomationDefinition says when a rule acts and what it does.
+message AutomationDefinition {
+  AutomationEvent trigger = 1 [(buf.validate.field).required = true];
+  // As in a query of work items, but without me. Absent for every work item.
+  optional WorkItemExpression filter = 2;
+  // In this order.
+  repeated AutomationAction actions = 3 [(buf.validate.field).repeated = {min_items: 1 max_items: 20}];
+  // The IANA name of that in which relative dates and the days of actions count. Without a
+  // choice that of the project, and UTC for the workspace.
+  string time_zone = 4 [(buf.validate.field).string.max_len = 100];
+}
+
+// AutomationEvent is what starts a rule.
+message AutomationEvent {
+  string kind = 1 [(buf.validate.field).string = {in: ["work_item.created", "status.entered", "field.changed"]}];
+  // Only for status.entered. Absent for any former status.
+  optional string from_status_id = 2 [(buf.validate.field).string.uuid = true];
+  // Only for status.entered, which needs it.
+  optional string to_status_id = 3 [(buf.validate.field).string.uuid = true];
+  // The key of a field. Only for field.changed, which needs it.
+  optional string field = 4 [(buf.validate.field).string = {min_len: 1 max_len: 64}];
+}
+
+// AutomationAction is one thing that a rule does to the work item.
+message AutomationAction {
+  string kind = 1 [(buf.validate.field).string = {in: ["assign", "comment", "notify", "set_due_date"]}];
+  // The members to add to the assignees, or to notify. Only for assign and notify.
+  repeated string user_ids = 2 [(buf.validate.field).repeated = {
+    max_items: 50
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  // The body of the comment. Only for comment.
+  optional string text = 3 [(buf.validate.field).string = {min_len: 1 max_len: 20000 pattern: "^[^\\x00]*$"}];
+  // How many days after the event the work item is due. Only for set_due_date.
+  optional int32 days = 4 [(buf.validate.field).int32 = {gte: 0 lte: 3650}];
+}
+
+// AutomationBranch is exactly one of a project, a folder and a list.
+message AutomationBranch {
+  optional string project_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string folder_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message ListAutomationRulesRequest {
+  string workspace_id = 1;
+  // At most one of project_id, folder_id and list_id.
+  optional string project_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string folder_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 4 [(buf.validate.field).string.uuid = true];
+}
+message ListAutomationRulesResponse {
+  // From the workspace down, and the oldest first in each place.
+  repeated AutomationRule items = 1;
+}
+message CreateAutomationRuleRequest {
+  string workspace_id = 1;
+  // At most one of project_id, folder_id and list_id. The place never changes.
+  optional string project_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string folder_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 4 [(buf.validate.field).string.uuid = true];
+  string name = 5 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "^[^\\x00]*$"
+  }];
+  // Disabled without a choice.
+  optional bool enabled = 6;
+  AutomationDefinition definition = 7 [(buf.validate.field).required = true];
+  WorkspaceGrants grants = 8 [(buf.validate.field).required = true];
+  repeated AutomationBranch exclusions = 9 [(buf.validate.field).repeated.max_items = 100];
+}
+message GetAutomationRuleRequest {
+  string workspace_id = 1;
+  string rule_id = 2;
+}
+// UpdateAutomationRuleRequest changes the fields that are present.
+message UpdateAutomationRuleRequest {
+  string workspace_id = 1;
+  string rule_id = 2;
+  // updated_at of the AutomationRule that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "^[^\\x00]*$"
+  }];
+  optional bool enabled = 5;
+  // It replaces the whole former one.
+  AutomationDefinition definition = 6;
+  // They replace all former ones.
+  WorkspaceGrants grants = 7;
+}
+message DeleteAutomationRuleRequest {
+  string workspace_id = 1;
+  string rule_id = 2;
+}
+message DeleteAutomationRuleResponse {}
+message ExcludeFromAutomationRuleRequest {
+  string workspace_id = 1;
+  string rule_id = 2;
+  // Exactly one of project_id, folder_id and list_id.
+  optional string project_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string folder_id = 4 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 5 [(buf.validate.field).string.uuid = true];
+}
+message IncludeInAutomationRuleRequest {
+  string workspace_id = 1;
+  string rule_id = 2;
+  // Exactly one of project_id, folder_id and list_id.
+  optional string project_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string folder_id = 4 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 5 [(buf.validate.field).string.uuid = true];
+}
+message PreviewAutomationRuleRequest {
+  string workspace_id = 1;
+  // At most one of project_id, folder_id and list_id.
+  optional string project_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string folder_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 4 [(buf.validate.field).string.uuid = true];
+  optional WorkItemExpression filter = 5;
+  string time_zone = 6 [(buf.validate.field).string.max_len = 100];
+  WorkspaceGrants grants = 7 [(buf.validate.field).required = true];
+  repeated AutomationBranch exclusions = 8 [(buf.validate.field).repeated.max_items = 100];
+  // How many work items to return. 20 without a choice.
+  optional int32 limit = 9 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListAutomationMatchesRequest {
+  string workspace_id = 1;
+  string rule_id = 2;
+  // How many work items to return. 20 without a choice.
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+// AutomationMatches are the work items that a rule would act on now, as far as both the rule
+// and the caller may view them.
+message AutomationMatches {
+  message Item {
+    string id = 1;
+    string key = 2;
+    string title = 3;
+  }
+  // The newest first.
+  repeated Item items = 1;
+  // Every one that matches, whatever limit is.
+  int32 total = 2;
+  // Those of the AutomationRule. While there is any problem, or definition.filter is withheld,
+  // there are no items.
+  repeated string withheld = 3;
+  repeated string problems = 4;
+}
+message PreviewAutomationEventRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // Without from_status_id the work item comes from its present status.
+  AutomationEvent event = 3 [(buf.validate.field).required = true];
+}
+message PreviewAutomationEventResponse {
+  message Outcome {
+    AutomationRule rule = 1;
+    // matched, disabled, excluded, broken, other_event, conditions_not_met or withheld.
+    string outcome = 2;
+  }
+  // Every rule that applies where the work item is, in the order of ListAutomationRules.
+  repeated Outcome items = 1;
+}

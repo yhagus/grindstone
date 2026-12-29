@@ -27,6 +27,12 @@ PAGE_MAX_SIZE_KB: 2048
 PAGE_MESSAGE_LIMIT: 600/10s
 PAGE_COMPACT_AFTER: 500
 PAGE_UPKEEP_INTERVAL: 2s
+# Exports of pages: how many a server writes at once, the size of one file, and the
+# images for it: their bytes together and the pixels of each.
+PAGE_EXPORT_CONCURRENCY: 2
+PAGE_EXPORT_MAX_MB: 50
+PAGE_EXPORT_IMAGES_MB: 50
+PAGE_EXPORT_IMAGE_MEGAPIXELS: 25
 # local runs without a mail server: no mail is sent, registration is
 # closed and administrators invite new users.
 MAIL_MODE: smtp

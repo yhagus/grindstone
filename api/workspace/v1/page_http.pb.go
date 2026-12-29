@@ -18,6 +18,7 @@ var _ = new(context.Context)
 const _ = http.SupportPackageIsVersion3
 
 const OperationPageServiceCreatePage = "/api.workspace.v1.PageService/CreatePage"
+const OperationPageServiceExportPage = "/api.workspace.v1.PageService/ExportPage"
 const OperationPageServiceGetPage = "/api.workspace.v1.PageService/GetPage"
 const OperationPageServiceGetPageContent = "/api.workspace.v1.PageService/GetPageContent"
 const OperationPageServiceGetPageSharing = "/api.workspace.v1.PageService/GetPageSharing"
@@ -31,6 +32,8 @@ const OperationPageServiceVisitPage = "/api.workspace.v1.PageService/VisitPage"
 
 type PageServiceHTTPServer interface {
 	CreatePage(context.Context, *CreatePageRequest) (*PageView, error)
+	// ExportPage ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.
+	ExportPage(context.Context, *ExportPageRequest) (*ExportPageResponse, error)
 	GetPage(context.Context, *GetPageRequest) (*PageView, error)
 	// GetPageContent GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
 	GetPageContent(context.Context, *GetPageContentRequest) (*PageContentView, error)
@@ -54,6 +57,7 @@ func RegisterPageServiceHTTPServer(s *http.Server, srv PageServiceHTTPServer) {
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/pages/{page_id}", _PageService_UpdatePage0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/content", _PageService_GetPageContent0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/references", _PageService_ListPageReferences0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/export", _PageService_ExportPage0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/move", _PageService_MovePage0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing", _PageService_GetPageSharing0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing", _PageService_SharePage0_HTTP_Handler(srv))
@@ -193,6 +197,28 @@ func _PageService_ListPageReferences0_HTTP_Handler(srv PageServiceHTTPServer) fu
 	}
 }
 
+func _PageService_ExportPage0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ExportPageRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationPageServiceExportPage)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ExportPage(ctx, req.(*ExportPageRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ExportPageResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _PageService_MovePage0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in MovePageRequest
@@ -305,6 +331,8 @@ func _PageService_VisitPage0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx ht
 
 type PageServiceHTTPClient interface {
 	CreatePage(ctx context.Context, req *CreatePageRequest, opts ...http.CallOption) (rsp *PageView, err error)
+	// ExportPage ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.
+	ExportPage(ctx context.Context, req *ExportPageRequest, opts ...http.CallOption) (rsp *ExportPageResponse, err error)
 	GetPage(ctx context.Context, req *GetPageRequest, opts ...http.CallOption) (rsp *PageView, err error)
 	// GetPageContent GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
 	GetPageContent(ctx context.Context, req *GetPageContentRequest, opts ...http.CallOption) (rsp *PageContentView, err error)
@@ -339,6 +367,23 @@ func (c *PageServiceHTTPClientImpl) CreatePage(ctx context.Context, in *CreatePa
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ExportPage ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.
+func (c *PageServiceHTTPClientImpl) ExportPage(ctx context.Context, in *ExportPageRequest, opts ...http.CallOption) (*ExportPageResponse, error) {
+	var out ExportPageResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/pages/{page_id}/export"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationPageServiceExportPage),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

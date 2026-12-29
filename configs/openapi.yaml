@@ -1593,7 +1593,10 @@ openapiOptions:
         responses:
           "201": {description: The version has the name., schema: {jsonSchema: {ref: .api.workspace.v1.PageVersionView}}}
     - method: api.workspace.v1.PageVersionService.GetPageVersion
-      option: {description: Shows a version with what was on the page. Needs page.view.}
+      option:
+        description: >-
+          Shows a version with what was on the page. references names what that refers to, as far as the caller may see it now. A
+          file that the page no longer shows is still there. Needs page.view.
     - method: api.workspace.v1.PageVersionService.UpdatePageVersion
       option:
         description: >-
@@ -1616,8 +1619,8 @@ openapiOptions:
       option:
         description: >-
           Says block by block what changed from one version to another, or to the page as it is now, and word by word within
-          a changed text. Tables, lists and other nested blocks are compared inside. Needs page.view. Very long pages that
-          differ much get a simplified answer.
+          a changed text. Tables, lists and other nested blocks are compared inside. references names what either state refers
+          to, as far as the caller may see it now. Needs page.view. Very long pages that differ much get a simplified answer.
     - method: api.workspace.v1.PageVersionService.GetPageVersionSettings
       option: {description: "How many days the workspace keeps page versions without a name. Answers 404 NOT_FOUND to anyone who is not a member."}
     - method: api.workspace.v1.PageVersionService.UpdatePageVersionSettings
@@ -2458,9 +2461,9 @@ openapiOptions:
     - message: api.workspace.v1.PageVersionView.RestoredVersion
       option: {jsonSchema: {required: [createdAt]}}
     - message: api.workspace.v1.PageVersionContentView
-      option: {jsonSchema: {required: [version, content, text]}}
+      option: {jsonSchema: {required: [version, content, text, references]}}
     - message: api.workspace.v1.PageComparison
-      option: {jsonSchema: {required: [from, toRevision, blocks, simplified]}}
+      option: {jsonSchema: {required: [from, toRevision, blocks, simplified, references]}}
     - message: api.workspace.v1.PageBlockChange
       option: {jsonSchema: {required: [change, node, children, text]}}
     - message: api.workspace.v1.PageTextChange

@@ -125,7 +125,8 @@ The browser tests also need the tools that [Browser tests](#browser-tests) lists
 images with Docker Compose. This section is for another way to run them.
 
 `make image` builds a distroless image (override the tag with `IMAGE=`)
-holding every command below `cmd/` and `configs/`. It
+holding every command below `cmd/` and `configs/`, and in `/app/licenses` the
+license of the fonts that the server embeds. It
 runs as a non-root user with `APP_ENV=production`, so it refuses to start
 with missing secrets, placeholders or development defaults, and ignores
 `.env`. Supply settings through the environment, for example
@@ -187,7 +188,8 @@ docker run -d --name web -p 127.0.0.1:8000:8080 \
 
 Set `CORS_ORIGINS` in both cases, because production refuses its local
 default. Pages of any other origin can neither use a session nor read an
-answer. The hosts must share a site: the refresh cookie is `SameSite=Strict`.
+answer. Those of a listed one can also read the headers `Content-Disposition` and
+`Retry-After`. The hosts must share a site: the refresh cookie is `SameSite=Strict`.
 
 Production also marks that cookie `Secure`, so browsers keep it only over
 HTTPS. Chromium makes an exception for `localhost`: the tests sign in there
@@ -916,7 +918,8 @@ could outlive the access.
 Text is escaped, so nothing on a page becomes other Markdown, HTML or a link. Where Markdown cannot express bold or italic text, as in the middle of
 some words, the format goes and the text stays.
 
-The PDF embeds [DejaVu](https://dejavu-fonts.github.io), whose license is in `internal/export/LICENSE-DejaVu`. It has Latin, Greek, Cyrillic,
+The PDF embeds [DejaVu](https://dejavu-fonts.github.io), whose license is in `internal/export/LICENSE-DejaVu`, and in the production image in
+`/app/licenses/LICENSE-DejaVu`. The font has Latin, Greek, Cyrillic,
 Armenian, Georgian and many symbols. A character of another script, such as Chinese, Arabic, Hebrew or an emoji, stands there as its Unicode code, for
 example `[U+4E2D]`, and the file begins with a line that says so. Markdown has every character as written.
 
@@ -955,7 +958,7 @@ updates changes it. The paths follow `/api/v1/workspaces/{workspaceId}`. What a 
 | --- | --- | --- |
 | `GET …/pages/{pageId}/versions` | `page.view` | Lists the versions, the latest first, with `page` and `limit` |
 | `POST …/pages/{pageId}/versions` with `{"name": "Draft"}` | `page.edit` | Names what is on the page now, with every edit that has status 1 |
-| `GET …/pages/{pageId}/versions/{versionId}` | `page.view` | Reads a version: `version`, `content` and `text` |
+| `GET …/pages/{pageId}/versions/{versionId}` | `page.view` | Reads a version: `version`, `content`, `text` and `references` |
 | `PATCH …/pages/{pageId}/versions/{versionId}` with `{"name": "Final"}` | `page.edit` | Renames a version. An empty name takes it away |
 | `DELETE …/pages/{pageId}/versions/{versionId}` | `page.delete` | Removes a version for good |
 | `POST …/pages/{pageId}/versions/{versionId}/restore` with `{"revision": 12}` | `page.edit` | Makes the content of a version current |
@@ -981,6 +984,8 @@ updates changes it. The paths follow `/api/v1/workspaces/{workspaceId}`. What a 
   in Yjs. A character that a late author typed and deleted again in a later message can still be in the recovered version.
 - `revision` is optional and says what the caller decided on. When the page has another one, the answer is 409 `PAGE_CHANGED`. A page that has the content
   already stays as it is, so a repeated request gets the version that the first one made.
+- **References.** A version and a comparison have the `references` that `/references` has for the page: what the version, or either side of the
+  comparison, refers to, for this caller at this moment. A file that the text no longer names is still available, because it stays with the page.
 - 409 `PAGE_VERSION_UNUSABLE` means that a page cannot hold the content any more, for example after `PAGE_MAX_SIZE_KB` was lowered.
 - **Retention.** A version with a name stays until somebody deletes it, and so does the latest one. Any other goes once the retention is over, 90 days
   by default. That counts from the moment when a later version replaced it as the latest, or when it lost its name after that. `expiresAt` tells when.

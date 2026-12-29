@@ -1532,7 +1532,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Says block by block what changed from one version to another, or to the page as it is now, and word by word within a changed text. Tables, lists and other nested blocks are compared inside. Needs page.view. Very long pages that differ much get a simplified answer. */
+        /** @description Says block by block what changed from one version to another, or to the page as it is now, and word by word within a changed text. Tables, lists and other nested blocks are compared inside. references names what either state refers to, as far as the caller may see it now. Needs page.view. Very long pages that differ much get a simplified answer. */
         get: operations["PageVersionService_ComparePageVersions"];
         put?: never;
         post?: never;
@@ -1704,7 +1704,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Shows a version with what was on the page. Needs page.view. */
+        /** @description Shows a version with what was on the page. references names what that refers to, as far as the caller may see it now. A file that the page no longer shows is still there. Needs page.view. */
         get: operations["PageVersionService_GetPageVersion"];
         put?: never;
         post?: never;
@@ -7000,6 +7000,8 @@ export interface components {
              *     parts of them are the same.
              */
             simplified: boolean;
+            /** @description What either state refers to, each once, as far as the caller may know it now. */
+            references: components["schemas"]["v1PageReference"][];
         };
         /** @description PageContentView is what is on a page at one revision. */
         v1PageContentView: {
@@ -7152,6 +7154,8 @@ export interface components {
                 [key: string]: unknown;
             };
             text: string;
+            /** @description What the content refers to, as far as the caller may know it now. */
+            references: components["schemas"]["v1PageReference"][];
         };
         v1PageVersionSettings: {
             /** Format: int32 */

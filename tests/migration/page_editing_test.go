@@ -153,7 +153,7 @@ func testPageRestart(t *testing.T, a identityAdmin) {
 	s.base = "http://" + addr
 	s.requireContent(t, s.page, 2, "kept after a crash")
 	changed(t, ada.doc, typed(0, 0, "All "))
-	ada = s.resumeEditor(t, s.base, s.owner, s.page, ada.doc)
+	s.resumeEditor(t, s.base, s.owner, s.page, ada.doc)
 	s.requireContent(t, s.page, 3, "All kept after a crash")
 	bo := s.openEditor(t, s.base, s.member, s.page)
 	if got := bo.text(); got != "All kept after a crash" {

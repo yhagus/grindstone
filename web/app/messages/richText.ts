@@ -39,6 +39,8 @@ export const richTextMessages = defineMessages({
       title: "People to mention",
       loading: "Loading the people",
       none: "Nobody found",
+      noneOnPage: "Nobody found. Only people who can open this page are offered here.",
+      accessLost: "You can no longer mention people on this page.",
       failed: "The people could not be loaded. Type @ again to retry.",
     },
     files: {
@@ -94,6 +96,9 @@ export const richTextMessages = defineMessages({
       title: "Orang yang dapat disebut",
       loading: "Memuat daftar orang",
       none: "Tidak ada yang ditemukan",
+      noneOnPage:
+        "Tidak ada yang ditemukan. Hanya orang yang dapat membuka halaman ini yang ditawarkan di sini.",
+      accessLost: "Anda tidak lagi dapat menyebut orang di halaman ini.",
       failed: "Daftar orang tidak dapat dimuat. Ketik @ lagi untuk mencoba ulang.",
     },
     files: {

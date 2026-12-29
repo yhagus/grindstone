@@ -49,6 +49,11 @@ export function isUnavailableAddress(error: unknown): boolean {
   );
 }
 
+/** Whether the user lost the right to something, or cannot see it any more. */
+export function isAccessRefused(error: unknown): boolean {
+  return isRefusal(error, "AUTH_FORBIDDEN") || isRefusal(error, "NOT_FOUND");
+}
+
 /** Reads the refusal in an answer, for middleware. The body stays readable for the caller. */
 export async function readRefusal(response: Response): Promise<ApiError | undefined> {
   if (response.ok) return undefined;

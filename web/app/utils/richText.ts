@@ -81,11 +81,14 @@ export interface RichTextOption extends RichTextName {
   detail?: string;
 }
 
-/** Where the text stands, whose people it can mention. Without a list, those are all members. */
-export interface MentionPlace {
-  workspaceId: string;
-  listId?: string;
-}
+/**
+ * Where a text stands, which decides whom it can mention: on a page the people who can open that, and in a list
+ * those who can be assigned there. Without either, all members.
+ */
+export type MentionPlace = { workspaceId: string } & (
+  | { listId?: string; pageId?: undefined }
+  | { pageId: string; listId?: undefined }
+);
 
 const UUID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
 const REFERENCE = new RegExp(`^(mention|attachment):(${UUID})$`, "i");

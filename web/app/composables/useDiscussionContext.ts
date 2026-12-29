@@ -12,8 +12,8 @@ export interface DiscussionSubject {
   reloadFiles(): Promise<unknown>;
   /** Whether it is archived, so that nobody can write. */
   isReadOnly(): boolean;
-  /** The list whose people can be mentioned and assigned. Without one, the API checks the members itself. */
-  readListId(): string | undefined;
+  /** Where to look for the people to mention and assign. */
+  readMentionPlace(): MentionPlace;
   /** What to call it in a reminder. */
   readReminderSource(): Pick<ReminderSource, "item" | "page">;
   /** Starts a thread. */

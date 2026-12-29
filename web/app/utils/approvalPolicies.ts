@@ -11,7 +11,7 @@ import { isSame } from "./storedValue";
 import { findTransition } from "./transitions";
 import type { TransitionEnds } from "./transitions";
 import type { Workflow } from "./workflows";
-import { WORK_ITEM_FIELD_KEYS } from "./workItems";
+import { WORK_ITEM_FIELD_KEYS } from "./workItemFieldKeys";
 
 /** The approval that a transition requires, as far as the user may read it. */
 export type ApprovalPolicy = components["schemas"]["v1ApprovalPolicyView"];

@@ -14619,6 +14619,22 @@
         }
       }
     },
+    "NotificationNotifiedPage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ]
+    },
     "NotificationSettingsChannels": {
       "type": "object",
       "properties": {
@@ -14940,6 +14956,49 @@
       "required": [
         "updatedAt",
         "body"
+      ]
+    },
+    "PagePassageWhereabouts": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the content to which from and to belong."
+        },
+        "from": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The position before the passage in the document of the editor, where the first block begins at 0."
+        },
+        "to": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The position after the passage."
+        },
+        "start": {
+          "type": "string",
+          "format": "byte",
+          "description": "The position before the passage for an open editor, as Y.encodeRelativePosition writes it, in Base64."
+        },
+        "end": {
+          "type": "string",
+          "format": "byte",
+          "description": "The position after the passage, like start."
+        },
+        "text": {
+          "type": "string",
+          "description": "The first 1000 characters of the passage as it is now."
+        }
+      },
+      "description": "Whereabouts tell where the passage is in the content of the page at one revision.",
+      "required": [
+        "revision",
+        "from",
+        "to",
+        "start",
+        "end",
+        "text"
       ]
     },
     "PageServiceCreatePageBody": {
@@ -15754,7 +15813,7 @@
           "$ref": "#/definitions/ReminderSourceComment"
         },
         "page": {
-          "$ref": "#/definitions/ReminderSourcePage",
+          "$ref": "#/definitions/SourceRemindedPage",
           "description": "The page, or the one of the comment."
         }
       },
@@ -15804,22 +15863,6 @@
       "required": [
         "id",
         "key",
-        "title"
-      ]
-    },
-    "ReminderSourcePage": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
         "title"
       ]
     },
@@ -16088,6 +16131,22 @@
         "quote"
       ]
     },
+    "SourceRemindedPage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ]
+    },
     "StatusCategoryServiceArrangeStatusCategoriesBody": {
       "type": "object",
       "properties": {
@@ -16353,6 +16412,76 @@
         "id",
         "kind",
         "projectId",
+        "parentId",
+        "pathOnly",
+        "permissions"
+      ]
+    },
+    "TreePage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parentKind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ],
+          "description": "What directly contains the page, as in PageView."
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "pathOnly": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "inherited",
+            "private",
+            "restricted"
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "page.view",
+              "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete"
+            ]
+          },
+          "description": "What the caller may do with the page. Empty for a path."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "parentKind",
         "parentId",
         "pathOnly",
         "permissions"
@@ -17745,6 +17874,23 @@
         "type": "object",
         "$ref": "#/definitions/v1WorkItemViewTransition"
       }
+    },
+    "WorkflowImpactPlace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "Place is a project or list.",
+      "required": [
+        "id",
+        "name"
+      ]
     },
     "WorkflowServiceAddWorkflowStatusBody": {
       "type": "object",
@@ -21410,7 +21556,7 @@
           "description": "The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one."
         },
         "page": {
-          "$ref": "#/definitions/v1NotificationPage",
+          "$ref": "#/definitions/NotificationNotifiedPage",
           "description": "The page with its present title, also for a comment there. Absent for anything else. A mention without a comment is in the text of the page."
         }
       },
@@ -21488,22 +21634,6 @@
       "required": [
         "id",
         "key",
-        "title"
-      ]
-    },
-    "v1NotificationPage": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
         "title"
       ]
     },
@@ -21696,7 +21826,7 @@
           "description": "The first 1000 characters of what somebody selected, as plain text. A mention in it is @… and another reference …. It stays when the page changes."
         },
         "place": {
-          "$ref": "#/definitions/v1PagePassagePlace",
+          "$ref": "#/definitions/PagePassageWhereabouts",
           "description": "Where the text is now. Absent once it is gone from the page."
         }
       },
@@ -21704,49 +21834,6 @@
       "required": [
         "id",
         "quote"
-      ]
-    },
-    "v1PagePassagePlace": {
-      "type": "object",
-      "properties": {
-        "revision": {
-          "type": "integer",
-          "format": "int32",
-          "description": "The revision of the content to which from and to belong."
-        },
-        "from": {
-          "type": "integer",
-          "format": "int32",
-          "description": "The position before the passage in the document of the editor, where the first block begins at 0."
-        },
-        "to": {
-          "type": "integer",
-          "format": "int32",
-          "description": "The position after the passage."
-        },
-        "start": {
-          "type": "string",
-          "format": "byte",
-          "description": "The position before the passage for an open editor, as Y.encodeRelativePosition writes it, in Base64."
-        },
-        "end": {
-          "type": "string",
-          "format": "byte",
-          "description": "The position after the passage, like start."
-        },
-        "text": {
-          "type": "string",
-          "description": "The first 1000 characters of the passage as it is now."
-        }
-      },
-      "description": "Place is where the passage is in the content of the page at one revision.",
-      "required": [
-        "revision",
-        "from",
-        "to",
-        "start",
-        "end",
-        "text"
       ]
     },
     "v1PageReference": {
@@ -23951,7 +24038,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1TreePage"
+            "$ref": "#/definitions/TreePage"
           },
           "description": "Each below what contains it, and those with the same parent in their order."
         }
@@ -23961,76 +24048,6 @@
         "projects",
         "nodes",
         "pages"
-      ]
-    },
-    "v1TreePage": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "projectId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "parentKind": {
-          "type": "string",
-          "enum": [
-            "project",
-            "folder",
-            "page"
-          ],
-          "description": "What directly contains the page, as in PageView."
-        },
-        "parentId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "pathOnly": {
-          "type": "boolean"
-        },
-        "title": {
-          "type": "string"
-        },
-        "icon": {
-          "type": "string"
-        },
-        "visibility": {
-          "type": "string",
-          "enum": [
-            "inherited",
-            "private",
-            "restricted"
-          ]
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "permissions": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "enum": [
-              "page.view",
-              "page.create",
-              "page.comment",
-              "page.edit",
-              "page.share",
-              "page.delete"
-            ]
-          },
-          "description": "What the caller may do with the page. Empty for a path."
-        }
-      },
-      "required": [
-        "id",
-        "projectId",
-        "parentKind",
-        "parentId",
-        "pathOnly",
-        "permissions"
       ]
     },
     "v1UpdateAdmissionSettingsRequest": {
@@ -25494,7 +25511,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1WorkflowImpactPlace"
+            "$ref": "#/definitions/WorkflowImpactPlace"
           },
           "description": "By name."
         },
@@ -25507,7 +25524,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/v1WorkflowImpactPlace"
+            "$ref": "#/definitions/WorkflowImpactPlace"
           },
           "description": "By name."
         },
@@ -25541,23 +25558,6 @@
         "hiddenLists",
         "statuses",
         "transitions"
-      ]
-    },
-    "v1WorkflowImpactPlace": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "description": "Place is a project or list.",
-      "required": [
-        "id",
-        "name"
       ]
     },
     "v1WorkflowImpactStatus": {

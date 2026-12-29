@@ -69,7 +69,7 @@ func reminderView(r biz.ShownReminder) *v1.Reminder {
 		return view
 	}
 	if r.Page.ID != "" {
-		view.Source.Page = &v1.Reminder_Source_Page{Id: r.Page.ID, Title: r.Page.Name}
+		view.Source.Page = &v1.Reminder_Source_RemindedPage{Id: r.Page.ID, Title: r.Page.Name}
 	} else {
 		view.Source.Item = &v1.Reminder_Source_Item{Id: r.Item.ID, Key: r.Item.Key, Title: r.Item.Title}
 	}

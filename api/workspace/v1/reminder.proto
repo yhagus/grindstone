@@ -40,7 +40,7 @@ message Reminder {
       string key = 2;
       string title = 3;
     }
-    message Page {
+    message RemindedPage {
       string id = 1;
       string title = 2;
     }
@@ -58,7 +58,7 @@ message Reminder {
     optional Item item = 3;
     optional Comment comment = 4;
     // The page, or the one of the comment.
-    optional Page page = 5;
+    optional RemindedPage page = 5;
   }
   string id = 1;
   // Plain text. Empty without a note.

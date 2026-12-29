@@ -23,6 +23,7 @@ const (
 	TrashService_DeleteFolder_FullMethodName        = "/api.workspace.v1.TrashService/DeleteFolder"
 	TrashService_DeleteList_FullMethodName          = "/api.workspace.v1.TrashService/DeleteList"
 	TrashService_DeleteWorkItem_FullMethodName      = "/api.workspace.v1.TrashService/DeleteWorkItem"
+	TrashService_DeletePage_FullMethodName          = "/api.workspace.v1.TrashService/DeletePage"
 	TrashService_ListTrash_FullMethodName           = "/api.workspace.v1.TrashService/ListTrash"
 	TrashService_RestoreDeletion_FullMethodName     = "/api.workspace.v1.TrashService/RestoreDeletion"
 	TrashService_PurgeDeletion_FullMethodName       = "/api.workspace.v1.TrashService/PurgeDeletion"
@@ -34,7 +35,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// TrashService deletes projects, folders, lists and work items, brings them back and
+// TrashService deletes projects, folders, lists, work items and pages, brings them back and
 // removes them for good.
 type TrashServiceClient interface {
 	DeleteProject(ctx context.Context, in *DeleteProjectRequest, opts ...grpc.CallOption) (*DeleteProjectResponse, error)
@@ -42,6 +43,8 @@ type TrashServiceClient interface {
 	DeleteList(ctx context.Context, in *DeleteListRequest, opts ...grpc.CallOption) (*DeleteListResponse, error)
 	// DeleteWorkItem takes the sub-items along that are not in the Trash yet.
 	DeleteWorkItem(ctx context.Context, in *DeleteWorkItemRequest, opts ...grpc.CallOption) (*DeleteWorkItemResponse, error)
+	// DeletePage takes the pages below along that are not in the Trash yet.
+	DeletePage(ctx context.Context, in *DeletePageRequest, opts ...grpc.CallOption) (*DeletePageResponse, error)
 	ListTrash(ctx context.Context, in *ListTrashRequest, opts ...grpc.CallOption) (*ListTrashResponse, error)
 	RestoreDeletion(ctx context.Context, in *RestoreDeletionRequest, opts ...grpc.CallOption) (*RestoreDeletionResponse, error)
 	PurgeDeletion(ctx context.Context, in *PurgeDeletionRequest, opts ...grpc.CallOption) (*PurgeDeletionResponse, error)
@@ -91,6 +94,16 @@ func (c *trashServiceClient) DeleteWorkItem(ctx context.Context, in *DeleteWorkI
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteWorkItemResponse)
 	err := c.cc.Invoke(ctx, TrashService_DeleteWorkItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *trashServiceClient) DeletePage(ctx context.Context, in *DeletePageRequest, opts ...grpc.CallOption) (*DeletePageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeletePageResponse)
+	err := c.cc.Invoke(ctx, TrashService_DeletePage_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +164,7 @@ func (c *trashServiceClient) UpdateTrashSettings(ctx context.Context, in *Update
 // All implementations must embed UnimplementedTrashServiceServer
 // for forward compatibility.
 //
-// TrashService deletes projects, folders, lists and work items, brings them back and
+// TrashService deletes projects, folders, lists, work items and pages, brings them back and
 // removes them for good.
 type TrashServiceServer interface {
 	DeleteProject(context.Context, *DeleteProjectRequest) (*DeleteProjectResponse, error)
@@ -159,6 +172,8 @@ type TrashServiceServer interface {
 	DeleteList(context.Context, *DeleteListRequest) (*DeleteListResponse, error)
 	// DeleteWorkItem takes the sub-items along that are not in the Trash yet.
 	DeleteWorkItem(context.Context, *DeleteWorkItemRequest) (*DeleteWorkItemResponse, error)
+	// DeletePage takes the pages below along that are not in the Trash yet.
+	DeletePage(context.Context, *DeletePageRequest) (*DeletePageResponse, error)
 	ListTrash(context.Context, *ListTrashRequest) (*ListTrashResponse, error)
 	RestoreDeletion(context.Context, *RestoreDeletionRequest) (*RestoreDeletionResponse, error)
 	PurgeDeletion(context.Context, *PurgeDeletionRequest) (*PurgeDeletionResponse, error)
@@ -185,6 +200,9 @@ func (UnimplementedTrashServiceServer) DeleteList(context.Context, *DeleteListRe
 }
 func (UnimplementedTrashServiceServer) DeleteWorkItem(context.Context, *DeleteWorkItemRequest) (*DeleteWorkItemResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteWorkItem not implemented")
+}
+func (UnimplementedTrashServiceServer) DeletePage(context.Context, *DeletePageRequest) (*DeletePageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeletePage not implemented")
 }
 func (UnimplementedTrashServiceServer) ListTrash(context.Context, *ListTrashRequest) (*ListTrashResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListTrash not implemented")
@@ -290,6 +308,24 @@ func _TrashService_DeleteWorkItem_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(TrashServiceServer).DeleteWorkItem(ctx, req.(*DeleteWorkItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TrashService_DeletePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeletePageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TrashServiceServer).DeletePage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TrashService_DeletePage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TrashServiceServer).DeletePage(ctx, req.(*DeletePageRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -406,6 +442,10 @@ var TrashService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteWorkItem",
 			Handler:    _TrashService_DeleteWorkItem_Handler,
+		},
+		{
+			MethodName: "DeletePage",
+			Handler:    _TrashService_DeletePage_Handler,
 		},
 		{
 			MethodName: "ListTrash",

@@ -9,7 +9,7 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "api/workspace/v1;workspacev1";
 
-// TrashService deletes projects, folders, lists and work items, brings them back and
+// TrashService deletes projects, folders, lists, work items and pages, brings them back and
 // removes them for good.
 service TrashService {
   rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse) {
@@ -27,6 +27,11 @@ service TrashService {
   // DeleteWorkItem takes the sub-items along that are not in the Trash yet.
   rpc DeleteWorkItem(DeleteWorkItemRequest) returns (DeleteWorkItemResponse) {
     option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // DeletePage takes the pages below along that are not in the Trash yet.
+  rpc DeletePage(DeletePageRequest) returns (DeletePageResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/pages/{page_id}"};
     option (api.policy.v1.access) = {staff: true};
   }
   rpc ListTrash(ListTrashRequest) returns (ListTrashResponse) {
@@ -100,6 +105,11 @@ message DeleteWorkItemRequest {
   string item_id = 2;
 }
 message DeleteWorkItemResponse {}
+message DeletePageRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+}
+message DeletePageResponse {}
 message ListTrashRequest {
   string workspace_id = 1;
   optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
@@ -115,7 +125,8 @@ message RestoreDeletionRequest {
   string workspace_id = 1;
   string deletion_id = 2;
   // Another folder of the same project, or empty for its root. Without it a folder
-  // or list returns to where it was. A project and a work item take none.
+  // or list returns to where it was. For a page it can be another page as well. A project
+  // and a work item take none.
   optional string parent_id = 3 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
 }
 message RestoreDeletionResponse {}

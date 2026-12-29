@@ -89,6 +89,13 @@ type TreeSnapshot interface {
 	impactReader
 	memberWorkspaceReader
 	relationshipKindReader
+	projectLister
+	// Pages returns every page of the workspace that is not in the Trash. Those with
+	// the same parent are in their order.
+	Pages(ctx context.Context, workspaceID string) ([]Page, error)
+}
+
+type projectLister interface {
 	// AllProjects returns every project of the workspace by name.
 	AllProjects(ctx context.Context, workspaceID string) ([]Project, error)
 }

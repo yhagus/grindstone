@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// TrashUsecase deletes projects, folders, lists and work items, brings them back and removes
+// TrashUsecase deletes projects, folders, lists, work items and pages, brings them back and removes
 // them for good. It returns NotFound to anyone who is not a member and for
 // something that the actor does not reach, as Decision.Reaches describes. Where
 // the actor reaches it without the permission they need, it returns Forbidden. In
@@ -107,6 +107,33 @@ func (uc TrashUsecase) DeleteWorkItem(ctx context.Context, actor Actor, workspac
 	})
 }
 
+// DeletePage moves the page with id to the Trash with everything below it, also what the actor
+// may not view there. It needs the permission DeletePage on the page. An archived project
+// permits it.
+func (uc TrashUsecase) DeletePage(ctx context.Context, actor Actor, workspaceID, id string) (err error) {
+	id = strings.ToLower(id)
+	details := map[string]any{"page_id": id}
+	event := AuditEvent{Action: AuditPageDelete, TargetType: TargetWorkspace, TargetID: workspaceID, Details: details}
+	defer func() { uc.Audit.Result(ctx, event, err) }()
+	deletionID, err := uuid.NewV7()
+	if err != nil {
+		return err
+	}
+	return uc.Repo.WithTrashTransaction(ctx, func(w TrashWriter) error {
+		workspace, err := lockAround(ctx, w, actor, workspaceID, id)
+		if err != nil {
+			return err
+		}
+		page, _, err := RequirePage(ctx, w, actor, workspace.ID, id, DeletePage)
+		if err != nil {
+			return err
+		}
+		details["project_id"], details["deletion_id"] = page.ProjectID, deletionID.String()
+		return w.TrashPage(ctx, Deletion{ID: deletionID.String(), WorkspaceID: workspace.ID, ProjectID: page.ProjectID, Kind: TrashedPage,
+			ResourceID: page.ID, DeletedBy: actor.UserID, DeletedAt: time.Now().UTC()})
+	})
+}
+
 // Items returns limit of the deletions that the actor may restore or purge after
 // offset, the latest first, and how many there are. That needs the permission to
 // delete the kind or PurgeTrash.
@@ -152,7 +179,7 @@ func (s AccessState) trashItems(userID string, resources []TrashedResource, days
 	parents := map[destination]bool{}
 	for id, scope := range s.Scopes {
 		if decision := s.Decide(userID, id); !scope.Trashed && decision.Reaches() {
-			for _, kind := range []TrashKind{TrashedFolder, TrashedList} {
+			for _, kind := range []TrashKind{TrashedFolder, TrashedList, TrashedPage} {
 				if decision.Allows(kind.operations().create) {
 					parents[destination{s.projectOf(id), kind}] = true
 				}
@@ -162,12 +189,15 @@ func (s AccessState) trashItems(userID string, resources []TrashedResource, days
 	var items []TrashItem
 	for _, r := range resources {
 		decision, does := s.decideOnTrashed(userID, r), r.Kind.operations()
-		mayDelete, mayPurge := decision.Allows(does.delete), decision.Allows(PurgeTrash)
+		mayDelete, mayPurge := s.mayDelete(userID, r), decision.Allows(PurgeTrash)
 		if !s.reaches(userID, r) || !mayDelete && !mayPurge {
 			continue
 		}
 		item := TrashItem{TrashedResource: r, ProjectReached: s.Decide(userID, r.ProjectID).Reaches(), PurgeAt: r.purgeAt(days),
 			CanRestore: mayDelete && (r.Kind == TrashedProject || parents[destination{r.ProjectID, r.Kind}]), CanPurge: mayPurge}
+		if r.PageAbove != nil && s.DecideOnPage(userID, r.PageAbove.PageAccess).Allows(CreatePage) {
+			item.CanRestore = mayDelete
+		}
 		if r.Kind == TrashedWorkItem {
 			item.CanRestore = s.requireTrashedItems(userID, r, does.delete, does.create) == nil
 			item.CanPurge = s.requireTrashedItems(userID, r, PurgeTrash) == nil
@@ -208,6 +238,8 @@ func (s AccessState) projectOf(scopeID string) string {
 // A work item returns to its list with the sub-items that went with it. That needs
 // DeleteWorkItem on each and CreateWorkItem at their lists, or fails as requireTrashedItems
 // does. It returns RestoreParentUnavailable while the list of one of them is in the Trash.
+//
+// A page returns as restorePage describes.
 func (uc TrashUsecase) Restore(ctx context.Context, actor Actor, workspaceID, deletionID string, parentID *string) (err error) {
 	parentID = lowered(parentID)
 	return uc.change(ctx, actor, workspaceID, deletionID, AuditTrashRestore, func(w TrashWriter, state AccessState, r TrashedResource, details map[string]any) error {
@@ -217,8 +249,11 @@ func (uc TrashUsecase) Restore(ctx context.Context, actor Actor, workspaceID, de
 		if r.Kind == TrashedWorkItem {
 			return uc.restoreWorkItems(ctx, w, actor, state, r, parentID)
 		}
-		if !state.Decide(actor.UserID, r.scopeID()).Allows(r.Kind.operations().delete) {
+		if !state.mayDelete(actor.UserID, r) {
 			return Forbidden
+		}
+		if r.Kind == TrashedPage {
+			return uc.restorePage(ctx, w, actor, state, r, parentID)
 		}
 		if r.Kind == TrashedProject {
 			if parentID != nil && *parentID != "" {
@@ -286,6 +321,69 @@ func (uc TrashUsecase) restoreWorkItems(ctx context.Context, w TrashWriter, acto
 		return err
 	}
 	return announceActivities(ctx, w, uc.Outbox, r.WorkspaceID, recorded)
+}
+
+// restorePage is Restore for a TrashedPage, which the actor may delete. The parent can be another
+// page or a folder, both of the same project. The page needs the same rights there as
+// PageUsecase.Move asks for. state covers the workspace with its Trash.
+func (uc TrashUsecase) restorePage(ctx context.Context, w TrashWriter, actor Actor, state AccessState, r TrashedResource, parentID *string) error {
+	if state.Scopes[r.ProjectID].Trashed {
+		return RestoreParentUnavailable
+	}
+	inside := r.Page.Place()
+	if parentID != nil {
+		switch scope, isScope := state.Scopes[*parentID]; {
+		case *parentID == "":
+			inside = PagePlace{ProjectResource, r.ProjectID}
+		case isScope && scope.Kind == FolderScope:
+			inside = PagePlace{FolderResource, scope.ID}
+		default:
+			inside = PagePlace{PageResource, *parentID}
+		}
+	}
+	former, trashed := inside == r.Page.Place(), state.Scopes[inside.ID].Trashed
+	if former && inside.Kind == PageResource {
+		_, err := w.Page(ctx, r.WorkspaceID, inside.ID)
+		trashed = errors.Is(err, NotFound)
+		if err != nil && !trashed {
+			return err
+		}
+	}
+	if trashed && (former || state.Decide(actor.UserID, inside.ID).Reaches()) {
+		return RestoreParentUnavailable
+	}
+	holder, err := requirePagePlace(ctx, w, actor, r.WorkspaceID, inside)
+	switch {
+	case errors.Is(err, UnknownPagePlace) && former:
+		return Forbidden
+	case errors.Is(err, UnknownPagePlace), err == nil && holder.ProjectID != r.ProjectID:
+		return UnknownParent
+	case err != nil:
+		return err
+	}
+	if err := requireActiveProject(ctx, w, r.WorkspaceID, r.ProjectID); err != nil {
+		return err
+	}
+	returned := r.Page.in(holder)
+	rights := state.DecideOnPage(actor.UserID, r.Page.PageAccess)
+	if err := requirePageMove(ctx, w, actor, r.WorkspaceID, rights, r.Page.PageAccess, returned.PageAccess); err != nil {
+		return err
+	}
+	if err := w.UntrashPage(ctx, r.Deletion); err != nil {
+		return err
+	}
+	if former {
+		return nil
+	}
+	siblings, err := w.SiblingPages(ctx, r.WorkspaceID, inside)
+	if err != nil {
+		return err
+	}
+	var ids []string
+	for _, p := range siblings {
+		ids = append(ids, p.ID)
+	}
+	return w.PlacePage(ctx, returned, append(ids, returned.ID))
 }
 
 // requireRestorable returns nil when the user may restore n to its ParentID. s

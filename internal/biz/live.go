@@ -52,6 +52,8 @@ type WorkspaceChange struct {
 	// Wide is a change of more than single records, such as one of the tree or of roles.
 	Wide  bool         `json:"wide,omitempty"`
 	Items []ItemChange `json:"items,omitempty"`
+	// Pages are the pages of which something changed, also who may do what there.
+	Pages []PageChange `json:"pages,omitempty"`
 	// Views are the scopes of the places whose shared views changed.
 	Views []string `json:"views,omitempty"`
 	// Discussions are the IDs of the work items whose comments changed, and nothing else.
@@ -71,7 +73,7 @@ type SubscriptionChange struct {
 
 // concerns reports whether c can mean something to the user. What is private to others does not.
 func (c WorkspaceChange) concerns(userID string) bool {
-	return c.Wide || len(c.Items)+len(c.Views)+len(c.Discussions) > 0 || slices.Contains(c.Inboxes, userID) ||
+	return c.Wide || len(c.Items)+len(c.Pages)+len(c.Views)+len(c.Discussions) > 0 || slices.Contains(c.Inboxes, userID) ||
 		slices.ContainsFunc(c.Subscriptions, func(s SubscriptionChange) bool { return s.UserID == userID })
 }
 
@@ -85,6 +87,19 @@ func (c WorkspaceChange) itemsFor(userID string) []ItemChange {
 		}
 	}
 	return items
+}
+
+// PageChange is a change of one page. Before decides who could view it before the change, and is
+// nil when that did not differ. See ItemChange.
+type PageChange struct {
+	ID     string      `json:"id"`
+	Before *PageAccess `json:"before,omitempty"`
+}
+
+// PlacedPage is a stored page, which can be in the Trash.
+type PlacedPage struct {
+	PageAccess
+	Trashed bool
 }
 
 // ItemChange is a change of one work item. It does not say who may view the work item now:
@@ -126,11 +141,11 @@ func (c LiveChange) Merge(next LiveChange) LiveChange {
 }
 
 func (c WorkspaceChange) merge(next WorkspaceChange) WorkspaceChange {
-	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems || len(c.Inboxes)+len(next.Inboxes) > maxMergedItems ||
+	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Pages)+len(next.Pages) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems || len(c.Inboxes)+len(next.Inboxes) > maxMergedItems ||
 		len(c.Subscriptions)+len(next.Subscriptions) > maxMergedItems {
 		return WorkspaceChange{Wide: true}
 	}
-	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Views: slices.Concat(c.Views, next.Views), Discussions: slices.Concat(c.Discussions, next.Discussions),
+	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Pages: slices.Concat(c.Pages, next.Pages), Views: slices.Concat(c.Views, next.Views), Discussions: slices.Concat(c.Discussions, next.Discussions),
 		Inboxes: slices.Concat(c.Inboxes, next.Inboxes), Subscriptions: slices.Concat(c.Subscriptions, next.Subscriptions)}
 }
 
@@ -148,6 +163,8 @@ const (
 	// LiveComments names work items whose discussion to read again. Nothing else about them
 	// changed.
 	LiveComments LiveEventKind = "comments"
+	// LivePages names pages to read again, whose content, place or rights changed for the viewer.
+	LivePages LiveEventKind = "pages"
 	// LiveInbox says that the notifications or the reminders of the viewer changed. Nobody else gets it.
 	LiveInbox LiveEventKind = "inbox"
 	// LiveRefresh says that anything can have changed, the rights of the viewer included.
@@ -159,20 +176,23 @@ type LiveEvent struct {
 	Kind LiveEventKind
 	// WorkspaceID is spelled as the viewer spelled it.
 	WorkspaceID string
-	// Changed is for LiveWorkItems and LiveComments, and Removed only for the first. The viewer
+	// Changed is for LiveWorkItems, LivePages and LiveComments, and Removed not for the last. The viewer
 	// may view the former and could view the latter before.
 	Changed, Removed []string
 }
 
 // liveEvents returns what the change means to the user, whose rights are in state, still
-// without a workspace. items are those of the change that are stored.
-func liveEvents(state AccessState, items map[string]PlacedItem, userID string, c WorkspaceChange) []LiveEvent {
+// without a workspace. items and pages are those of the change that are stored.
+func liveEvents(state AccessState, items map[string]PlacedItem, pages map[string]PlacedPage, userID string, c WorkspaceChange) []LiveEvent {
 	if c.Wide {
 		// It says the same as all others together.
 		return []LiveEvent{{Kind: LiveRefresh}}
 	}
 	var events []LiveEvent
 	if e := itemEvent(state, items, userID, c.itemsFor(userID)); len(e.Changed)+len(e.Removed) > 0 {
+		events = append(events, e)
+	}
+	if e := pageEvent(state, pages, userID, c.Pages); len(e.Changed)+len(e.Removed) > 0 {
 		events = append(events, e)
 	}
 	if e := commentEvent(state, items, userID, c.Discussions); len(e.Changed) > 0 {
@@ -227,6 +247,30 @@ func itemEvent(state AccessState, items map[string]PlacedItem, userID string, ch
 			event.Removed = append(event.Removed, c.ID)
 		default:
 			continue // A later change of the same work item can still concern the user.
+		}
+		named[c.ID] = true
+	}
+	return event
+}
+
+// pageEvent is itemEvent for pages.
+func pageEvent(state AccessState, pages map[string]PlacedPage, userID string, changes []PageChange) LiveEvent {
+	views := func(a PageAccess) bool { return state.DecideOnPage(userID, a).Allows(ViewPage) }
+	event := LiveEvent{Kind: LivePages}
+	named := map[string]bool{}
+	for _, c := range changes {
+		if named[c.ID] {
+			continue
+		}
+		page, stored := pages[c.ID]
+		visible := stored && views(page.PageAccess)
+		switch {
+		case visible && !page.Trashed:
+			event.Changed = append(event.Changed, c.ID)
+		case visible || c.Before != nil && views(*c.Before):
+			event.Removed = append(event.Removed, c.ID)
+		default:
+			continue
 		}
 		named[c.ID] = true
 	}

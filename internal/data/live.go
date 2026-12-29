@@ -244,7 +244,7 @@ func (s *Store) LiveSessions(ctx context.Context, sessions []biz.LiveSession) ([
 }
 
 // LiveRights implements biz.LiveRepo.
-func (s *Store) LiveRights(ctx context.Context, workspaceID string, sessions []biz.LiveSession, itemIDs []string) (biz.LiveRights, error) {
+func (s *Store) LiveRights(ctx context.Context, workspaceID string, sessions []biz.LiveSession, itemIDs, pageIDs []string) (biz.LiveRights, error) {
 	var rights biz.LiveRights
 	err := s.WithAccessSnapshot(ctx, func(tx *gorm.DB, _ *Store) error {
 		rows, err := liveSessions(tx, sessions)
@@ -268,8 +268,16 @@ func (s *Store) LiveRights(ctx context.Context, workspaceID string, sessions []b
 		if len(rights.Members) == 0 {
 			return nil // The rest would serve nobody.
 		}
-		if rights.State, err = (workspaceWriter{tx}).WorkspaceAccess(ctx, workspaceID); err != nil || len(itemIDs) == 0 {
+		if rights.State, err = (workspaceWriter{tx}).WorkspaceAccess(ctx, workspaceID); err != nil {
 			return err
+		}
+		if len(pageIDs) > 0 {
+			if rights.Pages, err = placedPages(tx, workspaceID, pageIDs); err != nil {
+				return err
+			}
+		}
+		if len(itemIDs) == 0 {
+			return nil
 		}
 		rights.Items, err = placedItems(ctx, tx.Statement.ConnPool, itemIDs)
 		return err

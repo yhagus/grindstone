@@ -1,5 +1,6 @@
 import {
   CalendarCheck,
+  CalendarClock,
   FolderKanban,
   FolderPlus,
   House,
@@ -104,6 +105,12 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         label: defineMessages({ en: "Projects", id: "Proyek" }),
         icon: FolderKanban,
         isFrequent: true,
+      },
+      {
+        id: "timesheets",
+        path: "/timesheets",
+        label: defineMessages({ en: "Timesheets", id: "Lembar waktu" }),
+        icon: CalendarClock,
       },
     ],
   },

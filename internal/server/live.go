@@ -219,7 +219,7 @@ func (c *liveConnection) EndAccess() { c.close(closeAccessEnded, "access ended")
 // Notify implements biz.LiveListener.
 func (c *liveConnection) Notify(e biz.LiveEvent) {
 	message := liveMessage{Type: string(e.Kind), WorkspaceID: e.WorkspaceID}
-	if e.Kind == biz.LiveWorkItems {
+	if e.Kind == biz.LiveWorkItems || e.Kind == biz.LivePages {
 		message.Changed, message.Removed = listOf(e.Changed), listOf(e.Removed)
 	}
 	if e.Kind == biz.LiveComments {

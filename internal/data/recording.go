@@ -107,6 +107,10 @@ type record struct {
 	// what decided about access to those for which that can have changed.
 	items  []string
 	before map[string]biz.ItemAccess
+	// pages are the IDs of the changed pages in the order of their change, and pagesBefore what
+	// decided about access to those for which that can have changed.
+	pages       []string
+	pagesBefore map[string]biz.PageAccess
 	// views are the scopes of the places whose shared views changed.
 	views []string
 	// discussions are the IDs of the work items whose comments changed.
@@ -119,7 +123,7 @@ type record struct {
 	// sessionIDs are the sessions that the transaction names, if it does.
 	sessionIDs []string
 
-	wroteItems, wroteComments, wroteSessions, wide, anySession bool
+	wroteItems, wrotePages, wroteComments, wroteSessions, wide, anySession bool
 }
 
 // tableEffect says what a write to a table means for live connections.
@@ -132,6 +136,8 @@ const (
 	noEffect
 	// itemEffect is for parts of a work item. Its writer names the work item in the record.
 	itemEffect
+	// pageEffect is for parts of a page. Its writer names the page in the record.
+	pageEffect
 	// commentEffect is for the discussion of a work item. Its writer names the work item with
 	// noteDiscussion.
 	commentEffect
@@ -152,12 +158,17 @@ var tableEffects = map[string]tableEffect{
 	"work_item_subscriptions": noEffect, "notifications": noEffect, "reminders": noEffect,
 	"notification_settings": noEffect, "notification_choices": noEffect, "push_subscriptions": noEffect,
 	"work_item_drafts": noEffect, "work_item_templates": noEffect,
-	// The work items and places in the Trash change as well.
+	// The work items, pages and places in the Trash change as well.
 	"deletions": noEffect, "work_item_activities": noEffect,
 	// noteSharedView describes these.
 	"saved_views": noEffect, "saved_view_orders": noEffect,
 	// Nobody sees a file before its confirmation, and CompleteFile describes that.
 	"stored_files": noEffect, "work_item_attachments": noEffect,
+
+	// Only the reader has these.
+	"page_visits": noEffect,
+
+	"pages": pageEffect, "page_people": pageEffect,
 
 	"work_items": itemEffect, "work_item_assignees": itemEffect, "work_item_labels": itemEffect, "work_item_keys": itemEffect,
 	"work_item_field_values": itemEffect, "work_item_links": itemEffect, "work_item_estimates": itemEffect,
@@ -193,6 +204,8 @@ func (r *record) read(statement string) {
 			r.wide = true
 		case itemEffect:
 			r.wroteItems = true
+		case pageEffect:
+			r.wrotePages = true
 		case commentEffect:
 			r.wroteComments = true
 		case sessionEffect:
@@ -217,7 +230,7 @@ func (r *record) change() biz.LiveChange {
 	if r.anySession || r.wroteSessions && len(r.sessionIDs) == 0 {
 		c.Sessions = biz.SessionChange{All: true}
 	}
-	in := biz.WorkspaceChange{Wide: r.wide || r.wroteItems && len(r.items) == 0 || r.wroteComments && len(r.discussions) == 0 || len(r.items) > biz.MaxLiveItems}
+	in := biz.WorkspaceChange{Wide: r.wide || r.wroteItems && len(r.items) == 0 || r.wrotePages && len(r.pages) == 0 || r.wroteComments && len(r.discussions) == 0 || len(r.items) > biz.MaxLiveItems || len(r.pages) > biz.MaxLiveItems}
 	if !in.Wide {
 		in.Views, in.Discussions, in.Inboxes = r.views, r.discussions, r.inboxes
 		for _, id := range r.items {
@@ -227,6 +240,13 @@ func (r *record) change() biz.LiveChange {
 			}
 			in.Items = append(in.Items, i)
 		}
+		for _, id := range r.pages {
+			p := biz.PageChange{ID: id}
+			if before, differs := r.pagesBefore[id]; differs {
+				p.Before = &before
+			}
+			in.Pages = append(in.Pages, p)
+		}
 		for _, s := range r.subscriptions {
 			// The subscriber learns of a changed work item anyway.
 			if !slices.Contains(r.items, s.ItemID) {
@@ -234,7 +254,7 @@ func (r *record) change() biz.LiveChange {
 			}
 		}
 	}
-	if !in.Wide && len(in.Items)+len(in.Views)+len(in.Discussions)+len(in.Inboxes)+len(in.Subscriptions) == 0 {
+	if !in.Wide && len(in.Items)+len(in.Pages)+len(in.Views)+len(in.Discussions)+len(in.Inboxes)+len(in.Subscriptions) == 0 {
 		return c
 	}
 	if len(r.workspaces) == 0 {
@@ -280,6 +300,19 @@ func (r *record) noteItems(ids ...string) {
 	for _, id := range ids {
 		if !slices.Contains(r.items, id) {
 			r.items = append(r.items, id)
+		}
+	}
+}
+
+// notePages is noteItems for pages. When a change can also decide who may view them, call
+// notePagesBefore before it instead.
+func (r *record) notePages(ids ...string) {
+	if len(r.pages) > biz.MaxLiveItems {
+		return // Already too many to name.
+	}
+	for _, id := range ids {
+		if !slices.Contains(r.pages, id) {
+			r.pages = append(r.pages, id)
 		}
 	}
 }

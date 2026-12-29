@@ -117,6 +117,10 @@
       "description": "NotificationSettingsService keeps how the caller wants to hear in one workspace."
     },
     {
+      "name": "PageService",
+      "description": "PageService arranges the pages of a workspace and says who can open each. A page\nthat the caller may not view is unknown to every operation."
+    },
+    {
       "name": "WorkflowService",
       "description": "WorkflowService manages the workflows that the projects and lists of a workspace\ncan use. TreeService tells which one a list has."
     },
@@ -150,7 +154,7 @@
     },
     {
       "name": "TrashService",
-      "description": "TrashService deletes projects, folders, lists and work items, brings them back and\nremoves them for good."
+      "description": "TrashService deletes projects, folders, lists, work items and pages, brings them back and\nremoves them for good."
     },
     {
       "name": "TreeService",
@@ -3492,6 +3496,349 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/pages": {
+      "get": {
+        "description": "Finds the pages that the caller may view by a part of their title, in the order of the titles, wherever they are. The total counts no others. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "PageService_ListPages",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPagesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "query",
+            "description": "Text anywhere in the title. Every page without it.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Pages per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      },
+      "post": {
+        "description": "Creates a page that the caller owns, last among those with the same parent, which is a project, a folder or another page. Needs page.view and page.create there. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, and with 409 PROJECT_ARCHIVED in an archived project.",
+        "operationId": "PageService_CreatePage",
+        "responses": {
+          "201": {
+            "description": "The page was created.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageServiceCreatePageBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}": {
+      "get": {
+        "description": "Shows a page at its permanent address, with its present ancestors. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one.",
+        "operationId": "PageService_GetPage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      },
+      "delete": {
+        "summary": "DeletePage takes the pages below along that are not in the Trash yet.",
+        "description": "Moves the page to the Trash with everything below it, also what the caller may not view. What was in the Trash before stays a deletion of its own. Needs page.delete on the page.",
+        "operationId": "TrashService_DeletePage",
+        "responses": {
+          "204": {
+            "description": "It is in the Trash."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TrashService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields. Needs page.edit. Fails with 409 PAGE_CHANGED when the page changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageService_UpdatePage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageServiceUpdatePageBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move": {
+      "post": {
+        "description": "Moves a page with everything below it to a place in the same workspace, also in another project. It keeps its ID, its visibility and the people selected for it. While it inherits, it follows the audience at the new place. Needs page.edit, page.view and page.create at another parent, and page.share when it inherits from another page than before. Then nobody can get more than the caller holds, or it fails with 403 DELEGATION_EXCEEDED. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, with 409 MOVE_INTO_DESCENDANT when that is the page itself or below it, with 409 PAGE_CHANGED when the page changed after the move started or beforeId is no page there that the caller may view, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageService_MovePage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageServiceMovePageBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/sharing": {
+      "get": {
+        "description": "Shows who can open the page. Needs page.share.",
+        "operationId": "PageService_GetPageSharing",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageSharing"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      },
+      "put": {
+        "description": "Chooses who can open the page, and with it every page below that inherits. An inherited page follows the page above it, and the roles when none above chose its audience. A private one is for its owner, who alone can make it private. A restricted one is for its owner and the people selected, whatever roles they or others have. Needs page.share. Somebody else than the owner who restricts the page without selecting themselves keeps what they hold. Fails with 400 VALIDATION_FAILED on people unless each is a member with an enabled Staff identity, is named once and the page gets restricted, with 403 DELEGATION_EXCEEDED when anybody would get more than the caller holds, with 409 PAGE_CHANGED when the page changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageService_SharePage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageSharing"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageServiceSharePageBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/permissions": {
       "get": {
         "description": "Lists what roles of the workspace can grant, for its members. A permission that is not available yet cannot be added to a role.",
@@ -5694,6 +6041,83 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/recent-pages": {
+      "get": {
+        "description": "Lists the pages that the caller opened, the latest first. Nobody else sees them, and those that the caller may not view now are left out.",
+        "operationId": "PageService_ListRecentPages",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListRecentPagesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "description": "How many at most from 1 to 50. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/recent-pages/{pageId}": {
+      "put": {
+        "summary": "VisitPage remembers for the caller alone that they opened the page.",
+        "description": "Remembers for the caller alone that they opened the page now. Answers 404 NOT_FOUND for a page that they may not view.",
+        "operationId": "PageService_VisitPage",
+        "responses": {
+          "204": {
+            "description": "It is the latest one."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/relationship-kinds": {
       "get": {
         "description": "Lists all kinds of relationships of a workspace, the oldest first, at most 50. Their names confer nothing. Answers 404 NOT_FOUND to anyone who is not a member.",
@@ -6804,7 +7228,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/tree": {
       "get": {
-        "description": "Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "description": "Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the caller may not view is left out, or has pathOnly when it leads to one that they may. Answers 404 NOT_FOUND to anyone who is not a member.",
         "operationId": "TreeService_GetTree",
         "responses": {
           "200": {
@@ -11366,6 +11790,10 @@
             "module.manage",
             "page.view",
             "page.create",
+            "page.comment",
+            "page.edit",
+            "page.share",
+            "page.delete",
             "comment.create",
             "comment.moderate",
             "attachment.create",
@@ -12082,43 +12510,9 @@
         },
         "expandedBranches": {
           "$ref": "#/definitions/v1BranchIds",
-          "description": "The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."
+          "description": "The IDs of the projects, folders and pages that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."
         }
       }
-    },
-    "NodeViewAncestor": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "kind": {
-          "type": "string",
-          "enum": [
-            "project",
-            "folder"
-          ]
-        },
-        "pathOnly": {
-          "type": "boolean",
-          "description": "Whether the caller may know no more than its place."
-        },
-        "name": {
-          "type": "string",
-          "description": "Absent for a path."
-        },
-        "identifier": {
-          "type": "string",
-          "description": "Absent for a path and for a folder."
-        }
-      },
-      "description": "Ancestor is the project or a folder that contains the node.",
-      "required": [
-        "id",
-        "kind",
-        "pathOnly"
-      ]
     },
     "NotificationSettingsChannels": {
       "type": "object",
@@ -12205,6 +12599,131 @@
           "description": "The IANA time zone of the device. It counts while the preferences leave the time zone to the device."
         }
       }
+    },
+    "PageServiceCreatePageBody": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        },
+        "parentKind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ]
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "inherited",
+            "private"
+          ],
+          "description": "Defaults to inherited."
+        }
+      },
+      "required": [
+        "title",
+        "parentKind",
+        "parentId"
+      ]
+    },
+    "PageServiceMovePageBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the page that the move started from. Send it exactly as received."
+        },
+        "parentKind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ]
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "beforeId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The ID of the page at the destination that this one goes before. Absent for the last place."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "parentKind",
+        "parentId"
+      ]
+    },
+    "PageServiceSharePageBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the page that the change started from. Send it exactly as received."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "inherited",
+            "private",
+            "restricted"
+          ]
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SharePageRequestPerson"
+          },
+          "description": "Those selected for a restricted page from now on, at most 200 and each once."
+        }
+      },
+      "required": [
+        "updatedAt",
+        "visibility"
+      ]
+    },
+    "PageServiceUpdatePageBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the page that the edit started from. Send it exactly as received."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "The name of an icon. Empty for the default one.",
+          "pattern": "^[a-z0-9-]{0,64}$"
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
     },
     "PreviewAssignmentRequestProposed": {
       "type": "object",
@@ -13174,7 +13693,7 @@
       "properties": {
         "parentId": {
           "type": "string",
-          "description": "Another folder of the same project, or empty for its root. Without it a folder\nor list returns to where it was. A project and a work item take none."
+          "description": "Another folder of the same project, or empty for its root. Without it a folder\nor list returns to where it was. For a page it can be another page as well. A project\nand a work item take none."
         }
       }
     },
@@ -13256,6 +13775,10 @@
               "module.manage",
               "page.view",
               "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete",
               "comment.create",
               "comment.moderate",
               "attachment.create",
@@ -13285,6 +13808,76 @@
         "id",
         "kind",
         "projectId",
+        "parentId",
+        "pathOnly",
+        "permissions"
+      ]
+    },
+    "TreePage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parentKind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ],
+          "description": "What directly contains the page, as in PageView."
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "pathOnly": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "inherited",
+            "private",
+            "restricted"
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "page.view",
+              "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete"
+            ]
+          },
+          "description": "What the caller may do with the page. Empty for a path."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "parentKind",
         "parentId",
         "pathOnly",
         "permissions"
@@ -13346,6 +13939,10 @@
               "module.manage",
               "page.view",
               "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete",
               "comment.create",
               "comment.moderate",
               "attachment.create",
@@ -16359,7 +16956,8 @@
             "destination",
             "project",
             "folder",
-            "list"
+            "list",
+            "page"
           ]
         },
         "id": {
@@ -17101,6 +17699,36 @@
         "$ref": "#/definitions/v1SessionView"
       }
     },
+    "v1ListPagesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListPermissionsResponse": {
       "type": "array",
       "items": {
@@ -17216,6 +17844,13 @@
         "page",
         "limit"
       ]
+    },
+    "v1ListRecentPagesResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1RecentPage"
+      }
     },
     "v1ListRemindersResponse": {
       "type": "object",
@@ -17999,7 +18634,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "description": "The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."
+          "description": "The IDs of the projects, folders and pages that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."
         }
       },
       "required": [
@@ -18079,6 +18714,10 @@
               "module.manage",
               "page.view",
               "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete",
               "comment.create",
               "comment.moderate",
               "attachment.create",
@@ -18099,7 +18738,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/NodeViewAncestor"
+            "$ref": "#/definitions/v1NodeViewAncestor"
           },
           "description": "From the project down to the parent."
         },
@@ -18128,6 +18767,40 @@
         "ancestors",
         "createdAt",
         "updatedAt"
+      ]
+    },
+    "v1NodeViewAncestor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder"
+          ]
+        },
+        "pathOnly": {
+          "type": "boolean",
+          "description": "Whether the caller may know no more than its place."
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent for a path."
+        },
+        "identifier": {
+          "type": "string",
+          "description": "Absent for a path and for a folder."
+        }
+      },
+      "description": "Ancestor is the project or a folder that contains the node.",
+      "required": [
+        "id",
+        "kind",
+        "pathOnly"
       ]
     },
     "v1Notification": {
@@ -18315,6 +18988,224 @@
         "projects",
         "digestHour",
         "timeZone"
+      ]
+    },
+    "v1PageOwner": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "PageOwner is the member who created a page.",
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "v1PageSharing": {
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "inherited",
+            "private",
+            "restricted"
+          ]
+        },
+        "inheritedFrom": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The page above whose audience this one follows. Absent when it chose its own and when the roles decide."
+        },
+        "owner": {
+          "$ref": "#/definitions/v1PageOwner",
+          "description": "Absent once the account is deleted."
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageSharingPerson"
+          },
+          "description": "By name."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "That of the page."
+        }
+      },
+      "description": "PageSharing says who can open a page.",
+      "required": [
+        "visibility",
+        "people",
+        "updatedAt"
+      ]
+    },
+    "v1PageSharingPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "page.view",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete"
+            ]
+          }
+        }
+      },
+      "description": "Person is somebody selected for a restricted page.",
+      "required": [
+        "id",
+        "name",
+        "email",
+        "permissions"
+      ]
+    },
+    "v1PageView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parentKind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ],
+          "description": "What directly contains the page."
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Empty for the default icon."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "inherited",
+            "private",
+            "restricted"
+          ]
+        },
+        "owner": {
+          "$ref": "#/definitions/v1PageOwner",
+          "description": "Absent once the account is deleted."
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "page.view",
+              "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete"
+            ]
+          },
+          "description": "What the caller may do with the page."
+        },
+        "ancestors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageViewAncestor"
+          },
+          "description": "From the project down to the parent."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "PageView is a page as the caller may see it.",
+      "required": [
+        "id",
+        "projectId",
+        "parentKind",
+        "parentId",
+        "title",
+        "icon",
+        "visibility",
+        "permissions",
+        "ancestors",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "v1PageViewAncestor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "page"
+          ]
+        },
+        "pathOnly": {
+          "type": "boolean",
+          "description": "Whether the caller may know no more than its place."
+        },
+        "name": {
+          "type": "string",
+          "description": "The title of a page. Absent for a path."
+        },
+        "identifier": {
+          "type": "string",
+          "description": "Absent for anything but a project that is no path."
+        }
+      },
+      "description": "Ancestor is the project, a folder or a page that contains the page.",
+      "required": [
+        "id",
+        "kind",
+        "pathOnly"
       ]
     },
     "v1Permissions": {
@@ -18535,6 +19426,10 @@
               "module.manage",
               "page.view",
               "page.create",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete",
               "comment.create",
               "comment.moderate",
               "attachment.create",
@@ -18712,6 +19607,23 @@
         "workspace",
         "createdAt",
         "expiresAt"
+      ]
+    },
+    "v1RecentPage": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/definitions/v1PageView"
+        },
+        "openedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "RecentPage is a page with the time when the caller last opened it.",
+      "required": [
+        "page",
+        "openedAt"
       ]
     },
     "v1RefreshRequest": {
@@ -19486,6 +20398,33 @@
         "activeIdentity"
       ]
     },
+    "v1SharePageRequestPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "page.view",
+              "page.comment",
+              "page.edit",
+              "page.share",
+              "page.delete"
+            ]
+          },
+          "description": "Everybody selected may view the page, whether it is named or not."
+        }
+      },
+      "description": "Person is a member to select for a restricted page.",
+      "required": [
+        "id"
+      ]
+    },
     "v1StatusCategories": {
       "type": "array",
       "items": {
@@ -19870,7 +20809,8 @@
             "project",
             "folder",
             "list",
-            "work_item"
+            "work_item",
+            "page"
           ],
           "description": "What was deleted."
         },
@@ -19880,7 +20820,7 @@
         },
         "name": {
           "type": "string",
-          "description": "The title of a work item."
+          "description": "The title of a work item or page."
         },
         "projectId": {
           "type": "string",
@@ -19974,12 +20914,21 @@
             "$ref": "#/definitions/TreeNode"
           },
           "description": "Each below its parent, and those with the same parent in their order."
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/TreePage"
+          },
+          "description": "Each below what contains it, and those with the same parent in their order."
         }
       },
-      "description": "Tree holds what the caller finds in a workspace. A project or folder that only\nleads to something they may see is a path, without the optional fields.",
+      "description": "Tree holds what the caller finds in a workspace. A project, folder or page that only\nleads to something they may see is a path, without the optional fields.",
       "required": [
         "projects",
-        "nodes"
+        "nodes",
+        "pages"
       ]
     },
     "v1UpdateAdmissionSettingsRequest": {
@@ -21714,6 +22663,10 @@
             "module.manage",
             "page.view",
             "page.create",
+            "page.comment",
+            "page.edit",
+            "page.share",
+            "page.delete",
             "comment.create",
             "comment.moderate",
             "attachment.create",
@@ -21864,6 +22817,10 @@
             "module.manage",
             "page.view",
             "page.create",
+            "page.comment",
+            "page.edit",
+            "page.share",
+            "page.delete",
             "comment.create",
             "comment.moderate",
             "attachment.create",
@@ -22060,6 +23017,7 @@
             "PROJECT_CHANGED",
             "PROJECT_ARCHIVED",
             "TREE_CHANGED",
+            "PAGE_CHANGED",
             "MOVE_INTO_DESCENDANT",
             "MOVE_OUTSIDE_PROJECT",
             "RESTORE_PARENT_UNAVAILABLE",

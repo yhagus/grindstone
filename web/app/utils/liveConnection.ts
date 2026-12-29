@@ -67,15 +67,6 @@ const CLOSE = {
 };
 
 const FIRST_RETRY_MS = 2_000;
-const LAST_RETRY_MS = 30_000;
-/** Another tab has to close before there is room for this one. */
-const TOO_MANY_RETRY_MS = 60_000;
-/** A connection that lasted this long was a good one, so the delays start again. */
-const STABLE_MS = 30_000;
-/** How often to ask whether the other side is still there. The browser hides the pings of the API. */
-const CHECK_MS = 60_000;
-const SHORTEST_CHECK_MS = 500;
-const ANSWER_LIMIT_MS = 10_000;
 /** A short interruption is nothing to tell the user about. */
 const LOST_AFTER_MS = 3_000;
 /** The next page can listen again, so that nobody has to connect anew for it. */
@@ -105,23 +96,21 @@ export function createLiveConnection({
   let socket: WebSocket | undefined;
   let isReady = false;
   let readyAt = 0;
-  let failedAttempts = 0;
+  const delays = createRetryDelays(FIRST_RETRY_MS);
   /** Whether the API did not accept the last access token. */
   let isTokenRefused = false;
   /** Whether trying again makes no sense, because the API does not understand this application. */
   let isMistaken = false;
+  const check = createSocketCheck({
+    authenticate,
+    isCurrent: (current) => current === socket,
+    lose: () => lose(),
+  });
   let retryTimer: number | undefined;
-  let checkTimer: number | undefined;
-  let answerTimer: number | undefined;
   let lostTimer: number | undefined;
 
   function send(type: "subscribe" | "unsubscribe", workspaceId: string): void {
     if (isReady) socket?.send(JSON.stringify({ type, workspaceId }));
-  }
-
-  function clearTimers(): void {
-    for (const timer of [retryTimer, checkTimer, answerTimer]) window.clearTimeout(timer);
-    retryTimer = undefined;
   }
 
   function noticeFound(): void {
@@ -152,7 +141,9 @@ export function createLiveConnection({
     const former = socket;
     socket = undefined;
     isReady = false;
-    clearTimers();
+    check.stop();
+    window.clearTimeout(retryTimer);
+    retryTimer = undefined;
     for (const subscription of subscriptions.values()) {
       if (subscription.state === "subscribed") subscription.state = "waiting";
     }
@@ -167,7 +158,7 @@ export function createLiveConnection({
     socket = opened;
     const isCurrent = (): boolean => opened === socket;
     opened.addEventListener("open", () => {
-      if (isCurrent()) void prove(opened);
+      void check.prove(opened, isTokenRefused);
     });
     opened.addEventListener("message", ({ data }) => {
       if (isCurrent()) receive(data);
@@ -175,34 +166,11 @@ export function createLiveConnection({
     opened.addEventListener("close", ({ code }) => {
       if (isCurrent()) lose(code);
     });
-    expectAnswer();
-  }
-
-  function expectAnswer(): void {
-    window.clearTimeout(answerTimer);
-    answerTimer = window.setTimeout(() => lose(), ANSWER_LIMIT_MS);
-  }
-
-  /** Shows the API who this is. Its answer also tells that the connection still works. */
-  async function prove(current: WebSocket): Promise<void> {
-    window.clearTimeout(checkTimer);
-    expectAnswer();
-    try {
-      const renewalDelay = await authenticate(current, isTokenRefused);
-      if (current !== socket) return;
-      if (renewalDelay === undefined) return lose();
-      expectAnswer();
-      checkTimer = window.setTimeout(
-        () => void prove(current),
-        Math.max(SHORTEST_CHECK_MS, Math.min(CHECK_MS, renewalDelay)),
-      );
-    } catch {
-      if (current === socket) lose();
-    }
+    check.expectAnswer();
   }
 
   function lose(code?: number): void {
-    if (isReady && Date.now() - readyAt >= STABLE_MS) failedAttempts = 0;
+    if (isReady) delays.noteEnd(readyAt);
     close();
     isTokenRefused = code === CLOSE.unauthenticated;
     // The session learns at once that it has ended or acts under another identity, and the pages with it.
@@ -212,19 +180,14 @@ export function createLiveConnection({
     noticeLost();
     // The browser says when there is a network again.
     if (isMistaken || !navigator.onLine) return;
-    const longest =
-      code === CLOSE.tooMany
-        ? TOO_MANY_RETRY_MS
-        : Math.min(LAST_RETRY_MS, FIRST_RETRY_MS * 2 ** failedAttempts);
-    failedAttempts += 1;
-    // At random, so that the tabs of everybody do not return in the same instant.
-    retryTimer = window.setTimeout(connect, longest * (0.3 + 0.7 * Math.random()));
+    const longest = code === CLOSE.tooMany ? TOO_MANY_RETRY_MS : undefined;
+    retryTimer = window.setTimeout(connect, delays.next(longest));
   }
 
   function receive(data: unknown): void {
     const message = readMessage(data);
     if (message?.type === "ready") {
-      window.clearTimeout(answerTimer);
+      check.noticeAnswer();
       isTokenRefused = false;
       if (isReady) return;
       isReady = true;
@@ -265,7 +228,7 @@ export function createLiveConnection({
   function restart(): void {
     close();
     noticeFound();
-    failedAttempts = 0;
+    delays.reset();
     isTokenRefused = false;
     isMistaken = false;
     for (const subscription of subscriptions.values()) {
@@ -282,12 +245,12 @@ export function createLiveConnection({
     if (socket) lose();
   });
   window.addEventListener("online", () => {
-    failedAttempts = 0;
+    delays.reset();
     connect();
   });
   // Nobody can tell whether the connection survived while the device slept.
   onTabReturn(() => {
-    if (isReady && socket) void prove(socket);
+    if (isReady && socket) void check.prove(socket, isTokenRefused);
     else connect();
   });
 

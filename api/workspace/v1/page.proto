@@ -39,6 +39,11 @@ service PageService {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/references"};
     option (api.policy.v1.access) = {staff: true};
   }
+  // ListMentionableMembers finds the members who can view the page now, whom its text and its comments can name.
+  rpc ListMentionableMembers(ListMentionableMembersRequest) returns (ListMentionableMembersResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/mentionable-members"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   // ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.
   rpc ExportPage(ExportPageRequest) returns (ExportPageResponse) {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/export"};
@@ -208,6 +213,27 @@ message PageReference {
 message PageReferences {
   int32 revision = 1;
   repeated PageReference items = 2;
+}
+message ListMentionableMembersRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  // A part of the name or the email address, in any case.
+  optional string query = 3 [(buf.validate.field).string.max_len = 200];
+  optional int32 page = 4 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 5 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+// MentionableMember is a member who can view a page.
+message MentionableMember {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+}
+message ListMentionableMembersResponse {
+  // By name.
+  repeated MentionableMember items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
 }
 message UpdatePageRequest {
   string workspace_id = 1;

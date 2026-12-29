@@ -38,6 +38,7 @@ const messages = useMessages(pageTextMessages);
 const contentTexts = useMessages(pageContentMessages);
 const passageTexts = useMessages(pagePassageMessages);
 const { canComment } = usePagePassages();
+const { canCreate } = useWorkItemCreation();
 const frame = useTemplateRef<HTMLElement>("frame");
 const pickerList = useTemplateRef("pickerList");
 const helpId = useId();
@@ -55,10 +56,15 @@ const activeOptionId = ref<string>();
 
 /** What to say about the keys for the text. */
 const help = computed(() => {
-  const { readerHelp, editorHelp } = passageTexts.value;
-  if (!props.canEdit) return canComment.value ? readerHelp(nameCommentKey()) : "";
-  const { help: blockHelp } = contentTexts.value;
-  return canComment.value ? `${blockHelp} ${editorHelp(nameCommentKey())}` : blockHelp;
+  const { readerHelp, keyHelp } = passageTexts.value;
+  const blockHelp = contentTexts.value.help;
+  if (!canComment.value && !canCreate.value) return props.canEdit ? blockHelp : "";
+  return [
+    props.canEdit ? blockHelp : readerHelp,
+    ...(canComment.value ? [keyHelp.comment(joinPassageKeys("comment"))] : []),
+    ...(canCreate.value ? [keyHelp.createItem(joinPassageKeys("createItem"))] : []),
+    keyHelp.menu(joinPassageKeys("menu")),
+  ].join(" ");
 });
 
 const editor: Editor = new Editor({
@@ -412,7 +418,7 @@ defineExpose({ copyText });
         v-if="picker.kind === 'people'"
         ref="pickerList"
         v-model:active-option-id="activeOptionId"
-        :place="{ workspaceId }"
+        :place="{ workspaceId, pageId }"
         :query="picker.query"
         @choose="choosePerson"
       />

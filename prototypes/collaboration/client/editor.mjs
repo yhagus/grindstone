@@ -40,15 +40,20 @@ const Discussion = Mark.create({
     renderHTML: () => ["span", { "data-thread": "" }, 0],
 });
 
+/** The extensions that define the content of a page. */
+export const contentExtensions = [
+    StarterKit.configure({ undoRedo: false, trailingNode: false }),
+    TableKit,
+    Mention,
+    Discussion,
+];
+
 /** Creates an editor on doc. With awareness it also shows the other participants. */
 export function createEditor({ doc, awareness, user }) {
     return new Editor({
         element: window.document.body,
         extensions: [
-            StarterKit.configure({ undoRedo: false, trailingNode: false }),
-            TableKit,
-            Mention,
-            Discussion,
+            ...contentExtensions,
             Collaboration.configure({ document: doc }),
             ...(awareness ? [CollaborationCaret.configure({ provider: { awareness }, user })] : []),
         ],

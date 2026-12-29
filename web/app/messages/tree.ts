@@ -180,7 +180,7 @@ export const treeMessages = defineMessages({
       detail:
         "The project stays readable at the same addresses and is not on the way to deletion. It leaves the sidebar, and you find it among the archived projects.",
       effect:
-        "Nothing in it can change until somebody unarchives it, except who has access. It can still be deleted.",
+        "Nothing in it can change until somebody unarchives it, except who has access to the project and its folders. It can still be deleted.",
       submit: "Archive",
       submitting: "Archiving",
       done: (name: string) => `${name} is now archived.`,
@@ -215,8 +215,10 @@ export const treeMessages = defineMessages({
       /** The same for a page. */
       subpages: (pages: number) => {
         const pageCount = pages === 1 ? "1 page" : `${pages} pages`;
-        return `Everything below it goes along: ${pageCount} that you can see, and also pages that you cannot see.`;
+        return `Everything below it goes along: ${pageCount}. If a page below it is closed to you, or you may not delete it, nothing goes to the Trash.`;
       },
+      noSubpagesSeen:
+        "You see no page below it. If there is one that is closed to you, nothing goes to the Trash.",
       nothingSeen:
         "Everything in it goes along. You see nothing in it, but there may be something that is closed to you.",
       until: (date: string) =>
@@ -263,6 +265,8 @@ export const treeMessages = defineMessages({
         "Nothing was moved. Folders and lists stay in their project. Choose a place in the same one.",
       exceeds:
         "Nothing was moved. At the new place, people would get permissions for this page that you do not hold yourself. Choose another place, or ask somebody with more permissions.",
+      moveForbidden:
+        "Nothing was moved. You lack a permission for it, or for the new place. When other people could open a page there, or some no longer could, only somebody who may share it can move it.",
       forbidden:
         "Nothing was changed. You no longer have permission for this. Ask somebody who manages the project for access.",
       goneTitle: "Not available any more",
@@ -447,7 +451,7 @@ export const treeMessages = defineMessages({
       detail:
         "Proyek tetap dapat dibaca di alamat yang sama dan tidak sedang menuju penghapusan. Proyek keluar dari bilah sisi, dan Anda menemukannya di antara proyek terarsip.",
       effect:
-        "Isinya tidak dapat diubah sampai seseorang membatalkan pengarsipannya, kecuali siapa yang memiliki akses. Proyek tetap dapat dihapus.",
+        "Isinya tidak dapat diubah sampai seseorang membatalkan pengarsipannya, kecuali siapa yang memiliki akses ke proyek dan foldernya. Proyek tetap dapat dihapus.",
       submit: "Arsipkan",
       submitting: "Mengarsipkan",
       done: (name: string) => `${name} sekarang diarsipkan.`,
@@ -477,7 +481,9 @@ export const treeMessages = defineMessages({
       contents: (folders: number, lists: number, pages: number) =>
         `Semua isinya ikut: ${folders} folder, ${lists} daftar, dan ${pages} halaman yang dapat Anda lihat, dan juga isi yang tidak dapat Anda lihat.`,
       subpages: (pages: number) =>
-        `Semua yang di bawahnya ikut: ${pages} halaman yang dapat Anda lihat, dan juga halaman yang tidak dapat Anda lihat.`,
+        `Semua yang di bawahnya ikut: ${pages} halaman. Jika ada halaman di bawahnya yang tertutup bagi Anda atau tidak boleh Anda hapus, tidak ada yang dipindahkan ke Sampah.`,
+      noSubpagesSeen:
+        "Anda tidak melihat halaman di bawahnya. Jika ada yang tertutup bagi Anda, tidak ada yang dipindahkan ke Sampah.",
       nothingSeen:
         "Semua isinya ikut. Anda tidak melihat apa pun di dalamnya, tetapi mungkin ada yang tertutup bagi Anda.",
       until: (date: string) =>
@@ -524,6 +530,8 @@ export const treeMessages = defineMessages({
         "Tidak ada yang dipindahkan. Folder dan daftar tetap berada di proyeknya. Pilih tempat di proyek yang sama.",
       exceeds:
         "Tidak ada yang dipindahkan. Di tempat yang baru, orang akan mendapat izin untuk halaman ini yang tidak Anda miliki sendiri. Pilih tempat lain, atau minta orang yang memiliki izin lebih banyak.",
+      moveForbidden:
+        "Tidak ada yang dipindahkan. Anda tidak memiliki izin untuk ini, atau untuk tempat yang baru. Jika di sana orang lain dapat membuka sebuah halaman, atau sebagian orang tidak lagi dapat membukanya, hanya orang yang boleh membagikannya yang dapat memindahkannya.",
       forbidden:
         "Tidak ada yang diubah. Anda tidak lagi memiliki izin untuk ini. Minta akses kepada orang yang mengelola proyeknya.",
       goneTitle: "Tidak tersedia lagi",

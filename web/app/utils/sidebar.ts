@@ -30,7 +30,13 @@ export const DEFAULT_SIDEBAR: SidebarState = {
 
 type Favorite = SidebarState["favorites"][number];
 
-const FAVORITE_TYPES: readonly Favorite["type"][] = ["destination", "project", "folder", "list"];
+const FAVORITE_TYPES: readonly Favorite["type"][] = [
+  "destination",
+  "project",
+  "folder",
+  "list",
+  "page",
+];
 
 export const SIDEBAR_FIELDS = [
   "sidebarWidth",

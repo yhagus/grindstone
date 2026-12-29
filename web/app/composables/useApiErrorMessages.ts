@@ -42,6 +42,10 @@ export function useApiErrorMessages(): ApiErrorMessages {
           return messages.value.workItemArchived;
         case "WORK_ITEM_HIDDEN_SUB_ITEMS":
           return messages.value.hiddenSubItems;
+        case "PAGE_HIDDEN_SUB_PAGES":
+          return messages.value.hiddenSubpages;
+        case "PAGE_OWNER_EXCLUDED":
+          return messages.value.pageOwnerExcluded;
         case "NOT_FOUND":
           return messages.value.notFound;
         default:

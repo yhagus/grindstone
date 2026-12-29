@@ -28,7 +28,7 @@ const itemTexts = useMessages(workItemMessages);
 const runTexts = useMessages(automationRunMessages);
 const { describeApiError } = useApiErrorMessages();
 const { formatDateTime } = useDates();
-const { workspaceSlug, discussion, drafts, linkedId, openAttachment, perform, readItem } =
+const { workspaceSlug, discussion, drafts, linkedId, openAttachment, perform, subject } =
   useDiscussionContext();
 const { canReadIn } = useAutomationAccess();
 const { canCreate, openCreation } = useWorkItemCreation();
@@ -63,6 +63,11 @@ const resolution = computed(() => {
   if (!isFirst.value || !resolvedAt) return undefined;
   const person = resolvedBy?.name ?? itemTexts.value.details.deletedUser;
   return messages.value.resolvedBy(person, formatDateTime(resolvedAt));
+});
+
+const canOpenRule = computed(() => {
+  const listId = subject.readListId();
+  return listId !== undefined && canReadIn(listId);
 });
 
 const isMenuOpen = ref(false);
@@ -204,12 +209,13 @@ function completeAssignment(isDone: boolean): Promise<void> {
 }
 
 function convert(): void {
-  openCreation({ source: { itemId: readItem().id, commentId: props.comment.id } });
+  openCreation({ source: { ...subject.place, commentId: props.comment.id } });
 }
 
 function remind(): void {
   const { comment } = props;
-  openReminder({ source: { kind: "comment", isAvailable: true, item: readItem(), comment } });
+  const source = subject.readReminderSource();
+  openReminder({ source: { kind: "comment", isAvailable: true, ...source, comment } });
 }
 
 async function handleAssigningClosed(): Promise<void> {
@@ -304,7 +310,7 @@ async function handleEditClosed(): Promise<void> {
       v-if="comment.automation && !comment.isDeleted"
       :workspace-slug="workspaceSlug"
       :source="comment.automation"
-      :can-open="canReadIn(readItem().listId)"
+      :can-open="canOpenRule"
     />
     <ul
       v-if="(isFirst && thread.isPinned) || resolution"

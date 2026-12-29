@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/attachment.proto";
+import "api/workspace/v1/page.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// PageTemplateService manages what new pages can start with. PageService.CreatePage makes a page
+// from a template.
+service PageTemplateService {
+  rpc ListPageTemplates(ListPageTemplatesRequest) returns (ListPageTemplatesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/page-templates"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreatePageTemplate(CreatePageTemplateRequest) returns (PageTemplateView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/page-templates" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetPageTemplateContent(GetPageTemplateContentRequest) returns (PageTemplateContentView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/page-templates/{template_id}/content"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdatePageTemplate(UpdatePageTemplateRequest) returns (PageTemplateView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/page-templates/{template_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeletePageTemplate(DeletePageTemplateRequest) returns (DeletePageTemplateResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/page-templates/{template_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreatePageTemplateDownloadLink(CreatePageTemplateDownloadLinkRequest) returns (AttachmentDownload) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/page-templates/{template_id}/attachments/{attachment_id}/download-link" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message PageTemplateView {
+  string id = 1;
+  // Empty for a template of the whole workspace.
+  string project_id = 2;
+  string name = 3;
+  string description = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+// PageTemplateContentView is what pages from a template start with.
+message PageTemplateContentView {
+  // That of the template.
+  google.protobuf.Timestamp updated_at = 1;
+  // The document in the JSON form of the editor. Its type is "doc".
+  google.protobuf.Struct content = 2;
+  // What the content refers to, as far as the caller may know it now. The files are those of the template.
+  repeated PageReference references = 3;
+}
+
+message ListPageTemplatesRequest {
+  string workspace_id = 1;
+  // Where a page is to start. Without it the answer holds those that the caller manages.
+  optional string parent_kind = 2 [(buf.validate.field).string = {in: ["project", "folder", "page"]}];
+  optional string parent_id = 3 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+}
+message ListPageTemplatesResponse {
+  // By name.
+  repeated PageTemplateView items = 1;
+}
+message CreatePageTemplateRequest {
+  string workspace_id = 1;
+  // The project whose pages can start with it. Empty for every page of the workspace. It never changes.
+  optional string project_id = 2 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 4 [(buf.validate.field).string.max_len = 2000];
+  // The page whose content the template copies. Without it the template is empty.
+  optional string page_id = 5 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+}
+message GetPageTemplateContentRequest {
+  string workspace_id = 1;
+  string template_id = 2;
+  // Where a page is to start. Without it the template has to be one that the caller manages.
+  optional string parent_kind = 3 [(buf.validate.field).string = {in: ["project", "folder", "page"]}];
+  optional string parent_id = 4 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+}
+// UpdatePageTemplateRequest changes the fields that are present.
+message UpdatePageTemplateRequest {
+  string workspace_id = 1;
+  string template_id = 2;
+  // updated_at of the PageTemplateView that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string description = 5 [(buf.validate.field).string.max_len = 2000];
+  // The page whose present content replaces that of the template.
+  optional string page_id = 6 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+  // Replaces the content, in the JSON form of the editor. Name no page_id with it. Files that it no longer names leave the template.
+  google.protobuf.Struct content = 7;
+}
+message DeletePageTemplateRequest {
+  string workspace_id = 1;
+  string template_id = 2;
+}
+message DeletePageTemplateResponse {}
+message CreatePageTemplateDownloadLinkRequest {
+  string workspace_id = 1;
+  string template_id = 2;
+  string attachment_id = 3;
+  // Where a page is to start. Without it the template has to be one that the caller manages.
+  optional string parent_kind = 4 [(buf.validate.field).string = {in: ["project", "folder", "page"]}];
+  optional string parent_id = 5 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+}

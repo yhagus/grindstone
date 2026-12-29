@@ -1,6 +1,6 @@
 Halo {{.Name}},
 
-{{with index .Items 0}}{{(index .Lines 0).Text}}: {{.Key}} {{.Title}}
+{{with index .Items 0}}{{(index .Lines 0).Text}}: {{.Label}}
 
 {{(index .Lines 0).Link}}{{end}}
 

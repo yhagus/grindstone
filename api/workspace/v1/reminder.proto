@@ -40,6 +40,10 @@ message Reminder {
       string key = 2;
       string title = 3;
     }
+    message RemindedPage {
+      string id = 1;
+      string title = 2;
+    }
     message Comment {
       string id = 1;
       // The comment that started the thread, which is this one unless it is a reply.
@@ -53,6 +57,8 @@ message Reminder {
     // The work item, or the one of the comment.
     optional Item item = 3;
     optional Comment comment = 4;
+    // The page, or the one of the comment.
+    optional RemindedPage page = 5;
   }
   string id = 1;
   // Plain text. Empty without a note.
@@ -71,12 +77,18 @@ message Reminder {
 message ReminderTarget {
   option (buf.validate.message).cel = {
     id: "reminder_target.comment"
-    message: "name the work item of the comment"
-    expression: "!has(this.comment_id) || has(this.item_id)"
+    message: "name the work item or page of the comment"
+    expression: "!has(this.comment_id) || has(this.item_id) || has(this.page_id)"
+  };
+  option (buf.validate.message).cel = {
+    id: "reminder_target.subject"
+    message: "name either a work item or a page"
+    expression: "!has(this.item_id) || !has(this.page_id)"
   };
   optional string item_id = 1 [(buf.validate.field).string.uuid = true];
-  // A comment of the work item.
+  // A comment on the work item or page.
   optional string comment_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string page_id = 3 [(buf.validate.field).string.uuid = true];
 }
 
 message ListRemindersRequest {

@@ -425,5 +425,5 @@ type ApprovalEvent struct {
 
 // source returns what a notification about the event is about.
 func (e ApprovalEvent) source(change ActivityKind, actorID string) NotificationSource {
-	return NotificationSource{WorkspaceID: e.WorkspaceID, ItemID: e.ItemID, ApprovalID: e.RequestID, Submission: e.Submission, Change: change, ActorID: actorID, RunID: e.RunID}
+	return NotificationSource{WorkspaceID: e.WorkspaceID, Subject: Subject{ItemID: e.ItemID}, ApprovalID: e.RequestID, Submission: e.Submission, Change: change, ActorID: actorID, RunID: e.RunID}
 }

@@ -161,6 +161,7 @@ const (
 	ProjectResource   = ResourceKind(ProjectScope)
 	FolderResource    = ResourceKind(FolderScope)
 	WorkItemResource  = ResourceKind("work_item")
+	PageResource      = ResourceKind("page")
 )
 
 // Resource is something in a workspace that actions are checked against. IDs are

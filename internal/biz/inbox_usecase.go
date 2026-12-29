@@ -56,6 +56,7 @@ type InboxSnapshot interface {
 	memberWorkspaceReader
 	workspaceAccessReader
 	customFieldReader
+	visiblePageReader
 	reminderReader
 	navigationReader
 	approvalReader
@@ -64,8 +65,8 @@ type InboxSnapshot interface {
 	StaffNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
 	// PlacedItems returns what decides about access to each of the work items with ids, by ID.
 	PlacedItems(ctx context.Context, ids []string) (map[string]PlacedItem, error)
-	// AttachedFiles returns the complete files among the attachments with ids, by the ID of their
-	// work item.
+	// AttachedFiles returns the complete files among the attachments with ids, by the ID of the
+	// work item or page that has them.
 	AttachedFiles(ctx context.Context, workspaceID string, ids []string) (map[string][]NamedReference, error)
 	// InboxEntries returns the entries of the page, those with the newest notification first,
 	// without the names of fields and without excerpts. Read them with inboxEntries.
@@ -275,24 +276,37 @@ func namedFields(identities []string, defined []CustomField) []ChangedField {
 	return fields
 }
 
+// subject returns what n is about.
+func (n InboxNotification) subject() Subject { return Subject{ItemID: n.Item.ID, PageID: n.Page.ID} }
+
 // excerptAll gives each notification the excerpt of its text. A reference in it gets its name
-// under the same conditions as in the whole text: somebody mentioned who can view the work item,
+// under the same conditions as in the whole text: somebody mentioned who can view the subject,
 // and a complete file of it.
 func excerptAll(ctx context.Context, r InboxSnapshot, workspaceID string, shown []*InboxNotification) error {
 	malformed := func(id string) bool { _, valid := canonicalID(id); return !valid }
 	refs := make([]textReferences, len(shown))
-	var people, items, files []string
+	var people, items, pageIDs, files []string
 	for i, n := range shown {
+		if n.Page.ID != "" && n.CommentID == "" {
+			// The text of a page is plain already.
+			continue
+		}
 		refs[i] = referencesIn(n.Text)
 		refs[i].mentions, refs[i].attachments = slices.DeleteFunc(refs[i].mentions, malformed), slices.DeleteFunc(refs[i].attachments, malformed)
 		if len(refs[i].mentions) > 0 {
-			people, items = append(people, refs[i].mentions...), append(items, n.Item.ID)
+			people = append(people, refs[i].mentions...)
+			if n.Page.ID != "" {
+				pageIDs = append(pageIDs, n.Page.ID)
+			} else {
+				items = append(items, n.Item.ID)
+			}
 		}
 		files = append(files, refs[i].attachments...)
 	}
 	var names []NamedReference
 	var state AccessState
 	var placed map[string]PlacedItem
+	pages := map[string]Page{}
 	if len(people) > 0 {
 		var err error
 		if names, err = r.StaffNames(ctx, workspaceID, people); err != nil {
@@ -304,6 +318,22 @@ func excerptAll(ctx context.Context, r InboxSnapshot, workspaceID string, shown 
 		if placed, err = r.PlacedItems(ctx, items); err != nil {
 			return err
 		}
+		if len(pageIDs) > 0 {
+			found, err := r.PagesByID(ctx, workspaceID, pageIDs)
+			if err != nil {
+				return err
+			}
+			for _, p := range found {
+				pages[p.ID] = p
+			}
+		}
+	}
+	views := func(userID string, on Subject) bool {
+		if on.PageID != "" {
+			p, exists := pages[on.PageID]
+			return exists && p.viewableBy(state, userID)
+		}
+		return placed[on.ItemID].views(state, userID, on.ItemID)
 	}
 	var attached map[string][]NamedReference
 	if len(files) > 0 {
@@ -313,10 +343,14 @@ func excerptAll(ctx context.Context, r InboxSnapshot, workspaceID string, shown 
 		}
 	}
 	for i, n := range shown {
+		if n.Page.ID != "" && n.CommentID == "" {
+			n.excerpt = shortened(n.Text)
+			continue
+		}
 		viewers := slices.DeleteFunc(slices.Clone(names), func(p NamedReference) bool {
-			return !slices.Contains(refs[i].mentions, p.ID) || !placed[n.Item.ID].views(state, p.ID, n.Item.ID)
+			return !slices.Contains(refs[i].mentions, p.ID) || !views(p.ID, n.subject())
 		})
-		n.excerpt = excerptOf(n.Text, resolvedReferences{viewers, attached[n.Item.ID]})
+		n.excerpt = excerptOf(n.Text, resolvedReferences{viewers, attached[n.subject().SubjectID()]})
 	}
 	return nil
 }

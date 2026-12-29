@@ -166,14 +166,16 @@ func (x *NodeView) GetWorkflowId() string {
 	return ""
 }
 
-// Tree holds what the caller finds in a workspace. A project or folder that only
+// Tree holds what the caller finds in a workspace. A project, folder or page that only
 // leads to something they may see is a path, without the optional fields.
 type Tree struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// By name, with the paths last.
 	Projects []*Tree_Project `protobuf:"bytes,1,rep,name=projects,proto3" json:"projects,omitempty"`
 	// Each below its parent, and those with the same parent in their order.
-	Nodes         []*Tree_Node `protobuf:"bytes,2,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	Nodes []*Tree_Node `protobuf:"bytes,2,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	// Each below what contains it, and those with the same parent in their order.
+	Pages         []*Tree_Page `protobuf:"bytes,3,rep,name=pages,proto3" json:"pages,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -218,6 +220,13 @@ func (x *Tree) GetProjects() []*Tree_Project {
 func (x *Tree) GetNodes() []*Tree_Node {
 	if x != nil {
 		return x.Nodes
+	}
+	return nil
+}
+
+func (x *Tree) GetPages() []*Tree_Page {
+	if x != nil {
+		return x.Pages
 	}
 	return nil
 }
@@ -1588,6 +1597,124 @@ func (x *Tree_Node) GetWorkflowId() string {
 	return ""
 }
 
+type Tree_Page struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProjectId string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// What directly contains the page, as in PageView.
+	ParentKind string                 `protobuf:"bytes,3,opt,name=parent_kind,json=parentKind,proto3" json:"parent_kind,omitempty"`
+	ParentId   string                 `protobuf:"bytes,4,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
+	PathOnly   bool                   `protobuf:"varint,5,opt,name=path_only,json=pathOnly,proto3" json:"path_only,omitempty"`
+	Title      *string                `protobuf:"bytes,6,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Icon       *string                `protobuf:"bytes,7,opt,name=icon,proto3,oneof" json:"icon,omitempty"`
+	Visibility *string                `protobuf:"bytes,8,opt,name=visibility,proto3,oneof" json:"visibility,omitempty"`
+	UpdatedAt  *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3,oneof" json:"updated_at,omitempty"`
+	// What the caller may do with the page. Empty for a path.
+	Permissions   []string `protobuf:"bytes,10,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Tree_Page) Reset() {
+	*x = Tree_Page{}
+	mi := &file_api_workspace_v1_tree_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Tree_Page) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Tree_Page) ProtoMessage() {}
+
+func (x *Tree_Page) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_tree_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Tree_Page.ProtoReflect.Descriptor instead.
+func (*Tree_Page) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_tree_proto_rawDescGZIP(), []int{1, 2}
+}
+
+func (x *Tree_Page) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Tree_Page) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *Tree_Page) GetParentKind() string {
+	if x != nil {
+		return x.ParentKind
+	}
+	return ""
+}
+
+func (x *Tree_Page) GetParentId() string {
+	if x != nil {
+		return x.ParentId
+	}
+	return ""
+}
+
+func (x *Tree_Page) GetPathOnly() bool {
+	if x != nil {
+		return x.PathOnly
+	}
+	return false
+}
+
+func (x *Tree_Page) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *Tree_Page) GetIcon() string {
+	if x != nil && x.Icon != nil {
+		return *x.Icon
+	}
+	return ""
+}
+
+func (x *Tree_Page) GetVisibility() string {
+	if x != nil && x.Visibility != nil {
+		return *x.Visibility
+	}
+	return ""
+}
+
+func (x *Tree_Page) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *Tree_Page) GetPermissions() []string {
+	if x != nil {
+		return x.Permissions
+	}
+	return nil
+}
+
 // Workflow is a WorkflowView with what the caller may do in the list.
 type ListWorkflowView_Workflow struct {
 	state       protoimpl.MessageState                  `protogen:"open.v1"`
@@ -1606,7 +1733,7 @@ type ListWorkflowView_Workflow struct {
 
 func (x *ListWorkflowView_Workflow) Reset() {
 	*x = ListWorkflowView_Workflow{}
-	mi := &file_api_workspace_v1_tree_proto_msgTypes[20]
+	mi := &file_api_workspace_v1_tree_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1618,7 +1745,7 @@ func (x *ListWorkflowView_Workflow) String() string {
 func (*ListWorkflowView_Workflow) ProtoMessage() {}
 
 func (x *ListWorkflowView_Workflow) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_tree_proto_msgTypes[20]
+	mi := &file_api_workspace_v1_tree_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1705,7 +1832,7 @@ type ListWorkflowView_Workflow_Transition struct {
 
 func (x *ListWorkflowView_Workflow_Transition) Reset() {
 	*x = ListWorkflowView_Workflow_Transition{}
-	mi := &file_api_workspace_v1_tree_proto_msgTypes[21]
+	mi := &file_api_workspace_v1_tree_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1717,7 +1844,7 @@ func (x *ListWorkflowView_Workflow_Transition) String() string {
 func (*ListWorkflowView_Workflow_Transition) ProtoMessage() {}
 
 func (x *ListWorkflowView_Workflow_Transition) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_tree_proto_msgTypes[21]
+	mi := &file_api_workspace_v1_tree_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1804,10 +1931,11 @@ const file_api_workspace_v1_tree_proto_rawDesc = "" +
 	"\x05_nameB\r\n" +
 	"\v_identifierB\r\n" +
 	"\v_restrictedB\x0e\n" +
-	"\f_workflow_id\"\xeb\b\n" +
+	"\f_workflow_id\"\x9d\f\n" +
 	"\x04Tree\x12:\n" +
 	"\bprojects\x18\x01 \x03(\v2\x1e.api.workspace.v1.Tree.ProjectR\bprojects\x121\n" +
-	"\x05nodes\x18\x02 \x03(\v2\x1b.api.workspace.v1.Tree.NodeR\x05nodes\x1a\x9b\x04\n" +
+	"\x05nodes\x18\x02 \x03(\v2\x1b.api.workspace.v1.Tree.NodeR\x05nodes\x121\n" +
+	"\x05pages\x18\x03 \x03(\v2\x1b.api.workspace.v1.Tree.PageR\x05pages\x1a\x9b\x04\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tpath_only\x18\x02 \x01(\bR\bpathOnly\x12\x17\n" +
@@ -1860,7 +1988,28 @@ const file_api_workspace_v1_tree_proto_rawDesc = "" +
 	"\v_restrictedB\r\n" +
 	"\v_updated_atB\r\n" +
 	"\v_list_countB\x0e\n" +
-	"\f_workflow_id\"3\n" +
+	"\f_workflow_id\x1a\xfc\x02\n" +
+	"\x04Page\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x1f\n" +
+	"\vparent_kind\x18\x03 \x01(\tR\n" +
+	"parentKind\x12\x1b\n" +
+	"\tparent_id\x18\x04 \x01(\tR\bparentId\x12\x1b\n" +
+	"\tpath_only\x18\x05 \x01(\bR\bpathOnly\x12\x19\n" +
+	"\x05title\x18\x06 \x01(\tH\x00R\x05title\x88\x01\x01\x12\x17\n" +
+	"\x04icon\x18\a \x01(\tH\x01R\x04icon\x88\x01\x01\x12#\n" +
+	"\n" +
+	"visibility\x18\b \x01(\tH\x02R\n" +
+	"visibility\x88\x01\x01\x12>\n" +
+	"\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampH\x03R\tupdatedAt\x88\x01\x01\x12 \n" +
+	"\vpermissions\x18\n" +
+	" \x03(\tR\vpermissionsB\b\n" +
+	"\x06_titleB\a\n" +
+	"\x05_iconB\r\n" +
+	"\v_visibilityB\r\n" +
+	"\v_updated_at\"3\n" +
 	"\x0eGetTreeRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\xb6\x01\n" +
 	"\x17ListProjectListsRequest\x12!\n" +
@@ -2029,7 +2178,7 @@ func file_api_workspace_v1_tree_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_tree_proto_rawDescData
 }
 
-var file_api_workspace_v1_tree_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_api_workspace_v1_tree_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_api_workspace_v1_tree_proto_goTypes = []any{
 	(*NodeView)(nil),                             // 0: api.workspace.v1.NodeView
 	(*Tree)(nil),                                 // 1: api.workspace.v1.Tree
@@ -2051,69 +2200,72 @@ var file_api_workspace_v1_tree_proto_goTypes = []any{
 	(*NodeView_Ancestor)(nil),                    // 17: api.workspace.v1.NodeView.Ancestor
 	(*Tree_Project)(nil),                         // 18: api.workspace.v1.Tree.Project
 	(*Tree_Node)(nil),                            // 19: api.workspace.v1.Tree.Node
-	(*ListWorkflowView_Workflow)(nil),            // 20: api.workspace.v1.ListWorkflowView.Workflow
-	(*ListWorkflowView_Workflow_Transition)(nil), // 21: api.workspace.v1.ListWorkflowView.Workflow.Transition
-	(*timestamppb.Timestamp)(nil),                // 22: google.protobuf.Timestamp
-	(*StatusReplacements)(nil),                   // 23: api.workspace.v1.StatusReplacements
-	(*ProjectView_Feature)(nil),                  // 24: api.workspace.v1.ProjectView.Feature
-	(*WorkflowView_Status)(nil),                  // 25: api.workspace.v1.WorkflowView.Status
-	(*TransitionRequirementView)(nil),            // 26: api.workspace.v1.TransitionRequirementView
-	(*WorkflowImpact)(nil),                       // 27: api.workspace.v1.WorkflowImpact
+	(*Tree_Page)(nil),                            // 20: api.workspace.v1.Tree.Page
+	(*ListWorkflowView_Workflow)(nil),            // 21: api.workspace.v1.ListWorkflowView.Workflow
+	(*ListWorkflowView_Workflow_Transition)(nil), // 22: api.workspace.v1.ListWorkflowView.Workflow.Transition
+	(*timestamppb.Timestamp)(nil),                // 23: google.protobuf.Timestamp
+	(*StatusReplacements)(nil),                   // 24: api.workspace.v1.StatusReplacements
+	(*ProjectView_Feature)(nil),                  // 25: api.workspace.v1.ProjectView.Feature
+	(*WorkflowView_Status)(nil),                  // 26: api.workspace.v1.WorkflowView.Status
+	(*TransitionRequirementView)(nil),            // 27: api.workspace.v1.TransitionRequirementView
+	(*WorkflowImpact)(nil),                       // 28: api.workspace.v1.WorkflowImpact
 }
 var file_api_workspace_v1_tree_proto_depIdxs = []int32{
 	17, // 0: api.workspace.v1.NodeView.ancestors:type_name -> api.workspace.v1.NodeView.Ancestor
-	22, // 1: api.workspace.v1.NodeView.created_at:type_name -> google.protobuf.Timestamp
-	22, // 2: api.workspace.v1.NodeView.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 1: api.workspace.v1.NodeView.created_at:type_name -> google.protobuf.Timestamp
+	23, // 2: api.workspace.v1.NodeView.updated_at:type_name -> google.protobuf.Timestamp
 	18, // 3: api.workspace.v1.Tree.projects:type_name -> api.workspace.v1.Tree.Project
 	19, // 4: api.workspace.v1.Tree.nodes:type_name -> api.workspace.v1.Tree.Node
-	0,  // 5: api.workspace.v1.ListProjectListsResponse.items:type_name -> api.workspace.v1.NodeView
-	20, // 6: api.workspace.v1.ListWorkflowView.workflow:type_name -> api.workspace.v1.ListWorkflowView.Workflow
-	22, // 7: api.workspace.v1.UpdateFolderRequest.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 8: api.workspace.v1.UpdateListRequest.updated_at:type_name -> google.protobuf.Timestamp
-	23, // 9: api.workspace.v1.UpdateListRequest.status_replacements:type_name -> api.workspace.v1.StatusReplacements
-	22, // 10: api.workspace.v1.MoveFolderRequest.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 11: api.workspace.v1.MoveListRequest.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 12: api.workspace.v1.RestrictFolderRequest.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 13: api.workspace.v1.Tree.Project.archived_at:type_name -> google.protobuf.Timestamp
-	22, // 14: api.workspace.v1.Tree.Project.updated_at:type_name -> google.protobuf.Timestamp
-	24, // 15: api.workspace.v1.Tree.Project.features:type_name -> api.workspace.v1.ProjectView.Feature
-	22, // 16: api.workspace.v1.Tree.Node.updated_at:type_name -> google.protobuf.Timestamp
-	25, // 17: api.workspace.v1.ListWorkflowView.Workflow.statuses:type_name -> api.workspace.v1.WorkflowView.Status
-	22, // 18: api.workspace.v1.ListWorkflowView.Workflow.created_at:type_name -> google.protobuf.Timestamp
-	22, // 19: api.workspace.v1.ListWorkflowView.Workflow.updated_at:type_name -> google.protobuf.Timestamp
-	21, // 20: api.workspace.v1.ListWorkflowView.Workflow.transitions:type_name -> api.workspace.v1.ListWorkflowView.Workflow.Transition
-	26, // 21: api.workspace.v1.ListWorkflowView.Workflow.Transition.requirements:type_name -> api.workspace.v1.TransitionRequirementView
-	2,  // 22: api.workspace.v1.TreeService.GetTree:input_type -> api.workspace.v1.GetTreeRequest
-	3,  // 23: api.workspace.v1.TreeService.ListProjectLists:input_type -> api.workspace.v1.ListProjectListsRequest
-	5,  // 24: api.workspace.v1.TreeService.CreateFolder:input_type -> api.workspace.v1.CreateFolderRequest
-	6,  // 25: api.workspace.v1.TreeService.CreateList:input_type -> api.workspace.v1.CreateListRequest
-	7,  // 26: api.workspace.v1.TreeService.GetFolder:input_type -> api.workspace.v1.GetFolderRequest
-	8,  // 27: api.workspace.v1.TreeService.GetList:input_type -> api.workspace.v1.GetListRequest
-	9,  // 28: api.workspace.v1.TreeService.GetListWorkflow:input_type -> api.workspace.v1.GetListWorkflowRequest
-	13, // 29: api.workspace.v1.TreeService.GetListWorkflowImpact:input_type -> api.workspace.v1.GetListWorkflowImpactRequest
-	11, // 30: api.workspace.v1.TreeService.UpdateFolder:input_type -> api.workspace.v1.UpdateFolderRequest
-	12, // 31: api.workspace.v1.TreeService.UpdateList:input_type -> api.workspace.v1.UpdateListRequest
-	14, // 32: api.workspace.v1.TreeService.MoveFolder:input_type -> api.workspace.v1.MoveFolderRequest
-	16, // 33: api.workspace.v1.TreeService.RestrictFolder:input_type -> api.workspace.v1.RestrictFolderRequest
-	15, // 34: api.workspace.v1.TreeService.MoveList:input_type -> api.workspace.v1.MoveListRequest
-	1,  // 35: api.workspace.v1.TreeService.GetTree:output_type -> api.workspace.v1.Tree
-	4,  // 36: api.workspace.v1.TreeService.ListProjectLists:output_type -> api.workspace.v1.ListProjectListsResponse
-	0,  // 37: api.workspace.v1.TreeService.CreateFolder:output_type -> api.workspace.v1.NodeView
-	0,  // 38: api.workspace.v1.TreeService.CreateList:output_type -> api.workspace.v1.NodeView
-	0,  // 39: api.workspace.v1.TreeService.GetFolder:output_type -> api.workspace.v1.NodeView
-	0,  // 40: api.workspace.v1.TreeService.GetList:output_type -> api.workspace.v1.NodeView
-	10, // 41: api.workspace.v1.TreeService.GetListWorkflow:output_type -> api.workspace.v1.ListWorkflowView
-	27, // 42: api.workspace.v1.TreeService.GetListWorkflowImpact:output_type -> api.workspace.v1.WorkflowImpact
-	0,  // 43: api.workspace.v1.TreeService.UpdateFolder:output_type -> api.workspace.v1.NodeView
-	0,  // 44: api.workspace.v1.TreeService.UpdateList:output_type -> api.workspace.v1.NodeView
-	0,  // 45: api.workspace.v1.TreeService.MoveFolder:output_type -> api.workspace.v1.NodeView
-	0,  // 46: api.workspace.v1.TreeService.RestrictFolder:output_type -> api.workspace.v1.NodeView
-	0,  // 47: api.workspace.v1.TreeService.MoveList:output_type -> api.workspace.v1.NodeView
-	35, // [35:48] is the sub-list for method output_type
-	22, // [22:35] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	20, // 5: api.workspace.v1.Tree.pages:type_name -> api.workspace.v1.Tree.Page
+	0,  // 6: api.workspace.v1.ListProjectListsResponse.items:type_name -> api.workspace.v1.NodeView
+	21, // 7: api.workspace.v1.ListWorkflowView.workflow:type_name -> api.workspace.v1.ListWorkflowView.Workflow
+	23, // 8: api.workspace.v1.UpdateFolderRequest.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 9: api.workspace.v1.UpdateListRequest.updated_at:type_name -> google.protobuf.Timestamp
+	24, // 10: api.workspace.v1.UpdateListRequest.status_replacements:type_name -> api.workspace.v1.StatusReplacements
+	23, // 11: api.workspace.v1.MoveFolderRequest.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 12: api.workspace.v1.MoveListRequest.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 13: api.workspace.v1.RestrictFolderRequest.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 14: api.workspace.v1.Tree.Project.archived_at:type_name -> google.protobuf.Timestamp
+	23, // 15: api.workspace.v1.Tree.Project.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 16: api.workspace.v1.Tree.Project.features:type_name -> api.workspace.v1.ProjectView.Feature
+	23, // 17: api.workspace.v1.Tree.Node.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 18: api.workspace.v1.Tree.Page.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 19: api.workspace.v1.ListWorkflowView.Workflow.statuses:type_name -> api.workspace.v1.WorkflowView.Status
+	23, // 20: api.workspace.v1.ListWorkflowView.Workflow.created_at:type_name -> google.protobuf.Timestamp
+	23, // 21: api.workspace.v1.ListWorkflowView.Workflow.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 22: api.workspace.v1.ListWorkflowView.Workflow.transitions:type_name -> api.workspace.v1.ListWorkflowView.Workflow.Transition
+	27, // 23: api.workspace.v1.ListWorkflowView.Workflow.Transition.requirements:type_name -> api.workspace.v1.TransitionRequirementView
+	2,  // 24: api.workspace.v1.TreeService.GetTree:input_type -> api.workspace.v1.GetTreeRequest
+	3,  // 25: api.workspace.v1.TreeService.ListProjectLists:input_type -> api.workspace.v1.ListProjectListsRequest
+	5,  // 26: api.workspace.v1.TreeService.CreateFolder:input_type -> api.workspace.v1.CreateFolderRequest
+	6,  // 27: api.workspace.v1.TreeService.CreateList:input_type -> api.workspace.v1.CreateListRequest
+	7,  // 28: api.workspace.v1.TreeService.GetFolder:input_type -> api.workspace.v1.GetFolderRequest
+	8,  // 29: api.workspace.v1.TreeService.GetList:input_type -> api.workspace.v1.GetListRequest
+	9,  // 30: api.workspace.v1.TreeService.GetListWorkflow:input_type -> api.workspace.v1.GetListWorkflowRequest
+	13, // 31: api.workspace.v1.TreeService.GetListWorkflowImpact:input_type -> api.workspace.v1.GetListWorkflowImpactRequest
+	11, // 32: api.workspace.v1.TreeService.UpdateFolder:input_type -> api.workspace.v1.UpdateFolderRequest
+	12, // 33: api.workspace.v1.TreeService.UpdateList:input_type -> api.workspace.v1.UpdateListRequest
+	14, // 34: api.workspace.v1.TreeService.MoveFolder:input_type -> api.workspace.v1.MoveFolderRequest
+	16, // 35: api.workspace.v1.TreeService.RestrictFolder:input_type -> api.workspace.v1.RestrictFolderRequest
+	15, // 36: api.workspace.v1.TreeService.MoveList:input_type -> api.workspace.v1.MoveListRequest
+	1,  // 37: api.workspace.v1.TreeService.GetTree:output_type -> api.workspace.v1.Tree
+	4,  // 38: api.workspace.v1.TreeService.ListProjectLists:output_type -> api.workspace.v1.ListProjectListsResponse
+	0,  // 39: api.workspace.v1.TreeService.CreateFolder:output_type -> api.workspace.v1.NodeView
+	0,  // 40: api.workspace.v1.TreeService.CreateList:output_type -> api.workspace.v1.NodeView
+	0,  // 41: api.workspace.v1.TreeService.GetFolder:output_type -> api.workspace.v1.NodeView
+	0,  // 42: api.workspace.v1.TreeService.GetList:output_type -> api.workspace.v1.NodeView
+	10, // 43: api.workspace.v1.TreeService.GetListWorkflow:output_type -> api.workspace.v1.ListWorkflowView
+	28, // 44: api.workspace.v1.TreeService.GetListWorkflowImpact:output_type -> api.workspace.v1.WorkflowImpact
+	0,  // 45: api.workspace.v1.TreeService.UpdateFolder:output_type -> api.workspace.v1.NodeView
+	0,  // 46: api.workspace.v1.TreeService.UpdateList:output_type -> api.workspace.v1.NodeView
+	0,  // 47: api.workspace.v1.TreeService.MoveFolder:output_type -> api.workspace.v1.NodeView
+	0,  // 48: api.workspace.v1.TreeService.RestrictFolder:output_type -> api.workspace.v1.NodeView
+	0,  // 49: api.workspace.v1.TreeService.MoveList:output_type -> api.workspace.v1.NodeView
+	37, // [37:50] is the sub-list for method output_type
+	24, // [24:37] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_tree_proto_init() }
@@ -2137,13 +2289,14 @@ func file_api_workspace_v1_tree_proto_init() {
 	file_api_workspace_v1_tree_proto_msgTypes[17].OneofWrappers = []any{}
 	file_api_workspace_v1_tree_proto_msgTypes[18].OneofWrappers = []any{}
 	file_api_workspace_v1_tree_proto_msgTypes[19].OneofWrappers = []any{}
+	file_api_workspace_v1_tree_proto_msgTypes[20].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_tree_proto_rawDesc), len(file_api_workspace_v1_tree_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

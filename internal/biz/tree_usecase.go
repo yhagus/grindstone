@@ -34,11 +34,21 @@ func (uc TreeUsecase) Tree(ctx context.Context, actor Actor, workspaceID string)
 		if err != nil {
 			return err
 		}
-		found, err := uc.load(ctx, r, actor, workspace.ID, "", projects)
+		access, err := r.ActorWorkspaceAccess(ctx, actor, workspace.ID)
 		if err != nil {
 			return err
 		}
-		tree = found.whole()
+		nodes, err := r.Nodes(ctx, workspace.ID, "")
+		if err != nil {
+			return err
+		}
+		pages, err := r.Pages(ctx, workspace.ID)
+		if err != nil {
+			return err
+		}
+		found := newPageTree(actor.UserID, access, pages)
+		tree = newActorTree(actor.UserID, uc.Catalog, access, projects, nodes, found.scopes()).whole()
+		tree.Pages = found.below(tree)
 		return nil
 	})
 	return tree, err
@@ -171,7 +181,7 @@ func (uc TreeUsecase) load(ctx context.Context, r treeReader, actor Actor, works
 	if err != nil {
 		return actorTree{}, err
 	}
-	return newActorTree(actor.UserID, uc.Catalog, access, projects, nodes), nil
+	return newActorTree(actor.UserID, uc.Catalog, access, projects, nodes, nil), nil
 }
 
 // project returns the project with its tree, whether the actor reaches it or not.

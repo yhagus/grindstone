@@ -10,7 +10,7 @@ export const projectMessages = defineMessages({
     archive: {
       title: (date: string) => `This project was archived on ${date}`,
       detail:
-        "It stays readable and is not on the way to deletion. Nothing in it can change until it is unarchived, except who has access. It can still be deleted.",
+        "It stays readable and is not on the way to deletion. Nothing in it can change until it is unarchived, except who has access to the project and its folders. Who can open a page stays as it is. It can still be deleted.",
     },
     visibilities: { workspace: "Open to the workspace", private: "Private" },
     list: {
@@ -139,7 +139,7 @@ export const projectMessages = defineMessages({
     archive: {
       title: (date: string) => `Proyek ini diarsipkan pada ${date}`,
       detail:
-        "Proyek ini tetap dapat dibaca dan tidak sedang menuju penghapusan. Isinya tidak dapat diubah sampai pengarsipannya dibatalkan, kecuali siapa yang memiliki akses. Proyek ini tetap dapat dihapus.",
+        "Proyek ini tetap dapat dibaca dan tidak sedang menuju penghapusan. Isinya tidak dapat diubah sampai pengarsipannya dibatalkan, kecuali siapa yang memiliki akses ke proyek dan foldernya. Siapa yang dapat membuka sebuah halaman tidak berubah. Proyek ini tetap dapat dihapus.",
     },
     visibilities: { workspace: "Terbuka untuk ruang kerja", private: "Privat" },
     list: {

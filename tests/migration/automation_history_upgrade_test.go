@@ -8,7 +8,7 @@ import (
 // TestAutomationHistoryUpgrade takes runs from before the history through its migration, its
 // rollback and the migration again.
 func TestAutomationHistoryUpgrade(t *testing.T) {
-	const migration = "00032_automation_history.sql"
+	const migration = "00037_automation_history.sql"
 	startUpgrade(t, "admin@example.test", adminPassword)
 	migrate := olderMigrations(t, migration)
 	rollBack := migrateAll(t, migration)

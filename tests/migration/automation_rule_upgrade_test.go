@@ -9,7 +9,7 @@ import (
 // TestAutomationRuleUpgrade takes a workspace with work from before automation rules through the
 // migration, its rollback with rules in use and the migration again.
 func TestAutomationRuleUpgrade(t *testing.T) {
-	const migration = "00030_automation_rules.sql"
+	const migration = "00035_automation_rules.sql"
 	state := startUpgrade(t, "admin@example.test", adminPassword)
 	migrate := olderMigrations(t, migration)
 	rollBack := migrateAll(t, migration)

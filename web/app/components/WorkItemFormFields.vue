@@ -10,7 +10,7 @@ const props = defineProps<{
   parentId?: string;
   given?: Partial<NewWorkItem>;
   draftId?: string;
-  conversion?: CommentConversionRequest;
+  conversion?: ConversionRequest;
   refusalText?: string;
   sendInTurn?: OpenWorkItem["changeBeside"];
   isLocked?: boolean;
@@ -95,10 +95,29 @@ function create(values: WorkItemCreation): Promise<WorkItem> {
     const body = { ...values, draftId };
     return unwrap($api.POST("/api/v1/workspaces/{workspaceId}/work-items", { params, body }));
   }
-  const { itemId, commentId, conversionKey } = conversion;
-  const params = { path: { workspaceId, itemId, commentId } };
+  const { source, conversionKey } = conversion;
   // Without a description, the API would take the text of the comment that the user took out here.
   const body = { ...values, conversionKey, description: values.description ?? "" };
+  if (isPassageSource(source)) {
+    const { pageId, passage } = source;
+    return unwrap(
+      $api.POST("/api/v1/workspaces/{workspaceId}/pages/{pageId}/work-items", {
+        params: { path: { workspaceId, pageId } },
+        body: { ...body, passage },
+      }),
+    );
+  }
+  const { commentId } = source;
+  if ("pageId" in source) {
+    const params = { path: { workspaceId, pageId: source.pageId, commentId } };
+    return unwrap(
+      $api.POST("/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/work-items", {
+        params,
+        body,
+      }),
+    );
+  }
+  const params = { path: { workspaceId, itemId: source.itemId, commentId } };
   return unwrap(
     $api.POST(
       "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/work-items",

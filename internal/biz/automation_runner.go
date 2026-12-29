@@ -254,14 +254,15 @@ func (u AutomationRunner) act(ctx context.Context, w RunWriter, r *AutomationRun
 		day := r.HappenedAt.In(zone).AddDate(0, 0, *a.Days).Format(time.DateOnly)
 		return u.edit(ctx, w, r, WorkItemPatch{WorkItemValues: WorkItemValues{DueDate: &day}})
 	case CommentAction:
-		d, err := openDiscussion(ctx, w, r.actor(), r.WorkspaceID, r.ItemID)
+		comments := CommentUsecase{Items: u.Items}
+		d, err := comments.open(ctx, w, r.actor(), r.WorkspaceID, Subject{ItemID: r.ItemID})
 		if err != nil {
 			return err
 		}
-		_, err = CommentUsecase{Items: u.Items}.write(ctx, w, d, NewComment{Body: a.Text})
+		_, err = comments.write(ctx, w, d, NewComment{Body: a.Text})
 		return err
 	case NotifyAction:
-		source := NotificationSource{WorkspaceID: r.WorkspaceID, ItemID: r.ItemID, RunID: r.ID}
+		source := NotificationSource{WorkspaceID: r.WorkspaceID, Subject: Subject{ItemID: r.ItemID}, RunID: r.ID}
 		return Notifier{Repo: w.Notifications()}.Notify(ctx, source, r.actionKey(), claimsOf(AutomationNotification, a.UserIDs))
 	default:
 		return MalformedAction

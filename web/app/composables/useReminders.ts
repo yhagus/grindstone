@@ -75,16 +75,16 @@ export function useReminders(workspaceId: string): Reminders {
     if (message.type === "refused") return clear();
     // What a rule or a review does to the inbox or a work item has a message of its own.
     if (["views", "automation_runs", "approvals"].includes(message.type) || !hasAsked) return;
-    if (message.type === "work_items") hideSources(message.removed);
+    if (message.type === "work_items" || message.type === "pages") hideSources(message.removed);
     reading.request();
   });
 
-  /** Takes away what the reminders say about these work items before the API is asked. */
-  function hideSources(itemIds: readonly string[]): void {
-    if (itemIds.length === 0) return;
+  /** Takes away what the reminders say about these work items or pages before the API is asked. */
+  function hideSources(lostIds: readonly string[]): void {
+    if (lostIds.length === 0) return;
     change((shown) => ({
       ...shown,
-      items: shown.items.map((reminder) => hideReminderSource(reminder, itemIds)),
+      items: shown.items.map((reminder) => hideReminderSource(reminder, lostIds)),
     }));
   }
 

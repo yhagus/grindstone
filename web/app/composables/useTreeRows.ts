@@ -9,11 +9,11 @@ interface RowContent {
   icon?: Component;
   /** Absent for what the user cannot open. */
   path?: string;
-  /** Absent for what never contains anything. */
+  /** Absent for a list, which never contains anything, and for a page without pages below. */
   isExpanded?: boolean;
   /** Whether there is something that the user can do with it. */
   hasMenu: boolean;
-  /** Whether the user can put a new folder or list into it. */
+  /** Whether the user can put a new folder, list or page into it. */
   canCreate: boolean;
   /** What the row stands for. Absent for a feature and for the note in an empty branch. */
   entry?: TreeEntry;
@@ -51,7 +51,7 @@ export function useTreeRows(): ComputedRef<TreeRow[]> {
       label: nameEntry(entry),
       icon: findEntryIcon(entry),
       path: findEntryPath(slug, entry),
-      isExpanded: entry.kind === "list" ? undefined : isExpanded(entry.id),
+      isExpanded: canUnfold(known, entry) ? isExpanded(entry.id) : undefined,
       hasMenu: !entry.isPathOnly,
       canCreate: canCreateIn(known, entry),
       entry,
@@ -111,4 +111,13 @@ export function useTreeRows(): ComputedRef<TreeRow[]> {
       .map((project) => toContent(known, slug, project));
     return toRows(known, slug, projects);
   });
+}
+
+/**
+ * A project or folder always unfolds, and says so when it is empty. A page does so only when there are
+ * pages below it.
+ */
+function canUnfold(known: WorkspaceTree, { kind, id }: TreeEntry): boolean {
+  if (kind === "page") return known.childrenOf(id).length > 0;
+  return kind !== "list";
 }

@@ -3,9 +3,13 @@ import {
   ArchiveRestore,
   ArrowDown,
   ArrowUp,
+  Download,
+  FilePlus,
   FolderInput,
   FolderPlus,
+  History,
   ListPlus,
+  LayoutTemplate,
   Lock,
   LockOpen,
   Pencil,
@@ -19,6 +23,9 @@ import {
 import type { Component } from "vue";
 
 import { navigationMessages } from "~/messages/navigation";
+import { pageExportMessages } from "~/messages/pageExport";
+import { pageTemplateMessages } from "~/messages/pageTemplates";
+import { pageVersionMessages } from "~/messages/pageVersions";
 import { treeMessages } from "~/messages/tree";
 
 export interface TreeAction {
@@ -48,6 +55,11 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
 } {
   const messages = useMessages(treeMessages);
   const navigation = useMessages(navigationMessages);
+  const templates = useMessages(pageTemplateMessages);
+  const versions = useMessages(pageVersionMessages);
+  const workspace = useOpenWorkspace();
+  const exportTexts = useMessages(pageExportMessages);
+  const listTemplatePlaces = usePageTemplatePlaces();
   const { tree } = useWorkspaceTree();
   const { openTreeDialog } = useTreeDialog();
   const { moveByOne } = useTreeMoves();
@@ -62,8 +74,7 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
       const { favorites } = navigation.value;
       const { id: entryId, kind } = entry;
       const node = isReachedNode(entry) ? entry : undefined;
-      const canHold = kind !== "list";
-      const canChange = isPermitted(known, entry, `${kind}.update`);
+      const canChange = canEdit(known, entry);
       const canRestrict = kind === "folder" && isPermitted(known, entry, "membership.assign_roles");
       const pinned = isPinned(entryId);
 
@@ -75,7 +86,7 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           group: "create",
           isFrequent: true,
           opensDialog: true,
-          isOffered: canHold && isPermitted(known, entry, "folder.create"),
+          isOffered: canAdd(known, entry, "folder"),
           run: () => openTreeDialog("create-folder", entryId),
         },
         {
@@ -85,8 +96,18 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           group: "create",
           isFrequent: true,
           opensDialog: true,
-          isOffered: canHold && isPermitted(known, entry, "list.create"),
+          isOffered: canAdd(known, entry, "list"),
           run: () => openTreeDialog("create-list", entryId),
+        },
+        {
+          id: "create-page",
+          label: kind === "page" ? actions.createSubpage : actions.createPage,
+          icon: FilePlus,
+          group: "create",
+          isFrequent: true,
+          opensDialog: true,
+          isOffered: canAdd(known, entry, "page"),
+          run: () => openTreeDialog("create-page", entryId),
         },
         {
           id: "rename",
@@ -115,6 +136,24 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           opensDialog: true,
           isOffered: kind === "list" && canChange,
           run: () => openTreeDialog("choose-workflow", entryId),
+        },
+        {
+          id: "versions",
+          label: versions.value.title,
+          icon: History,
+          group: "edit",
+          isFrequent: true,
+          isOffered: kind === "page" && workspace.value !== undefined,
+          run: () => workspace.value && navigateTo(toVersionsPath(workspace.value.slug, entryId)),
+        },
+        {
+          id: "save-template",
+          label: templates.value.save.action,
+          icon: LayoutTemplate,
+          group: "edit",
+          opensDialog: true,
+          isOffered: kind === "page" && listTemplatePlaces(entry).length > 0,
+          run: () => openTreeDialog("save-template", entryId),
         },
         {
           id: "move",
@@ -149,7 +188,7 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           group: "access",
           isFrequent: true,
           opensDialog: true,
-          isOffered: kind === "folder" && canAssignIn(entry),
+          isOffered: canSharePage(known, entry) || (kind === "folder" && canAssignIn(entry)),
           run: () => openTreeDialog("share", entryId),
         },
         {
@@ -177,6 +216,15 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           group: "personal",
           isOffered: true,
           run: () => toggleFavorite(entryId),
+        },
+        {
+          id: "export",
+          label: exportTexts.value.action,
+          icon: Download,
+          group: "personal",
+          opensDialog: true,
+          isOffered: kind === "page",
+          run: () => openTreeDialog("export", entryId),
         },
         {
           id: "archive",

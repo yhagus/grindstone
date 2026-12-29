@@ -9,6 +9,7 @@ export const richTextMessages = defineMessages({
       heading3: "Heading 3",
       bold: "Bold",
       italic: "Italic",
+      underline: "Underline",
       strike: "Strikethrough",
       code: "Code",
       bulletList: "Bulleted list",
@@ -20,6 +21,10 @@ export const richTextMessages = defineMessages({
       link: "Link",
       mention: "Mention somebody",
       attachment: "Refer to an attachment",
+      insert: "Insert a block",
+      file: "Add images, videos or files",
+      undo: "Undo",
+      redo: "Redo",
     },
     link: {
       title: "Link",
@@ -34,6 +39,8 @@ export const richTextMessages = defineMessages({
       title: "People to mention",
       loading: "Loading the people",
       none: "Nobody found",
+      noneOnPage: "Nobody found. Only people who can open this page are offered here.",
+      accessLost: "You can no longer mention people on this page.",
       failed: "The people could not be loaded. Type @ again to retry.",
     },
     files: {
@@ -59,6 +66,7 @@ export const richTextMessages = defineMessages({
       heading3: "Judul 3",
       bold: "Tebal",
       italic: "Miring",
+      underline: "Garis bawah",
       strike: "Coret",
       code: "Kode",
       bulletList: "Daftar berpoin",
@@ -70,6 +78,10 @@ export const richTextMessages = defineMessages({
       link: "Tautan",
       mention: "Sebut seseorang",
       attachment: "Rujuk lampiran",
+      insert: "Sisipkan blok",
+      file: "Tambahkan gambar, video, atau berkas",
+      undo: "Urungkan",
+      redo: "Ulangi",
     },
     link: {
       title: "Tautan",
@@ -84,6 +96,9 @@ export const richTextMessages = defineMessages({
       title: "Orang yang dapat disebut",
       loading: "Memuat daftar orang",
       none: "Tidak ada yang ditemukan",
+      noneOnPage:
+        "Tidak ada yang ditemukan. Hanya orang yang dapat membuka halaman ini yang ditawarkan di sini.",
+      accessLost: "Anda tidak lagi dapat menyebut orang di halaman ini.",
       failed: "Daftar orang tidak dapat dimuat. Ketik @ lagi untuk mencoba ulang.",
     },
     files: {

@@ -35,17 +35,17 @@ func all(permissions ...string) []roleGrant {
 
 // The grants of the presets, by name.
 var (
-	guestGrants  = all("comment.create", "folder.view", "page.view", "work_item.view", "work_item.view_field")
-	memberGrants = all("approval.request", "attachment.create", "comment.create", "folder.create", "folder.update", "folder.view", "list.create", "list.update", "page.create", "page.view", "work_item.archive", "work_item.create",
+	guestGrants  = all("comment.create", "folder.view", "page.comment", "page.view", "work_item.view", "work_item.view_field")
+	memberGrants = all("approval.request", "attachment.create", "comment.create", "folder.create", "folder.update", "folder.view", "list.create", "list.update", "page.comment", "page.create", "page.edit", "page.view", "work_item.archive", "work_item.create",
 		"work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.view", "work_item.view_field")
 	adminPresetGrants = all("approval.request", "attachment.create", "automation.manage", "automation.view", "comment.create", "comment.moderate", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
 		"list.create", "list.delete", "list.update",
-		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.create", "page.view",
+		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.comment", "page.create", "page.delete", "page.edit", "page.share", "page.view",
 		"project.create", "project.delete", "project.update", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.update")
 	ownerGrants = all("approval.request", "attachment.create", "automation.manage", "automation.view", "comment.create", "comment.moderate", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
 		"list.create", "list.delete", "list.update",
-		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.create", "page.view",
+		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.comment", "page.create", "page.delete", "page.edit", "page.share", "page.view",
 		"project.create", "project.delete", "project.update", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.manage_roles", "workspace.update")
 )
@@ -321,8 +321,12 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"module.manage", "module", always, "NONE", true},
 		{"automation.view", "automation", always, "NONE", true},
 		{"automation.manage", "automation", always, "NONE", true},
-		{"page.view", "page", always, "NONE", false},
-		{"page.create", "page", always, "NONE", false},
+		{"page.view", "page", always, "NONE", true},
+		{"page.create", "page", always, "NONE", true},
+		{"page.comment", "page", always, "NONE", true},
+		{"page.edit", "page", always, "NONE", true},
+		{"page.share", "page", always, "NONE", true},
+		{"page.delete", "page", always, "NONE", true},
 		{"comment.create", "comment", always, "NONE", true},
 		{"comment.moderate", "comment", always, "NONE", true},
 		{"attachment.create", "attachment", conditional, "NONE", true},
@@ -431,6 +435,8 @@ func testRefusedGrants(t *testing.T, a identityAdmin) {
 	for _, unknown := range []roleGrant{
 		{"workspace.fly", "ALL", ""},
 		{"users:read", "ALL", ""},
+		{"page.publish", "ALL", ""},
+		{"page.view", "CREATED_BY_ME", ""},
 		{"workspace.update", "CREATED_BY_ME", ""},
 		{"workspace.update", "SOMETIMES", ""},
 		{"workspace.update", "", ""},
@@ -444,13 +450,6 @@ func testRefusedGrants(t *testing.T, a identityAdmin) {
 	} {
 		b, _ := apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Unknown", []roleGrant{unknown}), s.owner, 400, "VALIDATION_FAILED")
 		requireField(t, b, "grants")
-	}
-	// Even the owner cannot add what nothing enforces yet.
-	for _, early := range []roleGrant{
-		{"page.create", "ALL", ""},
-	} {
-		apiHTTP(t, a.base, "POST", s.path("roles"), roleBody("Early", []roleGrant{early}), s.owner, 409, "PERMISSION_UNAVAILABLE")
-		s.edit(t, s.owner, guest, `"name":"Early","grants":`+jsonOf(append(all("workspace.update"), early)), 409, "PERMISSION_UNAVAILABLE")
 	}
 	s.requireRole(t, guest)
 	if got := len(s.roles(t)); got != 4 {

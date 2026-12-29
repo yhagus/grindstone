@@ -24,6 +24,8 @@ type itemDetailReader interface {
 	textReferenceReader
 	subscriptionReader
 	conversionReader
+	passageReader
+	visiblePageReader
 }
 
 // itemPlaceReader reads the lists of work items and what work items there can be.
@@ -49,6 +51,8 @@ type WorkItemSnapshot interface {
 	startReader
 	attachmentReader
 	commentReader
+	PageAccessReader
+	PageUpdateReader
 	workItemQueryReader
 	approvalReader
 	// WorkItemAt returns the work item with a current or former key, whose identifier is
@@ -83,6 +87,9 @@ type WorkItemWriter interface {
 	draftEnder
 	attachmentWriter
 	commentWriter
+	PageAccessReader
+	PageUpdateReader
+	passageWriter
 	subscriptionWriter
 	staffReader
 	approvalWriter

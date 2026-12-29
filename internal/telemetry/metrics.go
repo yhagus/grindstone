@@ -25,6 +25,7 @@ type Metrics struct {
 	requestDuration *prometheus.HistogramVec
 	jobs            *prometheus.CounterVec
 	jobDuration     *prometheus.HistogramVec
+	pageEdits       *prometheus.CounterVec
 }
 
 // NewMetrics registers the request, job and Go runtime metrics on a private
@@ -50,8 +51,12 @@ func NewMetrics() *Metrics {
 			Help:    "Background job duration by job.",
 			Buckets: []float64{0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120},
 		}, []string{"job"}),
+		pageEdits: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "page_edits_total",
+			Help: "Edits received on open pages by outcome.",
+		}, []string{"outcome"}),
 	}
-	m.registry.MustRegister(m.requests, m.requestDuration, m.jobs, m.jobDuration,
+	m.registry.MustRegister(m.requests, m.requestDuration, m.jobs, m.jobDuration, m.pageEdits,
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	return m
 }
@@ -78,4 +83,12 @@ func (m *Metrics) RecordJob(_ context.Context, job, outcome string, elapsed time
 	}
 	m.jobs.WithLabelValues(job, outcome).Inc()
 	m.jobDuration.WithLabelValues(job).Observe(elapsed.Seconds())
+}
+
+// RecordPageEdit records one edit of an open page; it implements biz.PageEditRecorder.
+func (m *Metrics) RecordPageEdit(outcome string) {
+	if m == nil {
+		return
+	}
+	m.pageEdits.WithLabelValues(outcome).Inc()
 }

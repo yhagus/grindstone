@@ -122,6 +122,43 @@ const (
 	// UnknownParent rejects a parent that is no folder the actor reaches in the
 	// workspace. It does not say why.
 	UnknownParent Failure = "UNKNOWN_PARENT"
+	// PageChanged rejects a change that started from an earlier state of the page, and a
+	// place before a page that the actor does not see there.
+	PageChanged Failure = "PAGE_CHANGED"
+	// PageVersionNamed rejects a name for what is on the page now when the latest version holds
+	// that under another name.
+	PageVersionNamed Failure = "PAGE_VERSION_NAMED"
+	// PageVersionUnusable rejects the restoration of a version that a page cannot hold any more,
+	// after the limit of its size was lowered or what it can contain was narrowed.
+	PageVersionUnusable Failure = "PAGE_VERSION_UNUSABLE"
+	// UnknownPagePlace rejects a place for a page that is no project, folder or page which
+	// the actor can open. It does not say why.
+	UnknownPagePlace Failure = "UNKNOWN_PAGE_PLACE"
+	// PageTemplateChanged rejects an edit of a template of pages that changed after the edit
+	// started.
+	PageTemplateChanged Failure = "PAGE_TEMPLATE_CHANGED"
+	// PageExportTooLarge stops an export whose file would be larger, or take longer to write,
+	// than the installation allows.
+	PageExportTooLarge Failure = "PAGE_EXPORT_TOO_LARGE"
+	// PageExportBusy stops an export while as many are being written as the server allows.
+	PageExportBusy Failure = "PAGE_EXPORT_BUSY"
+	// UnknownPageTemplate rejects a page that starts from a template which its place does not
+	// offer.
+	UnknownPageTemplate Failure = "UNKNOWN_PAGE_TEMPLATE"
+	// UnknownTemplatePage rejects a template from a page that the actor may not view.
+	UnknownTemplatePage Failure = "UNKNOWN_TEMPLATE_PAGE"
+	// OversizedPageTemplate rejects a page that starts from a template with more content than a
+	// page can hold now.
+	OversizedPageTemplate Failure = "OVERSIZED_PAGE_TEMPLATE"
+	// UnreadableTemplateContent rejects a content for a template that the editor could not show.
+	UnreadableTemplateContent Failure = "UNREADABLE_TEMPLATE_CONTENT"
+	// OversizedTemplateContent rejects more content for a template than a page can hold.
+	OversizedTemplateContent Failure = "OVERSIZED_TEMPLATE_CONTENT"
+	// AmbiguousTemplateContent rejects an edit of a template that names a page and a content.
+	AmbiguousTemplateContent Failure = "AMBIGUOUS_TEMPLATE_CONTENT"
+	// InvalidPagePeople rejects people for a page that is not restricted, a person named
+	// twice, and anybody but a member with an enabled Staff identity.
+	InvalidPagePeople Failure = "INVALID_PAGE_PEOPLE"
 	// ProjectLeadIneligible rejects a lead who is not a member with an enabled
 	// Staff identity or who does not reach the project. It does not say which.
 	ProjectLeadIneligible Failure = "PROJECT_LEAD_INELIGIBLE"
@@ -228,8 +265,13 @@ const (
 	// CommentAssigneeIneligible rejects the assignment of a comment to anybody but a member with an
 	// enabled Staff identity who may view the work item. It does not say why.
 	CommentAssigneeIneligible Failure = "COMMENT_ASSIGNEE_INELIGIBLE"
+	// UnknownPassage rejects a selection that leads to no text of the stored page.
+	UnknownPassage Failure = "UNKNOWN_PASSAGE"
+	// PassageLimit rejects a selection while as many threads or work items as possible are about the text of
+	// the page.
+	PassageLimit Failure = "PASSAGE_LIMIT"
 	// UnknownThread rejects a reply to something that is not the start of a thread of the work
-	// item.
+	// item or page.
 	UnknownThread Failure = "UNKNOWN_THREAD"
 	// UnavailableReference rejects a text that newly mentions somebody who cannot view the work
 	// item, or that newly refers to something else than a complete file of it.
@@ -330,7 +372,8 @@ const (
 	AttachmentTooLarge Failure = "ATTACHMENT_TOO_LARGE"
 	// AttachmentQuotaExceeded rejects a file for which the workspace has no room.
 	AttachmentQuotaExceeded Failure = "ATTACHMENT_QUOTA_EXCEEDED"
-	// AttachmentLimit rejects one more file of a work item that has as many as it can.
+	// AttachmentLimit rejects one more file of a work item or page that has as many as it can, or as many as it
+	// can from people who may not edit it.
 	AttachmentLimit Failure = "ATTACHMENT_LIMIT"
 	// AttachmentNotUploaded rejects the confirmation of a file that the storage does not have.
 	// The upload can still follow.
@@ -434,6 +477,12 @@ const (
 	// HiddenSubItems stops a change that takes sub-items along when the actor may not view one
 	// of them or lacks the right there. It does not say which.
 	HiddenSubItems Failure = "WORK_ITEM_HIDDEN_SUB_ITEMS"
+	// HiddenSubPages stops the deletion of a page when the actor may not view or not delete one
+	// below it. It does not say which.
+	HiddenSubPages Failure = "PAGE_HIDDEN_SUB_PAGES"
+	// PageOwnerExcluded stops a page from going to a place where somebody else could not view it
+	// although it, or one below it, is theirs.
+	PageOwnerExcluded Failure = "PAGE_OWNER_EXCLUDED"
 	// InvalidTypeReplacement rejects a replacement unless it leads from a type that a move
 	// asks about to one that the project of the destination offers.
 	InvalidTypeReplacement Failure = "INVALID_TYPE_REPLACEMENT"

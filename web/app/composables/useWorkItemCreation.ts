@@ -6,7 +6,7 @@ export interface CreationRequest {
   values?: Partial<NewWorkItem>;
   /** A draft of the user to go on with. It has its own list and values. */
   draftId?: string;
-  /** A comment to make the work item of. It gives the title and the description. */
+  /** A comment or passage to make the work item of. It gives the title, and a comment the description too. */
   source?: ConversionSource;
 }
 

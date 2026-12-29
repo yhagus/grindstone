@@ -17,7 +17,7 @@ export interface Inbox {
   read(notification: InboxNotification): Promise<void>;
   /** Marks everything in the view as read, also what is not loaded, but nothing that came since. */
   readAll(): Promise<void>;
-  /** Rises each time that entries went because their work item is out of reach now. */
+  /** Rises each time that entries went because their work item or page is out of reach now. */
   losses: Readonly<Ref<number>>;
   /** Rises each time that the API had notifications that came since the user last saw the view. */
   arrivals: Readonly<Ref<number>>;
@@ -107,17 +107,17 @@ export function useInbox(workspaceId: string, readView: () => InboxView): Inbox 
     if (message.type === "refused") return clear();
     // What a rule does to the inbox or a work item has a message of its own.
     if (message.type === "views" || message.type === "automation_runs" || !hasAsked) return;
-    if (message.type === "work_items") dropItems(message.removed);
+    if (message.type === "work_items" || message.type === "pages") dropSources(message.removed);
     reading.request();
   });
 
-  /** Takes away what is about these work items before the API is asked, because the user may not see it any more. */
-  function dropItems(itemIds: readonly string[]): void {
-    if (itemIds.length === 0) return;
+  /** Takes away what is about these work items or pages before the API is asked, because the user may not see it any more. */
+  function dropSources(lostIds: readonly string[]): void {
+    if (lostIds.length === 0) return;
     const countBefore = list.value?.items.length ?? 0;
     changeList((shown) => ({
       ...shown,
-      items: hideWorkItems(shown.items, itemIds),
+      items: hideLostSources(shown.items, lostIds),
     }));
     if ((list.value?.items.length ?? 0) < countBefore) losses.value += 1;
   }

@@ -4,9 +4,13 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Deln0r/ygo/protocol"
+	"github.com/gorilla/websocket"
 
 	"grindstone/internal/conf"
 	"grindstone/tests/support"
@@ -17,7 +21,9 @@ import (
 // depend on timing. Changes that lock in different orders deadlock: PostgreSQL
 // aborts one, which then answers 500.
 func testLockOrder(t *testing.T) {
-	addr, _, _ := startServer(t, append([]string{"MAIL_MODE=local", "SMTP_ADDR="}, generousLimits...)...)
+	startStorage(t)
+	// Upkeep of pages would wait for the rows held here too, and AwaitBlocked would count it.
+	addr, _, _ := startServer(t, append([]string{"MAIL_MODE=local", "SMTP_ADDR=", "PAGE_UPKEEP_INTERVAL=1h", "PAGE_VERSION_INTERVAL=1h"}, generousLimits...)...)
 	cfg, err := conf.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -83,6 +89,148 @@ func testLockOrder(t *testing.T) {
 		}
 		s.settle(t)
 		s.requireArrived(t, adaToken, "mention BUSY-1")
+	})
+	// Somebody writes on a page or discusses it while something around it changes that decides whether they may.
+	t.Run("a page and what is around it", func(t *testing.T) {
+		s := a.newWorkplace(t, "around-pages", "AROUND")
+		other, _ := s.team.project(t, s.owner, "ELSE", "", 201, "")
+		member, guest := s.roles(t)["Member"], s.roles(t)["Guest"]
+		// draft is a page with the text "text!" and the version "text", and bo, who writes on it.
+		type draft struct {
+			page                       wikiPage
+			boID, bo, version, comment string
+			editor                     *editor
+		}
+		writes := []string{"edit", "restore", "comment"}
+		for i, c := range []struct {
+			name string
+			// change returns the row for which the change waits and its request.
+			change func(p draft) (table, id string, request func() error)
+			// answers are those to an edit, a restoration and a comment after the change. The first is a
+			// refusal of the edit, or the code that ends the connection.
+			answers [3]any
+		}{
+			{"a smaller role", func(p draft) (table, id string, _ func() error) {
+				return "roles", guest.ID, request("PUT", s.path("scopes/"+s.w.ID+"/assignments/"+p.boID), assignmentBody([]workspaceRole{guest}, []workspaceRole{member}), s.owner, 200)
+			}, [3]any{"READ_ONLY", 403, 201}},
+			{"a move", func(p draft) (table, id string, _ func() error) {
+				return "pages", p.page.ID, request("POST", s.path("pages/"+p.page.ID+"/move"), `{"updatedAt":"`+written(p.page.UpdatedAt)+`",`+inProject(other)+`}`, s.owner, 200)
+			}, [3]any{"stored", 200, 201}},
+			{"the Trash", func(p draft) (table, id string, _ func() error) {
+				return "pages", p.page.ID, request("DELETE", s.path("pages/"+p.page.ID), "", s.owner, 204)
+			}, [3]any{4404, 404, 404}},
+			{"the end of the account", func(p draft) (table, id string, _ func() error) {
+				return "work_item_comments", p.comment, request("DELETE", "users/"+p.boID, "", a.token, 204)
+			}, [3]any{4403, 403, 403}},
+		} {
+			for j, write := range writes {
+				for _, writeFirst := range []bool{true, false} {
+					t.Run(fmt.Sprintf("%s and %s, write first %t", c.name, write, writeFirst), func(t *testing.T) {
+						p := draft{page: s.newPage(t, s.owner, "Plan", inProject(s.project))}
+						p.boID, p.bo = s.member(t, fmt.Sprintf("around-%d-%s-%t", i, write, writeFirst), member)
+						p.editor = s.openEditor(t, a.base, p.bo, p.page)
+						p.editor.save(t, paragraph("text"))
+						p.version = s.nameVersion(t, s.owner, p.page, "First", 201, "").ID
+						p.editor.save(t, typed(0, 4, "!"))
+						p.comment = s.said(t, p.bo, onPage(p.page), "", "before").ID
+
+						answer := c.answers[j]
+						if writeFirst {
+							answer = [3]any{"stored", 200, 201}[j]
+						}
+						var writing func() error
+						text, threads := "text!", []string{"before"}
+						hold := func() (release func()) { return a.state.HoldPageDocument(t, p.page.ID) }
+						switch write {
+						case "edit":
+							update := protocol.EncodeSyncMessage(protocol.EncodeUpdate(changed(t, p.editor.doc, typed(0, 5, "?"))))
+							writing = func() error { return p.editor.socket.WriteMessage(websocket.BinaryMessage, update) }
+							if answer == "stored" {
+								text = "text!?"
+							}
+						case "restore":
+							writing = request("POST", s.path(versionPath(p.page, "/"+p.version+"/restore")), "{}", p.bo, answer.(int))
+							if answer == 200 {
+								text = "text"
+							}
+						case "comment":
+							writing = request("POST", s.commentPath(onPage(p.page), "/comments"), `{"body":"after"}`, p.bo, answer.(int))
+							hold = func() (release func()) { return a.state.HoldRow(t, "pages", p.page.ID) }
+							if answer == 201 {
+								threads = []string{"after", "before"}
+							}
+						}
+						table, id, change := c.change(p)
+						if writeFirst {
+							meetAt(t, hold(), writing, change)
+						} else {
+							meet(t, table, id, change, writing)
+						}
+						if write == "edit" {
+							if code, ends := answer.(int); ends {
+								p.editor.awaitEnd(t, code)
+							} else {
+								p.editor.requireAnswer(t, answer.(string))
+							}
+						}
+
+						// What was refused changed nothing, and nothing that was accepted got lost.
+						for _, d := range s.trash(t, s.owner) {
+							s.restore(t, s.owner, d.ID, "", 204, "")
+						}
+						if got := s.contentOf(t, s.owner, p.page).Text; got != text {
+							t.Errorf("the page has the text %q, want %q", got, text)
+						}
+						bodies := []string{}
+						for _, d := range s.threads(t, s.owner, onPage(p.page), "").Items {
+							bodies = append(bodies, d.Comment.Body)
+						}
+						if !slices.Equal(bodies, threads) {
+							t.Errorf("the threads are %q, want %q", bodies, threads)
+						}
+					})
+				}
+			}
+		}
+	})
+	// The user wrote on the page of somebody else and added a file, and has nothing else there. The purge
+	// removes these records in another order than the end of the account reaches them.
+	t.Run("the end of an account and a purge of a page with its edits", func(t *testing.T) {
+		s := a.newPageTeam(t, "purged-edits")
+		for _, deletionFirst := range []bool{false, true} {
+			id, token := s.team.member(t, fmt.Sprintf("purged-writer-%t", deletionFirst), s.roles(t)["Member"])
+			p := s.newPage(t, s.owner, "Gone", inProject(s.project))
+			s.openEditor(t, a.base, token, p).save(t, paragraph("text"))
+			file := s.attachToPage(t, token, p, "notes.txt", "hello")
+			end := request("DELETE", "users/"+id, "", a.token, 204)
+			purge := request("DELETE", s.path("trash/"+s.discard(t, s.owner, "page", p.ID)), "", s.owner, 204)
+			if deletionFirst {
+				meet(t, "page_attachments", file.ID, end, purge)
+			} else {
+				meet(t, "page_attachments", file.ID, purge, end)
+			}
+		}
+		s.requirePageTree(t, s.owner, "WRITE: Plan")
+	})
+	// Nothing in the project names the user but the files of a template that they made there, so only
+	// these make the purge wait for them.
+	t.Run("the end of an account and a purge of the files of its page template", func(t *testing.T) {
+		for i, deletionFirst := range []bool{false, true} {
+			s := a.newPageTeam(t, fmt.Sprintf("purged-templates-%d", i))
+			files := []string{media("file", s.attachToPage(t, s.owner, s.page, "one.txt", "one").ID), media("file", s.attachToPage(t, s.owner, s.page, "two.txt", "two").ID)}
+			s.openEditor(t, a.base, s.owner, s.page).save(t, nodes(t, strings.Join(files, ",")))
+			id, token := s.team.member(t, fmt.Sprintf("template-maker-%d", i), s.roles(t)["Admin"])
+			s.newTemplate(t, token, "With files", ofPage(s.page)+","+ofProject(s.project))
+			purge := request("DELETE", s.path("trash/"+s.discard(t, s.owner, "project", s.project.ID)), "", s.owner, 204)
+			end := request("DELETE", "users/"+id, "", a.token, 204)
+			if deletionFirst {
+				meet(t, "users", id, end, purge)
+			} else {
+				meet(t, "users", id, purge, end)
+			}
+			s.requirePageTemplates(t, s.owner, "")
+			s.requireTrash(t, s.owner)
+		}
 	})
 	const rounds = 3
 
@@ -286,6 +434,41 @@ func testLockOrder(t *testing.T) {
 				}
 			}
 			s.requireTree(t, s.owner)
+		})
+		// Both change every page that the user owns below another one, and who was selected for it.
+		t.Run("the end of an account and a change of its pages", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("writing-host-%d", round))
+			p, _ := s.project(t, s.owner, "BOOK", "", 201, "")
+			other, _ := s.project(t, s.owner, "SHELF", "", 201, "")
+			for _, deletionFirst := range []bool{false, true} {
+				for name, change := range map[string]func(top wikiPage) (method, path, body string){
+					"move": func(top wikiPage) (method, path, body string) {
+						return "POST", "pages/" + top.ID + "/move", `{"updatedAt":"` + written(top.UpdatedAt) + `",` + inProject(other) + `}`
+					},
+					"share": func(top wikiPage) (method, path, body string) {
+						return "PUT", "pages/" + top.ID + "/sharing", `{"updatedAt":"` + written(top.UpdatedAt) + `","visibility":"inherited"}`
+					},
+				} {
+					id, author := s.member(t, fmt.Sprintf("writer-%s-%t-%d", name, deletionFirst, round))
+					top := s.newPage(t, s.owner, "Top", inProject(p))
+					s.share(t, s.owner, top, "restricted", []string{selecting(id, "page.edit")}, 200, "")
+					top = s.open(t, s.owner, top, 200, "")
+					var last wikiPage
+					for range 5 {
+						last = s.newPage(t, author, "Below", inPage(top))
+					}
+					method, path, body := change(top)
+					end, changing := request("DELETE", "users/"+id, "", a.token, 204), request(method, s.path(path), body, s.owner, 200)
+					if deletionFirst {
+						meet(t, "pages", last.ID, end, changing)
+					} else {
+						meet(t, "pages", last.ID, changing, end)
+					}
+					if got := s.open(t, s.owner, last, 200, ""); got.Owner != nil {
+						t.Errorf("%s: the page belongs to %+v, want nobody", name, got.Owner)
+					}
+				}
+			}
 		})
 		// The user is the author of what changes, and leads the project.
 		t.Run("the end of an account and a change of its work", func(t *testing.T) {

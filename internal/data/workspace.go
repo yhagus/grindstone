@@ -96,20 +96,20 @@ func (w workspaceWriter) InsertOutboxEvents(ctx context.Context, records []biz.O
 }
 
 func (w workspaceWriter) LockStaff(ctx context.Context, id string) (bool, error) {
-	_, eligible, err := lockStaff(w.tx.WithContext(ctx), "id = ?", id)
+	_, eligible, err := lockStaff(w.tx.WithContext(ctx), "KEY SHARE", "id = ?", id)
 	return eligible, err
 }
 
 func (w workspaceWriter) LockStaffByEmail(ctx context.Context, email string) (string, bool, error) {
-	return lockStaff(w.tx.WithContext(ctx), "email = ?", email)
+	return lockStaff(w.tx.WithContext(ctx), "KEY SHARE", "email = ?", email)
 }
 
 // lockStaff finds the user that matches the condition and reports whether they
 // have an enabled Staff identity. Deleting a user and changing an identity lock
-// the user for update, so neither can happen until tx ends.
-func lockStaff(tx *gorm.DB, condition, arg string) (id string, eligible bool, err error) {
+// the user for update, so neither can happen until tx ends, whatever the strength is.
+func lockStaff(tx *gorm.DB, strength, condition, arg string) (id string, eligible bool, err error) {
 	var row user
-	found := tx.Clauses(clause.Locking{Strength: "KEY SHARE"}).Select("id").Where(condition, arg).Limit(1).Find(&row)
+	found := tx.Clauses(clause.Locking{Strength: strength}).Select("id").Where(condition, arg).Limit(1).Find(&row)
 	if found.Error != nil {
 		return "", false, found.Error
 	}
@@ -141,14 +141,35 @@ func protectOwner(tx *gorm.DB, userID string) error {
 	return nil
 }
 
+// queueForWorkspace waits for the turn of tx to lock the row of the workspace. PostgreSQL gives a
+// row lock for share to everybody who asks while others have one, also past somebody who waits to
+// lock the row for update, so people who write on pages without a pause would hold off a revocation for as
+// long as they like. An advisory lock keeps the order in which it was asked for.
+func queueForWorkspace(tx *gorm.DB, id string, shared bool) error {
+	lock := "pg_advisory_xact_lock"
+	if shared {
+		lock = "pg_advisory_xact_lock_shared"
+	}
+	return tx.Exec("SELECT "+lock+"(hashtextextended('workspace:' || CAST(? AS uuid), 0))", id).Error
+}
+
+// lockWorkspace locks the workspace with id for update until tx ends. found is false when there is none.
+func lockWorkspace(tx *gorm.DB, id string) (found bool, err error) {
+	if err := queueForWorkspace(tx, id, false); err != nil {
+		return false, err
+	}
+	var locked workspace
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Limit(1).Find(&locked).Error; err != nil || locked.ID == "" {
+		return false, err
+	}
+	recordOf(tx).noteWorkspace(locked.ID)
+	return true, nil
+}
+
 func (w workspaceWriter) LockWorkspace(ctx context.Context, id, userID string) (biz.Workspace, error) {
 	tx := w.tx.WithContext(ctx)
-	var locked workspace
-	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Limit(1).Find(&locked).Error; err != nil {
+	if _, err := lockWorkspace(tx, id); err != nil {
 		return biz.Workspace{}, err
-	}
-	if locked.ID != "" {
-		recordOf(tx).noteWorkspace(locked.ID)
 	}
 	// A query of its own sees the members and the address the lock waited for.
 	return takeWorkspace(memberWorkspaces(tx, userID).Where("workspaces.id = ?", id))

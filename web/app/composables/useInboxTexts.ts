@@ -3,7 +3,7 @@ import { inboxMessages } from "~/messages/inbox";
 import { workItemMessages } from "~/messages/workItems";
 
 interface InboxTexts {
-  /** What to call an entry: its work item, or for a reminder what the user wrote. */
+  /** What to call an entry: its work item or page, or for a reminder what the user wrote. */
   nameSource(notification: InboxNotification): string;
   /** Says who did what. */
   describe(notification: InboxNotification): string;
@@ -42,10 +42,13 @@ export function useInboxTexts(): InboxTexts {
 
   return {
     nameSource(notification) {
-      const { item, reminder } = notification;
-      return item ? nameWorkItem(item) : nameReminder(reminder ?? { note: "" });
+      const { item, page, reminder } = notification;
+      if (item) return nameWorkItem(item);
+      return page?.title ?? nameReminder(reminder ?? { note: "" });
     },
-    describe({ kind, actor: person, automation, comment, change, approval, dueDate, reminder }) {
+    describe(notification) {
+      const { kind, actor: person, automation, page, comment, change } = notification;
+      const { approval, dueDate, reminder } = notification;
       const { notifications } = messages.value;
       const actor =
         person?.name ??
@@ -58,9 +61,10 @@ export function useInboxTexts(): InboxTexts {
         case "assigned_comment":
           return notifications.assigned_comment(actor);
         case "mention":
-          return comment
-            ? notifications.mentionInComment(actor)
-            : notifications.mentionInDescription(actor);
+          if (comment) return notifications.mentionInComment(actor);
+          // Nobody is known to have written what came from a template or an earlier version.
+          if (page) return person ? notifications.mentionOnPage(actor) : notifications.mentioned;
+          return notifications.mentionInDescription(actor);
         case "reply":
           return notifications.reply(actor);
         case "status":

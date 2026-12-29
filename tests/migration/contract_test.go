@@ -242,7 +242,7 @@ var (
 		"people": arrayOf(*object(map[string]shape{"id": id, "name": text, "email": text, "permissions": arrayOf(chosenPagePermission)})),
 	})
 	pageVersionView = object(map[string]shape{
-		"id": id, "revision": integer, "kind": oneOf("automatic", "named", "restored"), "name?": text, "createdAt": instant, "expiresAt?": instant,
+		"id": id, "revision": integer, "kind": oneOf("automatic", "named", "restored", "recovered"), "name?": text, "createdAt": instant, "expiresAt?": instant,
 		"authors":       arrayOf(*object(map[string]shape{"id": id, "name": text})),
 		"restoredFrom?": *object(map[string]shape{"id?": id, "createdAt": instant}),
 	})

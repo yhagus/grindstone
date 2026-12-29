@@ -7,6 +7,7 @@ import {
   FolderInput,
   FolderPlus,
   ListPlus,
+  LayoutTemplate,
   Lock,
   LockOpen,
   Pencil,
@@ -20,6 +21,7 @@ import {
 import type { Component } from "vue";
 
 import { navigationMessages } from "~/messages/navigation";
+import { pageTemplateMessages } from "~/messages/pageTemplates";
 import { treeMessages } from "~/messages/tree";
 
 export interface TreeAction {
@@ -49,6 +51,8 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
 } {
   const messages = useMessages(treeMessages);
   const navigation = useMessages(navigationMessages);
+  const templates = useMessages(pageTemplateMessages);
+  const listTemplatePlaces = usePageTemplatePlaces();
   const { tree } = useWorkspaceTree();
   const { openTreeDialog } = useTreeDialog();
   const { moveByOne } = useTreeMoves();
@@ -125,6 +129,15 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           opensDialog: true,
           isOffered: kind === "list" && canChange,
           run: () => openTreeDialog("choose-workflow", entryId),
+        },
+        {
+          id: "save-template",
+          label: templates.value.save.action,
+          icon: LayoutTemplate,
+          group: "edit",
+          opensDialog: true,
+          isOffered: kind === "page" && listTemplatePlaces(entry).length > 0,
+          run: () => openTreeDialog("save-template", entryId),
         },
         {
           id: "move",

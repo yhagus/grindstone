@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { pageContentMessages } from "~/messages/pageContent";
+import { pageMessages } from "~/messages/pages";
 
 /** Finds a page or work item to link to in the text of a page. Everything on offer is what the user may view. */
 const props = defineProps<{ workspaceId: string; kind: "page" | "workItem" | undefined }>();
@@ -11,6 +12,7 @@ const emit = defineEmits<{
 }>();
 
 const messages = useMessages(pageContentMessages);
+const pageTexts = useMessages(pageMessages);
 const { tree } = useWorkspaceTree();
 
 /** While the dialog closes, it keeps saying what it was about. */
@@ -23,11 +25,7 @@ watch(
   { immediate: true },
 );
 const texts = computed(() => messages.value.references[shownKind.value]);
-const pages = computed(() =>
-  tree.value
-    ? listEntries(tree.value).filter(({ kind, isPathOnly }) => kind === "page" && !isPathOnly)
-    : [],
-);
+const pages = computed(() => (tree.value ? listOpenPages(tree.value) : []));
 
 function choosePage(pageId: string): void {
   const page = tree.value?.find(pageId);
@@ -65,7 +63,7 @@ function handleCloseFocus(event: Event): void {
         :tree="tree"
         :label="texts.label"
         :places="pages"
-        :texts="messages.references.page.texts"
+        :texts="pageTexts.choice"
         @update:model-value="choosePage"
       />
     </DialogContent>

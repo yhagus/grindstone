@@ -115,16 +115,6 @@ export const pageContentMessages = defineMessages({
         title: "Link to a page",
         detail: "Everybody sees its present title, if they may open it.",
         label: "Page",
-        texts: {
-          chosen: (page: string) => `Chosen: ${page}`,
-          none: "No page is chosen.",
-          search: "Search for a page",
-          results: "Pages",
-          choose: (page: string) => `Choose ${page}`,
-          noMatch: "No page matches.",
-          more: (shown: number, total: number) =>
-            `The first ${shown} of ${total} pages. Type more to narrow them down.`,
-        },
       },
       workItem: {
         title: "Link to a work item",
@@ -248,16 +238,6 @@ export const pageContentMessages = defineMessages({
         title: "Tautan ke halaman",
         detail: "Setiap orang melihat judul terbarunya jika boleh membukanya.",
         label: "Halaman",
-        texts: {
-          chosen: (page: string) => `Dipilih: ${page}`,
-          none: "Belum ada halaman yang dipilih.",
-          search: "Cari halaman",
-          results: "Halaman",
-          choose: (page: string) => `Pilih ${page}`,
-          noMatch: "Tidak ada halaman yang cocok.",
-          more: (shown: number, total: number) =>
-            `${shown} pertama dari ${total} halaman. Ketik lebih banyak untuk mempersempitnya.`,
-        },
       },
       workItem: {
         title: "Tautan ke item kerja",

@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import type { components } from "~/generated/api";
+import { commonMessages } from "~/messages/common";
 import { workspaceMessages } from "~/messages/workspaces";
 
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
 const messages = useMessages(workspaceMessages);
+const common = useMessages(commonMessages);
 useHead({ title: () => messages.value.settings.title });
 
+const hasUnsavedEdits = collectUnsavedEdits();
 const { replaceWorkspace } = useWorkspaceAddress();
 const { can, isLoaded, failure, reload } = useWorkspacePermissions(() => props.workspace);
 </script>
@@ -23,11 +26,11 @@ const { can, isLoaded, failure, reload } = useWorkspacePermissions(() => props.w
     <p v-else-if="!isLoaded" role="status" class="text-muted-foreground">
       {{ messages.permissionsLoading }}
     </p>
-    <WorkspaceSettingsForm
-      v-else-if="can('workspace.update')"
-      :workspace="workspace"
-      @changed="replaceWorkspace"
-    />
+    <template v-else-if="can('workspace.update')">
+      <WorkspaceSettingsForm :workspace="workspace" @changed="replaceWorkspace" />
+      <PageTemplateSettings :workspace-id="workspace.id" />
+    </template>
     <p v-else>{{ messages.settings.notPermitted }}</p>
+    <LeaveConfirmation :is-edited="hasUnsavedEdits" :detail="common.leave.unsaved" />
   </div>
 </template>

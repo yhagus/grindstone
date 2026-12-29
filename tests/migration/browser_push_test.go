@@ -459,7 +459,7 @@ func testPushedRule(t *testing.T, a identityAdmin, service *pushService) {
 
 	s.assign(t, s.project.ID, ada, member)
 	apiHTTP(t, s.base, "PATCH", "auth/me/preferences", `{"language":"id"}`, token, 200, "")
-	i = s.newItem(t, s.list.ID, "Plan", "")
+	s.newItem(t, s.list.ID, "Plan", "")
 	s.settle(t)
 	event = a.state.LatestEventOf(t, "notification.push")
 	send("Layoffs menyebut Anda")

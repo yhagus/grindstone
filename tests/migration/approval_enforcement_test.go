@@ -718,6 +718,32 @@ func testMovedApprovals(t *testing.T, a identityAdmin) {
 	if got := g.approval(t, g.dev, i.ID, r.ID); got.Submission.Invalidation.Reason != "transition_gone" || got.CanResubmit {
 		t.Errorf("the request is %+v, want one whose transition is gone", got)
 	}
+
+	// There and back again is no transition, so it needs no approval. Who does not manage workflows can
+	// only come back in a status that counts as before, and Ready to Test counts as started work.
+	free := g.newItem(t, near.ID, "Free", "")
+	waiting := g.asks(t, free)
+	out, _ := g.relocate(t, g.dev, away.list.ID, mapped(replacing(g.edge.FromStatusID, foreign.status(t, "Pending")))+","+acceptingLoss, 200, "", free)
+	returning := mapped(replacing(foreign.status(t, "Pending"), g.edge.ToStatusID)) + "," + acceptingLoss
+	g.relocate(t, g.dev, near.ID, returning, 409, "STATUS_EFFECT_MISMATCH", out.Items[0])
+	back, _ := g.relocate(t, g.owner, near.ID, returning, 200, "", out.Items[0])
+	if got := back.Items[0].StatusID; got != g.edge.ToStatusID {
+		t.Errorf("the work item came back in %s, want the status behind the transition", got)
+	}
+	g.requireReview(t, free.ID, waiting.ID, "1 invalidated: closed, closed")
+	entries, _ := g.history(t, g.owner, free.ID, "limit=100")
+	moves := 0
+	for _, e := range entries {
+		if e.Kind == "transitioned" {
+			t.Errorf("the history has %q, want no transition", e.describe())
+		}
+		if e.Kind == "moved" {
+			moves++
+		}
+	}
+	if moves != 2 {
+		t.Errorf("the history has %d moves, want both", moves)
+	}
 }
 
 // testRequiredSteps tells the requests for a transition that requires an approval from all others.

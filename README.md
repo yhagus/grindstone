@@ -1248,7 +1248,7 @@ project, a folder or a list, and applies there and to everything below. A worker
 | `POST …/work-items/{itemId}/automation-preview` with `{"event": {"kind": "status.entered", "toStatusId": "<status ID>"}}` | `automation.view` or `automation.manage` at the list, and a view of the work item | Tells what each rule there would do about the event |
 
 - The place is at most one of `projectId`, `folderId` and `listId`, and the workspace without them. It never changes, but a folder or list that moves takes its
-  rules along. The presets Owner and Admin hold both permissions.
+  rules along. A move stays in its project, so these rules reach the same work items as before. The rules above the new place apply there as the roles do. The presets Owner and Admin hold both permissions.
 - `definition` is for example:
 
 ```json

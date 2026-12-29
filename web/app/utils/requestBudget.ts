@@ -80,10 +80,14 @@ export function areAutomaticReadsPaused(): boolean {
   return Date.now() < budget.current.value.pausedUntil;
 }
 
-/** `Retry-After` has either seconds or a date. */
-function readPause({ headers }: Response): number {
+/** `Retry-After` has either seconds or a date. Returns milliseconds, or `undefined` without a usable value. */
+export function readRetryAfter({ headers }: Response): number | undefined {
   const wanted = headers.get("Retry-After")?.trim();
-  if (!wanted) return DEFAULT_PAUSE_MS;
+  if (!wanted) return undefined;
   const pause = /^\d+$/.test(wanted) ? Number(wanted) * 1000 : Date.parse(wanted) - Date.now();
-  return Number.isNaN(pause) ? DEFAULT_PAUSE_MS : Math.min(LONGEST_PAUSE_MS, Math.max(0, pause));
+  return Number.isNaN(pause) ? undefined : Math.max(0, pause);
+}
+
+function readPause(refusal: Response): number {
+  return Math.min(LONGEST_PAUSE_MS, readRetryAfter(refusal) ?? DEFAULT_PAUSE_MS);
 }

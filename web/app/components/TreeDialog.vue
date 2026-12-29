@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pageExportMessages } from "~/messages/pageExport";
 import { pageMessages } from "~/messages/pages";
 import { pageTemplateMessages } from "~/messages/pageTemplates";
 import { treeMessages } from "~/messages/tree";
@@ -9,6 +10,7 @@ import { treeMessages } from "~/messages/tree";
  */
 const messages = useMessages(treeMessages);
 const pageTexts = useMessages(pageMessages);
+const exportTexts = useMessages(pageExportMessages);
 const templateTexts = useMessages(pageTemplateMessages);
 const { tree } = useWorkspaceTree();
 const workspace = useOpenWorkspace();
@@ -50,6 +52,10 @@ const texts = computed(() => {
   }
   if (subject.value?.task === "save-template" && entry.value) {
     const { title, detail } = templateTexts.value.save;
+    return { title: title(entry.value.name), detail };
+  }
+  if (subject.value?.task === "export" && entry.value) {
+    const { title, detail } = exportTexts.value;
     return { title: title(entry.value.name), detail };
   }
   if (subject.value?.task === "rename" && entry.value) {
@@ -158,6 +164,13 @@ watch(isOpen, (isOpening) => {
           :page="node"
           :places="listTemplatePlaces(node)"
           @created="finish(templateTexts.save.done($event))"
+        />
+        <PageExportForm
+          v-else-if="node?.kind === 'page' && subject?.task === 'export'"
+          :key="node.id"
+          :workspace-id="tree.workspaceId"
+          :page="node"
+          @exported="finish(exportTexts.done($event))"
         />
         <TreeRenameForm
           v-else-if="subject?.task === 'rename'"

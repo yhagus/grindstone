@@ -680,6 +680,15 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 - `<PageBlockControls>` shows what the user can do with the block at the cursor. Tab moves between the cells of a table, so `Alt+F10` leads from the text to these buttons and Escape back.
 - Whether a section is open is stored in the page, so it is so for everybody. Somebody who may only read opens it for themselves.
 
+#### Exports of a page
+
+"Export as Markdown or PDF" in `useTreeActions()` opens `<PageExportForm>` for everybody who can open the page. `usePageExport()` does the work. The [README of the API](../README.md#exports-of-pages) lists what the files leave out, which the form sums up.
+
+- The file comes through `$api` with the access token and stays in the memory of the tab until the browser saves it. Never link to the address of the export, which answers only with a token. `startDownload()` is for the signed links of attachments.
+- `receiveFile()` and `saveFile()` in `app/utils/fileDownload.ts` serve any reply of the API that is a file. `readFileName()` takes the name from `Content-Disposition`.
+- A file has what is saved. `announcePageText()` tells the frame about the edits of the open page, and the export waits for those on their way. When edits stay unsaved, the user has to choose to export without them.
+- Closing the dialog stops the export.
+
 #### Page templates
 
 `usePageTemplates()` is the [catalog](#catalogs) of a project or the workspace, which `<PageTemplateSettings>` shows at `/atlas/settings/page-templates` and in the settings of the project. A further page of the workspace settings needs a line in `screens` of `settings.vue`. The text of a template always comes from a page, as a copy. `<PageTemplateForm>` makes one from the open page, wherever `usePageTemplatePlaces()` finds the right to it. `<PageCreateForm>` offers the templates of the chosen place, from `useOfferedPageTemplates()`.

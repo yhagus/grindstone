@@ -37,6 +37,7 @@ func testAutomationRuns(t *testing.T) {
 	t.Run("a refused change", func(t *testing.T) { testUnstartedRuns(t, a) })
 	t.Run("a failure partway", func(t *testing.T) { testResumedRun(t, a) })
 	t.Run("a lasting failure", func(t *testing.T) { testFailedRun(t, a) })
+	t.Run("a purge at the end", func(t *testing.T) { testPurgedRun(t, a) })
 	t.Run("a night in between", func(t *testing.T) { testLateRun(t, a) })
 	t.Run("rules that start each other", func(t *testing.T) { testRuleLoops(t, a) })
 	t.Run("what changed since the event", func(t *testing.T) { testObsoleteRuns(t, a) })
@@ -115,6 +116,32 @@ func (s team) requireRunHistory(t *testing.T, itemID string, want ...string) []a
 		t.Fatalf("the history is\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	return entries
+}
+
+// testPurgedRun deletes a run between its last action and the end of the attempt, which is no reason to
+// try again.
+func testPurgedRun(t *testing.T, a identityAdmin) {
+	h := a.newDesk(t, "runs-purged", "PURGED")
+	h.newRule(t, "Greeting", `"enabled":true`, acting(onCreation, "", remarkingOn("Hello")), handingOff())
+	a.state.DelayEvents(t, "automation.run")
+	item := h.newItem(t, h.list.ID, "Item", "")
+	event := a.state.LatestEventOf(t, "automation.run")
+	release := a.state.HoldRowNow(t, "workspaces", h.w.ID)
+	a.state.MakeOutboxDue(t, event)
+	a.state.AwaitBlocked(t, 1)
+	purge := a.state.HoldAttempts(t, item.ID)
+	release()
+	support.Poll(t, 30*time.Second, "the last action", func() bool {
+		runs, _ := h.runs(t, h.owner, "work-items/"+item.ID, "", 200, "")
+		return runs[0].State == "done"
+	})
+	a.state.AwaitBlocked(t, 1)
+	purge()
+	support.Poll(t, 30*time.Second, "the end of the event", func() bool { e, _ := a.state.OutboxEvent(t, event); return e.State != "processing" })
+	if e, _ := a.state.OutboxEvent(t, event); e.State != "delivered" || e.Attempts != 1 {
+		t.Errorf("the event is %s after %d attempts with %q, want it delivered at once", e.State, e.Attempts, e.LastError)
+	}
+	h.settle(t)
 }
 
 // testHandoffRun has somebody move a work item who could do nothing of what follows.

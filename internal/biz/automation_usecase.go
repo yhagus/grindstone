@@ -237,7 +237,7 @@ func requireAtPlace(state AccessState, userID string, place RulePlace, permissio
 // it.
 func rulesReaching(ctx context.Context, r ruleReader, state AccessState, userID string, workspace Workspace, place RulePlace) ([]AutomationRule, []ReachedRule, error) {
 	around := state.inherited(place)
-	rules, err := r.AutomationRulesAt(ctx, workspace.ID, around)
+	rules, err := r.AutomationRules(ctx, workspace.ID, RuleQuery{PlaceIDs: around})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -259,16 +259,14 @@ func rulesReaching(ctx context.Context, r ruleReader, state AccessState, userID 
 
 // findRule returns the rule with id, or NotFound.
 func findRule(ctx context.Context, r automationReader, workspaceID, id string) (AutomationRule, error) {
-	rules, err := r.AutomationRulesAt(ctx, workspaceID, nil)
+	rules, err := r.AutomationRules(ctx, workspaceID, RuleQuery{IDs: []string{id}})
 	if err != nil {
 		return AutomationRule{}, err
 	}
-	id = strings.ToLower(id)
-	i := slices.IndexFunc(rules, func(rule AutomationRule) bool { return rule.ID == id })
-	if i < 0 {
+	if len(rules) == 0 {
 		return AutomationRule{}, NotFound
 	}
-	return rules[i], nil
+	return rules[0], nil
 }
 
 // Rule returns the rule with id.
@@ -339,7 +337,7 @@ func (uc AutomationUsecase) Create(ctx context.Context, actor Actor, workspaceID
 		if err := requireDelegated(ctx, w, actor, rule, place, nil); err != nil {
 			return err
 		}
-		present, err := w.AutomationRulesAt(ctx, workspace.ID, []string{place.ID})
+		present, err := w.AutomationRules(ctx, workspace.ID, RuleQuery{PlaceIDs: []string{place.ID}})
 		if err != nil {
 			return err
 		}

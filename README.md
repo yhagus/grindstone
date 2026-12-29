@@ -1362,6 +1362,7 @@ A rule that is disabled or leaves out the place gets no such event: its run is s
 - A rule from a place where the caller may not see any is hidden in the runs of a work item, with its outcome. In a `chain` such a rule is hidden as well.
 - Who may view a work item but no automation gets 403, and knows of a run what `automation` in the history says.
 - The runs stay when the rule is deleted, with `isDeleted`, for whoever has the permission at its former place. Once that place is gone too, the rule is hidden from everybody. A run goes with its work item.
+  Nothing else ends it: the history has no retention, and a disabled rule adds a skipped run with a copy of its definition for each event that it waits for. So `automation_runs` grows with the work.
 
 #### Live updates
 

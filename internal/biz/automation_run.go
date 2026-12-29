@@ -199,15 +199,23 @@ func (a WorkItemActivity) ruleEvents() []RuleEvent {
 func startRules(ctx context.Context, w activityRecorder, outbox *Outbox, workspaceID string, actor Actor, activities []WorkItemActivity) error {
 	events := map[string][]RuleEvent{}
 	var itemIDs []string
+	var kinds []TriggerKind
 	for _, a := range activities {
-		if found := a.ruleEvents(); len(found) > 0 {
-			events[a.ID], itemIDs = found, append(itemIDs, a.ItemID)
+		found := a.ruleEvents()
+		if len(found) == 0 {
+			continue
+		}
+		events[a.ID], itemIDs = found, append(itemIDs, a.ItemID)
+		for _, e := range found {
+			if !slices.Contains(kinds, e.Kind) {
+				kinds = append(kinds, e.Kind)
+			}
 		}
 	}
 	if len(events) == 0 {
 		return nil
 	}
-	rules, err := w.AutomationRulesAt(ctx, workspaceID, nil)
+	rules, err := w.AutomationRules(ctx, workspaceID, RuleQuery{Triggers: kinds})
 	if err != nil {
 		return err
 	}

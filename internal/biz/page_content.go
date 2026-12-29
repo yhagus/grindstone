@@ -1,0 +1,214 @@
+package biz
+
+import (
+	"context"
+	"errors"
+)
+
+// PageDocument is one replica of the content of a page that several people edit at the same time.
+// Replicas exchange updates, and those with the same updates have the same content. It is not
+// safe for concurrent use. After an error from Load, Apply or Replace it may hold a part of
+// what was refused: discard it.
+type PageDocument interface {
+	// Load adds an update that is stored.
+	Load(update []byte) error
+	// Apply adds an update from outside. It returns an error that wraps ErrMalformedUpdate for
+	// anything else, and ErrMissingUpdates when the update builds on others that the document
+	// lacks. It does not check the content.
+	Apply(update []byte) (PageEdit, error)
+	// Replace changes the content to a valid one. It leaves the blocks alone that stay at the
+	// beginning and at the end, so that cursors and concurrent edits there survive.
+	Replace(content PageNode) (PageEdit, error)
+	// Vector tells another replica which updates the document has, and Missing returns what a
+	// replica with that vector lacks. Missing wraps ErrMalformedUpdate for any other bytes.
+	Vector() []byte
+	Missing(vector []byte) ([]byte, error)
+	// State returns the whole document as one update, without what was deleted.
+	State() []byte
+	// Content returns what an editor shows. The error wraps ErrInvalidPageContent when that is
+	// not even a tree of nodes. PageNode.Validate checks the rest.
+	Content() (PageNode, error)
+}
+
+// PageEdit is what a change added to a PageDocument.
+type PageEdit struct {
+	// Update brings another replica to the same state. It is nil when nothing changed.
+	Update []byte
+	// Clients are the IDs of the replicas that wrote the new content. A deletion names none.
+	Clients []uint64
+}
+
+var (
+	// ErrMalformedUpdate is wrapped by the error for bytes that are no update.
+	ErrMalformedUpdate = errors.New("malformed page update")
+	// ErrMissingUpdates is returned for an update that builds on others.
+	ErrMissingUpdates = errors.New("page update builds on missing updates")
+	// ErrPageTooLarge is returned for a change that makes a page larger than PageContents.MaxBytes.
+	ErrPageTooLarge = errors.New("page too large")
+	// errForeignClient is returned for an edit under the client ID of somebody else.
+	errForeignClient = errors.New("client ID of another author")
+)
+
+// PageUpdate is a stored update that brings a document from any earlier revision to Revision.
+type PageUpdate struct {
+	Revision int64
+	Body     []byte
+}
+
+// PageUpdateReader reads the stored documents of pages.
+type PageUpdateReader interface {
+	// PageUpdates returns what the document of the page got after the revision, in order. The
+	// first can be a snapshot of everything up to its revision. Nothing is stored for a page
+	// that nobody wrote on.
+	PageUpdates(ctx context.Context, pageID string, after int64) ([]PageUpdate, error)
+}
+
+// PageUpdateWriter changes the stored document of a page inside one transaction.
+type PageUpdateWriter interface {
+	PageUpdateReader
+	// LockPageDocument returns the revision of the document, 0 when nobody wrote on the page.
+	// Nobody else changes it until the transaction ends. Lock the workspace first.
+	LockPageDocument(ctx context.Context, page Page) (revision int64, err error)
+	// ClaimPageClients reserves the client IDs on the page for the user for good, or for the
+	// application when userID is empty. It reports false when one belongs to somebody else. Call
+	// it with the document locked.
+	ClaimPageClients(ctx context.Context, pageID, userID string, clients []uint64) (bool, error)
+	// AddPageUpdate stores the next update and announces it to every replica of the API once
+	// the transaction is committed. Call it with the document locked.
+	AddPageUpdate(ctx context.Context, pageID string, u PageUpdate) error
+}
+
+// PageContentSnapshot reads the content of pages and what decides access to it at one moment.
+type PageContentSnapshot interface {
+	PageAccessReader
+	ProjectReader
+	PageUpdateReader
+	// LiveSessions is that of LiveRepo.
+	LiveSessions(ctx context.Context, sessions []LiveSession) ([]LiveSession, error)
+	// PageClients returns to whom those of the client IDs belong that somebody claimed on the
+	// page. The user is empty for the application and for a deleted account.
+	PageClients(ctx context.Context, pageID string, clients []uint64) (map[uint64]string, error)
+}
+
+// PageContentWriter changes the content of a page inside one transaction.
+type PageContentWriter interface {
+	workspaceLocker
+	PageAccessReader
+	ProjectReader
+	PageUpdateWriter
+	// ShareSession reports whether the session can go on under its identity, and keeps it from
+	// ending until the transaction ends. Call it after LockStaff.
+	ShareSession(ctx context.Context, session LiveSession) (bool, error)
+	// ShareWorkspace keeps the workspace as LockWorkspace found it, without keeping others from
+	// doing the same. A transaction must not call LockWorkspace afterwards.
+	ShareWorkspace(ctx context.Context, id string) error
+}
+
+// PageContentRepo stores the content of pages.
+type PageContentRepo interface {
+	WithPageContentSnapshot(context.Context, func(PageContentSnapshot) error) error
+	WithPageContentTransaction(context.Context, func(PageContentWriter) error) error
+}
+
+// PageContent is the content of a page at one revision. Every stored change adds one to the
+// revision, and a page that nobody wrote on has revision 0.
+type PageContent struct {
+	Revision int64
+	Content  PageNode
+}
+
+// PageContents is how the application reads and writes what is on a page, besides the people who
+// have it open.
+type PageContents struct {
+	// Open returns an empty document.
+	Open func() PageDocument
+	// MaxBytes limits PageDocument.State.
+	MaxBytes int
+}
+
+// load returns the stored document of the page and its revision.
+func (c PageContents) load(ctx context.Context, r PageUpdateReader, pageID string) (PageDocument, int64, error) {
+	updates, err := r.PageUpdates(ctx, pageID, 0)
+	if err != nil {
+		return nil, 0, err
+	}
+	doc, revision := c.Open(), int64(0)
+	for _, u := range updates {
+		if err := doc.Load(u.Body); err != nil {
+			return nil, 0, err
+		}
+		revision = u.Revision
+	}
+	return doc, revision, nil
+}
+
+// Read returns the current content of the page. Call it after RequirePage, in the same snapshot
+// or transaction. It includes everything that an editor was told is stored.
+func (c PageContents) Read(ctx context.Context, r PageUpdateReader, pageID string) (PageContent, error) {
+	doc, revision, err := c.load(ctx, r, pageID)
+	if err != nil {
+		return PageContent{}, err
+	}
+	content, err := doc.Content()
+	return PageContent{Revision: revision, Content: content}, err
+}
+
+// Write makes content that of the page, as one more change after those that are stored. Everybody
+// who has the page open receives it once the transaction is committed, and it is merged with what
+// they write meanwhile. Content that the page has already changes nothing.
+//
+// Call Write in a transaction after LockForChange and after RequirePage returned page. It
+// returns an error that wraps ErrInvalidPageContent for content that no editor shows, and
+// ErrPageTooLarge.
+func (c PageContents) Write(ctx context.Context, w PageUpdateWriter, page Page, content PageNode) (PageContent, error) {
+	if err := content.Validate(); err != nil {
+		return PageContent{}, err
+	}
+	if _, err := w.LockPageDocument(ctx, page); err != nil {
+		return PageContent{}, err
+	}
+	doc, revision, err := c.load(ctx, w, page.ID)
+	if err != nil {
+		return PageContent{}, err
+	}
+	edit, err := doc.Replace(content)
+	if err != nil {
+		return PageContent{}, err
+	}
+	if edit.Update != nil {
+		if len(doc.State()) > c.MaxBytes {
+			return PageContent{}, ErrPageTooLarge
+		}
+		if unused, err := w.ClaimPageClients(ctx, page.ID, "", edit.Clients); err != nil {
+			return PageContent{}, err
+		} else if !unused {
+			// Drawn at random, so only by the rarest accident. The caller can try again.
+			return PageContent{}, errForeignClient
+		}
+		revision++
+		if err := w.AddPageUpdate(ctx, page.ID, PageUpdate{Revision: revision, Body: edit.Update}); err != nil {
+			return PageContent{}, err
+		}
+	}
+	saved, err := doc.Content()
+	return PageContent{Revision: revision, Content: saved}, err
+}
+
+// PageContentUsecase shows what is on a page to those who may view it.
+type PageContentUsecase struct {
+	Repo     PageContentRepo
+	Contents PageContents
+}
+
+// Content returns the current content of the page with id. It fails as RequirePage does.
+func (uc PageContentUsecase) Content(ctx context.Context, actor Actor, workspaceID, id string) (content PageContent, err error) {
+	err = uc.Repo.WithPageContentSnapshot(ctx, func(r PageContentSnapshot) error {
+		page, _, err := RequirePage(ctx, r, actor, workspaceID, id)
+		if err != nil {
+			return err
+		}
+		content, err = uc.Contents.Read(ctx, r, page.ID)
+		return err
+	})
+	return content, err
+}

@@ -1,0 +1,30 @@
+package conf
+
+import (
+	"errors"
+	"strconv"
+	"time"
+)
+
+// loadPages reads the settings for the content of pages into cfg.
+func loadPages(cfg *Config, lookup func(string) string) error {
+	size, err := strconv.ParseInt(lookup("PAGE_MAX_SIZE_KB"), 10, 32)
+	if err != nil || size < 16 || size > 16384 {
+		return errors.New("PAGE_MAX_SIZE_KB must be a whole number from 16 to 16384")
+	}
+	cfg.PageMaxBytes = int32(size) << 10
+	if cfg.PageMessages, err = parseLimit(lookup("PAGE_MESSAGE_LIMIT")); err != nil {
+		return errors.New("PAGE_MESSAGE_LIMIT must be <limit>/<duration>, for example 300/10s")
+	}
+	after, err := strconv.ParseInt(lookup("PAGE_COMPACT_AFTER"), 10, 32)
+	if err != nil || after < 1 || after > 100000 {
+		return errors.New("PAGE_COMPACT_AFTER must be a whole number from 1 to 100000")
+	}
+	cfg.PageCompactAfter = int32(after)
+	interval, err := parseSeconds(lookup("PAGE_UPKEEP_INTERVAL"))
+	if err != nil || interval > int32(time.Hour/time.Second) {
+		return errors.New("PAGE_UPKEEP_INTERVAL must be a whole-second duration from 1s to 1h")
+	}
+	cfg.PageUpkeepIntervalSeconds = interval
+	return nil
+}

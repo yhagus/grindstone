@@ -111,6 +111,7 @@
 | .definitions.WorkItemServiceUpdateWorkItemBody.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.v1WorkItemChanges.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.v1SavedWorkItemValues.properties.customFields.additionalProperties = {"x-nullable": true}
+| .definitions.v1PageContentView.properties.content.additionalProperties = {"x-nullable": true}
 | .definitions.WorkItemMoveServiceMoveWorkItemsBody.properties.fieldValues.additionalProperties = {"x-nullable": true}
 
 # An operation with its own success status never replies 200.

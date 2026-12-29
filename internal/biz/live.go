@@ -27,6 +27,9 @@ type LiveChange struct {
 	Sessions SessionChange `json:"sessions,omitzero"`
 	// Workspaces holds the changes in each workspace by its ID.
 	Workspaces map[string]WorkspaceChange `json:"workspaces,omitempty"`
+	// Documents holds the latest revision of the pages on which somebody wrote, by their ID.
+	// Only PageRooms cares.
+	Documents map[string]int64 `json:"documents,omitempty"`
 }
 
 // SessionChange names sessions. The zero SessionChange names none.
@@ -125,7 +128,7 @@ type PlacedItem struct {
 
 // IsEmpty reports whether c says nothing.
 func (c LiveChange) IsEmpty() bool {
-	return !c.Everything && c.Sessions.IsEmpty() && len(c.Workspaces) == 0
+	return !c.Everything && c.Sessions.IsEmpty() && len(c.Workspaces) == 0 && len(c.Documents) == 0
 }
 
 // Merge returns c followed by next. It changes neither.
@@ -136,6 +139,16 @@ func (c LiveChange) Merge(next LiveChange) LiveChange {
 	}
 	for id, change := range next.Workspaces {
 		merged.Workspaces[id] = merged.Workspaces[id].merge(change)
+	}
+	merged.Documents = maps.Clone(c.Documents)
+	for id, revision := range next.Documents {
+		if merged.Documents == nil {
+			merged.Documents = map[string]int64{}
+		}
+		merged.Documents[id] = max(merged.Documents[id], revision)
+	}
+	if len(merged.Documents) > maxMergedItems {
+		merged.Documents, merged.Everything = nil, true
 	}
 	return merged
 }

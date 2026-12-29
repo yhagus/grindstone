@@ -79,6 +79,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterWorkspaceRoleServiceHTTPServer(srv, services.WorkspaceRoles)
 	healthv1.RegisterHealthServiceHTTPServer(srv, health)
 	srv.Handle(livePath, live.handler(guard, observer))
+	srv.Handle(pageLivePath, live.pageHandler(guard, observer))
 	if docsEnabled {
 		registerDocs(srv)
 	}

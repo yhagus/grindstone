@@ -13,8 +13,8 @@ import (
 // PageSnapshot reads pages and what decides access to them at one moment.
 type PageSnapshot interface {
 	pagePathReader
-	// FindPages returns limit of the pages that the actor may view and whose title contains
-	// query after offset, by title, and how many there are.
+	// FindPages returns limit of the pages that the actor may view and whose title or text
+	// contains query after offset, by title, and how many there are.
 	FindPages(ctx context.Context, actor Actor, workspaceID, query string, offset, limit int) ([]Page, int, error)
 	// VisitedPages returns up to limit of the pages that the actor visited and may view now,
 	// the latest first.
@@ -105,8 +105,8 @@ func (uc PageUsecase) reached(ctx context.Context, r pagePathReader, actor Actor
 	return pages[0], nil
 }
 
-// Find returns limit of the pages that the actor may view and whose title contains query
-// after offset, by title, and how many there are.
+// Find returns limit of the pages that the actor may view and whose title or text contains query
+// after offset, by title, and how many there are. The text is a moment behind what is written.
 func (uc PageUsecase) Find(ctx context.Context, actor Actor, workspaceID, query string, offset, limit int) (found []ReachedPage, total int, err error) {
 	err = uc.Repo.WithPageSnapshot(ctx, func(r PageSnapshot) error {
 		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)

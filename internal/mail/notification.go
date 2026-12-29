@@ -18,7 +18,7 @@ type notificationKind struct {
 
 var (
 	notificationMail = notificationKind{name: "notification", subject: func(_ biz.Language, d notificationData) string {
-		return d.Items[0].Key + " " + d.Items[0].Title
+		return d.Items[0].Label
 	}}
 	digestMail = notificationKind{name: "notification_digest", subject: func(language biz.Language, d notificationData) string {
 		if language == biz.Indonesian {
@@ -45,11 +45,12 @@ type notificationData struct {
 	More                            int
 }
 
-// notificationItem is a work item with a line about each notification.
+// notificationItem is a work item or a page with a line about each notification.
 type notificationItem struct {
-	Key, Title, Link string
-	Lines            []notificationLine
-	More             int
+	// Label is the key and title of a work item, and the title of a page.
+	Label, Link string
+	Lines       []notificationLine
+	More        int
 }
 
 type notificationLine struct{ Text, Link string }
@@ -68,7 +69,10 @@ func (s *SMTPSender) sendNotifications(ctx context.Context, eventID string, k no
 	links := notice.Links{Base: s.WebAppURL, Slug: m.WorkspaceSlug}
 	data := notificationData{Language: m.Language, Name: m.Name, Workspace: m.WorkspaceName, Inbox: links.Inbox(), More: m.More}
 	for _, i := range m.Items {
-		item := notificationItem{Key: i.Item.Key, Title: i.Item.Title, Link: links.Item(i.Item), More: i.More}
+		item := notificationItem{Label: i.Item.Key + " " + i.Item.Title, Link: links.Item(i.Item), More: i.More}
+		if i.Page.ID != "" {
+			item.Label, item.Link = i.Page.Name, links.Page(i.Page.ID)
+		}
 		for _, n := range i.Notifications {
 			text, err := notice.Text(m.Language, n)
 			if err != nil {

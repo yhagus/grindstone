@@ -258,6 +258,49 @@ func testNotificationMail(t *testing.T, s *suite) {
 
 	t.Run("every event at once", func(t *testing.T) { testMailedEvents(t, s, n, atlas, atlasList) })
 	t.Run("a digest and quiet hours", func(t *testing.T) { testQuietDigest(t, s, n, atlas, atlasList) })
+	t.Run("a page", func(t *testing.T) { testPageMail(t, s, n, atlas) })
+}
+
+// testPageMail tells of comments on a page at once and in a digest, as long as it can be opened.
+func testPageMail(t *testing.T, s *suite, n newsroom, project string) {
+	start(t, s.binary, "worker", "NOTIFICATION_INTERVAL=1s")
+	hugo, ida := n.join(t, "Hugo", project), n.join(t, "Ida", project)
+	for who, pace := range map[string]string{hugo.token: "immediate", ida.token: "daily"} {
+		n.ask(t, who, "PATCH", "/notification-settings", `{"events":[{"event":"mentions","inbox":true,"email":"`+pace+`","push":"off"}]}`, 200, nil)
+	}
+	page := n.create(t, "/pages", `{"title":"Launch <plan>","parentKind":"project","parentId":"`+project+`"}`)
+	comment := n.create(t, "/pages/"+page+"/comments", `{"body":"secret `+mention(hugo)+` `+mention(ida)+`"}`)
+	n.settle(t)
+	link := webAppURL + "/acme/pages/" + page
+	requireText(t, s.waitMailTo(t, hugo.addr, 1)[0], "Launch <plan>", "Hello Hugo,\n\nOlive mentioned you: Launch <plan>\n\n"+link+"?comment="+comment+
+		"\n\nYou chose these emails in the notification settings of Acme & Co.")
+
+	s.state.DelayEvents(t, "notification.digest")
+	digests := s.state.CountEvents(t, "notification.digest")
+	digest := func() string {
+		t.Helper()
+		s.state.AgeNotifications(t, ida.id, 24*time.Hour)
+		digests++
+		support.Poll(t, deliveryLimit, "the digest", func() bool { return s.state.CountEvents(t, "notification.digest") == digests })
+		return s.state.LatestEventOf(t, "notification.digest")
+	}
+	first := digest()
+	s.due(t, first)
+	s.waitDelivered(t, first)
+	requireText(t, s.waitMailTo(t, ida.addr, 1)[0], "Daily digest of Acme & Co", "Hello Ida,\n\nThis is unread in your inbox of Acme & Co:\n\nLaunch <plan>\n"+link+"\n"+
+		"- Olive mentioned you\n\nOpen your inbox: "+webAppURL+"/acme/inbox\n\nYou chose this digest in the notification settings of Acme & Co.")
+
+	// A digest of a page that became private meanwhile does not leave.
+	n.create(t, "/pages/"+page+"/comments", `{"body":"`+mention(ida)+`"}`)
+	n.settle(t)
+	s.state.AgeDigests(t, ida.id)
+	second := digest()
+	var shared struct{ UpdatedAt string }
+	n.ask(t, n.owner, "GET", "/pages/"+page, "", 200, &shared)
+	n.ask(t, n.owner, "PUT", "/pages/"+page+"/sharing", `{"updatedAt":"`+shared.UpdatedAt+`","visibility":"private","people":[]}`, 200, nil)
+	s.due(t, second)
+	s.waitState(t, second, "expired")
+	s.waitMailTo(t, ida.addr, 1)
 }
 
 // testMailedEvents has a mail at once for each group of events but mentions, and holds one in the
@@ -265,8 +308,8 @@ func testNotificationMail(t *testing.T, s *suite) {
 func testMailedEvents(t *testing.T, s *suite, n newsroom, project, list string) {
 	start(t, s.binary, "worker", "NOTIFICATION_INTERVAL=1s")
 	eve := n.join(t, "Eve", project)
-	events := make([]string, 0, 5)
-	for _, event := range []string{"assignments", "replies", "status_changes", "due_dates", "followed_items"} {
+	events := make([]string, 0, 6)
+	for _, event := range []string{"assignments", "replies", "status_changes", "due_dates", "approvals", "followed_items"} {
 		events = append(events, `{"event":"`+event+`","inbox":true,"email":"immediate","push":"off"}`)
 	}
 	n.ask(t, eve.token, "PATCH", "/notification-settings", `{"events":[`+strings.Join(events, ",")+`]}`, 200, nil)
@@ -309,7 +352,54 @@ func testMailedEvents(t *testing.T, s *suite, n newsroom, project, list string) 
 	requireMail(created.Key, "Due on "+tomorrow.Format("2 January 2006"))
 	revise(item, `"dueDate":""`)
 	requireMail(created.Key, "Olive changed this work item")
-	revise(item, n.finishing(t))
+	finishing := n.finishing(t)
+	requestReview := func(token, reviewers string) (id string) {
+		t.Helper()
+		var request struct{ ID string }
+		statuses := strings.NewReplacer("expectedStatusId", "fromStatusId", "statusId", "toStatusId").Replace(finishing)
+		n.ask(t, token, "POST", "/work-items/"+item+"/approval-requests", `{`+statuses+`,"steps":[{"threshold":1,`+reviewers+`}]}`, 201, &request)
+		n.settle(t)
+		return request.ID
+	}
+	decide := func(token, request, decision string) {
+		t.Helper()
+		n.ask(t, token, "POST", "/work-items/"+item+"/approval-requests/"+request+"/decisions", `{"submission":1,"step":0,`+decision+`}`, 201, nil)
+		n.settle(t)
+	}
+	asked := requestReview(n.owner, `"userIds":["`+eve.id+`"]`)
+	requireMail(created.Key, "Olive asks for your review")
+	link := webAppURL + "/acme/work-items/" + created.Key + "?approval=" + asked
+	if all := s.waitMailTo(t, eve.addr, mails); !slices.ContainsFunc(all, func(m message) bool { return strings.Contains(m.Text, link) }) {
+		t.Errorf("no mail leads to %s", link)
+	}
+	decide(eve.token, asked, `"decision":"approved"`)
+	for want, decision := range map[string]string{"Olive rejected your request for approval": `"decision":"rejected","reason":"Secret reason"`, "Olive gave the last approval": `"decision":"approved"`} {
+		decide(n.owner, requestReview(eve.token, `"roleIds":["`+n.lead+`"]`), decision)
+		requireMail(created.Key, want)
+	}
+	for _, m := range s.waitMailTo(t, eve.addr, mails) {
+		if strings.Contains(m.Text, "Secret reason") {
+			t.Errorf("the mail quotes the reason: %s", m.Text)
+		}
+	}
+	requiring := func(requirements string) {
+		t.Helper()
+		var flow struct {
+			UpdatedAt   string
+			Transitions []struct{ ID string }
+		}
+		n.ask(t, n.owner, "GET", "/workflows/"+n.workflow, "", 200, &flow)
+		n.ask(t, n.owner, "PUT", "/workflows/"+n.workflow+"/transitions/"+flow.Transitions[0].ID+"/requirements", `{"updatedAt":"`+flow.UpdatedAt+`","requirements":[`+requirements+`]}`, 200, nil)
+	}
+	requiring(`{"kind":"approval","approval":{"steps":[{"threshold":1,"userIds":["` + eve.id + `"]}],"materialFields":[{"kind":"field","key":"title"}]}}`)
+	n.ask(t, n.owner, "POST", "/work-items/"+item+"/approval-requests", `{`+strings.NewReplacer("expectedStatusId", "fromStatusId", "statusId", "toStatusId").Replace(finishing)+`}`, 201, nil)
+	n.settle(t)
+	requireMail(created.Key, "Olive asks for your review")
+	revise(item, `"title":"Launch it now"`)
+	mails++ // The title itself is a change of the work item as well.
+	requireMail(created.Key, "Olive made an approval invalid that you were part of")
+	requiring("")
+	revise(item, finishing)
 	requireMail(created.Key, "Olive changed the status from Pending to Done")
 
 	// In the quiet hours the mail waits until they are over.

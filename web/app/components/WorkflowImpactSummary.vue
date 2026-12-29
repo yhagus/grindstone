@@ -2,8 +2,8 @@
 import { workflowImpactMessages } from "~/messages/workflowImpact";
 
 /**
- * What a change touches, before it is saved: projects, lists, statuses with their work items, and
- * transitions with the roles that lose them.
+ * What a change touches, before it is saved: projects, lists, statuses with their work items, transitions
+ * with the roles that lose them, and the automation rules that then need a repair.
  */
 const props = withDefaults(
   defineProps<{
@@ -12,6 +12,8 @@ const props = withDefaults(
     staying?: readonly WorkflowStatus[];
     /** Whether the API names the roles to the user. Otherwise it leaves them out. */
     canSeeRoles: boolean;
+    /** Whether the statuses are gone afterwards, and not only for the lists that are affected. */
+    isRetirement?: boolean;
   }>(),
   { staying: () => [] },
 );
@@ -21,6 +23,9 @@ const titleId = useId();
 
 const projectCount = computed(() => props.impact.projects.length + props.impact.hiddenProjects);
 const listCount = computed(() => props.impact.lists.length + props.impact.hiddenLists);
+const ruleCount = computed(
+  () => props.impact.automationRules.length + props.impact.hiddenAutomationRules,
+);
 const transitions = computed(() => nameImpactedTransitions(props.impact, props.staying));
 </script>
 
@@ -90,6 +95,25 @@ const transitions = computed(() => nameImpactedTransitions(props.impact, props.s
       <p v-else>{{ messages.impact.noTransitions }}</p>
       <p v-if="transitions.length > 0 && !canSeeRoles" class="text-muted-foreground">
         {{ messages.impact.rolesHidden }}
+      </p>
+    </template>
+
+    <template v-if="ruleCount > 0">
+      <WorkflowImpactGroup
+        :title="messages.impact.automationRules(ruleCount)"
+        :count="impact.automationRules.length"
+      >
+        <li v-for="rule in impact.automationRules" :key="rule.id" class="py-2 wrap-anywhere">
+          {{ rule.name }}
+        </li>
+        <li v-if="impact.hiddenAutomationRules > 0" class="py-2 text-muted-foreground">
+          {{ messages.impact.hiddenAutomationRules(impact.hiddenAutomationRules) }}
+        </li>
+      </WorkflowImpactGroup>
+      <p class="text-muted-foreground">
+        {{
+          isRetirement ? messages.impact.automationRulesStop : messages.impact.automationRulesMiss
+        }}
       </p>
     </template>
   </div>

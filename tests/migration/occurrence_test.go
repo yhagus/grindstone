@@ -76,6 +76,19 @@ func testOccurrences(t *testing.T) {
 	t.Run("who may see", func(t *testing.T) { testOccurrenceAccess(t, a) })
 	t.Run("purges", func(t *testing.T) { testPurgedOccurrences(t, a) })
 	t.Run("pages", func(t *testing.T) { testOccurrencePages(t, a) })
+	t.Run("automation rules", func(t *testing.T) { testOccurrenceRules(t, a) })
+}
+
+// testOccurrenceRules lets a schedule create a work item where a rule waits for new ones.
+func testOccurrenceRules(t *testing.T, a identityAdmin) {
+	h := a.newDesk(t, "occurring-ruled", "RULED")
+	h.newRule(t, "Greet", `"enabled":true`, acting(onCreation, "", remarkingOn("created")), handingOff())
+	schedule, _ := h.recur(t, h.owner, h.list.ID, "Daily", everyDay+`,"values":{"title":"Daily"}`, 201, "")
+	h.state.MakeOccurrenceDueAt(t, schedule.ID, dueDate)
+	h.awaitOccurrences(t, schedule.ID, 1)
+	item := h.requireOccurrences(t, h.owner, schedule.ID, onDue+"created RULED-1 Daily")[0].Item
+	h.settle(t)
+	h.requireThreads(t, h.owner, item.ID, "created")
 }
 
 // occurrences returns a page of what became of the dates of a schedule, and the cursor of the next

@@ -25,6 +25,8 @@ type itemDetailReader interface {
 	subscriptionReader
 	conversionReader
 	scheduleSourceReader
+	passageReader
+	visiblePageReader
 }
 
 // itemPlaceReader reads the lists of work items and what work items there can be.
@@ -51,7 +53,10 @@ type WorkItemSnapshot interface {
 	attachmentReader
 	commentReader
 	timeEntryReader
+	PageAccessReader
+	PageUpdateReader
 	workItemQueryReader
+	approvalReader
 	// WorkItemAt returns the work item with a current or former key, whose identifier is
 	// written in capitals, or NotFound.
 	WorkItemAt(ctx context.Context, workspaceID, identifier string, number int) (WorkItem, error)
@@ -85,19 +90,23 @@ type WorkItemWriter interface {
 	attachmentWriter
 	commentWriter
 	timeEntryWriter
+	PageAccessReader
+	PageUpdateReader
+	passageWriter
 	subscriptionWriter
+	staffReader
+	approvalWriter
 	// InsertWorkItem stores i under the next key of its project, which nobody had before.
 	// It ignores the key of i and its custom fields. Its creator assigned the assignees.
 	InsertWorkItem(ctx context.Context, i WorkItem) error
 	// UpdateWorkItem stores the status of i and what EditWorkItemField can change, except
 	// custom fields, and makes UpdatedAt later. Call it with the users locked whom
 	// PeopleAround returns, and those newly assigned. These were assigned by the user with
-	// editorID.
+	// editorID, which is empty for an automation.
 	UpdateWorkItem(ctx context.Context, i WorkItem, editorID string) error
 	// SaveFieldValues makes the values of each work item, all of the workspace, its only ones
 	// in the custom fields that it names. Lock the users to whom they refer first, as for
 	// UpdateWorkItem.
 	SaveFieldValues(ctx context.Context, workspaceID string, changes ...ChangedValues) error
-	activityWriter
-	OutboxWriter
+	activityRecorder
 }

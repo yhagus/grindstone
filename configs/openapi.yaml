@@ -311,6 +311,13 @@ openapiOptions:
           delete, and fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when they may not view or not delete one of the sub-items. An
           archived work item and an archived project permit it.
         responses: *trashed
+    - method: api.workspace.v1.TrashService.DeletePage
+      option:
+        description: >-
+          Moves the page to the Trash with everything below it. What was in the Trash before stays a deletion of its own. Needs
+          page.delete on the page, and fails with 409 PAGE_HIDDEN_SUB_PAGES when the caller may not view or not delete one of the
+          pages below.
+        responses: *trashed
     - method: api.workspace.v1.TrashService.ListTrash
       option:
         description: >-
@@ -326,7 +333,9 @@ openapiOptions:
           VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see. A work item returns
           to its list with the sub-items that went with it, and needs work_item.delete on each and work_item.create at their
           lists. It fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller lacks one of these, or the view, on a sub-item, and
-          with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash.
+          with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash. A page can return to a folder or
+          another page of its project. That needs page.share when others can view it there, or not all who could, and fails with
+          409 PAGE_OWNER_EXCLUDED as a move does.
         responses:
           "204": {description: It is back.}
     - method: api.workspace.v1.TrashService.PurgeDeletion
@@ -732,7 +741,7 @@ openapiOptions:
       option:
         description: >-
           Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that
-          it repeats the first counts. source names a work item that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with
+          it repeats the first counts. source names a work item or a page that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with
           400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source.
         responses:
           "201": {description: The reminder was set., schema: {jsonSchema: {ref: .api.workspace.v1.Reminder}}}
@@ -1230,6 +1239,131 @@ openapiOptions:
         description: Deletes a view for everybody. Needs what a change of the view does, and fails with 409 PROJECT_ARCHIVED.
         responses:
           "204": {description: The view was deleted.}
+    - method: api.workspace.v1.AutomationService.ListAutomationRules
+      option:
+        description: >-
+          Lists the automation rules that apply in a project, folder or list, or in the workspace without any of them: its own and those from
+          above, from the workspace down. Rules from above do not reach into a private project or a restricted folder. Needs
+          automation.view or automation.manage at the place. A rule from a place where the caller holds neither is hidden: it has only its ID, its
+          state and, if they reach it, its place. Answers 404 NOT_FOUND for a place that the caller does not reach.
+    - method: api.workspace.v1.AutomationService.CreateAutomationRule
+      option:
+        description: >-
+          Adds a rule with an automation identity of its own, disabled unless enabled is true. Needs automation.manage at the place. The
+          grants can be work_item.view, work_item.view_field, work_item.edit_field and comment.create with the condition ALL, and have to cover the
+          rule: work_item.view always, view_field for each field in the trigger and the filter, comment.create for a comment, edit_field for assignees with view_field
+          for primary_assignee to assign, and edit_field for due_date with view_field for start_date to set a due date. Fails with 403 DELEGATION_EXCEEDED unless the caller holds
+          each of them at the place and wherever the rule reaches below it, with 400 VALIDATION_FAILED on each wrong position at once, such as
+          definition.trigger.toStatusId, definition.filter.all.0.condition.field, definition.actions.1.userIds.0, grants and exclusions.0, on projectId,
+          folderId and listId for more than one place, on name when the place has 100 rules already, and with 409 PROJECT_ARCHIVED. Something that is hidden from the
+          caller, that is of another workspace and that does not exist get the same answer.
+        responses:
+          "201": {description: The rule was created., schema: {jsonSchema: {ref: .api.workspace.v1.AutomationRule}}}
+    - method: api.workspace.v1.AutomationService.GetAutomationRule
+      option:
+        description: >-
+          Returns a rule. Needs automation.view or automation.manage at its place. problems names what keeps it from doing anything, such as a status
+          that was retired or a grant that is missing. withheld names the parts of the definition that are missing because they name something that the caller may not view.
+    - method: api.workspace.v1.AutomationService.UpdateAutomationRule
+      option:
+        description: >-
+          Changes the given fields. Needs automation.manage at the place of the rule. A grant that is new needs the same grant of the
+          caller, and another definition needs all that the rule holds afterwards, or it fails with 403 DELEGATION_EXCEEDED. Taking grants away and disabling the rule needs neither.
+          Another definition, and enabling the rule, checks the whole rule as its creation does. Fails with 409 AUTOMATION_RULE_CHANGED when the rule changed after the edit
+          started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.AutomationService.DeleteAutomationRule
+      option:
+        description: Deletes a rule with its automation identity. Needs automation.manage at its place, and fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "204": {description: The rule was deleted.}
+    - method: api.workspace.v1.AutomationService.ExcludeFromAutomationRule
+      option:
+        description: >-
+          Keeps a rule away from a project, folder or list below its place, with everything in it. automation.manage at that branch is enough,
+          without any right to the rule. So is automation.manage at the place of the rule. Repeating it changes nothing. Returns the rule as the branch finds it. Fails
+          with 400 VALIDATION_FAILED on projectId, folderId and listId unless they name one place below that of the rule, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.AutomationService.IncludeInAutomationRule
+      option:
+        description: Lets a rule work in a branch again. It needs and answers what the exclusion does.
+    - method: api.workspace.v1.AutomationService.PreviewAutomationRule
+      option:
+        description: >-
+          Finds the work items that a rule with this place, filter, grants and exclusions would act on, without saving it. Only those count that both the rule and the
+          caller may view, with every field in the filter. It changes nothing and leaves no trace. Needs automation.manage at the place, and fails with 400
+          VALIDATION_FAILED on positions such as filter.all.0.condition.field.
+    - method: api.workspace.v1.AutomationService.ListAutomationMatches
+      option:
+        description: >-
+          Finds the work items that a saved rule would act on now, enabled or not, as the preview of an unsaved one does. Needs automation.view or automation.manage at its place.
+    - method: api.workspace.v1.AutomationService.PreviewAutomationEvent
+      option:
+        description: >-
+          Tells for each rule that applies where a work item is what it would do about an event, judging the filter by the work item as it is now. It changes nothing and leaves no trace.
+          Needs automation.view or automation.manage at the list and a view of the work item. Fails with 400 VALIDATION_FAILED on event unless it has what its kind needs.
+    - method: api.workspace.v1.AutomationService.ListAutomationRuleRuns
+      option:
+        description: >-
+          Shows the runs of a rule, the newest first, also once the rule is deleted. Send nextCursor as cursor for the next page. Needs automation.view or automation.manage at the place of the
+          rule. A run about a work item that the caller may not view now is left out, and so is one that another value of a field started which they may not view there.
+          Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this history.
+    - method: api.workspace.v1.AutomationService.ListWorkItemAutomationRuns
+      option:
+        description: >-
+          Shows the runs of every rule about a work item, the newest first. Needs automation.view or automation.manage at its list and a view of the work item. A rule from a place where the caller may
+          not see any is hidden. Everything else is as for the runs of a rule.
+    - method: api.workspace.v1.AutomationService.GetAutomationRun
+      option:
+        description: >-
+          Returns a run in full: the rule as it was, what led to it, the result of every action and every attempt. Needs automation.view or automation.manage at the place of the rule or at the
+          work item. Answers 404 NOT_FOUND for a run that the histories leave out.
+    - method: api.workspace.v1.ApprovalService.ListApprovalRequests
+      option:
+        description: >-
+          Lists the approval requests of a work item, the newest first, each with its latest submission. Send nextCursor as cursor for the next page. Needs work_item.view. Fails with 400
+          VALIDATION_FAILED on cursor for anything but a request of the work item.
+    - method: api.workspace.v1.ApprovalService.GetApprovalRequest
+      option: {description: Returns an approval request with its latest submission. Needs work_item.view.}
+    - method: api.workspace.v1.ApprovalService.ListApprovalSubmissions
+      option:
+        description: >-
+          Lists every submission of an approval request with the decisions about it, the latest first. Send nextCursor as cursor for the next page. Needs work_item.view.
+    - method: api.workspace.v1.ApprovalService.ListApprovalReviewers
+      option:
+        description: >-
+          Offers the reviewers that the caller can choose for a work item: a page of the other people who may view it, by name, and every role that one of them holds where it is. Needs
+          work_item.view and approval.request.
+    - method: api.workspace.v1.ApprovalService.CreateApprovalRequest
+      option:
+        description: >-
+          Asks reviewers whether the work item may take a transition from its present status, notifies those of the first step and tells the history of the work item. The answer moves nothing by itself.
+          Needs work_item.view and approval.request. Fails with 409 STATUS_CHANGED when the work item is not in fromStatusId, 409 APPROVAL_OPEN while another request for the transition is pending,
+          409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on toStatusId unless the workflow leads there, on steps that are missing or that the transition brings itself, on a member of userIds who asks or cannot see the work item, on a
+          member of roleIds that nobody else holds there, and on a threshold above the number of people who could decide in the step now.
+          When the transition requires an approval, the request takes its steps, and fails with 409 APPROVAL_OUT_OF_REACH when too few people could decide in one of them now, and 409 APPROVAL_ALREADY_MET while
+          the work item has the approval.
+        responses:
+          "201": {description: The approval was requested., schema: {jsonSchema: {ref: .api.workspace.v1.ApprovalRequestView}}}
+    - method: api.workspace.v1.ApprovalService.ResubmitApprovalRequest
+      option:
+        description: >-
+          Starts another review after a rejection, a withdrawal or an invalidation, with the steps of the latest submission unless the request names others or the transition requires its own. The former submissions stay with their decisions. Fails with 409
+          APPROVAL_CHANGED unless submission is the latest one and rejected, withdrawn or invalidated. Needs what the creation needs, and otherwise fails like that.
+        responses:
+          "201": {description: The request was submitted again., schema: {jsonSchema: {ref: .api.workspace.v1.ApprovalRequestView}}}
+    - method: api.workspace.v1.ApprovalService.DecideApprovalRequest
+      option:
+        description: >-
+          Approves the open step, or rejects the submission, which ends it. Enough approvals of different people open the next step or approve the submission. Needs work_item.view and no other permission:
+          the caller has to be a reviewer of the step now, by name or by a role that they hold where the work item is, and gets 403 AUTH_FORBIDDEN otherwise and for what they requested or submitted themselves.
+          Fails with 409 APPROVAL_ALREADY_DECIDED for a second decision in a step, 409 APPROVAL_STEP_NOT_OPEN before the earlier steps are over, 409 APPROVAL_CHANGED when the step is over or submission is not
+          the pending one, 409 STATUS_CHANGED once the work item or its workflow left the transition, 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on reason.
+        responses:
+          "201": {description: The decision counts., schema: {jsonSchema: {ref: .api.workspace.v1.ApprovalRequestView}}}
+    - method: api.workspace.v1.ApprovalService.WithdrawApprovalRequest
+      option:
+        description: >-
+          Ends the pending submission without a result. Needs work_item.view, and approval.request or to be who asked. Fails with 409 APPROVAL_CHANGED unless submission is the pending one, and with
+          409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
     - method: api.workspace.v1.WorkItemTemplateService.ListWorkItemTemplates
       option:
         description: >-
@@ -1356,7 +1490,7 @@ openapiOptions:
       option:
         description: >-
           Lists the workflows of a workspace by name. Needs workflow.manage, workspace.manage_roles, membership.invite or
-          project.create in the whole workspace, or membership.assign_roles, project.update or list.update anywhere in it.
+          project.create in the whole workspace, or membership.assign_roles, project.update, list.update or automation.manage anywhere in it.
           Answers 404 NOT_FOUND to anyone who is not a member. Whoever sees a list reads its workflow at the list.
     - method: api.workspace.v1.WorkflowService.CreateWorkflow
       option:
@@ -1428,12 +1562,13 @@ openapiOptions:
         description: >-
           Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow.
           Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition
-          of another workflow, and with 400 VALIDATION_FAILED on the key or name that does not fit the kind.
+          of another workflow, and with 400 VALIDATION_FAILED on the key, name or approval that does not fit the kind, and on a person, role or field of an approval that the workspace does not have. With another
+          approval than before, every pending request and every unused approval for the transition ends.
     - method: api.workspace.v1.WorkflowService.CheckTransition
       option:
         description: >-
           Judges a transition of a work item that exists only in the request, and explains every part of the decision. It
-          stores nothing and permits nothing, because a submission is decided again. With a listId the grants of the
+          stores nothing and permits nothing, because a submission is decided again. An approval counts only with the itemId of a stored work item, which the caller has to see, otherwise 404 NOT_FOUND. With a listId the grants of the
           caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those
           in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on
           listId unless this is the effective workflow of the list, and on every status that the workflow does not have.
@@ -1450,11 +1585,360 @@ openapiOptions:
           409 ROLE_CHANGED when a role grants a transition under other conditions than expected, and with 400
           VALIDATION_FAILED on a role that is not one of the workspace, a transition that is not one of the workflow and
           conditions that give a role more than 1000 grants.
+    - method: api.workspace.v1.PageService.ListPages
+      option:
+        description: >-
+          Finds the pages that the caller may view by a part of their title or of the text on them, in the order of the titles,
+          wherever they are. The text is a few seconds behind what people write. The total counts no others. Answers 404
+          NOT_FOUND to anyone who is not a member.
+    - method: api.workspace.v1.PageService.CreatePage
+      option:
+        description: >-
+          Creates a page that the caller owns, last among those with the same parent, which is a project, a folder or another
+          page. Needs page.view and page.create there. With a templateId the page starts with a copy of the template and files of
+          its own, and later changes of one do not reach the other. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open
+          the parent, on templateId unless the template belongs to the workspace or to the project of the page, and with 409
+          PROJECT_ARCHIVED in an archived project.
+        responses:
+          "201": {description: The page was created., schema: {jsonSchema: {ref: .api.workspace.v1.PageView}}}
+    - method: api.workspace.v1.PageService.GetPage
+      option:
+        description: >-
+          Shows a page at its permanent address, with its present ancestors. Answers 404 NOT_FOUND for a page that the caller may
+          not view, like an unknown one.
+    - method: api.workspace.v1.PageService.GetPageContent
+      option:
+        description: >-
+          Reads what is on a page, with every edit that an editor was told is stored. Needs page.view. Answers 404 NOT_FOUND for a
+          page that the caller may not view, like an unknown one. Edits go through the WebSocket at the same address with /live
+          in place of /content, which README.md describes.
+    - method: api.workspace.v1.PageService.ListPageReferences
+      option:
+        description: >-
+          Names what the page refers to: the people mentioned, pages, work items, and the files of images, videos and file blocks,
+          each once in the order of the content. The content itself holds only their IDs. available tells whether the caller may see
+          it now. A person is available while they can open the page. For everything else there is no name, also when nothing has the
+          ID. A reference gives nobody access. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view.
+    - method: api.workspace.v1.PageService.ListMentionableMembers
+      option:
+        description: >-
+          Lists the members whom the text and the comments of the page can mention, and to whom a comment there can be assigned, by
+          name: those with an enabled Staff identity who can view the page now. Needs page.comment or page.edit. Answers 404
+          NOT_FOUND for a page that the caller may not view, like an unknown one.
+    - method: api.workspace.v1.PageService.ExportPage
+      option:
+        description: >-
+          Downloads the page as a file, with every edit that an editor was told is stored. The reply is the file and not JSON. Its
+          name follows the title and is in Content-Disposition. What the page refers to is named as far as the caller may know it
+          now, and everything else is only "(not available)". The words that the file adds are in the language that the caller
+          chose, or in that of Accept-Language. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, 409
+          PAGE_EXPORT_TOO_LARGE for a file beyond the limits of the installation, and 503 PAGE_EXPORT_BUSY while others are being
+          written: try again after the seconds in Retry-After.
+        produces: [text/markdown; charset=utf-8, application/pdf]
+        responses:
+          "200": {description: The file., schema: {jsonSchema: {type: [STRING], format: binary}}}
+    - method: api.workspace.v1.PageAttachmentService.ListPageAttachments
+      option:
+        description: >-
+          Lists the completed files of a page, the newest first. Needs page.view. limits tell what the next upload has to respect,
+          and are absent unless canAdd is true and the installation has object storage. Answers 404 NOT_FOUND for a page that the
+          caller may not view.
+    - method: api.workspace.v1.PageAttachmentService.CreatePageAttachment
+      option:
+        description: >-
+          Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and
+          then confirm the attachment. Nobody sees it before that. Needs page.edit or page.comment, and attachment.create too unless the audience
+          of a private or restricted page decides. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file
+          that the limits rule out, with 409 ATTACHMENT_LIMIT when the page has 200 files or, without page.edit, 100 from people who may not edit it now, with 409 ATTACHMENT_QUOTA_EXCEEDED
+          when the workspace has no room, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.
+        responses:
+          "201": {description: The room was reserved., schema: {jsonSchema: {ref: .api.workspace.v1.AttachmentUpload}}}
+    - method: api.workspace.v1.PageAttachmentService.ConfirmPageAttachment
+      option:
+        description: >-
+          Completes an upload after checking what arrived. A second confirmation answers with the same file and changes nothing.
+          Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another page. Fails
+          with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409 ATTACHMENT_MISMATCH for another size or type,
+          which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end, with 409 PROJECT_ARCHIVED, and with 503
+          SERVICE_UNAVAILABLE when the object storage does not answer.
+    - method: api.workspace.v1.PageAttachmentService.RenewPageUploadLink
+      option:
+        description: >-
+          Answers with another link for an upload of the caller that is not complete, to try a transfer again. The reservation
+          still ends at expiresAt. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or
+          for another page. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409 ATTACHMENT_EXPIRED after the end
+          of the reservation, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.
+    - method: api.workspace.v1.PageAttachmentService.CancelPageUpload
+      option:
+        description: >-
+          Ends an upload of the caller that is not complete, frees its room at once and removes what was sent. A repeated call
+          changes nothing. Needs page.view alone. Answers 404 NOT_FOUND for the upload of somebody else or for another page, and
+          for one that ended and was cleaned up. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503
+          SERVICE_UNAVAILABLE without object storage.
+        responses: *empty
+    - method: api.workspace.v1.PageAttachmentService.CreatePageDownloadLink
+      option:
+        description: >-
+          Answers with a link for the bytes of a completed file, under its name. The link takes requests for 60 seconds at most,
+          and a transfer that started by then may finish. Needs page.view now. Answers 404 NOT_FOUND for a file that is not
+          complete or belongs to another page, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not
+          answer and when it lacks the bytes.
+    - method: api.workspace.v1.PageCommentService.ListPageCommentThreads
+      option:
+        description: >-
+          Lists the discussion of a page: the pinned threads first, and otherwise the newest first, each with its 5 latest replies. A thread about a selected
+          text has a passage, which tells where that text is now. Needs page.view. canComment and the other rights take into account that nothing changes while
+          the project is archived. Answers 404 NOT_FOUND for a page that the caller may not view.
+    - method: api.workspace.v1.PageCommentService.GetPageCommentThread
+      option:
+        description: >-
+          Shows the thread of a comment: with up to 10 replies on each side of the comment when it is a reply, and with the latest replies when it started the
+          thread. Needs page.view.
+    - method: api.workspace.v1.PageCommentService.ListPageCommentReplies
+      option:
+        description: >-
+          Lists replies of a thread, the oldest first. previousCursor of a page leads to the ones before it, and nextCursor to the ones after it. Needs
+          page.view. Answers 404 NOT_FOUND for a comment that did not start a thread.
+    - method: api.workspace.v1.PageCommentService.CreatePageComment
+      option:
+        description: >-
+          Starts a thread, or replies in the one of threadId. passage makes a new thread be about a selected text, which it follows while the page changes.
+          Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on body when it mentions somebody who cannot view the page or refers to something
+          else than a completed file of it, on threadId for something else than the start of a thread there, on passage when the stored page has no text between
+          the two positions or 500 threads are about a text of the page, and with 409 PROJECT_ARCHIVED.
+        responses:
+          "201": {description: "The comment was written.", schema: {jsonSchema: {ref: .api.workspace.v1.CommentView}}}
+    - method: api.workspace.v1.PageCommentService.UpdatePageComment
+      option:
+        description: >-
+          Gives a comment another body. Needs page.comment for one's own comment, and for any other comment.moderate in the folder or project, page.delete on a
+          private or restricted page, or to own the page. References that the body had already may stay. Fails with 409 COMMENT_CHANGED when the body changed
+          after the edit started, and otherwise as the creation does.
+    - method: api.workspace.v1.PageCommentService.DeletePageComment
+      option:
+        description: >-
+          Deletes a comment with its text and reactions. The replies in its thread stay below an empty comment with isDeleted, which goes with the last of them.
+          Needs what an edit needs. Fails with 409 PROJECT_ARCHIVED.
+        responses: *empty
+    - method: api.workspace.v1.PageCommentService.AddPageCommentReaction
+      option:
+        description: >-
+          Adds a reaction of the caller to a comment. Repeating it changes nothing. Needs page.view and page.comment. Fails with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.RemovePageCommentReaction
+      option:
+        description: >-
+          Takes a reaction of the caller away. Repeating it changes nothing. Needs what adding it needs, and fails like that.
+    - method: api.workspace.v1.PageCommentService.PinPageCommentThread
+      option:
+        description: >-
+          Puts a thread before those that are not pinned. Repeating it changes nothing. Needs comment.moderate in the folder or project, page.delete on a
+          private or restricted page, or to own the page. Answers 404 NOT_FOUND for a reply and a deleted comment. Fails with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.UnpinPageCommentThread
+      option:
+        description: >-
+          Puts a pinned thread back among the others. Repeating it changes nothing. Needs what pinning needs, and fails like that.
+    - method: api.workspace.v1.PageCommentService.ResolvePageCommentThread
+      option:
+        description: >-
+          Marks a thread as resolved. Repeating it changes nothing. The thread still takes replies. Needs page.comment for a thread that the caller started, and
+          for any other comment.moderate in the folder or project, page.delete on a private or restricted page, or to own the page. Fails with 409
+          PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.ReopenPageCommentThread
+      option:
+        description: >-
+          Opens a resolved thread again. Repeating it changes nothing. Needs what resolving needs, and fails like that.
+    - method: api.workspace.v1.PageCommentService.AssignPageComment
+      option:
+        description: >-
+          Asks one person to follow the comment up, instead of whoever was asked before, and tells them in their inbox. They follow the page then, unless they
+          stopped. Repeating it changes nothing. Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on userId for anybody but a member with an
+          enabled Staff identity who may view the page, without telling why, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.UnassignPageComment
+      option:
+        description: >-
+          Ends the assignment of a comment. Without one it changes nothing. Needs page.view and page.comment. Fails with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.CompletePageCommentAssignment
+      option:
+        description: >-
+          Marks the assignment of a comment as done. The thread and the notification stay as they are. Repeating it changes nothing. Needs page.view, and
+          page.comment or to be the assignee. Answers 404 NOT_FOUND for a comment without an assignment. Fails with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageCommentService.ReopenPageCommentAssignment
+      option:
+        description: >-
+          Opens a completed assignment again. Repeating it changes nothing. Needs what completing needs, and fails like that.
+    - method: api.workspace.v1.PageCommentService.ConvertPageComment
+      option:
+        description: >-
+          Creates a work item from a comment and links the two. Needs page.view, page.comment there or to be the assignee, and everything that the creation of a
+          work item needs in the list, whose checks and failures apply. Without a description the new work item gets the body of the comment, which needs
+          work_item.edit_field for the description. A reference that leads nowhere at the new work item, such as one to a file, becomes its label. Repeating the
+          request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view
+          that. Another key creates another work item. The assignment, the thread and the notifications stay as they are, and a failure changes nothing. Fails
+          with 409 PROJECT_ARCHIVED for the page as well.
+        responses:
+          "201": {description: "The work item was created, by this request or by an earlier one with the key.", schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemView}}}
+    - method: api.workspace.v1.PageCommentService.CreatePageWorkItem
+      option:
+        description: >-
+          Creates a work item from a selected text of the page, which leads back from the work item to the page while the reader may view that. Needs page.view
+          and everything that the creation of a work item needs in the list, whose checks and failures apply. The page and its text stay as they are. A
+          reference in the description that leads nowhere at the new work item becomes its label. Repeating the request with its conversionKey, also at the same
+          time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Fails with 400 VALIDATION_FAILED on passage
+          when the stored page has no text between the two positions or 500 work items came from a text of the page.
+        responses:
+          "201": {description: "The work item was created, by this request or by an earlier one with the key.", schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemView}}}
+    - method: api.workspace.v1.PageCommentService.GetPagePassage
+      option:
+        description: >-
+          Tells where a text of the page is now, to which a thread or a work item refers. Needs page.view. Answers 404 NOT_FOUND for the ID of a thread about
+          the whole page.
+    - method: api.workspace.v1.PageCommentService.GetPageSubscription
+      option:
+        description: >-
+          Tells whether the caller follows the page. Needs page.view.
+    - method: api.workspace.v1.PageCommentService.FollowPage
+      option:
+        description: >-
+          Gives the caller the news of the discussion of a page in their inbox. Whoever creates the page, comments on it, is assigned to a comment or is
+          mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs page.view.
+    - method: api.workspace.v1.PageCommentService.UnfollowPage
+      option:
+        description: >-
+          Ends the news and replies of a page for the caller, until they follow it again. Assignments and mentions still arrive. Repeating it changes nothing.
+          Needs page.view.
+    - method: api.workspace.v1.PageTemplateService.ListPageTemplates
+      option:
+        description: >-
+          Lists templates by name. With a parentKind and a parentId those of the workspace and of its project, for whoever may
+          create pages there. Fails as the creation of a page there does. Without them those that the caller manages, with
+          workspace.update in the workspace or project.update in a project.
+    - method: api.workspace.v1.PageTemplateService.CreatePageTemplate
+      option:
+        description: >-
+          Adds a template for the pages of a project, which needs project.update there, or of the workspace, which needs
+          workspace.update. With a pageId it gets a copy of what is on that page now, with files of its own, and otherwise it is
+          empty. Whoever may create a page then can read the copy, also when they may not view that page. Fails with 400
+          VALIDATION_FAILED on pageId unless the caller can open the page, and on name for the 101st template of the project or
+          workspace, and with 409 PROJECT_ARCHIVED.
+        responses:
+          "201": {description: The template was created., schema: {jsonSchema: {ref: .api.workspace.v1.PageTemplateView}}}
+    - method: api.workspace.v1.PageTemplateService.GetPageTemplateContent
+      option:
+        description: >-
+          Reads what pages from the template start with, and names what that refers to as the references of a page do. Give the
+          parentKind and parentId of the page to create, or neither to read a template that the caller manages. Answers 404 NOT_FOUND for a
+          template that the list for the same parent lacks.
+    - method: api.workspace.v1.PageTemplateService.UpdatePageTemplate
+      option:
+        description: >-
+          Changes the given fields. A pageId replaces the content with a copy of what is on that page now, and content with
+          another document, which can use the files that the template has. Pages from the template stay as they are. Fails with
+          400 VALIDATION_FAILED on pageId unless the caller can open the page, on content for one that the editor cannot show, for one
+          that is larger than PAGE_MAX_SIZE_KB and for one beside a pageId, with 409 PAGE_TEMPLATE_CHANGED when the template changed after the edit
+          started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageTemplateService.DeletePageTemplate
+      option:
+        description: Deletes the template. Pages from it stay. Fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "204": {description: The template was deleted.}
+    - method: api.workspace.v1.PageTemplateService.CreatePageTemplateDownloadLink
+      option:
+        description: >-
+          Answers with a link for the bytes of a file to which the template refers, as that of a page does. Give the parentKind and parentId
+          of the page to create, or neither for a template that the caller manages.
+    - method: api.workspace.v1.PageVersionService.ListPageVersions
+      option:
+        description: >-
+          Lists the versions of a page, the latest first. Needs page.view, like everything that reads versions. Answers 404
+          NOT_FOUND for a page that the caller may not view, like an unknown one. A version has a name, repeats an earlier one, or
+          was made by the application some time after an edit. authors wrote on the page since the version before.
+    - method: api.workspace.v1.PageVersionService.CreatePageVersion
+      option:
+        description: >-
+          Names what is on the page now, with every edit that an editor was told is stored. The latest version gets the name when it
+          holds the same, and a new one otherwise. A repeated request changes nothing. Needs page.edit. Fails with 409
+          PAGE_VERSION_NAMED when the latest version holds the same under another name, and with 409 PROJECT_ARCHIVED.
+        responses:
+          "201": {description: The version has the name., schema: {jsonSchema: {ref: .api.workspace.v1.PageVersionView}}}
+    - method: api.workspace.v1.PageVersionService.GetPageVersion
+      option:
+        description: >-
+          Shows a version with what was on the page. references names what that refers to, as far as the caller may see it now. A
+          file that the page no longer shows is still there. Needs page.view.
+    - method: api.workspace.v1.PageVersionService.UpdatePageVersion
+      option:
+        description: >-
+          Gives a version another name, or takes it away with an empty one. Its retention begins then, unless it is the latest.
+          Needs page.edit. Fails with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageVersionService.DeletePageVersion
+      option:
+        description: Removes a version for good. The page and its other versions stay as they are. Needs page.delete. Fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "204": {description: It is gone.}
+    - method: api.workspace.v1.PageVersionService.RestorePageVersion
+      option:
+        description: >-
+          Makes the content of a version current, as one more change that everybody who has the page open receives. Answers with the
+          new version that holds it. What was on the page before stays as the version before that. A page that has the
+          content already stays as it is, so a repeated request answers as the first one did. Needs page.edit. Fails with 409
+          PAGE_CHANGED when the page has another revision than the given one, with 409 PAGE_VERSION_UNUSABLE when a page cannot
+          hold the content any more, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageVersionService.ComparePageVersions
+      option:
+        description: >-
+          Says block by block what changed from one version to another, or to the page as it is now, and word by word within
+          a changed text. Tables, lists and other nested blocks are compared inside. references names what either state refers
+          to, as far as the caller may see it now. Needs page.view. Very long pages that differ much get a simplified answer.
+    - method: api.workspace.v1.PageVersionService.GetPageVersionSettings
+      option: {description: "How many days the workspace keeps page versions without a name. Answers 404 NOT_FOUND to anyone who is not a member."}
+    - method: api.workspace.v1.PageVersionService.UpdatePageVersionSettings
+      option:
+        description: >-
+          Changes how many days the workspace keeps page versions without a name, after a later one replaced them as the
+          latest. It counts for existing versions too. The latest version and those with a name stay. Needs workspace.update
+          in the whole workspace.
+    - method: api.workspace.v1.PageService.UpdatePage
+      option:
+        description: >-
+          Changes the given fields. Needs page.edit. Fails with 409 PAGE_CHANGED when the page changed after the edit started, and
+          with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageService.MovePage
+      option:
+        description: >-
+          Moves a page with everything below it to a place in the same workspace, also in another project. It keeps its ID, its
+          visibility and the people selected for it. While it inherits, it follows the audience at the new place. Needs page.edit, page.view and
+          page.create at another parent, and page.share when others can view it there, or not all who could. Then nobody can get more
+          than the caller holds, or it fails with 403 DELEGATION_EXCEEDED, and with 409 PAGE_OWNER_EXCLUDED when somebody else
+          could not view a page of theirs any more, this one or one below. Fails with 400 VALIDATION_FAILED on parentId unless
+          the caller can open the parent, with 409 MOVE_INTO_DESCENDANT when that is the page itself or below it, with 409
+          PAGE_CHANGED when the page changed after the move started or beforeId is no page there that the caller may view, and
+          with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageService.GetPageSharing
+      option: {description: "Shows who can open the page. Needs page.share."}
+    - method: api.workspace.v1.PageService.SharePage
+      option:
+        description: >-
+          Chooses who can open the page, and with it every page below that inherits. An inherited page follows the page above it, and
+          the roles when none above chose its audience. A private one is for its owner, who alone can make it private. A
+          restricted one is for its owner and the people selected, whatever roles they or others have. Needs page.share. Somebody
+          else than the owner who restricts the page without selecting themselves keeps what they hold. Fails with 400
+          VALIDATION_FAILED on people unless each is a member with an enabled Staff identity, is named once and the page gets
+          restricted, with 403 DELEGATION_EXCEEDED when anybody would get more than the caller holds, with 409 PAGE_CHANGED
+          when the page changed after the edit started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageService.ListRecentPages
+      option: {description: "Lists the pages that the caller opened, the latest first. Nobody else sees them, and those that the caller may not view now are left out."}
+    - method: api.workspace.v1.PageService.VisitPage
+      option:
+        description: Remembers for the caller alone that they opened the page now. Answers 404 NOT_FOUND for a page that they may not view.
+        responses:
+          "204": {description: It is the latest one.}
     - method: api.workspace.v1.TreeService.GetTree
       option:
         description: >-
           Shows the projects, folders and lists of a workspace that the caller may see, archived projects included.
           A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place.
+          The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the
+          caller may not view is left out, or has pathOnly when it leads to one that they may.
           Answers 404 NOT_FOUND to anyone who is not a member.
     - method: api.workspace.v1.TreeService.ListProjectLists
       option:
@@ -1924,6 +2408,34 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.UpdateTimeEntryRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.PagePassage
+      option: {jsonSchema: {required: [id, quote]}}
+    - message: api.workspace.v1.PagePassage.Whereabouts
+      option: {jsonSchema: {required: [revision, from, to, start, end, text]}}
+    - message: api.workspace.v1.PageSelection
+      option: {jsonSchema: {required: [start, end]}}
+    - message: api.workspace.v1.CreatePageCommentRequest
+      option: {jsonSchema: {required: [body]}}
+    - message: api.workspace.v1.UpdatePageCommentRequest
+      option: {jsonSchema: {required: [updatedAt, body]}}
+    - message: api.workspace.v1.AssignPageCommentRequest
+      option: {jsonSchema: {required: [userId]}}
+    - message: api.workspace.v1.ConvertPageCommentRequest
+      option: {jsonSchema: {required: [conversionKey, listId, title]}}
+    - message: api.workspace.v1.CreatePageWorkItemRequest
+      option: {jsonSchema: {required: [passage, conversionKey, listId, title]}}
+    - message: api.workspace.v1.PageSubscription
+      option: {jsonSchema: {required: [isFollowing]}}
+    - message: api.workspace.v1.WorkItemView.SourcePage
+      option: {jsonSchema: {required: [id, title]}}
+    - message: api.workspace.v1.WorkItemView.SourcePage.Comment
+      option: {jsonSchema: {required: [id, threadId]}}
+    - message: api.workspace.v1.WorkItemView.SourcePage.Passage
+      option: {jsonSchema: {required: [id, quote]}}
+    - message: api.workspace.v1.Notification.NotifiedPage
+      option: {jsonSchema: {required: [id, title]}}
+    - message: api.workspace.v1.Reminder.Source.RemindedPage
+      option: {jsonSchema: {required: [id, title]}}
     - message: api.workspace.v1.WorkItemSubscription
       option: {jsonSchema: {required: [isFollowing]}}
     - message: api.workspace.v1.Notification
@@ -2072,6 +2584,98 @@ openapiOptions:
       option: {jsonSchema: {required: [ids]}}
     - message: api.workspace.v1.UpdateSavedViewRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.AutomationRule
+      option: {jsonSchema: {required: [id, isHidden, name, place, enabled, isExcluded, withheld, grants, exclusions, hiddenExclusions, problems, canEdit]}}
+    - message: api.workspace.v1.AutomationRule.Place
+      option: {jsonSchema: {required: [kind]}}
+    - message: api.workspace.v1.AutomationDefinition
+      option: {jsonSchema: {required: [actions]}}
+    - message: api.workspace.v1.AutomationEvent
+      option: {jsonSchema: {required: [kind]}}
+    - message: api.workspace.v1.AutomationAction
+      option: {jsonSchema: {required: [kind]}}
+    - message: api.workspace.v1.CreateAutomationRuleRequest
+      option: {jsonSchema: {required: [name, definition, grants]}}
+    - message: api.workspace.v1.UpdateAutomationRuleRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.PreviewAutomationRuleRequest
+      option: {jsonSchema: {required: [grants]}}
+    - message: api.workspace.v1.AutomationMatches
+      option: {jsonSchema: {required: [items, total, withheld, problems]}}
+    - message: api.workspace.v1.AutomationMatches.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.PreviewAutomationEventRequest
+      option: {jsonSchema: {required: [event]}}
+    - message: api.workspace.v1.PreviewAutomationEventResponse.Outcome
+      option: {jsonSchema: {required: [rule, outcome]}}
+    - message: api.workspace.v1.AutomationRun
+      option: {jsonSchema: {required: [id, rule, workItem, activityId, happenedAt, state]}}
+    - message: api.workspace.v1.AutomationRun.Rule
+      option: {jsonSchema: {required: [id, isHidden, isDeleted]}}
+    - message: api.workspace.v1.AutomationRunDetails
+      option: {jsonSchema: {required: [run, withheld, chain, actions, attempts]}}
+    - message: api.workspace.v1.AutomationRunDetails.Action
+      option: {jsonSchema: {required: [isHidden]}}
+    - message: api.workspace.v1.AutomationRunDetails.Attempt
+      option: {jsonSchema: {required: [number, startedAt, outcome]}}
+    - message: api.workspace.v1.AutomationRunDetails.Cause
+      option: {jsonSchema: {required: [isHidden]}}
+    - message: api.workspace.v1.AutomationRunPage
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.ApprovalStepDefinition
+      option: {jsonSchema: {required: [threshold]}}
+    - message: api.workspace.v1.ApprovalSubmission
+      option: {jsonSchema: {required: [number, state, submittedAt, steps, isRequired]}}
+    - message: api.workspace.v1.ApprovalSubmission.Invalidation
+      option: {jsonSchema: {required: [reason, fields, hiddenFieldCount]}}
+    - message: api.workspace.v1.ApprovalSubmission.Invalidation.MaterialChange
+      option: {jsonSchema: {required: [key]}}
+    - message: api.workspace.v1.ApprovalPolicy
+      option: {jsonSchema: {required: [steps]}}
+    - message: api.workspace.v1.ApprovalPolicy.MaterialField
+      option: {jsonSchema: {required: [kind, key]}}
+    - message: api.workspace.v1.ApprovalPolicyView
+      option: {jsonSchema: {required: [steps, materialFields]}}
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep
+      option: {jsonSchema: {required: [threshold, reviewers, roles]}}
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep.NamedReviewer
+      option: {jsonSchema: {required: [id]}}
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep.ReviewingRole
+      option: {jsonSchema: {required: [id, isHidden]}}
+    - message: api.workspace.v1.ApprovalPolicyView.VisibleField
+      option: {jsonSchema: {required: [kind, isHidden]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step
+      option: {jsonSchema: {required: [threshold, state, reviewers, roles, decisions]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step.Reviewer
+      option: {jsonSchema: {required: [id, isEligible]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step.Role
+      option: {jsonSchema: {required: [id, isHidden]}}
+    - message: api.workspace.v1.ApprovalSubmission.Step.Decision
+      option: {jsonSchema: {required: [decision, decidedAt]}}
+    - message: api.workspace.v1.ApprovalRequestView
+      option: {jsonSchema: {required: [id, fromStatus, toStatus, createdAt, submission, isCurrent, canDecide, canWithdraw, canResubmit]}}
+    - message: api.workspace.v1.ApprovalRequestView.Status
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.ListApprovalRequestsResponse
+      option: {jsonSchema: {required: [items, canRequest]}}
+    - message: api.workspace.v1.ListApprovalSubmissionsResponse
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.ListApprovalReviewersResponse
+      option: {jsonSchema: {required: [people, total, page, limit, roles]}}
+    - message: api.workspace.v1.ListApprovalReviewersResponse.Person
+      option: {jsonSchema: {required: [id, name, email]}}
+    - message: api.workspace.v1.ListApprovalReviewersResponse.Role
+      option: {jsonSchema: {required: [id, name, peopleCount]}}
+    - message: api.workspace.v1.CreateApprovalRequestRequest
+      option: {jsonSchema: {required: [fromStatusId, toStatusId]}}
+    - message: api.workspace.v1.ResubmitApprovalRequestRequest
+      option: {jsonSchema: {required: [submission]}}
+    - message: api.workspace.v1.DecideApprovalRequestRequest
+      option: {jsonSchema: {required: [submission, step, decision]}}
+    - message: api.workspace.v1.WithdrawApprovalRequestRequest
+      option: {jsonSchema: {required: [submission]}}
+    - message: api.workspace.v1.Notification.Approval
+      option: {jsonSchema: {required: [requestId, submission, state, fromStatus, toStatus, canDecide]}}
     - message: api.workspace.v1.WorkItemTemplateView
       option: {jsonSchema: {required: [id, projectId, name, description, values, updatedAt]}}
     - message: api.workspace.v1.CreateWorkItemTemplateRequest
@@ -2196,6 +2800,8 @@ openapiOptions:
       option: {jsonSchema: {required: [items, movedCount]}}
     - message: api.workspace.v1.WorkItemActivity
       option: {jsonSchema: {required: [id, kind, actor, at, changes]}}
+    - message: api.workspace.v1.AutomationSource
+      option: {jsonSchema: {required: [runId, isHidden]}}
     - message: api.workspace.v1.WorkItemActivity.Actor
       option: {jsonSchema: {required: [kind]}}
     - message: api.workspace.v1.WorkItemActivity.FieldChange
@@ -2221,7 +2827,7 @@ openapiOptions:
     - message: api.workspace.v1.TransitionCheckView.Requirement
       option: {jsonSchema: {required: [id, kind, isMet, isHidden]}}
     - message: api.workspace.v1.WorkflowImpact
-      option: {jsonSchema: {required: [impactRevision, projects, hiddenProjects, lists, hiddenLists, statuses, transitions]}}
+      option: {jsonSchema: {required: [impactRevision, projects, hiddenProjects, lists, hiddenLists, statuses, transitions, automationRules, hiddenAutomationRules]}}
     - message: api.workspace.v1.WorkflowImpact.Place
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.WorkflowImpact.Status
@@ -2275,12 +2881,83 @@ openapiOptions:
         jsonSchema: {required: [id, kind, projectId, parentId, name, icon, permissions, ancestors, createdAt, updatedAt]}
     - message: api.workspace.v1.NodeView.Ancestor
       option: {jsonSchema: {required: [id, kind, pathOnly]}}
+    - message: api.workspace.v1.PageOwner
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.PageContentView
+      option: {jsonSchema: {required: [revision, content, text]}}
+    - message: api.workspace.v1.PageReferences
+      option: {jsonSchema: {required: [revision, items]}}
+    - message: api.workspace.v1.ListMentionableMembersResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.MentionableMember
+      option: {jsonSchema: {required: [id, name, email]}}
+    - message: api.workspace.v1.PageReference
+      option: {jsonSchema: {required: [kind, id, available]}}
+    - message: api.workspace.v1.CreatePageAttachmentRequest
+      option: {jsonSchema: {required: [name, contentType, sizeBytes]}}
+    - message: api.workspace.v1.PageTemplateView
+      option: {jsonSchema: {required: [id, projectId, name, description, updatedAt]}}
+    - message: api.workspace.v1.PageTemplateContentView
+      option: {jsonSchema: {required: [updatedAt, content, references]}}
+    - message: api.workspace.v1.CreatePageTemplateRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.UpdatePageTemplateRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.PageVersionView
+      option: {jsonSchema: {required: [id, revision, kind, authors, createdAt]}}
+    - message: api.workspace.v1.PageVersionView.Author
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.PageVersionView.RestoredVersion
+      option: {jsonSchema: {required: [createdAt]}}
+    - message: api.workspace.v1.PageVersionContentView
+      option: {jsonSchema: {required: [version, content, text, references]}}
+    - message: api.workspace.v1.PageComparison
+      option: {jsonSchema: {required: [from, toRevision, blocks, simplified, references]}}
+    - message: api.workspace.v1.PageBlockChange
+      option: {jsonSchema: {required: [change, node, children, text]}}
+    - message: api.workspace.v1.PageTextChange
+      option: {jsonSchema: {required: [change, node]}}
+    - message: api.workspace.v1.PageVersionSettings
+      option: {jsonSchema: {required: [retentionDays]}}
+    - message: api.workspace.v1.ListPageVersionsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.CreatePageVersionRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.UpdatePageVersionRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.UpdatePageVersionSettingsRequest
+      option: {jsonSchema: {required: [retentionDays]}}
+    - message: api.workspace.v1.PageView
+      option:
+        jsonSchema: {required: [id, projectId, parentKind, parentId, title, icon, visibility, permissions, ancestors, createdAt, updatedAt]}
+    - message: api.workspace.v1.PageView.Ancestor
+      option: {jsonSchema: {required: [id, kind, pathOnly]}}
+    - message: api.workspace.v1.PageSharing
+      option: {jsonSchema: {required: [visibility, people, updatedAt]}}
+    - message: api.workspace.v1.PageSharing.Person
+      option: {jsonSchema: {required: [id, name, email, permissions]}}
+    - message: api.workspace.v1.RecentPage
+      option: {jsonSchema: {required: [page, openedAt]}}
+    - message: api.workspace.v1.ListPagesResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.CreatePageRequest
+      option: {jsonSchema: {required: [title, parentKind, parentId]}}
+    - message: api.workspace.v1.UpdatePageRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.MovePageRequest
+      option: {jsonSchema: {required: [updatedAt, parentKind, parentId]}}
+    - message: api.workspace.v1.SharePageRequest
+      option: {jsonSchema: {required: [updatedAt, visibility]}}
+    - message: api.workspace.v1.SharePageRequest.Person
+      option: {jsonSchema: {required: [id]}}
     - message: api.workspace.v1.Tree
-      option: {jsonSchema: {required: [projects, nodes]}}
+      option: {jsonSchema: {required: [projects, nodes, pages]}}
     - message: api.workspace.v1.Tree.Project
       option: {jsonSchema: {required: [id, pathOnly, permissions, features]}}
     - message: api.workspace.v1.Tree.Node
       option: {jsonSchema: {required: [id, kind, projectId, parentId, pathOnly, permissions]}}
+    - message: api.workspace.v1.Tree.Page
+      option: {jsonSchema: {required: [id, projectId, parentKind, parentId, pathOnly, permissions]}}
     - message: api.workspace.v1.ListProjectListsResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.CreateFolderRequest
@@ -2369,8 +3046,9 @@ openapiOptions:
       option: &workspacePermission
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
-          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, page.view, page.create,
-          comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, timesheet.export, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, automation.view, automation.manage, page.view, page.create,
+          page.comment, page.edit, page.share, page.delete,
+          comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, timesheet.export, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
       option: *workspacePermission
@@ -2444,11 +3122,27 @@ openapiOptions:
     - field: api.workspace.v1.TransitionRequirementView.kind
       option: &requirementKind
         description: A field that the caller may not view has the kind field, whatever it is.
-        enum: [field, custom_field, relationship, review_link, children_finished]
+        enum: [field, custom_field, relationship, review_link, children_finished, approval]
     - field: api.workspace.v1.TransitionCheckView.Requirement.kind
       option: *requirementKind
     - field: api.workspace.v1.TransitionRequirement.kind
-      option: {enum: [field, custom_field, relationship, review_link, children_finished]}
+      option: {enum: [field, custom_field, relationship, review_link, children_finished, approval]}
+    - field: api.workspace.v1.TransitionRequirement.approval
+      option: {description: "Needed for the kind approval, of which a transition has at most one, and refused for every other kind."}
+    - field: api.workspace.v1.ApprovalPolicy.MaterialField.kind
+      option: {enum: [field, custom_field]}
+    - field: api.workspace.v1.ApprovalPolicy.MaterialField.key
+      option:
+        description: >-
+          For field one of title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date and review_link. For custom_field the key of a custom field of the
+          workspace. Cycles, modules, the parent, relationships, files and the place of the work item cannot be material.
+    - field: api.workspace.v1.ApprovalPolicyView.VisibleField.kind
+      option: {enum: [field, custom_field]}
+    - field: api.workspace.v1.TransitionCheckView.Requirement.approval_state
+      option:
+        description: >-
+          missing without a request, after its withdrawal and once a transition used the approval up. invalidated after a change of a material field or of the approval that the transition requires.
+        enum: [missing, pending, rejected, invalidated, met]
     - field: api.workspace.v1.TransitionRequirement.key
       option:
         description: >-
@@ -2545,6 +3239,8 @@ openapiOptions:
       option: {description: The updatedAt of the draft that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateSavedViewRequest.updated_at
       option: {description: The updatedAt of the view that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.UpdateAutomationRuleRequest.updated_at
+      option: {description: The updatedAt of the rule that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateWorkItemTemplateRequest.updated_at
       option: {description: The updatedAt of the template that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.UpdateWorkItemRequest.assignees
@@ -2564,7 +3260,9 @@ openapiOptions:
     - field: api.workspace.v1.UpdateWorkItemsRequest.Item.updated_at
       option: {description: The updatedAt of the work item that the edit started from. Send it exactly as received.}
     - field: api.workspace.v1.WorkItemActivity.Actor.kind
-      option: {enum: [user]}
+      option: {enum: [user, automation]}
+    - field: api.workspace.v1.WorkItemActivity.automation
+      option: {description: "Absent unless the kind of the actor is automation, whose ID and name are those of the identity and the rule."}
     - field: api.workspace.v1.WorkItemActivity.kind
       option:
         description: >-
@@ -2573,8 +3271,9 @@ openapiOptions:
           archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own.
           commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned,
           comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
+          The kinds that begin with approval_ are about an approval request, without changes as well.
           created_by_schedule is the creation of a work item by a recurring one, with the access of the actor.
-        enum: [created, created_by_schedule, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted]
+        enum: [created, created_by_schedule, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted, approval_requested, approval_granted, approval_rejected, approval_withdrawn, approval_invalidated]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
       option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
@@ -2628,6 +3327,64 @@ openapiOptions:
       option: {description: "list for a workflow of its own, project for the default of its project, none without either.", enum: [list, project, none]}
     - field: api.workspace.v1.UpdateProjectRequest.features
       option: {description: "Every feature once, in the new order. One that is not available yet can be set in advance."}
+    - field: api.workspace.v1.PageContentView.content
+      option: {description: 'The document as the editor reads it: type is "doc" and content holds the blocks.'}
+    - field: api.workspace.v1.PageTemplateContentView.content
+      option: {description: 'The document as the editor reads it: type is "doc" and content holds the blocks.'}
+    - field: api.workspace.v1.ListPageTemplatesRequest.parent_kind
+      option: {enum: [project, folder, page]}
+    - field: api.workspace.v1.GetPageTemplateContentRequest.parent_kind
+      option: {enum: [project, folder, page]}
+    - field: api.workspace.v1.CreatePageTemplateDownloadLinkRequest.parent_kind
+      option: {enum: [project, folder, page]}
+    - field: api.workspace.v1.PageReference.kind
+      option: {enum: [user, page, work_item, attachment]}
+    - field: api.workspace.v1.PageReference.size_bytes
+      option: {type: [INTEGER], format: int64}
+    - field: api.workspace.v1.CreatePageAttachmentRequest.size_bytes
+      option: {type: [INTEGER], format: int64}
+    - field: api.workspace.v1.UpdatePageTemplateRequest.updated_at
+      option: {description: The updatedAt of the template that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.PageVersionView.kind
+      option: {enum: [automatic, named, restored, recovered]}
+    - field: api.workspace.v1.PageVersionContentView.content
+      option: {description: "The document as PageContentView has it."}
+    - field: api.workspace.v1.PageBlockChange.change
+      option: &pageChange {enum: [unchanged, added, removed, changed]}
+    - field: api.workspace.v1.PageTextChange.change
+      option: *pageChange
+    - field: api.workspace.v1.PageView.permissions
+      option: &pagePermission {enum: [page.view, page.create, page.comment, page.edit, page.share, page.delete]}
+    - field: api.workspace.v1.Tree.Page.permissions
+      option: *pagePermission
+    - field: api.workspace.v1.PageSharing.Person.permissions
+      option: &selectedPagePermission {enum: [page.view, page.comment, page.edit, page.share, page.delete]}
+    - field: api.workspace.v1.SharePageRequest.Person.permissions
+      option: *selectedPagePermission
+    - field: api.workspace.v1.PageView.parent_kind
+      option: &pagePlace {enum: [project, folder, page]}
+    - field: api.workspace.v1.Tree.Page.parent_kind
+      option: *pagePlace
+    - field: api.workspace.v1.CreatePageRequest.parent_kind
+      option: *pagePlace
+    - field: api.workspace.v1.MovePageRequest.parent_kind
+      option: *pagePlace
+    - field: api.workspace.v1.PageView.Ancestor.kind
+      option: *pagePlace
+    - field: api.workspace.v1.PageView.visibility
+      option: &pageVisibility {enum: [inherited, private, restricted]}
+    - field: api.workspace.v1.Tree.Page.visibility
+      option: *pageVisibility
+    - field: api.workspace.v1.PageSharing.visibility
+      option: *pageVisibility
+    - field: api.workspace.v1.SharePageRequest.visibility
+      option: *pageVisibility
+    - field: api.workspace.v1.CreatePageRequest.visibility
+      option: {enum: [inherited, private], description: Defaults to inherited.}
+    - field: api.workspace.v1.PageSharing.inherited_from
+      option: {format: uuid, description: The page above whose audience this one follows. Absent when it chose its own and when the roles decide.}
+    - field: api.workspace.v1.SharePageRequest.people
+      option: {description: "Those selected for a restricted page from now on, at most 200 and each once."}
     - field: api.workspace.v1.NodeView.permissions
       option: *workspacePermission
     - field: api.workspace.v1.Tree.Project.permissions
@@ -2639,9 +3396,9 @@ openapiOptions:
     - field: api.workspace.v1.Tree.Node.kind
       option: *nodeKind
     - field: api.workspace.v1.TrashItem.kind
-      option: {enum: [project, folder, list, work_item]}
+      option: {enum: [project, folder, list, work_item, page]}
     - field: api.workspace.v1.TrashItem.name
-      option: {description: The title of a work item.}
+      option: {description: The title of a work item or page.}
     - field: api.workspace.v1.NodeView.Ancestor.kind
       option: {enum: [project, folder]}
     - field: api.workspace.v1.WorkspaceRoleView.preset
@@ -2712,9 +3469,9 @@ openapiOptions:
     - field: api.workspace.v1.UpdateNavigationRequest.favorites
       option: *favorites
     - field: api.workspace.v1.Favorite.type
-      option: {enum: [destination, project, folder, list]}
+      option: {enum: [destination, project, folder, list, page]}
     - field: api.workspace.v1.Navigation.expanded_branches
-      option: {format: uuid, description: &expandedBranches "The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."}
+      option: {format: uuid, description: &expandedBranches "The IDs of the projects, folders and pages that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."}
     - field: api.workspace.v1.UpdateNavigationRequest.expanded_branches
       option: {description: *expandedBranches}
     - field: api.workspace.v1.BranchIds.values
@@ -3242,6 +3999,46 @@ openapiOptions:
       option: *defaultAssignee
     - field: api.workspace.v1.UpdateProjectRequest.updated_at
       option: {description: The updatedAt of the project that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.CreatePageRequest.title
+      option: *name
+    - field: api.workspace.v1.CreatePageRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.UpdatePageRequest.title
+      option: *name
+    - field: api.workspace.v1.UpdatePageRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.UpdatePageRequest.updated_at
+      option: {description: The updatedAt of the page that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.MovePageRequest.updated_at
+      option: {description: The updatedAt of the page that the move started from. Send it exactly as received.}
+    - field: api.workspace.v1.SharePageRequest.updated_at
+      option: {description: The updatedAt of the page that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.MovePageRequest.before_id
+      option: {description: The ID of the page at the destination that this one goes before. Absent for the last place., format: uuid}
+    - field: api.workspace.v1.CreatePageVersionRequest.name
+      option: *name
+    - field: api.workspace.v1.UpdatePageVersionRequest.name
+      option: {maxLength: 200, description: Empty to remove the name.}
+    - field: api.workspace.v1.RestorePageVersionRequest.revision
+      option: {minimum: 0, description: The revision of the page that the caller decided on. Without it the version replaces whatever is there.}
+    - field: api.workspace.v1.UpdatePageVersionSettingsRequest.retention_days
+      option: {minimum: 1, maximum: 3650, description: Days of 24 hours.}
+    - field: api.workspace.v1.ListPageVersionsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListPageVersionsRequest.limit
+      option: {description: Versions per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ComparePageVersionsRequest.from
+      option: {format: uuid, description: The ID of the earlier version.}
+    - field: api.workspace.v1.ComparePageVersionsRequest.to
+      option: {format: uuid, description: The ID of the later version. Without it the page as it is now.}
+    - field: api.workspace.v1.ListPagesRequest.query
+      option: {description: Text anywhere in the title. Every page without it.}
+    - field: api.workspace.v1.ListPagesRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListPagesRequest.limit
+      option: {description: Pages per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListRecentPagesRequest.limit
+      option: {description: How many at most from 1 to 50. Defaults to 20.}
     - field: api.workspace.v1.CreateFolderRequest.name
       option: *name
     - field: api.workspace.v1.CreateListRequest.name
@@ -3811,9 +4608,9 @@ openapiOptions:
     - field: api.workspace.v1.EventDelivery.event
       option:
         description: >-
-          assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a
-          work item that the caller follows.
-        enum: [assignments, mentions, replies, status_changes, due_dates, followed_items]
+          assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review, their results and their end by a later change. followed_items is any other change of a
+          work item, or news of the discussion of a page, that the caller follows.
+        enum: [assignments, mentions, replies, status_changes, due_dates, approvals, followed_items]
     - field: api.workspace.v1.EventDelivery.inbox
       option: {description: "False mutes the events. Then no channel carries them."}
     - field: api.workspace.v1.EventDelivery.email
@@ -3840,23 +4637,36 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.WorkItemView.is_following
       option: {description: Whether the caller follows the work item. Absent in a list of work items.}
+    - field: api.workspace.v1.AutomationSource.identity_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationSource.rule_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationSource.rule_name
+      option: {description: The name of the rule at that time. It stays when the rule is deleted.}
+    - field: api.workspace.v1.AutomationSource.run_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationSource.initiator
+      option: {description: "Who caused the rule to run, by a change of their own that can have started other rules before. Absent once the account is deleted."}
     - field: api.workspace.v1.Notification.kind
       option:
         description: >-
           assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date
-          of a work item that is assigned to them. status is another status and
-          subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
-        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder]
+          of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the
+          result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and
+          subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first.
+        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder, automation, approval_requested, approval_decided, approval_invalidated]
     - field: api.workspace.v1.Notification.actor
-      option: {description: "Absent once the account is deleted, and for what nobody did."}
+      option: {description: "Absent once the account is deleted, and for what nobody or an automation rule did."}
+    - field: api.workspace.v1.Notification.automation
+      option: {description: Absent unless an automation rule did it.}
     - field: api.workspace.v1.Notification.item
-      option: {description: "The work item with its present key and title. Absent for a reminder that stands alone."}
+      option: {description: "The work item with its present key and title. Absent for a reminder, and for what is about a page."}
     - field: api.workspace.v1.Notification.comment
       option: {description: The comment to open. Absent for what is about none.}
     - field: api.workspace.v1.Notification.excerpt
       option:
         description: >-
-          Up to 200 characters of the comment, or of the description that mentions the caller, as it is now and without formatting. Empty for any other notification.
+          Up to 200 characters of the comment, or of the description or page that mentions the caller, as it is now and without formatting. Empty for any other notification.
     - field: api.workspace.v1.Notification.change
       option: {description: The entry in the history of the work item that it is about. Absent for a reminder.}
     - field: api.workspace.v1.Notification.Change.kind
@@ -3878,9 +4688,9 @@ openapiOptions:
     - field: api.workspace.v1.Reminder.source
       option: {description: What the reminder is about. Absent when it stands alone.}
     - field: api.workspace.v1.Reminder.Source.kind
-      option: {enum: [work_item, comment]}
+      option: {enum: [work_item, page, comment]}
     - field: api.workspace.v1.Reminder.Source.is_available
-      option: {description: "False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent."}
+      option: {description: "False while the caller cannot reach it: without access, in the Trash or deleted. Then item, page and comment are absent."}
     - field: api.workspace.v1.ListRemindersRequest.limit
       option: {description: Reminders per page from 1 to 100. Defaults to 20.}
     - field: api.workspace.v1.CreateReminderRequest.local_time
@@ -4095,17 +4905,19 @@ openapiOptions:
       option: &commentBody
         description: >-
           Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>)
-          refers to a completed file of the work item. HTML in it is text.
+          refers to a completed file of the work item or page. HTML in it is text.
     - field: api.workspace.v1.CreateCommentRequest.body
       option: *commentBody
     - field: api.workspace.v1.UpdateCommentRequest.body
       option: *commentBody
     - field: api.workspace.v1.CommentView.author
-      option: {description: Absent once the account or the comment is deleted.}
+      option: {description: "Absent once the account or the comment is deleted, and for a comment of an automation rule."}
+    - field: api.workspace.v1.CommentView.automation
+      option: {description: Absent unless an automation rule wrote the comment.}
     - field: api.workspace.v1.CommentView.mentions
-      option: {description: "Those whom the body mentions and who may view the work item now, by their present names. Show no name for any other mention in the body."}
+      option: {description: "Those whom the body mentions and who may view the work item or page now, by their present names. Show no name for any other mention in the body."}
     - field: api.workspace.v1.CommentView.attachments
-      option: {description: "The files of the work item to which the body refers."}
+      option: {description: "The files of the work item or page to which the body refers."}
     - field: api.workspace.v1.CommentView.is_deleted
       option: {description: Whether only the place of the comment is left for its replies.}
     - field: api.workspace.v1.UpdateCommentRequest.updated_at
@@ -4196,6 +5008,220 @@ openapiOptions:
       option: {description: Threads per page from 1 to 100. Defaults to 20.}
     - field: api.workspace.v1.ListCommentRepliesRequest.limit
       option: {description: Replies per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListPageCommentThreadsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageCommentThreadsRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageCommentThreadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageCommentRepliesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageCommentRepliesRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageCommentRepliesRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageCommentRequest.thread_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageCommentRequest.body
+      option: *commentBody
+    - field: api.workspace.v1.UpdatePageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageCommentRequest.body
+      option: *commentBody
+    - field: api.workspace.v1.DeletePageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AddPageCommentReactionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AddPageCommentReactionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.AddPageCommentReactionRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AddPageCommentReactionRequest.reaction
+      option: *commentReaction
+    - field: api.workspace.v1.RemovePageCommentReactionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RemovePageCommentReactionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.RemovePageCommentReactionRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.RemovePageCommentReactionRequest.reaction
+      option: *commentReaction
+    - field: api.workspace.v1.PinPageCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PinPageCommentThreadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.PinPageCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinPageCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinPageCommentThreadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinPageCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ResolvePageCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ResolvePageCommentThreadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ResolvePageCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentThreadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AssignPageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AssignPageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.AssignPageCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AssignPageCommentRequest.user_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignPageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignPageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignPageCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.CompletePageCommentAssignmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CompletePageCommentAssignmentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CompletePageCommentAssignmentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentAssignmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentAssignmentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenPageCommentAssignmentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.conversion_key
+      option: {format: uuid, description: "Made by the client for one creation. A repeated request with it answers the work item of the first one, whatever else it says."}
+    - field: api.workspace.v1.ConvertPageCommentRequest.title
+      option: *itemTitle
+    - field: api.workspace.v1.ConvertPageCommentRequest.assignees
+      option: *itemAssignees
+    - field: api.workspace.v1.ConvertPageCommentRequest.custom_fields
+      option: *customValues
+    - field: api.workspace.v1.CreatePageWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageWorkItemRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageWorkItemRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageWorkItemRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageWorkItemRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageWorkItemRequest.conversion_key
+      option: {format: uuid, description: "Made by the client for one creation. A repeated request with it answers the work item of the first one, whatever else it says."}
+    - field: api.workspace.v1.CreatePageWorkItemRequest.title
+      option: *itemTitle
+    - field: api.workspace.v1.CreatePageWorkItemRequest.assignees
+      option: *itemAssignees
+    - field: api.workspace.v1.CreatePageWorkItemRequest.custom_fields
+      option: *customValues
+    - field: api.workspace.v1.GetPagePassageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPagePassageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPagePassageRequest.passage_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageSubscriptionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageSubscriptionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.FollowPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.FollowPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UnfollowPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnfollowPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertPageCommentRequest.description
+      option: {maxLength: 50000, description: "Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item becomes its label."}
+    - field: api.workspace.v1.CreatePageWorkItemRequest.description
+      option: {maxLength: 50000, description: "Markdown. A reference that leads nowhere at the new work item becomes its label."}
+    - field: api.workspace.v1.UpdatePageCommentRequest.updated_at
+      option: {description: The updatedAt of the comment that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.ListPageCommentThreadsRequest.limit
+      option: {description: Threads per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListPageCommentRepliesRequest.limit
+      option: {description: Replies per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.CreatePageCommentRequest.passage
+      option: {description: "The selected text that a new thread is about. Leave it out for the whole page and in a reply."}
+    - field: api.workspace.v1.PageSelection.start
+      option: {description: "One end of the selection in the Yjs document of the page: the bytes of Y.encodeRelativePosition in Base64. The two can come in either order, but the server has to have stored the text."}
+    - field: api.workspace.v1.PageSelection.end
+      option: {description: "The other end, like start."}
+    - field: api.workspace.v1.PagePassage.id
+      option: *uuid
+    - field: api.workspace.v1.PagePassage.quote
+      option: {description: "The first 1000 characters of what somebody selected, as plain text. A mention in it is @… and another reference …. It stays when the page changes."}
+    - field: api.workspace.v1.PagePassage.place
+      option: {description: "Where the text is now. Absent once it is gone from the page."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.revision
+      option: {description: "The revision of the content to which from and to belong."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.from
+      option: {description: "The position before the passage in the document of the editor, where the first block begins at 0."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.to
+      option: {description: "The position after the passage."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.start
+      option: {description: "The position before the passage for an open editor, as Y.encodeRelativePosition writes it, in Base64."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.end
+      option: {description: "The position after the passage, like start."}
+    - field: api.workspace.v1.PagePassage.Whereabouts.text
+      option: {description: "The first 1000 characters of the passage as it is now."}
+    - field: api.workspace.v1.CommentThread.passage
+      option: {description: "The text of the page that the thread is about. Absent for one about the whole page, and on a work item."}
+    - field: api.workspace.v1.WorkItemView.SourcePage.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourcePage.Comment.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourcePage.Comment.thread_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourcePage.Passage.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.source_page
+      option: {description: "The page from which the work item was created, with the comment there or the text that somebody selected. Absent for any other one, when the caller may not view the page, and in a list of work items."}
+    - field: api.workspace.v1.Notification.NotifiedPage.id
+      option: *uuid
+    - field: api.workspace.v1.Reminder.Source.RemindedPage.id
+      option: *uuid
+    - field: api.workspace.v1.ReminderTarget.page_id
+      option: *uuid
+    - field: api.workspace.v1.Notification.page
+      option: {description: "The page with its present title, also for a comment there. Absent for anything else. A mention without a comment is in the text of the page."}
     - field: api.workspace.v1.WorkItemView.description_mentions
       option: {description: "Those whom the description mentions and who may view the work item now, by their present names. Absent as the description is."}
     - field: api.workspace.v1.WorkItemView.description_attachments
@@ -4592,6 +5618,258 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteSavedViewRequest.view_id
       option: *uuid
+    - field: api.workspace.v1.AutomationRule.id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRule.is_hidden
+      option: {description: Whether the rule comes from a place where the caller may not see any.}
+    - field: api.workspace.v1.AutomationRule.Place.kind
+      option: {enum: [workspace, project, folder, list]}
+    - field: api.workspace.v1.AutomationRule.Place.id
+      option: {format: uuid, description: Absent for a place that the caller does not reach.}
+    - field: api.workspace.v1.AutomationRule.definition
+      option: {description: Absent for a hidden rule.}
+    - field: api.workspace.v1.AutomationRule.withheld
+      option: {description: "The parts of the definition that are missing because they name something that the caller may not view, such as definition.filter."}
+    - field: api.workspace.v1.AutomationRule.hidden_exclusions
+      option: {description: How many exclusions the caller does not reach.}
+    - field: api.workspace.v1.AutomationRule.problems
+      option: {description: "The positions that keep the rule from doing anything, such as definition.actions.0."}
+    - field: api.workspace.v1.AutomationRule.updated_at
+      option: {description: Absent for a hidden rule.}
+    - field: api.workspace.v1.AutomationDefinition.trigger
+      option: {description: Required in a request. Absent in a reply that withholds it.}
+    - field: api.workspace.v1.AutomationDefinition.time_zone
+      option: {description: "An IANA name. Without a choice that of the project, and UTC for the workspace."}
+    - field: api.workspace.v1.AutomationEvent.kind
+      option: {enum: [work_item.created, status.entered, field.changed]}
+    - field: api.workspace.v1.AutomationEvent.from_status_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationEvent.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationAction.kind
+      option: {enum: [assign, comment, notify, set_due_date]}
+    - field: api.workspace.v1.AutomationAction.user_ids
+      option: *uuid
+    - field: api.workspace.v1.AutomationAction.days
+      option: {description: "How many days after the event the work item is due, in the time zone of the rule."}
+    - field: api.workspace.v1.AutomationBranch.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.AutomationBranch.folder_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationBranch.list_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRulesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRulesRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.ListAutomationRulesRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRulesRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreateAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.CreateAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.CreateAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.ExcludeFromAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.IncludeInAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.project_id
+      option: *viewPlace
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationRuleRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteAutomationRuleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteAutomationRuleRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationMatchesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationMatchesRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationEventRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationEventRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationMatches.Item.id
+      option: *uuid
+    - field: api.workspace.v1.PreviewAutomationEventResponse.Outcome.outcome
+      option: {enum: [matched, disabled, excluded, broken, other_event, conditions_not_met, withheld]}
+    - field: api.workspace.v1.AutomationRun.id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.Rule.id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.identity_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.activity_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRunDetails.Cause.run_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRunDetails.Cause.rule_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRunPage.next_cursor
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRuleRunsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRuleRunsRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRuleRunsRequest.cursor
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemAutomationRunsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemAutomationRunsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemAutomationRunsRequest.cursor
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRunRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRunRequest.run_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.state
+      option:
+        description: >-
+          failed has an action that was refused, or gave up after the last attempt. skipped did not take every action, for its reason. withheld is one whose outcome would tell the caller about a field that they
+          may not view on the work item.
+        enum: [pending, done, failed, skipped, withheld]
+    - field: api.workspace.v1.AutomationRun.reason
+      option:
+        description: >-
+          Absent unless the run was skipped or gave up. rule_disabled and excluded can also be from the moment of the event, and loop and chain_limit always are: loop is a rule that ran in the chain
+          before, and chain_limit a chain that got too long or spread too far. attempts_exhausted is an error that lasted through every attempt.
+        enum: [rule_deleted, rule_disabled, rule_changed, rule_broken, missing_grant, excluded, out_of_place, work_item_unavailable, conditions_not_met, loop, chain_limit, attempts_exhausted]
+    - field: api.workspace.v1.AutomationRunDetails.Action.state
+      option: {enum: [pending, done, failed, skipped]}
+    - field: api.workspace.v1.AutomationRunDetails.Attempt.outcome
+      option: {description: "finished ended the run. error and interrupted, which is the regular end of a worker, are followed by another attempt while there is one left, and so is lost, whose worker was killed.", enum: [running, finished, error, interrupted, lost]}
+    - field: api.workspace.v1.ApprovalPolicyView.PolicyStep.NamedReviewer.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalPolicyView.PolicyStep.ReviewingRole.id
+      option: *uuid
+    - field: api.workspace.v1.CheckTransitionRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalStepDefinition.user_ids
+      option: *uuid
+    - field: api.workspace.v1.ApprovalStepDefinition.role_ids
+      option: *uuid
+    - field: api.workspace.v1.ApprovalSubmission.Step.Reviewer.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalSubmission.Step.Role.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalRequestView.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalRequestView.Status.id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersResponse.Person.id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersResponse.Person.email
+      option: *email
+    - field: api.workspace.v1.ListApprovalReviewersResponse.Role.id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.from_status_id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.to_status_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsRequest.cursor
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsResponse.next_cursor
+      option: *uuid
+    - field: api.workspace.v1.Notification.Approval.request_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalRequestsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.GetApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalSubmissionsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalSubmissionsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalReviewersRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ResubmitApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ResubmitApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.DecideApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DecideApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawApprovalRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawApprovalRequestRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.GetApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ListApprovalSubmissionsRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ResubmitApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.DecideApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawApprovalRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalSubmission.state
+      option: &submissionState {enum: [pending, approved, rejected, withdrawn, invalidated]}
+    - field: api.workspace.v1.ApprovalSubmission.Invalidation.reason
+      option:
+        description: >-
+          material_change is a change of a material field of the work item. policy_change is another approval that the transition requires, or its first or last one. transition_gone means that the
+          transition was deleted, or that the work item came into another workflow.
+        enum: [material_change, policy_change, transition_gone]
+    - field: api.workspace.v1.Notification.Approval.state
+      option: *submissionState
+    - field: api.workspace.v1.ApprovalSubmission.Step.state
+      option: {description: "A waiting step opens when the one before is approved, and a closed one got no result because the submission ended before.", enum: [waiting, open, approved, rejected, closed]}
+    - field: api.workspace.v1.ApprovalSubmission.Step.Decision.decision
+      option: &approvalDecision {enum: [approved, rejected]}
+    - field: api.workspace.v1.DecideApprovalRequestRequest.decision
+      option: *approvalDecision
+    - field: api.workspace.v1.DecideApprovalRequestRequest.step
+      option: {description: "The position of the step in the submission, from 0."}
+    - field: api.workspace.v1.DecideApprovalRequestRequest.reason
+      option: {description: "Needed for a rejection, and refused with an approval."}
+    - field: api.workspace.v1.Notification.approval
+      option: {description: "The submission of the approval request as it is now. Absent for every other kind."}
     - field: api.workspace.v1.WorkItemTemplateView.id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemTemplatesRequest.workspace_id
@@ -5034,6 +6312,200 @@ openapiOptions:
     - field: api.workspace.v1.Tree.Project.id
       option: *uuid
     - field: api.workspace.v1.Tree.Node.id
+      option: *uuid
+    - field: api.workspace.v1.PageReference.id
+      option: *uuid
+    - field: api.workspace.v1.PageTemplateView.id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.MentionableMember.id
+      option: *uuid
+    - field: api.workspace.v1.ListMentionableMembersRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListMentionableMembersRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageReferencesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageReferencesRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageAttachmentsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageAttachmentsRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageAttachmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageAttachmentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmPageAttachmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmPageAttachmentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmPageAttachmentRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.RenewPageUploadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RenewPageUploadLinkRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.RenewPageUploadLinkRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CancelPageUploadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CancelPageUploadRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CancelPageUploadRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageDownloadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageDownloadLinkRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageDownloadLinkRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageTemplatesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageTemplatesRequest.parent_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageTemplateContentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageTemplateContentRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageTemplateContentRequest.parent_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageTemplateRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageTemplateRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageTemplateRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageTemplateRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageTemplateRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateDownloadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateDownloadLinkRequest.template_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateDownloadLinkRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageTemplateDownloadLinkRequest.parent_id
+      option: *uuid
+    - field: api.workspace.v1.PageView.id
+      option: *uuid
+    - field: api.workspace.v1.PageView.project_id
+      option: *uuid
+    - field: api.workspace.v1.PageView.parent_id
+      option: *uuid
+    - field: api.workspace.v1.PageView.Ancestor.id
+      option: *uuid
+    - field: api.workspace.v1.PageOwner.id
+      option: *uuid
+    - field: api.workspace.v1.PageSharing.Person.id
+      option: *uuid
+    - field: api.workspace.v1.Tree.Page.id
+      option: *uuid
+    - field: api.workspace.v1.Tree.Page.project_id
+      option: *uuid
+    - field: api.workspace.v1.Tree.Page.parent_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageRequest.parent_id
+      option: *uuid
+    - field: api.workspace.v1.MovePageRequest.parent_id
+      option: *uuid
+    - field: api.workspace.v1.SharePageRequest.Person.id
+      option: *uuid
+    - field: api.workspace.v1.ListPagesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListRecentPagesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.MovePageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.MovePageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageContentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageContentRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ExportPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ExportPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ExportPageRequest.format
+      option: {enum: [markdown, pdf], required: [format]}
+    - field: api.workspace.v1.GetPageSharingRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageSharingRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.SharePageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.SharePageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.VisitPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.VisitPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.PageVersionView.id
+      option: *uuid
+    - field: api.workspace.v1.PageVersionView.Author.id
+      option: *uuid
+    - field: api.workspace.v1.PageVersionView.RestoredVersion.id
+      option: *uuid
+    - field: api.workspace.v1.ListPageVersionsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageVersionsRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageVersionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageVersionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageVersionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageVersionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageVersionRequest.version_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageVersionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageVersionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageVersionRequest.version_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageVersionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageVersionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageVersionRequest.version_id
+      option: *uuid
+    - field: api.workspace.v1.RestorePageVersionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RestorePageVersionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.RestorePageVersionRequest.version_id
+      option: *uuid
+    - field: api.workspace.v1.ComparePageVersionsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ComparePageVersionsRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageVersionSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageVersionSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageRequest.page_id
       option: *uuid
     - field: api.workspace.v1.ArchiveProjectRequest.workspace_id
       option: *uuid

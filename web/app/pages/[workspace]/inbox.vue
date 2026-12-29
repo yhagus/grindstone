@@ -3,6 +3,7 @@ import { CheckCheck, Settings2 } from "@lucide/vue";
 
 import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
+import { commonMessages } from "~/messages/common";
 import { inboxMessages } from "~/messages/inbox";
 import { notificationSettingsMessages } from "~/messages/notificationSettings";
 import { reminderMessages } from "~/messages/reminders";
@@ -12,6 +13,9 @@ const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] 
 
 const route = useRoute();
 const messages = useMessages(inboxMessages);
+const common = useMessages(commonMessages);
+/** Such as the reason for a rejection, which goes with the view too. */
+const hasUnsavedEdits = collectUnsavedEdits();
 const settings = useMessages(notificationSettingsMessages);
 const reminderTexts = useMessages(reminderMessages);
 const { describeApiError } = useApiErrorMessages();
@@ -25,6 +29,11 @@ useLiveWorkspace(props.workspace.id);
 const view = computed(() => readInboxView(route.query.view));
 const inbox = useInbox(props.workspace.id, () => view.value);
 const { entries, failure, hasMore, losses, arrivals } = inbox;
+const canOpenRuns = useItemAutomationAccess(props.workspace.id, () =>
+  (entries.value ?? []).flatMap(({ notifications }) =>
+    notifications.flatMap(({ automation, item }) => (automation && item ? item.id : [])),
+  ),
+);
 
 const chosenKeys = ref<ReadonlySet<string>>(new Set());
 const chosen = computed(() =>
@@ -83,8 +92,33 @@ async function perform(change: () => Promise<void>, done?: string): Promise<void
   }
 }
 
-function act(action: InboxAction, subjects: readonly InboxEntry[], until?: string): Promise<void> {
+/** The entries with something that the user typed and did not send. */
+const inputKeys = ref<ReadonlySet<string>>(new Set());
+const inputLoss = useTemplateRef("inputLoss");
+
+function noteInput(groupKey: string, hasInput: boolean): void {
+  const others = [...inputKeys.value].filter((key) => key !== groupKey);
+  inputKeys.value = new Set(hasInput ? [...others, groupKey] : others);
+}
+
+/** Asks first when `change` takes input of the user out of the view. Returns whether to go on. */
+async function confirmInputLoss(
+  subjects: readonly InboxEntry[],
+  change: InboxChange,
+): Promise<boolean> {
+  const isLost =
+    leavesView(view.value, change) &&
+    subjects.some(({ groupKey }) => inputKeys.value.has(groupKey));
+  return !isLost || ((await inputLoss.value?.ask()) ?? false);
+}
+
+async function act(
+  action: InboxAction,
+  subjects: readonly InboxEntry[],
+  until?: string,
+): Promise<void> {
   const change = toInboxChange(action, until);
+  if (!(await confirmInputLoss(subjects, change))) return;
   return perform(
     () => inbox.change(subjects, change),
     messages.value.done[action](subjects.length),
@@ -95,9 +129,13 @@ function act(action: InboxAction, subjects: readonly InboxEntry[], until?: strin
 const snoozedKeys = shallowRef<readonly string[]>([]);
 let snoozedPlace = -1;
 
-function askSnoozeEnd(subjects: readonly InboxEntry[]): void {
+async function askSnoozeEnd(subjects: readonly InboxEntry[]): Promise<void> {
+  const place = findPlace();
+  // Any end takes the entries out of the view.
+  const change = toInboxChange("snooze", new Date().toISOString());
+  if (!(await confirmInputLoss(subjects, change))) return;
   snoozedKeys.value = subjects.map(({ groupKey }) => groupKey);
-  snoozedPlace = findPlace();
+  snoozedPlace = place;
   showDialog("snooze");
 }
 
@@ -134,6 +172,7 @@ async function runAlone(change: () => Promise<void>, done?: string): Promise<voi
 
 async function markAllRead(): Promise<void> {
   if (unreadCount.value === 0) return;
+  if (!(await confirmInputLoss(entries.value ?? [], toInboxChange("read")))) return;
   await runAlone(() => inbox.readAll(), messages.value.done.readAll);
 }
 </script>
@@ -228,13 +267,17 @@ async function markAllRead(): Promise<void> {
           <InboxEntryRow
             v-if="entry.notifications[0]"
             :chosen="chosenKeys.has(entry.groupKey)"
+            :workspace-id="workspace.id"
             :workspace-slug="workspace.slug"
             :entry="entry"
             :latest="entry.notifications[0]"
             :view="view"
+            :can-open-runs="canOpenRuns"
+            :reload="inbox.reload"
             @update:chosen="setChosen(entry.groupKey, $event)"
             @act="(action, until) => act(action, [entry], until)"
             @ask-end="askSnoozeEnd([entry])"
+            @input="noteInput(entry.groupKey, $event)"
             @read-one="(notification) => perform(() => inbox.read(notification))"
           />
         </template>
@@ -250,6 +293,21 @@ async function markAllRead(): Promise<void> {
         {{ messages.more }}
       </Button>
     </div>
+    <LeaveConfirmation
+      :is-edited="hasUnsavedEdits"
+      :detail="common.leave.unsaved"
+      :is-still-shown="
+        (to, from) =>
+          isSamePlace(to, from) && readInboxView(to.query.view) === readInboxView(from.query.view)
+      "
+    />
+    <LeaveConfirmation
+      ref="inputLoss"
+      :is-edited="false"
+      :question="messages.inputLoss.question"
+      :detail="messages.inputLoss.detail"
+      :submit="messages.inputLoss.submit"
+    />
     <InboxSnoozeDialog :send="snoozeUntil" @closed="handleDialogClosed" />
   </div>
 </template>

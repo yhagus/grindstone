@@ -69,6 +69,19 @@ export const STANDARD_QUERY_FIELDS = [
 ] as const satisfies readonly QueryField[];
 export type StandardQueryFieldKey = (typeof STANDARD_QUERY_FIELDS)[number]["key"];
 
+/** The standard fields that everybody sees who may view the work item. Any other field needs a permission. */
+export const OPEN_QUERY_FIELDS: readonly string[] = [
+  "title",
+  "status",
+  "status.effect",
+  "project",
+  "list",
+  "parent",
+  "created_by",
+  "created_at",
+  "updated_at",
+] satisfies StandardQueryFieldKey[];
+
 /** The kinds of custom fields by which work items can be grouped: those with few values. */
 const GROUPABLE_KINDS: readonly QueryKind[] = ["date", "flag", "choice", "person", "work_item"];
 

@@ -86,37 +86,17 @@ type FileCleaner struct {
 
 // Run looks for work every Interval until ctx is done, then returns nil.
 func (c *FileCleaner) Run(ctx context.Context) error {
-	ticker := time.NewTicker(c.Interval)
-	defer ticker.Stop()
-	for {
-		if err := c.enqueue(ctx, time.Now().UTC()); err != nil && ctx.Err() == nil {
-			c.Logger.Warn("storage cleanup failed", "error", err)
+	repeat(ctx, c.Interval, c.Logger, "storage cleanup failed", func(ctx context.Context) error {
+		before := time.Now().UTC().Add(-reservationMargin)
+		unused := func(ctx context.Context, after string, limit int) ([]string, error) {
+			return c.Repo.UnusedFiles(ctx, before, after, limit)
 		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-		}
-	}
-}
-
-func (c *FileCleaner) enqueue(ctx context.Context, now time.Time) error {
-	after := ""
-	for {
-		ids, err := c.Repo.UnusedFiles(ctx, now.Add(-reservationMargin), after, unusedBatch)
-		if err != nil {
+		if err := handAll(ctx, unusedBatch, unused, c.Queue.EnqueueReclaim); err != nil {
 			return err
 		}
-		for _, id := range ids {
-			if err := c.Queue.EnqueueReclaim(ctx, id); err != nil {
-				return err
-			}
-		}
-		if len(ids) < unusedBatch {
-			return c.Queue.EnqueueSweep(ctx)
-		}
-		after = ids[len(ids)-1]
-	}
+		return c.Queue.EnqueueSweep(ctx)
+	})
+	return nil
 }
 
 // The names of the work of FileCleanup for a JobRecorder.

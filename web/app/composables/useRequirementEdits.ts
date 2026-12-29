@@ -1,8 +1,8 @@
 /** The requirements of a transition that the user is editing. */
 interface RequirementEdit {
   /** What was stored when the edit started, or when it last moved on top of a newer state. */
-  original: readonly RequirementContent[];
-  edited: readonly RequirementContent[];
+  original: readonly EditedRequirement[];
+  edited: readonly EditedRequirement[];
   /** Whether somebody else changed the same requirements since. */
   isContested: boolean;
 }
@@ -11,9 +11,9 @@ export interface RequirementEdits {
   /** The IDs of the transitions with unsaved requirements. */
   editedIds: ComputedRef<ReadonlySet<string>>;
   /** The requirements of a transition with the edit of the user, if there is one. */
-  read(transition: WorkflowTransition): readonly RequirementContent[];
+  read(transition: WorkflowTransition): readonly EditedRequirement[];
   isContested(transitionId: string): boolean;
-  edit(transition: WorkflowTransition, edited: readonly RequirementContent[]): void;
+  edit(transition: WorkflowTransition, edited: readonly EditedRequirement[]): void;
   discard(transitionId: string): void;
 }
 
@@ -27,6 +27,17 @@ export function useRequirementEdits(
 ): RequirementEdits {
   const edits = shallowRef<ReadonlyMap<string, RequirementEdit>>(new Map());
 
+  /**
+   * The drafts of what is stored. They stay the same as long as it does, because the forms tell the steps of an
+   * approval apart by the IDs of their drafts.
+   */
+  const storedDrafts = new WeakMap<readonly StoredRequirement[], readonly EditedRequirement[]>();
+  function readStored(requirements: readonly StoredRequirement[]): readonly EditedRequirement[] {
+    const drafts = storedDrafts.get(requirements) ?? toEditedRequirements(requirements);
+    storedDrafts.set(requirements, drafts);
+    return drafts;
+  }
+
   function replace(transitionId: string, edit: RequirementEdit | undefined): void {
     const replaced = new Map(edits.value);
     if (edit && !areSameRequirements(edit.original, edit.edited)) replaced.set(transitionId, edit);
@@ -38,7 +49,7 @@ export function useRequirementEdits(
     { original, edited, isContested }: RequirementEdit,
     transition: WorkflowTransition,
   ): RequirementEdit {
-    const stored = toRequirementContents(transition.requirements);
+    const stored = readStored(transition.requirements);
     return {
       original: stored,
       edited: rebaseRequirements(original, edited, stored),
@@ -55,11 +66,10 @@ export function useRequirementEdits(
 
   return {
     editedIds: computed(() => new Set(edits.value.keys())),
-    read: ({ id, requirements }) =>
-      edits.value.get(id)?.edited ?? toRequirementContents(requirements),
+    read: ({ id, requirements }) => edits.value.get(id)?.edited ?? readStored(requirements),
     isContested: (transitionId) => edits.value.get(transitionId)?.isContested ?? false,
     edit({ id, requirements }, edited) {
-      const { original = toRequirementContents(requirements), isContested = false } =
+      const { original = readStored(requirements), isContested = false } =
         edits.value.get(id) ?? {};
       replace(id, { original, edited, isContested });
     },

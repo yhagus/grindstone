@@ -1,5 +1,9 @@
 import type { TransitionCheck } from "~/utils/transitionChecks";
-import type { ChildrenPolicy, RequirementKind } from "~/utils/transitionRequirements";
+import type {
+  ApprovalState,
+  ChildrenPolicy,
+  RequirementKind,
+} from "~/utils/transitionRequirements";
 
 const kinds = defineMessages<Record<RequirementKind, string>>({
   en: {
@@ -8,6 +12,7 @@ const kinds = defineMessages<Record<RequirementKind, string>>({
     relationship: "Relationship",
     review_link: "Review link",
     children_finished: "Finished sub-items",
+    approval: "Approval",
   },
   id: {
     field: "Bidang standar",
@@ -15,6 +20,7 @@ const kinds = defineMessages<Record<RequirementKind, string>>({
     relationship: "Hubungan",
     review_link: "Tautan tinjauan",
     children_finished: "Subitem yang selesai",
+    approval: "Persetujuan",
   },
 });
 
@@ -46,6 +52,46 @@ const outcomes = defineMessages<Record<TransitionCheck["outcome"], string>>({
     allowed: "Diizinkan",
     confirmation_required: "Memerlukan konfirmasi Anda",
     refused: "Ditolak",
+  },
+});
+
+/** How far the approval is that a transition requires. */
+const approvalStates = defineMessages<Record<ApprovalState, string>>({
+  en: {
+    missing:
+      "No approval is there: nobody has asked for one since the last move, or the request was withdrawn.",
+    pending: "The approval is still in review.",
+    rejected: "The reviewers rejected it. Change what they asked for, then submit it again.",
+    invalidated:
+      "The review no longer counts, because the work item or the required approval changed.",
+    met: "The approval is there.",
+  },
+  id: {
+    missing:
+      "Belum ada persetujuan: belum ada yang memintanya sejak perpindahan terakhir, atau permintaannya ditarik.",
+    pending: "Persetujuannya masih ditinjau.",
+    rejected: "Para peninjau menolaknya. Ubah yang mereka minta, lalu ajukan lagi.",
+    invalidated:
+      "Peninjauannya tidak dihitung lagi, karena item kerja atau persetujuan yang disyaratkan berubah.",
+    met: "Persetujuannya sudah ada.",
+  },
+});
+
+/** The links from there to the approvals of the work item. */
+const approvalLeads = defineMessages<Record<ApprovalState, string>>({
+  en: {
+    missing: "Ask for the approval",
+    pending: "Open the request",
+    rejected: "Open the request to submit it again",
+    invalidated: "See what changed and submit it again",
+    met: "Open the approval",
+  },
+  id: {
+    missing: "Minta persetujuannya",
+    pending: "Buka permintaannya",
+    rejected: "Buka permintaannya untuk mengajukan lagi",
+    invalidated: "Lihat yang berubah dan ajukan lagi",
+    met: "Buka persetujuannya",
   },
 });
 
@@ -85,6 +131,7 @@ export const transitionRequirementMessages = defineMessages({
       unnamedRelationship: "A relationship of a certain kind",
       reviewLink: "A review link that starts with http:// or https://",
       childrenFinished: "Every sub-item is completed or cancelled",
+      approval: "A valid approval by the reviewers of this transition",
       hidden: "A field you may not view",
     },
     edit: {
@@ -103,6 +150,8 @@ export const transitionRequirementMessages = defineMessages({
       allUsed: "This transition requires every one of these already.",
       reviewLinkHint: "Only the form of the address counts. Nobody opens it.",
       childrenHint: "This always counts, whatever the workflow does about unfinished sub-items.",
+      approvalHint:
+        "Reviewers have to approve before a work item takes this transition. Add it, then choose the steps and the fields below. It replaces no permission and no other requirement.",
       submit: "Add requirement",
       added: (requirement: string) => `Added, not saved yet: ${requirement}.`,
       remove: "Remove",
@@ -114,7 +163,7 @@ export const transitionRequirementMessages = defineMessages({
       unsaved: "The requirements have unsaved changes.",
       discard: "Discard changes",
       invalid:
-        "Nothing was saved, because the workspace does not accept one of the requirements. A custom field or a kind of relationship may have been deleted in the meantime. Remove its requirement, then save again.",
+        "Nothing was saved, because the workspace does not accept one of the requirements. A custom field or a kind of relationship may have been deleted in the meantime. Take it out, then save again.",
     },
     policy: {
       title: "Unfinished sub-items",
@@ -140,6 +189,9 @@ export const transitionRequirementMessages = defineMessages({
       met: "Met",
       unmet: "Missing",
       hiddenUnmet: "Ask somebody who may view this field to check it.",
+      approvalStates: approvalStates.en,
+      approvalLeads: approvalLeads.en,
+      approvalLeadFor: (lead: string, item: string) => `${lead}: ${item}`,
       unfinished: "Unfinished sub-items",
       unfinishedEffects: unfinishedEffects.en,
       mandatory:
@@ -160,6 +212,7 @@ export const transitionRequirementMessages = defineMessages({
       unnamedRelationship: "Hubungan berjenis tertentu",
       reviewLink: "Tautan tinjauan yang diawali http:// atau https://",
       childrenFinished: "Setiap subitem selesai atau dibatalkan",
+      approval: "Persetujuan yang berlaku dari para peninjau transisi ini",
       hidden: "Bidang yang tidak boleh Anda lihat",
     },
     edit: {
@@ -179,6 +232,8 @@ export const transitionRequirementMessages = defineMessages({
       reviewLinkHint: "Hanya bentuk alamatnya yang diperiksa. Tidak ada yang membukanya.",
       childrenHint:
         "Ini selalu berlaku, apa pun yang dilakukan alur kerja terhadap subitem yang belum selesai.",
+      approvalHint:
+        "Para peninjau harus menyetujui sebelum item kerja melewati transisi ini. Tambahkan, lalu pilih langkah dan bidangnya di bawah. Ini tidak menggantikan izin atau persyaratan lain.",
       submit: "Tambah persyaratan",
       added: (requirement: string) => `Ditambahkan, belum disimpan: ${requirement}.`,
       remove: "Hapus",
@@ -190,7 +245,7 @@ export const transitionRequirementMessages = defineMessages({
       unsaved: "Ada perubahan persyaratan yang belum disimpan.",
       discard: "Buang perubahan",
       invalid:
-        "Tidak ada yang disimpan, karena ruang kerja tidak menerima salah satu persyaratan. Mungkin sebuah bidang khusus atau jenis hubungan sudah dihapus sementara itu. Hapus persyaratannya, lalu simpan lagi.",
+        "Tidak ada yang disimpan, karena ruang kerja tidak menerima salah satu persyaratan. Mungkin sebuah bidang khusus atau jenis hubungan sudah dihapus sementara itu. Keluarkan, lalu simpan lagi.",
     },
     policy: {
       title: "Subitem yang belum selesai",
@@ -216,6 +271,9 @@ export const transitionRequirementMessages = defineMessages({
       met: "Terpenuhi",
       unmet: "Belum ada",
       hiddenUnmet: "Minta orang yang boleh melihat bidang ini untuk memeriksanya.",
+      approvalStates: approvalStates.id,
+      approvalLeads: approvalLeads.id,
+      approvalLeadFor: (lead: string, item: string) => `${lead}: ${item}`,
       unfinished: "Subitem yang belum selesai",
       unfinishedEffects: unfinishedEffects.id,
       mandatory:

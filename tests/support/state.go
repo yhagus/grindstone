@@ -56,10 +56,23 @@ func (s *State) exec(t *testing.T, query string, args ...any) {
 // count a delivery that waits for the row as well.
 func (s *State) HoldRow(t *testing.T, table, id string) (release func()) {
 	t.Helper()
+	s.awaitEvents(t)
+	return s.HoldRowNow(t, table, id)
+}
+
+// HoldPageDocument locks what is written on the page as HoldRow does.
+func (s *State) HoldPageDocument(t *testing.T, pageID string) (release func()) {
+	t.Helper()
+	s.awaitEvents(t)
+	return s.hold(t, "SELECT 1 FROM page_documents WHERE page_id = $1 FOR UPDATE", pageID)
+}
+
+// awaitEvents gives a running worker some time to finish its events.
+func (s *State) awaitEvents(t *testing.T) {
+	t.Helper()
 	for deadline := time.Now().Add(10 * time.Second); s.UnfinishedEvents(t) > 0 && time.Now().Before(deadline); {
 		time.Sleep(20 * time.Millisecond)
 	}
-	return s.HoldRowNow(t, table, id)
 }
 
 // HoldRowNow is HoldRow while events are still being delivered.
@@ -103,6 +116,63 @@ func (s *State) holdLock(t *testing.T, lock func(tx *sql.Tx) error) (release fun
 			t.Fatal(err)
 		}
 	}
+}
+
+// HoldInserts makes everybody wait who adds a row to the table, in a transaction with its earlier
+// statements done. Call release to let them go on.
+func (s *State) HoldInserts(t *testing.T, table string) (release func()) {
+	t.Helper()
+	s.exec(t, "CREATE OR REPLACE FUNCTION hold_row() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock_shared(4711); RETURN NEW; END $$")
+	s.exec(t, "CREATE TRIGGER held_insert BEFORE INSERT ON "+table+" FOR EACH ROW EXECUTE FUNCTION hold_row()")
+	end := s.holdLock(t, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), "SELECT pg_advisory_xact_lock(4711)")
+		return err
+	})
+	return func() {
+		t.Helper()
+		end()
+		s.exec(t, "DROP TRIGGER held_insert ON "+table)
+	}
+}
+
+// AgeRuns makes the events of the automation runs about the work item a day older, as if the
+// runs had waited since yesterday.
+func (s *State) AgeRuns(t *testing.T, itemID string) {
+	t.Helper()
+	s.exec(t, "UPDATE automation_runs SET happened_at = happened_at - interval '1 day' WHERE item_id = $1", itemID)
+}
+
+// HoldAttempts keeps a worker from recording how its attempt at the only run about the work item ended.
+// Call purge to delete the work item instead, and the run with it.
+func (s *State) HoldAttempts(t *testing.T, itemID string) (purge func()) {
+	t.Helper()
+	tx, err := s.db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback() }) // Does nothing after purge.
+	exec := func(query string) {
+		t.Helper()
+		if _, err := tx.ExecContext(t.Context(), query, itemID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("SELECT 1 FROM automation_run_attempts WHERE run_id = (SELECT id FROM automation_runs WHERE item_id = $1) FOR UPDATE")
+	return func() {
+		t.Helper()
+		exec("DELETE FROM work_items WHERE id = $1")
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// LoseLastAttempt makes the first attempt of the only run about the work item, which failed, the
+// last one of its event, as if the worker had been killed in it.
+func (s *State) LoseLastAttempt(t *testing.T, eventID, itemID string) {
+	t.Helper()
+	s.exec(t, "UPDATE automation_run_attempts SET finished_at = NULL, error = '' WHERE run_id = (SELECT id FROM automation_runs WHERE item_id = $1)", itemID)
+	s.exec(t, "UPDATE outbox_events SET state = 'processing', attempts = 5, available_at = now(), claimed_until = now() - interval '1 second' WHERE id = $1", eventID)
 }
 
 // AwaitBlocked waits until n transactions wait for a lock.

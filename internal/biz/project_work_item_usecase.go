@@ -13,8 +13,9 @@ import (
 // NotFound for a project that the actor does not reach, Forbidden without the permission
 // and ProjectArchived for a change in a project that is set aside.
 type WorkItemSettingsUsecase struct {
-	Repo  WorkItemSettingsRepo
-	Audit *Auditor
+	Repo   WorkItemSettingsRepo
+	Outbox *Outbox
+	Audit  *Auditor
 }
 
 // Settings returns the settings of the project.
@@ -120,6 +121,10 @@ func (uc WorkItemSettingsUsecase) SelectScale(ctx context.Context, actor Actor, 
 		if err := w.SelectEstimationScale(ctx, p.WorkspaceID, p.ID, scaleID); err != nil {
 			return err
 		}
+		// Every estimate in the former scale is gone, and those in this one are back.
+		if err := reviewApprovals(ctx, w, uc.Outbox, p.WorkspaceID, actor, StandingQuery{ProjectID: p.ID, Fields: []string{EstimateField}}); err != nil {
+			return err
+		}
 		if p, err = w.Project(ctx, p.WorkspaceID, p.ID); err != nil {
 			return err
 		}
@@ -215,7 +220,10 @@ func (uc WorkItemSettingsUsecase) DeleteLabel(ctx context.Context, actor Actor, 
 			return err
 		}
 		event.Details["name"] = l.Name
-		return w.DeleteLabel(ctx, l)
+		if err := w.DeleteLabel(ctx, l); err != nil {
+			return err
+		}
+		return reviewApprovals(ctx, w, uc.Outbox, p.WorkspaceID, actor, StandingQuery{ProjectID: p.ID, Fields: []string{LabelsField}})
 	})
 }
 

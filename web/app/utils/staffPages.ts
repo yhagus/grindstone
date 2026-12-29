@@ -16,6 +16,7 @@ import {
   Trash2,
   UsersRound,
   Workflow,
+  Zap,
 } from "@lucide/vue";
 
 /** The screens of the Staff dashboard outside any workspace. */
@@ -145,6 +146,13 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         icon: Workflow,
         visibleTo: WORKFLOW_READING_PERMISSIONS,
         visibleAnywhereTo: WORKFLOW_READING_PERMISSIONS_ANYWHERE,
+      },
+      {
+        id: "automation",
+        path: "/automation",
+        label: defineMessages({ en: "Automation", id: "Otomatisasi" }),
+        icon: Zap,
+        visibleTo: AUTOMATION_READING_PERMISSIONS,
       },
       {
         id: "work-item-settings",

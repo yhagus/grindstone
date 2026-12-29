@@ -52,13 +52,14 @@ export const attachmentMessages = defineMessages({
       typeNotAllowed: "Files of this type cannot be attached here any more.",
       tooLarge: "This file is larger than what is allowed now.",
       quotaExceeded: "The workspace does not have enough room left for this file.",
-      limit: "This work item has as many files as it can have.",
+      limit:
+        "No more files can be added here. On a page, people who may not edit it can together add only part of the files that it holds.",
       notUploaded: "The file did not arrive completely. Try again to send it once more.",
       mismatch:
         "What arrived is not the file that you chose. It may have changed meanwhile. Try again to send it once more.",
       expired: "The upload took too long and has ended. Try again to start it anew.",
       storageUnavailable: "The storage for files does not answer. Try again later.",
-      forbidden: "You can no longer add files to this work item.",
+      forbidden: "You can no longer add files here.",
     },
   },
   id: {
@@ -112,13 +113,14 @@ export const attachmentMessages = defineMessages({
       typeNotAllowed: "Berkas dengan jenis ini tidak dapat lagi dilampirkan di sini.",
       tooLarge: "Berkas ini lebih besar dari yang diizinkan sekarang.",
       quotaExceeded: "Ruang kerja tidak lagi memiliki cukup ruang untuk berkas ini.",
-      limit: "Item kerja ini sudah memiliki berkas sebanyak yang dimungkinkan.",
+      limit:
+        "Tidak ada lagi berkas yang dapat ditambahkan di sini. Di sebuah halaman, orang yang tidak boleh mengubahnya bersama-sama hanya dapat menambahkan sebagian dari jumlah berkas yang dapat dimuatnya.",
       notUploaded: "Berkas tidak sampai seutuhnya. Coba lagi untuk mengirimnya sekali lagi.",
       mismatch:
         "Yang sampai bukan berkas yang Anda pilih. Mungkin berkas itu berubah sementara itu. Coba lagi untuk mengirimnya sekali lagi.",
       expired: "Unggahan terlalu lama dan sudah berakhir. Coba lagi untuk memulainya dari awal.",
       storageUnavailable: "Penyimpanan berkas tidak menjawab. Coba lagi nanti.",
-      forbidden: "Anda tidak lagi dapat menambahkan berkas ke item kerja ini.",
+      forbidden: "Anda tidak lagi dapat menambahkan berkas di sini.",
     },
   },
 });

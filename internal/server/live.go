@@ -50,7 +50,9 @@ const (
 	closeInvalidMessage  = 4400
 	closeUnauthenticated = 4401
 	closeAccessEnded     = 4403
+	closePageGone        = 4404
 	closeSlowReader      = 4408
+	closeClientTaken     = 4409
 	closeTooMany         = 4429
 	closeUnavailable     = 4503
 )
@@ -68,6 +70,7 @@ type LiveFeed interface {
 type Live struct {
 	auth   *biz.AuthUsecase
 	hub    *biz.LiveHub
+	pages  PageLive
 	feed   LiveFeed
 	logger *slog.Logger
 
@@ -84,15 +87,24 @@ type Live struct {
 }
 
 // NewLive returns a Live for app.Run.
-func NewLive(auth *biz.AuthUsecase, hub *biz.LiveHub, feed LiveFeed, logger *slog.Logger) *Live {
+func NewLive(auth *biz.AuthUsecase, hub *biz.LiveHub, pages PageLive, feed LiveFeed, logger *slog.Logger) *Live {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Live{auth: auth, hub: hub, feed: feed, logger: logger, ctx: ctx, cancel: cancel}
+	return &Live{auth: auth, hub: hub, pages: pages, feed: feed, logger: logger, ctx: ctx, cancel: cancel}
 }
 
 // Start delivers changes and blocks until Stop, as Kratos expects of a server.
 func (l *Live) Start(context.Context) error {
 	l.loops.Go(func() { l.hub.Run(l.ctx) })
-	l.loops.Go(func() { l.feed.Run(l.ctx, l.hub.Resync, l.hub.Announce) })
+	l.loops.Go(func() {
+		l.feed.Run(l.ctx, func() {
+			l.hub.Resync()
+			l.pages.Rooms.Resync()
+		}, func(c biz.LiveChange) {
+			l.hub.Announce(c)
+			l.pages.Rooms.Announce(c)
+		})
+	})
+	l.loops.Go(func() { l.pages.Feed.Run(l.ctx, l.pages.Rooms.Resync, l.pages.Rooms.Hear) })
 	<-l.ctx.Done()
 	l.loops.Wait()
 	return nil
@@ -107,6 +119,7 @@ func (l *Live) Stop(ctx context.Context) error {
 	ended := make(chan struct{})
 	go func() {
 		l.connections.Wait()
+		l.pages.Rooms.Wait()
 		close(ended)
 	}()
 	select {
@@ -127,9 +140,21 @@ func (l *Live) begin() bool {
 	return !l.stopped
 }
 
-// handler opens a connection for a request that the guard admits. The request carries no
-// credentials: the first message does, which no log or proxy sees.
+// handler serves the connections for changes anywhere in a workspace.
 func (l *Live) handler(guard Guard, observer Observer) http.Handler {
+	return l.accept(guard, observer, liveOperation, func(ctx context.Context, _ *http.Request, socket *websocket.Conn) *liveSocket {
+		c := &liveConnection{live: l, liveSocket: newLiveSocket(socket, websocket.TextMessage, liveQueueLength, rate.NewLimiter(rate.Every(liveMessageInterval), liveMessageBurst))}
+		c.run(ctx, func(kind int, data []byte) { c.receive(ctx, kind, data) })
+		if c.viewer != nil {
+			l.hub.Leave(c.viewer)
+		}
+		return c.liveSocket
+	})
+}
+
+// accept opens a connection for a request that the guard admits, and has serve handle it until its
+// end. The request carries no credentials: the first message does, which no log or proxy sees.
+func (l *Live) accept(guard Guard, observer Observer, operation string, serve func(context.Context, *http.Request, *websocket.Conn) *liveSocket) http.Handler {
 	upgrader := websocket.Upgrader{HandshakeTimeout: liveWriteTimeout, CheckOrigin: guard.allowsSocket,
 		Error: func(w http.ResponseWriter, r *http.Request, status int, _ error) {
 			switch status {
@@ -147,7 +172,7 @@ func (l *Live) handler(guard Guard, observer Observer) http.Handler {
 		}}
 	admit := middleware.Chain(observer.operation, guard.clientAddress, guard.throttle)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		khttp.SetOperation(r.Context(), liveOperation)
+		khttp.SetOperation(r.Context(), operation)
 		_, err := admit(func(ctx context.Context, _ any) (any, error) {
 			if !l.begin() {
 				return nil, biz.Unavailable
@@ -158,7 +183,13 @@ func (l *Live) handler(guard Guard, observer Observer) http.Handler {
 				return nil, nil // The upgrader answered.
 			}
 			// The connection outlives its request, and keeps its ID for the log.
-			go l.serve(telemetry.WithRequestID(l.ctx, telemetry.RequestID(ctx)), socket)
+			ctx = telemetry.WithRequestID(l.ctx, telemetry.RequestID(ctx))
+			go func() {
+				defer l.connections.Done()
+				started := time.Now()
+				c := serve(ctx, r, socket)
+				l.logger.DebugContext(ctx, "live connection ended", "operation", operation, "code", c.code, "duration", time.Since(started))
+			}()
 			return nil, nil
 		})(r.Context(), nil)
 		if err != nil {
@@ -167,26 +198,14 @@ func (l *Live) handler(guard Guard, observer Observer) http.Handler {
 	})
 }
 
-func (l *Live) serve(ctx context.Context, socket *websocket.Conn) {
-	defer l.connections.Done()
-	started := time.Now()
-	c := &liveConnection{live: l, socket: socket, queue: make(chan []byte, liveQueueLength),
-		messages: rate.NewLimiter(rate.Every(liveMessageInterval), liveMessageBurst), closing: make(chan struct{}), unread: make(chan struct{})}
-	defer context.AfterFunc(ctx, func() { c.close(closeUnavailable, "restarting") })()
-	var writer sync.WaitGroup
-	writer.Go(c.write)
-	c.read(ctx)
-	close(c.unread)
-	c.close(websocket.CloseNormalClosure, "")
-	writer.Wait()
-	l.logger.DebugContext(ctx, "live connection ended", "code", c.code, "duration", time.Since(started))
-}
-
-// liveConnection is one WebSocket. One goroutine reads from it and another writes to it.
-type liveConnection struct {
-	live   *Live
+// liveSocket is one WebSocket. One goroutine reads from it and another writes to it.
+type liveSocket struct {
 	socket *websocket.Conn
-	queue  chan []byte
+	// kind is that of the messages that the server sends.
+	kind  int
+	queue chan []byte
+	// writeTimeout is how long one message can take.
+	writeTimeout time.Duration
 
 	// closing is closed once code and reason say why the connection ends.
 	closing chan struct{}
@@ -198,19 +217,41 @@ type liveConnection struct {
 
 	// messages limits those of the client, because most of them ask the database.
 	messages *rate.Limiter
-	// viewer is nil until the client authenticated. Only the reader uses it.
-	viewer *biz.LiveViewer
 	// expiry closes the connection when its token ends, and before that when none comes.
 	expiry *time.Timer
 }
 
+func newLiveSocket(socket *websocket.Conn, kind, queued int, messages *rate.Limiter) *liveSocket {
+	return &liveSocket{socket: socket, kind: kind, queue: make(chan []byte, queued), writeTimeout: liveWriteTimeout, messages: messages,
+		closing: make(chan struct{}), unread: make(chan struct{})}
+}
+
+// run hands each message of the client to receive until the connection has ended.
+func (c *liveSocket) run(ctx context.Context, receive func(kind int, data []byte)) {
+	defer context.AfterFunc(ctx, func() { c.close(closeUnavailable, "restarting") })()
+	var writer sync.WaitGroup
+	writer.Go(c.write)
+	c.read(receive)
+	close(c.unread)
+	c.close(websocket.CloseNormalClosure, "")
+	writer.Wait()
+}
+
 // close ends the connection without waiting for it. Only the first call counts. Messages that
 // still wait are not sent, because the client may have lost the right to them.
-func (c *liveConnection) close(code int, reason string) {
+func (c *liveSocket) close(code int, reason string) {
 	c.once.Do(func() {
 		c.code, c.reason = code, reason
 		close(c.closing)
 	})
+}
+
+// liveConnection tells a client about changes in the workspaces that it follows.
+type liveConnection struct {
+	*liveSocket
+	live *Live
+	// viewer is nil until the client authenticated. Only the reader uses it.
+	viewer *biz.LiveViewer
 }
 
 // EndAccess implements biz.LiveListener.
@@ -219,10 +260,10 @@ func (c *liveConnection) EndAccess() { c.close(closeAccessEnded, "access ended")
 // Notify implements biz.LiveListener.
 func (c *liveConnection) Notify(e biz.LiveEvent) {
 	message := liveMessage{Type: string(e.Kind), WorkspaceID: e.WorkspaceID}
-	if e.Kind == biz.LiveWorkItems {
+	if e.Kind == biz.LiveWorkItems || e.Kind == biz.LivePages {
 		message.Changed, message.Removed = listOf(e.Changed), listOf(e.Removed)
 	}
-	if e.Kind == biz.LiveComments {
+	if e.Kind == biz.LiveComments || e.Kind == biz.LivePageComments || e.Kind == biz.LiveRuns || e.Kind == biz.LiveApprovals {
 		message.Changed = listOf(e.Changed)
 	}
 	c.send(message)
@@ -245,15 +286,20 @@ func listOf(ids []string) *[]string {
 	return &list
 }
 
-// send queues a message, or ends the connection when the client does not keep up.
+// send queues a message.
 func (c *liveConnection) send(message liveMessage) {
 	encoded, err := json.Marshal(message)
 	if err != nil {
 		c.close(websocket.CloseInternalServerErr, "")
 		return
 	}
+	c.push(encoded)
+}
+
+// push queues an encoded message, or ends the connection when the client does not keep up.
+func (c *liveSocket) push(message []byte) {
 	select {
-	case c.queue <- encoded:
+	case c.queue <- message:
 	default:
 		c.close(closeSlowReader, "reading too slowly")
 	}
@@ -261,7 +307,7 @@ func (c *liveConnection) send(message liveMessage) {
 
 // write sends what is queued, and pings, until the connection ends. It then says why, and
 // closes the socket, which ends read as well.
-func (c *liveConnection) write() {
+func (c *liveSocket) write() {
 	defer c.socket.Close()
 	ping := time.NewTicker(livePingInterval)
 	defer ping.Stop()
@@ -279,8 +325,8 @@ func (c *liveConnection) write() {
 			c.sayGoodbye()
 			return
 		case message := <-c.queue:
-			_ = c.socket.SetWriteDeadline(time.Now().Add(liveWriteTimeout)) // It always succeeds.
-			err = c.socket.WriteMessage(websocket.TextMessage, message)
+			_ = c.socket.SetWriteDeadline(time.Now().Add(c.writeTimeout)) // It always succeeds.
+			err = c.socket.WriteMessage(c.kind, message)
 		case <-ping.C:
 			err = c.socket.WriteControl(websocket.PingMessage, nil, time.Now().Add(liveWriteTimeout))
 		}
@@ -292,7 +338,7 @@ func (c *liveConnection) write() {
 }
 
 // sayGoodbye sends the reason of the end and gives the client a moment to answer it.
-func (c *liveConnection) sayGoodbye() {
+func (c *liveSocket) sayGoodbye() {
 	message := websocket.FormatCloseMessage(c.code, c.reason)
 	if c.socket.WriteControl(websocket.CloseMessage, message, time.Now().Add(liveCloseTimeout)) != nil {
 		return // The client is gone.
@@ -303,13 +349,8 @@ func (c *liveConnection) sayGoodbye() {
 	}
 }
 
-// read handles the messages of the client until the socket is closed.
-func (c *liveConnection) read(ctx context.Context) {
-	defer func() {
-		if c.viewer != nil {
-			c.live.hub.Leave(c.viewer)
-		}
-	}()
+// read hands the messages of the client to receive until the socket is closed.
+func (c *liveSocket) read(receive func(kind int, data []byte)) {
 	c.expiry = time.AfterFunc(liveSignInTimeout, func() { c.close(closeUnauthenticated, "not authenticated in time") })
 	defer c.expiry.Stop()
 	alive := func(string) error { return c.socket.SetReadDeadline(time.Now().Add(liveReadTimeout)) }
@@ -329,13 +370,17 @@ func (c *liveConnection) read(ctx context.Context) {
 			c.close(closeTooMany, "too many messages")
 			continue
 		}
-		var message liveMessage
-		if kind != websocket.TextMessage || json.Unmarshal(data, &message) != nil {
-			c.close(closeInvalidMessage, "invalid message")
-			continue
-		}
-		c.handle(ctx, message)
+		receive(kind, data)
 	}
+}
+
+func (c *liveConnection) receive(ctx context.Context, kind int, data []byte) {
+	var message liveMessage
+	if kind != websocket.TextMessage || json.Unmarshal(data, &message) != nil {
+		c.close(closeInvalidMessage, "invalid message")
+		return
+	}
+	c.handle(ctx, message)
 }
 
 func (c *liveConnection) handle(ctx context.Context, message liveMessage) {

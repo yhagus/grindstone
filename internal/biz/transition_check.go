@@ -1,6 +1,7 @@
 package biz
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -26,6 +27,8 @@ type TransitionCheck struct {
 	// holds a grant for it.
 	HasTransition, Granted bool
 	Requirements           []CheckedRequirement
+	// Approval is how far the work item meets the RequiredApproval among Requirements, and empty without one.
+	Approval ApprovalStanding
 	// Policy is empty unless it counts: when the item enters a completed status from
 	// another one.
 	Policy ChildrenPolicy
@@ -52,8 +55,11 @@ func (w Workflow) decideTransition(rights Decision, fromStatusID, toStatusID str
 		met := item.meets(r)
 		refused = refused || !met
 		check.Requirements = append(check.Requirements, CheckedRequirement{r, met})
-		if r.Kind == ChildrenFinished {
+		switch r.Kind {
+		case ChildrenFinished:
 			check.Unfinished = unfinished
+		case RequiredApproval:
+			check.Approval = cmp.Or(item.Approval, ApprovalMissing)
 		}
 	}
 	from, _ := w.status(fromStatusID)
@@ -95,6 +101,8 @@ func (c TransitionCheck) unmet() []Requirement {
 // ProposedTransition is a transition to judge for a work item that nobody stored.
 type ProposedTransition struct {
 	WorkflowID, FromStatusID, ToStatusID string
+	// ItemID names a stored work item whose approval counts, as it is now. Without one there is none.
+	ItemID string
 	// ListID names a list with the workflow, in which the item is imagined. Without
 	// one the item is directly in the workspace.
 	ListID string
@@ -108,8 +116,8 @@ type ProposedTransition struct {
 // CheckTransition judges p for the actor and stores nothing. A requirement about a field
 // that the actor may not view is hidden and not met. A later submission is
 // decided again, by RequireTransition. Without a list the actor needs to see the
-// workflows, as WorkflowUsecase describes, and otherwise only the list. CheckTransition
-// returns OtherWorkflow unless the list has the workflow, UnknownFromStatus,
+// workflows, as WorkflowUsecase describes, and otherwise only the list. The work item with ItemID they have to
+// view, or it is NotFound. CheckTransition returns OtherWorkflow unless the list has the workflow, UnknownFromStatus,
 // UnknownToStatus, TransitionToItself, UnknownRelationshipKey, and a RefusedEntry for the
 // first sub-item in a status that the workflow does not have.
 func (uc TreeUsecase) CheckTransition(ctx context.Context, actor Actor, workspaceID string, p ProposedTransition) (check TransitionCheck, err error) {
@@ -129,6 +137,9 @@ func (uc TreeUsecase) CheckTransition(ctx context.Context, actor Actor, workspac
 			return err
 		}
 		if err := wf.requireEnds(p.FromStatusID, p.ToStatusID); err != nil {
+			return err
+		}
+		if p.Item.Approval, err = proposedApproval(ctx, r, actor, wf, p); err != nil {
 			return err
 		}
 		kinds, err := r.RelationshipKinds(ctx, workspace.ID)
@@ -165,6 +176,27 @@ func (uc TreeUsecase) CheckTransition(ctx context.Context, actor Actor, workspac
 	return check, nil
 }
 
+// proposedApproval returns the standing of the approval of the work item that p names, for an actor who may
+// view it.
+func proposedApproval(ctx context.Context, r TreeSnapshot, actor Actor, wf Workflow, p ProposedTransition) (ApprovalStanding, error) {
+	if p.ItemID == "" {
+		return ApprovalMissing, nil
+	}
+	i, err := r.WorkItem(ctx, wf.WorkspaceID, strings.ToLower(p.ItemID))
+	if err != nil {
+		return "", err
+	}
+	if _, err := reachWorkItem(ctx, r, actor, i); err != nil {
+		return "", err
+	}
+	edge, _ := wf.transition(p.FromStatusID, p.ToStatusID)
+	if edge.approval() == nil {
+		return ApprovalMissing, nil
+	}
+	standing, _, err := approvalStanding(ctx, r, edge, i)
+	return standing, err
+}
+
 // proposedPlace returns the scope that p imagines the work item in, and what the actor
 // holds there. It fails as CheckTransition does for the list and its workflow.
 func (uc TreeUsecase) proposedPlace(ctx context.Context, r TreeSnapshot, actor Actor, workspaceID string, p ProposedTransition) (AccessState, string, error) {
@@ -194,6 +226,7 @@ type transitionReader interface {
 	workflowReader
 	nodeReader
 	itemReferenceReader
+	approvalReader
 }
 
 // SubmittedTransition is a change of the status of a stored work item. Everything but
@@ -202,6 +235,9 @@ type transitionReader interface {
 type SubmittedTransition struct {
 	// Resource is the work item, and ListID the list that it is in.
 	Resource Resource
+	// After is the work item with the other changes of the same request, with its custom fields. The approval
+	// has to be about exactly that.
+	After    WorkItem
 	ListID   string
 	StatusID string
 	// ExpectedStatusID is the status that the actor saw.
@@ -213,44 +249,51 @@ type SubmittedTransition struct {
 	Confirmed bool
 }
 
-// RequireTransition returns the next status when the actor may make the change now, whatever
+// PermittedTransition is a transition that somebody may make now.
+type PermittedTransition struct {
+	To WorkflowStatus
+	// Approval is the request whose approval the transition uses up, and nil when it requires none.
+	Approval *ApprovalRequest
+}
+
+// RequireTransition returns the transition when the actor may make the change now, whatever
 // a check said before. Call it after LockForChange and inside the transaction of the
 // change, so that neither the workflow nor a right changes meanwhile. It returns
 //   - NotFound for a work item that the actor may neither view nor move,
 //   - StatusChanged when the item left ExpectedStatusID,
 //   - Forbidden without the edge in the effective workflow or without its grant,
 //   - ProjectArchived,
-//   - UnmetRequirements, and
+//   - UnmetRequirements, also for an approval that the change itself would make invalid, and
 //   - UnconfirmedSubItems.
-func RequireTransition(ctx context.Context, r transitionReader, actor Actor, workspaceID string, t SubmittedTransition) (WorkflowStatus, error) {
+func RequireTransition(ctx context.Context, r transitionReader, actor Actor, workspaceID string, t SubmittedTransition) (PermittedTransition, error) {
 	t.ExpectedStatusID, t.ToStatusID = strings.ToLower(t.ExpectedStatusID), strings.ToLower(t.ToStatusID)
 	state, err := r.ActorAccess(ctx, actor, workspaceID, t.Resource.ScopeID)
 	if err != nil {
-		return WorkflowStatus{}, err
+		return PermittedTransition{}, err
 	}
 	rights := state.DecideOn(actor.UserID, t.Resource)
 	move := Action{Permission: TransitionWorkItem, Target: transitionTarget(t.ExpectedStatusID, t.ToStatusID)}
 	if !rights.Allows(ViewWorkItem) && !rights.Permits(move) {
-		return WorkflowStatus{}, NotFound
+		return PermittedTransition{}, NotFound
 	}
 	if t.StatusID != t.ExpectedStatusID {
-		return WorkflowStatus{}, StatusChanged
+		return PermittedTransition{}, StatusChanged
 	}
 	list, err := r.Node(ctx, workspaceID, ListNode, t.ListID)
 	if err != nil {
-		return WorkflowStatus{}, err
+		return PermittedTransition{}, err
 	}
 	project, err := r.Project(ctx, workspaceID, list.ProjectID)
 	if err != nil {
-		return WorkflowStatus{}, err
+		return PermittedTransition{}, err
 	}
 	workflowID, source := project.effectiveWorkflowID(list)
 	if source == NoWorkflow {
-		return WorkflowStatus{}, Forbidden
+		return PermittedTransition{}, Forbidden
 	}
 	wf, err := r.Workflow(ctx, workspaceID, workflowID)
 	if err != nil {
-		return WorkflowStatus{}, err
+		return PermittedTransition{}, err
 	}
 	to, _ := wf.status(t.ToStatusID)
 	t.Item.SubItems = slices.Clone(t.Item.SubItems)
@@ -259,33 +302,43 @@ func RequireTransition(ctx context.Context, r transitionReader, actor Actor, wor
 			t.Item.SubItems[n].Effect = to.Effect
 		}
 	}
+	var approval *ApprovalRequest
+	if edge, _ := wf.transition(t.StatusID, t.ToStatusID); edge.approval() != nil {
+		if t.Item.Approval, approval, err = approvalStanding(ctx, r, edge, t.After); err != nil {
+			return PermittedTransition{}, err
+		}
+	}
 	check := wf.decideTransition(rights, t.StatusID, t.ToStatusID, t.Item, t.Confirmed)
 	if !check.HasTransition || !check.Granted {
-		return WorkflowStatus{}, Forbidden
+		return PermittedTransition{}, Forbidden
 	}
 	if err := project.requireActive(); err != nil {
-		return WorkflowStatus{}, err
+		return PermittedTransition{}, err
 	}
 	switch check.Outcome {
 	case TransitionAllowed:
-		return to, nil
+		return PermittedTransition{To: to, Approval: approval}, nil
 	case NeedsConfirmation:
 		unfinished, err := readUnfinished(ctx, r, actor, workspaceID, rights, check.Unfinished)
 		if err != nil {
-			return WorkflowStatus{}, err
+			return PermittedTransition{}, err
 		}
-		return WorkflowStatus{}, UnconfirmedSubItems{unfinished}
+		return PermittedTransition{}, UnconfirmedSubItems{unfinished}
 	case TransitionRefused:
 		unmet := check.unmet()
 		refusal := UnmetRequirements{Requirements: state.readRequirements(actor.UserID, t.Resource, unmet)}
+		if rights.Allows(ViewWorkItem) {
+			// Without a view a review is as unknown as everything else about the work item.
+			refusal.Approval = check.Approval
+		}
 		if slices.ContainsFunc(unmet, func(r Requirement) bool { return r.Kind == ChildrenFinished }) {
 			if refusal.Unfinished, err = readUnfinished(ctx, r, actor, workspaceID, rights, check.Unfinished); err != nil {
-				return WorkflowStatus{}, err
+				return PermittedTransition{}, err
 			}
 		}
-		return WorkflowStatus{}, refusal
+		return PermittedTransition{}, refusal
 	default:
-		return WorkflowStatus{}, errors.New("undecided transition")
+		return PermittedTransition{}, errors.New("undecided transition")
 	}
 }
 

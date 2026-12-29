@@ -33,6 +33,9 @@ export const workItemEditMessages = defineMessages({
     notReachable: (keys: string) => `Cannot take this status now: ${keys}`,
     submit: (count: number) => `Change ${countInEnglish(count)}`,
     submitting: "Changing",
+    /** Before the request, about a new status together with other changes. */
+    endsApproval: (fields: string) =>
+      `The new status needs an approval, and you also change what the reviewers approve: ${fields}. Both together are refused. Change the fields first, have them reviewed, and then change the status.`,
     refused: (count: number) =>
       `Nothing was changed, because of ${countInEnglish(count)}. All of them are still chosen.`,
     goOn: (count: number) => `Go on without them and change ${countInEnglish(count)}`,
@@ -98,6 +101,8 @@ export const workItemEditMessages = defineMessages({
     notReachable: (keys: string) => `Saat ini tidak dapat masuk ke status ini: ${keys}`,
     submit: (count: number) => `Ubah ${count} item kerja`,
     submitting: "Mengubah",
+    endsApproval: (fields: string) =>
+      `Status baru memerlukan persetujuan, dan Anda juga mengubah yang disetujui para peninjau: ${fields}. Keduanya sekaligus akan ditolak. Ubah bidangnya dahulu, minta peninjauan, lalu ubah statusnya.`,
     refused: (count: number) =>
       `Tidak ada yang diubah karena ${count} item kerja. Semuanya masih dipilih.`,
     goOn: (count: number) => `Lanjutkan tanpa item itu dan ubah ${count} item kerja`,

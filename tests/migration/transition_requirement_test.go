@@ -138,7 +138,7 @@ func testRefusedRequirements(t *testing.T, a identityAdmin) {
 	for _, c := range []struct {
 		name, requirement, field string
 	}{
-		{"an unknown kind", `{"kind":"approval"}`, "requirements"},
+		{"an unknown kind", `{"kind":"vote"}`, "requirements"},
 		{"an unknown field", `{"kind":"field","key":"effort"}`, "requirements.1.key"},
 		{"no field", `{"kind":"field"}`, "requirements.1.key"},
 		{"a name for a standard field", `{"kind":"field","key":"type","name":"Type"}`, "requirements.1.name"},

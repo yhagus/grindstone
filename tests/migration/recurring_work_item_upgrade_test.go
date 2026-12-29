@@ -9,7 +9,7 @@ import (
 // TestRecurringWorkItemUpgrade takes a workspace from before schedules through the migration, its
 // rollback with a schedule and the migration again.
 func TestRecurringWorkItemUpgrade(t *testing.T) {
-	const migration, permission = "00031_recurring_work_items.sql", "recurring_work_item.manage"
+	const migration, permission = "00041_recurring_work_items.sql", "recurring_work_item.manage"
 	state := startUpgrade(t, "admin@example.test", adminPassword)
 	migrate := olderMigrations(t, migration)
 	rollBack := migrateAll(t, migration)

@@ -55,6 +55,7 @@ async function handleClosed(): Promise<void> {
 
 <template>
   <div ref="frame" tabindex="-1" class="space-y-3 outline-none">
+    <DiscussionPassage v-if="thread.passage" :passage="thread.passage" />
     <DiscussionComment :comment="thread.comment" :thread="thread">
       <span v-if="canComment && !isReplying" ref="replyButton" class="inline-flex">
         <Button

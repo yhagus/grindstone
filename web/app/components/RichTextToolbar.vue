@@ -13,9 +13,13 @@ import {
   ListOrdered,
   Minus,
   Paperclip,
+  Plus,
+  Redo2,
   SquareCode,
   Strikethrough,
   TextQuote,
+  Underline,
+  Undo2,
 } from "@lucide/vue";
 import type { ChainedCommands } from "@tiptap/core";
 import type { Editor } from "@tiptap/vue-3";
@@ -26,12 +30,13 @@ import { richTextMessages } from "~/messages/richText";
 /** The buttons of the editor. Tab reaches one of them, and the arrow keys the others. */
 const props = defineProps<{
   editor: Editor;
-  surface: RichTextSurface;
-  canMention: boolean;
-  canAttach: boolean;
+  /** A page also has underlining, its own blocks and buttons for its history, which a phone has no keys for. */
+  surface: RichTextSurface | "page";
+  canMention?: boolean;
+  canAttach?: boolean;
   isDisabled?: boolean;
 }>();
-const emit = defineEmits<{ link: []; mention: []; attach: [] }>();
+const emit = defineEmits<{ link: []; mention: []; attach: []; insert: [] }>();
 
 type ControlName = keyof typeof richTextMessages.en.controls;
 
@@ -50,6 +55,7 @@ const KEYS: Partial<Record<ControlName, string>> = {
   heading3: "Alt+3",
   bold: "B",
   italic: "I",
+  underline: "U",
   strike: "Shift+S",
   code: "E",
   bulletList: "Shift+8",
@@ -57,6 +63,8 @@ const KEYS: Partial<Record<ControlName, string>> = {
   taskList: "Shift+9",
   blockquote: "Shift+B",
   codeBlock: "Alt+C",
+  undo: "Z",
+  redo: "Shift+Z",
 };
 const [MODIFIER] = nameModifiedPress("");
 
@@ -84,26 +92,50 @@ const controls = computed((): Control[] => {
     icon: Minus,
     run: change((chain) => chain.setHorizontalRule()),
   };
+  const isPage = surface === "page";
+  const underline: Control = {
+    name: "underline",
+    icon: Underline,
+    run: change((chain) => chain.toggleUnderline()),
+  };
+  const tasks: Control = {
+    name: "taskList",
+    icon: ListChecks,
+    run: change((chain) => chain.toggleTaskList()),
+  };
+  const insert: Control = { name: "insert", icon: Plus, run: () => emit("insert") };
+  const history: Control[] = [
+    { name: "undo", icon: Undo2, run: change((chain) => chain.undo()) },
+    { name: "redo", icon: Redo2, run: change((chain) => chain.redo()) },
+  ];
   const formats: Control[] = [
     { name: "bold", icon: Bold, run: change((chain) => chain.toggleBold()) },
     { name: "italic", icon: Italic, run: change((chain) => chain.toggleItalic()) },
+    ...(isPage ? [underline] : []),
     { name: "strike", icon: Strikethrough, run: change((chain) => chain.toggleStrike()) },
     { name: "code", icon: Code, run: change((chain) => chain.toggleCode()) },
     { name: "bulletList", icon: List, run: change((chain) => chain.toggleBulletList()) },
     { name: "orderedList", icon: ListOrdered, run: change((chain) => chain.toggleOrderedList()) },
-    { name: "taskList", icon: ListChecks, run: change((chain) => chain.toggleTaskList()) },
+    tasks,
     { name: "blockquote", icon: TextQuote, run: change((chain) => chain.toggleBlockquote()) },
     { name: "codeBlock", icon: SquareCode, run: change((chain) => chain.toggleCodeBlock()) },
     { name: "link", icon: Link, run: () => emit("link") },
   ];
   return [
-    ...(surface === "description" ? headings : []),
+    ...(isPage ? [insert, ...history] : []),
+    ...(surface === "comment" ? [] : headings),
     // Tiptap knows each of them under the same name.
     ...formats.map((format) => ({ ...format, isOn: editor.isActive(format.name) })),
-    ...(surface === "description" ? [rule] : []),
+    ...(surface === "comment" ? [] : [rule]),
     ...(canMention ? [{ name: "mention" as const, icon: AtSign, run: () => emit("mention") }] : []),
     ...(canAttach
-      ? [{ name: "attachment" as const, icon: Paperclip, run: () => emit("attach") }]
+      ? [
+          {
+            name: isPage ? ("file" as const) : ("attachment" as const),
+            icon: Paperclip,
+            run: () => emit("attach"),
+          },
+        ]
       : []),
   ];
 });

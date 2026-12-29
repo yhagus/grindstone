@@ -1,0 +1,22 @@
+# PostgreSQL and Redis for the prototype, in the versions the project pins.
+# Their data lives in the containers and goes with `make down`.
+name: grindstone-collaboration
+services:
+    postgres:
+        extends:
+            file: ../../deploy/compose/dependencies.yaml
+            service: postgres
+        environment:
+            POSTGRES_DB: prototype
+            POSTGRES_USER: prototype
+        ports:
+            - "127.0.0.1:55481:5432"
+    redis:
+        extends:
+            file: ../../deploy/compose/dependencies.yaml
+            service: redis
+        ports:
+            - "127.0.0.1:56481:6379"
+volumes:
+    postgres-data:
+    redis-data:

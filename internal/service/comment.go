@@ -16,7 +16,10 @@ type CommentService struct {
 }
 
 func (s *CommentService) ListCommentThreads(ctx context.Context, in *v1.ListCommentThreadsRequest) (*v1.ListCommentThreadsResponse, error) {
-	page, err := s.Comments.Threads(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.GetCursor(), int(in.GetLimit()))
+	return threadsReply(s.Comments.Threads(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.GetCursor(), int(in.GetLimit())))
+}
+
+func threadsReply(page biz.CommentThreads, err error) (*v1.ListCommentThreadsResponse, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -28,11 +31,14 @@ func (s *CommentService) ListCommentThreads(ctx context.Context, in *v1.ListComm
 }
 
 func (s *CommentService) GetCommentThread(ctx context.Context, in *v1.GetCommentThreadRequest) (*v1.CommentThread, error) {
-	return threadReply(s.Comments.Thread(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId))
+	return threadReply(s.Comments.Thread(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId))
 }
 
 func (s *CommentService) ListCommentReplies(ctx context.Context, in *v1.ListCommentRepliesRequest) (*v1.CommentReplies, error) {
-	replies, err := s.Comments.Replies(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.GetCursor(), int(in.GetLimit()))
+	return repliesReply(s.Comments.Replies(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, in.GetCursor(), int(in.GetLimit())))
+}
+
+func repliesReply(replies biz.CommentReplies, err error) (*v1.CommentReplies, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -40,66 +46,72 @@ func (s *CommentService) ListCommentReplies(ctx context.Context, in *v1.ListComm
 }
 
 func (s *CommentService) CreateComment(ctx context.Context, in *v1.CreateCommentRequest) (*v1.CommentView, error) {
-	return commentReply(s.Comments.Create(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, biz.NewComment{Body: in.Body, ThreadID: in.GetThreadId()}))
+	return commentReply(s.Comments.Create(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), biz.NewComment{Body: in.Body, ThreadID: in.GetThreadId()}))
 }
 
 func (s *CommentService) UpdateComment(ctx context.Context, in *v1.UpdateCommentRequest) (*v1.CommentView, error) {
-	return commentReply(s.Comments.Edit(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.UpdatedAt.AsTime(), in.Body))
+	return commentReply(s.Comments.Edit(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, in.UpdatedAt.AsTime(), in.Body))
 }
 
 func (s *CommentService) DeleteComment(ctx context.Context, in *v1.DeleteCommentRequest) (*v1.DeleteCommentResponse, error) {
-	if err := s.Comments.Delete(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId); err != nil {
+	if err := s.Comments.Delete(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId); err != nil {
 		return nil, err
 	}
 	return &v1.DeleteCommentResponse{}, nil
 }
 
 func (s *CommentService) AddCommentReaction(ctx context.Context, in *v1.AddCommentReactionRequest) (*v1.CommentView, error) {
-	return commentReply(s.Comments.React(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.Reaction, true))
+	return commentReply(s.Comments.React(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, in.Reaction, true))
 }
 
 func (s *CommentService) RemoveCommentReaction(ctx context.Context, in *v1.RemoveCommentReactionRequest) (*v1.CommentView, error) {
-	return commentReply(s.Comments.React(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.Reaction, false))
+	return commentReply(s.Comments.React(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, in.Reaction, false))
 }
 
 func (s *CommentService) PinCommentThread(ctx context.Context, in *v1.PinCommentThreadRequest) (*v1.CommentThread, error) {
-	return threadReply(s.Comments.Pin(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, true))
+	return threadReply(s.Comments.Pin(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, true))
 }
 
 func (s *CommentService) UnpinCommentThread(ctx context.Context, in *v1.UnpinCommentThreadRequest) (*v1.CommentThread, error) {
-	return threadReply(s.Comments.Pin(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, false))
+	return threadReply(s.Comments.Pin(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, false))
 }
 
 func (s *CommentService) ResolveCommentThread(ctx context.Context, in *v1.ResolveCommentThreadRequest) (*v1.CommentThread, error) {
-	return threadReply(s.Comments.Resolve(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, true))
+	return threadReply(s.Comments.Resolve(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, true))
 }
 
 func (s *CommentService) ReopenCommentThread(ctx context.Context, in *v1.ReopenCommentThreadRequest) (*v1.CommentThread, error) {
-	return threadReply(s.Comments.Resolve(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, false))
+	return threadReply(s.Comments.Resolve(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, false))
 }
 
 func (s *CommentService) AssignComment(ctx context.Context, in *v1.AssignCommentRequest) (*v1.CommentView, error) {
-	return commentReply(s.Comments.Assign(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.UserId))
+	return commentReply(s.Comments.Assign(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, in.UserId))
 }
 
 func (s *CommentService) UnassignComment(ctx context.Context, in *v1.UnassignCommentRequest) (*v1.CommentView, error) {
-	return commentReply(s.Comments.Unassign(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId))
+	return commentReply(s.Comments.Unassign(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId))
 }
 
 func (s *CommentService) CompleteCommentAssignment(ctx context.Context, in *v1.CompleteCommentAssignmentRequest) (*v1.CommentView, error) {
-	return commentReply(s.Comments.CompleteAssignment(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, true))
+	return commentReply(s.Comments.CompleteAssignment(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, true))
 }
 
 func (s *CommentService) ReopenCommentAssignment(ctx context.Context, in *v1.ReopenCommentAssignmentRequest) (*v1.CommentView, error) {
-	return commentReply(s.Comments.CompleteAssignment(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, false))
+	return commentReply(s.Comments.CompleteAssignment(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, false))
 }
 
 func (s *CommentService) ConvertComment(ctx context.Context, in *v1.ConvertCommentRequest) (*v1.WorkItemView, error) {
-	created, err := s.Comments.Convert(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.CommentId, in.ConversionKey, biz.NewWorkItem{ListID: in.ListId, StatusID: in.StatusId, ParentID: in.GetParentId(), WorkItemValues: biz.WorkItemValues{
-		Title: &in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, EstimateID: in.EstimateId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
-		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink, CustomFields: fieldValues(in.CustomFields)}})
-	return workItemReply(created, err)
+	return workItemReply(s.Comments.Convert(ctx, CurrentActor(ctx), in.WorkspaceId, onItem(in.ItemId), in.CommentId, in.ConversionKey, plannedItem(in)))
 }
+
+// plannedItem returns the work item that the request describes.
+func plannedItem(in *v1.ConvertCommentRequest) biz.NewWorkItem {
+	return biz.NewWorkItem{ListID: in.ListId, StatusID: in.StatusId, ParentID: in.GetParentId(), WorkItemValues: biz.WorkItemValues{
+		Title: &in.Title, TypeID: in.TypeId, PriorityID: in.PriorityId, EstimateID: in.EstimateId, Description: in.Description, LabelIDs: listOf(in.LabelIds), AssigneeIDs: listOf(in.Assignees),
+		PrimaryAssigneeID: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink, CustomFields: fieldValues(in.CustomFields)}}
+}
+
+func onItem(id string) biz.Subject { return biz.Subject{ItemID: id} }
 
 func commentReply(c biz.ReachedComment, err error) (*v1.CommentView, error) {
 	if err != nil {
@@ -116,7 +128,7 @@ func threadReply(t biz.ReachedThread, err error) (*v1.CommentThread, error) {
 }
 
 func commentView(c biz.ReachedComment) *v1.CommentView {
-	view := &v1.CommentView{Id: c.ID, ThreadId: c.ThreadID, Author: knownPerson(c.Author), Body: c.Body, Mentions: textMentions(c.Mentions), Attachments: textAttachments(c.Attachments),
+	view := &v1.CommentView{Id: c.ID, ThreadId: c.ThreadID, Author: knownPerson(c.Author), Automation: automationSource(c.Automation), Body: c.Body, Mentions: textMentions(c.Mentions), Attachments: textAttachments(c.Attachments),
 		IsEdited: c.Edited(), IsDeleted: c.Deleted(), CanEdit: c.Editable, CanDelete: c.Deletable, CanReact: c.Reactable,
 		Assignment: assignmentView(c.Assignment), CanAssign: c.Assignable, CanComplete: c.Completable, CanConvert: c.Convertible,
 		CreatedAt: timestamppb.New(c.CreatedAt), UpdatedAt: timestamppb.New(c.UpdatedAt)}
@@ -153,6 +165,17 @@ func commentThread(t biz.ReachedThread) *v1.CommentThread {
 		IsPinned: t.PinnedAt != nil, ResolvedBy: knownPerson(t.ResolvedBy), CanPin: t.Pinnable, CanResolve: t.Resolvable}
 	if t.ResolvedAt != nil {
 		view.ResolvedAt = timestamppb.New(*t.ResolvedAt)
+	}
+	if t.Passage != nil {
+		view.Passage = passageView(*t.Passage)
+	}
+	return view
+}
+
+func passageView(p biz.ReachedPassage) *v1.PagePassage {
+	view := &v1.PagePassage{Id: p.ID, Quote: p.Quote}
+	if at := p.Place; at != nil {
+		view.Place = &v1.PagePassage_Whereabouts{Revision: int32(at.Revision), From: int32(at.From), To: int32(at.To), Start: at.Anchor.Start, End: at.Anchor.End, Text: at.Text}
 	}
 	return view
 }

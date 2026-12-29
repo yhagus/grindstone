@@ -5,7 +5,7 @@ import { accessManagementMessages } from "~/messages/accessManagement";
 import { trashMessages } from "~/messages/trash";
 
 /**
- * Restores a folder or list to another place in its project. `refusal` is why it could not return to its
+ * Restores a folder, list or page to another place in its project. `refusal` is why it could not return to its
  * former one. The choices always follow the tree, so whatever is gone from it can no longer be chosen.
  */
 const props = defineProps<{
@@ -38,6 +38,7 @@ const placeId = computed({
 const reason = computed(() => {
   const { parentClosed, parentForbidden, parentUnavailable } = messages.value.restore;
   if (rejectedFields(props.refusal).includes("parentId")) return parentClosed;
+  if (isRefusal(props.refusal, "PAGE_OWNER_EXCLUDED")) return describeApiError(props.refusal);
   return isRefusal(props.refusal, "AUTH_FORBIDDEN") ? parentForbidden : parentUnavailable;
 });
 
@@ -49,8 +50,12 @@ const placeError = computed(() => {
   const isGone =
     isRefusal(error.value, "RESTORE_PARENT_UNAVAILABLE") ||
     rejectedFields(error.value).includes("parentId");
-  if (isGone) return messages.value.restore.placeUnavailable;
-  if (isRefusal(error.value, "AUTH_FORBIDDEN")) return messages.value.restore.placeForbidden;
+  const { placeUnavailable, placeForbidden, sharingNeeded } = messages.value.restore;
+  if (isGone) return placeUnavailable;
+  if (isRefusal(error.value, "AUTH_FORBIDDEN")) {
+    return props.item.kind === "page" ? `${placeForbidden} ${sharingNeeded}` : placeForbidden;
+  }
+  if (isRefusal(error.value, "PAGE_OWNER_EXCLUDED")) return describeApiError(error.value);
   return undefined;
 });
 const problem = computed(() =>

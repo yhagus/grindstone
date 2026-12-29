@@ -125,7 +125,8 @@ The browser tests also need the tools that [Browser tests](#browser-tests) lists
 images with Docker Compose. This section is for another way to run them.
 
 `make image` builds a distroless image (override the tag with `IMAGE=`)
-holding every command below `cmd/` and `configs/`. It
+holding every command below `cmd/` and `configs/`, and in `/app/licenses` the
+license of the fonts that the server embeds. It
 runs as a non-root user with `APP_ENV=production`, so it refuses to start
 with missing secrets, placeholders or development defaults, and ignores
 `.env`. Supply settings through the environment, for example
@@ -187,7 +188,8 @@ docker run -d --name web -p 127.0.0.1:8000:8080 \
 
 Set `CORS_ORIGINS` in both cases, because production refuses its local
 default. Pages of any other origin can neither use a session nor read an
-answer. The hosts must share a site: the refresh cookie is `SameSite=Strict`.
+answer. Those of a listed one can also read the headers `Content-Disposition` and
+`Retry-After`. The hosts must share a site: the refresh cookie is `SameSite=Strict`.
 
 Production also marks that cookie `Secure`, so browsers keep it only over
 HTTPS. Chromium makes an exception for `localhost`: the tests sign in there
@@ -542,8 +544,8 @@ navigation of their own in each workspace, which ends with the membership.
 | `sidebarWidth` | `316` | 200 to 480 CSS pixels |
 | `collapsed` | `false` | |
 | `collapsedGroups`, `hiddenSections`, `sectionOrder` | `[]` | Up to 100 different names each, which the web application chooses: up to 64 letters, digits, `.`, `_`, `:` and `-` |
-| `favorites` | `[]` | Up to 50 different `{"type": "destination", "id": "home"}`, in the order of the member. The other types are `project`, `folder` and `list`, with a UUID as the ID |
-| `expandedBranches` | `[]` | The IDs of up to 500 different projects and folders that are open in the sidebar |
+| `favorites` | `[]` | Up to 50 different `{"type": "destination", "id": "home"}`, in the order of the member. The other types are `project`, `folder`, `list` and `page`, with a UUID as the ID |
+| `expandedBranches` | `[]` | The IDs of up to 500 different projects, folders and pages that are open in the sidebar |
 
 - A list replaces the former one, and `[]` clears it.
 - The destinations are `home`, `inbox`, `my-work`, `projects`, `timesheets`, `members`, `access` and `trash` for every member, `roles` for
@@ -552,7 +554,7 @@ navigation of their own in each workspace, which ends with the membership.
   `custom-fields` for whoever holds `field.manage`,
   `recurring-work-items` for whoever holds `recurring_work_item.manage` anywhere,
   and `settings` for whoever holds `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
-- A project, folder or list can be a favorite of whoever can open it. A list follows the
+- A project, folder, list or page can be a favorite of whoever can open it. A list follows the
   folder or project it is in, also after a move.
 - Answers leave out favorites that the caller may not open now. They stay saved and
   return with the access. Saving one answers 400 `VALIDATION_FAILED` on
@@ -666,7 +668,7 @@ A project arranges its lists in folders of any depth. The paths follow
 
 | Operation | Permission | Does |
 | --- | --- | --- |
-| `GET …/tree` | Member | Shows every project, folder and list that the caller finds, with the number of lists in each |
+| `GET …/tree` | Member | Shows every project, folder and list that the caller finds, with the number of lists in each, and their [pages](#pages) |
 | `GET …/projects/{projectId}/lists` | Reaching the project | Lists the lists that the caller sees at any depth, in the order of the tree |
 | `POST …/projects/{projectId}/folders` with `{"name": "Design", "parentId": "<folder ID>"}` | `folder.create` at the parent | Creates a folder, last among its neighbors. Without `parentId` it is at the root |
 | `GET …/folders/{folderId}` | Reaching it | Shows a folder with its ancestors |
@@ -694,17 +696,340 @@ A project arranges its lists in folders of any depth. The paths follow
   also for a `beforeId` that the caller does not see at the destination. A move
   changes `updatedAt` of what moved, not of its neighbors.
 
+#### Pages
+
+A page lies directly in a project or folder, or below another page, at any depth. Its ID never changes, so a link keeps working after a
+move. The paths follow `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/pages?query=plan` | Member | Finds pages by a part of their title or of the [text on them](#writing-on-pages), in the order of the titles. The text is a few seconds behind |
+| `POST …/pages` with `{"title": "Plan", "parentKind": "folder", "parentId": "<ID>"}` | `page.view` and `page.create` at the parent | Creates a page that the caller owns, last among its neighbors. `parentKind` is `project`, `folder` or `page`. With `"visibility": "private"` nobody else ever sees it, and with a `templateId` it starts as a copy of a [template](#page-templates) |
+| `GET …/pages/{pageId}` | `page.view` | Shows a page with its ancestors and with what the caller may do in `permissions` |
+| `GET …/pages/{pageId}/mentionable-members?query=ada` | `page.comment` or `page.edit` | Lists the members who can view the page now, by name: those whom its text and comments can mention, and to whom a comment there can be assigned. `query` is a part of the name or address |
+| `PATCH …/pages/{pageId}` with `{"updatedAt": "<updatedAt>", "title": "Plan"}` | `page.edit` | Changes the given fields |
+| `POST …/pages/{pageId}/move` with `{"updatedAt": "<updatedAt>", "parentKind": "page", "parentId": "<ID>", "beforeId": "<ID>"}` | `page.edit` on it, `page.view` and `page.create` at another parent | Moves it with everything below, also to another project. Without `beforeId` it becomes the last |
+| `GET …/pages/{pageId}/sharing` | `page.share` | Shows who can open it |
+| `PUT …/pages/{pageId}/sharing` with `{"updatedAt": "<updatedAt>", "visibility": "restricted", "people": [{"id": "<user ID>", "permissions": ["page.edit"]}]}` | `page.share` | Chooses who can open it |
+| `DELETE …/pages/{pageId}` | `page.delete` on it and each page below | Moves it to the [Trash](#trash) with everything below |
+| `GET …/recent-pages`, `PUT …/recent-pages/{pageId}` | Member, `page.view` | Lists the pages that the caller opened, the latest first, and remembers one. Nobody else sees them |
+
+| `visibility` | Who can open the page |
+| --- | --- |
+| `inherited` | Whoever can open the page above it, when that or one further up is private or restricted. Otherwise whoever holds `page.view` in the folder or project |
+| `private` | The owner alone. No role helps, nor does being the owner of the workspace |
+| `restricted` | The owner and the members in `people`, whatever roles they or others hold |
+
+- `page.view`, `page.create`, `page.comment`, `page.edit`, `page.share` and `page.delete` are separate, in a role as well as for a person
+  selected in `people`. Everybody selected may view the page, and whoever may edit it may also add pages below. The owner may do everything with
+  a page that they can open. There is no permission and no visibility to publish a page.
+- A page that the caller may not view answers 404 `NOT_FOUND`, like an unknown one. A page that they may view without the permission they
+  need answers 403 `AUTH_FORBIDDEN`.
+- The nearest page that is private or restricted decides alone, for itself and everything below that inherits, whoever wrote it. A page below
+  can choose another audience, also a wider one. Its readers see a hidden page above as a path: `pathOnly` is true, without a title.
+- A person selected needs no role where the page lies. The project and the folders above are paths for them then. They have to be a member with
+  an enabled `staff` identity, and the end of the membership ends the selection.
+- A move keeps the `visibility` of the page and the people selected for it. A page that inherits follows what is above it at the new place. When
+  others can view it there, or not all who could, the move needs `page.share` as well. The reason can be a private or restricted page, a restricted
+  folder, other roles or another project. Between places with the same readers `page.edit` is enough, unless a private or
+  restricted page decides at one of them and gives somebody other rights.
+- A move by somebody else that would take the view of a page from its owner, or that of a page below from theirs, answers 409
+  `PAGE_OWNER_EXCLUDED`. Select them for the restricted page there first, or give them a role in the folder.
+- Nobody hands out more than they hold on the page: 403 `DELEGATION_EXCEEDED`. This also counts what members get back from their roles when a page
+  inherits again. Only the owner can make a page private. Somebody else who restricts it and is not in `people` keeps what they hold.
+- A parent that the caller cannot open answers 400 `VALIDATION_FAILED` on `parentId`, and the page itself or one below it 409
+  `MOVE_INTO_DESCENDANT`. Pages have an order of their own beside folders and lists, which `beforeId` cannot name.
+- `updatedAt` says what an edit, move or share started from. The conflict is 409 `PAGE_CHANGED`, also for a `beforeId` that the caller does
+  not see at the destination. A change leaves `updatedAt` of the pages around and below alone.
+- The audit trail names a page by its ID only, because its readers may not know the title.
+
+`RequirePage` in `internal/biz/page.go` says what somebody may do on a page now, by the rules of `DecideOnPage`. Everything that shows or changes a page, or
+something that belongs to one, asks there. A list, count or search starts at `VisiblePages` in `internal/data/page.go`, which repeats these
+rules in SQL. `settleBranch` there keeps the project, the scope and the audience of a branch up to date.
+
+#### Writing on pages
+
+`GET …/pages/{pageId}/content` reads what is on a page for whoever holds `page.view`: `content` in the JSON form of the
+[Tiptap](https://tiptap.dev) editor, `text` with one line for each block, and the `revision`. Every stored edit adds one to the revision,
+and a page that nobody wrote on has 0. Edits do not change `updatedAt`, on which changes of the title build. They are not in the audit trail.
+
+People write through a WebSocket at `GET …/pages/{pageId}/live`, one for each open page. Several can write at once and offline. The content is a
+[Yjs](https://docs.yjs.dev) document with the root `default`, as Tiptap's Collaboration extension uses it.
+
+**Messages.** Each is one binary frame: a type as a variable-length integer, then the content. The types and encodings are those of
+y-websocket with Yjs updates in format V1, and the authentication and acknowledgement of Hocuspocus without its document name.
+
+| Type | Message | Direction | Content |
+| --- | --- | --- | --- |
+| 0 | Sync | both | y-protocols sync step 1 (0), step 2 (1) or update (2) |
+| 1 | Awareness | both | y-protocols awareness update |
+| 2 | Authentication | to the server | 0 and the access token |
+| 2 | Authentication | to the client | 2 and `read-write` or `readonly` |
+| 8 | Status | to the client | 1 for a stored edit. 0 and a reason as a string for a refused one |
+
+1. The client sends its access token within 5 seconds and before anything else. The token belongs there only, never in the address.
+2. The server answers with the scope. It asks an editor for what it lacks with step 1.
+3. The client sends its own step 1 and its awareness state, and gets step 2 with what it lacks.
+4. An editor answers the step 1 of the server with step 2, and only then sends updates. It computes that before it applies anything that the server
+   sent later, such as its step 2: a Yjs document forgets the text in a block that is gone, and the server could no longer
+   [recover](#page-versions) it.
+5. The server answers each step 2 and update of the client with one status, in the order in which they came.
+
+**Saved or not.** An edit counts as unsaved until its status 1, which means that PostgreSQL has committed it. When a connection ends, treat edits
+without a status as unsaved. The next step 2 carries them again, and one that is stored already changes nothing.
+
+**Refused.** After a status 0 the server refuses every update until it gets a step 2 with everything it lacks. Compute that from the vector of its
+last step 1. The document of the client keeps what was refused.
+
+| Reason | Meaning | What a client does |
+| --- | --- | --- |
+| `READ_ONLY` | The user may not edit the page now, or its project is archived | Shows it as unsaved. A new scope follows, and with `read-write` a step 1 |
+| `RESYNC` | The server lacks an earlier edit | Sends step 2, at the latest when the server asks for it |
+| `INVALID_CONTENT` | The page would have something that the editor does not know | Says that it cannot be saved. Undo it and send step 2, or load the page again |
+| `PAGE_TOO_LARGE` | The page would take more than `PAGE_MAX_SIZE_KB` | Says so. Sends step 2 after the user deleted something |
+| `CLIENT_ID_TAKEN` | The Yjs client ID belongs to another author of the page | Copies what is unsaved into a document of its own |
+
+- The server sends the scope again whenever it changes. Make the editor read-only with `readonly`.
+- Send a new access token on the open connection before the former one expires. The answer is the scope. The token has to belong to the same session
+  and identity.
+- An awareness state keeps its `cursor` only. The server adds `user` with the `id`, `name` and `color` of the session, so nobody can pose as another.
+  There are no profile pictures. Raise the clock of the own state after a reconnect, or the others ignore it. Readers take part too.
+- A client ID belongs for good to whoever wrote under it first on a page. Yjs would take the edits of a second one for repeats and drop them.
+- `biz.pageNodes` and `biz.pageMarks` list the nodes, marks and attributes that a page can have. An extension of the editor needs an entry there first,
+  and one in `kinds` of the [page editor tests](#page-editor-tests).
+- Join the keystrokes of about 50 ms into one update. Each is a transaction.
+
+| Close code | Meaning | What a client does |
+| --- | --- | --- |
+| 4400 | A message has no meaning, or an update cannot be read or has new content of more than 100 Yjs client IDs | Nothing: this is a mistake in the client |
+| 4401 | No valid access token in time, it expired, or it belongs to another session or identity | Refresh the token and connect again |
+| 4403 | The session ended, changed its identity, or lost the account | Connect again only with a token issued afterwards |
+| 4404 | The user may not view the page, it is in the Trash, or there is none | Close the page |
+| 4408 | The client reads too slowly | Connect again |
+| 4409 | Another user holds the Yjs client ID of an awareness state | Connect again with a new document |
+| 4429 | The user has 20 pages open on this replica, or the connection sent more than `PAGE_MESSAGE_LIMIT` | Connect again after a minute. What is unsaved goes with the next step 2 |
+| 4503 | The server stops, or cannot reach the database | Connect again after a growing, random delay |
+| 1009 | A message is longer than `PAGE_MAX_SIZE_KB` and 64 KiB, or than 16 KiB before the authentication | Says that the edit is too large |
+
+**Storage.** `page_updates` holds numbered updates and `page_documents` a snapshot of the earlier ones. The rights and the session are checked in the
+transaction that stores an edit, so a revocation that is committed stops every later one, even when Redis is down. An edit waits for each change of the
+workspace that asked before, so people who write without a pause cannot put a revocation off. Nobody gets an edit before it is
+committed. Other replicas learn from `live:changes` that a page has a new revision and read it from PostgreSQL. Every 5 seconds a replica compares its open
+pages with the database, for lost announcements and expired sessions. `live:presence` carries participants, which nothing stores.
+
+`biz.PageContents` is how the rest of the application gets at the content. `Read` returns it at one revision. `Write` makes another content current as one
+more change, which open editors receive. It leaves the blocks at the top alone that stay the same. When it removes others, it keeps the document from before
+in `page_replacements`, with which `internal/biz/page_recovery.go` brings back what somebody still writes there. `internal/document` is the only
+package that knows the Yjs library, `github.com/Deln0r/ygo`. Run `make -C prototypes/collaboration compare` before you upgrade it. This edits 1,000
+random pages in Yjs and fails when the library, set up as `internal/document` does, shows another content. It takes about a minute and needs Node.js and pnpm.
+
+#### What a page can hold
+
+The nodes have the names and attributes of Tiptap 3.35.3 where it has them. A client sends no attribute that is null.
+
+| Node | Holds | Attributes |
+| --- | --- | --- |
+| `paragraph`, `heading` | inline nodes | `heading`: `level` 1–6 |
+| `bulletList`, `orderedList` | `listItem`, which holds blocks | `orderedList`: `start`, `type` |
+| `taskList` | `taskItem`, which holds blocks | `taskItem`: `checked`, a boolean |
+| `table` | `tableRow` with `tableHeader` and `tableCell`, which hold blocks | Of a cell: `colspan` and `rowspan` 1–1000, `colwidth` as a list of 0–10000, `align` as `left`, `center` or `right` |
+| `details` | `detailsSummary` with text and `detailsContent` with blocks | `open`, a boolean |
+| `callout` | blocks | `kind`: `info`, `success`, `warning` or `danger` |
+| `blockquote`, `horizontalRule` | blocks, nothing | |
+| `codeBlock` | text without marks | `language` |
+| `diagram` | text without marks: the source that the browser draws | |
+| `image`, `video` | nothing | `attachmentId`, `alt`, `width` in pixels 1–10000 |
+| `file` | nothing | `attachmentId` |
+| `mention`, inline | nothing | `id` of a user, `mentionSuggestionChar`: `@` |
+| `pageReference`, `workItemReference`, inline | nothing | `id` |
+
+- An ID is a UUID in lower case. There is no attribute for a name, a title or an address: it would grow stale, and tell readers what they may not
+  know. A `mention` with a `label` and an `image` with a `src` are refused as `INVALID_CONTENT`.
+- `GET …/pages/{pageId}/references` names what the content refers to, for whoever holds `page.view`. Each entry has a `kind` (`user`, `page`,
+  `work_item` or `attachment`), the `id` and `available`. What the caller may see now also has its present `name`, a work item its `key` and a file its
+  `contentType` and `sizeBytes`. Everything else is only not available, and an ID that nothing has looks the same.
+- A page or work item is available to whoever may view it. A person is while they can open the page, as in the
+  [texts of work items](#text-with-mentions-and-files). A file is when it belongs to the page, so the ID of a file elsewhere leads nowhere.
+- No reference gives access to anything. Read the references again after `pages`, work item and `refresh` messages of the [live updates](#live-updates).
+- `text` has `@…` for a mention, `…` for a page or work item and the `alt` of an image or video.
+
+Files of a page follow the rules of the [attachments](#attachments) of a work item, under `…/pages/{pageId}/attachments`. Seeing them needs
+`page.view`. Adding one needs `page.edit` or, for the [discussion](#discussions-of-pages), `page.comment`, and `attachment.create` as well while the roles decide
+about the page. The audience of a private or restricted page replaces the roles, so there the first is enough. A page has up to
+200 files. Those of people who may not edit it now can be at most 100 of them, all together, so there is always room for whoever writes the page. Beyond either limit adding
+fails with 409 `ATTACHMENT_LIMIT`. A file that is removed from the text stays with the page until its purge, because an
+undo or an earlier version can bring it back.
+
+`resolvePageReferences` in `internal/biz/page_references.go` is the only way from an ID on a page to a name.
+
+#### Discussions of pages
+
+A page has the [discussion](#comments) of a work item, with [follow-ups](#follow-up-of-a-comment), under `/api/v1/workspaces/{workspaceId}/pages/{pageId}`: the same
+operations, bodies, replies and conflicts, from `GET …/comment-threads` to `POST …/comments/{commentId}/work-items`. These differ:
+
+- Everything needs `page.view`. Taking part, reacting and assigning need `page.comment`, where a work item asks for `comment.create`.
+- Moderating means to change or delete what others wrote, to pin, and to resolve the threads of others. While the roles decide about the page it needs `comment.moderate` there, and
+  on a private or restricted page `page.delete`. The owner of the page always may.
+- A page has no history, and its discussion leaves `updatedAt` alone. Only 409 `PROJECT_ARCHIVED` closes it.
+- A work item from a comment names a `sourcePage` with `id`, `title` and `comment` instead of a `sourceComment`, for whoever may view the page now.
+
+**Selected text.** `POST …/comments` with `"passage": {"start": "<Base64>", "end": "<Base64>"}` starts a thread about a selection. Each end is a position in the Yjs document of the
+page: the bytes of `Y.encodeRelativePosition`, in standard Base64. With y-prosemirror that is
+`Y.encodeRelativePosition(absolutePositionToRelativePosition(selection.from, fragment, mapping))`, and the same for `selection.to`. Create it only once the text is
+[saved](#writing-on-pages): 400 `VALIDATION_FAILED` on `passage` tells that the stored page has no text between the two.
+
+| Of `passage` in a thread | Meaning |
+| --- | --- |
+| `quote` | The first 1000 characters of what was selected. It stays whatever becomes of the page |
+| `place` | Where the text is now. Absent once it is gone |
+| `place.revision`, `place.from`, `place.to` | Positions in the `content` of that revision, as ProseMirror counts them |
+| `place.start`, `place.end` | The same as relative positions, for an open editor. They follow the text without another request |
+| `place.text` | The first 1000 characters of the passage as it is now |
+
+- A passage follows its text through edits before, inside and after it, by everybody and after a restart. Text beside it stays outside. When a part is deleted, the rest is the passage.
+- Yjs loses a position when an editor writes a block anew, which it does to split a paragraph, and when an earlier version comes back. Then the passage is
+  where its words stand with the same 32 characters before or after them, and with the same nearest word on the other side. Spaces and the ends of blocks do not count. Where the page
+  began or ended beside the passage, that alone proves nothing. The [upkeep](#upkeep-of-pages) keeps these up to date and ties the passage to its new block. When the
+  words are gone, or stand in several such places, there is no `place`, until they come back.
+- Similar text is not taken for the passage. With "The budget is TBD today" and "The owner is TBD today" on the page, the "TBD" of one could pass for that of the other, so all 32 characters on both sides have to be
+  the same. That also holds once the upkeep noticed that a passage is gone. When a place has all of that on one side already, as in a repeated table row, only the Yjs positions lead to the passage. The upkeep notes
+  which of these applies, so a similar text that somebody writes and the deletion of the passage in the same `PAGE_UPKEEP_INTERVAL` can still mislead it.
+- Up to 500 threads of a page can be about a text of it, and up to 500 work items can come from one. Beyond that a selection fails with 400 `VALIDATION_FAILED` on `passage`, and a
+  thread without a passage still works. Deleting a thread or purging a work item makes room.
+- `GET …/pages/{pageId}/passages/{passageId}` answers one passage alone. That of a thread has the ID of its first comment.
+- `POST …/pages/{pageId}/work-items` creates a work item from a selection, with the body of a [conversion](#follow-up-of-a-comment) and the `passage`. It needs `page.view` and what the
+  creation needs in the list, and leaves the page as it is. The `conversionKey` works as for a comment. The work item names the `sourcePage` with `id`, `title` and `passage`,
+  which has an `id` and the `quote`, for whoever may view the page now. The description gets nothing by itself, so that nobody copies the text for other readers by accident.
+
+**News.** `PUT …/pages/{pageId}/subscription` makes the caller follow a page, `DELETE` ends that, and `GET` tells `isFollowing`. All need `page.view`. Whoever creates a page, comments on it, is assigned
+to a comment or is mentioned there follows it already, unless they stopped. Followers hear of comments and resolved threads, and not of edits. The [inbox](#inbox) names the `page` instead of
+an `item`. The settings for the project of the page count.
+
+A mention in the text of a page tells the person once, although each keystroke is saved. The upkeep compares the mentions with those of its last round, and records a `page.mentioned` event for whoever the
+page mentions more often than before. So moving or splitting a block brings no news, and a second mention does. Removing a mention and writing it again after a round counts as a new one. The author is
+whoever wrote the node. A mention from a template or an earlier version has none. Whoever cannot open the page at that moment never hears of it.
+
+`internal/biz/subject.go` says what a work item and a page have in common here, and both share one use case, `CommentUsecase`. Their comments share the table `work_item_comments`.
+
+#### Exports of pages
+
+`GET …/pages/{pageId}/export?format=markdown` or `format=pdf` downloads the page for whoever holds `page.view`. The reply is the file itself, with a
+name from the title in `Content-Disposition`. It has every edit that an editor was told is stored. Nothing is stored for it, so there is no link that
+could outlive the access.
+
+- References are resolved for the caller at that moment, as in `/references`. Whatever they may not see is only `(not available)`: no name, key,
+  ID or alternative text.
+- Pages, work items and files lead to the application, which asks for a sign-in and checks the access again. A file leads to the address of its page,
+  because a signed link to its bytes would expire after 60 seconds.
+- The words that a file adds are English or Indonesian, as the caller chose in the preferences, or else in `Accept-Language`.
+
+| On the page | Markdown (GitHub Flavored) | PDF |
+| --- | --- | --- |
+| Table | One line for each row, with `<br>` between the lines in a cell. A merged cell has its text in the first place that it covers, the others are empty | Merged cells as on the page. With more columns than fit, the cells go below each other |
+| Callout | An alert, such as `> [!WARNING]` | A colored box with its kind |
+| Collapsible section | A bold title and a quote | A bold title and its content, always open |
+| Diagram | Its source as `mermaid` code, with a line that says so | Its source as code, with a line that says so |
+| Image | Its name | The image. AVIF, a broken image and one beyond the limits are named with the reason |
+| Video, file | Its name | Its name |
+| Underline | Left out, for Markdown has none | Shown |
+
+Text is escaped, so nothing on a page becomes other Markdown, HTML or a link. Where Markdown cannot express bold or italic text, as in the middle of
+some words, the format goes and the text stays.
+
+The PDF embeds [DejaVu](https://dejavu-fonts.github.io), whose license is in `internal/export/LICENSE-DejaVu`, and in the production image in
+`/app/licenses/LICENSE-DejaVu`. The font has Latin, Greek, Cyrillic,
+Armenian, Georgian and many symbols. A character of another script, such as Chinese, Arabic, Hebrew or an emoji, stands there as its Unicode code, for
+example `[U+4E2D]`, and the file begins with a line that says so. Markdown has every character as written.
+
+`PAGE_EXPORT_TOO_LARGE` (409) refuses a file above `PAGE_EXPORT_MAX_MB`, or one that takes longer than `REQUEST_TIMEOUT`. `PAGE_EXPORT_BUSY` (503, with
+`Retry-After`) refuses one while the server writes `PAGE_EXPORT_CONCURRENCY` others. A new node of the editor needs a case in `block` of both
+`internal/export/markdown.go` and `internal/export/pdf.go`, and in `flat` of the former for cells.
+
+#### Page templates
+
+A template is what new pages can start with, in the whole workspace or in one project. The paths follow
+`/api/v1/workspaces/{workspaceId}/page-templates`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …?parentKind=folder&parentId=<ID>` | `page.view` and `page.create` at the parent | Lists the templates of the workspace and of the project, by name. Without the parent those that the caller manages |
+| `GET …/{templateId}/content?parentKind=folder&parentId=<ID>` | The same | Reads the `content` with its `references` |
+| `POST …/{templateId}/attachments/{attachmentId}/download-link` with `{"parentKind": "folder", "parentId": "<ID>"}` | The same | Answers with a link for a file of the template |
+| `POST …` with `{"projectId": "<project ID>", "name": "Requirements", "description": "", "pageId": "<page ID>"}` | `project.update` there, or `workspace.update` without `projectId`, and a view of the page | Adds a template with a copy of what is on the page now. Without `pageId` it is empty |
+| `PATCH …/{templateId}` with `{"updatedAt": "<updatedAt>", "name": "Needs", "pageId": "<page ID>"}` | The same | Changes the given fields. `content` in place of `pageId` replaces the document |
+| `DELETE …/{templateId}` | The same | Deletes the template |
+
+- A page from a template is a document of its own. Later changes of the page, of the template and of the page behind that do not reach each other.
+- A template and each page from it get attachments of their own, which share the bytes. The [cleanup](#cleanup-of-the-object-storage) removes these
+  with the last one, and they count once for the quota.
+- Whoever can start a page can read the template, also when it came from a page that is private. What it refers to stays as an ID, which tells each
+  reader no more than on a page.
+- `content` can use the files that the template has. Those that it no longer names leave the template. To add one, attach it to a page and name that.
+- A `templateId` that the place does not offer answers 400 `VALIDATION_FAILED`, like the 101st template of a project or workspace on `name`. The
+  conflict of an edit is 409 `PAGE_TEMPLATE_CHANGED`. The [audit trail](#audit-records) records changes of templates.
+#### Page versions
+
+A version is a state of a page that people can read, compare and restore. It holds the content itself, so nothing that happens to the stored
+updates changes it. The paths follow `/api/v1/workspaces/{workspaceId}`. What a caller may not view answers 404.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/pages/{pageId}/versions` | `page.view` | Lists the versions, the latest first, with `page` and `limit` |
+| `POST …/pages/{pageId}/versions` with `{"name": "Draft"}` | `page.edit` | Names what is on the page now, with every edit that has status 1 |
+| `GET …/pages/{pageId}/versions/{versionId}` | `page.view` | Reads a version: `version`, `content`, `text` and `references` |
+| `PATCH …/pages/{pageId}/versions/{versionId}` with `{"name": "Final"}` | `page.edit` | Renames a version. An empty name takes it away |
+| `DELETE …/pages/{pageId}/versions/{versionId}` | `page.delete` | Removes a version for good |
+| `POST …/pages/{pageId}/versions/{versionId}/restore` with `{"revision": 12}` | `page.edit` | Makes the content of a version current |
+| `GET …/pages/{pageId}/comparison?from=<versionId>&to=<versionId>` | `page.view` | Says what changed. Without `to` it compares with the page as it is now |
+| `GET …/page-version-settings` | membership | Shows how many days versions without a name stay |
+| `PATCH …/page-version-settings` with `{"retentionDays": 30}` | `workspace.update` in the whole workspace | Changes that, 1 to 3650 days, also for versions that exist |
+
+- `kind` is `automatic`, `named`, `restored` or `recovered`. `restoredFrom` names the version that a restored one repeats. `authors` wrote since the
+  version before. `revision` is that of the page when it had the content.
+- **Automatic versions.** A worker makes one `PAGE_VERSION_AFTER` after the first edit that no version has, or after `PAGE_VERSION_AFTER_EDITS` edits. A
+  page with the content of its latest version gets none.
+- **Naming.** When the latest version holds what is on the page, that one gets the name, so a repeated request changes nothing. If it has another name
+  already, the answer is 409 `PAGE_VERSION_NAMED`: rename it instead.
+- **Restoring.** The former content becomes one more change of the page, which open editors receive. What was there before stays as the version before,
+  with every edit that was stored until then. Blocks that are the same in both stay as they are, with the cursors and edits in them.
+- **Late edits.** Somebody who does not know of a restoration yet, or is offline, can still write in a block that it replaced. The page does not
+  show that. It goes into a version of the kind `recovered`: the page as it was before the restoration, with these edits. One such version gathers the
+  late edits of everybody after one restoration, so its content and `revision` can still change. `authors` are those who wrote them. Once
+  somebody names or restores it, it stays as it is, and later edits get another one with everything gathered so far, also after
+  somebody deleted it. It is never the latest version. Its
+  retention counts from the last edit in it.
+- A late edit is only recovered within the retention after the restoration. A block that a person deletes takes simultaneous edits with it, as always
+  in Yjs. A character that a late author typed and deleted again in a later message can still be in the recovered version.
+- `revision` is optional and says what the caller decided on. When the page has another one, the answer is 409 `PAGE_CHANGED`. A page that has the content
+  already stays as it is, so a repeated request gets the version that the first one made.
+- **References.** A version and a comparison have the `references` that `/references` has for the page: what the version, or either side of the
+  comparison, refers to, for this caller at this moment. A file that the text no longer names is still available, because it stays with the page.
+- 409 `PAGE_VERSION_UNUSABLE` means that a page cannot hold the content any more, for example after `PAGE_MAX_SIZE_KB` was lowered.
+- **Retention.** A version with a name stays until somebody deletes it, and so does the latest one. Any other goes once the retention is over, 90 days
+  by default. That counts from the moment when a later version replaced it as the latest, or when it lost its name after that. `expiresAt` tells when.
+- An archived project refuses changes with 409 `PROJECT_ARCHIVED`, and its versions stay readable. The Trash keeps the versions of a page, and a purge
+  removes them.
+- Every change is in the audit trail, with IDs and without names. Viewers get the live message `pages` when the versions of a page change.
+
+**Comparison.** `blocks` lists the blocks of both states in their order. `change` is `unchanged`, `added`, `removed` or `changed`. The `node` of a changed
+block has its type and attributes, and `former` the earlier ones when they differ. What it holds is in `children` when that is blocks, such as
+the rows of a table or the items of a list, and in `text` otherwise. `text` has pieces with a `change` of their own, word by word. `changed` there means
+the same text in another format, which `former` shows. `simplified` is true when the states differ too much to compare them wholly in a short time. Some
+blocks then count as removed and added although parts of them are the same. `toRevision` is the later revision. Send it with a
+restoration to restore only what the user saw.
+
 #### Trash
 
-A deletion moves a project, folder or list to the Trash with everything in it, and a work item with its sub-items. It can be restored until the
+A deletion moves a project, folder or list to the Trash with everything in it, a work item with its sub-items, and a [page](#pages) with the pages below. It can be restored until the
 retention of the workspace is over or somebody purges it. The paths follow `/api/v1/workspaces/{workspaceId}`.
 
 | Operation | Permission | Does |
 | --- | --- | --- |
 | `DELETE …/projects/{projectId}`, `…/folders/{folderId}`, `…/lists/{listId}` | `project.delete`, `folder.delete` or `list.delete` there | Moves it to the Trash |
 | `DELETE …/work-items/{itemId}` | `work_item.delete` on it and each sub-item | Moves it to the Trash |
+| `DELETE …/pages/{pageId}` | `page.delete` on it and each page below | Moves it to the Trash |
 | `GET …/trash` | Member | Lists the deletions that the caller may restore or purge, the latest first |
-| `POST …/trash/{deletionId}/restore` with `{"parentId": "<folder ID>"}` | That of the deletion, and `folder.create` or `list.create` at the parent, or `work_item.create` at the list | Brings it back. Without `parentId` it returns to its former place |
+| `POST …/trash/{deletionId}/restore` with `{"parentId": "<folder ID>"}` | That of the deletion, and `folder.create`, `list.create` or `page.create` at the parent, or `work_item.create` at the list | Brings it back. Without `parentId` it returns to its former place |
 | `DELETE …/trash/{deletionId}` | `trash.purge` there | Removes it for good |
 | `GET …/trash-settings` | Member | Shows for how many days the workspace keeps deletions, 30 at first |
 | `PATCH …/trash-settings` with `{"retentionDays": 14}` | `trash.purge` in the whole workspace | Changes that, 1 to 3650 days, also for what is in the Trash already |
@@ -726,11 +1051,16 @@ retention of the workspace is over or somebody purges it. The paths follow `/api
   The history of each gets an entry `deleted` or `restored`. One that went with its list gets none.
 - A work item returns to its own list. While that is in the Trash, or the list of a sub-item that comes along, the restore
   answers 409 `RESTORE_PARENT_UNAVAILABLE`.
+- A page is listed for whoever may view it, by its audience as it is now. Its `parentId` can be a folder or another page of the same project. A
+  restore to another parent that changes who can view it needs `page.share`, and none takes the view from an owner, as for a [move](#pages). A purge
+  needs `trash.purge` in the folder or project.
+- A page is only deleted by somebody who may view and delete every page below it that is not in the Trash yet. Otherwise the answer is 409
+  `PAGE_HIDDEN_SUB_PAGES`, which does not say which. The deletion of a folder or project takes hidden pages along, and so does a purge.
 - A purge of a work item leaves alone what was deleted separately. When a purged list held only a part of a deletion, the rest
   stays in the Trash with deletions of its own, as old as the former one.
 
-A query on projects starts at `currentProjects` and one on folders and lists at `projectNodes`, in
-`internal/data`. Both leave the Trash out, and so do `ActorAccess`, `ActorWorkspaceAccess` and
+A query on projects starts at `currentProjects`, one on folders and lists at `projectNodes` and one on pages at `currentPages`, in
+`internal/data`. All leave the Trash out, and so do `ActorAccess`, `ActorWorkspaceAccess` and
 `VisibleRecords`. `actorAccess` below them does so only when its condition says it.
 
 #### Status categories
@@ -1232,6 +1562,141 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 - A view can be added while the caller finds fewer than 100 in the place, and it has up to 100 shared ones. The conflict of an edit is 409
   `SAVED_VIEW_CHANGED`. The [audit trail](#audit-records) records changes of shared views, but nothing about personal ones.
 
+#### Automation rules
+
+An automation rule says what happens to a work item after an event: a trigger, a filter and actions in their order. It belongs to the workspace, a
+project, a folder or a list, and applies there and to everything below. A worker [runs](#automation-runs) the enabled ones. The paths follow
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/automation-rules?listId=<list ID>` | `automation.view` or `automation.manage` at the place | Lists the rules that apply there, from the workspace down |
+| `POST …/automation-rules` with `projectId`, `name`, `enabled`, `definition`, `grants` and `exclusions` | `automation.manage` at the place, and every grant | Adds a rule, disabled without `enabled` |
+| `GET …/automation-rules/{ruleId}` | `automation.view` or `automation.manage` at its place | Shows a rule |
+| `PATCH …/automation-rules/{ruleId}` with `{"updatedAt": "<updatedAt>", "enabled": true}` | `automation.manage` at its place, and the grants described below | Changes the given fields. `definition` and `grants` replace the whole former ones |
+| `DELETE …/automation-rules/{ruleId}` | `automation.manage` at its place | Deletes the rule |
+| `PUT …/automation-rules/{ruleId}/exclusions` with `{"folderId": "<folder ID>"}`, `DELETE …/automation-rules/{ruleId}/exclusions?folderId=<folder ID>` | `automation.manage` at the branch, or at the place of the rule. `DELETE` also needs every grant of the rule at the branch | Keeps the rule away from a branch, or lets it back |
+| `POST …/automation-rules/preview` with `projectId`, `filter`, `grants` and `exclusions` | `automation.manage` at the place | Finds the work items of a rule that nobody saved |
+| `GET …/automation-rules/{ruleId}/matches?limit=20` | `automation.view` or `automation.manage` at its place | Finds the work items of a saved rule |
+| `POST …/work-items/{itemId}/automation-preview` with `{"event": {"kind": "status.entered", "toStatusId": "<status ID>"}}` | `automation.view` or `automation.manage` at the list, and a view of the work item | Tells what each rule there would do about the event |
+
+- The place is at most one of `projectId`, `folderId` and `listId`, and the workspace without them. It never changes, but a folder or list that moves takes its
+  rules along. A move stays in its project, so these rules reach the same work items as before. The rules above the new place apply there as the roles do. The presets Owner and Admin hold both permissions.
+- `definition` is for example:
+
+```json
+{
+  "trigger": {"kind": "status.entered", "toStatusId": "<status ID>"},
+  "filter": {"all": [{"condition": {"field": "priority", "operator": "is_any_of", "operands": [{"text": "<priority ID>"}]}}]},
+  "actions": [{"kind": "assign", "userIds": ["<user ID>"]}, {"kind": "set_due_date", "days": 1}],
+  "timeZone": "Asia/Jakarta"
+}
+```
+
+| `trigger` | Needs | Waits for |
+| --- | --- | --- |
+| `work_item.created` | Nothing | A new work item |
+| `status.entered` | `toStatusId`, and `fromStatusId` unless any former status will do | A transition |
+| `field.changed` | `field`, the key of a standard or custom field that people edit | Another value |
+
+- `filter` is that of a [query](#queries-of-work-items), without `me`, because a rule has no viewer. Relative dates and days count in `timeZone`. Without
+  a choice it is that of the project, and UTC for the workspace.
+- A rule acts under an automation identity of its own, whoever caused the event. The identity is no user and no member: it cannot sign in and is in no list of people.
+  It holds the `grants` of the rule in its place and below, as those of a role there. They end at a private project and at a restricted folder below the place, and those
+  of a list rule count in that list alone.
+- A grant has the form of one in a role, with the condition `ALL`. `work_item.view`, `work_item.view_field`, `work_item.edit_field` and `comment.create` are possible, and the
+  rule has to hold what it needs:
+
+| For | Grants |
+| --- | --- |
+| Every rule | `work_item.view` |
+| Each field in the filter and the trigger that not everybody sees | `work_item.view_field` for it |
+| `assign` with `userIds` | `work_item.edit_field` for `assignees` and `work_item.view_field` for `primary_assignee` |
+| `comment` with `text` | `comment.create` |
+| `notify` with `userIds` | Nothing |
+| `set_due_date` with `days` after the event | `work_item.edit_field` for `due_date` and `work_item.view_field` for `start_date` |
+
+- Nobody can delegate more than they hold. A grant that is new to a rule needs the same grant of the caller, at the place and wherever the rule reaches below it. Another
+  `definition` needs all that the rule holds afterwards, so nobody can borrow the grants of a rule. The same goes for enabling a rule, and for letting it back into a branch, where the
+  caller needs them. Otherwise it answers 403 `DELEGATION_EXCEEDED`. Taking grants away, disabling, excluding and deleting a rule need only `automation.manage`.
+- Whatever a rule names has to be there and visible to the caller: fields, statuses, people, projects, lists and everything else with an ID. 400 `VALIDATION_FAILED` names everything that is
+  wrong at its position, such as `definition.trigger.toStatusId`, `definition.filter.all.0.condition.operands.0`, `definition.actions.1` or `grants`. What is hidden, of another workspace or
+  unknown gets the same answer.
+- What a rule names can be gone later. `problems` lists the positions then, also of missing grants, and the rule does nothing until somebody repairs it. The
+  [impact](#workflows) of retiring a status names the rules about it as `automationRules` and counts those that the caller may not see in `hiddenAutomationRules`.
+- A rule from a place where the caller may not see any is in the list with `isHidden`, its ID and its state alone, so that they can still exclude their branch. `withheld` lists the parts
+  of a definition that are missing because they name something the caller may not view.
+- `isExcluded` in the list says that the rule leaves out the place that the caller asked about.
+- A preview changes nothing and leaves no trace: no history, no notification and no audit record. It finds only work items that both the rule and the caller may view, with every field in the
+  filter. For an event it judges the filter by the work item as it is now and answers `matched`, `disabled`, `excluded`, `broken`, `other_event`, `conditions_not_met` or, when the
+  answer would tell something hidden, `withheld`.
+- A place has up to 100 rules. The conflict of an edit is 409 `AUTOMATION_RULE_CHANGED`, and an exclusion counts as a change. In an archived project every change answers 409
+  `PROJECT_ARCHIVED`. The Trash hides the rules of a place and brings them back with it. The [audit trail](#audit-records) records every change.
+
+##### Automation runs
+
+A change of a work item and the runs of the rules that wait for it are committed together. A refused change starts nothing: it needs the rights of whoever makes it, whatever a rule could do
+afterwards. For each rule that waits for it where the work item is, the change records a run, and an outbox event of the kind `automation.run`, which a [worker](#background-processing) carries out.
+A rule that is disabled or leaves out the place gets no such event: its run is skipped at once.
+
+- `status.entered` waits for a transition, also in an edit of several work items. A status that is replaced with a change of the workflow or of the list starts no rule. `field.changed` waits for every other
+  way in which a field gets another value.
+- The actions happen in their order, each in a transaction of its own that also stores its result. A run that is taken up again goes on with the first action without a result, so no action has
+  its effect twice, however often a worker fails or stops.
+- Before each action the rule is judged as it is then. The rest is skipped when the rule was deleted, disabled or got another definition, lacks a grant or names something that is gone, when its place or an exclusion
+  no longer lets it reach the work item, when the work item or its project is archived or in the Trash, and when the filter no longer chooses it. The filter does not count for what only the run itself changed.
+- An action that the work item refuses, such as a due date before its start date, fails for good, and the next ones still happen. After any other error the event is delivered again, as every
+  [event](#background-processing) is.
+- The days of `set_due_date` count from the event in the time zone of the rule, also when the run comes late.
+- What a rule does can start other rules. One that ran since the change by a person does not run again, no more than 10 follow one another, and one change by a person causes up to 100 runs.
+- Everything that a rule does goes through the same checks as the change of a person, under the grants of the rule at that moment. The history names `{"kind": "automation"}` with the identity and the name of
+  the rule as the `actor`, a comment has no `author` and a notification no `actor`. All three have `automation` with `ruleId`, `ruleName`, `identityId`, `runId` and the `initiator`, who made the change that
+  began it. This is there for everybody who may view the entry, keeps the name of that time and stays when the rule is deleted. Without the `initiator` their account is deleted. Only who can open the place of
+  the rule learns which one it was. For everybody else, and for all once the place is gone or in the Trash, `automation` has `isHidden` without `ruleId`, `ruleName` and `identityId`, the `actor` has neither `id` nor
+  `name`, and a mail or push message says "An automation".
+- Only who holds `comment.moderate` can edit or delete the comment of a rule, and resolve its thread.
+- `notify` puts a notification of the kind `automation` into the [inbox](#inbox) of each of the people who may view the work item, also of the initiator. It cannot be muted. Followers and new assignees hear of the
+  other actions as of any change.
+
+##### History of automation runs
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/automation-rules/{ruleId}/runs?limit=20&cursor=<nextCursor>` | `automation.view` or `automation.manage` at the place of the rule | Lists the runs of a rule, the newest first |
+| `GET …/work-items/{itemId}/automation-runs?limit=20&cursor=<nextCursor>` | `automation.view` or `automation.manage` at the list, and a view of the work item | Lists the runs of all rules about a work item |
+| `GET …/automation-runs/{runId}` | One of the two, and a view of the work item | Shows a run in full. `runId` is that of `automation` in the history, a comment and a notification |
+
+- A run has the rule and its definition as they were at the event, the event as `activityId` with `happenedAt`, the `initiator`, the automation identity as `identityId`, and its `state`:
+
+| `state` | Means |
+| --- | --- |
+| `pending` | A worker still has to finish it |
+| `done` | Every action had its effect |
+| `failed` | An action was refused, or every attempt met an error: `attempts_exhausted` |
+| `skipped` | It ended before the first action or between two, for its `reason` |
+| `withheld` | The outcome would tell the caller about a field that they may not view on the work item |
+
+| `reason` of a skipped run | Means |
+| --- | --- |
+| `rule_disabled`, `excluded` | The rule was disabled, or left out the place of the work item, at the event or later. Without `attempts` it was at the event |
+| `conditions_not_met` | The filter did not choose the work item, or no longer |
+| `loop`, `chain_limit` | The rule ran before in the same chain, or the chain got too long |
+| `rule_deleted`, `rule_changed`, `rule_broken`, `missing_grant` | The rule is gone, has another definition, names something that is gone, or lacks a grant |
+| `out_of_place`, `work_item_unavailable` | The work item left the place of the rule, or is archived or in the Trash |
+
+- `chain` has the runs that led to this one, the first one first. It is empty when a person made the change.
+- `actions` has the result of each action at its position in the definition: `pending`, `done`, `failed` with the code of the refusal, or `skipped`. `attempt` is the number of the attempt that took it.
+- `attempts` keeps every attempt with its times and its `outcome`: `finished`, `error`, `interrupted` when the worker stopped, `lost` when it was killed, or `running`. `stoppedAtAction` is the position of the
+  action that it did not get past. The next attempt goes on there and changes nothing about the earlier ones, so there is no other way to repeat a run. When no attempt is left the run fails, also when
+  the last worker was killed.
+- Every request applies the rights that the caller has then. A run about a work item that they may not view is missing, and so is one that a change of a field started which they may not view there. Both answer 404.
+  A definition loses the parts in `withheld`, as that of a [rule](#automation-rules) does. When the caller may not view a field in the filter, all results are hidden. The result of `assign` and `set_due_date` is hidden from who
+  may not view both fields that decide about it: the assignees and the primary one, or the start and the due date.
+- A rule from a place where the caller may not see any is hidden in the runs of a work item, with its outcome. In a `chain` such a rule is hidden as well.
+- Who may view a work item but no automation gets 403, and knows of a run what `automation` in the history says.
+- The runs stay when the rule is deleted, with `isDeleted`, for whoever has the permission at its former place. Once that place is gone too, the rule is hidden from everybody. A run goes with its work item.
+  Nothing else ends it: the history has no retention, and a disabled rule adds a skipped run with a copy of its definition for each event that it waits for. So `automation_runs` grows with the work.
+
 #### Live updates
 
 `GET /api/v1/live` opens a WebSocket that tells a client what to read again. It carries IDs and never values: the client
@@ -1246,15 +1711,19 @@ reads those through the operations above, which apply its rights. Every message 
 | The server sends | When |
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
+| `{"type":"pages","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | [Pages](#pages) changed: their title, their place or what the viewer may do there. The viewer may view those in `changed`, and no longer those in `removed`. A page shows the titles of those above it, so read it again when one of its ancestors is in `changed` |
 | `{"type":"comments","workspaceId":"…","changed":["<ID>"]}` | The [discussion](#comments) of these work items changed, and with it their history, but nothing else about them. The viewer may view each |
+| `{"type":"approvals","workspaceId":"…","changed":["<ID>"]}` | An [approval request](#approvals) of these work items is new or changed, and with it their history. The viewer may view each |
+| `{"type":"automation_runs","workspaceId":"…","changed":["<ID>"]}` | An [automation run](#history-of-automation-runs) about these work items began or went on. The viewer may view each, and the automation rules at its place or above |
+| `{"type":"page_comments","workspaceId":"…","changed":["<ID>"]}` | The same for the [discussion](#discussions-of-pages) of these pages |
 | `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
-| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items did at once, those that show them included, or messages were lost |
+| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items or pages did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
   one, and one message can stand for several changes. After a reconnect, read everything again.
-- Whoever begins to [follow](#following-a-work-item) a work item or stops gets it in `changed`, in all of their connections. Nobody else does.
+- Whoever begins to [follow](#following-a-work-item) a work item or a page or stops gets it in `changed`, in all of their connections. Nobody else does.
 - The same goes for whoever has [time](#time-on-work-items) on a work item that changes. Others with a right to it learn of it when they read again.
 - Work items that get an estimate, or go into or out of a cycle or module, are in `changed`. A cycle that starts, closes or hands
   its work on is a `refresh`, because it changes what others count.
@@ -1285,7 +1754,7 @@ listens there. Who may view a work item is read from the database when a replica
 `recordingPool` in `internal/data/recording.go` sees each statement of the application. An operation that writes
 a table which `tableEffects` does not list there causes a `refresh`, so describe a change more precisely where that is too much. One that
 changes sessions names them with `noteSessions`, or else every replica checks all of its connections. A
-new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. Changes made with `psql` announce
+new kind of event gets a field in `biz.WorkspaceChange` and its meaning for a viewer in `liveEvents`. What an [automation rule](#automation-runs) changes is announced like the change of a person, and its runs are in `automation_runs`. Changes made with `psql` announce
 nothing.
 
 #### Drafts and templates
@@ -1491,8 +1960,8 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
 
 The description of a work item and the body of a comment are Markdown, and HTML in them is text. Two kinds of links have a meaning of their own:
 
-- `[@Ada](mention:<user ID>)` mentions somebody who can view the work item: a member with an enabled Staff identity whose roles reach it.
-- `[notes.txt](attachment:<attachment ID>)` refers to a completed file of the same work item.
+- `[@Ada](mention:<user ID>)` mentions somebody who can view the work item or page: a member with an enabled Staff identity.
+- `[notes.txt](attachment:<attachment ID>)` refers to a completed file of the same work item or page.
 
 A new reference that leads nowhere answers 400 `VALIDATION_FAILED` on `description` or `body`, whether or not what it names exists elsewhere. One in
 code, between backticks or in a fence, is only text, and one that the text had already may stay. An indented line is no code. A draft or template keeps any text, and the creation of the work item
@@ -1504,7 +1973,7 @@ other reference: the label in the text is only what its author wrote.
 
 #### Comments
 
-The discussion of a work item consists of threads: a comment with its replies, one level deep. The paths follow
+The discussion of a work item consists of threads: a comment with its replies, one level deep. [Pages](#discussions-of-pages) have the same. The paths follow
 `/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`. Everything needs `work_item.view` there as well.
 
 | Operation | Permission | Does |
@@ -1636,22 +2105,97 @@ Whoever creates a work item, is assigned to it or to a comment, comments on it o
 does not count. Whoever stopped stays out until they follow it
 again themselves. The subscription ends with the membership.
 
+#### Approvals
+
+Somebody can ask others whether a work item may take a transition from its present status. The reviewers decide in ordered steps, and every round stays with its decisions. Where the transition
+[requires an approval](#required-approvals), only an approved request opens the way. Anywhere else a request gates nothing. Whoever takes the transition needs its [grant](#workflows) and everything else that it requires, with or without an approval. The paths follow
+`/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`. Everything needs `work_item.view` there as well.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/approval-requests?limit=20&cursor=<nextCursor>` | | Lists the requests, the newest first, each with its latest `submission` |
+| `GET …/approval-requests/{requestId}` | | Shows a request |
+| `GET …/approval-requests/{requestId}/submissions?limit=20&cursor=<nextCursor>` | | Lists every submission with its decisions, the latest first |
+| `GET …/approval-reviewers?query=ada&page=1&limit=20` | `approval.request` | Offers the people and roles that a request can name |
+| `POST …/approval-requests` with `{"fromStatusId": "<status ID>", "toStatusId": "<status ID>", "steps": [{"threshold": 2, "userIds": [], "roleIds": []}]}` | `approval.request` | Requests an approval. Leave `steps` out when the transition requires one |
+| `POST …/approval-requests/{requestId}/decisions` with `{"submission": 1, "step": 0, "decision": "rejected", "reason": "Notes are missing"}` | To be a reviewer of the open step | Decides |
+| `POST …/approval-requests/{requestId}/submissions` with `{"submission": 1, "steps": []}` | `approval.request` | Submits a rejected, withdrawn or invalidated request again. Without `steps` the former ones count |
+| `PUT …/approval-requests/{requestId}/withdrawal` with `{"submission": 1}` | `approval.request`, or to be who asked | Ends a pending submission |
+
+- A request has up to 10 steps, which open one after the other. In a step the reviewers decide in any order. It is over once `threshold` different people approved, and the last one approves the submission. One rejection,
+  which needs a `reason`, ends the submission.
+- The reviewers of a step are the people in `userIds` and whoever holds one of the `roleIds` where the work item is: in the [nearest scope](#roles-of-a-workspace) with roles of theirs. That is judged when they decide, so a role that somebody
+  got or lost since the request counts, and who left the workspace or may not view the work item any more decides nothing. What they decided before stays.
+- A person decides once in each step, also when they are a reviewer by name and by role. Whoever requested the approval or submitted it last cannot decide about it, whatever roles they hold.
+- A request names the status that the caller saw. It is refused with 409 `STATUS_CHANGED` in another one, and with 400 `VALIDATION_FAILED` on `toStatusId` when the workflow does not lead there, on a person or role that
+  `approval-reviewers` does not offer, such as `steps.0.userIds.1`, and on a `threshold` that the people who could decide now cannot reach.
+- A work item has one pending request for each transition, otherwise 409 `APPROVAL_OPEN`.
+- `submission` and `step` say what the caller saw. A decision answers 409 `APPROVAL_ALREADY_DECIDED` for a second one in a step, 409 `APPROVAL_STEP_NOT_OPEN` before the earlier steps are over, and 409 `APPROVAL_CHANGED`
+  when the step or the submission is over. Every other change answers `APPROVAL_CHANGED` as well unless the submission is the latest one and in the right state.
+- `isCurrent` is false once the work item left the status, its workflow lost the transition, or it is archived. Then nobody can decide: 409 `STATUS_CHANGED`, `WORK_ITEM_ARCHIVED` or `PROJECT_ARCHIVED`. The request stays pending and goes on when the
+  work item returns, or can be withdrawn meanwhile unless it is archived. It ends as `invalidated` when the work item can never return: once the transition is deleted, one of its statuses is retired, or the list of the
+  work item gets another workflow, also by a [move](#moves). Its `invalidation` has the `reason` `transition_gone`.
+- The states of a submission are `pending`, `approved`, `rejected`, `withdrawn` and `invalidated`, and those of a step `waiting`, `open`, `approved`, `rejected` and `closed`, which got no result. `canDecide`, `canWithdraw`, `canResubmit` and, in the list,
+  `canRequest` tell what the caller can do now.
+- Everybody who may view the work item sees its requests with the names of the people, the decisions and the reasons. The name of a role shows only to who may request approvals there, may read the [roles](#roles-of-a-workspace) or holds it. For
+  others it has `isHidden`. Without a view of the work item a request answers 404, like one that does not exist, and so it does in the [Trash](#trash).
+- When a step opens, those who can decide in it then get an [inbox](#inbox) notification, as their [settings](#notification-settings) for `approvals` say, and who asked gets one with the result. Somebody who becomes a reviewer later finds
+  the request on the work item. Followers hear nothing of a review.
+- When a submission is invalidated, everybody who decided about it and those who could decide in its open step get a notification. It names neither a field nor a value, and whoever asked gets none.
+- The history of the work item gets `approval_requested`, `approval_granted`, `approval_rejected`, `approval_withdrawn` and `approval_invalidated`, without a reason. Outbox events of the kinds `approval.opened`, `approval.decided` and `approval.invalidated` hold IDs.
+- The work item keeps its `updatedAt`. Decisions, submissions and changes of a work item wait for the same lock, so each sees the result of the one before.
+- The presets Owner, Admin and Member hold `approval.request`. The [audit trail](#audit-records) records refused changes.
+
+##### Required approvals
+
+Whoever holds `workflow.manage` lets a transition require an approval with the [requirement](#workflows)
+`{"kind": "approval", "approval": {"steps": [{"threshold": 1, "userIds": [], "roleIds": []}], "materialFields": [{"kind": "custom_field", "key": "acceptance_criteria"}]}}`, at most one for each transition.
+
+- `steps` are those of every request for the transition. A request that names others answers 400 `VALIDATION_FAILED` on `steps`. The policy can name members with an enabled Staff identity and roles of the workspace, and a step without
+  roles needs at least as many people as approvals. Who can see a certain work item is only known there: a request answers 409 `APPROVAL_OUT_OF_REACH` when too few people besides whoever asks could decide in a step now.
+- `materialFields` are the fields whose change needs another review. The `kind` `field` takes `title`, `description`, `type`, `priority`, `estimate`, `labels`, `assignees`, `primary_assignee`, `start_date`, `due_date` and `review_link`, and
+  `custom_field` every custom field of the workspace, which cannot be deleted meanwhile. Cycles, modules, the parent, relationships, files, the list and the status have operations of their own and are refused.
+- Only an approved request for this very transition, with its present steps and material fields, meets the requirement. It replaces neither the grant nor another requirement, and counts alike for a form, the board, a change of several work items and the
+  API. An [automation rule](#automation-runs) takes no transition.
+- A change of a material field ends every pending or approved submission about the work item in the same transaction, whoever makes it: an edit, a change of several, a rule, a [move](#moves) that loses a value, a deleted label,
+  another estimation scale for the project, an assignee who leaves the workspace or whose account is deleted, or the [purge](#trash) of a work item that a custom field named. While a work item is in the Trash its reviews wait. When it comes
+  back, those end whose material fields changed meanwhile. The submission becomes `invalidated` and keeps its decisions. `invalidation` has the `reason` `material_change`, the changed `fields` that the
+  caller may view, and the `hiddenFieldCount` of the others. Another name of a label, a type or a person is no change of the work item, and neither is a comment. Going back to the former value does not bring the approval back.
+- `RequireTransition` compares the values once more with those that the reviewers saw, after the other changes of the same request. So a request that changes a material field and takes the transition is refused and changes nothing. Every
+  change of a request compares them as well. If a submission should have ended before, it ends then for good, although the change is refused.
+- Taking the transition uses the approval up, which `usedAt` tells. Coming back to the status needs a new one. An approval that is not used yet stays while the work item takes another transition and returns, as long as no material field changes. While the work item has
+  it, another request answers 409 `APPROVAL_ALREADY_MET`.
+- Other steps or material fields, and the first or last requirement of an approval, end all pending requests and unused approvals for the transition, with the `reason` `policy_change`. A change of only the other requirements, or of the order of
+  reviewers and fields, leaves them. A finished request that gated nothing stays as it is and never meets a later requirement. A transition that is deleted and drawn again is another one.
+- A change of a workflow and a move into a list with another one replace a status without a transition, so they ask for no approval, as for no other requirement. They only end what was under review.
+  This is a limit of what a requirement can enforce: whoever may move a work item into a list with another workflow and back again can map it to the status behind the transition, without the approval and without the grant of the transition. The status has to
+  [count in reports](#workflows) as the former one does, unless they hold `workflow.manage` in the whole workspace. The history tells of both moves, and [ADR 0007](docs/adr/0007-reuse-workflows-and-configure-status-categories.md) explains the choice.
+- The answers explain an unmet approval with `approvalState`: `missing` without a request, after a withdrawal and once it was used, `pending`, `rejected` or `invalidated`. A transition check knows `met` as well, for the work item in
+  `itemId`, which the caller has to see. It judges the stored work item and not the values that it is sent. Whoever may move a work item without seeing it learns no `approvalState`.
+- Whoever may read the workflow sees the steps with the names of the people. A role shows its name as in a request, and a material field that the caller may not view is `{"kind": "field", "isHidden": true}`. Whoever holds `workflow.manage` sees everything.
+- A reviewer who leaves the workspace decides no more, and what they decided stays. A role that the policy names can be deleted like any other. When too few reviewers are left, a pending request can only be withdrawn, and new ones answer
+  `APPROVAL_OUT_OF_REACH` until somebody changes the policy, which ends the pending ones.
+
 #### Inbox
 
 Every member has an inbox in each workspace. Workers fill it from the committed changes of others, without mail or any other service:
 
 | `kind` | Who gets it |
 | --- | --- |
+| `automation` | Whom an [automation rule](#automation-runs) notifies |
+| `approval_requested` | Whoever can decide in a step of an [approval request](#approvals), when it opens |
+| `approval_decided` | Whoever requested the approval or submitted it last, once the reviewers approved or rejected it |
+| `approval_invalidated` | Whoever decided about an [approval](#required-approvals), or could decide in its open step, once a change ended it |
 | `assigned_item` | Whoever is newly assigned to a work item |
 | `assigned_comment` | Whoever a comment is newly assigned to |
-| `mention` | Whoever a comment or description newly mentions |
-| `reply` | Those who wrote in the thread and follow the work item |
+| `mention` | Whoever a comment, a description or the text of a page newly mentions |
+| `reply` | Those who wrote in the thread and follow the work item or page |
 | `status` | Those who follow a work item that got another status |
-| `subscribed` | Those who follow a work item, for any other change, comment or resolved thread |
+| `subscribed` | Those who follow a work item, for any other change, comment or resolved thread, and those who follow a page for the last two |
 | `reminder` | Whoever set a [reminder](#reminders) for themselves |
 | `due` | Whoever is assigned to an open work item, when its due date [comes near](#approaching-due-dates) |
 
-One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `assigned_item`, `assigned_comment`,
+One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `automation`, `approval_requested`, `approval_decided`, `approval_invalidated`, `assigned_item`, `assigned_comment`,
 `mention`, `reply`, `due`, `status`, then `subscribed`. Nobody hears of what they did themselves, and a reopened thread is no news.
 
 | Operation | Does |
@@ -1663,17 +2207,18 @@ One event gives one person at most one notification, of the most specific kind t
 
 - The views are `all`, `unread`, `mentions`, `replies`, `assigned_comments`, `assigned_work_items`, `reminders`, `snoozed` and `archived`. Only the last two hold what is
   set aside. A snooze ends by itself, and the notification comes back as the newest one.
-- An entry has the notifications of the view about one thread, or the others about one work item, or one reminder: `count` of them, `unreadCount` and the latest 5. `groupKeys`
+- An entry has the notifications of the view about one thread, one approval request, or the others about one work item or page, or one reminder: `count` of them, `unreadCount` and the latest 5. `groupKeys`
   concern the ones in `view`, so name `archived` to bring an entry back.
 - `asOf` is the moment up to which a list and its further pages reach. Send it as `until`, and what arrived later stays as it is.
 - A change ignores what the caller does not find, and answers the new counts. Work items, assignments and discussions stay as they are, and so does everybody else's inbox.
 - A notification stores only what it is about. The key, title, names and `excerpt` are those of now, and the change names only fields that the caller may view.
   Without access to the source the notification is in no list and no count, except a [reminder](#reminders), which stays without its source. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
-  work item or the membership.
+  work item or page, or the membership. A mention without a `comment` is in the text of the `page`.
+- `approval` holds the `requestId`, the `submission`, its present `state`, the names of both statuses and, for `approval_requested`, the `step` and whether the caller `canDecide` in it now. So a client can offer the decision in the inbox.
 - The access counts at the delivery as well: whoever has none then gets nothing, also not later.
 - Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. The [notification settings](#notification-settings)
   of the recipient decide there where it goes.
-- Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `comments` and `refresh`, which can change what an entry shows or whether it is there.
+- Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `pages`, `comments`, `page_comments`, `approvals` and `refresh`, which can change what an entry shows or whether it is there.
 
 #### Reminders
 
@@ -1686,7 +2231,7 @@ A member can remind themselves of something in a workspace. Workers put the remi
 | `PATCH …/reminders/{reminderId}` | Changes the given members. `"source": {}` ends the link |
 | `DELETE …/reminders/{reminderId}` | Cancels one |
 
-- `note` is plain text of up to 1,000 characters. It and `source` are optional. A source is a work item that the caller may view, or a comment of it with both IDs.
+- `note` is plain text of up to 1,000 characters. It and `source` are optional. A source is a work item or a page that the caller may view, with `itemId` or `pageId`, or a comment of it with both IDs.
   Any other one answers 400 `VALIDATION_FAILED` on `source`, whether it exists or not.
 - `localTime` counts in `timeZone`, and `remindAt` is the moment that the two mean. It has to be yet to come. Of a time that a clock change repeats the first one counts.
   One that it skips counts as much later as the clock moves: when it goes from 02:00 to 03:00, 02:30 becomes 03:30, while `localTime` stays 02:30.
@@ -1696,13 +2241,13 @@ A member can remind themselves of something in a workspace. Workers put the remi
 - The access to the source counts at the creation and at every read, so also when the reminder arrives. While the caller has none, or it is in the [Trash](#trash) or deleted, `source`
   has only its `kind` and `"isAvailable": false`, without an ID, key, title or excerpt. The reminder still arrives and counts, and its owner keeps the note and the time,
   because these are their own words. The rest returns with the access.
-- In the inbox a notification of the kind `reminder` holds the `reminder`, and has no `item`, `comment` or `excerpt` of its own. Each one is an entry by itself.
+- In the inbox a notification of the kind `reminder` holds the `reminder`, and has no `item`, `page`, `comment` or `excerpt` of its own. Each one is an entry by itself.
 - Once a reminder arrived, a change or cancellation answers 409 `REMINDER_DELIVERED`. Snooze or archive its notification instead.
 - Reminders end with the membership. While the Staff identity of their owner is disabled they wait, and arrive once it is enabled.
 
 Every `REMINDER_DISPATCH_INTERVAL` each worker looks in PostgreSQL for reminders that are due. It locks the workspace, looks again, and stores the notification and the end of the
 reminder in one transaction. So a reminder arrives once with any number of workers and after a crash, one that was due during a downtime arrives late, and one that was changed or
-cancelled before never arrives at the former time. A page will be a third kind of source: `ReminderSourceKind` in `internal/biz/reminder.go` names the places to extend.
+cancelled before never arrives at the former time. For another kind of source `ReminderSourceKind` in `internal/biz/reminder.go` names the places to extend.
 
 #### Notification settings
 
@@ -1723,6 +2268,7 @@ A choice is `{"event": "mentions", "inbox": true, "email": "daily", "push": "imm
 | `replies` | `reply` |
 | `status_changes` | `status` |
 | `due_dates` | `due` |
+| `approvals` | `approval_requested`, `approval_decided`, `approval_invalidated` |
 | `followed_items` | `subscribed` |
 
 - A choice for a project comes before the one for the workspace.
@@ -1736,8 +2282,7 @@ A choice is `{"event": "mentions", "inbox": true, "email": "daily", "push": "imm
   when they end. The inbox fills as always. An end that a clock change repeats or skips is always a moment to come.
 - Hours and days are in the time zone of the [preferences](#preferences). While those leave it to the device, the last `timeZone` that a client sent here counts, and then UTC. Clients send that
   of the device with each change. The language of mail and push follows the same order, with the `Accept-Language` header of that change.
-- Reminders have no choice. They always arrive in the inbox, and only there. Approval requests become a group of their own with Spec 14: see `NotificationEvents` in
-  `internal/biz/notification_settings.go`.
+- Reminders have no choice. They always arrive in the inbox, and only there.
 
 Mail and push messages are outbox events that name the notification and nothing else. A worker checks when each leaves whether the recipient is still a member with an enabled Staff identity, may
 view the source, wants the channel and has the notification unread, neither archived nor snoozed. Otherwise the event ends as `expired`. They contain the key of the work item, who did what and a link, and
@@ -1839,7 +2384,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
 - `PATCH …/projects/{projectId}` with `workflowId` chooses the default and needs `project.update`.
   `PATCH …/lists/{listId}` chooses that of a list and needs `list.update`. An empty `workflowId` ends the choice.
 - Workflows can be read by whoever holds `workflow.manage` or `project.create` in the whole workspace, may
-  [read the roles](#roles-of-a-workspace), or holds `project.update` or `list.update` anywhere. Others receive 403.
+  [read the roles](#roles-of-a-workspace), or holds `project.update`, `list.update` or `automation.manage` anywhere. Others receive 403.
 - A status keeps its ID when its name, color, category or place changes. `effect` is that of its
   [category](#status-categories). A workflow has up to 100 statuses, and one more answers 400 `VALIDATION_FAILED` on
   `name`.
@@ -1858,6 +2403,9 @@ follow `/api/v1/workspaces/{workspaceId}`.
 - An impact names the projects, lists, statuses with their number of work items, and transitions with the roles that grant
   them. What the caller does not reach and what is in the Trash is only a number in `hiddenProjects` and `hiddenLists`. Work
   items there are counted and moved too. `roles` is empty for whoever may not read the grants.
+  `automationRules` names the [automation rules](#automation-rules) about the statuses that the work loses, and `hiddenAutomationRules` counts those that the caller may not see.
+  A rule about a retired status does nothing until somebody repairs it, and never matches another status.
+  [Reviews](#approvals) of a lost transition end, which an impact does not count.
 - `impactRevision` stands for everything in an impact. When something of it changed since, the change answers 409
   `IMPACT_CHANGED`: look again and decide again. A retirement needs it, and a project or list compares it when present.
 - The history of a work item records such a move with the names of both statuses, the actor and the time. Earlier entries
@@ -1878,7 +2426,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
   `custom_field` in a [custom field](#custom-fields) of the workspace, which gives it the `name`. `relationship` needs
   one that the work item reads with that key of a [kind](#work-item-types-and-priorities) of the workspace, whoever may view
   the other work item, and `review_link` an absolute http or https URL, which nobody opens. `children_finished` needs every
-  sub-item completed or cancelled. Blank values do not count. A workflow can serve projects that lack a required field: a custom field
+  sub-item completed or cancelled. `approval` needs an [approval](#required-approvals). Blank values do not count. A workflow can serve projects that lack a required field: a custom field
   that the list does not enable, or `estimate` while the project does not estimate. There the requirement stays, so it refuses the
   transition, and the check and the refusal name the field.
 - `childrenPolicy` decides about unfinished sub-items when a work item enters a completed status from one that is not:
@@ -2119,6 +2667,17 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `NOTIFICATION_INTERVAL` | `1m` | How often [due dates](#approaching-due-dates) and [digests](#notification-settings) are looked for, 1s–1h |
 | `TIMESHEET_EXPORT_TTL` | `7d` | How long the file of a [timesheet](#timesheets) stays |
 | `TIMESHEET_MAX_ROWS` | `20000` | Rows of the largest [timesheet](#timesheets), 1–100000. A worker generates one file at a time, and a PDF of 20000 rows takes some 200 MB of memory |
+| `PAGE_MAX_SIZE_KB` | `2048` | What the document of one [page](#writing-on-pages) can hold, 16–16384 |
+| `PAGE_MESSAGE_LIMIT` | `600/10s` | Messages of one connection to a page: edits and moves of the cursor |
+| `PAGE_COMPACT_AFTER` | `500` | How many edits a page gathers before a worker joins them, 1–100000 |
+| `PAGE_UPKEEP_INTERVAL` | `2s` | How often pages with new edits are looked for, 1s–1h |
+| `PAGE_VERSION_AFTER` | `10m` | How long after an edit an automatic [version](#page-versions) of the page follows, 1s–24h |
+| `PAGE_VERSION_AFTER_EDITS` | `2000` | How many edits lead to one before, 1–1000000 |
+| `PAGE_VERSION_INTERVAL` | `1m` | How often pages that need a version or have expired ones are looked for, 1s–1h |
+| `PAGE_EXPORT_CONCURRENCY` | `2` | How many [exports of pages](#exports-of-pages) a server writes at once, 1–100 |
+| `PAGE_EXPORT_MAX_MB` | `50` | What one exported file can hold, 1–500. It is held in memory |
+| `PAGE_EXPORT_IMAGES_MB` | `50` | What the images for one export can hold together, 1–500 |
+| `PAGE_EXPORT_IMAGE_MEGAPIXELS` | `25` | How large an image can be to appear in a PDF, 1–200. Each million pixels takes up to 8 MB of memory |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
@@ -2163,7 +2722,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, timesheet export, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, timesheet exportpage template, shared saved view, automation rule, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -2172,9 +2731,9 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, of pages, such as `page.share` with a `page_id` and without the title, of refused files of pages as `page.attach`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, of their approval requests, such as `approval.decide` with a `request_id`, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of recurring work items, such as `recurring_work_item.pause` with a `schedule_id`, of exported timesheets, `timesheet.export` with an `export_id`, the `format` and the period, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of recurring work items, such as `recurring_work_item.pause` with a `schedule_id`, of exported timesheets, `timesheet.export` with an `export_id`, the `format` and the period, of saved views, such as `saved_view.update` with a `view_id`, of automation rules, such as `automation_rule.exclude` with a `rule_id` and the place, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as
@@ -2303,7 +2862,7 @@ by the caller is kept). Log lines written with a request or job context
 include `request_id`, `trace_id` and `span_id`, and incoming W3C
 `traceparent` headers continue the caller's trace. No telemetry backend
 is needed to start. A connection for [live updates](#live-updates) counts as one short request
-of the operation `live`, and its end is a debug line.
+of the operation `live`, one to a [page](#writing-on-pages) as `page_live`, and its end is a debug line.
 
 Set OTEL_EXPORTER_OTLP_ENDPOINT to an OTLP/HTTP collector to export
 traces; it is empty, so disabled, by default. The standard `OTEL_*`
@@ -2312,7 +2871,8 @@ variables such as OTEL_TRACES_SAMPLER and OTEL_SERVICE_NAME also apply.
 METRICS_ENABLED serves Prometheus metrics at `/metrics`: request rate,
 latency and outcome by transport and operation (`server_requests_total`,
 `server_request_duration_seconds`) and background jobs
-(`jobs_total`, `job_duration_seconds`). A scrape needs
+(`jobs_total`, `job_duration_seconds`). `page_edits_total` counts the edits of open pages as
+`stored`, `duplicate`, `refused` or `error`. A scrape needs
 `Authorization: Bearer <METRICS_TOKEN>` or must come directly, not
 through a proxy, from METRICS_ALLOWED_NETWORKS. Production defaults to
 disabled and loopback only; keep METRICS_TOKEN in the environment.
@@ -2473,7 +3033,7 @@ production image need neither and leave `web/` out. Among the root Make
 targets, `generate`, `generate-check`, `tests-check`, `web-check` and
 `web-build` use them, and therefore `check` and `ci`. So do `test`,
 `test-feature`, `test-race` and `cover`, which run the
-[browser tests](#browser-tests). In local development, `dev` and `dev-web`
+[browser tests](#browser-tests) and the [page editor tests](#page-editor-tests). In local development, `dev` and `dev-web`
 use them too. In Docker development, the web container has its own.
 
 The application starts with these pages:
@@ -2580,6 +3140,24 @@ cannot fail, such as `expect(name).toBe(name)`, with the rule in
 `scripts/web-tests-plugin.mjs`. [Reviewing tests](#reviewing-tests) applies
 to these specs too.
 
+### Page editor tests
+
+`tests/editor` shows that the editor of the web application and the API understand each other when people
+[write on pages](#writing-on-pages). It starts the built server with PostgreSQL and Redis, and a Node.js process for each tab.
+`tests/editor/client.mjs` loads `web/app/utils/pageSession.ts` and `pageExtensions.ts` there as they are, with a Tiptap editor. For
+[selected text](#discussions-of-pages) it adds `pagePassages.ts` and `pagePassageMarks.ts`. It needs
+Docker, Node.js, pnpm and the web dependencies, but no Chromium, and prints what to run when one is missing. One area alone:
+
+```sh
+go test -count=1 -v -run '^TestEditor$/^access$' ./tests/editor
+```
+
+[jsdom](https://github.com/jsdom/jsdom) in Node.js stands in for the browser. It has no layout, no input methods and no clipboard, and the script imitates
+what the Vue components and `web/app/utils/session.ts` add. So these tests say nothing about how a page looks, about the toolbar,
+cursors, focus or a screen reader, or about any browser. That remains for the [browser tests](#browser-tests).
+
+Each node, mark and attribute of the editor needs an entry in `kinds` in `tests/editor/content_test.go`. The suite fails for one without.
+
 ### Verification
 
 `make check` covers both applications: it includes `make web-check`, which
@@ -2641,6 +3219,20 @@ and hands their IDs to Redis. The task locks the workspace, checks again and pur
 repeated task therefore does nothing, and a lost one is replaced in the next round. An archived project is no
 deletion and never expires. `jobs_total` counts the tasks as `trash_purge`.
 
+### Upkeep of pages
+
+Every `PAGE_UPKEEP_INTERVAL` a worker looks in PostgreSQL for [pages](#writing-on-pages) with new edits and hands their IDs to Redis. The task
+brings the text for searches up to date, tells whom the page newly [mentions](#discussions-of-pages), and notes where the passages of threads and work items are. Once a page has `PAGE_COMPACT_AFTER` edits, it also joins them into a snapshot, after it checked
+that the snapshot has the same content. People can write meanwhile. The passages come last and lock nothing on the page, so a failure there keeps neither the search nor the mentions. A repeated task does no harm, and a lost one is replaced in the next round.
+Joining drops deleted text for good, and `revision` stays. `jobs_total` counts the tasks as `page_upkeep`.
+
+### Upkeep of page versions
+
+Every `PAGE_VERSION_INTERVAL` a worker looks in PostgreSQL for pages that need an automatic [version](#page-versions) or have expired ones, and hands their IDs to
+Redis. The task locks the document of the page, looks again and does both in one transaction. Workers that take the same page therefore make one
+version, and a lost task is replaced in the next round. The rows of `page_replacements` go after the same retention. It never changes what is on the page. The log names a page whose versions expired.
+`jobs_total` counts the tasks as `page_versions`.
+
 ### Cleanup of the object storage
 
 With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for what nobody needs in the
@@ -2649,7 +3241,7 @@ With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for w
 | What | Goes when | Its room in the quota |
 | --- | --- | --- |
 | An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
-| A confirmed file that no work item has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
+| A confirmed file that no work item, page or page template has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
 | The file of a [timesheet export](#timesheets) that expired | In the next round | It took none |
 | An object below `exports/` that no record names, such as the file of somebody who left | It is older than 90 seconds | It took none |
 | An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` and than twice `REQUEST_TIMEOUT` | It took none |
@@ -2664,7 +3256,7 @@ does not answer, the record and its room stay as they are and the next round tri
   does not name them. Objects outside `uploads/`, `files/` and `exports/` are left alone.
 - Files that an older copy of the database does not name are lost once a worker runs with it. Stop the workers while you
   restore a backup, and start them when the database and the bucket belong together again. The same holds after a rollback
-  of the migration that added attachments.
+  of a migration that added attachments, those of pages included.
 
 ### Redis and queued work
 

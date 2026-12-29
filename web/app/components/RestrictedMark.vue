@@ -3,14 +3,16 @@ import { Lock } from "@lucide/vue";
 
 import { treeMessages } from "~/messages/tree";
 
-/** Marks a private project or a restricted folder. Absent for everything else. Give it a size. */
+/** Marks a private project, a restricted folder and a private or restricted page. Absent for everything else. Give it a size. */
 const props = defineProps<{ entry: TreeEntry }>();
 
 const messages = useMessages(treeMessages);
 const label = computed(() => {
   const { entry } = props;
   if (entry.isPathOnly || !entry.isRestricted || entry.kind === "list") return undefined;
-  return messages.value.marks[entry.kind];
+  const { marks } = messages.value;
+  if (entry.kind !== "page") return marks[entry.kind];
+  return entry.visibility === "private" ? marks.privatePage : marks.restrictedPage;
 });
 </script>
 

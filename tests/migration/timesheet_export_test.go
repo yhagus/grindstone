@@ -77,9 +77,9 @@ func (s team) exported(t *testing.T, token, format, members string) (timesheetEx
 	return e, body
 }
 
-// contents reads a file as other programs do and returns its rows, whose cells have a bar between them.
+// sheetContents reads a file as other programs do and returns its rows, whose cells have a bar between them.
 // A PDF has one row for each cell.
-func contents(t *testing.T, format, body string) []string {
+func sheetContents(t *testing.T, format, body string) []string {
 	t.Helper()
 	switch format {
 	case "csv":
@@ -199,7 +199,7 @@ func testTimesheetFiles(t *testing.T, a identityAdmin) {
 		if e.Format != format || e.From != "2026-03-01" || e.To != "2026-03-31" || e.TimeZone != "Asia/Jakarta" || e.FirstWeekday != "sunday" || e.GeneratedAt == nil || e.GeneratedAt.Before(started) || e.ExpiresAt.Sub(e.CreatedAt) != 7*24*time.Hour {
 			t.Errorf("the export is %+v", e)
 		}
-		rows := contents(t, format, body)
+		rows := sheetContents(t, format, body)
 		for _, part := range want("0.5", "1", "-1") {
 			requireRows(t, format, rows, part...)
 		}
@@ -224,14 +224,14 @@ func testTimesheetFiles(t *testing.T, a identityAdmin) {
 	requireTotal(t, "the corrected report", s.timesheet(t, s.owner, march, 200, "").Total, "75 = 03-08 30, 03-09 45; from 03-08 75")
 	for format, want := range files {
 		_, body := s.exported(t, s.owner, format, "")
-		rows := contents(t, format, body)
+		rows := sheetContents(t, format, body)
 		for _, part := range want("0.75", "1.25", "-0.75") {
 			requireRows(t, "the corrected "+format, rows, part...)
 		}
 		// The former file stays as it was.
 		_, old := s.timesheetLink(t, s.owner, former[format].ID, 200, "").get(t)
 		for _, part := range want("0.5", "1", "-1") {
-			requireRows(t, "the former "+format, contents(t, format, old), part...)
+			requireRows(t, "the former "+format, sheetContents(t, format, old), part...)
 		}
 	}
 	if all := s.exports(t, s.owner); len(all) != 6 || !slices.IsSortedFunc(all, func(a, b timesheetExport) int { return b.CreatedAt.Compare(a.CreatedAt) }) {
@@ -251,7 +251,7 @@ func testTimesheetWords(t *testing.T, a identityAdmin) {
 	s.prefer(t, s.owner, `"language":"id"`)
 
 	_, body := s.exported(t, s.owner, "csv", "")
-	rows := contents(t, "csv", body)
+	rows := sheetContents(t, "csv", body)
 	requireRows(t, "the CSV file", rows, "Lembar waktu", "Ruang kerja|sheet-words")
 	for _, want := range []string{`WORD-1|'=HYPERLINK("https://evil.test","Pay")|WORD|0.0167|0.0167`, "WORD-2|'+1+1|WORD|0.0333|0.0333", "WORD-3|'-2+3|WORD|0.05|0.05",
 		"WORD-4|'@SUM(A1:A9)|WORD|0.0667|0.0667", "WORD-5|'＝1+1|WORD|0.0833|0.0833", `WORD-6|Łódź, "Ünal"|WORD|0.1|0.1`, "WORD-7|山田太郎|WORD|0.1167|0.1167", "WORD-10|Ship 🚢|WORD|0.1667|0.1667"} {
@@ -278,7 +278,7 @@ func testTimesheetWords(t *testing.T, a identityAdmin) {
 	}
 
 	_, body = s.exported(t, s.owner, "pdf", "")
-	rows = contents(t, "pdf", body)
+	rows = sheetContents(t, "pdf", body)
 	for _, want := range [][]string{{"Lembar waktu"}, {"WORD-2", "+1+1", "WORD", "0.03"}, {"WORD-6", `Łódź, "Ünal"`}, {"WORD-7", "山田太郎"}, {"WORD-8", "김민수"}, {"WORD-9", "สมชาย"}, {"WORD-10", "Ship \uFFFD"}} {
 		requireRows(t, "the PDF file", rows, want...)
 	}
@@ -299,7 +299,7 @@ func testTimesheetSeparators(t *testing.T, a identityAdmin) {
 	}
 
 	_, body := s.exported(t, s.owner, "csv", "")
-	rows := contents(t, "csv", body)
+	rows := sheetContents(t, "csv", body)
 	for _, want := range []string{"2026-03-02|Ada; '@SUM(A1)|Build;'=1+1|1", "Ada; '@SUM(A1)|1", "Build;'=1+1|1",
 		`LIST-1|Ship;'=HYPERLINK("https://evil.test")|Build;'=1+1|0.25|0.25|||`, `LIST-2|Cut;"'=1+1;'+2|Build;'=1+1|0.25|0.25|||`,
 		"LIST-3|Tab =1+1|Build;'=1+1|0.25|0.25|||", "LIST-4|Plan; a = b, c-d|Build;'=1+1|0.25|0.25|||"} {
@@ -356,7 +356,7 @@ func testTimesheetFileAccess(t *testing.T, a identityAdmin) {
 	// A restricted person finds only their own time in any file, and no estimate.
 	for _, format := range []string{"csv", "xlsx", "pdf"} {
 		_, body := s.exported(t, limited, format, "")
-		rows := contents(t, format, body)
+		rows := sheetContents(t, format, body)
 		text := strings.Join(rows, "|")
 		for _, hidden := range []string{"sheet-access-ada", "77", "1.1", "1.6", "2026-03-10"} {
 			if strings.Contains(text, hidden) {
@@ -581,6 +581,6 @@ func testTimesheetWorkers(t *testing.T, store support.Storage) {
 		if res.StatusCode != http.StatusOK {
 			t.Errorf("the download answers %d, want 200", res.StatusCode)
 		}
-		requireRows(t, "the file", contents(t, "csv", body), "WORK-1|Ship|WORK|0.5|0.5|||")
+		requireRows(t, "the file", sheetContents(t, "csv", body), "WORK-1|Ship|WORK|0.5|0.5|||")
 	}
 }

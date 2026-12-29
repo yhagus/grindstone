@@ -56,17 +56,20 @@ type InboxSnapshot interface {
 	memberWorkspaceReader
 	workspaceAccessReader
 	customFieldReader
+	visiblePageReader
 	reminderReader
+	navigationReader
+	approvalReader
 	// StaffNames returns those of the users with ids who are members of the workspace with an
 	// enabled Staff identity, by name.
 	StaffNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
 	// PlacedItems returns what decides about access to each of the work items with ids, by ID.
 	PlacedItems(ctx context.Context, ids []string) (map[string]PlacedItem, error)
-	// AttachedFiles returns the complete files among the attachments with ids, by the ID of their
-	// work item.
+	// AttachedFiles returns the complete files among the attachments with ids, by the ID of the
+	// work item or page that has them.
 	AttachedFiles(ctx context.Context, workspaceID string, ids []string) (map[string][]NamedReference, error)
 	// InboxEntries returns the entries of the page, those with the newest notification first,
-	// without the names of fields and without excerpts.
+	// without the names of fields and without excerpts. Read them with inboxEntries.
 	InboxEntries(ctx context.Context, actor Actor, workspaceID string, page InboxPage) ([]InboxEntry, error)
 	// InboxCounts returns how many unread notifications each view has.
 	InboxCounts(ctx context.Context, actor Actor, workspaceID string) (map[InboxView]int, error)
@@ -128,7 +131,7 @@ func (uc InboxUsecase) Entries(ctx context.Context, actor Actor, workspaceID str
 		if err != nil {
 			return err
 		}
-		found, err := r.InboxEntries(ctx, actor, workspace.ID, page)
+		found, err := inboxEntries(ctx, r, actor, workspace.ID, page)
 		if err != nil {
 			return err
 		}
@@ -145,12 +148,30 @@ func (uc InboxUsecase) Entries(ctx context.Context, actor Actor, workspaceID str
 		if err := remindOf(ctx, r, actor, workspace.ID, found); err != nil {
 			return err
 		}
+		if err := reviewOf(ctx, r, actor, workspace.ID, found); err != nil {
+			return err
+		}
 		return describeEntries(ctx, r, workspace.ID, found)
 	})
 	if err != nil {
 		return InboxEntries{}, err
 	}
 	return entries, nil
+}
+
+// inboxEntries returns the entries of the page without the rules that the actor may not know.
+func inboxEntries(ctx context.Context, r InboxSnapshot, actor Actor, workspaceID string, page InboxPage) ([]InboxEntry, error) {
+	found, err := r.InboxEntries(ctx, actor, workspaceID, page)
+	if err != nil {
+		return nil, err
+	}
+	var sources []*AutomationSource
+	for _, e := range found {
+		for n := range e.Latest {
+			sources = append(sources, &e.Latest[n].Automation)
+		}
+	}
+	return found, hideRules(ctx, r, actor, workspaceID, sources...)
 }
 
 // remindOf gives the notifications of reminders what these show now.
@@ -180,6 +201,43 @@ func remindOf(ctx context.Context, r InboxSnapshot, actor Actor, workspaceID str
 				e.Latest[i].Reminder = &shown[at]
 			}
 		}
+	}
+	return nil
+}
+
+// reviewOf tells of each notification about a step to review whether the actor can decide there now.
+func reviewOf(ctx context.Context, r InboxSnapshot, actor Actor, workspaceID string, entries []InboxEntry) error {
+	var asked []*InboxNotification
+	var requestIDs, itemIDs []string
+	for _, e := range entries {
+		for i := range e.Latest {
+			if n := &e.Latest[i]; n.Kind == ReviewNotification && n.Approval.State == SubmissionPending {
+				asked, requestIDs, itemIDs = append(asked, n), append(requestIDs, n.Approval.RequestID), append(itemIDs, n.Item.ID)
+			}
+		}
+	}
+	if len(asked) == 0 {
+		return nil
+	}
+	requests, err := r.ApprovalRequests(ctx, workspaceID, ApprovalQuery{IDs: requestIDs})
+	if err != nil {
+		return err
+	}
+	placed, err := r.PlacedItems(ctx, itemIDs)
+	if err != nil {
+		return err
+	}
+	state, err := r.ActorWorkspaceAccess(ctx, actor, workspaceID)
+	if err != nil {
+		return err
+	}
+	for _, n := range asked {
+		i := slices.IndexFunc(requests, func(request ApprovalRequest) bool { return request.ID == n.Approval.RequestID })
+		if i < 0 {
+			continue
+		}
+		rights := state.DecideOn(actor.UserID, placed[n.Item.ID].resource(n.Item.ID))
+		n.Approval.Decidable = requests[i].Latest.openStep() == *n.Approval.Step && requests[i].awaits(actor.UserID, rights)
 	}
 	return nil
 }
@@ -218,24 +276,37 @@ func namedFields(identities []string, defined []CustomField) []ChangedField {
 	return fields
 }
 
+// subject returns what n is about.
+func (n InboxNotification) subject() Subject { return Subject{ItemID: n.Item.ID, PageID: n.Page.ID} }
+
 // excerptAll gives each notification the excerpt of its text. A reference in it gets its name
-// under the same conditions as in the whole text: somebody mentioned who can view the work item,
+// under the same conditions as in the whole text: somebody mentioned who can view the subject,
 // and a complete file of it.
 func excerptAll(ctx context.Context, r InboxSnapshot, workspaceID string, shown []*InboxNotification) error {
 	malformed := func(id string) bool { _, valid := canonicalID(id); return !valid }
 	refs := make([]textReferences, len(shown))
-	var people, items, files []string
+	var people, items, pageIDs, files []string
 	for i, n := range shown {
+		if n.Page.ID != "" && n.CommentID == "" {
+			// The text of a page is plain already.
+			continue
+		}
 		refs[i] = referencesIn(n.Text)
 		refs[i].mentions, refs[i].attachments = slices.DeleteFunc(refs[i].mentions, malformed), slices.DeleteFunc(refs[i].attachments, malformed)
 		if len(refs[i].mentions) > 0 {
-			people, items = append(people, refs[i].mentions...), append(items, n.Item.ID)
+			people = append(people, refs[i].mentions...)
+			if n.Page.ID != "" {
+				pageIDs = append(pageIDs, n.Page.ID)
+			} else {
+				items = append(items, n.Item.ID)
+			}
 		}
 		files = append(files, refs[i].attachments...)
 	}
 	var names []NamedReference
 	var state AccessState
 	var placed map[string]PlacedItem
+	pages := map[string]Page{}
 	if len(people) > 0 {
 		var err error
 		if names, err = r.StaffNames(ctx, workspaceID, people); err != nil {
@@ -247,6 +318,22 @@ func excerptAll(ctx context.Context, r InboxSnapshot, workspaceID string, shown 
 		if placed, err = r.PlacedItems(ctx, items); err != nil {
 			return err
 		}
+		if len(pageIDs) > 0 {
+			found, err := r.PagesByID(ctx, workspaceID, pageIDs)
+			if err != nil {
+				return err
+			}
+			for _, p := range found {
+				pages[p.ID] = p
+			}
+		}
+	}
+	views := func(userID string, on Subject) bool {
+		if on.PageID != "" {
+			p, exists := pages[on.PageID]
+			return exists && p.viewableBy(state, userID)
+		}
+		return placed[on.ItemID].views(state, userID, on.ItemID)
 	}
 	var attached map[string][]NamedReference
 	if len(files) > 0 {
@@ -256,10 +343,14 @@ func excerptAll(ctx context.Context, r InboxSnapshot, workspaceID string, shown 
 		}
 	}
 	for i, n := range shown {
+		if n.Page.ID != "" && n.CommentID == "" {
+			n.excerpt = shortened(n.Text)
+			continue
+		}
 		viewers := slices.DeleteFunc(slices.Clone(names), func(p NamedReference) bool {
-			return !slices.Contains(refs[i].mentions, p.ID) || !placed[n.Item.ID].views(state, p.ID, n.Item.ID)
+			return !slices.Contains(refs[i].mentions, p.ID) || !views(p.ID, n.subject())
 		})
-		n.excerpt = excerptOf(n.Text, resolvedReferences{viewers, attached[n.Item.ID]})
+		n.excerpt = excerptOf(n.Text, resolvedReferences{viewers, attached[n.subject().SubjectID()]})
 	}
 	return nil
 }

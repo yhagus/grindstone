@@ -13,6 +13,7 @@ import {
   UserX,
 } from "@lucide/vue";
 
+import { automationRunMessages } from "~/messages/automationRuns";
 import { commentMessages } from "~/messages/comments";
 import { reminderMessages } from "~/messages/reminders";
 import { workItemMessages } from "~/messages/workItems";
@@ -24,9 +25,12 @@ defineSlots<{ default?(): unknown }>();
 
 const messages = useMessages(commentMessages);
 const itemTexts = useMessages(workItemMessages);
+const runTexts = useMessages(automationRunMessages);
 const { describeApiError } = useApiErrorMessages();
 const { formatDateTime } = useDates();
-const { discussion, drafts, linkedId, openAttachment, perform, readItem } = useDiscussionContext();
+const { workspaceSlug, discussion, drafts, linkedId, openAttachment, perform, subject } =
+  useDiscussionContext();
+const { canReadIn } = useAutomationAccess();
 const { canCreate, openCreation } = useWorkItemCreation();
 const reminderTexts = useMessages(reminderMessages);
 const { openReminder } = useReminderForm();
@@ -37,7 +41,13 @@ const questionId = useId();
 
 const isFirst = computed(() => props.comment.id === props.thread.comment.id);
 const isLinked = computed(() => props.comment.id === linkedId.value);
-const author = computed(() => props.comment.author?.name ?? itemTexts.value.details.deletedUser);
+const author = computed(
+  () =>
+    props.comment.author?.name ??
+    props.comment.automation?.ruleName ??
+    (props.comment.automation?.isHidden ? runTexts.value.hiddenActor : undefined) ??
+    itemTexts.value.details.deletedUser,
+);
 const label = computed(() =>
   props.comment.isDeleted ? messages.value.deleted : messages.value.comment(author.value),
 );
@@ -53,6 +63,11 @@ const resolution = computed(() => {
   if (!isFirst.value || !resolvedAt) return undefined;
   const person = resolvedBy?.name ?? itemTexts.value.details.deletedUser;
   return messages.value.resolvedBy(person, formatDateTime(resolvedAt));
+});
+
+const canOpenRule = computed(() => {
+  const listId = subject.readListId();
+  return listId !== undefined && canReadIn(listId);
 });
 
 const isMenuOpen = ref(false);
@@ -194,12 +209,13 @@ function completeAssignment(isDone: boolean): Promise<void> {
 }
 
 function convert(): void {
-  openCreation({ source: { itemId: readItem().id, commentId: props.comment.id } });
+  openCreation({ source: { ...subject.place, commentId: props.comment.id } });
 }
 
 function remind(): void {
   const { comment } = props;
-  openReminder({ source: { kind: "comment", isAvailable: true, item: readItem(), comment } });
+  const source = subject.readReminderSource();
+  openReminder({ source: { kind: "comment", isAvailable: true, ...source, comment } });
 }
 
 async function handleAssigningClosed(): Promise<void> {
@@ -290,6 +306,12 @@ async function handleEditClosed(): Promise<void> {
         />
       </span>
     </div>
+    <AutomationSourceNote
+      v-if="comment.automation && !comment.isDeleted"
+      :workspace-slug="workspaceSlug"
+      :source="comment.automation"
+      :can-open="canOpenRule"
+    />
     <ul
       v-if="(isFirst && thread.isPinned) || resolution"
       class="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium"

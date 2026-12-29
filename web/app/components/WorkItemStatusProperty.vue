@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert } from "@lucide/vue";
+import { CircleAlert, TriangleAlert } from "@lucide/vue";
 
 import { transitionRequirementMessages } from "~/messages/transitionRequirements";
 import { workItemMessages } from "~/messages/workItems";
@@ -28,21 +28,15 @@ const itemTexts = useMessages(workItemMessages);
 const requirementTexts = useMessages(transitionRequirementMessages);
 const { describeApiError } = useApiErrorMessages();
 const { describeRequirement } = useRequirementTexts(props.workspaceId);
+const { nameFields } = useApprovalTexts();
 const { relationships, canEdit: canLink } = useWorkItemRelationships(
   props.workspaceId,
   props.openItem,
   props.item.id,
 );
 const { subItems } = useSubItems(props.workspaceId, props.item.id);
-const { tree } = useWorkspaceTree();
 const { transitions } = props.openItem;
-const { effective, failure, reload } = useListWorkflow(props.workspaceId, () => {
-  const list = tree.value?.find(props.item.listId);
-  return {
-    id: props.item.listId,
-    updatedAt: list && isReachedNode(list) ? list.updatedAt : "",
-  };
-});
+const { effective, failure, reload } = useWorkItemWorkflow(props.workspaceId, () => props.item);
 const frame = useTemplateRef("frame");
 const notice = useTemplateRef("notice");
 
@@ -67,14 +61,44 @@ const refusal = computed(() =>
   refused.value?.statusId === props.item.statusId ? refused.value.error : undefined,
 );
 
+const refusedRequirements = computed(() => readUnmetRequirements(refusal.value));
+const lackingApproval = computed((): TransitionEnds | undefined =>
+  refused.value && refusedRequirements.value.some(({ kind }) => kind === "approval")
+    ? { fromStatusId: refused.value.statusId, toStatusId: chosenId.value }
+    : undefined,
+);
+const approvalProgress = useApprovalProgress(
+  props.workspaceId,
+  () => props.item,
+  () => lackingApproval.value,
+);
 const unmet = computed(() =>
   target.value
-    ? readUnmetRequirements(refusal.value).map((requirement) => ({
-        ...requirement,
-        isMet: isMetNow(requirement),
-      }))
+    ? refusedRequirements.value.map((requirement) => {
+        const current =
+          requirement.kind === "approval" && approvalProgress.value
+            ? { ...requirement, approvalState: approvalProgress.value }
+            : requirement;
+        return { ...current, isMet: isMetNow(current) };
+      })
     : [],
 );
+
+/** The approval that the chosen move needs. */
+const policy = computed(() =>
+  findApprovalPolicy(effective.value?.workflow, {
+    fromStatusId: props.item.statusId,
+    toStatusId: target.value?.id ?? "",
+  }),
+);
+const materialNames = computed(() => nameFields(policy.value?.materialFields ?? []));
+/** Material fields with an edit that the move would save first, which ends the approval. */
+const endangeringEdits = computed(() => {
+  const { editedFields } = props.openItem;
+  return (
+    policy.value?.materialFields.filter(({ key }) => key && editedFields.value.includes(key)) ?? []
+  );
+});
 const isAllMet = computed(() => unmet.value.length > 0 && unmet.value.every(({ isMet }) => isMet));
 const isAsking = computed(
   () => target.value !== undefined && isRefusal(refusal.value, "TRANSITION_CONFIRMATION_REQUIRED"),
@@ -142,7 +166,8 @@ async function cancel(): Promise<void> {
 }
 
 /** Whether the user can see that the work item has what the requirement asks for. */
-function isMetNow(requirement: DescribedRequirement): boolean {
+function isMetNow(requirement: JudgedRequirement): boolean {
+  if (requirement.kind === "approval") return requirement.approvalState === "met";
   if (requirement.kind === "relationship") {
     return hasRelationship(relationships.value, requirement.key);
   }
@@ -164,11 +189,14 @@ function showSubItems(): void {
   props.openItem.findSectionControls("sub_items")?.();
 }
 
+/** Leads to the approvals of the open work item, where they are on the page. */
+const findApproval = computed(() => props.openItem.findSectionControls("approvals"));
+
 /** Whether somebody still has to fill in a field or add a relationship. */
-function isMissing(requirement: DescribedRequirement): boolean {
+function isMissing(requirement: Partial<JudgedRequirement> & DescribedRequirement): boolean {
   const canBeAdded =
     requirement.kind === "relationship" || findRequiredFieldKey(requirement) !== undefined;
-  return canBeAdded && !isMetNow(requirement);
+  return canBeAdded && !requirement.isMet;
 }
 </script>
 
@@ -196,6 +224,16 @@ function isMissing(requirement: DescribedRequirement): boolean {
         :options="options"
         @update:model-value="choose"
       />
+      <Alert v-if="endangeringEdits.length > 0" variant="warning">
+        <TriangleAlert aria-hidden="true" />
+        <AlertDescription>
+          {{ messages.endsApproval(nameFields(endangeringEdits)) }}
+        </AlertDescription>
+      </Alert>
+      <p v-else-if="policy" class="wrap-anywhere text-muted-foreground">
+        {{ messages.needsApproval }}
+        <template v-if="materialNames">{{ messages.endedBy(materialNames) }}</template>
+      </p>
       <Button
         v-if="target && !isAsking"
         type="submit"
@@ -250,7 +288,27 @@ function isMissing(requirement: DescribedRequirement): boolean {
         :workspace-id="workspaceId"
         :requirements="unmet"
       >
-        <template v-if="isMissing(requirement)">
+        <template v-if="requirement.kind === 'approval' && !requirement.isMet && target">
+          <Button
+            v-if="findApproval"
+            type="button"
+            variant="outline"
+            size="sm"
+            class="touch-target"
+            @click="findApproval(target.id)"
+          >
+            {{ requirementTexts.outcome.approvalLeads[requirement.approvalState ?? "missing"] }}
+          </Button>
+          <!-- The choice goes with it, so that nothing asks about it on the way. -->
+          <RequiredApprovalLink
+            v-else
+            :item-key="item.key"
+            :to-status-id="target.id"
+            :state="requirement.approvalState"
+            @click="choose('')"
+          />
+        </template>
+        <template v-else-if="isMissing(requirement)">
           <Button
             v-if="findRequiredControls(requirement)"
             type="button"

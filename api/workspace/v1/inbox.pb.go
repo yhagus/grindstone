@@ -30,9 +30,9 @@ type Notification struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Kind  string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
-	// Absent once the account is deleted, and for what nobody did.
+	// Absent once the account is deleted, and for what nobody or an automation rule did.
 	Actor *WorkItemView_Person `protobuf:"bytes,3,opt,name=actor,proto3,oneof" json:"actor,omitempty"`
-	// Absent for a reminder, which names its source itself.
+	// Absent for a reminder, which names its source itself, and for what is about a page.
 	Item    *Notification_Item    `protobuf:"bytes,4,opt,name=item,proto3,oneof" json:"item,omitempty"`
 	Comment *Notification_Comment `protobuf:"bytes,5,opt,name=comment,proto3,oneof" json:"comment,omitempty"`
 	Change  *Notification_Change  `protobuf:"bytes,6,opt,name=change,proto3,oneof" json:"change,omitempty"`
@@ -46,7 +46,13 @@ type Notification struct {
 	// Absent unless the kind is reminder.
 	Reminder *Reminder `protobuf:"bytes,12,opt,name=reminder,proto3,oneof" json:"reminder,omitempty"`
 	// The date as YYYY-MM-DD that a notification of the kind due is about. Absent for others.
-	DueDate       *string `protobuf:"bytes,13,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
+	DueDate *string `protobuf:"bytes,13,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
+	// The page that it is about, also for a comment there. Absent for anything else.
+	Page *Notification_NotifiedPage `protobuf:"bytes,14,opt,name=page,proto3,oneof" json:"page,omitempty"`
+	// Absent unless an automation rule did it.
+	Automation *AutomationSource `protobuf:"bytes,15,opt,name=automation,proto3,oneof" json:"automation,omitempty"`
+	// Absent unless the kind is approval_requested, approval_decided or approval_invalidated.
+	Approval      *Notification_Approval `protobuf:"bytes,16,opt,name=approval,proto3,oneof" json:"approval,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -172,8 +178,29 @@ func (x *Notification) GetDueDate() string {
 	return ""
 }
 
+func (x *Notification) GetPage() *Notification_NotifiedPage {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *Notification) GetAutomation() *AutomationSource {
+	if x != nil {
+		return x.Automation
+	}
+	return nil
+}
+
+func (x *Notification) GetApproval() *Notification_Approval {
+	if x != nil {
+		return x.Approval
+	}
+	return nil
+}
+
 // InboxEntry is the notifications of a view that belong together: those about one thread, or
-// the others about one work item. A reminder has an entry of its own.
+// the others about one work item or page. An approval request and a reminder have an entry of their own.
 type InboxEntry struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	GroupKey    string                 `protobuf:"bytes,1,opt,name=group_key,json=groupKey,proto3" json:"group_key,omitempty"`
@@ -754,6 +781,58 @@ func (x *Notification_Item) GetTitle() string {
 	return ""
 }
 
+type Notification_NotifiedPage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Notification_NotifiedPage) Reset() {
+	*x = Notification_NotifiedPage{}
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Notification_NotifiedPage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Notification_NotifiedPage) ProtoMessage() {}
+
+func (x *Notification_NotifiedPage) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Notification_NotifiedPage.ProtoReflect.Descriptor instead.
+func (*Notification_NotifiedPage) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_inbox_proto_rawDescGZIP(), []int{0, 1}
+}
+
+func (x *Notification_NotifiedPage) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Notification_NotifiedPage) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
 type Notification_Comment struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -765,7 +844,7 @@ type Notification_Comment struct {
 
 func (x *Notification_Comment) Reset() {
 	*x = Notification_Comment{}
-	mi := &file_api_workspace_v1_inbox_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -777,7 +856,7 @@ func (x *Notification_Comment) String() string {
 func (*Notification_Comment) ProtoMessage() {}
 
 func (x *Notification_Comment) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_inbox_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -790,7 +869,7 @@ func (x *Notification_Comment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Notification_Comment.ProtoReflect.Descriptor instead.
 func (*Notification_Comment) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_inbox_proto_rawDescGZIP(), []int{0, 1}
+	return file_api_workspace_v1_inbox_proto_rawDescGZIP(), []int{0, 2}
 }
 
 func (x *Notification_Comment) GetId() string {
@@ -822,7 +901,7 @@ type Notification_Change struct {
 
 func (x *Notification_Change) Reset() {
 	*x = Notification_Change{}
-	mi := &file_api_workspace_v1_inbox_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -834,7 +913,7 @@ func (x *Notification_Change) String() string {
 func (*Notification_Change) ProtoMessage() {}
 
 func (x *Notification_Change) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_inbox_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -847,7 +926,7 @@ func (x *Notification_Change) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Notification_Change.ProtoReflect.Descriptor instead.
 func (*Notification_Change) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_inbox_proto_rawDescGZIP(), []int{0, 2}
+	return file_api_workspace_v1_inbox_proto_rawDescGZIP(), []int{0, 3}
 }
 
 func (x *Notification_Change) GetKind() string {
@@ -878,6 +957,104 @@ func (x *Notification_Change) GetStatusAfter() string {
 	return ""
 }
 
+// Approval is the approval request that the notification is about, as it is now.
+type Notification_Approval struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// The number of the submission.
+	Submission int32 `protobuf:"varint,2,opt,name=submission,proto3" json:"submission,omitempty"`
+	// The position of the step to review, from 0. Absent unless the kind is approval_requested.
+	Step *int32 `protobuf:"varint,3,opt,name=step,proto3,oneof" json:"step,omitempty"`
+	// That of the submission.
+	State string `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	// The names of the statuses between which the transition leads.
+	FromStatus string `protobuf:"bytes,5,opt,name=from_status,json=fromStatus,proto3" json:"from_status,omitempty"`
+	ToStatus   string `protobuf:"bytes,6,opt,name=to_status,json=toStatus,proto3" json:"to_status,omitempty"`
+	// Whether the caller can decide in the step now.
+	CanDecide     bool `protobuf:"varint,7,opt,name=can_decide,json=canDecide,proto3" json:"can_decide,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Notification_Approval) Reset() {
+	*x = Notification_Approval{}
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Notification_Approval) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Notification_Approval) ProtoMessage() {}
+
+func (x *Notification_Approval) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Notification_Approval.ProtoReflect.Descriptor instead.
+func (*Notification_Approval) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_inbox_proto_rawDescGZIP(), []int{0, 4}
+}
+
+func (x *Notification_Approval) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *Notification_Approval) GetSubmission() int32 {
+	if x != nil {
+		return x.Submission
+	}
+	return 0
+}
+
+func (x *Notification_Approval) GetStep() int32 {
+	if x != nil && x.Step != nil {
+		return *x.Step
+	}
+	return 0
+}
+
+func (x *Notification_Approval) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *Notification_Approval) GetFromStatus() string {
+	if x != nil {
+		return x.FromStatus
+	}
+	return ""
+}
+
+func (x *Notification_Approval) GetToStatus() string {
+	if x != nil {
+		return x.ToStatus
+	}
+	return ""
+}
+
+func (x *Notification_Approval) GetCanDecide() bool {
+	if x != nil {
+		return x.CanDecide
+	}
+	return false
+}
+
 type Notification_Change_ChangedField struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
@@ -889,7 +1066,7 @@ type Notification_Change_ChangedField struct {
 
 func (x *Notification_Change_ChangedField) Reset() {
 	*x = Notification_Change_ChangedField{}
-	mi := &file_api_workspace_v1_inbox_proto_msgTypes[11]
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -901,7 +1078,7 @@ func (x *Notification_Change_ChangedField) String() string {
 func (*Notification_Change_ChangedField) ProtoMessage() {}
 
 func (x *Notification_Change_ChangedField) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_inbox_proto_msgTypes[11]
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -914,7 +1091,7 @@ func (x *Notification_Change_ChangedField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Notification_Change_ChangedField.ProtoReflect.Descriptor instead.
 func (*Notification_Change_ChangedField) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_inbox_proto_rawDescGZIP(), []int{0, 2, 0}
+	return file_api_workspace_v1_inbox_proto_rawDescGZIP(), []int{0, 3, 0}
 }
 
 func (x *Notification_Change_ChangedField) GetKey() string {
@@ -941,7 +1118,7 @@ type UpdateInboxRequest_Snooze struct {
 
 func (x *UpdateInboxRequest_Snooze) Reset() {
 	*x = UpdateInboxRequest_Snooze{}
-	mi := &file_api_workspace_v1_inbox_proto_msgTypes[12]
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -953,7 +1130,7 @@ func (x *UpdateInboxRequest_Snooze) String() string {
 func (*UpdateInboxRequest_Snooze) ProtoMessage() {}
 
 func (x *UpdateInboxRequest_Snooze) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_inbox_proto_msgTypes[12]
+	mi := &file_api_workspace_v1_inbox_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -980,7 +1157,7 @@ var File_api_workspace_v1_inbox_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\n" +
-	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/reminder.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe1\b\n" +
+	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/reminder.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf6\f\n" +
 	"\fNotification\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12@\n" +
@@ -997,11 +1174,19 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
 	"\breminder\x18\f \x01(\v2\x1a.api.workspace.v1.ReminderH\x05R\breminder\x88\x01\x01\x12\x1e\n" +
-	"\bdue_date\x18\r \x01(\tH\x06R\adueDate\x88\x01\x01\x1a>\n" +
+	"\bdue_date\x18\r \x01(\tH\x06R\adueDate\x88\x01\x01\x12D\n" +
+	"\x04page\x18\x0e \x01(\v2+.api.workspace.v1.Notification.NotifiedPageH\aR\x04page\x88\x01\x01\x12G\n" +
+	"\n" +
+	"automation\x18\x0f \x01(\v2\".api.workspace.v1.AutomationSourceH\bR\n" +
+	"automation\x88\x01\x01\x12H\n" +
+	"\bapproval\x18\x10 \x01(\v2'.api.workspace.v1.Notification.ApprovalH\tR\bapproval\x88\x01\x01\x1a>\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\x1a6\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x1a4\n" +
+	"\fNotifiedPage\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x1a6\n" +
 	"\aComment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x1a\xa1\x02\n" +
@@ -1015,7 +1200,21 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01B\a\n" +
 	"\x05_nameB\x10\n" +
 	"\x0e_status_beforeB\x0f\n" +
-	"\r_status_afterB\b\n" +
+	"\r_status_after\x1a\xde\x01\n" +
+	"\bApproval\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1e\n" +
+	"\n" +
+	"submission\x18\x02 \x01(\x05R\n" +
+	"submission\x12\x17\n" +
+	"\x04step\x18\x03 \x01(\x05H\x00R\x04step\x88\x01\x01\x12\x14\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\x12\x1f\n" +
+	"\vfrom_status\x18\x05 \x01(\tR\n" +
+	"fromStatus\x12\x1b\n" +
+	"\tto_status\x18\x06 \x01(\tR\btoStatus\x12\x1d\n" +
+	"\n" +
+	"can_decide\x18\a \x01(\bR\tcanDecideB\a\n" +
+	"\x05_stepB\b\n" +
 	"\x06_actorB\a\n" +
 	"\x05_itemB\n" +
 	"\n" +
@@ -1023,7 +1222,10 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\a_changeB\x10\n" +
 	"\x0e_snoozed_untilB\v\n" +
 	"\t_reminderB\v\n" +
-	"\t_due_date\"\xa8\x01\n" +
+	"\t_due_dateB\a\n" +
+	"\x05_pageB\r\n" +
+	"\v_automationB\v\n" +
+	"\t_approval\"\xa8\x01\n" +
 	"\n" +
 	"InboxEntry\x12\x1b\n" +
 	"\tgroup_key\x18\x01 \x01(\tR\bgroupKey\x12\x14\n" +
@@ -1102,7 +1304,7 @@ func file_api_workspace_v1_inbox_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_inbox_proto_rawDescData
 }
 
-var file_api_workspace_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_api_workspace_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_api_workspace_v1_inbox_proto_goTypes = []any{
 	(*Notification)(nil),                     // 0: api.workspace.v1.Notification
 	(*InboxEntry)(nil),                       // 1: api.workspace.v1.InboxEntry
@@ -1113,43 +1315,49 @@ var file_api_workspace_v1_inbox_proto_goTypes = []any{
 	(*UpdateInboxRequest)(nil),               // 6: api.workspace.v1.UpdateInboxRequest
 	(*MarkInboxReadRequest)(nil),             // 7: api.workspace.v1.MarkInboxReadRequest
 	(*Notification_Item)(nil),                // 8: api.workspace.v1.Notification.Item
-	(*Notification_Comment)(nil),             // 9: api.workspace.v1.Notification.Comment
-	(*Notification_Change)(nil),              // 10: api.workspace.v1.Notification.Change
-	(*Notification_Change_ChangedField)(nil), // 11: api.workspace.v1.Notification.Change.ChangedField
-	(*UpdateInboxRequest_Snooze)(nil),        // 12: api.workspace.v1.UpdateInboxRequest.Snooze
-	(*WorkItemView_Person)(nil),              // 13: api.workspace.v1.WorkItemView.Person
-	(*timestamppb.Timestamp)(nil),            // 14: google.protobuf.Timestamp
-	(*Reminder)(nil),                         // 15: api.workspace.v1.Reminder
+	(*Notification_NotifiedPage)(nil),        // 9: api.workspace.v1.Notification.NotifiedPage
+	(*Notification_Comment)(nil),             // 10: api.workspace.v1.Notification.Comment
+	(*Notification_Change)(nil),              // 11: api.workspace.v1.Notification.Change
+	(*Notification_Approval)(nil),            // 12: api.workspace.v1.Notification.Approval
+	(*Notification_Change_ChangedField)(nil), // 13: api.workspace.v1.Notification.Change.ChangedField
+	(*UpdateInboxRequest_Snooze)(nil),        // 14: api.workspace.v1.UpdateInboxRequest.Snooze
+	(*WorkItemView_Person)(nil),              // 15: api.workspace.v1.WorkItemView.Person
+	(*timestamppb.Timestamp)(nil),            // 16: google.protobuf.Timestamp
+	(*Reminder)(nil),                         // 17: api.workspace.v1.Reminder
+	(*AutomationSource)(nil),                 // 18: api.workspace.v1.AutomationSource
 }
 var file_api_workspace_v1_inbox_proto_depIdxs = []int32{
-	13, // 0: api.workspace.v1.Notification.actor:type_name -> api.workspace.v1.WorkItemView.Person
+	15, // 0: api.workspace.v1.Notification.actor:type_name -> api.workspace.v1.WorkItemView.Person
 	8,  // 1: api.workspace.v1.Notification.item:type_name -> api.workspace.v1.Notification.Item
-	9,  // 2: api.workspace.v1.Notification.comment:type_name -> api.workspace.v1.Notification.Comment
-	10, // 3: api.workspace.v1.Notification.change:type_name -> api.workspace.v1.Notification.Change
-	14, // 4: api.workspace.v1.Notification.snoozed_until:type_name -> google.protobuf.Timestamp
-	14, // 5: api.workspace.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
-	15, // 6: api.workspace.v1.Notification.reminder:type_name -> api.workspace.v1.Reminder
-	0,  // 7: api.workspace.v1.InboxEntry.notifications:type_name -> api.workspace.v1.Notification
-	1,  // 8: api.workspace.v1.ListInboxEntriesResponse.items:type_name -> api.workspace.v1.InboxEntry
-	14, // 9: api.workspace.v1.ListInboxEntriesResponse.as_of:type_name -> google.protobuf.Timestamp
-	14, // 10: api.workspace.v1.UpdateInboxRequest.until:type_name -> google.protobuf.Timestamp
-	12, // 11: api.workspace.v1.UpdateInboxRequest.snooze:type_name -> api.workspace.v1.UpdateInboxRequest.Snooze
-	14, // 12: api.workspace.v1.MarkInboxReadRequest.until:type_name -> google.protobuf.Timestamp
-	11, // 13: api.workspace.v1.Notification.Change.fields:type_name -> api.workspace.v1.Notification.Change.ChangedField
-	14, // 14: api.workspace.v1.UpdateInboxRequest.Snooze.until:type_name -> google.protobuf.Timestamp
-	3,  // 15: api.workspace.v1.InboxService.ListInboxEntries:input_type -> api.workspace.v1.ListInboxEntriesRequest
-	5,  // 16: api.workspace.v1.InboxService.GetInboxCounts:input_type -> api.workspace.v1.GetInboxCountsRequest
-	6,  // 17: api.workspace.v1.InboxService.UpdateInbox:input_type -> api.workspace.v1.UpdateInboxRequest
-	7,  // 18: api.workspace.v1.InboxService.MarkInboxRead:input_type -> api.workspace.v1.MarkInboxReadRequest
-	4,  // 19: api.workspace.v1.InboxService.ListInboxEntries:output_type -> api.workspace.v1.ListInboxEntriesResponse
-	2,  // 20: api.workspace.v1.InboxService.GetInboxCounts:output_type -> api.workspace.v1.InboxCounts
-	2,  // 21: api.workspace.v1.InboxService.UpdateInbox:output_type -> api.workspace.v1.InboxCounts
-	2,  // 22: api.workspace.v1.InboxService.MarkInboxRead:output_type -> api.workspace.v1.InboxCounts
-	19, // [19:23] is the sub-list for method output_type
-	15, // [15:19] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	10, // 2: api.workspace.v1.Notification.comment:type_name -> api.workspace.v1.Notification.Comment
+	11, // 3: api.workspace.v1.Notification.change:type_name -> api.workspace.v1.Notification.Change
+	16, // 4: api.workspace.v1.Notification.snoozed_until:type_name -> google.protobuf.Timestamp
+	16, // 5: api.workspace.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
+	17, // 6: api.workspace.v1.Notification.reminder:type_name -> api.workspace.v1.Reminder
+	9,  // 7: api.workspace.v1.Notification.page:type_name -> api.workspace.v1.Notification.NotifiedPage
+	18, // 8: api.workspace.v1.Notification.automation:type_name -> api.workspace.v1.AutomationSource
+	12, // 9: api.workspace.v1.Notification.approval:type_name -> api.workspace.v1.Notification.Approval
+	0,  // 10: api.workspace.v1.InboxEntry.notifications:type_name -> api.workspace.v1.Notification
+	1,  // 11: api.workspace.v1.ListInboxEntriesResponse.items:type_name -> api.workspace.v1.InboxEntry
+	16, // 12: api.workspace.v1.ListInboxEntriesResponse.as_of:type_name -> google.protobuf.Timestamp
+	16, // 13: api.workspace.v1.UpdateInboxRequest.until:type_name -> google.protobuf.Timestamp
+	14, // 14: api.workspace.v1.UpdateInboxRequest.snooze:type_name -> api.workspace.v1.UpdateInboxRequest.Snooze
+	16, // 15: api.workspace.v1.MarkInboxReadRequest.until:type_name -> google.protobuf.Timestamp
+	13, // 16: api.workspace.v1.Notification.Change.fields:type_name -> api.workspace.v1.Notification.Change.ChangedField
+	16, // 17: api.workspace.v1.UpdateInboxRequest.Snooze.until:type_name -> google.protobuf.Timestamp
+	3,  // 18: api.workspace.v1.InboxService.ListInboxEntries:input_type -> api.workspace.v1.ListInboxEntriesRequest
+	5,  // 19: api.workspace.v1.InboxService.GetInboxCounts:input_type -> api.workspace.v1.GetInboxCountsRequest
+	6,  // 20: api.workspace.v1.InboxService.UpdateInbox:input_type -> api.workspace.v1.UpdateInboxRequest
+	7,  // 21: api.workspace.v1.InboxService.MarkInboxRead:input_type -> api.workspace.v1.MarkInboxReadRequest
+	4,  // 22: api.workspace.v1.InboxService.ListInboxEntries:output_type -> api.workspace.v1.ListInboxEntriesResponse
+	2,  // 23: api.workspace.v1.InboxService.GetInboxCounts:output_type -> api.workspace.v1.InboxCounts
+	2,  // 24: api.workspace.v1.InboxService.UpdateInbox:output_type -> api.workspace.v1.InboxCounts
+	2,  // 25: api.workspace.v1.InboxService.MarkInboxRead:output_type -> api.workspace.v1.InboxCounts
+	22, // [22:26] is the sub-list for method output_type
+	18, // [18:22] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_inbox_proto_init() }
@@ -1164,16 +1372,17 @@ func file_api_workspace_v1_inbox_proto_init() {
 	file_api_workspace_v1_inbox_proto_msgTypes[4].OneofWrappers = []any{}
 	file_api_workspace_v1_inbox_proto_msgTypes[6].OneofWrappers = []any{}
 	file_api_workspace_v1_inbox_proto_msgTypes[7].OneofWrappers = []any{}
-	file_api_workspace_v1_inbox_proto_msgTypes[10].OneofWrappers = []any{}
 	file_api_workspace_v1_inbox_proto_msgTypes[11].OneofWrappers = []any{}
 	file_api_workspace_v1_inbox_proto_msgTypes[12].OneofWrappers = []any{}
+	file_api_workspace_v1_inbox_proto_msgTypes[13].OneofWrappers = []any{}
+	file_api_workspace_v1_inbox_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_inbox_proto_rawDesc), len(file_api_workspace_v1_inbox_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

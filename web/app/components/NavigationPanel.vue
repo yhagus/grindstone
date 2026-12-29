@@ -6,11 +6,12 @@ import { navigationMessages } from "~/messages/navigation";
 /**
  * What the sidebar and the drawer of `identity` hold: a search, the favorites, the sections and, in a
  * workspace, the tree of its projects. The search covers everything that the user can open: the screens,
- * also in hidden sections, and the projects, folders and lists.
+ * also in hidden sections, and the projects, folders, lists and pages.
  */
 const props = defineProps<{ identity: DashboardIdentity }>();
 
 const FAVORITES_ID = "favorites";
+const RECENT_PAGES_ID = "recent-pages";
 
 const route = useRoute();
 const messages = useMessages(navigationMessages);
@@ -18,6 +19,7 @@ const workspace = useOpenWorkspace();
 const { sections, currentSectionId } = useNavigation(props.identity);
 const { sidebar, changeSidebar, isPersonal } = useSidebar(props.identity);
 const { shown, favorites, toggleFavorite } = useSidebarSections(props.identity);
+const { links: recentPages } = useRecentPages();
 
 const searchId = useId();
 const query = ref("");
@@ -33,12 +35,14 @@ const results = computed(() =>
 const favoriteIds = computed(() =>
   isPersonal.value ? sidebar.value.favorites.map(({ id }) => id) : undefined,
 );
-/** The sections without a title are always at the top. The favorites follow them, then the tree. */
+/** The sections without a title are always at the top. The favorites and the recent pages follow, then the tree. */
 const sectionsBeforeTree = computed(() => {
   const untitled = shown.value.filter(({ title }) => !title);
-  if (favorites.value.length === 0) return untitled;
-  const { title } = messages.value.favorites;
-  return [...untitled, { id: FAVORITES_ID, title, links: favorites.value }];
+  const personal = [
+    { id: FAVORITES_ID, title: messages.value.favorites.title, links: favorites.value },
+    { id: RECENT_PAGES_ID, title: messages.value.recentPages, links: recentPages.value },
+  ];
+  return [...untitled, ...personal.filter((section) => section.links.length > 0)];
 });
 const sectionsAfterTree = computed(() => shown.value.filter(({ title }) => title));
 

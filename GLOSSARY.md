@@ -74,7 +74,7 @@ _Avoid_ Issue, ticket, task
 
 **Relationship** — A named link between work items, such as Blocks or Relates to. A link can have a different meaning when read in the opposite direction.
 
-**Attachment** — A private file of a work item. Others see it once its upload is confirmed.
+**Attachment** — A private file of a work item or page. Others see it once its upload is confirmed.
 
 **Activity History** — The chronological record of who or what changed a work item and when.
 
@@ -206,7 +206,7 @@ _Avoid_ Saved search
 
 **Automation Run** — One execution of a rule, including the event that triggered it and the outcome of its actions.
 
-**Automation Identity** — The identity whose permissions govern the actions of an automation rule. The person who triggered the rule may have different permissions.
+**Automation Identity** — The identity whose permissions govern the actions of an automation rule. The person who triggered the rule may have different permissions. It is no user and no member.
 
 **Approval Request** — A request for designated reviewers to authorize a specific change.
 

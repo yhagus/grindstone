@@ -1,8 +1,9 @@
+import { automationRunMessages } from "~/messages/automationRuns";
 import { inboxMessages } from "~/messages/inbox";
 import { workItemMessages } from "~/messages/workItems";
 
 interface InboxTexts {
-  /** What to call an entry: its work item, or for a reminder what the user wrote. */
+  /** What to call an entry: its work item or page, or for a reminder what the user wrote. */
   nameSource(notification: InboxNotification): string;
   /** Says who did what. */
   describe(notification: InboxNotification): string;
@@ -12,6 +13,7 @@ interface InboxTexts {
 export function useInboxTexts(): InboxTexts {
   const messages = useMessages(inboxMessages);
   const itemTexts = useMessages(workItemMessages);
+  const runTexts = useMessages(automationRunMessages);
   const { nameField } = useWorkItemFieldNames();
   const { formatCalendarDate } = useDates();
   const { nameReminder, describeSource } = useReminderTexts();
@@ -27,23 +29,42 @@ export function useInboxTexts(): InboxTexts {
     return notifications.other(actor, kinds[change?.kind ?? ""] ?? kinds.updated ?? "");
   }
 
+  function describeResult(
+    actor: string,
+    change: InboxNotification["change"],
+    approval: InboxNotification["approval"],
+  ): string {
+    if (!approval) return describeChange(actor, change);
+    const { approval_granted, approval_rejected } = messages.value.notifications;
+    const say = change?.kind === "approval_rejected" ? approval_rejected : approval_granted;
+    return say(actor, approval.fromStatus, approval.toStatus);
+  }
+
   return {
     nameSource(notification) {
-      const { item, reminder } = notification;
-      return item ? nameWorkItem(item) : nameReminder(reminder ?? { note: "" });
+      const { item, page, reminder } = notification;
+      if (item) return nameWorkItem(item);
+      return page?.title ?? nameReminder(reminder ?? { note: "" });
     },
-    describe({ kind, actor: person, comment, change, dueDate, reminder }) {
+    describe(notification) {
+      const { kind, actor: person, automation, page, comment, change } = notification;
+      const { approval, dueDate, reminder } = notification;
       const { notifications } = messages.value;
-      const actor = person?.name ?? itemTexts.value.details.deletedUser;
+      const actor =
+        person?.name ??
+        automation?.ruleName ??
+        (automation?.isHidden ? runTexts.value.hiddenActor : undefined) ??
+        itemTexts.value.details.deletedUser;
       switch (kind) {
         case "assigned_item":
           return notifications.assigned_item(actor);
         case "assigned_comment":
           return notifications.assigned_comment(actor);
         case "mention":
-          return comment
-            ? notifications.mentionInComment(actor)
-            : notifications.mentionInDescription(actor);
+          if (comment) return notifications.mentionInComment(actor);
+          // Nobody is known to have written what came from a template or an earlier version.
+          if (page) return person ? notifications.mentionOnPage(actor) : notifications.mentioned;
+          return notifications.mentionInDescription(actor);
         case "reply":
           return notifications.reply(actor);
         case "status":
@@ -52,6 +73,18 @@ export function useInboxTexts(): InboxTexts {
             : describeChange(actor, change);
         case "due":
           return dueDate ? notifications.dueOn(formatCalendarDate(dueDate)) : notifications.due;
+        case "automation":
+          return notifications.automation(actor);
+        case "approval_requested":
+          return approval
+            ? notifications.approval_requested(actor, approval.fromStatus, approval.toStatus)
+            : describeChange(actor, change);
+        case "approval_decided":
+          return describeResult(actor, change, approval);
+        case "approval_invalidated":
+          return approval
+            ? notifications.approval_invalidated(actor, approval.fromStatus, approval.toStatus)
+            : describeChange(actor, change);
         case "reminder":
           return describeSource(reminder?.source);
         default:

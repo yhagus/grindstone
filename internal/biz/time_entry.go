@@ -2,7 +2,9 @@ package biz
 
 import (
 	"context"
+	"errors"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -170,7 +172,11 @@ type ReachedTimer struct {
 
 // timedItem is a work item that the actor may view, for what they do with the time spent on it.
 type timedItem struct {
-	discussion
+	item   WorkItem
+	actor  Actor
+	rights Decision
+	// changeable is false while the work item or its project is archived.
+	changeable bool
 	// tracks is whether the project records time.
 	tracks bool
 	// now is the time by the clock of the database.
@@ -179,22 +185,44 @@ type timedItem struct {
 
 // openTimedItem returns the work item with itemID, or NotFound unless the actor may view it.
 func openTimedItem(ctx context.Context, r timedItemReader, actor Actor, workspaceID, itemID string) (timedItem, error) {
-	d, err := openDiscussion(ctx, r, actor, workspaceID, itemID)
+	i, err := r.WorkItem(ctx, workspaceID, strings.ToLower(itemID))
 	if err != nil {
 		return timedItem{}, err
 	}
-	p, err := r.Project(ctx, workspaceID, d.item.ProjectID)
+	reached, err := reachWorkItem(ctx, r, actor, i)
 	if err != nil {
 		return timedItem{}, err
 	}
-	now, err := r.Now(ctx)
-	return timedItem{discussion: d, tracks: p.TimeTracking, now: now}, err
+	d := timedItem{item: i, actor: actor, rights: reached.rights}
+	switch err := requireChangeable(ctx, r, i); {
+	case err == nil:
+		d.changeable = true
+	case !errors.Is(err, ProjectArchived) && !errors.Is(err, WorkItemArchived):
+		return timedItem{}, err
+	}
+	p, err := r.Project(ctx, workspaceID, i.ProjectID)
+	if err != nil {
+		return timedItem{}, err
+	}
+	d.tracks = p.TimeTracking
+	d.now, err = r.Now(ctx)
+	return d, err
 }
 
 // timedItemReader reads a work item with the time spent on it.
 type timedItemReader interface {
-	uploadChecker
+	ProjectReader
+	workItemReader
 	timeEntryReader
+}
+
+// require returns Forbidden unless the change is permitted, and then ProjectArchived or
+// WorkItemArchived.
+func (i timedItem) require(ctx context.Context, r ProjectReader, permitted bool) error {
+	if !permitted {
+		return Forbidden
+	}
+	return requireChangeable(ctx, r, i.item)
 }
 
 func (i timedItem) owns(e TimeEntry) bool { return e.Person.ID == i.actor.UserID }

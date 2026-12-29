@@ -193,8 +193,12 @@ type OutboxWorker struct {
 	Outbox *Outbox
 	// Handlers holds the consumer of each event kind.
 	Handlers map[string]OutboxHandler
-	Logger   *slog.Logger
-	Jobs     JobRecorder // Optional.
+	// GiveUps holds, for the kinds that need one, what records the failure of an event once no
+	// attempt is left, even when the last worker was killed. The event ends only after it
+	// succeeded. Optional.
+	GiveUps map[string]OutboxHandler
+	Logger  *slog.Logger
+	Jobs    JobRecorder // Optional.
 }
 
 // Deliver claims the event, passes it to its handler and records the outcome.
@@ -249,15 +253,16 @@ func (w *OutboxWorker) attempt(ctx context.Context, r OutboxRecord, now time.Tim
 	if !r.ExpiresAt.IsZero() && !now.Before(r.ExpiresAt) {
 		return OutboxFinish{State: OutboxExpired, Error: "expired"}
 	}
-	// The workers of the earlier attempts stopped without an outcome.
-	if r.Attempts > MaxDeliveryAttempts {
-		return OutboxFinish{State: OutboxFailed, Error: "attempts_exhausted"}
-	}
 	payload, err := w.Outbox.open(r.ID, r.Ciphertext)
 	if err != nil {
 		return OutboxFinish{State: OutboxFailed, Error: "decrypt_failed"}
 	}
 	defer clear(payload)
+	event := OutboxEvent{ID: r.ID, Kind: r.Kind, Payload: payload, Attempt: r.Attempts, CreatedAt: r.CreatedAt}
+	// The workers of the earlier attempts stopped without an outcome.
+	if r.Attempts > MaxDeliveryAttempts {
+		return w.giveUp(ctx, event)
+	}
 	handle, ok := w.Handlers[r.Kind]
 	if !ok {
 		// A newer release may have recorded it, so leave time to replace this one.
@@ -265,7 +270,7 @@ func (w *OutboxWorker) attempt(ctx context.Context, r OutboxRecord, now time.Tim
 	}
 	attempt, cancel := context.WithTimeout(ctx, DeliveryTimeout)
 	defer cancel()
-	err = handle(attempt, OutboxEvent{ID: r.ID, Kind: r.Kind, Payload: payload, Attempt: r.Attempts, CreatedAt: r.CreatedAt})
+	err = handle(attempt, event)
 	held, isHeld := errors.AsType[HeldUntil](err)
 	switch {
 	case err == nil:
@@ -281,7 +286,7 @@ func (w *OutboxWorker) attempt(ctx context.Context, r OutboxRecord, now time.Tim
 		return OutboxFinish{State: OutboxPending, Error: "interrupted", RetryAt: time.Now().UTC(), ReturnAttempt: true}
 	case r.Attempts >= MaxDeliveryAttempts:
 		w.Logger.Warn("outbox send failed", "event_id", r.ID, "error", err)
-		return OutboxFinish{State: OutboxFailed, Error: "attempts_exhausted"}
+		return w.giveUp(ctx, event)
 	default:
 		w.Logger.Warn("outbox send failed", "event_id", r.ID, "error", err)
 		// Count the backoff from the end of the attempt, so a slow server
@@ -289,4 +294,17 @@ func (w *OutboxWorker) attempt(ctx context.Context, r OutboxRecord, now time.Tim
 		delay := FirstRetryDelay << (r.Attempts - 1)
 		return OutboxFinish{State: OutboxPending, Error: "send_failed", RetryAt: time.Now().UTC().Add(delay)}
 	}
+}
+
+// giveUp ends an event that has no attempt left.
+func (w *OutboxWorker) giveUp(ctx context.Context, e OutboxEvent) OutboxFinish {
+	if end, needed := w.GiveUps[e.Kind]; needed {
+		ending, cancel := context.WithTimeout(ctx, DeliveryTimeout)
+		defer cancel()
+		if err := end(ending, e); err != nil {
+			w.Logger.Warn("outbox failure not recorded", "event_id", e.ID, "error", err)
+			return OutboxFinish{State: OutboxPending, Error: "attempts_exhausted", RetryAt: time.Now().UTC().Add(FirstRetryDelay << (MaxDeliveryAttempts - 1))}
+		}
+	}
+	return OutboxFinish{State: OutboxFailed, Error: "attempts_exhausted"}
 }

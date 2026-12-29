@@ -103,6 +103,7 @@ type WorkItemSettingsRepo interface {
 // locked.
 type WorkItemSettingsWriter interface {
 	workspaceLocker
+	approvalKeeper
 	workItemSettingsReader
 	// SelectTypes stores which types the project offers and gives the project a later
 	// UpdatedAt.

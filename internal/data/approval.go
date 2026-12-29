@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"time"
@@ -35,6 +36,12 @@ type approvalSubmission struct {
 	SubmittedAt time.Time
 	State       biz.SubmissionState
 	ClosedAt    *time.Time
+	Policy      *string
+	// Material and ChangedFields are NULL and not empty where a biz.ApprovalSubmission has none.
+	Material      map[string]string `gorm:"serializer:json"`
+	UsedAt        *time.Time
+	Invalidation  *biz.InvalidationReason
+	ChangedFields []string `gorm:"serializer:json"`
 }
 
 type approvalDecision struct {
@@ -58,7 +65,13 @@ func (s *Store) ApprovalRequests(ctx context.Context, workspaceID string, q biz.
 	if q.ItemID == "" {
 		query = query.Where("request.id = ANY(?::uuid[])", anyOf(q.IDs))
 	} else {
-		query = query.Where("request.item_id = ?", q.ItemID).Limit(q.Limit)
+		query = query.Where("request.item_id = ?", q.ItemID)
+	}
+	if q.Limit > 0 {
+		query = query.Limit(q.Limit)
+	}
+	if q.FromStatusID != "" {
+		query = query.Where("request.from_status_id = ? AND request.to_status_id = ?", q.FromStatusID, q.ToStatusID)
 	}
 	if q.After != "" {
 		var last approvalRequest
@@ -152,7 +165,11 @@ func findSubmissions(db, query *gorm.DB) (map[string][]biz.ApprovalSubmission, e
 	found := map[string][]biz.ApprovalSubmission{}
 	for _, row := range rows {
 		s := row.Submission
-		made := biz.ApprovalSubmission{Number: s.Number, State: s.State, SubmittedBy: biz.NamedReference{ID: valueOf(s.SubmittedBy), Name: valueOf(row.SubmitterName)}, SubmittedAt: s.SubmittedAt, ClosedAt: s.ClosedAt}
+		made := biz.ApprovalSubmission{Number: s.Number, State: s.State, SubmittedBy: biz.NamedReference{ID: valueOf(s.SubmittedBy), Name: valueOf(row.SubmitterName)}, SubmittedAt: s.SubmittedAt, ClosedAt: s.ClosedAt,
+			Policy: valueOf(s.Policy), Material: s.Material, UsedAt: s.UsedAt}
+		if s.Invalidation != nil {
+			made.Invalidation = &biz.ApprovalInvalidation{Reason: *s.Invalidation, Fields: s.ChangedFields}
+		}
 		for _, step := range s.Steps {
 			made.Steps = append(made.Steps, biz.ApprovalStep{Threshold: step.Threshold, Reviewers: withNames(step.UserIDs, people), Roles: withNames(step.RoleIDs, roles)})
 		}
@@ -215,21 +232,26 @@ func (w workspaceWriter) InsertApprovalRequest(ctx context.Context, r biz.Approv
 	return w.insertSubmission(ctx, r)
 }
 
+func stepDocuments(steps []biz.ApprovalStep) []stepDocument {
+	documents := make([]stepDocument, len(steps))
+	for i, step := range steps {
+		documents[i] = stepDocument{Threshold: step.Threshold, UserIDs: idsOf(step.Reviewers), RoleIDs: idsOf(step.Roles)}
+	}
+	return documents
+}
+
 func (w workspaceWriter) insertSubmission(ctx context.Context, r biz.ApprovalRequest) error {
 	tx, s := w.tx.WithContext(ctx), r.Latest
 	recordOf(tx).noteApproval(r.ItemID)
-	row := approvalSubmission{RequestID: r.ID, Number: s.Number, SubmittedBy: nullable(s.SubmittedBy.ID), SubmittedAt: s.SubmittedAt, State: s.State}
-	for _, step := range s.Steps {
-		document := stepDocument{Threshold: step.Threshold}
-		for _, reviewer := range step.Reviewers {
-			document.UserIDs = append(document.UserIDs, reviewer.ID)
-		}
-		for _, role := range step.Roles {
-			document.RoleIDs = append(document.RoleIDs, role.ID)
-		}
-		row.Steps = append(row.Steps, document)
+	row := approvalSubmission{RequestID: r.ID, Number: s.Number, SubmittedBy: nullable(s.SubmittedBy.ID), SubmittedAt: s.SubmittedAt, State: s.State, Steps: stepDocuments(s.Steps)}
+	if s.Policy != "" {
+		row.Policy, row.Material = &s.Policy, s.Material
 	}
-	return tx.Create(&row).Error
+	omitted := []string{"Invalidation", "ChangedFields"}
+	if s.Policy == "" {
+		omitted = append(omitted, "Material")
+	}
+	return tx.Omit(omitted...).Create(&row).Error
 }
 
 func (w workspaceWriter) InsertApprovalSubmission(ctx context.Context, r biz.ApprovalRequest) error {
@@ -245,13 +267,61 @@ func (w workspaceWriter) InsertApprovalDecision(ctx context.Context, r biz.Appro
 	return tx.Create(&approvalDecision{RequestID: r.ID, Submission: r.Latest.Number, Step: d.Step, ReviewerID: nullable(d.Reviewer.ID), Outcome: d.Outcome, Reason: d.Reason, DecidedAt: d.At}).Error
 }
 
+// StandingApprovals implements biz.WorkItemWriter.
+func (w workspaceWriter) StandingApprovals(ctx context.Context, workspaceID string, q biz.StandingQuery) ([]biz.ApprovalRequest, error) {
+	query := w.tx.WithContext(ctx).Table("approval_requests AS request").
+		Select("request.id, request.item_id, request.from_status_id, request.to_status_id, submission.number, submission.state, submission.policy, submission.material").
+		Joins("JOIN approval_submissions AS submission ON submission.request_id = request.id AND submission.number = (SELECT max(number) FROM approval_submissions WHERE request_id = request.id)").
+		Where("request.workspace_id = ? AND request.state IN ('pending', 'approved') AND (submission.state = 'pending' OR submission.policy IS NOT NULL AND submission.used_at IS NULL)", workspaceID)
+	if q.ItemIDs != nil {
+		query = query.Where("request.item_id = ANY(?::uuid[])", anyOf(q.ItemIDs))
+	}
+	if q.Transitions != nil {
+		from, to := make([]string, len(q.Transitions)), make([]string, len(q.Transitions))
+		for i, t := range q.Transitions {
+			from[i], to[i] = t.FromStatusID, t.ToStatusID
+		}
+		query = query.Where("(request.from_status_id, request.to_status_id) IN (SELECT * FROM unnest(?::uuid[], ?::uuid[]))", anyOf(from), anyOf(to))
+	}
+	var rows []struct {
+		ID, ItemID, FromStatusID, ToStatusID string
+		Number                               int
+		State                                biz.SubmissionState
+		Policy                               *string
+		Material                             map[string]string `gorm:"serializer:json"`
+	}
+	if err := query.Order("request.id").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	found := make([]biz.ApprovalRequest, len(rows))
+	for i, row := range rows {
+		found[i] = biz.ApprovalRequest{ID: row.ID, WorkspaceID: workspaceID, ItemID: row.ItemID, From: biz.NamedReference{ID: row.FromStatusID}, To: biz.NamedReference{ID: row.ToStatusID},
+			Latest: biz.ApprovalSubmission{Number: row.Number, State: row.State, Policy: valueOf(row.Policy), Material: row.Material}}
+	}
+	return found, nil
+}
+
+func (w workspaceWriter) UseApproval(ctx context.Context, r biz.ApprovalRequest, at time.Time) error {
+	tx := w.tx.WithContext(ctx)
+	recordOf(tx).noteApproval(r.ItemID)
+	return tx.Model(&approvalSubmission{}).Where("request_id = ? AND number = ?", r.ID, r.Latest.Number).UpdateColumn("used_at", at).Error
+}
+
 func (w workspaceWriter) CloseApproval(ctx context.Context, r biz.ApprovalRequest) error {
 	tx := w.tx.WithContext(ctx)
 	recordOf(tx).noteApproval(r.ItemID)
-	err := tx.Model(&approvalSubmission{}).Where("request_id = ? AND number = ?", r.ID, r.Latest.Number).
-		UpdateColumns(map[string]any{"state": r.Latest.State, "closed_at": r.Latest.ClosedAt}).Error
-	if err != nil {
+	changes := map[string]any{"state": r.Latest.State, "closed_at": r.Latest.ClosedAt}
+	if ended := r.Latest.Invalidation; ended != nil {
+		fields, err := json.Marshal(append([]string{}, ended.Fields...))
+		if err != nil {
+			return err
+		}
+		changes["invalidation"], changes["changed_fields"] = ended.Reason, string(fields)
+	}
+	// In the order in which the end of an account takes its name out of the two, or both could wait for
+	// each other.
+	if err := tx.Model(&approvalRequest{}).Where("id = ?", r.ID).UpdateColumn("state", r.Latest.State).Error; err != nil {
 		return err
 	}
-	return tx.Model(&approvalRequest{}).Where("id = ?", r.ID).UpdateColumn("state", r.Latest.State).Error
+	return tx.Model(&approvalSubmission{}).Where("request_id = ? AND number = ?", r.ID, r.Latest.Number).UpdateColumns(changes).Error
 }

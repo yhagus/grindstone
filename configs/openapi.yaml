@@ -1274,15 +1274,17 @@ openapiOptions:
         description: >-
           Asks reviewers whether the work item may take a transition from its present status, notifies those of the first step and tells the history of the work item. The answer moves nothing by itself.
           Needs work_item.view and approval.request. Fails with 409 STATUS_CHANGED when the work item is not in fromStatusId, 409 APPROVAL_OPEN while another request for the transition is pending,
-          409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on toStatusId unless the workflow leads there, on a member of userIds who asks or cannot see the work item, on a
+          409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED, and 400 VALIDATION_FAILED on toStatusId unless the workflow leads there, on steps that are missing or that the transition brings itself, on a member of userIds who asks or cannot see the work item, on a
           member of roleIds that nobody else holds there, and on a threshold above the number of people who could decide in the step now.
+          When the transition requires an approval, the request takes its steps, and fails with 409 APPROVAL_OUT_OF_REACH when too few people could decide in one of them now, and 409 APPROVAL_ALREADY_MET while
+          the work item has the approval.
         responses:
           "201": {description: The approval was requested., schema: {jsonSchema: {ref: .api.workspace.v1.ApprovalRequestView}}}
     - method: api.workspace.v1.ApprovalService.ResubmitApprovalRequest
       option:
         description: >-
-          Starts another review after a rejection or withdrawal, with the steps of the latest submission unless the request names others. The former submissions stay with their decisions. Fails with 409
-          APPROVAL_CHANGED unless submission is the latest one and rejected or withdrawn. Needs what the creation needs, and otherwise fails like that.
+          Starts another review after a rejection, a withdrawal or an invalidation, with the steps of the latest submission unless the request names others or the transition requires its own. The former submissions stay with their decisions. Fails with 409
+          APPROVAL_CHANGED unless submission is the latest one and rejected, withdrawn or invalidated. Needs what the creation needs, and otherwise fails like that.
         responses:
           "201": {description: The request was submitted again., schema: {jsonSchema: {ref: .api.workspace.v1.ApprovalRequestView}}}
     - method: api.workspace.v1.ApprovalService.DecideApprovalRequest
@@ -1418,12 +1420,13 @@ openapiOptions:
         description: >-
           Replaces what a work item needs before it takes the transition, up to 50 requirements, and returns the workflow.
           Needs workflow.manage. Fails with 409 WORKFLOW_CHANGED as the update does, with 404 NOT_FOUND for a transition
-          of another workflow, and with 400 VALIDATION_FAILED on the key or name that does not fit the kind.
+          of another workflow, and with 400 VALIDATION_FAILED on the key, name or approval that does not fit the kind, and on a person, role or field of an approval that the workspace does not have. With another
+          approval than before, every pending request and every unused approval for the transition ends.
     - method: api.workspace.v1.WorkflowService.CheckTransition
       option:
         description: >-
           Judges a transition of a work item that exists only in the request, and explains every part of the decision. It
-          stores nothing and permits nothing, because a submission is decided again. With a listId the grants of the
+          stores nothing and permits nothing, because a submission is decided again. An approval counts only with the itemId of a stored work item, which the caller has to see, otherwise 404 NOT_FOUND. With a listId the grants of the
           caller in that list count, and it needs no more than seeing the list, otherwise 404 NOT_FOUND. Without one those
           in the whole workspace count, and it needs what the list of workflows needs. Fails with 400 VALIDATION_FAILED on
           listId unless this is the effective workflow of the list, and on every status that the workflow does not have.
@@ -2079,7 +2082,25 @@ openapiOptions:
     - message: api.workspace.v1.ApprovalStepDefinition
       option: {jsonSchema: {required: [threshold]}}
     - message: api.workspace.v1.ApprovalSubmission
-      option: {jsonSchema: {required: [number, state, submittedAt, steps]}}
+      option: {jsonSchema: {required: [number, state, submittedAt, steps, isRequired]}}
+    - message: api.workspace.v1.ApprovalSubmission.Invalidation
+      option: {jsonSchema: {required: [reason, fields, hiddenFieldCount]}}
+    - message: api.workspace.v1.ApprovalSubmission.Invalidation.MaterialChange
+      option: {jsonSchema: {required: [key]}}
+    - message: api.workspace.v1.ApprovalPolicy
+      option: {jsonSchema: {required: [steps]}}
+    - message: api.workspace.v1.ApprovalPolicy.MaterialField
+      option: {jsonSchema: {required: [kind, key]}}
+    - message: api.workspace.v1.ApprovalPolicyView
+      option: {jsonSchema: {required: [steps, materialFields]}}
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep
+      option: {jsonSchema: {required: [threshold, reviewers, roles]}}
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep.NamedReviewer
+      option: {jsonSchema: {required: [id]}}
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep.ReviewingRole
+      option: {jsonSchema: {required: [id, isHidden]}}
+    - message: api.workspace.v1.ApprovalPolicyView.VisibleField
+      option: {jsonSchema: {required: [kind, isHidden]}}
     - message: api.workspace.v1.ApprovalSubmission.Step
       option: {jsonSchema: {required: [threshold, state, reviewers, roles, decisions]}}
     - message: api.workspace.v1.ApprovalSubmission.Step.Reviewer
@@ -2103,7 +2124,7 @@ openapiOptions:
     - message: api.workspace.v1.ListApprovalReviewersResponse.Role
       option: {jsonSchema: {required: [id, name, peopleCount]}}
     - message: api.workspace.v1.CreateApprovalRequestRequest
-      option: {jsonSchema: {required: [fromStatusId, toStatusId, steps]}}
+      option: {jsonSchema: {required: [fromStatusId, toStatusId]}}
     - message: api.workspace.v1.ResubmitApprovalRequestRequest
       option: {jsonSchema: {required: [submission]}}
     - message: api.workspace.v1.DecideApprovalRequestRequest
@@ -2428,11 +2449,27 @@ openapiOptions:
     - field: api.workspace.v1.TransitionRequirementView.kind
       option: &requirementKind
         description: A field that the caller may not view has the kind field, whatever it is.
-        enum: [field, custom_field, relationship, review_link, children_finished]
+        enum: [field, custom_field, relationship, review_link, children_finished, approval]
     - field: api.workspace.v1.TransitionCheckView.Requirement.kind
       option: *requirementKind
     - field: api.workspace.v1.TransitionRequirement.kind
-      option: {enum: [field, custom_field, relationship, review_link, children_finished]}
+      option: {enum: [field, custom_field, relationship, review_link, children_finished, approval]}
+    - field: api.workspace.v1.TransitionRequirement.approval
+      option: {description: "Needed for the kind approval, of which a transition has at most one, and refused for every other kind."}
+    - field: api.workspace.v1.ApprovalPolicy.MaterialField.kind
+      option: {enum: [field, custom_field]}
+    - field: api.workspace.v1.ApprovalPolicy.MaterialField.key
+      option:
+        description: >-
+          For field one of title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date and review_link. For custom_field the key of a custom field of the
+          workspace. Cycles, modules, the parent, relationships, files and the place of the work item cannot be material.
+    - field: api.workspace.v1.ApprovalPolicyView.VisibleField.kind
+      option: {enum: [field, custom_field]}
+    - field: api.workspace.v1.TransitionCheckView.Requirement.approval_state
+      option:
+        description: >-
+          missing without a request, after its withdrawal and once a transition used the approval up. invalidated after a change of a material field or of the approval that the transition requires.
+        enum: [missing, pending, rejected, invalidated, met]
     - field: api.workspace.v1.TransitionRequirement.key
       option:
         description: >-
@@ -2562,7 +2599,7 @@ openapiOptions:
           commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned,
           comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
           The kinds that begin with approval_ are about an approval request, without changes as well.
-        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted, approval_requested, approval_granted, approval_rejected, approval_withdrawn]
+        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted, approval_requested, approval_granted, approval_rejected, approval_withdrawn, approval_invalidated]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
       option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
@@ -3799,7 +3836,7 @@ openapiOptions:
     - field: api.workspace.v1.EventDelivery.event
       option:
         description: >-
-          assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review and their results. followed_items is any other change of a
+          assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review, their results and their end by a later change. followed_items is any other change of a
           work item that the caller follows.
         enum: [assignments, mentions, replies, status_changes, due_dates, approvals, followed_items]
     - field: api.workspace.v1.EventDelivery.inbox
@@ -3842,10 +3879,10 @@ openapiOptions:
       option:
         description: >-
           assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date
-          of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, and approval_decided the
-          result of one that they made. status is another status and
+          of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the
+          result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and
           subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
-        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder, automation, approval_requested, approval_decided]
+        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder, automation, approval_requested, approval_decided, approval_invalidated]
     - field: api.workspace.v1.Notification.actor
       option: {description: "Absent once the account is deleted, and for what nobody or an automation rule did."}
     - field: api.workspace.v1.Notification.automation
@@ -4647,6 +4684,12 @@ openapiOptions:
       option: {enum: [pending, done, failed, skipped]}
     - field: api.workspace.v1.AutomationRunDetails.Attempt.outcome
       option: {description: "finished ended the run. error and interrupted, which is the regular end of a worker, are followed by another attempt while there is one left, and so is lost, whose worker was killed.", enum: [running, finished, error, interrupted, lost]}
+    - field: api.workspace.v1.ApprovalPolicyView.PolicyStep.NamedReviewer.id
+      option: *uuid
+    - field: api.workspace.v1.ApprovalPolicyView.PolicyStep.ReviewingRole.id
+      option: *uuid
+    - field: api.workspace.v1.CheckTransitionRequest.item_id
+      option: *uuid
     - field: api.workspace.v1.ApprovalStepDefinition.user_ids
       option: *uuid
     - field: api.workspace.v1.ApprovalStepDefinition.role_ids
@@ -4718,7 +4761,13 @@ openapiOptions:
     - field: api.workspace.v1.WithdrawApprovalRequestRequest.request_id
       option: *uuid
     - field: api.workspace.v1.ApprovalSubmission.state
-      option: &submissionState {enum: [pending, approved, rejected, withdrawn]}
+      option: &submissionState {enum: [pending, approved, rejected, withdrawn, invalidated]}
+    - field: api.workspace.v1.ApprovalSubmission.Invalidation.reason
+      option:
+        description: >-
+          material_change is a change of a material field of the work item. policy_change is another approval that the transition requires, or its first or last one. transition_gone means that the
+          transition was deleted, or that the work item came into another workflow.
+        enum: [material_change, policy_change, transition_gone]
     - field: api.workspace.v1.Notification.Approval.state
       option: *submissionState
     - field: api.workspace.v1.ApprovalSubmission.Step.state

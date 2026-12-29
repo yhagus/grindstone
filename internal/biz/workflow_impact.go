@@ -91,7 +91,7 @@ type impactReader interface {
 type impactWriter interface {
 	impactReader
 	WorkItems
-	OutboxWriter
+	approvalKeeper
 }
 
 // affectedWork is what a change takes from the work in some lists, and what it leaves.
@@ -460,7 +460,15 @@ func (a affectedWork) carryOut(ctx context.Context, w impactWriter, outbox *Outb
 	if err != nil {
 		return err
 	}
-	return announceActivities(ctx, w, outbox, a.workspaceID, replaced)
+	if err := announceActivities(ctx, w, outbox, a.workspaceID, replaced); err != nil || a.retired || len(replaced) == 0 {
+		return err
+	}
+	// The former workflow is gone from these lists, and so are all of its transitions.
+	ids := make([]string, len(replaced))
+	for i, r := range replaced {
+		ids[i] = r.ItemID
+	}
+	return dropApprovals(ctx, w, outbox, a.workspaceID, actor, StandingQuery{ItemIDs: ids}, TransitionGone, nil)
 }
 
 // WorkflowSwitch says how the work items follow when a project or list gets another

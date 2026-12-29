@@ -142,6 +142,8 @@ type itemEdit struct {
 	custom []string
 	// changes are empty when after is the present state.
 	changes []FieldChange
+	// approval is the request whose approval the transition uses up, or nil.
+	approval *ApprovalRequest
 	// viewable is set when the actor may view the work item before the change.
 	viewable bool
 }
@@ -178,7 +180,7 @@ func (uc WorkItemUsecase) planEdit(ctx context.Context, w WorkItemWriter, actor 
 	if err != nil {
 		return itemEdit{}, err
 	}
-	kind := ItemUpdated
+	kind, approval := ItemUpdated, (*ApprovalRequest)(nil)
 	if moves {
 		kind = ItemTransitioned
 		relationships, err := w.Relationships(ctx, workspaceID, before.ID)
@@ -194,13 +196,14 @@ func (uc WorkItemUsecase) planEdit(ctx context.Context, w WorkItemWriter, actor 
 			// The number of unfinished sub-items would tell which of them belong to it.
 			along = nil
 		}
-		after.Status, err = RequireTransition(ctx, w, actor, workspaceID, SubmittedTransition{Resource: before.resource(), ListID: before.ListID,
+		permitted, err := RequireTransition(ctx, w, actor, workspaceID, SubmittedTransition{Resource: before.resource(), After: after, ListID: before.ListID,
 			StatusID: before.Status.ID, ExpectedStatusID: patch.ExpectedStatusID, ToStatusID: *patch.StatusID, Item: after.transitionItem(relationships, subItems), Along: along, Confirmed: patch.Confirmed})
 		if err != nil {
 			return itemEdit{}, err
 		}
+		after.Status, approval = permitted.To, permitted.Approval
 	}
-	return itemEdit{after: after, kind: kind, custom: custom, changes: itemChanges(before.WorkItem, after), viewable: before.Viewable()}, nil
+	return itemEdit{after: after, kind: kind, custom: custom, changes: itemChanges(before.WorkItem, after), approval: approval, viewable: before.Viewable()}, nil
 }
 
 // saveEdits stores edits of the workspace that change something. The history of each work
@@ -218,6 +221,11 @@ func (uc WorkItemUsecase) saveEdits(ctx context.Context, w WorkItemWriter, actor
 		a, err := newItemActivity(e.kind, e.after, actor, e.changes)
 		if err != nil {
 			return err
+		}
+		if e.approval != nil {
+			if err := w.UseApproval(ctx, *e.approval, a.At); err != nil {
+				return err
+			}
 		}
 		values, activities = append(values, ChangedValues{e.after, e.custom}), append(activities, a)
 	}

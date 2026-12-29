@@ -53,6 +53,15 @@ type approvalSubmission struct {
 	SubmittedAt time.Time
 	ClosedAt    *time.Time
 	Steps       []approvalStep
+	// IsRequired is set for what the transition requires, UsedAt once that was taken, and Invalidation when
+	// a change ended the submission.
+	IsRequired   bool
+	UsedAt       *time.Time
+	Invalidation *struct {
+		Reason           string
+		Fields           []struct{ Kind, Key, Name string }
+		HiddenFieldCount int
+	}
 }
 
 type approvalRequest struct {
@@ -568,10 +577,10 @@ func testMovedApproval(t *testing.T, a identityAdmin) {
 
 	// A workflow without the transition has nothing to approve, and the names stay in the history.
 	apiHTTP(t, s.base, "DELETE", s.path("workflows/"+s.flow.ID+"/transitions/"+edge.ID), "", s.owner, 204, "")
-	s.decide(t, adaToken, item.ID, r.ID, decision(2, 0, ""), 409, "STATUS_CHANGED")
+	s.decide(t, adaToken, item.ID, r.ID, decision(2, 0, ""), 409, "APPROVAL_CHANGED")
 	s.requestApproval(t, s.owner, item.ID, requesting(edge, reviewStep(1, ada)), 400, "VALIDATION_FAILED")
-	if got := s.approval(t, adaToken, item.ID, r.ID); got.IsCurrent || got.ToStatus.Name != "Done" || got.Submission.String() != "2 pending: open" {
-		t.Errorf("the request is %+v, want a pending one to Done that is not current", got)
+	if got := s.approval(t, adaToken, item.ID, r.ID); got.IsCurrent || got.ToStatus.Name != "Done" || got.Submission.String() != "2 invalidated: closed" || got.CanWithdraw || got.CanResubmit {
+		t.Errorf("the request is %+v, want one to Done that ended with the transition", got)
 	}
 }
 

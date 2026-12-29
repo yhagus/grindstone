@@ -1643,8 +1643,8 @@ again themselves. The subscription ends with the membership.
 
 #### Approvals
 
-Somebody can ask others whether a work item may take a transition from its present status. The reviewers decide in ordered steps, and every round stays with its decisions. A request gates
-nothing by itself: whoever takes the transition needs its [grant](#workflows) and everything that it requires, with or without an approval. The paths follow
+Somebody can ask others whether a work item may take a transition from its present status. The reviewers decide in ordered steps, and every round stays with its decisions. Where the transition
+[requires an approval](#required-approvals), only an approved request opens the way. Anywhere else a request gates nothing. Whoever takes the transition needs its [grant](#workflows) and everything else that it requires, with or without an approval. The paths follow
 `/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`. Everything needs `work_item.view` there as well.
 
 | Operation | Permission | Does |
@@ -1653,9 +1653,9 @@ nothing by itself: whoever takes the transition needs its [grant](#workflows) an
 | `GET …/approval-requests/{requestId}` | | Shows a request |
 | `GET …/approval-requests/{requestId}/submissions?limit=20&cursor=<nextCursor>` | | Lists every submission with its decisions, the latest first |
 | `GET …/approval-reviewers?query=ada&page=1&limit=20` | `approval.request` | Offers the people and roles that a request can name |
-| `POST …/approval-requests` with `{"fromStatusId": "<status ID>", "toStatusId": "<status ID>", "steps": [{"threshold": 2, "userIds": [], "roleIds": []}]}` | `approval.request` | Requests an approval |
+| `POST …/approval-requests` with `{"fromStatusId": "<status ID>", "toStatusId": "<status ID>", "steps": [{"threshold": 2, "userIds": [], "roleIds": []}]}` | `approval.request` | Requests an approval. Leave `steps` out when the transition requires one |
 | `POST …/approval-requests/{requestId}/decisions` with `{"submission": 1, "step": 0, "decision": "rejected", "reason": "Notes are missing"}` | To be a reviewer of the open step | Decides |
-| `POST …/approval-requests/{requestId}/submissions` with `{"submission": 1, "steps": []}` | `approval.request` | Submits a rejected or withdrawn request again. Without `steps` the former ones count |
+| `POST …/approval-requests/{requestId}/submissions` with `{"submission": 1, "steps": []}` | `approval.request` | Submits a rejected, withdrawn or invalidated request again. Without `steps` the former ones count |
 | `PUT …/approval-requests/{requestId}/withdrawal` with `{"submission": 1}` | `approval.request`, or to be who asked | Ends a pending submission |
 
 - A request has up to 10 steps, which open one after the other. In a step the reviewers decide in any order. It is over once `threshold` different people approved, and the last one approves the submission. One rejection,
@@ -1669,16 +1669,45 @@ nothing by itself: whoever takes the transition needs its [grant](#workflows) an
 - `submission` and `step` say what the caller saw. A decision answers 409 `APPROVAL_ALREADY_DECIDED` for a second one in a step, 409 `APPROVAL_STEP_NOT_OPEN` before the earlier steps are over, and 409 `APPROVAL_CHANGED`
   when the step or the submission is over. Every other change answers `APPROVAL_CHANGED` as well unless the submission is the latest one and in the right state.
 - `isCurrent` is false once the work item left the status, its workflow lost the transition, or it is archived. Then nobody can decide: 409 `STATUS_CHANGED`, `WORK_ITEM_ARCHIVED` or `PROJECT_ARCHIVED`. The request stays pending and goes on when the
-  work item returns, or can be withdrawn meanwhile unless it is archived.
-- The states of a submission are `pending`, `approved`, `rejected` and `withdrawn`, and those of a step `waiting`, `open`, `approved`, `rejected` and `closed`, which got no result. `canDecide`, `canWithdraw`, `canResubmit` and, in the list,
+  work item returns, or can be withdrawn meanwhile unless it is archived. It ends as `invalidated` when the work item can never return: once the transition is deleted, one of its statuses is retired, or the list of the
+  work item gets another workflow, also by a [move](#moves). Its `invalidation` has the `reason` `transition_gone`.
+- The states of a submission are `pending`, `approved`, `rejected`, `withdrawn` and `invalidated`, and those of a step `waiting`, `open`, `approved`, `rejected` and `closed`, which got no result. `canDecide`, `canWithdraw`, `canResubmit` and, in the list,
   `canRequest` tell what the caller can do now.
 - Everybody who may view the work item sees its requests with the names of the people, the decisions and the reasons. The name of a role shows only to who may request approvals there, may read the [roles](#roles-of-a-workspace) or holds it. For
   others it has `isHidden`. Without a view of the work item a request answers 404, like one that does not exist, and so it does in the [Trash](#trash).
 - When a step opens, those who can decide in it then get an [inbox](#inbox) notification, as their [settings](#notification-settings) for `approvals` say, and who asked gets one with the result. Somebody who becomes a reviewer later finds
   the request on the work item. Followers hear nothing of a review.
-- The history of the work item gets `approval_requested`, `approval_granted`, `approval_rejected` and `approval_withdrawn`, without a reason. Outbox events of the kinds `approval.opened` and `approval.decided` hold IDs.
+- When a submission is invalidated, everybody who decided about it and those who could decide in its open step get a notification. It names neither a field nor a value, and whoever asked gets none.
+- The history of the work item gets `approval_requested`, `approval_granted`, `approval_rejected`, `approval_withdrawn` and `approval_invalidated`, without a reason. Outbox events of the kinds `approval.opened`, `approval.decided` and `approval.invalidated` hold IDs.
 - The work item keeps its `updatedAt`. Decisions, submissions and changes of a work item wait for the same lock, so each sees the result of the one before.
 - The presets Owner, Admin and Member hold `approval.request`. The [audit trail](#audit-records) records refused changes.
+
+##### Required approvals
+
+Whoever holds `workflow.manage` lets a transition require an approval with the [requirement](#workflows)
+`{"kind": "approval", "approval": {"steps": [{"threshold": 1, "userIds": [], "roleIds": []}], "materialFields": [{"kind": "custom_field", "key": "acceptance_criteria"}]}}`, at most one for each transition.
+
+- `steps` are those of every request for the transition. A request that names others answers 400 `VALIDATION_FAILED` on `steps`. The policy can name members with an enabled Staff identity and roles of the workspace, and a step without
+  roles needs at least as many people as approvals. Who can see a certain work item is only known there: a request answers 409 `APPROVAL_OUT_OF_REACH` when too few people besides whoever asks could decide in a step now.
+- `materialFields` are the fields whose change needs another review. The `kind` `field` takes `title`, `description`, `type`, `priority`, `estimate`, `labels`, `assignees`, `primary_assignee`, `start_date`, `due_date` and `review_link`, and
+  `custom_field` every custom field of the workspace, which cannot be deleted meanwhile. Cycles, modules, the parent, relationships, files, the list and the status have operations of their own and are refused.
+- Only an approved request for this very transition, with its present steps and material fields, meets the requirement. It replaces neither the grant nor another requirement, and counts alike for a form, the board, a change of several work items and the
+  API. An [automation rule](#automation-runs) takes no transition.
+- A change of a material field ends every pending or approved submission about the work item in the same transaction, whoever makes it: an edit, a change of several, a rule, a [move](#moves) that loses a value, a deleted label,
+  another estimation scale for the project, or an assignee who leaves the workspace. The submission becomes `invalidated` and keeps its decisions. `invalidation` has the `reason` `material_change`, the changed `fields` that the
+  caller may view, and the `hiddenFieldCount` of the others. Another name of a label, a type or a person is no change of the work item, and neither is a comment. Going back to the former value does not bring the approval back.
+- `RequireTransition` compares the values once more with those that the reviewers saw, after the other changes of the same request. So a request that changes a material field and takes the transition is refused and changes nothing. The same
+  comparison covers the two ways to lose a value that nobody announces: a deleted account and a purged work item that a custom field named.
+- Taking the transition uses the approval up, which `usedAt` tells. Coming back to the status needs a new one. An approval that is not used yet stays while the work item takes another transition and returns, as long as no material field changes. While the work item has
+  it, another request answers 409 `APPROVAL_ALREADY_MET`.
+- Other steps or material fields, and the first or last requirement of an approval, end all pending requests and unused approvals for the transition, with the `reason` `policy_change`. A change of only the other requirements, or of the order of
+  reviewers and fields, leaves them. A finished request that gated nothing stays as it is and never meets a later requirement. A transition that is deleted and drawn again is another one.
+- A change of a workflow and a move into a list with another one replace a status without a transition, so they ask for no approval, as for no other requirement. They only end what was under review.
+- The answers explain an unmet approval with `approvalState`: `missing` without a request, after a withdrawal and once it was used, `pending`, `rejected` or `invalidated`. A transition check knows `met` as well, for the work item in
+  `itemId`, which the caller has to see. It judges the stored work item and not the values that it is sent. Whoever may move a work item without seeing it learns no `approvalState`.
+- Whoever may read the workflow sees the steps with the names of the people. A role shows its name as in a request, and a material field that the caller may not view is `{"kind": "field", "isHidden": true}`. Whoever holds `workflow.manage` sees everything.
+- A reviewer who leaves the workspace decides no more, and what they decided stays. A role that the policy names can be deleted like any other. When too few reviewers are left, a pending request can only be withdrawn, and new ones answer
+  `APPROVAL_OUT_OF_REACH` until somebody changes the policy, which ends the pending ones.
 
 #### Inbox
 
@@ -1689,6 +1718,7 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `automation` | Whom an [automation rule](#automation-runs) notifies |
 | `approval_requested` | Whoever can decide in a step of an [approval request](#approvals), when it opens |
 | `approval_decided` | Whoever requested the approval or submitted it last, once the reviewers approved or rejected it |
+| `approval_invalidated` | Whoever decided about an [approval](#required-approvals), or could decide in its open step, once a change ended it |
 | `assigned_item` | Whoever is newly assigned to a work item |
 | `assigned_comment` | Whoever a comment is newly assigned to |
 | `mention` | Whoever a comment or description newly mentions |
@@ -1698,7 +1728,7 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `reminder` | Whoever set a [reminder](#reminders) for themselves |
 | `due` | Whoever is assigned to an open work item, when its due date [comes near](#approaching-due-dates) |
 
-One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `automation`, `approval_requested`, `approval_decided`, `assigned_item`, `assigned_comment`,
+One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `automation`, `approval_requested`, `approval_decided`, `approval_invalidated`, `assigned_item`, `assigned_comment`,
 `mention`, `reply`, `due`, `status`, then `subscribed`. Nobody hears of what they did themselves, and a reopened thread is no news.
 
 | Operation | Does |
@@ -1771,7 +1801,7 @@ A choice is `{"event": "mentions", "inbox": true, "email": "daily", "push": "imm
 | `replies` | `reply` |
 | `status_changes` | `status` |
 | `due_dates` | `due` |
-| `approvals` | `approval_requested`, `approval_decided` |
+| `approvals` | `approval_requested`, `approval_decided`, `approval_invalidated` |
 | `followed_items` | `subscribed` |
 
 - A choice for a project comes before the one for the workspace.
@@ -1908,6 +1938,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
   items there are counted and moved too. `roles` is empty for whoever may not read the grants.
   `automationRules` names the [automation rules](#automation-rules) about the statuses that the work loses, and `hiddenAutomationRules` counts those that the caller may not see.
   A rule about a retired status does nothing until somebody repairs it, and never matches another status.
+  [Reviews](#approvals) of a lost transition end, which an impact does not count.
 - `impactRevision` stands for everything in an impact. When something of it changed since, the change answers 409
   `IMPACT_CHANGED`: look again and decide again. A retirement needs it, and a project or list compares it when present.
 - The history of a work item records such a move with the names of both statuses, the actor and the time. Earlier entries
@@ -1928,7 +1959,7 @@ follow `/api/v1/workspaces/{workspaceId}`.
   `custom_field` in a [custom field](#custom-fields) of the workspace, which gives it the `name`. `relationship` needs
   one that the work item reads with that key of a [kind](#work-item-types-and-priorities) of the workspace, whoever may view
   the other work item, and `review_link` an absolute http or https URL, which nobody opens. `children_finished` needs every
-  sub-item completed or cancelled. Blank values do not count. A workflow can serve projects that lack a required field: a custom field
+  sub-item completed or cancelled. `approval` needs an [approval](#required-approvals). Blank values do not count. A workflow can serve projects that lack a required field: a custom field
   that the list does not enable, or `estimate` while the project does not estimate. There the requirement stays, so it refuses the
   transition, and the check and the refusal name the field.
 - `childrenPolicy` decides about unfinished sub-items when a work item enters a completed status from one that is not:

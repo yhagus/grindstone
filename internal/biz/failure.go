@@ -557,6 +557,24 @@ const (
 	EmailTaken Failure = "USER_EMAIL_TAKEN"
 	// CannotDeleteSelf stops administrators from deleting their own account.
 	CannotDeleteSelf Failure = "USER_CANNOT_DELETE_SELF"
+	// PolicyReviewerIneligible is about somebody whom an ApprovalPolicy names and who is no member with an
+	// enabled Staff identity, and PolicyRoleUnknown about a role that the workspace does not have.
+	PolicyReviewerIneligible Failure = "POLICY_REVIEWER_INELIGIBLE"
+	PolicyRoleUnknown        Failure = "POLICY_ROLE_UNKNOWN"
+	// UnknownMaterialField is about a key that names no field that can be material.
+	UnknownMaterialField Failure = "UNKNOWN_MATERIAL_FIELD"
+	// MisplacedApprovalPolicy is about a required approval without a policy, and one with another kind of
+	// requirement.
+	MisplacedApprovalPolicy Failure = "MISPLACED_APPROVAL_POLICY"
+	// StepsMissing is about an approval without steps, and StepsChosen about steps for a request whose
+	// transition requires its own.
+	StepsMissing Failure = "STEPS_MISSING"
+	StepsChosen  Failure = "STEPS_CHOSEN"
+	// ApprovalOutOfReach rejects a request whose transition requires more approvals in a step than there are
+	// people who could decide now. Only who manages the workflow or the roles can help.
+	ApprovalOutOfReach Failure = "APPROVAL_OUT_OF_REACH"
+	// ApprovalAlreadyMet rejects a request while the work item has the approval that the transition requires.
+	ApprovalAlreadyMet Failure = "APPROVAL_ALREADY_MET"
 	// LastAdministrator stops a change that would leave no active Administrator.
 	LastAdministrator Failure = "USER_LAST_ADMINISTRATOR"
 	// UnknownRole rejects a role assignment naming a role that does not exist.
@@ -652,6 +670,8 @@ func (e RefusedEntry) Unwrap() error { return e.Err }
 // the actor may read it.
 type UnmetRequirements struct {
 	Requirements []Requirement
+	// Approval is as in TransitionCheck. It is also empty for who may not view the work item.
+	Approval ApprovalStanding
 	// Unfinished are what a requirement of the kind ChildrenFinished is about, if there is one.
 	Unfinished KnownItems
 }

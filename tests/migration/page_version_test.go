@@ -34,6 +34,7 @@ type pageVersions struct {
 // testPageVersions keeps, compares and restores states of pages on a server of its own, which makes no automatic
 // version while the tests run. Those that need one start another server.
 func testPageVersions(t *testing.T) {
+	startStorage(t)
 	addr, _, _ := startServer(t, append([]string{"PAGE_VERSION_INTERVAL=1h", "PAGE_COMPACT_AFTER=5", "PAGE_UPKEEP_INTERVAL=1s"}, generousLimits...)...)
 	a := newRoleAdmin(t, addr)
 	t.Run("restore", func(t *testing.T) { testRestoredPageVersion(t, a) })
@@ -46,6 +47,7 @@ func testPageVersions(t *testing.T) {
 	t.Run("retention", func(t *testing.T) { testPageVersionRetention(t, a) })
 	t.Run("compaction and restart", func(t *testing.T) { testPageVersionStorage(t, a) })
 	t.Run("comparison", func(t *testing.T) { testPageComparison(t, a) })
+	t.Run("references", func(t *testing.T) { testPageVersionReferences(t, a) })
 	t.Run("access", func(t *testing.T) { testPageVersionAccess(t, a) })
 	t.Run("trash", func(t *testing.T) { testTrashedPageVersions(t, a) })
 	t.Run("live updates", func(t *testing.T) { testLivePageVersions(t, a) })
@@ -491,12 +493,18 @@ func testPageVersionStorage(t *testing.T, a identityAdmin) {
 	s.requireContent(t, s.page, 11, "Release\nShip today or tomorrow")
 }
 
+// replaceContent gives the page other blocks, through a server at base that has the fixture for it.
+func (s team) replaceContent(t *testing.T, base string, p wikiPage, blocks ...string) {
+	t.Helper()
+	apiHTTP(t, base, "PUT", "fixture/"+s.path("pages/"+p.ID+"/content"), `{"content":{"type":"doc","content":[`+strings.Join(blocks, ",")+`]}}`, s.owner, 200, "")
+}
+
 func testPageComparison(t *testing.T, a identityAdmin) {
 	s := a.newPageTeam(t, "versions-comparison")
 	addr, _, _ := startTaggedServer(t, "resourcefixture", append([]string{"PAGE_VERSION_INTERVAL=1h"}, generousLimits...)...)
 	write := func(blocks ...string) {
 		t.Helper()
-		apiHTTP(t, "http://"+addr, "PUT", "fixture/"+s.path("pages/"+s.page.ID+"/content"), `{"content":{"type":"doc","content":[`+strings.Join(blocks, ",")+`]}}`, s.owner, 200, "")
+		s.replaceContent(t, "http://"+addr, s.page, blocks...)
 	}
 	line := func(text string) string {
 		return `{"type":"paragraph","content":[{"type":"text","text":"` + text + `"}]}`
@@ -621,6 +629,64 @@ func testPageComparison(t *testing.T, a identityAdmin) {
 			t.Errorf("the comparison took %v, simplified %s, want a simplified one within 5s", took, got["simplified"])
 		}
 	})
+}
+
+func testPageVersionReferences(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "versions-references", "VREF")
+	addr, _, _ := startTaggedServer(t, "resourcefixture", append([]string{"PAGE_VERSION_INTERVAL=1h"}, generousLimits...)...)
+	docs, internal := s.folder(t, s.project, "Docs", ""), s.folder(t, s.project, "Internal", "")
+	guest := s.roles(t)["Guest"]
+	readerID, reader := s.member(t, "versions-references-reader")
+	s.assign(t, docs.ID, readerID, guest)
+	plan := s.newPage(t, s.owner, "Plan", inFolder(docs))
+	shown, secret := s.newPage(t, s.owner, "Shown", inFolder(docs)), s.newPage(t, s.owner, "Secret", inFolder(internal))
+	item := s.newItem(t, s.list.ID, "Secret work", "")
+	former, current := s.attachToPage(t, s.owner, plan, "former.txt", "hello"), s.attachToPage(t, s.owner, plan, "current.txt", "hi")
+	foreign := s.attachToPage(t, s.owner, secret, "secret.txt", "hello")
+
+	empty := s.nameVersion(t, s.owner, plan, "Empty", 201, "")
+	s.replaceContent(t, "http://"+addr, plan, inLine(refer("mention", readerID), refer("pageReference", shown.ID), refer("pageReference", secret.ID), refer("workItemReference", item.ID)),
+		media("file", former.ID), media("file", foreign.ID))
+	before := s.nameVersion(t, s.owner, plan, "Before", 201, "")
+	s.replaceContent(t, "http://"+addr, plan, inLine(refer("pageReference", shown.ID), refer("mention", s.w.OwnerID)), media("file", current.ID))
+	after := s.nameVersion(t, s.owner, plan, "After", 201, "")
+	s.replaceContent(t, "http://"+addr, plan, inLine(refer("pageReference", unknownID)))
+
+	const comparison = "comparison?from="
+	require := func(token, rest string, want ...string) {
+		t.Helper()
+		b, _ := apiHTTP(t, a.base, "GET", s.path("pages/"+plan.ID+"/"+rest), "", token, 200, "")
+		got := decoded[struct{ References []pageReference }](t, b).References
+		if got == nil || !slices.Equal(described(got), append([]string{}, want...)) {
+			t.Errorf("the references of %s are %q, want %q", rest, described(got), want)
+		}
+	}
+	require(reader, "versions/"+empty.ID)
+	require(reader, comparison+empty.ID+"&to="+empty.ID)
+	// The page names former.txt no more, which stays available for whoever may view the page.
+	require(s.owner, "versions/"+before.ID, "user versions-references-reader", "page Shown", "page Secret", "work_item Secret work "+item.Key, "attachment former.txt text/plain 5", "attachment -")
+	require(reader, "versions/"+before.ID, "user versions-references-reader", "page Shown", "page -", "work_item -", "attachment former.txt text/plain 5", "attachment -")
+	require(reader, "versions/"+after.ID, "page Shown", "user versions-references", "attachment current.txt text/plain 2")
+	// A comparison names what either side has, each once.
+	require(s.owner, comparison+before.ID+"&to="+after.ID, "user versions-references-reader", "page Shown", "page Secret", "work_item Secret work "+item.Key, "attachment former.txt text/plain 5", "attachment -",
+		"user versions-references", "attachment current.txt text/plain 2")
+	require(reader, comparison+before.ID+"&to="+after.ID, "user versions-references-reader", "page Shown", "page -", "work_item -", "attachment former.txt text/plain 5", "attachment -",
+		"user versions-references", "attachment current.txt text/plain 2")
+	require(reader, comparison+after.ID, "page Shown", "user versions-references", "attachment current.txt text/plain 2", "page -")
+
+	// The rights of this moment decide, not those of the time of the version.
+	s.share(t, s.owner, shown, "private", nil, 200, "")
+	s.assign(t, internal.ID, readerID, guest)
+	require(reader, "versions/"+before.ID, "user versions-references-reader", "page -", "page Secret", "work_item -", "attachment former.txt text/plain 5", "attachment -")
+	require(reader, comparison+before.ID+"&to="+after.ID, "user versions-references-reader", "page -", "page Secret", "work_item -", "attachment former.txt text/plain 5", "attachment -",
+		"user versions-references", "attachment current.txt text/plain 2")
+	require(s.owner, "versions/"+before.ID, "user versions-references-reader", "page Shown", "page Secret", "work_item Secret work "+item.Key, "attachment former.txt text/plain 5", "attachment -")
+	// Whoever may no longer view the page is not named, and learns nothing.
+	s.share(t, s.owner, plan, "private", nil, 200, "")
+	require(s.owner, "versions/"+before.ID, "user -", "page Shown", "page Secret", "work_item Secret work "+item.Key, "attachment former.txt text/plain 5", "attachment -")
+	for _, rest := range []string{"versions/" + before.ID, comparison + before.ID} {
+		apiHTTP(t, a.base, "GET", s.path("pages/"+plan.ID+"/"+rest), "", reader, 404, "NOT_FOUND")
+	}
 }
 
 func testPageVersionAccess(t *testing.T, a identityAdmin) {

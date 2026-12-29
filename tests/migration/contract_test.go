@@ -253,6 +253,7 @@ var (
 			"change": pageChange, "node": mapOf(anyValue), "former?": mapOf(anyValue), "children": arrayOf(shape{again: "v1PageBlockChange"}),
 			"text": arrayOf(*object(map[string]shape{"change": pageChange, "node": mapOf(anyValue), "former?": mapOf(anyValue)})),
 		})),
+		"references": arrayOf(*pageReferenceView),
 	})
 	pageVersionSettings = object(map[string]shape{"retentionDays": integer})
 	nodePage            = object(map[string]shape{
@@ -773,7 +774,7 @@ var operations = map[string]operation{
 	"PageVersionService_CreatePageVersion": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions", status: 201, reply: pageVersionView,
 		request: object(map[string]shape{"name": text})},
 	"PageVersionService_GetPageVersion": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}", status: 200,
-		reply: object(map[string]shape{"version": *pageVersionView, "content": mapOf(anyValue), "text": text})},
+		reply: object(map[string]shape{"version": *pageVersionView, "content": mapOf(anyValue), "text": text, "references": arrayOf(*pageReferenceView)})},
 	"PageVersionService_UpdatePageVersion": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}", status: 200, reply: pageVersionView,
 		request: object(map[string]shape{"name": text})},
 	"PageVersionService_DeletePageVersion": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}", status: 204},

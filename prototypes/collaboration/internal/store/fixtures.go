@@ -33,6 +33,26 @@ func (s *Store) DeleteAccess(ctx context.Context, documentID, userID string) err
 	return s.exec(ctx, "DELETE FROM access WHERE document_id = $1 AND user_id = $2", documentID, userID)
 }
 
+// PutDemo creates the document "demo" with the editors Ada and Bo and the reader
+// Rae. Their tokens are "ada", "bo" and "rae" and last a day.
+func (s *Store) PutDemo(ctx context.Context) error {
+	if err := s.PutDocument(ctx, "demo"); err != nil {
+		return err
+	}
+	for _, user := range []struct {
+		token, name string
+		role        Role
+	}{{"ada", "Ada", Editor}, {"bo", "Bo", Editor}, {"rae", "Rae", Reader}} {
+		if err := s.PutSession(ctx, user.token, user.name, user.name, time.Now().Add(24*time.Hour)); err != nil {
+			return err
+		}
+		if err := s.PutAccess(ctx, "demo", user.name, user.role); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Store) exec(ctx context.Context, sql string, args ...any) error {
 	if _, err := s.pool.Exec(ctx, sql, args...); err != nil {
 		return fmt.Errorf("change fixture: %w", err)

@@ -50,8 +50,6 @@ const commands = {
     // The local edits as one update, for a test that sends or keeps it.
     lastUpdate: () => Buffer.from(lastUpdate).toString("hex"),
     fullUpdate: () => Buffer.from(Y.encodeStateAsUpdate(doc)).toString("hex"),
-    // Sends bytes on the open connection past the session, as a hostile client can.
-    sendRaw: ({ hex }) => session.socket.send(Buffer.from(hex, "hex")),
 };
 
 for await (const line of createInterface({ input: process.stdin })) {

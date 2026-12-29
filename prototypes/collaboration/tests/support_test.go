@@ -332,11 +332,6 @@ func (p *participant) state() (now state) {
 	return now
 }
 
-func (p *participant) sendRaw(message []byte) {
-	p.t.Helper()
-	p.do("sendRaw", map[string]any{"hex": hex.EncodeToString(message)}, nil)
-}
-
 // update returns the last local edit ("lastUpdate") or the whole document
 // ("fullUpdate") as a Yjs update.
 func (p *participant) update(op string) []byte {

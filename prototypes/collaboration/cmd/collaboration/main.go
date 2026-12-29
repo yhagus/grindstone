@@ -50,6 +50,11 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer documents.Close()
+	if os.Getenv("DEMO") == "true" {
+		if err := documents.PutDemo(ctx); err != nil {
+			return err
+		}
+	}
 	client := redis.NewClient(&redis.Options{Addr: cmp.Or(os.Getenv("REDIS_ADDR"), "127.0.0.1:6379")})
 	defer client.Close()
 

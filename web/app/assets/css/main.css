@@ -420,6 +420,160 @@
   }
 }
 
+/* The blocks of a page. A wide table scrolls by itself, so that the page never does on a phone. */
+.rich-text {
+  .tableWrapper {
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  table {
+    border-collapse: collapse;
+  }
+  :is(th, td) {
+    position: relative;
+    min-width: 6rem;
+    border: 1px solid var(--color-border-high);
+    padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2);
+    text-align: start;
+    vertical-align: top;
+
+    > * + * {
+      margin-top: calc(var(--spacing) * 1);
+    }
+  }
+  th {
+    background: var(--secondary);
+    font-weight: 600;
+  }
+  /* Cells that are selected together. */
+  .selectedCell {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  [data-type="details"] {
+    display: flex;
+    gap: calc(var(--spacing) * 1);
+
+    > button {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      @media (width < 48rem), (pointer: coarse) {
+        width: 44px;
+        height: 44px;
+        margin-block: -10px;
+      }
+
+      &:hover {
+        background: var(--accent);
+      }
+      &::before {
+        border-block: 5px solid transparent;
+        border-left: 7px solid currentcolor;
+        content: "";
+        transition: rotate 100ms;
+      }
+    }
+    &.is-open > button::before {
+      rotate: 90deg;
+    }
+    > div {
+      flex: 1;
+      min-width: 0;
+    }
+    summary {
+      display: block;
+      font-weight: 600;
+    }
+  }
+  [data-type="detailsContent"] {
+    margin-top: calc(var(--spacing) * 1);
+
+    > * + * {
+      margin-top: calc(var(--spacing) * 2);
+    }
+  }
+
+  [data-callout] {
+    --callout-text: var(--theme-text);
+    border-left: 3px solid var(--callout-text);
+    border-radius: 6px;
+    background: var(--theme-subtle);
+    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+
+    &[data-callout="success"] {
+      --callout-text: var(--success-text);
+      background: var(--color-success-subtle);
+    }
+    &[data-callout="warning"] {
+      --callout-text: var(--warning-text);
+      background: var(--color-warning-subtle);
+    }
+    &[data-callout="danger"] {
+      --callout-text: var(--destructive);
+      background: var(--color-danger-subtle);
+    }
+  }
+  .page-callout-kind {
+    display: flex;
+    gap: calc(var(--spacing) * 1);
+    align-items: center;
+    color: var(--callout-text);
+    font-size: 0.75rem;
+    font-weight: 600;
+    user-select: none;
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+  .page-callout-text > * + * {
+    margin-top: calc(var(--spacing) * 1);
+  }
+
+  .page-file {
+    display: flex;
+    gap: calc(var(--spacing) * 2);
+    align-items: center;
+    max-width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2);
+    text-align: start;
+  }
+}
+
+/* Two backgrounds on top of each other would take contrast from the colors below. */
+.rich-text :is(.page-callout-text, th) pre {
+  background: var(--background);
+}
+/* Highlighted code. Each color has a contrast of 4.5:1 on the background of code in both themes. */
+.rich-text pre {
+  :is(.hljs-comment, .hljs-quote, .hljs-meta) {
+    color: var(--muted-foreground);
+  }
+  :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag, .hljs-section) {
+    color: light-dark(#5a43d6, #a89fff);
+  }
+  :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-symbol, .hljs-bullet) {
+    color: light-dark(#18794e, #3dd68c);
+  }
+  :is(.hljs-title, .hljs-name, .hljs-link, .hljs-selector-id, .hljs-selector-class) {
+    color: light-dark(#0b68cb, #91caff);
+  }
+  :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-built_in) {
+    color: light-dark(#915930, #ffcc4d);
+  }
+  :is(.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-deletion) {
+    color: light-dark(#cb1d63, #ff8589);
+  }
+}
+
 /*
  * The cursor of somebody else on a page. `--person` is their color, which is dark enough for white text and
  * therefore too dark for a thin line on the dark theme.

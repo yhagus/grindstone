@@ -214,51 +214,62 @@ func (uc TrashUsecase) Restore(ctx context.Context, actor Actor, workspaceID, de
 		if parentID != nil {
 			details["parent_id"] = *parentID
 		}
+		// What a review is about can have changed while the work items were gone.
+		returned := StandingQuery{ProjectID: r.ProjectID}
+		restore := uc.restorePlace
 		if r.Kind == TrashedWorkItem {
-			return uc.restoreWorkItems(ctx, w, actor, state, r, parentID)
+			restore, returned = uc.restoreWorkItems, StandingQuery{ItemIDs: r.itemIDs()}
 		}
-		if !state.Decide(actor.UserID, r.scopeID()).Allows(r.Kind.operations().delete) {
-			return Forbidden
-		}
-		if r.Kind == TrashedProject {
-			if parentID != nil && *parentID != "" {
-				return UnknownParent
-			}
-			return w.Untrash(ctx, r.Deletion)
-		}
-		former := r.node()
-		returned := former
-		if parentID != nil {
-			returned.ParentID = *parentID
-		}
-		if err := state.requireRestorable(actor.UserID, returned); err != nil {
+		if err := restore(ctx, w, actor, state, r, parentID); err != nil {
 			return err
 		}
-		project, err := w.Project(ctx, r.WorkspaceID, r.ProjectID)
-		if err != nil {
-			return err
-		}
-		if err := project.requireActive(); err != nil {
-			return err
-		}
-		if err := w.Untrash(ctx, r.Deletion); err != nil {
-			return err
-		}
-		if returned.ParentID == former.ParentID {
-			return nil
-		}
-		nodes, err := w.Nodes(ctx, r.WorkspaceID, r.ProjectID)
-		if err != nil {
-			return err
-		}
-		var siblings []string
-		for _, n := range nodes {
-			if n.HolderID() == returned.HolderID() {
-				siblings = append(siblings, n.ID)
-			}
-		}
-		return w.PlaceNode(ctx, returned, append(siblings, returned.ID))
+		return reviewApprovals(ctx, w, uc.Outbox, r.WorkspaceID, actor, returned)
 	})
+}
+
+// restorePlace is Restore for a project, a folder and a list. state covers the workspace with its Trash.
+func (uc TrashUsecase) restorePlace(ctx context.Context, w TrashWriter, actor Actor, state AccessState, r TrashedResource, parentID *string) error {
+	if !state.Decide(actor.UserID, r.scopeID()).Allows(r.Kind.operations().delete) {
+		return Forbidden
+	}
+	if r.Kind == TrashedProject {
+		if parentID != nil && *parentID != "" {
+			return UnknownParent
+		}
+		return w.Untrash(ctx, r.Deletion)
+	}
+	former := r.node()
+	returned := former
+	if parentID != nil {
+		returned.ParentID = *parentID
+	}
+	if err := state.requireRestorable(actor.UserID, returned); err != nil {
+		return err
+	}
+	project, err := w.Project(ctx, r.WorkspaceID, r.ProjectID)
+	if err != nil {
+		return err
+	}
+	if err := project.requireActive(); err != nil {
+		return err
+	}
+	if err := w.Untrash(ctx, r.Deletion); err != nil {
+		return err
+	}
+	if returned.ParentID == former.ParentID {
+		return nil
+	}
+	nodes, err := w.Nodes(ctx, r.WorkspaceID, r.ProjectID)
+	if err != nil {
+		return err
+	}
+	var siblings []string
+	for _, n := range nodes {
+		if n.HolderID() == returned.HolderID() {
+			siblings = append(siblings, n.ID)
+		}
+	}
+	return w.PlaceNode(ctx, returned, append(siblings, returned.ID))
 }
 
 // restoreWorkItems is Restore for a TrashedWorkItem. state covers the workspace with its
@@ -328,7 +339,7 @@ func (uc TrashUsecase) Purge(ctx context.Context, actor Actor, workspaceID, dele
 }
 
 // purge removes what d deleted in the name of the user with actorID, empty for nobody, and
-// tells the work items that lose their parent.
+// tells the work items that lose their parent. Others lose what they refer to, which can end approvals.
 func (uc TrashUsecase) purge(ctx context.Context, w TrashWriter, d Deletion, actorID string) error {
 	freed, err := w.EndParents(ctx, d, actorID, time.Now().UTC())
 	if err != nil {
@@ -337,7 +348,10 @@ func (uc TrashUsecase) purge(ctx context.Context, w TrashWriter, d Deletion, act
 	if err := announceActivities(ctx, w, uc.Outbox, d.WorkspaceID, freed); err != nil {
 		return err
 	}
-	return w.Purge(ctx, d)
+	if err := w.Purge(ctx, d); err != nil {
+		return err
+	}
+	return reviewReferences(ctx, w, uc.Outbox, d.WorkspaceID, Actor{UserID: actorID}, []FieldType{WorkItemsField})
 }
 
 // change applies a change to the deletion with id, which the actor reaches, and

@@ -31,8 +31,8 @@ CREATE TABLE automation_runs (
     CONSTRAINT automation_runs_finished_check CHECK ((state = 'pending') = (finished_at IS NULL)),
     FOREIGN KEY (workspace_id, item_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE
 );
-CREATE INDEX automation_runs_rule_idx ON automation_runs (workspace_id, rule_id, created_at DESC);
-CREATE INDEX automation_runs_item_idx ON automation_runs (workspace_id, item_id, created_at DESC);
+CREATE INDEX automation_runs_rule_idx ON automation_runs (workspace_id, rule_id, created_at DESC, id DESC);
+CREATE INDEX automation_runs_item_idx ON automation_runs (workspace_id, item_id, created_at DESC, id DESC);
 CREATE INDEX automation_runs_origin_idx ON automation_runs (origin_id);
 CREATE INDEX automation_runs_initiator_idx ON automation_runs (initiator_id);
 

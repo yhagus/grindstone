@@ -33,12 +33,15 @@ func (uc ApprovalUsecase) read(ctx context.Context, actor Actor, workspaceID, it
 	return CommentUsecase(uc).read(ctx, actor, workspaceID, itemID, take)
 }
 
-// change opens the work item for a change of its requests, and records a refused one with action.
+// change opens the work item for a change of its requests, and records a refused one with action. First it
+// ends the approvals of the work item that hold no longer although nothing ended them. That stays when
+// make refuses the change, which it has to do before it writes anything.
 func (uc ApprovalUsecase) change(ctx context.Context, actor Actor, action AuditAction, workspaceID, itemID, requestID string, make func(w WorkItemWriter, d discussion) error) error {
 	details := map[string]any{"item_id": strings.ToLower(itemID)}
 	if requestID != "" {
 		details["request_id"] = strings.ToLower(requestID)
 	}
+	var refused error
 	err := uc.Items.Repo.WithWorkItemTransaction(ctx, func(w WorkItemWriter) error {
 		workspace, err := LockForChange(ctx, w, actor, workspaceID)
 		if err != nil {
@@ -48,8 +51,20 @@ func (uc ApprovalUsecase) change(ctx context.Context, actor Actor, action AuditA
 		if err != nil {
 			return err
 		}
-		return make(w, d)
+		if err := reviewApprovals(ctx, w, uc.Items.Outbox, workspace.ID, actor, StandingQuery{ItemIDs: []string{d.item.ID}}); err != nil {
+			return err
+		}
+		err = make(w, d)
+		_, failed := errors.AsType[Failure](err)
+		if _, invalid := errors.AsType[RefusedQuery](err); failed || invalid {
+			refused = err
+			return nil
+		}
+		return err
 	})
+	if err == nil {
+		err = refused
+	}
 	uc.Items.auditRefusal(ctx, AuditEvent{Action: action, TargetType: TargetWorkspace, TargetID: workspaceID, Details: details}, err)
 	return err
 }
@@ -304,9 +319,6 @@ func (uc ApprovalUsecase) Create(ctx context.Context, actor Actor, workspaceID, 
 		if d.item.Status.ID != n.FromStatusID {
 			return StatusChanged
 		}
-		if err := uc.refresh(ctx, w, d); err != nil {
-			return err
-		}
 		id, err := uuid.NewV7()
 		if err != nil {
 			return err
@@ -325,12 +337,6 @@ func (uc ApprovalUsecase) Create(ctx context.Context, actor Actor, workspaceID, 
 		return err
 	})
 	return saved, err
-}
-
-// refresh ends the approvals of the work item that its present state made invalid without an operation
-// that says so, such as the deletion of an account that was assigned.
-func (uc ApprovalUsecase) refresh(ctx context.Context, w WorkItemWriter, d discussion) error {
-	return reviewApprovals(ctx, w, uc.Items.Outbox, d.item.WorkspaceID, d.actor, []string{d.item.ID})
 }
 
 // newSubmission returns a pending submission of r by the actor, to which the caller gives the number and
@@ -423,9 +429,6 @@ func (uc ApprovalUsecase) announce(ctx context.Context, w OutboxWriter, kind str
 // does, and nobody decides who requested or submitted it.
 func (uc ApprovalUsecase) Resubmit(ctx context.Context, actor Actor, workspaceID, itemID, id string, submission int, steps []ApprovalStep) (saved ReachedApproval, err error) {
 	err = uc.change(ctx, actor, AuditApprovalResubmit, workspaceID, itemID, id, func(w WorkItemWriter, d discussion) error {
-		if err := uc.refresh(ctx, w, d); err != nil {
-			return err
-		}
 		r, err := d.approvalRequest(ctx, w, id)
 		if err != nil {
 			return err
@@ -467,7 +470,7 @@ func (uc ApprovalUsecase) Withdraw(ctx context.Context, actor Actor, workspaceID
 			return ApprovalChanged
 		}
 		r.Latest.close(SubmissionWithdrawn, time.Now().UTC())
-		if err := w.CloseApproval(ctx, r); err != nil {
+		if err := w.CloseApprovals(ctx, r); err != nil {
 			return err
 		}
 		if err := uc.Items.recordItemActivity(ctx, w, ApprovalWithdrawn, d.item, actor, nil); err != nil {
@@ -499,9 +502,6 @@ func (uc ApprovalUsecase) Decide(ctx context.Context, actor Actor, workspaceID, 
 		return ReachedApproval{}, MisplacedReason
 	}
 	err = uc.change(ctx, actor, AuditApprovalDecide, workspaceID, itemID, id, func(w WorkItemWriter, d discussion) error {
-		if err := uc.refresh(ctx, w, d); err != nil {
-			return err
-		}
 		r, err := d.approvalRequest(ctx, w, id)
 		if err != nil {
 			return err
@@ -569,7 +569,7 @@ func (uc ApprovalUsecase) decided(ctx context.Context, w WorkItemWriter, d discu
 	default:
 		return errors.New("a decision left a submission " + string(r.Latest.State))
 	}
-	if err := w.CloseApproval(ctx, r); err != nil {
+	if err := w.CloseApprovals(ctx, r); err != nil {
 		return err
 	}
 	if err := uc.Items.recordItemActivity(ctx, w, change, d.item, d.actor, nil); err != nil {

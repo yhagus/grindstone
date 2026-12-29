@@ -122,7 +122,7 @@ func (uc WorkItemSettingsUsecase) SelectScale(ctx context.Context, actor Actor, 
 			return err
 		}
 		// Every estimate in the former scale is gone, and those in this one are back.
-		if err := reviewApprovals(ctx, w, uc.Outbox, p.WorkspaceID, actor, nil); err != nil {
+		if err := reviewApprovals(ctx, w, uc.Outbox, p.WorkspaceID, actor, StandingQuery{ProjectID: p.ID, Fields: []string{EstimateField}}); err != nil {
 			return err
 		}
 		if p, err = w.Project(ctx, p.WorkspaceID, p.ID); err != nil {
@@ -223,7 +223,7 @@ func (uc WorkItemSettingsUsecase) DeleteLabel(ctx context.Context, actor Actor, 
 		if err := w.DeleteLabel(ctx, l); err != nil {
 			return err
 		}
-		return reviewApprovals(ctx, w, uc.Outbox, p.WorkspaceID, actor, nil)
+		return reviewApprovals(ctx, w, uc.Outbox, p.WorkspaceID, actor, StandingQuery{ProjectID: p.ID, Fields: []string{LabelsField}})
 	})
 }
 

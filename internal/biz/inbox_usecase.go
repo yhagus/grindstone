@@ -68,7 +68,7 @@ type InboxSnapshot interface {
 	// work item.
 	AttachedFiles(ctx context.Context, workspaceID string, ids []string) (map[string][]NamedReference, error)
 	// InboxEntries returns the entries of the page, those with the newest notification first,
-	// without the names of fields and without excerpts.
+	// without the names of fields and without excerpts. Read them with inboxEntries.
 	InboxEntries(ctx context.Context, actor Actor, workspaceID string, page InboxPage) ([]InboxEntry, error)
 	// InboxCounts returns how many unread notifications each view has.
 	InboxCounts(ctx context.Context, actor Actor, workspaceID string) (map[InboxView]int, error)
@@ -130,7 +130,7 @@ func (uc InboxUsecase) Entries(ctx context.Context, actor Actor, workspaceID str
 		if err != nil {
 			return err
 		}
-		found, err := r.InboxEntries(ctx, actor, workspace.ID, page)
+		found, err := inboxEntries(ctx, r, actor, workspace.ID, page)
 		if err != nil {
 			return err
 		}
@@ -156,6 +156,21 @@ func (uc InboxUsecase) Entries(ctx context.Context, actor Actor, workspaceID str
 		return InboxEntries{}, err
 	}
 	return entries, nil
+}
+
+// inboxEntries returns the entries of the page without the rules that the actor may not know.
+func inboxEntries(ctx context.Context, r InboxSnapshot, actor Actor, workspaceID string, page InboxPage) ([]InboxEntry, error) {
+	found, err := r.InboxEntries(ctx, actor, workspaceID, page)
+	if err != nil {
+		return nil, err
+	}
+	var sources []*AutomationSource
+	for _, e := range found {
+		for n := range e.Latest {
+			sources = append(sources, &e.Latest[n].Automation)
+		}
+	}
+	return found, hideRules(ctx, r, actor, workspaceID, sources...)
 }
 
 // remindOf gives the notifications of reminders what these show now.

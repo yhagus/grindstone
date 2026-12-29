@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -55,20 +56,23 @@ func (row automationRun) entity() biz.AutomationRun {
 
 // automationSource are the sourceColumns, all nil for what no rule did.
 type automationSource struct {
-	RuleID, RuleName, IdentityID, InitiatorID, InitiatorName *string
+	RuleID, RuleName, IdentityID, SourceScopeID, InitiatorID, InitiatorName *string
 }
 
 func (row automationSource) of(runID *string) biz.AutomationSource {
-	return biz.AutomationSource{RunID: valueOf(runID), RuleID: valueOf(row.RuleID), RuleName: valueOf(row.RuleName), IdentityID: valueOf(row.IdentityID),
+	return biz.AutomationSource{RunID: valueOf(runID), RuleID: valueOf(row.RuleID), RuleName: valueOf(row.RuleName), IdentityID: valueOf(row.IdentityID), ScopeID: valueOf(row.SourceScopeID),
 		Initiator: biz.NamedReference{ID: valueOf(row.InitiatorID), Name: valueOf(row.InitiatorName)}}
 }
 
 // sourceColumns are those of an automationSource, for a statement with sourceJoins.
-const sourceColumns = "source_run.rule_id, source_run.rule_name, source_run.identity_id, source_run.initiator_id, initiator.name AS initiator_name"
+const sourceColumns = "source_run.rule_id, source_run.rule_name, source_run.identity_id, source_run.initiator_id, initiator.name AS initiator_name, " +
+	"CASE source_run.place_kind WHEN 'workspace' THEN source_run.place_id WHEN 'project' THEN source_project.id WHEN 'folder' THEN source_node.id ELSE COALESCE(source_node.parent_id, source_node.project_id) END AS source_scope_id"
 
 // sourceJoins returns the joins for sourceColumns. table has the automation_run_id.
 func sourceJoins(table string) string {
-	return "LEFT JOIN automation_runs AS source_run ON source_run.id = " + table + ".automation_run_id LEFT JOIN users AS initiator ON initiator.id = source_run.initiator_id"
+	return "LEFT JOIN automation_runs AS source_run ON source_run.id = " + table + ".automation_run_id LEFT JOIN users AS initiator ON initiator.id = source_run.initiator_id " +
+		"LEFT JOIN projects AS source_project ON source_project.id = source_run.place_id AND source_project.deletion_id IS NULL " +
+		"LEFT JOIN project_nodes AS source_node ON source_node.id = source_run.place_id AND source_node.deletion_id IS NULL"
 }
 
 // WithRunTransaction implements biz.RunRepo.
@@ -78,18 +82,21 @@ func (s *Store) WithRunTransaction(ctx context.Context, fn func(biz.RunWriter) e
 
 // BeginAttempt implements biz.RunRepo.
 func (s *Store) BeginAttempt(ctx context.Context, runID string) (int, error) {
-	var numbers []int
-	err := s.db.WithContext(ctx).Raw(`INSERT INTO automation_run_attempts(run_id, number, started_at)
-		SELECT run.id, (SELECT count(*) + 1 FROM automation_run_attempts WHERE run_id = run.id), clock_timestamp()
-		FROM (SELECT id FROM automation_runs WHERE id = ? FOR UPDATE) AS run
-		RETURNING number`, runID).Scan(&numbers).Error
-	if err == nil && len(numbers) == 0 {
-		err = biz.NotFound
-	}
-	if err != nil {
-		return 0, err
-	}
-	return numbers[0], nil
+	var number int
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var locked []string
+		if err := tx.Raw("SELECT id FROM automation_runs WHERE id = ? FOR UPDATE", runID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return biz.NotFound
+		}
+		// A statement of its own sees the attempts that the lock waited for.
+		return tx.Raw(`INSERT INTO automation_run_attempts(run_id, number, started_at)
+			SELECT ?, count(*) + 1, clock_timestamp() FROM automation_run_attempts WHERE run_id = ?
+			RETURNING number`, runID, runID).Scan(&number).Error
+	})
+	return number, err
 }
 
 // EndAttempt implements biz.RunRepo.
@@ -101,7 +108,11 @@ func (s *Store) EndAttempt(ctx context.Context, runID string, number int, code s
 			return err
 		}
 		var row automationRun
-		if err := tx.Select("workspace_id", "item_id").Where("id = ?", runID).Take(&row).Error; err != nil {
+		err = tx.Select("workspace_id", "item_id").Where("id = ?", runID).Take(&row).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return biz.NotFound
+		}
+		if err != nil {
 			return err
 		}
 		noteRun(tx, row.entity())
@@ -173,7 +184,19 @@ func (w workspaceWriter) FinishRun(ctx context.Context, r biz.AutomationRun) err
 		UpdateColumns(map[string]any{"state": r.State, "reason": r.Reason, "finished_at": time.Now().UTC()}).Error
 }
 
-// AutomationRuns implements biz.AutomationSnapshot.
+// maxRunBatch bounds how many runs AutomationRuns judges at once.
+const maxRunBatch = 1000
+
+// listedRun is what decides about access to a run and about its place in a list.
+type listedRun struct {
+	ID, ItemID string
+	CreatedAt  time.Time
+	// Field is that of the trigger, or nil.
+	Field *string
+}
+
+// AutomationRuns implements biz.AutomationSnapshot. It judges the newest runs first and only as many as
+// it takes to fill the page, because a rule can have run about any number of work items.
 func (s *Store) AutomationRuns(ctx context.Context, actor biz.Actor, workspaceID string, q biz.RunQuery) ([]biz.RecordedRun, error) {
 	db := s.db.WithContext(ctx)
 	column, id := "id", q.RunID
@@ -183,49 +206,52 @@ func (s *Store) AutomationRuns(ctx context.Context, actor biz.Actor, workspaceID
 	case q.ItemID != "":
 		column, id = "item_id", q.ItemID
 	}
-	chosen := func() *gorm.DB {
-		return db.Table("automation_runs AS run").Where("run.workspace_id = ? AND run."+column+" = ?", workspaceID, id)
+	listed := func() *gorm.DB {
+		return db.Table("automation_runs AS run").Select("run.id, run.item_id, run.created_at, run.definition->'trigger'->>'field' AS field").
+			Where("run.workspace_id = ? AND run."+column+" = ?", workspaceID, id)
 	}
-	const field = "run.definition->'trigger'->>'field'"
-	var fields []string
-	if err := chosen().Where(field+" IS NOT NULL").Distinct().Pluck(field, &fields).Error; err != nil {
-		return nil, err
-	}
-	access := workItemAccess
-	access.Where = "record.id IN (SELECT item_id FROM automation_runs WHERE workspace_id = @workspace AND " + column + " = @chosen)"
-	access.Args = map[string]any{"chosen": id}
-	access.ViewField = biz.ViewWorkItemField
-	access.Fields, access.Targets = map[string]string{}, map[string]string{}
-	triggered := fragment{sql: field + " IS NULL"}
-	for i, key := range fields {
-		triggered.sql += " OR " + field + " = ?"
-		triggered.args = append(triggered.args, key)
-		if biz.ShownItemField(key) {
-			continue
-		}
-		// It is NULL on a work item where the actor may not view the field.
-		name := fmt.Sprintf("views_%d", i)
-		access.Fields[name], access.Targets[name] = "true", key
-		triggered.sql += " AND item." + name
-	}
-	query := chosen().Joins("JOIN (?) AS item ON item.id = run.item_id", VisibleRecords(db, actor, workspaceID, access)).Where("("+triggered.sql+")", triggered.args...)
+	var after []listedRun
 	if q.After != "" {
-		var last []automationRun
-		if err := chosen().Select("run.id", "run.created_at").Where("run.id = ?", q.After).Scan(&last).Error; err != nil {
+		if err := listed().Where("run.id = ?", q.After).Scan(&after).Error; err != nil {
 			return nil, err
 		}
-		if len(last) == 0 {
+		if len(after) == 0 {
 			return nil, biz.UnknownCursor
 		}
-		query = query.Where("(run.created_at, run.id) < (?, ?::uuid)", last[0].CreatedAt, last[0].ID)
+	}
+	var ids []string
+	for size, more := q.Limit, true; more && len(ids) < q.Limit; size = min(2*size, maxRunBatch) {
+		query := listed()
+		if len(after) > 0 {
+			query = query.Where("(run.created_at, run.id) < (?, ?::uuid)", after[0].CreatedAt, after[0].ID)
+		}
+		var batch []listedRun
+		if err := query.Order("run.created_at DESC, run.id DESC").Limit(size).Scan(&batch).Error; err != nil {
+			return nil, err
+		}
+		if more = len(batch) == size; more {
+			after = batch[size-1:]
+		}
+		visible, err := visibleRuns(db, actor, workspaceID, batch)
+		if err != nil {
+			return nil, err
+		}
+		for _, run := range batch {
+			if visible[run.ID] && len(ids) < q.Limit {
+				ids = append(ids, run.ID)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
 	}
 	var rows []struct {
 		Run           automationRun `gorm:"embedded"`
 		InitiatorName *string
 		RuleDeleted   bool
 	}
-	err := query.Select("run.*, initiator.name AS initiator_name, NOT EXISTS (SELECT FROM automation_rules WHERE id = run.rule_id) AS rule_deleted").
-		Joins("LEFT JOIN users AS initiator ON initiator.id = run.initiator_id").Order("run.created_at DESC, run.id DESC").Limit(q.Limit).Scan(&rows).Error
+	err := db.Table("automation_runs AS run").Where("run.id = ANY(?::uuid[])", anyOf(ids)).Select("run.*, initiator.name AS initiator_name, NOT EXISTS (SELECT FROM automation_rules WHERE id = run.rule_id) AS rule_deleted").
+		Joins("LEFT JOIN users AS initiator ON initiator.id = run.initiator_id").Order("run.created_at DESC, run.id DESC").Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -235,6 +261,39 @@ func (s *Store) AutomationRuns(ctx context.Context, actor biz.Actor, workspaceID
 		runs[i] = biz.RecordedRun{AutomationRun: run, Initiator: biz.NamedReference{ID: run.InitiatorID, Name: valueOf(row.InitiatorName)}, RuleDeleted: row.RuleDeleted}
 	}
 	return runs, nil
+}
+
+// visibleRuns returns the IDs of those of runs that the actor may see, as biz.runHistoryReader says.
+func visibleRuns(db *gorm.DB, actor biz.Actor, workspaceID string, runs []listedRun) (map[string]bool, error) {
+	if len(runs) == 0 {
+		return nil, nil
+	}
+	ids, itemIDs := make([]string, len(runs)), make([]string, len(runs))
+	var fields []string
+	for i, run := range runs {
+		ids[i], itemIDs[i] = run.ID, run.ItemID
+		if run.Field != nil && !biz.ShownItemField(*run.Field) && !slices.Contains(fields, *run.Field) {
+			fields = append(fields, *run.Field)
+		}
+	}
+	access := workItemAccess
+	access.Where, access.Args = "record.id = ANY(CAST(@items AS uuid[]))", map[string]any{"items": anyOf(itemIDs)}
+	access.ViewField = biz.ViewWorkItemField
+	access.Fields, access.Targets = map[string]string{}, map[string]string{}
+	query := db.Table("automation_runs AS run").Where("run.id = ANY(?::uuid[])", anyOf(ids))
+	for i, key := range fields {
+		// It is NULL on a work item where the actor may not view the field.
+		name := fmt.Sprintf("views_%d", i)
+		access.Fields[name], access.Targets[name] = "true", key
+		query = query.Where("(run.definition->'trigger'->>'field' IS DISTINCT FROM ? OR item."+name+")", key)
+	}
+	var found []string
+	err := query.Joins("JOIN (?) AS item ON item.id = run.item_id", VisibleRecords(db, actor, workspaceID, access)).Pluck("run.id", &found).Error
+	visible := make(map[string]bool, len(found))
+	for _, id := range found {
+		visible[id] = true
+	}
+	return visible, err
 }
 
 // RunProgress implements biz.AutomationSnapshot.

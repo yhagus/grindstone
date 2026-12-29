@@ -62,6 +62,7 @@ func testAutomationHistory(t *testing.T) {
 	t.Run("the last attempt", func(t *testing.T) { testLostRuns(t, a) })
 	t.Run("revoked rights", func(t *testing.T) { testRevokedHistory(t, a) })
 	t.Run("the rule of another place", func(t *testing.T) { testHiddenRunRules(t, a) })
+	t.Run("the name of a rule elsewhere", func(t *testing.T) { testHiddenRuleNames(t, a) })
 	t.Run("a deleted field", func(t *testing.T) { testForgottenFields(t, a) })
 	t.Run("a deleted rule", func(t *testing.T) { testOutlivedRules(t, a) })
 	t.Run("pages", func(t *testing.T) { testRunPages(t, a) })
@@ -462,6 +463,56 @@ func testHiddenRunRules(t *testing.T, a identityAdmin) {
 	}
 }
 
+// testHiddenRuleNames moves what a rule did out of the project of the rule. Who cannot open that learns
+// that some automation did it, and for whom.
+func testHiddenRuleNames(t *testing.T, a identityAdmin) {
+	h := a.newDesk(t, "history-names", "NAMES")
+	open := h.itemsIn(t, "OPEN", h.flow)
+	member := h.roles(t)["Member"]
+	readerID, reader := h.member(t, "history-names-reader")
+	h.assign(t, h.project.ID, readerID, member)
+	h.assign(t, open.project.ID, readerID, member)
+	rule := h.newRule(t, "Layoffs", ofPlace("project", h.project.ID), `"enabled":true`, acting(onCreation, "", remarkingOn("Welcome"), notifying(readerID)), handingOff())
+	item := h.newItem(t, h.list.ID, "Item", "")
+	h.settle(t)
+	item = h.moveOne(t, open.list.ID, item)
+
+	// told requires what the history, the discussion and the inbox say about the rule.
+	told := func(when, token string, want automationSource) {
+		t.Helper()
+		history, _ := apiHTTP(t, h.base, "GET", h.path("work-items/"+item.ID+"/activities"), "", token, 200, "")
+		discussion, _ := apiHTTP(t, h.base, "GET", h.commentPath(item.ID, "/comment-threads"), "", token, 200, "")
+		news, _ := apiHTTP(t, h.base, "GET", h.path("inbox"), "", reader, 200, "")
+		entries, _ := h.history(t, token, item.ID, "limit=100")
+		commented := entries[slices.IndexFunc(entries, func(e activityEntry) bool { return e.Kind == "commented" })]
+		found := map[string]*automationSource{"history": commented.Automation, "discussion": decoded[commentThreads](t, discussion).Items[0].Comment.Automation}
+		if token == reader {
+			found["inbox"] = decoded[inboxPage](t, news).Items[0].Notifications[0].Automation
+		}
+		for where, got := range found {
+			if got == nil || got.RunID == "" || got.initiated() != " for history-names" {
+				t.Fatalf("%s the %s says %+v, want the run and who began it", when, where, got)
+			}
+			if got.RuleID != want.RuleID || got.RuleName != want.RuleName || got.IdentityID != want.IdentityID || got.IsHidden != want.IsHidden {
+				t.Errorf("%s the %s says %+v, want %+v", when, where, got, want)
+			}
+		}
+		if commented.Actor.Kind != "automation" || commented.Actor.ID != want.IdentityID || commented.Actor.Name != want.RuleName {
+			t.Errorf("%s the actor is %+v, want %+v", when, commented.Actor, want)
+		}
+		if all := string(history) + string(discussion) + string(news); want.IsHidden && token == reader && (strings.Contains(all, "Layoffs") || strings.Contains(all, rule.ID)) {
+			t.Errorf("%s the reader learns of the rule: %s", when, all)
+		}
+	}
+	named := automationSource{RuleID: rule.ID, RuleName: "Layoffs", IdentityID: h.requireRuns(t, h.owner, "work-items/"+item.ID, "Layoffs on OPEN-1: done")[0].IdentityID}
+	told("with the project", reader, named)
+	h.replace(t, h.owner, h.project.ID, readerID, nil, []workspaceRole{member}, 200, "")
+	told("without the project", reader, automationSource{IsHidden: true})
+	told("without the project of the reader", h.owner, named)
+	h.discard(t, h.owner, "project", h.project.ID)
+	told("with the project in the Trash", h.owner, automationSource{IsHidden: true})
+}
+
 // testForgottenFields deletes a field that only some could view.
 func testForgottenFields(t *testing.T, a identityAdmin) {
 	h := a.newDesk(t, "history-fields", "FIELD")
@@ -553,6 +604,28 @@ func testRunPages(t *testing.T, a identityAdmin) {
 	h.runs(t, h.owner, "automation-rules/"+other.ID, "cursor="+next, 400, "VALIDATION_FAILED")
 	h.runs(t, h.owner, "work-items/"+items[0].ID, "cursor="+next, 400, "VALIDATION_FAILED")
 	h.runs(t, h.owner, of, "limit=101", 400, "VALIDATION_FAILED")
+
+	// Runs that the reader may not know do not end a page, however many there are.
+	closed, _ := h.team.project(t, h.owner, "CLOSED", selects(h.flow.ID), 201, "")
+	hidden := h.team.list(t, closed, "List", "")
+	for range 12 {
+		h.newItem(t, hidden.ID, "Hidden", "")
+	}
+	h.newItem(t, h.list.ID, "Four", "")
+	manager := h.role(t, "Manager", all("folder.view", "work_item.view", "work_item.view_field", "automation.manage")...)
+	readerID, reader := h.member(t, "history-pages-manager", manager)
+	h.assign(t, closed.ID, readerID, h.role(t, "Nothing", all("folder.view")...))
+	titles, cursor := []string{}, ""
+	for range 4 {
+		page, next := h.runs(t, reader, of, "limit=1"+cursor, 200, "")
+		for _, r := range page {
+			titles = append(titles, r.WorkItem.Title)
+		}
+		cursor = "&cursor=" + next
+	}
+	if want := []string{"Four", "Three", "Two", "Uno"}; !slices.Equal(titles, want) || cursor != "&cursor=" {
+		t.Errorf("the reader finds the runs about %q before %q, want %q and no more", titles, cursor, want)
+	}
 }
 
 // testLiveRuns announces runs to those who may see rules around the work item, and to nobody else.

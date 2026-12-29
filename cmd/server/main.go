@@ -99,8 +99,6 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		Repo: store, Cache: cache, Audit: audit, Secret: []byte(cfg.JwtSecret), Verification: verification,
 		AccessTTL: time.Duration(cfg.AccessTokenSeconds) * time.Second, RefreshTTL: time.Duration(cfg.RefreshTokenSeconds) * time.Second, AbsoluteTTL: time.Duration(cfg.SessionAbsoluteSeconds) * time.Second,
 	}}
-	users, roles := newUserServices(store, auth.Auth, audit)
-	auth.Users = users
 	if !cfg.SendsMail() {
 		logger.Warn("MAIL_MODE=local: no mail is sent and visitors cannot register")
 	}
@@ -108,6 +106,8 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if err != nil {
 		return err
 	}
+	users, roles := newUserServices(store, auth.Auth, outbox, audit)
+	auth.Users = users
 	auth.Accounts = biz.AccountUsecase{Repo: accountRepo(store, outbox), Outbox: outbox, Auth: auth.Auth, Audit: audit,
 		SendsMail: cfg.SendsMail(), VerifyOnRegister: cfg.EmailVerificationEnabled,
 		VerificationTTL: time.Duration(cfg.EmailVerificationSeconds) * time.Second,

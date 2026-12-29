@@ -129,6 +129,14 @@ func (s *State) AgeRuns(t *testing.T, itemID string) {
 	s.exec(t, "UPDATE automation_runs SET happened_at = happened_at - interval '1 day' WHERE item_id = $1", itemID)
 }
 
+// LoseLastAttempt makes the first attempt of the only run about the work item, which failed, the
+// last one of its event, as if the worker had been killed in it.
+func (s *State) LoseLastAttempt(t *testing.T, eventID, itemID string) {
+	t.Helper()
+	s.exec(t, "UPDATE automation_run_attempts SET finished_at = NULL, error = '' WHERE run_id = (SELECT id FROM automation_runs WHERE item_id = $1)", itemID)
+	s.exec(t, "UPDATE outbox_events SET state = 'processing', attempts = 5, available_at = now(), claimed_until = now() - interval '1 second' WHERE id = $1", eventID)
+}
+
 // AwaitBlocked waits until n transactions wait for a lock.
 func (s *State) AwaitBlocked(t *testing.T, n int) {
 	t.Helper()

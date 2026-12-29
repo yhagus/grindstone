@@ -111,6 +111,8 @@ type record struct {
 	views []string
 	// discussions are the IDs of the work items whose comments changed.
 	discussions []string
+	// runs are the IDs of the work items about which a run of an automation rule began or went on.
+	runs []string
 	// inboxes are the IDs of the users whose notifications changed.
 	inboxes []string
 	// subscriptions are those that began or ended.
@@ -151,7 +153,7 @@ var tableEffects = map[string]tableEffect{
 	// noteSubscriptions and noteInboxes describe these.
 	"work_item_subscriptions": noEffect, "notifications": noEffect, "reminders": noEffect,
 	"notification_settings": noEffect, "notification_choices": noEffect, "push_subscriptions": noEffect,
-	// No open view shows the runs of rules. What a rule changes counts like any other change.
+	// noteRun describes these. What a rule changes counts like any other change.
 	"automation_runs": noEffect, "automation_run_actions": noEffect, "automation_run_attempts": noEffect,
 	"work_item_drafts": noEffect, "work_item_templates": noEffect,
 	// The work items and places in the Trash change as well.
@@ -219,9 +221,9 @@ func (r *record) change() biz.LiveChange {
 	if r.anySession || r.wroteSessions && len(r.sessionIDs) == 0 {
 		c.Sessions = biz.SessionChange{All: true}
 	}
-	in := biz.WorkspaceChange{Wide: r.wide || r.wroteItems && len(r.items) == 0 || r.wroteComments && len(r.discussions) == 0 || len(r.items) > biz.MaxLiveItems}
+	in := biz.WorkspaceChange{Wide: r.wide || r.wroteItems && len(r.items) == 0 || r.wroteComments && len(r.discussions) == 0 || len(r.items) > biz.MaxLiveItems || len(r.runs) > biz.MaxLiveItems}
 	if !in.Wide {
-		in.Views, in.Discussions, in.Inboxes = r.views, r.discussions, r.inboxes
+		in.Views, in.Discussions, in.Runs, in.Inboxes = r.views, r.discussions, r.runs, r.inboxes
 		for _, id := range r.items {
 			i := biz.ItemChange{ID: id}
 			if before, differs := r.before[id]; differs {
@@ -236,7 +238,7 @@ func (r *record) change() biz.LiveChange {
 			}
 		}
 	}
-	if !in.Wide && len(in.Items)+len(in.Views)+len(in.Discussions)+len(in.Inboxes)+len(in.Subscriptions) == 0 {
+	if !in.Wide && len(in.Items)+len(in.Views)+len(in.Discussions)+len(in.Runs)+len(in.Inboxes)+len(in.Subscriptions) == 0 {
 		return c
 	}
 	if len(r.workspaces) == 0 {
@@ -290,6 +292,15 @@ func (r *record) noteItems(ids ...string) {
 func (r *record) noteDiscussion(itemID string) {
 	if !slices.Contains(r.discussions, itemID) {
 		r.discussions = append(r.discussions, itemID)
+	}
+}
+
+// noteRun names the work item of a run of an automation rule that the transaction adds or changes.
+func noteRun(tx *gorm.DB, run biz.AutomationRun) {
+	r := recordOf(tx)
+	r.noteWorkspace(run.WorkspaceID)
+	if !slices.Contains(r.runs, run.ItemID) {
+		r.runs = append(r.runs, run.ItemID)
 	}
 }
 

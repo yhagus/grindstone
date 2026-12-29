@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -377,7 +378,7 @@ func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChang
 	for i, item := range c.Items {
 		itemIDs[i] = item.ID
 	}
-	itemIDs = append(itemIDs, c.Discussions...)
+	itemIDs = slices.Concat(itemIDs, c.Discussions, c.Runs)
 	for _, s := range c.Subscriptions {
 		itemIDs = append(itemIDs, s.ItemID)
 	}

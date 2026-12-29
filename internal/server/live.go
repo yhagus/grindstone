@@ -222,7 +222,7 @@ func (c *liveConnection) Notify(e biz.LiveEvent) {
 	if e.Kind == biz.LiveWorkItems {
 		message.Changed, message.Removed = listOf(e.Changed), listOf(e.Removed)
 	}
-	if e.Kind == biz.LiveComments {
+	if e.Kind == biz.LiveComments || e.Kind == biz.LiveRuns {
 		message.Changed = listOf(e.Changed)
 	}
 	c.send(message)

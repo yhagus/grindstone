@@ -84,6 +84,11 @@ func (v ruleViewer) opens(r AutomationRule) bool {
 	return v.allows(r.Place, ViewAutomations, ManageAutomations)
 }
 
+// viewsAutomations reports whether d lets the user see automation rules.
+func (d Decision) viewsAutomations() bool {
+	return d.Allows(ViewAutomations) || d.Allows(ManageAutomations)
+}
+
 // reached returns r as the member finds it at the place whose path is given.
 func (v ruleViewer) reached(r AutomationRule, path []string) ReachedRule {
 	found := ReachedRule{AutomationRule: r, Excluded: r.excludes(path), PlaceHidden: !v.reaches(r.Place)}
@@ -108,9 +113,12 @@ func (v ruleViewer) reached(r AutomationRule, path []string) ReachedRule {
 		}
 	}
 	found.Problems = v.whole.problems(r)
+	viewsAll := v.state.Decide(v.userID, r.Place.ScopeID).Permits(Action{Permission: ViewWorkItemField})
 	for _, p := range v.personal.problems(r) {
 		unseen := p.Failure == UnknownQueryField || p.Failure == UnknownReference
-		if unseen && !slices.Contains(found.Problems, p) && !slices.Contains(found.Withheld, p.Part) {
+		// Nobody can tell who could view a field that is deleted now, except who views each.
+		gone := slices.Contains(found.Problems, p) && (viewsAll || p.Failure != UnknownQueryField)
+		if unseen && !gone && !slices.Contains(found.Withheld, p.Part) {
 			found.Withheld = append(found.Withheld, p.Part)
 		}
 	}

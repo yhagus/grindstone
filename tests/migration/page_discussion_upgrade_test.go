@@ -46,6 +46,8 @@ func TestPageDiscussionUpgrade(t *testing.T) {
 		item = s.newItem(t, s.list.ID, "Ship", "")
 		root = s.said(t, s.owner, item.ID, "", "When [@Ada](mention:"+ada+")")
 		s.said(t, token, item.ID, root.ID, "Monday")
+		// The workers deliver in any order what waits at the same time.
+		s.settle(t)
 		s.charge(t, s.owner, item.ID, root.ID, ada, 200, "")
 		planned, _ = s.convert(t, s.owner, item.ID, root.ID, firstKey, s.list.ID, `"description":""`, 201, "")
 		s.remind(t, token, at("2031-05-01T00:00", "UTC")+`,"note":"Ask",`+about(item.ID, root.ID), 201, "")

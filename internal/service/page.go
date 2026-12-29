@@ -63,8 +63,8 @@ func pageNodeView(n biz.PageNode) (*structpb.Struct, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := &structpb.Struct{}
-	return out, protojson.Unmarshal(encoded, out)
+	view := &structpb.Struct{}
+	return view, protojson.Unmarshal(encoded, view)
 }
 
 func (s *PageService) ListPageReferences(ctx context.Context, in *v1.ListPageReferencesRequest) (*v1.PageReferences, error) {

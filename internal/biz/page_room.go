@@ -647,7 +647,7 @@ func (r *pageRoom) store(ctx context.Context, s *PageSeat, update []byte) (store
 			return errForeignClient
 		}
 		revision++
-		return w.AddPageUpdate(ctx, page.ID, PageUpdate{Revision: revision, Body: edit.Update})
+		return w.AddPageUpdate(ctx, page.ID, PageUpdate{Revision: revision, Body: edit.Update, AuthorID: s.session.UserID})
 	})
 	if err != nil {
 		if touched {

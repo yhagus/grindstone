@@ -1,6 +1,9 @@
 package support
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // PageUpdates counts the updates of the page that no snapshot holds yet.
 func (s *State) PageUpdates(t *testing.T, pageID string) int {
@@ -13,6 +16,18 @@ func (s *State) PageDocuments(t *testing.T, pageID string) int {
 	t.Helper()
 	return s.count(t, `SELECT (SELECT count(*) FROM page_documents WHERE page_id = $1) + (SELECT count(*) FROM page_updates WHERE page_id = $1)
 		+ (SELECT count(*) FROM page_clients WHERE page_id = $1) + (SELECT count(*) FROM page_texts WHERE page_id = $1)`, pageID)
+}
+
+// PageVersions counts the versions of the page.
+func (s *State) PageVersions(t *testing.T, pageID string) int {
+	t.Helper()
+	return s.count(t, "SELECT count(*) FROM page_versions WHERE page_id = $1", pageID)
+}
+
+// BackdatePageVersion makes the retention of a version that is not the latest begin that long ago.
+func (s *State) BackdatePageVersion(t *testing.T, id string, age time.Duration) {
+	t.Helper()
+	s.exec(t, "UPDATE page_versions SET superseded_at = $1 WHERE id = $2 AND superseded_at IS NOT NULL", time.Now().UTC().Add(-age), id)
 }
 
 func (s *State) count(t *testing.T, query string, args ...any) int {

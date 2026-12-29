@@ -31,11 +31,13 @@ const (
 	// ReviewedNotification tells who asked what the reviewers decided.
 	ReviewNotification   NotificationKind = "approval_requested"
 	ReviewedNotification NotificationKind = "approval_decided"
+	// OutdatedNotification tells a reviewer that what they decided, or were asked to, holds no longer.
+	OutdatedNotification NotificationKind = "approval_invalidated"
 )
 
 // specificKinds has every kind, the most specific one first. An event that concerns somebody
 // in several ways becomes the first of these that they did not mute.
-var specificKinds = []NotificationKind{ReminderNotification, AutomationNotification, ReviewNotification, ReviewedNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
+var specificKinds = []NotificationKind{ReminderNotification, AutomationNotification, ReviewNotification, ReviewedNotification, OutdatedNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
 	DueNotification, StatusNotification, SubscribedNotification}
 
 // NotificationSource is what a notification is about. It names records and holds nothing that

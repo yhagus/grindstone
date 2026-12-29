@@ -100,7 +100,13 @@ type ApprovalSubmission struct {
 	// Absent while it is pending.
 	ClosedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=closed_at,json=closedAt,proto3,oneof" json:"closed_at,omitempty"`
 	// In the order in which they open.
-	Steps         []*ApprovalSubmission_Step `protobuf:"bytes,6,rep,name=steps,proto3" json:"steps,omitempty"`
+	Steps []*ApprovalSubmission_Step `protobuf:"bytes,6,rep,name=steps,proto3" json:"steps,omitempty"`
+	// Whether the transition required the approval at the submission. Otherwise it gates nothing.
+	IsRequired bool `protobuf:"varint,7,opt,name=is_required,json=isRequired,proto3" json:"is_required,omitempty"`
+	// When the transition was taken, which used the approval up. Absent before, and unless is_required.
+	UsedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=used_at,json=usedAt,proto3,oneof" json:"used_at,omitempty"`
+	// Absent unless the state is invalidated.
+	Invalidation  *ApprovalSubmission_Invalidation `protobuf:"bytes,9,opt,name=invalidation,proto3,oneof" json:"invalidation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -173,6 +179,27 @@ func (x *ApprovalSubmission) GetClosedAt() *timestamppb.Timestamp {
 func (x *ApprovalSubmission) GetSteps() []*ApprovalSubmission_Step {
 	if x != nil {
 		return x.Steps
+	}
+	return nil
+}
+
+func (x *ApprovalSubmission) GetIsRequired() bool {
+	if x != nil {
+		return x.IsRequired
+	}
+	return false
+}
+
+func (x *ApprovalSubmission) GetUsedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UsedAt
+	}
+	return nil
+}
+
+func (x *ApprovalSubmission) GetInvalidation() *ApprovalSubmission_Invalidation {
+	if x != nil {
+		return x.Invalidation
 	}
 	return nil
 }
@@ -782,6 +809,7 @@ type CreateApprovalRequestRequest struct {
 	FromStatusId string `protobuf:"bytes,3,opt,name=from_status_id,json=fromStatusId,proto3" json:"from_status_id,omitempty"`
 	ToStatusId   string `protobuf:"bytes,4,opt,name=to_status_id,json=toStatusId,proto3" json:"to_status_id,omitempty"`
 	// In the order in which they open.
+	// Leave them out when the transition requires an approval, which has its own steps.
 	Steps         []*ApprovalStepDefinition `protobuf:"bytes,5,rep,name=steps,proto3" json:"steps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -859,7 +887,7 @@ type ResubmitApprovalRequestRequest struct {
 	RequestId   string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// The number of the latest one that the caller saw.
 	Submission int32 `protobuf:"varint,4,opt,name=submission,proto3" json:"submission,omitempty"`
-	// Empty for the steps of the latest one.
+	// Empty for the steps of the latest one, or for those that the transition requires.
 	Steps         []*ApprovalStepDefinition `protobuf:"bytes,5,rep,name=steps,proto3" json:"steps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1094,6 +1122,69 @@ func (x *WithdrawApprovalRequestRequest) GetSubmission() int32 {
 	return 0
 }
 
+// Invalidation is what ended a submission or an approval without its reviewers.
+type ApprovalSubmission_Invalidation struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Reason string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The material fields that changed, as far as the caller may view them.
+	Fields []*ApprovalSubmission_Invalidation_MaterialChange `protobuf:"bytes,2,rep,name=fields,proto3" json:"fields,omitempty"`
+	// How many more changed.
+	HiddenFieldCount int32 `protobuf:"varint,3,opt,name=hidden_field_count,json=hiddenFieldCount,proto3" json:"hidden_field_count,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ApprovalSubmission_Invalidation) Reset() {
+	*x = ApprovalSubmission_Invalidation{}
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApprovalSubmission_Invalidation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApprovalSubmission_Invalidation) ProtoMessage() {}
+
+func (x *ApprovalSubmission_Invalidation) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApprovalSubmission_Invalidation.ProtoReflect.Descriptor instead.
+func (*ApprovalSubmission_Invalidation) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_approval_proto_rawDescGZIP(), []int{1, 0}
+}
+
+func (x *ApprovalSubmission_Invalidation) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ApprovalSubmission_Invalidation) GetFields() []*ApprovalSubmission_Invalidation_MaterialChange {
+	if x != nil {
+		return x.Fields
+	}
+	return nil
+}
+
+func (x *ApprovalSubmission_Invalidation) GetHiddenFieldCount() int32 {
+	if x != nil {
+		return x.HiddenFieldCount
+	}
+	return 0
+}
+
 type ApprovalSubmission_Step struct {
 	state     protoimpl.MessageState              `protogen:"open.v1"`
 	Threshold int32                               `protobuf:"varint,1,opt,name=threshold,proto3" json:"threshold,omitempty"`
@@ -1108,7 +1199,7 @@ type ApprovalSubmission_Step struct {
 
 func (x *ApprovalSubmission_Step) Reset() {
 	*x = ApprovalSubmission_Step{}
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1120,7 +1211,7 @@ func (x *ApprovalSubmission_Step) String() string {
 func (*ApprovalSubmission_Step) ProtoMessage() {}
 
 func (x *ApprovalSubmission_Step) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1133,7 +1224,7 @@ func (x *ApprovalSubmission_Step) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalSubmission_Step.ProtoReflect.Descriptor instead.
 func (*ApprovalSubmission_Step) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_approval_proto_rawDescGZIP(), []int{1, 0}
+	return file_api_workspace_v1_approval_proto_rawDescGZIP(), []int{1, 1}
 }
 
 func (x *ApprovalSubmission_Step) GetThreshold() int32 {
@@ -1171,6 +1262,59 @@ func (x *ApprovalSubmission_Step) GetDecisions() []*ApprovalSubmission_Step_Deci
 	return nil
 }
 
+type ApprovalSubmission_Invalidation_MaterialChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// Of a custom field that is still there.
+	Name          *string `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApprovalSubmission_Invalidation_MaterialChange) Reset() {
+	*x = ApprovalSubmission_Invalidation_MaterialChange{}
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApprovalSubmission_Invalidation_MaterialChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApprovalSubmission_Invalidation_MaterialChange) ProtoMessage() {}
+
+func (x *ApprovalSubmission_Invalidation_MaterialChange) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApprovalSubmission_Invalidation_MaterialChange.ProtoReflect.Descriptor instead.
+func (*ApprovalSubmission_Invalidation_MaterialChange) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_approval_proto_rawDescGZIP(), []int{1, 0, 0}
+}
+
+func (x *ApprovalSubmission_Invalidation_MaterialChange) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *ApprovalSubmission_Invalidation_MaterialChange) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
 type ApprovalSubmission_Step_Reviewer struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1184,7 +1328,7 @@ type ApprovalSubmission_Step_Reviewer struct {
 
 func (x *ApprovalSubmission_Step_Reviewer) Reset() {
 	*x = ApprovalSubmission_Step_Reviewer{}
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[15]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1196,7 +1340,7 @@ func (x *ApprovalSubmission_Step_Reviewer) String() string {
 func (*ApprovalSubmission_Step_Reviewer) ProtoMessage() {}
 
 func (x *ApprovalSubmission_Step_Reviewer) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[15]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1209,7 +1353,7 @@ func (x *ApprovalSubmission_Step_Reviewer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalSubmission_Step_Reviewer.ProtoReflect.Descriptor instead.
 func (*ApprovalSubmission_Step_Reviewer) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_approval_proto_rawDescGZIP(), []int{1, 0, 0}
+	return file_api_workspace_v1_approval_proto_rawDescGZIP(), []int{1, 1, 0}
 }
 
 func (x *ApprovalSubmission_Step_Reviewer) GetId() string {
@@ -1246,7 +1390,7 @@ type ApprovalSubmission_Step_Role struct {
 
 func (x *ApprovalSubmission_Step_Role) Reset() {
 	*x = ApprovalSubmission_Step_Role{}
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[16]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1258,7 +1402,7 @@ func (x *ApprovalSubmission_Step_Role) String() string {
 func (*ApprovalSubmission_Step_Role) ProtoMessage() {}
 
 func (x *ApprovalSubmission_Step_Role) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[16]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1271,7 +1415,7 @@ func (x *ApprovalSubmission_Step_Role) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalSubmission_Step_Role.ProtoReflect.Descriptor instead.
 func (*ApprovalSubmission_Step_Role) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_approval_proto_rawDescGZIP(), []int{1, 0, 1}
+	return file_api_workspace_v1_approval_proto_rawDescGZIP(), []int{1, 1, 1}
 }
 
 func (x *ApprovalSubmission_Step_Role) GetId() string {
@@ -1309,7 +1453,7 @@ type ApprovalSubmission_Step_Decision struct {
 
 func (x *ApprovalSubmission_Step_Decision) Reset() {
 	*x = ApprovalSubmission_Step_Decision{}
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[17]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1321,7 +1465,7 @@ func (x *ApprovalSubmission_Step_Decision) String() string {
 func (*ApprovalSubmission_Step_Decision) ProtoMessage() {}
 
 func (x *ApprovalSubmission_Step_Decision) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[17]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1334,7 +1478,7 @@ func (x *ApprovalSubmission_Step_Decision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalSubmission_Step_Decision.ProtoReflect.Descriptor instead.
 func (*ApprovalSubmission_Step_Decision) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_approval_proto_rawDescGZIP(), []int{1, 0, 2}
+	return file_api_workspace_v1_approval_proto_rawDescGZIP(), []int{1, 1, 2}
 }
 
 func (x *ApprovalSubmission_Step_Decision) GetReviewer() *WorkItemView_Person {
@@ -1376,7 +1520,7 @@ type ApprovalRequestView_Status struct {
 
 func (x *ApprovalRequestView_Status) Reset() {
 	*x = ApprovalRequestView_Status{}
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[18]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1388,7 +1532,7 @@ func (x *ApprovalRequestView_Status) String() string {
 func (*ApprovalRequestView_Status) ProtoMessage() {}
 
 func (x *ApprovalRequestView_Status) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[18]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1429,7 +1573,7 @@ type ListApprovalReviewersResponse_Person struct {
 
 func (x *ListApprovalReviewersResponse_Person) Reset() {
 	*x = ListApprovalReviewersResponse_Person{}
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[19]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1441,7 +1585,7 @@ func (x *ListApprovalReviewersResponse_Person) String() string {
 func (*ListApprovalReviewersResponse_Person) ProtoMessage() {}
 
 func (x *ListApprovalReviewersResponse_Person) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[19]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1490,7 +1634,7 @@ type ListApprovalReviewersResponse_Role struct {
 
 func (x *ListApprovalReviewersResponse_Role) Reset() {
 	*x = ListApprovalReviewersResponse_Role{}
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[20]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1502,7 +1646,7 @@ func (x *ListApprovalReviewersResponse_Role) String() string {
 func (*ListApprovalReviewersResponse_Role) ProtoMessage() {}
 
 func (x *ListApprovalReviewersResponse_Role) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_approval_proto_msgTypes[20]
+	mi := &file_api_workspace_v1_approval_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1548,14 +1692,26 @@ const file_api_workspace_v1_approval_proto_rawDesc = "" +
 	"\tthreshold\x18\x01 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01R\tthreshold\x12,\n" +
 	"\buser_ids\x18\x02 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x102\x18\x01\"\x05r\x03\xb0\x01\x01R\auserIds\x12,\n" +
 	"\brole_ids\x18\x03 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10\x14\x18\x01\"\x05r\x03\xb0\x01\x01R\aroleIds:c\xbaH`\x1a^\n" +
-	"\x17approval_step.reviewers\x12\x14name people or roles\x1a-size(this.user_ids) + size(this.role_ids) > 0\"\xac\b\n" +
+	"\x17approval_step.reviewers\x12\x14name people or roles\x1a-size(this.user_ids) + size(this.role_ids) > 0\"\xf7\v\n" +
 	"\x12ApprovalSubmission\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12M\n" +
 	"\fsubmitted_by\x18\x03 \x01(\v2%.api.workspace.v1.WorkItemView.PersonH\x00R\vsubmittedBy\x88\x01\x01\x12=\n" +
 	"\fsubmitted_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vsubmittedAt\x12<\n" +
 	"\tclosed_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampH\x01R\bclosedAt\x88\x01\x01\x12?\n" +
-	"\x05steps\x18\x06 \x03(\v2).api.workspace.v1.ApprovalSubmission.StepR\x05steps\x1a\xbb\x05\n" +
+	"\x05steps\x18\x06 \x03(\v2).api.workspace.v1.ApprovalSubmission.StepR\x05steps\x12\x1f\n" +
+	"\vis_required\x18\a \x01(\bR\n" +
+	"isRequired\x128\n" +
+	"\aused_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampH\x02R\x06usedAt\x88\x01\x01\x12Z\n" +
+	"\finvalidation\x18\t \x01(\v21.api.workspace.v1.ApprovalSubmission.InvalidationH\x03R\finvalidation\x88\x01\x01\x1a\xf4\x01\n" +
+	"\fInvalidation\x12\x16\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\x12X\n" +
+	"\x06fields\x18\x02 \x03(\v2@.api.workspace.v1.ApprovalSubmission.Invalidation.MaterialChangeR\x06fields\x12,\n" +
+	"\x12hidden_field_count\x18\x03 \x01(\x05R\x10hiddenFieldCount\x1aD\n" +
+	"\x0eMaterialChange\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01B\a\n" +
+	"\x05_name\x1a\xbb\x05\n" +
 	"\x04Step\x12\x1c\n" +
 	"\tthreshold\x18\x01 \x01(\x05R\tthreshold\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12P\n" +
@@ -1583,7 +1739,10 @@ const file_api_workspace_v1_approval_proto_rawDesc = "" +
 	"\a_reasonB\x0f\n" +
 	"\r_submitted_byB\f\n" +
 	"\n" +
-	"_closed_at\"\xca\x04\n" +
+	"_closed_atB\n" +
+	"\n" +
+	"\b_used_atB\x0f\n" +
+	"\r_invalidation\"\xca\x04\n" +
 	"\x13ApprovalRequestView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12M\n" +
 	"\vfrom_status\x18\x02 \x01(\v2,.api.workspace.v1.ApprovalRequestView.StatusR\n" +
@@ -1662,15 +1821,14 @@ const file_api_workspace_v1_approval_proto_rawDesc = "" +
 	"\x04Role\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
-	"\fpeople_count\x18\x03 \x01(\x05R\vpeopleCount\"\x82\x02\n" +
+	"\fpeople_count\x18\x03 \x01(\x05R\vpeopleCount\"\x80\x02\n" +
 	"\x1cCreateApprovalRequestRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12.\n" +
 	"\x0efrom_status_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\ffromStatusId\x12*\n" +
 	"\fto_status_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\n" +
-	"toStatusId\x12J\n" +
-	"\x05steps\x18\x05 \x03(\v2(.api.workspace.v1.ApprovalStepDefinitionB\n" +
-	"\xbaH\a\x92\x01\x04\b\x01\x10\n" +
+	"toStatusId\x12H\n" +
+	"\x05steps\x18\x05 \x03(\v2(.api.workspace.v1.ApprovalStepDefinitionB\b\xbaH\x05\x92\x01\x02\x10\n" +
 	"R\x05steps\"\xee\x01\n" +
 	"\x1eResubmitApprovalRequestRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
@@ -1726,74 +1884,79 @@ func file_api_workspace_v1_approval_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_approval_proto_rawDescData
 }
 
-var file_api_workspace_v1_approval_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_api_workspace_v1_approval_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_api_workspace_v1_approval_proto_goTypes = []any{
-	(*ApprovalStepDefinition)(nil),               // 0: api.workspace.v1.ApprovalStepDefinition
-	(*ApprovalSubmission)(nil),                   // 1: api.workspace.v1.ApprovalSubmission
-	(*ApprovalRequestView)(nil),                  // 2: api.workspace.v1.ApprovalRequestView
-	(*ListApprovalRequestsRequest)(nil),          // 3: api.workspace.v1.ListApprovalRequestsRequest
-	(*ListApprovalRequestsResponse)(nil),         // 4: api.workspace.v1.ListApprovalRequestsResponse
-	(*GetApprovalRequestRequest)(nil),            // 5: api.workspace.v1.GetApprovalRequestRequest
-	(*ListApprovalSubmissionsRequest)(nil),       // 6: api.workspace.v1.ListApprovalSubmissionsRequest
-	(*ListApprovalSubmissionsResponse)(nil),      // 7: api.workspace.v1.ListApprovalSubmissionsResponse
-	(*ListApprovalReviewersRequest)(nil),         // 8: api.workspace.v1.ListApprovalReviewersRequest
-	(*ListApprovalReviewersResponse)(nil),        // 9: api.workspace.v1.ListApprovalReviewersResponse
-	(*CreateApprovalRequestRequest)(nil),         // 10: api.workspace.v1.CreateApprovalRequestRequest
-	(*ResubmitApprovalRequestRequest)(nil),       // 11: api.workspace.v1.ResubmitApprovalRequestRequest
-	(*DecideApprovalRequestRequest)(nil),         // 12: api.workspace.v1.DecideApprovalRequestRequest
-	(*WithdrawApprovalRequestRequest)(nil),       // 13: api.workspace.v1.WithdrawApprovalRequestRequest
-	(*ApprovalSubmission_Step)(nil),              // 14: api.workspace.v1.ApprovalSubmission.Step
-	(*ApprovalSubmission_Step_Reviewer)(nil),     // 15: api.workspace.v1.ApprovalSubmission.Step.Reviewer
-	(*ApprovalSubmission_Step_Role)(nil),         // 16: api.workspace.v1.ApprovalSubmission.Step.Role
-	(*ApprovalSubmission_Step_Decision)(nil),     // 17: api.workspace.v1.ApprovalSubmission.Step.Decision
-	(*ApprovalRequestView_Status)(nil),           // 18: api.workspace.v1.ApprovalRequestView.Status
-	(*ListApprovalReviewersResponse_Person)(nil), // 19: api.workspace.v1.ListApprovalReviewersResponse.Person
-	(*ListApprovalReviewersResponse_Role)(nil),   // 20: api.workspace.v1.ListApprovalReviewersResponse.Role
-	(*WorkItemView_Person)(nil),                  // 21: api.workspace.v1.WorkItemView.Person
-	(*timestamppb.Timestamp)(nil),                // 22: google.protobuf.Timestamp
+	(*ApprovalStepDefinition)(nil),                         // 0: api.workspace.v1.ApprovalStepDefinition
+	(*ApprovalSubmission)(nil),                             // 1: api.workspace.v1.ApprovalSubmission
+	(*ApprovalRequestView)(nil),                            // 2: api.workspace.v1.ApprovalRequestView
+	(*ListApprovalRequestsRequest)(nil),                    // 3: api.workspace.v1.ListApprovalRequestsRequest
+	(*ListApprovalRequestsResponse)(nil),                   // 4: api.workspace.v1.ListApprovalRequestsResponse
+	(*GetApprovalRequestRequest)(nil),                      // 5: api.workspace.v1.GetApprovalRequestRequest
+	(*ListApprovalSubmissionsRequest)(nil),                 // 6: api.workspace.v1.ListApprovalSubmissionsRequest
+	(*ListApprovalSubmissionsResponse)(nil),                // 7: api.workspace.v1.ListApprovalSubmissionsResponse
+	(*ListApprovalReviewersRequest)(nil),                   // 8: api.workspace.v1.ListApprovalReviewersRequest
+	(*ListApprovalReviewersResponse)(nil),                  // 9: api.workspace.v1.ListApprovalReviewersResponse
+	(*CreateApprovalRequestRequest)(nil),                   // 10: api.workspace.v1.CreateApprovalRequestRequest
+	(*ResubmitApprovalRequestRequest)(nil),                 // 11: api.workspace.v1.ResubmitApprovalRequestRequest
+	(*DecideApprovalRequestRequest)(nil),                   // 12: api.workspace.v1.DecideApprovalRequestRequest
+	(*WithdrawApprovalRequestRequest)(nil),                 // 13: api.workspace.v1.WithdrawApprovalRequestRequest
+	(*ApprovalSubmission_Invalidation)(nil),                // 14: api.workspace.v1.ApprovalSubmission.Invalidation
+	(*ApprovalSubmission_Step)(nil),                        // 15: api.workspace.v1.ApprovalSubmission.Step
+	(*ApprovalSubmission_Invalidation_MaterialChange)(nil), // 16: api.workspace.v1.ApprovalSubmission.Invalidation.MaterialChange
+	(*ApprovalSubmission_Step_Reviewer)(nil),               // 17: api.workspace.v1.ApprovalSubmission.Step.Reviewer
+	(*ApprovalSubmission_Step_Role)(nil),                   // 18: api.workspace.v1.ApprovalSubmission.Step.Role
+	(*ApprovalSubmission_Step_Decision)(nil),               // 19: api.workspace.v1.ApprovalSubmission.Step.Decision
+	(*ApprovalRequestView_Status)(nil),                     // 20: api.workspace.v1.ApprovalRequestView.Status
+	(*ListApprovalReviewersResponse_Person)(nil),           // 21: api.workspace.v1.ListApprovalReviewersResponse.Person
+	(*ListApprovalReviewersResponse_Role)(nil),             // 22: api.workspace.v1.ListApprovalReviewersResponse.Role
+	(*WorkItemView_Person)(nil),                            // 23: api.workspace.v1.WorkItemView.Person
+	(*timestamppb.Timestamp)(nil),                          // 24: google.protobuf.Timestamp
 }
 var file_api_workspace_v1_approval_proto_depIdxs = []int32{
-	21, // 0: api.workspace.v1.ApprovalSubmission.submitted_by:type_name -> api.workspace.v1.WorkItemView.Person
-	22, // 1: api.workspace.v1.ApprovalSubmission.submitted_at:type_name -> google.protobuf.Timestamp
-	22, // 2: api.workspace.v1.ApprovalSubmission.closed_at:type_name -> google.protobuf.Timestamp
-	14, // 3: api.workspace.v1.ApprovalSubmission.steps:type_name -> api.workspace.v1.ApprovalSubmission.Step
-	18, // 4: api.workspace.v1.ApprovalRequestView.from_status:type_name -> api.workspace.v1.ApprovalRequestView.Status
-	18, // 5: api.workspace.v1.ApprovalRequestView.to_status:type_name -> api.workspace.v1.ApprovalRequestView.Status
-	21, // 6: api.workspace.v1.ApprovalRequestView.requester:type_name -> api.workspace.v1.WorkItemView.Person
-	22, // 7: api.workspace.v1.ApprovalRequestView.created_at:type_name -> google.protobuf.Timestamp
-	1,  // 8: api.workspace.v1.ApprovalRequestView.submission:type_name -> api.workspace.v1.ApprovalSubmission
-	2,  // 9: api.workspace.v1.ListApprovalRequestsResponse.items:type_name -> api.workspace.v1.ApprovalRequestView
-	1,  // 10: api.workspace.v1.ListApprovalSubmissionsResponse.items:type_name -> api.workspace.v1.ApprovalSubmission
-	19, // 11: api.workspace.v1.ListApprovalReviewersResponse.people:type_name -> api.workspace.v1.ListApprovalReviewersResponse.Person
-	20, // 12: api.workspace.v1.ListApprovalReviewersResponse.roles:type_name -> api.workspace.v1.ListApprovalReviewersResponse.Role
-	0,  // 13: api.workspace.v1.CreateApprovalRequestRequest.steps:type_name -> api.workspace.v1.ApprovalStepDefinition
-	0,  // 14: api.workspace.v1.ResubmitApprovalRequestRequest.steps:type_name -> api.workspace.v1.ApprovalStepDefinition
-	15, // 15: api.workspace.v1.ApprovalSubmission.Step.reviewers:type_name -> api.workspace.v1.ApprovalSubmission.Step.Reviewer
-	16, // 16: api.workspace.v1.ApprovalSubmission.Step.roles:type_name -> api.workspace.v1.ApprovalSubmission.Step.Role
-	17, // 17: api.workspace.v1.ApprovalSubmission.Step.decisions:type_name -> api.workspace.v1.ApprovalSubmission.Step.Decision
-	21, // 18: api.workspace.v1.ApprovalSubmission.Step.Decision.reviewer:type_name -> api.workspace.v1.WorkItemView.Person
-	22, // 19: api.workspace.v1.ApprovalSubmission.Step.Decision.decided_at:type_name -> google.protobuf.Timestamp
-	3,  // 20: api.workspace.v1.ApprovalService.ListApprovalRequests:input_type -> api.workspace.v1.ListApprovalRequestsRequest
-	5,  // 21: api.workspace.v1.ApprovalService.GetApprovalRequest:input_type -> api.workspace.v1.GetApprovalRequestRequest
-	6,  // 22: api.workspace.v1.ApprovalService.ListApprovalSubmissions:input_type -> api.workspace.v1.ListApprovalSubmissionsRequest
-	8,  // 23: api.workspace.v1.ApprovalService.ListApprovalReviewers:input_type -> api.workspace.v1.ListApprovalReviewersRequest
-	10, // 24: api.workspace.v1.ApprovalService.CreateApprovalRequest:input_type -> api.workspace.v1.CreateApprovalRequestRequest
-	11, // 25: api.workspace.v1.ApprovalService.ResubmitApprovalRequest:input_type -> api.workspace.v1.ResubmitApprovalRequestRequest
-	12, // 26: api.workspace.v1.ApprovalService.DecideApprovalRequest:input_type -> api.workspace.v1.DecideApprovalRequestRequest
-	13, // 27: api.workspace.v1.ApprovalService.WithdrawApprovalRequest:input_type -> api.workspace.v1.WithdrawApprovalRequestRequest
-	4,  // 28: api.workspace.v1.ApprovalService.ListApprovalRequests:output_type -> api.workspace.v1.ListApprovalRequestsResponse
-	2,  // 29: api.workspace.v1.ApprovalService.GetApprovalRequest:output_type -> api.workspace.v1.ApprovalRequestView
-	7,  // 30: api.workspace.v1.ApprovalService.ListApprovalSubmissions:output_type -> api.workspace.v1.ListApprovalSubmissionsResponse
-	9,  // 31: api.workspace.v1.ApprovalService.ListApprovalReviewers:output_type -> api.workspace.v1.ListApprovalReviewersResponse
-	2,  // 32: api.workspace.v1.ApprovalService.CreateApprovalRequest:output_type -> api.workspace.v1.ApprovalRequestView
-	2,  // 33: api.workspace.v1.ApprovalService.ResubmitApprovalRequest:output_type -> api.workspace.v1.ApprovalRequestView
-	2,  // 34: api.workspace.v1.ApprovalService.DecideApprovalRequest:output_type -> api.workspace.v1.ApprovalRequestView
-	2,  // 35: api.workspace.v1.ApprovalService.WithdrawApprovalRequest:output_type -> api.workspace.v1.ApprovalRequestView
-	28, // [28:36] is the sub-list for method output_type
-	20, // [20:28] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	23, // 0: api.workspace.v1.ApprovalSubmission.submitted_by:type_name -> api.workspace.v1.WorkItemView.Person
+	24, // 1: api.workspace.v1.ApprovalSubmission.submitted_at:type_name -> google.protobuf.Timestamp
+	24, // 2: api.workspace.v1.ApprovalSubmission.closed_at:type_name -> google.protobuf.Timestamp
+	15, // 3: api.workspace.v1.ApprovalSubmission.steps:type_name -> api.workspace.v1.ApprovalSubmission.Step
+	24, // 4: api.workspace.v1.ApprovalSubmission.used_at:type_name -> google.protobuf.Timestamp
+	14, // 5: api.workspace.v1.ApprovalSubmission.invalidation:type_name -> api.workspace.v1.ApprovalSubmission.Invalidation
+	20, // 6: api.workspace.v1.ApprovalRequestView.from_status:type_name -> api.workspace.v1.ApprovalRequestView.Status
+	20, // 7: api.workspace.v1.ApprovalRequestView.to_status:type_name -> api.workspace.v1.ApprovalRequestView.Status
+	23, // 8: api.workspace.v1.ApprovalRequestView.requester:type_name -> api.workspace.v1.WorkItemView.Person
+	24, // 9: api.workspace.v1.ApprovalRequestView.created_at:type_name -> google.protobuf.Timestamp
+	1,  // 10: api.workspace.v1.ApprovalRequestView.submission:type_name -> api.workspace.v1.ApprovalSubmission
+	2,  // 11: api.workspace.v1.ListApprovalRequestsResponse.items:type_name -> api.workspace.v1.ApprovalRequestView
+	1,  // 12: api.workspace.v1.ListApprovalSubmissionsResponse.items:type_name -> api.workspace.v1.ApprovalSubmission
+	21, // 13: api.workspace.v1.ListApprovalReviewersResponse.people:type_name -> api.workspace.v1.ListApprovalReviewersResponse.Person
+	22, // 14: api.workspace.v1.ListApprovalReviewersResponse.roles:type_name -> api.workspace.v1.ListApprovalReviewersResponse.Role
+	0,  // 15: api.workspace.v1.CreateApprovalRequestRequest.steps:type_name -> api.workspace.v1.ApprovalStepDefinition
+	0,  // 16: api.workspace.v1.ResubmitApprovalRequestRequest.steps:type_name -> api.workspace.v1.ApprovalStepDefinition
+	16, // 17: api.workspace.v1.ApprovalSubmission.Invalidation.fields:type_name -> api.workspace.v1.ApprovalSubmission.Invalidation.MaterialChange
+	17, // 18: api.workspace.v1.ApprovalSubmission.Step.reviewers:type_name -> api.workspace.v1.ApprovalSubmission.Step.Reviewer
+	18, // 19: api.workspace.v1.ApprovalSubmission.Step.roles:type_name -> api.workspace.v1.ApprovalSubmission.Step.Role
+	19, // 20: api.workspace.v1.ApprovalSubmission.Step.decisions:type_name -> api.workspace.v1.ApprovalSubmission.Step.Decision
+	23, // 21: api.workspace.v1.ApprovalSubmission.Step.Decision.reviewer:type_name -> api.workspace.v1.WorkItemView.Person
+	24, // 22: api.workspace.v1.ApprovalSubmission.Step.Decision.decided_at:type_name -> google.protobuf.Timestamp
+	3,  // 23: api.workspace.v1.ApprovalService.ListApprovalRequests:input_type -> api.workspace.v1.ListApprovalRequestsRequest
+	5,  // 24: api.workspace.v1.ApprovalService.GetApprovalRequest:input_type -> api.workspace.v1.GetApprovalRequestRequest
+	6,  // 25: api.workspace.v1.ApprovalService.ListApprovalSubmissions:input_type -> api.workspace.v1.ListApprovalSubmissionsRequest
+	8,  // 26: api.workspace.v1.ApprovalService.ListApprovalReviewers:input_type -> api.workspace.v1.ListApprovalReviewersRequest
+	10, // 27: api.workspace.v1.ApprovalService.CreateApprovalRequest:input_type -> api.workspace.v1.CreateApprovalRequestRequest
+	11, // 28: api.workspace.v1.ApprovalService.ResubmitApprovalRequest:input_type -> api.workspace.v1.ResubmitApprovalRequestRequest
+	12, // 29: api.workspace.v1.ApprovalService.DecideApprovalRequest:input_type -> api.workspace.v1.DecideApprovalRequestRequest
+	13, // 30: api.workspace.v1.ApprovalService.WithdrawApprovalRequest:input_type -> api.workspace.v1.WithdrawApprovalRequestRequest
+	4,  // 31: api.workspace.v1.ApprovalService.ListApprovalRequests:output_type -> api.workspace.v1.ListApprovalRequestsResponse
+	2,  // 32: api.workspace.v1.ApprovalService.GetApprovalRequest:output_type -> api.workspace.v1.ApprovalRequestView
+	7,  // 33: api.workspace.v1.ApprovalService.ListApprovalSubmissions:output_type -> api.workspace.v1.ListApprovalSubmissionsResponse
+	9,  // 34: api.workspace.v1.ApprovalService.ListApprovalReviewers:output_type -> api.workspace.v1.ListApprovalReviewersResponse
+	2,  // 35: api.workspace.v1.ApprovalService.CreateApprovalRequest:output_type -> api.workspace.v1.ApprovalRequestView
+	2,  // 36: api.workspace.v1.ApprovalService.ResubmitApprovalRequest:output_type -> api.workspace.v1.ApprovalRequestView
+	2,  // 37: api.workspace.v1.ApprovalService.DecideApprovalRequest:output_type -> api.workspace.v1.ApprovalRequestView
+	2,  // 38: api.workspace.v1.ApprovalService.WithdrawApprovalRequest:output_type -> api.workspace.v1.ApprovalRequestView
+	31, // [31:39] is the sub-list for method output_type
+	23, // [23:31] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_approval_proto_init() }
@@ -1810,16 +1973,17 @@ func file_api_workspace_v1_approval_proto_init() {
 	file_api_workspace_v1_approval_proto_msgTypes[7].OneofWrappers = []any{}
 	file_api_workspace_v1_approval_proto_msgTypes[8].OneofWrappers = []any{}
 	file_api_workspace_v1_approval_proto_msgTypes[12].OneofWrappers = []any{}
-	file_api_workspace_v1_approval_proto_msgTypes[15].OneofWrappers = []any{}
 	file_api_workspace_v1_approval_proto_msgTypes[16].OneofWrappers = []any{}
 	file_api_workspace_v1_approval_proto_msgTypes[17].OneofWrappers = []any{}
+	file_api_workspace_v1_approval_proto_msgTypes[18].OneofWrappers = []any{}
+	file_api_workspace_v1_approval_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_approval_proto_rawDesc), len(file_api_workspace_v1_approval_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

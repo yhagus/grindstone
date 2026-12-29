@@ -190,6 +190,7 @@ type WorkflowWriter interface {
 	impactWriter
 	customFieldReader
 	relationshipKindReader
+	policyReader
 	// StatusCategory returns the category with id of the workspace, or NotFound.
 	StatusCategory(ctx context.Context, workspaceID, id string) (StatusCategory, error)
 	// StatusCategories returns all categories of the workspace.

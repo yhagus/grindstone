@@ -3,6 +3,7 @@ syntax = "proto3";
 package api.workspace.v1;
 
 import "api/policy/v1/policy.proto";
+import "api/workspace/v1/approval.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
@@ -94,6 +95,8 @@ message TransitionRequirementView {
   optional string name = 4;
   // Whether the caller may not view the field. It has no key and no name then.
   bool is_hidden = 5;
+  // Only for the kind approval.
+  optional ApprovalPolicyView approval = 6;
 }
 
 message WorkflowView {
@@ -307,12 +310,67 @@ message DeleteWorkflowTransitionRequest {
   string transition_id = 3;
 }
 message DeleteWorkflowTransitionResponse {}
+// ApprovalPolicy is the approval that a transition needs.
+message ApprovalPolicy {
+  // MaterialField is a field whose change ends the approval.
+  message MaterialField {
+    string kind = 1 [(buf.validate.field).string = {
+      in: ["field", "custom_field"]
+    }];
+    string key = 2;
+  }
+  // Those of every request for the transition, in the order in which they open.
+  repeated ApprovalStepDefinition steps = 1 [(buf.validate.field).repeated = {min_items: 1 max_items: 10}];
+  repeated MaterialField material_fields = 2 [
+    (buf.validate.field).repeated.max_items = 50,
+    (buf.validate.field).cel = {
+      id: "material_fields.unique"
+      message: "Name each field once"
+      expression: "this.map(f, f.key).unique()"
+    }
+  ];
+}
+// ApprovalPolicyView is an ApprovalPolicy as the caller may read it.
+message ApprovalPolicyView {
+  message PolicyStep {
+    message NamedReviewer {
+      string id = 1;
+      // Absent once the account is deleted.
+      optional string name = 2;
+    }
+    message ReviewingRole {
+      string id = 1;
+      // Absent when it is hidden, and once the role is deleted.
+      optional string name = 2;
+      // As in ApprovalSubmission.
+      bool is_hidden = 3;
+    }
+    int32 threshold = 1;
+    repeated NamedReviewer reviewers = 2;
+    repeated ReviewingRole roles = 3;
+  }
+  message VisibleField {
+    // field for a hidden one, whatever it is.
+    string kind = 1;
+    // Absent for a hidden one.
+    optional string key = 2;
+    // Of a custom field.
+    optional string name = 3;
+    // Whether the caller may not view the field.
+    bool is_hidden = 4;
+  }
+  repeated PolicyStep steps = 1;
+  repeated VisibleField material_fields = 2;
+}
+
 // TransitionRequirement is one requirement to store. The server checks key and name,
 // which depend on the kind. The name of a custom field comes from the field.
 message TransitionRequirement {
-  string kind = 1 [(buf.validate.field).string = {in: ["field", "custom_field", "relationship", "review_link", "children_finished"]}];
+  string kind = 1 [(buf.validate.field).string = {in: ["field", "custom_field", "relationship", "review_link", "children_finished", "approval"]}];
   optional string key = 2;
   optional string name = 3;
+  // For the kind approval, and absent for every other one.
+  optional ApprovalPolicy approval = 4;
 }
 message TransitionRequirements {
   repeated TransitionRequirement values = 1 [
@@ -376,6 +434,8 @@ message CheckTransitionRequest {
   // Whether the caller accepts unfinished sub-items.
   optional bool confirmed = 6;
   Item item = 7 [(buf.validate.field).required = true];
+  // A work item that the caller may view, whose approval counts as it is now. Without one there is none.
+  optional string item_id = 8 [(buf.validate.field).string.uuid = true];
 }
 // TransitionCheckView explains the whole decision, also when one part of it already
 // refuses the transition. It permits nothing: a submission is decided again.
@@ -388,6 +448,8 @@ message TransitionCheckView {
     optional string name = 4;
     bool is_met = 5;
     bool is_hidden = 6;
+    // Only for the kind approval.
+    optional string approval_state = 7;
   }
   // allowed, confirmation_required or refused.
   string outcome = 1;

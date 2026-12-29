@@ -6,6 +6,7 @@
 {{- else if eq .Kind "status"}}{{with .Actor}}{{.}} changed the status{{else}}The status changed{{end}}{{if .StatusAfter}} from {{.StatusBefore}} to {{.StatusAfter}}{{end}}
 {{- else if eq .Kind "automation"}}{{with .Actor}}{{.}} notified you of this work item{{else}}You were notified of this work item{{end}}
 {{- else if eq .Kind "approval_requested"}}{{with .Actor}}{{.}} asks for your review{{else}}Your review is requested{{end}}
+{{- else if eq .Kind "approval_invalidated"}}{{with .Actor}}{{.}} made an approval invalid that you were part of{{else}}An approval that you were part of is no longer valid{{end}}
 {{- else if eq .Change "approval_granted"}}{{with .Actor}}{{.}} gave the last approval{{else}}Your request was approved{{end}}
 {{- else if eq .Change "approval_rejected"}}{{with .Actor}}{{.}} rejected your request for approval{{else}}Your request for approval was rejected{{end}}
 {{- else if eq .Kind "due"}}Due on {{.Due}}

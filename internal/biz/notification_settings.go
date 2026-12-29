@@ -18,7 +18,7 @@ const (
 	ReplyEvents      NotificationEvent = "replies"
 	StatusEvents     NotificationEvent = "status_changes"
 	DueDateEvents    NotificationEvent = "due_dates"
-	// ApprovalEvents are requests for a review and their results.
+	// ApprovalEvents are requests for a review, their results and their end by a later change.
 	ApprovalEvents     NotificationEvent = "approvals"
 	FollowedItemEvents NotificationEvent = "followed_items"
 )
@@ -41,6 +41,7 @@ var eventOf = map[NotificationKind]NotificationEvent{
 	DueNotification:             DueDateEvents,
 	ReviewNotification:          ApprovalEvents,
 	ReviewedNotification:        ApprovalEvents,
+	OutdatedNotification:        ApprovalEvents,
 	SubscribedNotification:      FollowedItemEvents,
 }
 

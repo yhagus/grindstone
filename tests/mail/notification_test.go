@@ -339,6 +339,23 @@ func testMailedEvents(t *testing.T, s *suite, n newsroom, project, list string) 
 			t.Errorf("the mail quotes the reason: %s", m.Text)
 		}
 	}
+	requiring := func(requirements string) {
+		t.Helper()
+		var flow struct {
+			UpdatedAt   string
+			Transitions []struct{ ID string }
+		}
+		n.ask(t, n.owner, "GET", "/workflows/"+n.workflow, "", 200, &flow)
+		n.ask(t, n.owner, "PUT", "/workflows/"+n.workflow+"/transitions/"+flow.Transitions[0].ID+"/requirements", `{"updatedAt":"`+flow.UpdatedAt+`","requirements":[`+requirements+`]}`, 200, nil)
+	}
+	requiring(`{"kind":"approval","approval":{"steps":[{"threshold":1,"userIds":["` + eve.id + `"]}],"materialFields":[{"kind":"field","key":"title"}]}}`)
+	n.ask(t, n.owner, "POST", "/work-items/"+item+"/approval-requests", `{`+strings.NewReplacer("expectedStatusId", "fromStatusId", "statusId", "toStatusId").Replace(finishing)+`}`, 201, nil)
+	n.settle(t)
+	requireMail(created.Key, "Olive asks for your review")
+	revise(item, `"title":"Launch it now"`)
+	mails++ // The title itself is a change of the work item as well.
+	requireMail(created.Key, "Olive made an approval invalid that you were part of")
+	requiring("")
 	revise(item, finishing)
 	requireMail(created.Key, "Olive changed the status from Pending to Done")
 

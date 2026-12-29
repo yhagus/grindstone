@@ -85,6 +85,7 @@ type MembershipRepo interface {
 // MembershipWriter changes members and invitations inside one transaction.
 type MembershipWriter interface {
 	workspaceLocker
+	approvalKeeper
 	workspaceAccessReader
 	memberChecker
 	roleAssigner
@@ -123,8 +124,9 @@ type MembershipUsecase struct {
 	// Catalog tells which grants reach a scope.
 	Catalog WorkspaceCatalog
 	// TTL is how long an invitation can be accepted.
-	TTL   time.Duration
-	Audit *Auditor
+	TTL    time.Duration
+	Outbox *Outbox
+	Audit  *Auditor
 }
 
 // Members lists the members of a workspace to the member with userID.
@@ -337,7 +339,7 @@ func (uc MembershipUsecase) Remove(ctx context.Context, actor Actor, workspaceID
 		if err != nil {
 			return err
 		}
-		return endMembership(ctx, w, workspace, memberID)
+		return uc.endMembership(ctx, w, actor, workspace, memberID)
 	})
 }
 
@@ -353,16 +355,20 @@ func (uc MembershipUsecase) Leave(ctx context.Context, userID, workspaceID strin
 		if err != nil {
 			return err
 		}
-		return endMembership(ctx, w, workspace, userID)
+		return uc.endMembership(ctx, w, Actor{UserID: userID}, workspace, userID)
 	})
 }
 
 // endMembership removes the user with memberID from the workspace, unless they
-// own it. Call it with the user and the workspace locked.
-func endMembership(ctx context.Context, w MembershipWriter, workspace Workspace, memberID string) error {
+// own it. The database takes them out of the work items, which can end approvals. Call it with the user
+// and the workspace locked.
+func (uc MembershipUsecase) endMembership(ctx context.Context, w MembershipWriter, actor Actor, workspace Workspace, memberID string) error {
 	// The ID may come from a client, which can write it in capitals.
 	if strings.EqualFold(workspace.OwnerID, memberID) {
 		return WorkspaceOwnerProtected
 	}
-	return w.RemoveMember(ctx, workspace.ID, memberID)
+	if err := w.RemoveMember(ctx, workspace.ID, memberID); err != nil {
+		return err
+	}
+	return reviewApprovals(ctx, w, uc.Outbox, workspace.ID, actor, nil)
 }

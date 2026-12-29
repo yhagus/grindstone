@@ -16,8 +16,8 @@ type PageDocument interface {
 	// anything else, and ErrMissingUpdates when the update builds on others that the document
 	// lacks. It does not check the content.
 	Apply(update []byte) (PageEdit, error)
-	// Replace changes the content to a valid one. It leaves the blocks alone that stay at the
-	// beginning and at the end, so that cursors and concurrent edits there survive.
+	// Replace changes the content to a valid one. It leaves the blocks at the top alone that stay
+	// the same, so that cursors and concurrent edits there survive.
 	Replace(content PageNode) (PageEdit, error)
 	// Vector tells another replica which updates the document has, and Missing returns what a
 	// replica with that vector lacks. Missing wraps ErrMalformedUpdate for any other bytes.
@@ -53,6 +53,9 @@ var (
 type PageUpdate struct {
 	Revision int64
 	Body     []byte
+	// AuthorID is the user who made it, and empty for the application. Only
+	// PageUpdateWriter.AddPageUpdate cares: the next version of the page names them.
+	AuthorID string
 }
 
 // PageUpdateReader reads the stored documents of pages.

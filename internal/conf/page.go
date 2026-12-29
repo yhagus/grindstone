@@ -26,5 +26,24 @@ func loadPages(cfg *Config, lookup func(string) string) error {
 		return errors.New("PAGE_UPKEEP_INTERVAL must be a whole-second duration from 1s to 1h")
 	}
 	cfg.PageUpkeepIntervalSeconds = interval
+	return loadPageVersions(cfg, lookup)
+}
+
+func loadPageVersions(cfg *Config, lookup func(string) string) error {
+	after, err := parseSeconds(lookup("PAGE_VERSION_AFTER"))
+	if err != nil || after > int32(24*time.Hour/time.Second) {
+		return errors.New("PAGE_VERSION_AFTER must be a whole-second duration from 1s to 24h")
+	}
+	cfg.PageVersionAfterSeconds = after
+	edits, err := strconv.ParseInt(lookup("PAGE_VERSION_AFTER_EDITS"), 10, 32)
+	if err != nil || edits < 1 || edits > 1000000 {
+		return errors.New("PAGE_VERSION_AFTER_EDITS must be a whole number from 1 to 1000000")
+	}
+	cfg.PageVersionAfterEdits = int32(edits)
+	interval, err := parseSeconds(lookup("PAGE_VERSION_INTERVAL"))
+	if err != nil || interval > int32(time.Hour/time.Second) {
+		return errors.New("PAGE_VERSION_INTERVAL must be a whole-second duration from 1s to 1h")
+	}
+	cfg.PageVersionIntervalSeconds = interval
 	return nil
 }

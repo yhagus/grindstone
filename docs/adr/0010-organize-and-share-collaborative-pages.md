@@ -32,6 +32,11 @@ Multiple authors can edit a page at once. Show participant avatars and named, co
 
 Keep automatic snapshots and manually named versions with configurable retention. Users can compare versions. Restoring an earlier version creates a new revision so later edits remain recoverable within the retention period.
 
+A version holds the content as the editor reads it, in a table that refers to no synchronization data. Its retention counts from the moment when a
+later version replaced it, not from its creation: what was on a page for a year can still be found shortly after somebody changed it. Whoever may view the page may read
+all its versions, so private drafts belong on a private page from the start. Naming and restoring are edits. Deleting a version
+needs the right to delete the page, because nobody can undo it and an edit alone never destroys history.
+
 Users can create workspace and project templates from existing pages. For example, the team can use its Business Requirements document as a starting point for each feature.
 
 ## Discussions

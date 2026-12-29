@@ -241,7 +241,21 @@ var (
 		"visibility": pageVisibility, "inheritedFrom?": id, "owner?": pageOwner, "updatedAt": instant,
 		"people": arrayOf(*object(map[string]shape{"id": id, "name": text, "email": text, "permissions": arrayOf(chosenPagePermission)})),
 	})
-	nodePage = object(map[string]shape{
+	pageVersionView = object(map[string]shape{
+		"id": id, "revision": integer, "kind": oneOf("automatic", "named", "restored"), "name?": text, "createdAt": instant, "expiresAt?": instant,
+		"authors":       arrayOf(*object(map[string]shape{"id": id, "name": text})),
+		"restoredFrom?": *object(map[string]shape{"id?": id, "createdAt": instant}),
+	})
+	pageChange     = oneOf("unchanged", "added", "removed", "changed")
+	pageComparison = object(map[string]shape{
+		"from": *pageVersionView, "to?": *pageVersionView, "toRevision": integer, "simplified": boolean,
+		"blocks": arrayOf(*object(map[string]shape{
+			"change": pageChange, "node": mapOf(anyValue), "former?": mapOf(anyValue), "children": arrayOf(shape{again: "v1PageBlockChange"}),
+			"text": arrayOf(*object(map[string]shape{"change": pageChange, "node": mapOf(anyValue), "former?": mapOf(anyValue)})),
+		})),
+	})
+	pageVersionSettings = object(map[string]shape{"retentionDays": integer})
+	nodePage            = object(map[string]shape{
 		"items": arrayOf(*nodeView), "total": integer, "page": integer, "limit": integer,
 	})
 	treeView = object(map[string]shape{
@@ -564,7 +578,7 @@ var (
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
-			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "PAGE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
+			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "PAGE_CHANGED", "PAGE_VERSION_NAMED", "PAGE_VERSION_UNUSABLE", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
@@ -723,6 +737,22 @@ var operations = map[string]operation{
 	"PageService_GetPage": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 200, reply: pageView},
 	"PageService_GetPageContent": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/content", status: 200,
 		reply: object(map[string]shape{"revision": integer, "content": mapOf(anyValue), "text": text})},
+	"PageVersionService_ListPageVersions": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*pageVersionView), "total": integer, "page": integer, "limit": integer}),
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"PageVersionService_CreatePageVersion": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions", status: 201, reply: pageVersionView,
+		request: object(map[string]shape{"name": text})},
+	"PageVersionService_GetPageVersion": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}", status: 200,
+		reply: object(map[string]shape{"version": *pageVersionView, "content": mapOf(anyValue), "text": text})},
+	"PageVersionService_UpdatePageVersion": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}", status: 200, reply: pageVersionView,
+		request: object(map[string]shape{"name": text})},
+	"PageVersionService_DeletePageVersion": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}", status: 204},
+	"PageVersionService_RestorePageVersion": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}/restore", status: 200, reply: pageVersionView,
+		request: object(map[string]shape{"revision?": integer})},
+	"PageVersionService_ComparePageVersions": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comparison", status: 200, reply: pageComparison,
+		query: map[string]shape{"from": id, "to": id}},
+	"PageVersionService_GetPageVersionSettings":    {method: "GET", path: "/api/v1/workspaces/{workspaceId}/page-version-settings", status: 200, reply: pageVersionSettings},
+	"PageVersionService_UpdatePageVersionSettings": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/page-version-settings", status: 200, reply: pageVersionSettings, request: pageVersionSettings},
 	"PageService_UpdatePage": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 200, reply: pageView,
 		request: object(map[string]shape{"updatedAt": instant, "title?": text, "icon?": text})},
 	"PageService_MovePage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move", status: 200, reply: pageView,
@@ -1535,6 +1565,26 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "PageService_GetPage", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
 	c.ok(t, "PageService_GetPageContent", request{token: owner, params: documentID})
 	c.fail(t, "PageService_GetPageContent", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	kept, _ := c.ok(t, "PageVersionService_CreatePageVersion", request{token: owner, params: documentID, body: `{"name":"Empty"}`})
+	c.fail(t, "PageVersionService_CreatePageVersion", request{token: owner, params: documentID, body: `{"name":"Another"}`}, 409, "PAGE_VERSION_NAMED")
+	c.fail(t, "PageVersionService_CreatePageVersion", request{token: owner, params: documentID, body: `{}`}, 400, "VALIDATION_FAILED", "name")
+	versionID := []string{documentID[0], documentID[1], field(t, kept, "id")}
+	noVersion := []string{documentID[0], documentID[1], unknown}
+	c.ok(t, "PageVersionService_ListPageVersions", request{token: owner, params: documentID, query: "?page=1&limit=5"})
+	c.fail(t, "PageVersionService_ListPageVersions", request{token: owner, params: documentID, query: "?limit=101"}, 400, "VALIDATION_FAILED", "limit")
+	c.ok(t, "PageVersionService_GetPageVersion", request{token: owner, params: versionID})
+	c.fail(t, "PageVersionService_GetPageVersion", request{token: owner, params: noVersion}, 404, "NOT_FOUND")
+	c.ok(t, "PageVersionService_UpdatePageVersion", request{token: owner, params: versionID, body: `{"name":"Start"}`})
+	c.fail(t, "PageVersionService_UpdatePageVersion", request{token: owner, params: versionID, body: `{}`}, 400, "VALIDATION_FAILED", "name")
+	c.ok(t, "PageVersionService_ComparePageVersions", request{token: owner, params: documentID, query: "?from=" + versionID[2]})
+	c.fail(t, "PageVersionService_ComparePageVersions", request{token: owner, params: documentID}, 400, "VALIDATION_FAILED", "from")
+	c.ok(t, "PageVersionService_RestorePageVersion", request{token: owner, params: versionID})
+	c.fail(t, "PageVersionService_RestorePageVersion", request{token: owner, params: noVersion}, 404, "NOT_FOUND")
+	c.ok(t, "PageVersionService_DeletePageVersion", request{token: owner, params: versionID})
+	c.fail(t, "PageVersionService_DeletePageVersion", request{token: owner, params: versionID}, 404, "NOT_FOUND")
+	c.ok(t, "PageVersionService_GetPageVersionSettings", request{token: owner, params: workspaceID})
+	c.ok(t, "PageVersionService_UpdatePageVersionSettings", request{token: owner, params: workspaceID, body: `{"retentionDays":14}`})
+	c.fail(t, "PageVersionService_UpdatePageVersionSettings", request{token: owner, params: workspaceID, body: `{"retentionDays":0}`}, 400, "VALIDATION_FAILED", "retentionDays")
 	c.ok(t, "PageService_ListPages", request{token: owner, params: workspaceID, query: "?query=page&page=1&limit=1"})
 	c.fail(t, "PageService_ListPages", request{token: owner, params: workspaceID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
 	c.ok(t, "TreeService_GetTree", request{token: owner, params: workspaceID})

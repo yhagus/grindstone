@@ -121,6 +121,10 @@
       "description": "PageService arranges the pages of a workspace and says who can open each. A page\nthat the caller may not view is unknown to every operation."
     },
     {
+      "name": "PageVersionService",
+      "description": "PageVersionService keeps earlier states of pages that people can compare and restore. A page\nthat the caller may not view, and its versions, are unknown to every operation."
+    },
+    {
       "name": "WorkflowService",
       "description": "WorkflowService manages the workflows that the projects and lists of a workspace\ncan use. TreeService tells which one a list has."
     },
@@ -3496,6 +3500,76 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/page-version-settings": {
+      "get": {
+        "description": "How many days the workspace keeps page versions without a name. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "PageVersionService_GetPageVersionSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      },
+      "patch": {
+        "description": "Changes how many days the workspace keeps page versions without a name, after a later one replaced them as the latest. It counts for existing versions too. The latest version and those with a name stay. Needs workspace.update in the whole workspace.",
+        "operationId": "PageVersionService_UpdatePageVersionSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageVersionServiceUpdatePageVersionSettingsBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/pages": {
       "get": {
         "description": "Finds the pages that the caller may view by a part of their title or of the text on them, in the order of the titles, wherever they are. The text is a few seconds behind what people write. The total counts no others. Answers 404 NOT_FOUND to anyone who is not a member.",
@@ -3708,6 +3782,61 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comparison": {
+      "get": {
+        "description": "Says block by block what changed from one version to another, or to the page as it is now, and word by word within a changed text. Tables, lists and other nested blocks are compared inside. Needs page.view. Very long pages that differ much get a simplified answer.",
+        "operationId": "PageVersionService_ComparePageVersions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageComparison"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "from",
+            "description": "The ID of the earlier version.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "to",
+            "description": "The ID of the later version. Without it the page as it is now.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/content": {
       "get": {
         "summary": "GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.",
@@ -3876,6 +4005,301 @@
         ],
         "tags": [
           "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions": {
+      "get": {
+        "description": "Lists the versions of a page, the latest first. Needs page.view, like everything that reads versions. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one. A version has a name, repeats an earlier one, or was made by the application some time after an edit. authors wrote on the page since the version before.",
+        "operationId": "PageVersionService_ListPageVersions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPageVersionsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Versions per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      },
+      "post": {
+        "summary": "CreatePageVersion names what is on the page now.",
+        "description": "Names what is on the page now, with every edit that an editor was told is stored. The latest version gets the name when it holds the same, and a new one otherwise. A repeated request changes nothing. Needs page.edit. Fails with 409 PAGE_VERSION_NAMED when the latest version holds the same under another name, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageVersionService_CreatePageVersion",
+        "responses": {
+          "201": {
+            "description": "The version has the name.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageVersionServiceCreatePageVersionBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}": {
+      "get": {
+        "description": "Shows a version with what was on the page. Needs page.view.",
+        "operationId": "PageVersionService_GetPageVersion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionContentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      },
+      "delete": {
+        "description": "Removes a version for good. The page and its other versions stay as they are. Needs page.delete. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageVersionService_DeletePageVersion",
+        "responses": {
+          "204": {
+            "description": "It is gone."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      },
+      "patch": {
+        "description": "Gives a version another name, or takes it away with an empty one. Its retention begins then, unless it is the latest. Needs page.edit. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageVersionService_UpdatePageVersion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PageVersionServiceUpdatePageVersionBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageVersionService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}/restore": {
+      "post": {
+        "summary": "RestorePageVersion makes the content of a version current, as one more change of the page.",
+        "description": "Makes the content of a version current, as one more change that everybody who has the page open receives. Answers with the new version that holds it. What was on the page before stays as the version before that. A page that has the content already stays as it is, so a repeated request answers as the first one did. Needs page.edit. Fails with 409 PAGE_CHANGED when the page has another revision than the given one, with 409 PAGE_VERSION_UNUSABLE when a page cannot hold the content any more, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageVersionService_RestorePageVersion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageVersionView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/PageVersionServiceRestorePageVersionBody"
+            }
+          }
+        ],
+        "tags": [
+          "PageVersionService"
         ]
       }
     },
@@ -12765,6 +13189,75 @@
         "updatedAt"
       ]
     },
+    "PageVersionServiceCreatePageVersionBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "PageVersionServiceRestorePageVersionBody": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision of the page that the caller decided on. Without it the version replaces whatever is there.",
+          "minimum": 0
+        }
+      }
+    },
+    "PageVersionServiceUpdatePageVersionBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Empty to remove the name.",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "PageVersionServiceUpdatePageVersionSettingsBody": {
+      "type": "object",
+      "properties": {
+        "retentionDays": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Days of 24 hours.",
+          "maximum": 3650,
+          "minimum": 1
+        }
+      },
+      "required": [
+        "retentionDays"
+      ]
+    },
+    "PageVersionViewAuthor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "Author is somebody who wrote on the page.",
+      "required": [
+        "id",
+        "name"
+      ]
+    },
     "PreviewAssignmentRequestProposed": {
       "type": "object",
       "properties": {
@@ -13263,34 +13756,6 @@
           "description": "Replaces what the reminder is about. {} ends the link."
         }
       }
-    },
-    "ReminderSource": {
-      "type": "object",
-      "properties": {
-        "kind": {
-          "type": "string",
-          "enum": [
-            "work_item",
-            "comment"
-          ]
-        },
-        "isAvailable": {
-          "type": "boolean",
-          "description": "False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent."
-        },
-        "item": {
-          "$ref": "#/definitions/ReminderSourceItem",
-          "description": "The work item, or the one of the comment."
-        },
-        "comment": {
-          "$ref": "#/definitions/ReminderSourceComment"
-        }
-      },
-      "description": "Source is what the reminder is about, as the caller may see it now.",
-      "required": [
-        "kind",
-        "isAvailable"
-      ]
     },
     "ReminderSourceComment": {
       "type": "object",
@@ -17739,6 +18204,37 @@
         "$ref": "#/definitions/v1SessionView"
       }
     },
+    "v1ListPageVersionsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageVersionView"
+          },
+          "description": "The latest first."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListPagesResponse": {
       "type": "object",
       "properties": {
@@ -19030,6 +19526,94 @@
         "timeZone"
       ]
     },
+    "v1PageBlockChange": {
+      "type": "object",
+      "properties": {
+        "change": {
+          "type": "string",
+          "enum": [
+            "unchanged",
+            "added",
+            "removed",
+            "changed"
+          ],
+          "description": "unchanged, added, removed or changed."
+        },
+        "node": {
+          "type": "object",
+          "description": "The block as the editor reads it, the earlier one when it is removed. That of a changed\nblock has no content: children or text have it.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "former": {
+          "type": "object",
+          "description": "The earlier type and attributes of a changed block, unless these are the same.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageBlockChange"
+          },
+          "description": "What a changed block holds, when that is blocks."
+        },
+        "text": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageTextChange"
+          },
+          "description": "What a changed block holds, when that is text."
+        }
+      },
+      "description": "PageBlockChange is a block of a comparison.",
+      "required": [
+        "change",
+        "node",
+        "children",
+        "text"
+      ]
+    },
+    "v1PageComparison": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/definitions/v1PageVersionView"
+        },
+        "to": {
+          "$ref": "#/definitions/v1PageVersionView",
+          "description": "Absent for the comparison with what is on the page now."
+        },
+        "toRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "That of the page for the later state."
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageBlockChange"
+          },
+          "description": "The blocks at the top of both states, in their order."
+        },
+        "simplified": {
+          "type": "boolean",
+          "description": "Whether the states differ so much that some blocks count as removed and added although\nparts of them are the same."
+        }
+      },
+      "description": "PageComparison says what changed on a page between two of its states.",
+      "required": [
+        "from",
+        "toRevision",
+        "blocks",
+        "simplified"
+      ]
+    },
     "v1PageContentView": {
       "type": "object",
       "properties": {
@@ -19148,6 +19732,150 @@
         "name",
         "email",
         "permissions"
+      ]
+    },
+    "v1PageTextChange": {
+      "type": "object",
+      "properties": {
+        "change": {
+          "type": "string",
+          "enum": [
+            "unchanged",
+            "added",
+            "removed",
+            "changed"
+          ],
+          "description": "unchanged, added, removed or changed, which is the same text in another format."
+        },
+        "node": {
+          "type": "object",
+          "description": "A text or another node in a line, as the editor reads it.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "former": {
+          "type": "object",
+          "description": "The node with its earlier format. Only for changed.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        }
+      },
+      "description": "PageTextChange is a piece of the text of a changed block.",
+      "required": [
+        "change",
+        "node"
+      ]
+    },
+    "v1PageVersionContentView": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "#/definitions/v1PageVersionView"
+        },
+        "content": {
+          "type": "object",
+          "description": "The document as PageContentView has it.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "description": "PageVersionContentView is a version with what was on the page.",
+      "required": [
+        "version",
+        "content",
+        "text"
+      ]
+    },
+    "v1PageVersionSettings": {
+      "type": "object",
+      "properties": {
+        "retentionDays": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "retentionDays"
+      ]
+    },
+    "v1PageVersionView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "That of the page when it had this content."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "automatic",
+            "named",
+            "restored"
+          ],
+          "description": "How the version came about: automatic, named or restored."
+        },
+        "name": {
+          "type": "string",
+          "description": "Absent without one."
+        },
+        "authors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/PageVersionViewAuthor"
+          },
+          "description": "Who changed the page since the version before, by name. Deleted accounts are left out."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the cleanup removes it, by the current retention. Absent for the latest version and for\none with a name."
+        },
+        "restoredFrom": {
+          "$ref": "#/definitions/v1PageVersionViewSource",
+          "description": "Only for the kind restored."
+        }
+      },
+      "description": "PageVersionView is a version of a page without its content.",
+      "required": [
+        "id",
+        "revision",
+        "kind",
+        "authors",
+        "createdAt"
+      ]
+    },
+    "v1PageVersionViewSource": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent once that version is gone."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "Source is the version that was restored.",
+      "required": [
+        "createdAt"
       ]
     },
     "v1PageView": {
@@ -19928,7 +20656,7 @@
           "description": "The moment of the reminder. It stays when the caller prefers another time zone later."
         },
         "source": {
-          "$ref": "#/definitions/ReminderSource",
+          "$ref": "#/definitions/v1ReminderSource",
           "description": "What the reminder is about. Absent when it stands alone."
         },
         "createdAt": {
@@ -19943,6 +20671,34 @@
         "timeZone",
         "remindAt",
         "createdAt"
+      ]
+    },
+    "v1ReminderSource": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "work_item",
+            "comment"
+          ]
+        },
+        "isAvailable": {
+          "type": "boolean",
+          "description": "False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent."
+        },
+        "item": {
+          "$ref": "#/definitions/ReminderSourceItem",
+          "description": "The work item, or the one of the comment."
+        },
+        "comment": {
+          "$ref": "#/definitions/ReminderSourceComment"
+        }
+      },
+      "description": "Source is what the reminder is about, as the caller may see it now.",
+      "required": [
+        "kind",
+        "isAvailable"
       ]
     },
     "v1ReminderTarget": {
@@ -23085,6 +23841,8 @@
             "PROJECT_ARCHIVED",
             "TREE_CHANGED",
             "PAGE_CHANGED",
+            "PAGE_VERSION_NAMED",
+            "PAGE_VERSION_UNUSABLE",
             "MOVE_INTO_DESCENDANT",
             "MOVE_OUTSIDE_PROJECT",
             "RESTORE_PARENT_UNAVAILABLE",

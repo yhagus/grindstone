@@ -25,6 +25,7 @@ const (
 	reclaimTask = "storage:reclaim"
 	sweepTask   = "storage:sweep"
 	upkeepTask  = "page:upkeep"
+	versionTask = "page:versions"
 	// queueRetries covers transient database errors, for a delivery while claiming.
 	// Delivery retries are scheduled by the outbox itself.
 	queueRetries = 3
@@ -96,6 +97,15 @@ func (q *Queue) EnqueuePageUpkeep(ctx context.Context, pageID string) error {
 	return nil
 }
 
+// EnqueuePageVersions queues the ID of a page that needs a version or has expired ones. A duplicate
+// task is harmless, because the worker looks again whether there is something to do.
+func (q *Queue) EnqueuePageVersions(ctx context.Context, pageID string) error {
+	if err := q.enqueue(ctx, versionTask, pageID); err != nil {
+		return fmt.Errorf("enqueue page versions: %w", err)
+	}
+	return nil
+}
+
 // EnqueueSweep queues one search for objects that no file names.
 func (q *Queue) EnqueueSweep(ctx context.Context) error {
 	if err := q.enqueue(ctx, sweepTask, "", asynq.Timeout(sweepTimeout)); err != nil {
@@ -144,6 +154,8 @@ type QueueTasks struct {
 	Sweep   func(ctx context.Context) error
 	// SettlePage takes the ID of a page with new updates.
 	SettlePage func(ctx context.Context, pageID string) error
+	// KeepVersions takes the ID of a page that needs a version or has expired ones.
+	KeepVersions func(ctx context.Context, pageID string) error
 }
 
 // QueueServer runs queued tasks with bounded concurrency.
@@ -188,6 +200,8 @@ func (s *QueueServer) Start() error {
 			run, name, attr = s.tasks.Purge, "trash.purge", "trash.deletion_id"
 		case upkeepTask:
 			run, name, attr = s.tasks.SettlePage, "page.upkeep", "page.id"
+		case versionTask:
+			run, name, attr = s.tasks.KeepVersions, "page.versions", "page.id"
 		case reclaimTask:
 			run, name, attr = s.tasks.Reclaim, "storage.reclaim", "storage.file_id"
 		case sweepTask:

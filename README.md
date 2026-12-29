@@ -804,8 +804,50 @@ committed. Other replicas learn from `live:changes` that a page has a new revisi
 pages with the database, for lost announcements and expired sessions. `live:presence` carries participants, which nothing stores.
 
 `biz.PageContents` is how the rest of the application gets at the content. `Read` returns it at one revision. `Write` makes another content current as one
-more change, which open editors receive. It leaves the blocks alone that stay the same at the beginning and at the end. `internal/document` is the only
+more change, which open editors receive. It leaves the blocks at the top alone that stay the same. `internal/document` is the only
 package that knows the Yjs library.
+
+#### Page versions
+
+A version is a state of a page that people can read, compare and restore. It holds the content itself, so nothing that happens to the stored
+updates changes it. The paths follow `/api/v1/workspaces/{workspaceId}`. What a caller may not view answers 404.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/pages/{pageId}/versions` | `page.view` | Lists the versions, the latest first, with `page` and `limit` |
+| `POST …/pages/{pageId}/versions` with `{"name": "Draft"}` | `page.edit` | Names what is on the page now, with every edit that has status 1 |
+| `GET …/pages/{pageId}/versions/{versionId}` | `page.view` | Reads a version: `version`, `content` and `text` |
+| `PATCH …/pages/{pageId}/versions/{versionId}` with `{"name": "Final"}` | `page.edit` | Renames a version. An empty name takes it away |
+| `DELETE …/pages/{pageId}/versions/{versionId}` | `page.delete` | Removes a version for good |
+| `POST …/pages/{pageId}/versions/{versionId}/restore` with `{"revision": 12}` | `page.edit` | Makes the content of a version current |
+| `GET …/pages/{pageId}/comparison?from=<versionId>&to=<versionId>` | `page.view` | Says what changed. Without `to` it compares with the page as it is now |
+| `GET …/page-version-settings` | membership | Shows how many days versions without a name stay |
+| `PATCH …/page-version-settings` with `{"retentionDays": 30}` | `workspace.update` in the whole workspace | Changes that, 1 to 3650 days, also for versions that exist |
+
+- `kind` is `automatic`, `named` or `restored`. `restoredFrom` names the version that a restored one repeats. `authors` wrote since the version
+  before. `revision` is that of the page when it had the content.
+- **Automatic versions.** A worker makes one `PAGE_VERSION_AFTER` after the first edit that no version has, or after `PAGE_VERSION_AFTER_EDITS` edits. A
+  page with the content of its latest version gets none.
+- **Naming.** When the latest version holds what is on the page, that one gets the name, so a repeated request changes nothing. If it has another name
+  already, the answer is 409 `PAGE_VERSION_NAMED`: rename it instead.
+- **Restoring.** The former content becomes one more change of the page, which open editors receive. What was there before stays as the version before,
+  with every edit that was stored until then. Blocks that are the same in both stay as they are, with the cursors and edits in them. What
+  somebody types at the same moment into a block that is replaced disappears, as after any deletion at the same time.
+- `revision` is optional and says what the caller decided on. When the page has another one, the answer is 409 `PAGE_CHANGED`. A page that has the content
+  already stays as it is, so a repeated request gets the version that the first one made.
+- 409 `PAGE_VERSION_UNUSABLE` means that a page cannot hold the content any more, for example after `PAGE_MAX_SIZE_KB` was lowered.
+- **Retention.** A version with a name stays until somebody deletes it, and so does the latest one. Any other goes once the retention is over, 90 days
+  by default. That counts from the moment when a later version replaced it as the latest, or when it lost its name after that. `expiresAt` tells when.
+- An archived project refuses changes with 409 `PROJECT_ARCHIVED`, and its versions stay readable. The Trash keeps the versions of a page, and a purge
+  removes them.
+- Every change is in the audit trail, with IDs and without names. Viewers get the live message `pages` when the versions of a page change.
+
+**Comparison.** `blocks` lists the blocks of both states in their order. `change` is `unchanged`, `added`, `removed` or `changed`. The `node` of a changed
+block has its type and attributes, and `former` the earlier ones when they differ. What it holds is in `children` when that is blocks, such as
+the rows of a table or the items of a list, and in `text` otherwise. `text` has pieces with a `change` of their own, word by word. `changed` there means
+the same text in another format, which `former` shows. `simplified` is true when the states differ too much to compare them wholly in a short time. Some
+blocks then count as removed and added although parts of them are the same. `toRevision` is the later revision. Send it with a
+restoration to restore only what the user saw.
 
 #### Trash
 
@@ -2111,6 +2153,9 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `PAGE_MESSAGE_LIMIT` | `600/10s` | Messages of one connection to a page: edits and moves of the cursor |
 | `PAGE_COMPACT_AFTER` | `500` | How many edits a page gathers before a worker joins them, 1–100000 |
 | `PAGE_UPKEEP_INTERVAL` | `2s` | How often pages with new edits are looked for, 1s–1h |
+| `PAGE_VERSION_AFTER` | `10m` | How long after an edit an automatic [version](#page-versions) of the page follows, 1s–24h |
+| `PAGE_VERSION_AFTER_EDITS` | `2000` | How many edits lead to one before, 1–1000000 |
+| `PAGE_VERSION_INTERVAL` | `1m` | How often pages that need a version or have expired ones are looked for, 1s–1h |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
@@ -2640,6 +2685,13 @@ Every `PAGE_UPKEEP_INTERVAL` a worker looks in PostgreSQL for [pages](#writing-o
 brings the text for searches up to date. Once a page has `PAGE_COMPACT_AFTER` edits, it also joins them into a snapshot, after it checked
 that the snapshot has the same content. People can write meanwhile. A repeated task does no harm, and a lost one is replaced in the next round.
 Joining drops deleted text for good, and `revision` stays. `jobs_total` counts the tasks as `page_upkeep`.
+
+### Upkeep of page versions
+
+Every `PAGE_VERSION_INTERVAL` a worker looks in PostgreSQL for pages that need an automatic [version](#page-versions) or have expired ones, and hands their IDs to
+Redis. The task locks the document of the page, looks again and does both in one transaction. Workers that take the same page therefore make one
+version, and a lost task is replaced in the next round. It never changes what is on the page. The log names a page whose versions expired.
+`jobs_total` counts the tasks as `page_versions`.
 
 ### Cleanup of the object storage
 

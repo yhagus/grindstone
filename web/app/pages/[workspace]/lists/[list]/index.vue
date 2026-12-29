@@ -17,7 +17,7 @@ const itemsId = useId();
       :node-id="String(route.params.list)"
       :workspace-slug="workspace.slug"
     >
-      <ListNavigation :workspace-slug="workspace.slug" :list-id="node.id" />
+      <ListNavigation :workspace-slug="workspace.slug" :list="node" />
       <WorkItemCreation :key="node.id" :workspace="workspace" :tree="tree" :list="node" />
       <section :aria-labelledby="itemsId" class="space-y-4">
         <h2 :id="itemsId" class="text-xl font-semibold">{{ messages.list.title }}</h2>

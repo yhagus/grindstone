@@ -19,6 +19,7 @@ const itemsId = useId();
     :node-id="String(route.params.folder)"
     :workspace-slug="workspace.slug"
   >
+    <FolderNavigation :workspace-slug="workspace.slug" :folder="node" />
     <section :aria-labelledby="contentsId" class="space-y-4">
       <h2 :id="contentsId" class="text-xl font-semibold">{{ messages.contents.title }}</h2>
       <TreeContents :tree="tree" :container="node" :workspace-slug="workspace.slug" />

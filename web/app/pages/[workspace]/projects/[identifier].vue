@@ -3,6 +3,7 @@ import type { RouteLocationNormalized } from "vue-router";
 
 import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
+import { automationMessages } from "~/messages/automations";
 import { cycleMessages } from "~/messages/cycles";
 import { moduleMessages } from "~/messages/modules";
 import { projectMessages } from "~/messages/projects";
@@ -22,6 +23,7 @@ const messages = useMessages(projectMessages);
 const workItemTexts = useMessages(workItemMessages);
 const cycleTexts = useMessages(cycleMessages);
 const moduleTexts = useMessages(moduleMessages);
+const automationTexts = useMessages(automationMessages);
 const { project, isUnavailable, failure, reload } = useProjectAddress(props.workspace.id);
 useProjectAccess(project, isUnavailable, reload);
 
@@ -75,6 +77,11 @@ const screens = computed(() => {
       path: `${path}/members`,
       label: messages.value.members.title,
       isOffered: permissions.includes("membership.assign_roles"),
+    },
+    {
+      path: `${path}/automation`,
+      label: automationTexts.value.title,
+      isOffered: AUTOMATION_READING_PERMISSIONS.some((each) => permissions.includes(each)),
     },
     {
       path: `${path}/settings`,

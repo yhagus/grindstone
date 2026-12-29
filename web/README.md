@@ -331,6 +331,7 @@ To edit and create them:
 - `<WorkItemStatusProperty>` offers only the `transitions` of the user. `move()` of the open work item first saves what somebody is still editing, and never sends a status together with a field. After `TRANSITION_REQUIREMENTS_UNMET` it lists what is missing and leads there: each `<WorkItemProperty>` registers its controls, and `findControls(key)` finds them while they are on the page. `useApprovalProgress()` follows an approval that was missing. When the move needs one, the user sees which fields end it, and gets a warning while `editedFields` of the open work item has one of them, because `move()` saves it first. `useBulkEditApprovals()` finds the same for an edit of several work items.
 - `<WorkItemRelationships>` shows and changes the links to other work items, with `useWorkItemRelationships()`. A link gives both work items another `updatedAt`. Send such a change with `changeBeside()` of the open work item, which waits for the changes before it and loads the current state, so that no field reports a conflict. `findSectionControls(name)` leads to a section that edits no field.
 - `<WorkItemAttachments>` lists the complete files and sends new ones, with `useWorkItemAttachments()` for the requests and `useAttachmentUploads()` for what is on its way. The bytes go straight to the object storage with `sendFile()`, never through `$api`. A signed address stays in the function that uses it: keep it out of state, attributes, messages and the console. A failed upload keeps its reservation, so that another attempt never attaches the file twice. `startDownload()` lets the browser save a file without leaving the page.
+- `<WorkItemTime>` shows the recorded time, as [Time on work items](#time-on-work-items) explains.
 - `<WorkItemApprovals>` asks for approvals and shows them, as [Approvals](#approvals) explains.
 - `<WorkItemDiscussion>` shows the comments, as [Discussions](#discussions) explains.
 - `<WorkItemParent>` and `<WorkItemSubItems>` show and change the hierarchy, with `useSubItems()` for the page of sub-items and how many of the visible ones are finished, which says nothing about the hidden ones, and `useParentChange()` for each change, sent with `changeBeside()`. `useWorkItemRights()` says what to offer there and for archiving and deleting, also to somebody whose roles count only for work items that they created or that are assigned to them. `usePlacePermissions()` asks for those roles, once for each project or folder. `useSectionOutcome()` says what came of a change in a section.
@@ -342,6 +343,27 @@ To edit and create them:
 - `/atlas/work-items/drafts` lists the drafts of the user, with `useWorkItemDrafts()`.
 - `useAssignablePeople()` has the people who could be assigned in a list, `usePeopleForComment()` those for a comment there or on a page, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
 - `<WorkItemHistory>` shows the history, with the names of the time of each change. `<WorkItemAutomationRuns>` shows which [automation rules](#automation) the work item started, to those who may see the rules of its list.
+
+### Time on work items
+
+A project tracks time once its settings say so. The [README of the API](../README.md#time-on-work-items) has the rules and rights.
+
+- `useOpenTimers(workspaceId)` holds the running and paused timers of the user and changes them. Everyone in the workspace shares them. `<OpenTimersMenu>` in the top bar loads them with `followOpenTimers()` and is absent without any. A work item on the full screen covers the bar, so `<WorkItemTimer>` also names the timer that runs elsewhere.
+- `useWorkItemTime()` holds the entries of one work item with their totals. `<WorkItemTime>` lists them, without the open timer of the user, which `<WorkItemTimer>` shows. Offer only what the `can…` flags of an entry allow.
+- The API alone measures time. `noteReading()` marks each answer with a moment of `performance.now()`, and `<TimerClock>` adds only what passed since then. Never compare a timestamp of the API with the clock of the device. After the device slept or its clock was set, `useClockJump()` reads again.
+- `<TimeEntryForm>` records time and corrects it. `app/utils/timeEntries.ts` keeps the end and the duration of a period in line, in the time zone that the form began with. A time that the user did not change goes back exactly as it came. A time that the clocks skip is refused at its field, and in an hour that they repeat, the shortest duration counts. The input stays after every refusal, also when the entry is gone or the project stopped tracking.
+- `useTimeEntryRefusals()` explains each refusal.
+
+### Timesheets
+
+`/atlas/timesheets` has the recorded time of a period for every member, as far as they may view it. The [README of the API](../README.md#timesheets) has the rules.
+
+- `useTimesheetPeriod()` keeps the period and the filters in the address. `?period=` names a preset, which moves on with the days, and `?from=` and `?to=` name the days of a free period. `?show=days` gives a long period its days. The API refuses more than 366 days.
+- `useTimesheet()` loads the report. Only the person who recorded time gets a live message about it, so the page also reads it again on each return to the tab and has a button for that.
+- `listTimesheetColumns()` in `app/utils/timesheets.ts` gives a period of up to 31 days a column for each day, with the sum of each week. A longer one has only the weeks unless the user asks for the days too. `<TimesheetTable>` shows them by person and by project.
+- Whoever has `time_entry.view_others` nowhere reads that timesheets show their own time. Never say that there is more, because the API tells nobody.
+- `<TimesheetEstimates>` compares only estimates that the API gives as time. Never convert points or sizes.
+- `useTimesheetExports()` lists the files of the user. No live message tells that one is ready, so it asks again while one is on its way and the tab is in sight. Each download asks for a link of its own, which belongs in no text or log. After `TIMESHEET_EXPORT_OUTDATED`, the page offers to create the file again.
 
 ### Formatted text
 
@@ -531,11 +553,24 @@ These parts are for every layout that shows work items over time:
 - `useWorkItemReschedule()` saves other dates. They show at once, and a refusal brings back the stored ones and puts the reason into `refusals`, for `<WorkItemRescheduleNotices>`, where the user tries again on the present state. A change of the dates that the user did not see is never replaced.
 - `useScheduleChanges()` holds the open editor, goes along with a work item that leaves the shown days and says where the focus goes.
 - `<WorkItemScheduleEditor>` changes dates without dragging, `<WorkItemScheduleList>` shows work items with a button for it, `<WorkItemUndatedList>` those without dates, and `usePointerDrag()` drags anything with a mouse or a finger. Both ways end in `reschedule()`.
-- A button that shows more work items goes with the last ones. `useShowMore()` then moves the focus to the first one that came.
+- A button that shows more of a list, such as work items, goes with the last ones. `useShowMore()` then moves the focus to the first one that came.
 
 `<WorkItemCell>` shows one property of a work item, for a row as for a spreadsheet, and opens `<WorkItemCellEditor>` for whoever may change it. That holds the editor of the details in a popover, through `<WorkItemPropertyEditor>`. Closing it saves, and an edit that was refused keeps it open with the reason, the input and the present value.
 
 `useWorkItemContext()` has what the page knows of single work items: which one is selected or chosen, the names behind their IDs, and what the user may change. `<WorkItemEntry>` shows one as a card on the Board with all of that.
+
+### Recurring work items
+
+`/atlas/recurring-work-items` lists the schedules on which lists get new work items, for everybody with `recurring_work_item.manage` in the workspace or in one of its places. `/atlas/lists/<list ID>/recurring-work-items` has those of one list. The [README of the API](../README.md#recurring-work-items) has the rules.
+
+- `app/pages/[workspace]/recurring-work-items.vue` is the frame: it checks the permission and hands the tree to the pages below it. `[schedule].vue` loads one schedule for its page and its form. What belongs to a schedule besides is a section of `[schedule]/index.vue`.
+- `useRecurringWorkItemRequests()` holds every request, `useRecurringWorkItemErrors()` puts a refusal beside its field, and `useRecurringWorkItemRefusals()` explains the others.
+- The form keeps the inputs of every pattern, so that nothing is lost when the user tries another one. `toRecurrence()` sends only what the chosen pattern uses, because the API refuses the rest.
+- Only the API knows the dates. `useRecurrencePreview()` asks for them when the input rests. `formatLocalDateTime()` writes them as the clocks of the schedule show them, never in the time zone of the user.
+- `<WorkItemValueFields>` edits what work items start with, for a schedule and for a [template](#work-item-settings). With a `list`, it offers what that takes from the user. `<RecurringWorkItemValues>` names the values that another list does not take and leaves them out only when the user says so.
+- `<ScheduleOccurrences>` shows what became of the dates of a schedule, with a page of them at a time, and tries a failed one again. No live message tells of them, so `useReadAfter()` reads them again after the next date, a few times while the tab is in sight, besides when the user returns to the tab. `<ScheduleFailureLink>` leads there from the lists, with the number of dates that failed.
+- `<WorkItemScheduleSource>` says on a work item for which date of which schedule it was created. The link needs the right to manage that schedule.
+- `findScheduleObstacle()` says why the user can do less with a schedule: its project is archived, its list is in the Trash, or they may not create work items there.
 
 ### Work item settings
 

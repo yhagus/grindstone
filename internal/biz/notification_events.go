@@ -150,7 +150,7 @@ func (n Notifier) workItemChanged(ctx context.Context, eventID string, about Wor
 		return err
 	}
 	claims = append(claims, mentioned...)
-	if entry.Kind != ItemCreated {
+	if entry.Kind != ItemCreated && entry.Kind != ItemCreatedBySchedule {
 		if len(moved) > 0 {
 			claims = append(claims, claimsOf(StatusNotification, followers)...)
 		}

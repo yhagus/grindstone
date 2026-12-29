@@ -91,15 +91,37 @@ export function toLocalDateTime(timestamp: string, timeZone: string): string {
 
 /** The moment at which clocks in `timeZone` show `localDateTime`, or `undefined` when that is incomplete. */
 export function fromLocalDateTime(localDateTime: string, timeZone: string): string | undefined {
-  const [minute] = LOCAL_MINUTE.exec(localDateTime) ?? [];
-  const shown = minute ? Date.parse(`${minute}:00Z`) : Number.NaN;
-  if (Number.isNaN(shown)) return undefined;
+  const shown = readShownMinute(localDateTime);
+  if (shown === undefined) return undefined;
   // The offset of the first guess can be that before a change of the clocks. The second one is right.
   const guess = shown - readOffset(shown, timeZone);
   const at = new Date(shown - readOffset(guess, timeZone));
   return at.toISOString().replace(".000Z", "Z");
 }
 
+/**
+ * Every moment at which clocks in `timeZone` show the minute of `localDateTime`, in milliseconds and in order.
+ * There is none when a change of the clocks skips it, and there are two when it repeats it. `undefined` when
+ * the text is incomplete.
+ */
+export function listLocalMoments(localDateTime: string, timeZone: string): number[] | undefined {
+  const shown = readShownMinute(localDateTime);
+  if (shown === undefined) return undefined;
+  // No place is further than this from UTC, so these are the offsets before and after a change near by.
+  const offsets = [shown - DAY_MS, shown + DAY_MS].map((at) => readOffset(at, timeZone));
+  return [...new Set(offsets.map((offset) => shown - offset))]
+    .filter((at) => at + readOffset(at, timeZone) === shown)
+    .toSorted((one, other) => one - other);
+}
+
+/** The minute of the text as if it were in UTC. */
+function readShownMinute(localDateTime: string): number | undefined {
+  const [minute] = LOCAL_MINUTE.exec(localDateTime) ?? [];
+  const shown = minute ? Date.parse(`${minute}:00Z`) : Number.NaN;
+  return Number.isNaN(shown) ? undefined : shown;
+}
+
+const DAY_MS = 86_400_000;
 const LOCAL_MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const MINUTE_LENGTH = "2026-12-31T18:05".length;
 

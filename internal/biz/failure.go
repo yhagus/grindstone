@@ -254,6 +254,41 @@ const (
 	ParallelCyclesInUse Failure = "PARALLEL_CYCLES_IN_USE"
 	// CommentChanged rejects an edit that started from an earlier text of the comment.
 	CommentChanged Failure = "COMMENT_CHANGED"
+	// TimeEntryChanged rejects a change that started from an earlier state of the time entry.
+	TimeEntryChanged Failure = "TIME_ENTRY_CHANGED"
+	// TimeTrackingDisabled stops new time and resumed timers in a project that does not track
+	// time.
+	TimeTrackingDisabled Failure = "TIME_TRACKING_DISABLED"
+	// TimerAlreadyOpen stops a second running or paused timer of a person on one work item.
+	TimerAlreadyOpen Failure = "TIMER_ALREADY_OPEN"
+	// TimerAlreadyRunning stops a timer while another one of the person runs in the workspace.
+	TimerAlreadyRunning Failure = "TIMER_ALREADY_RUNNING"
+	// TimerNotRunning stops a pause of anything but a running timer.
+	TimerNotRunning Failure = "TIMER_NOT_RUNNING"
+	// TimerNotPaused stops resuming anything but a paused timer.
+	TimerNotPaused Failure = "TIMER_NOT_PAUSED"
+	// TimerNotStopped stops a correction of the times of an open timer.
+	TimerNotStopped Failure = "TIMER_NOT_STOPPED"
+	// InvalidTimeSpans rejects times of work that do not end after their start, overlap or lie
+	// in the future.
+	InvalidTimeSpans Failure = "INVALID_TIME_SPANS"
+	// RecurringItemChanged rejects a change that started from an earlier state of the schedule.
+	RecurringItemChanged Failure = "RECURRING_WORK_ITEM_CHANGED"
+	// RecurringItemPaused stops another attempt to create a work item of a paused schedule.
+	RecurringItemPaused Failure = "RECURRING_WORK_ITEM_PAUSED"
+	// RecurrenceOver rejects a schedule without a date from now on.
+	RecurrenceOver Failure = "RECURRENCE_OVER"
+	// InvalidRecurrenceWeekdays rejects a pattern without the weekdays that it needs, or with
+	// those that it does not use. So do the next ones for other members.
+	InvalidRecurrenceWeekdays Failure = "INVALID_RECURRENCE_WEEKDAYS"
+	InvalidRecurrenceDay      Failure = "INVALID_RECURRENCE_DAY"
+	InvalidRecurrenceMonth    Failure = "INVALID_RECURRENCE_MONTH"
+	InvalidRecurrenceInterval Failure = "INVALID_RECURRENCE_INTERVAL"
+	InvalidRecurrenceUnit     Failure = "INVALID_RECURRENCE_UNIT"
+	// InvalidTimeOfDay rejects a text that is no time of a day.
+	InvalidTimeOfDay Failure = "INVALID_TIME_OF_DAY"
+	// MissingItemTitle rejects a schedule whose work items would have no title.
+	MissingItemTitle Failure = "MISSING_ITEM_TITLE"
 	// InvalidReminderTime rejects a local time that does not exist in the calendar or whose
 	// moment is over.
 	InvalidReminderTime Failure = "INVALID_REMINDER_TIME"
@@ -411,7 +446,8 @@ const (
 	UnassignedPrimary Failure = "UNASSIGNED_PRIMARY"
 	// InvalidStartDate rejects a start that is no date.
 	InvalidStartDate Failure = "INVALID_START_DATE"
-	// InvalidEndDate rejects an end of a cycle that is no date or is before the start.
+	// InvalidEndDate rejects an end of a cycle or schedule that is no date or is before the
+	// start.
 	InvalidEndDate Failure = "INVALID_END_DATE"
 	// InvalidDueDate rejects a due date that is no date or before the start.
 	InvalidDueDate Failure = "INVALID_DUE_DATE"
@@ -493,7 +529,7 @@ const (
 	WorkItemDraftUsed Failure = "WORK_ITEM_DRAFT_USED"
 	// WorkItemDraftLimit rejects more drafts than a member can have in a workspace.
 	WorkItemDraftLimit Failure = "WORK_ITEM_DRAFT_LIMIT"
-	// UnstorableValues rejects values of a draft or template that are too long together or
+	// UnstorableValues rejects values of a draft, template or schedule that are too long together or
 	// that PostgreSQL cannot keep.
 	UnstorableValues Failure = "UNSTORABLE_VALUES"
 	// WorkItemTemplateChanged rejects an edit of a template that changed after the edit
@@ -551,7 +587,7 @@ const (
 	// UnstorableDefinition rejects the definition of a saved view that is too long or that
 	// PostgreSQL cannot keep.
 	UnstorableDefinition Failure = "UNSTORABLE_DEFINITION"
-	// ParentInTemplate rejects a template with a parent.
+	// ParentInTemplate rejects a template or schedule with a parent.
 	ParentInTemplate Failure = "PARENT_IN_TEMPLATE"
 	// UnknownDraft rejects a form that starts from a draft that the actor does not have.
 	UnknownDraft Failure = "UNKNOWN_DRAFT"
@@ -641,6 +677,20 @@ const (
 	UnknownPermission Failure = "UNKNOWN_PERMISSION"
 	// RateLimited rejects a request over its throttle limit.
 	RateLimited Failure = "RATE_LIMITED"
+	// InvalidPeriodStart rejects a first day that is no date.
+	InvalidPeriodStart Failure = "INVALID_PERIOD_START"
+	// InvalidPeriodEnd rejects a last day that is no date, comes before the first one or makes the
+	// period too long.
+	InvalidPeriodEnd Failure = "INVALID_PERIOD_END"
+	// TimesheetTooLarge stops a report that counts more than an installation allows.
+	TimesheetTooLarge Failure = "TIMESHEET_TOO_LARGE"
+	// TimesheetExportLimit stops one more export while too many of the person wait.
+	TimesheetExportLimit Failure = "TIMESHEET_EXPORT_LIMIT"
+	// TimesheetExportNotReady stops the download of a file that is not there, yet or at all.
+	TimesheetExportNotReady Failure = "TIMESHEET_EXPORT_NOT_READY"
+	// TimesheetExportOutdated stops the download of a file with something that its owner may no
+	// longer view.
+	TimesheetExportOutdated Failure = "TIMESHEET_EXPORT_OUTDATED"
 	// Unavailable reports that a dependency the operation needs is down.
 	Unavailable Failure = "SERVICE_UNAVAILABLE"
 )

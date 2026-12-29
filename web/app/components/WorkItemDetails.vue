@@ -92,6 +92,11 @@ watch(isUnavailable, (isStillUnavailable) => {
       <header class="space-y-2">
         <WorkItemParent :workspace="workspace" :open-item="openItem" :item="item" />
         <WorkItemOrigin :workspace-slug="workspace.slug" :item="item" />
+        <WorkItemScheduleSource
+          v-if="item.sourceSchedule"
+          :workspace-slug="workspace.slug"
+          :source="item.sourceSchedule"
+        />
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
           <NuxtLink
             :to="toWorkItemPath(workspace.slug, item.key)"
@@ -155,6 +160,7 @@ watch(isUnavailable, (isStillUnavailable) => {
           <WorkItemSubItems :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemRelationships :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemAttachments :workspace-id="workspace.id" :open-item="openItem" :item="item" />
+          <WorkItemTime :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemApprovals :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemDiscussion :workspace="workspace" :open-item="openItem" :item="item" />
           <WorkItemAutomationRuns

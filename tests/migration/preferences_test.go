@@ -397,8 +397,8 @@ func testFavoritePermissions(t *testing.T, a identityAdmin) {
 	t.Run("the pages of every member", func(t *testing.T) {
 		s := a.newTeam(t, "nav-open")
 		_, token := s.member(t, "nav-open-member")
-		a.arrange(t, token, s.w.ID, destinations("trash", "my-work", "projects", "members", "access", "home"), pinned("trash", "my-work", "projects", "members", "access", "home"))
-		a.requireNavigation(t, token, s.w.ID, pinned("trash", "my-work", "projects", "members", "access", "home"))
+		a.arrange(t, token, s.w.ID, destinations("trash", "my-work", "projects", "timesheets", "members", "access", "home"), pinned("trash", "my-work", "projects", "timesheets", "members", "access", "home"))
+		a.requireNavigation(t, token, s.w.ID, pinned("trash", "my-work", "projects", "timesheets", "members", "access", "home"))
 	})
 	t.Run("a role edit", func(t *testing.T) {
 		s := a.newTeam(t, "nav-edited")
@@ -410,6 +410,15 @@ func testFavoritePermissions(t *testing.T, a identityAdmin) {
 		a.refuse(t, token, s.w.ID, destinations("settings"))
 		s.edit(t, s.owner, settling, `"grants":`+jsonOf(all("workspace.update")), 200, "")
 		a.requireNavigation(t, token, s.w.ID, pinned("settings", "access", "home"))
+	})
+	t.Run("schedules in one project", func(t *testing.T) {
+		s := a.newWorkplace(t, "nav-schedules", "NAVS")
+		id, token := s.member(t, "nav-scheduler")
+		a.refuse(t, token, s.w.ID, destinations("recurring-work-items"))
+		s.assign(t, s.project.ID, id, s.role(t, "Scheduler", all("recurring_work_item.manage")...))
+		a.arrange(t, token, s.w.ID, destinations("recurring-work-items", "home"), pinned("recurring-work-items", "home"))
+		s.edit(t, s.owner, s.roles(t)["Scheduler"], `"grants":[]`, 200, "")
+		a.requireNavigation(t, token, s.w.ID, pinned("home"))
 	})
 	t.Run("an assignment", func(t *testing.T) {
 		s := a.newTeam(t, "nav-assigned")

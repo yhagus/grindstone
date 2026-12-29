@@ -71,6 +71,8 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterRelationshipServiceHTTPServer(srv, services.Relationships)
 	workspacev1.RegisterAttachmentServiceHTTPServer(srv, services.Attachments)
 	workspacev1.RegisterCommentServiceHTTPServer(srv, services.Comments)
+	workspacev1.RegisterTimeEntryServiceHTTPServer(srv, services.TimeEntries)
+	workspacev1.RegisterTimesheetServiceHTTPServer(srv, services.Timesheets)
 	workspacev1.RegisterPageCommentServiceHTTPServer(srv, services.PageComments)
 	workspacev1.RegisterInboxServiceHTTPServer(srv, services.Inbox)
 	workspacev1.RegisterReminderServiceHTTPServer(srv, services.Reminders)
@@ -80,6 +82,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterAutomationServiceHTTPServer(srv, services.Automations)
 	workspacev1.RegisterApprovalServiceHTTPServer(srv, services.Approvals)
 	workspacev1.RegisterWorkItemTemplateServiceHTTPServer(srv, services.WorkItemTemplates)
+	workspacev1.RegisterRecurringWorkItemServiceHTTPServer(srv, services.RecurringWorkItems)
 	workspacev1.RegisterWorkItemMoveServiceHTTPServer(srv, services.WorkItemMoves)
 	workspacev1.RegisterWorkflowServiceHTTPServer(srv, services.Workflows)
 	workspacev1.RegisterNavigationServiceHTTPServer(srv, services.Navigations)
@@ -101,11 +104,11 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 // with the same view and 200.
 var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, workspacev1.OperationProjectServiceCreateProject,
 	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList, workspacev1.OperationPageServiceCreatePage, workspacev1.OperationPageVersionServiceCreatePageVersion, workspacev1.OperationWorkflowServiceCreateWorkflow,
-	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationCommentServiceConvertComment, workspacev1.OperationPageCommentServiceConvertPageComment, workspacev1.OperationPageCommentServiceCreatePageWorkItem, workspacev1.OperationCycleServiceCreateCycle, workspacev1.OperationModuleServiceCreateModule, workspacev1.OperationAttachmentServiceCreateAttachment, workspacev1.OperationPageAttachmentServiceCreatePageAttachment}
+	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationCommentServiceConvertComment, workspacev1.OperationTimeEntryServiceCreateTimeEntry, workspacev1.OperationPageCommentServiceConvertPageComment, workspacev1.OperationTimeEntryServiceStartTimer, workspacev1.OperationRecurringWorkItemServiceCreateRecurringWorkItem, workspacev1.OperationTimesheetServiceCreateTimesheetExport, workspacev1.OperationPageCommentServiceCreatePageWorkItem, workspacev1.OperationCycleServiceCreateCycle, workspacev1.OperationModuleServiceCreateModule, workspacev1.OperationAttachmentServiceCreateAttachment, workspacev1.OperationPageAttachmentServiceCreatePageAttachment}
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
-	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.DeleteWorkItemResponse, *workspacev1.DeletePageResponse, *workspacev1.CancelPageUploadResponse, *workspacev1.DeletePageTemplateResponse, *workspacev1.DeletePageVersionResponse, *workspacev1.VisitPageResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *workspacev1.DeleteStatusCategoryResponse, *workspacev1.DeleteWorkItemTypeResponse, *workspacev1.DeleteWorkItemPriorityResponse, *workspacev1.DeleteEstimationScaleResponse, *workspacev1.DeleteCycleResponse, *workspacev1.RemoveCycleItemResponse, *workspacev1.DeleteModuleResponse, *workspacev1.RemoveModuleItemResponse, *workspacev1.DeleteRelationshipKindResponse, *workspacev1.DeleteRelationshipResponse, *workspacev1.DeleteWorkItemDraftResponse, *workspacev1.DeleteWorkItemTemplateResponse, *workspacev1.CancelUploadResponse, *workspacev1.DeleteCommentResponse, *workspacev1.DeletePageCommentResponse, *workspacev1.CancelReminderResponse, *workspacev1.DeleteSavedViewResponse, *workspacev1.DeleteAutomationRuleResponse, *workspacev1.DeleteLabelResponse, *workspacev1.DeleteCustomFieldResponse, *workspacev1.DeleteWorkflowResponse, *workspacev1.DeleteWorkflowTransitionResponse, *authv1.LogoutResponse, *authv1.SavePushSubscriptionResponse, *authv1.DeletePushSubscriptionResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
+	case *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.DeleteWorkItemResponse, *workspacev1.DeletePageResponse, *workspacev1.CancelPageUploadResponse, *workspacev1.DeletePageTemplateResponse, *workspacev1.DeletePageVersionResponse, *workspacev1.VisitPageResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *workspacev1.DeleteStatusCategoryResponse, *workspacev1.DeleteWorkItemTypeResponse, *workspacev1.DeleteWorkItemPriorityResponse, *workspacev1.DeleteEstimationScaleResponse, *workspacev1.DeleteCycleResponse, *workspacev1.RemoveCycleItemResponse, *workspacev1.DeleteModuleResponse, *workspacev1.RemoveModuleItemResponse, *workspacev1.DeleteRelationshipKindResponse, *workspacev1.DeleteRelationshipResponse, *workspacev1.DeleteWorkItemDraftResponse, *workspacev1.DeleteWorkItemTemplateResponse, *workspacev1.DeleteRecurringWorkItemResponse, *workspacev1.CancelUploadResponse, *workspacev1.DeleteCommentResponse, *workspacev1.DeleteTimeEntryResponse, *workspacev1.DeletePageCommentResponse, *workspacev1.CancelReminderResponse, *workspacev1.DeleteSavedViewResponse, *workspacev1.DeleteAutomationRuleResponse, *workspacev1.DeleteLabelResponse, *workspacev1.DeleteCustomFieldResponse, *workspacev1.DeleteWorkflowResponse, *workspacev1.DeleteWorkflowTransitionResponse, *authv1.LogoutResponse, *authv1.SavePushSubscriptionResponse, *authv1.DeletePushSubscriptionResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
 		w.WriteHeader(http.StatusNoContent)
 		_, err := w.Write(nil)
 		return err
@@ -136,7 +139,7 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	switch value.(type) {
-	case *workspacev1.AttachmentUpload, *workspacev1.AttachmentDownload:
+	case *workspacev1.AttachmentUpload, *workspacev1.AttachmentDownload, *workspacev1.TimesheetDownload:
 		// Whoever has the link in it can use it, so no proxy or browser keeps the reply.
 		w.Header().Set("Cache-Control", "no-store")
 	}
@@ -145,7 +148,7 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}
-	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.PageView, *workspacev1.PageVersionView, *workspacev1.WorkflowView, *workspacev1.WorkItemView, *workspacev1.CycleView, *workspacev1.ModuleView, *workspacev1.AttachmentUpload:
+	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.PageView, *workspacev1.PageVersionView, *workspacev1.WorkflowView, *workspacev1.WorkItemView, *workspacev1.CycleView, *workspacev1.ModuleView, *workspacev1.AttachmentUpload, *workspacev1.TimeEntryView, *workspacev1.RecurringWorkItemView, *workspacev1.TimesheetExportView:
 		// Other operations answer a POST with something that exists already.
 		if tr, ok := transport.FromServerContext(r.Context()); ok && slices.Contains(creations, tr.Operation()) {
 			w.WriteHeader(http.StatusCreated)

@@ -60,7 +60,7 @@ func (s *ProjectService) FindProject(ctx context.Context, in *v1.FindProjectRequ
 }
 
 func (s *ProjectService) UpdateProject(ctx context.Context, in *v1.UpdateProjectRequest) (*v1.ProjectView, error) {
-	patch := biz.ProjectPatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Identifier: in.Identifier, Description: in.Description, Icon: in.Icon,
+	patch := biz.ProjectPatch{From: in.UpdatedAt.AsTime(), Name: in.Name, Identifier: in.Identifier, Description: in.Description, Icon: in.Icon, TimeTracking: in.TimeTracking,
 		LeadID: in.LeadId, DefaultAssigneeID: in.DefaultAssigneeId, TimeZone: in.TimeZone, WorkflowID: in.WorkflowId,
 		WorkflowSwitch: workflowSwitch(in.ImpactRevision, in.StatusReplacements)}
 	if in.Visibility != nil {
@@ -104,7 +104,7 @@ func (s *ProjectService) UnarchiveProject(ctx context.Context, in *v1.UnarchiveP
 func projectView(p biz.ReachedProject) *v1.ProjectView {
 	out := &v1.ProjectView{Id: p.ID, Name: p.Name, Identifier: p.Identifier, Description: p.Description, Icon: p.Icon,
 		Visibility: p.Visibility(), LeadId: p.LeadID, DefaultAssigneeId: p.DefaultAssigneeID, TimeZone: p.TimeZone, WorkflowId: p.WorkflowID,
-		Features: featureViews(p.Project), Permissions: p.Permissions, CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt)}
+		Features: featureViews(p.Project), Permissions: p.Permissions, TimeTracking: p.TimeTracking, CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt)}
 	if p.ArchivedAt != nil {
 		out.ArchivedAt = timestamppb.New(*p.ArchivedAt)
 	}

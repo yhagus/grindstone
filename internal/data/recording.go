@@ -121,7 +121,8 @@ type record struct {
 	approvals []string
 	// inboxes are the IDs of the users whose notifications changed.
 	inboxes []string
-	// subscriptions are those that began or ended.
+	// subscriptions are those that began or ended, and the time entries that changed with their
+	// person.
 	subscriptions []biz.SubscriptionChange
 
 	// documents holds the latest revision of the pages on which the transaction wrote.
@@ -164,11 +165,13 @@ var tableEffects = map[string]tableEffect{
 	// noteSubscriptions and noteInboxes describe these.
 	"work_item_subscriptions": noEffect, "page_subscriptions": noEffect, "notifications": noEffect, "reminders": noEffect,
 	"notification_settings": noEffect, "notification_choices": noEffect, "push_subscriptions": noEffect,
+	// noteTime describes these.
+	"time_entries": noEffect, "time_entry_intervals": noEffect,
 	// noteRun describes these. What a rule changes counts like any other change.
 	"automation_runs": noEffect, "automation_run_actions": noEffect, "automation_run_attempts": noEffect,
 	// noteApproval describes these.
 	"approval_requests": noEffect, "approval_submissions": noEffect, "approval_decisions": noEffect,
-	"work_item_drafts": noEffect, "work_item_templates": noEffect,
+	"work_item_drafts": noEffect, "work_item_templates": noEffect, "recurring_work_items": noEffect, "recurring_work_item_occurrences": noEffect, "work_item_schedules": noEffect, "timesheet_exports": noEffect, "timesheet_export_items": noEffect,
 	// The work items, pages and places in the Trash change as well.
 	"deletions": noEffect, "work_item_activities": noEffect,
 	// noteSharedView describes these.
@@ -388,6 +391,15 @@ func (r *record) noteInboxes(userIDs ...string) {
 func (r *record) noteSubscriptions(on biz.Subject, userIDs ...string) {
 	for _, id := range userIDs {
 		r.subscriptions = append(r.subscriptions, biz.SubscriptionChange{ItemID: on.ItemID, PageID: on.PageID, UserID: id})
+	}
+}
+
+// noteTime tells the user, and nobody else, to read the work item again, because their time on it
+// changed. Others would learn of hours that they may not view. userID is empty for a deleted
+// account.
+func (r *record) noteTime(itemID, userID string) {
+	if userID != "" {
+		r.noteSubscriptions(biz.Subject{ItemID: itemID}, userID)
 	}
 }
 

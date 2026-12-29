@@ -45,6 +45,11 @@ const (
 	DeletePage            = "page.delete"
 	CreateComment         = "comment.create"
 	ModerateComments      = "comment.moderate"
+	TrackTime             = "time_entry.create"
+	ViewOthersTime        = "time_entry.view_others"
+	EditOthersTime        = "time_entry.edit_others"
+	ManageRecurringItems  = "recurring_work_item.manage"
+	ExportTimesheets      = "timesheet.export"
 	CreateAttachment      = "attachment.create"
 	RequestApproval       = "approval.request"
 	ViewWorkItem          = "work_item.view"
@@ -210,6 +215,11 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: DeletePage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: ModerateComments, Conditions: always, Target: NoTarget, On: items, Available: true},
+		{Name: TrackTime, Conditions: always, Target: NoTarget, On: items, Available: true},
+		{Name: ViewOthersTime, Conditions: always, Target: NoTarget, On: items, Available: true},
+		{Name: EditOthersTime, Conditions: always, Target: NoTarget, On: items, Available: true},
+		{Name: ManageRecurringItems, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: ExportTimesheets, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: CreateAttachment, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: RequestApproval, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},

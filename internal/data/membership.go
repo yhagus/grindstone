@@ -219,6 +219,9 @@ func (w workspaceWriter) AddMember(ctx context.Context, membershipID, workspaceI
 
 func (w workspaceWriter) RemoveMember(ctx context.Context, workspaceID, userID string) error {
 	tx := w.tx.WithContext(ctx)
+	if err := pauseTimers(tx, "entry.workspace_id = @workspace AND entry.user_id = @user", map[string]any{"workspace": workspaceID, "user": userID}); err != nil {
+		return err
+	}
 	removed := tx.Where("workspace_id = ? AND user_id = ?", workspaceID, userID).Delete(&workspaceMembership{})
 	if removed.Error != nil {
 		return removed.Error

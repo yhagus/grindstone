@@ -90,5 +90,5 @@ func (w workspaceWriter) MoveWorkItems(ctx context.Context, to biz.Node, items [
 			return err
 		}
 	}
-	return nil
+	return pauseTimers(tx, onItems+" AND NOT (SELECT time_tracking FROM projects WHERE id = @project)", map[string]any{"ids": anyOf(ids), "project": to.ProjectID})
 }

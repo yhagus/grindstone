@@ -172,7 +172,7 @@ type runReader interface {
 // replaced with a change of the workflow or of the list is no step of the work.
 func (a WorkItemActivity) ruleEvents() []RuleEvent {
 	switch a.Kind {
-	case ItemCreated:
+	case ItemCreated, ItemCreatedBySchedule:
 		return []RuleEvent{{Kind: OnItemCreated}}
 	case StatusReplaced:
 		return nil

@@ -28,6 +28,8 @@ type Services struct {
 	Relationships      *service.RelationshipService
 	Attachments        *service.AttachmentService
 	Comments           *service.CommentService
+	TimeEntries        *service.TimeEntryService
+	Timesheets         *service.TimesheetService
 	PageComments       *service.PageCommentService
 	Inbox              *service.InboxService
 	Reminders          *service.ReminderService
@@ -40,6 +42,7 @@ type Services struct {
 	Automations        *service.AutomationService
 	Approvals          *service.ApprovalService
 	WorkItemTemplates  *service.WorkItemTemplateService
+	RecurringWorkItems *service.RecurringWorkItemService
 	RelationshipKinds  *service.RelationshipKindService
 	EstimationScales   *service.EstimationScaleService
 	Progress           *service.ProgressService

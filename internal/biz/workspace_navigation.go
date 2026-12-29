@@ -73,7 +73,7 @@ func (f Favorite) openTo(member favoriteAccess) bool {
 	switch f.Type {
 	case FavoriteDestination:
 		switch f.ID {
-		case "home", "inbox", "my-work", "work-items", "projects", "members", "access", "trash":
+		case "home", "inbox", "my-work", "work-items", "projects", "timesheets", "members", "access", "trash":
 			return true
 		case "roles":
 			return state.readsRoles(userID)
@@ -81,6 +81,8 @@ func (f Favorite) openTo(member favoriteAccess) bool {
 			return state.readsWorkflows(userID)
 		case "work-item-settings":
 			return state.Decide(userID, state.WorkspaceID).Allows(ConfigureWorkItems)
+		case "recurring-work-items":
+			return state.managesRecurringItems(userID)
 		case "custom-fields":
 			return state.Decide(userID, state.WorkspaceID).Allows(ManageFields)
 		case "settings":
@@ -99,6 +101,16 @@ func (f Favorite) openTo(member favoriteAccess) bool {
 		return found && state.DecideOnPage(userID, p.PageAccess).Allows(ViewPage)
 	}
 	return false
+}
+
+// managesRecurringItems reports whether the user may manage the schedules of any place.
+func (s AccessState) managesRecurringItems(userID string) bool {
+	for scopeID := range s.Scopes {
+		if s.Decide(userID, scopeID).Allows(ManageRecurringItems) {
+			return true
+		}
+	}
+	return s.Decide(userID, s.WorkspaceID).Allows(ManageRecurringItems)
 }
 
 // visibleTo returns n without the favorites that the actor may not open now,

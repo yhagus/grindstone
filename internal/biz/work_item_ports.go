@@ -24,6 +24,7 @@ type itemDetailReader interface {
 	textReferenceReader
 	subscriptionReader
 	conversionReader
+	scheduleSourceReader
 	passageReader
 	visiblePageReader
 }
@@ -51,6 +52,7 @@ type WorkItemSnapshot interface {
 	startReader
 	attachmentReader
 	commentReader
+	timeEntryReader
 	PageAccessReader
 	PageUpdateReader
 	workItemQueryReader
@@ -87,6 +89,7 @@ type WorkItemWriter interface {
 	draftEnder
 	attachmentWriter
 	commentWriter
+	timeEntryWriter
 	PageAccessReader
 	PageUpdateReader
 	passageWriter

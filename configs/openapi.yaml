@@ -668,6 +668,60 @@ openapiOptions:
           the comment as well.
         responses:
           "201": {description: "The work item was created, by this request or by an earlier one with the key.", schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemView}}}
+    - method: api.workspace.v1.TimeEntryService.ListTimeEntries
+      option:
+        description: >-
+          Lists the time that people spent on a work item, the newest entry first: that of the caller, and that of others with time_entry.view_others. recordedSeconds
+          adds up no more than these entries on all pages, and nothing tells of others. Timers count there once they are stopped. Needs work_item.view.
+          Answers 404 NOT_FOUND for a work item that the caller may not view.
+    - method: api.workspace.v1.TimeEntryService.ListOpenTimers
+      option:
+        description: >-
+          Lists the running and paused timers of the caller in the workspace, the running one first, so that a client can show them again after a reload. At most one runs. A
+          timer on a work item that the caller may no longer view is missing.
+    - method: api.workspace.v1.TimeEntryService.CreateTimeEntry
+      option:
+        description: >-
+          Records time that the caller worked. Needs work_item.view and time_entry.create. Fails with 400 VALIDATION_FAILED on intervals for times that do not end after
+          their start, overlap each other or are not over, and with 409 PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or TIME_TRACKING_DISABLED.
+        responses:
+          "201": {description: The time was recorded., schema: {jsonSchema: {ref: .api.workspace.v1.TimeEntryView}}}
+    - method: api.workspace.v1.TimeEntryService.StartTimer
+      option:
+        description: >-
+          Starts a timer of the caller. The server measures it. Needs work_item.view and time_entry.create. Fails with 409 TIMER_ALREADY_OPEN while the caller has a running
+          or paused timer on the work item, TIMER_ALREADY_RUNNING while another one of theirs runs in the workspace, and PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or
+          TIME_TRACKING_DISABLED. A timer pauses when its work item is archived, deleted or moved to a project that does not track time, when its project stops tracking, and
+          when its person leaves the workspace.
+        responses:
+          "201": {description: The timer runs., schema: {jsonSchema: {ref: .api.workspace.v1.TimeEntryView}}}
+    - method: api.workspace.v1.TimeEntryService.PauseTimer
+      option:
+        description: >-
+          Pauses a timer of the caller. The pause does not count. Fails with 403 AUTH_FORBIDDEN for the timer of somebody else, and with 409 TIMER_NOT_RUNNING,
+          TIME_ENTRY_CHANGED, PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.TimeEntryService.ResumeTimer
+      option:
+        description: >-
+          Runs a paused timer of the caller again. Needs time_entry.create. Fails with 403 AUTH_FORBIDDEN for the timer of somebody else, and with 409 TIMER_NOT_PAUSED,
+          TIMER_ALREADY_RUNNING, TIME_ENTRY_CHANGED, PROJECT_ARCHIVED, WORK_ITEM_ARCHIVED or TIME_TRACKING_DISABLED.
+    - method: api.workspace.v1.TimeEntryService.StopTimer
+      option:
+        description: >-
+          Records the time of a running or paused timer, also when the project no longer tracks time. Stopping a recorded entry again answers with it and changes
+          nothing, whatever updatedAt and description say. The person of the timer may do it, and with time_entry.view_others and time_entry.edit_others anybody. Fails with 409 TIME_ENTRY_CHANGED,
+          PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.TimeEntryService.UpdateTimeEntry
+      option:
+        description: >-
+          Corrects the description of an entry, or all its intervals, also when the project no longer tracks time. Needs time_entry.create for one's own entry, and time_entry.view_others and
+          time_entry.edit_others for any other, which is 404 NOT_FOUND without the first. Fails with 409 TIME_ENTRY_CHANGED when it changed after the correction started,
+          TIMER_NOT_STOPPED for the intervals of an open timer, and otherwise as the creation does.
+    - method: api.workspace.v1.TimeEntryService.DeleteTimeEntry
+      option:
+        description: >-
+          Deletes an entry or an open timer. Needs what a correction needs. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+        responses: *empty
     - method: api.workspace.v1.WorkItemService.FollowWorkItem
       option:
         description: >-
@@ -1335,6 +1389,85 @@ openapiOptions:
       option:
         responses:
           "204": {description: The template was deleted.}
+    - method: api.workspace.v1.TimesheetService.GetTimesheet
+      option:
+        description: >-
+          Adds up the recorded time of a period by day and week, for each person and project, and compares it with the estimates. Every member can ask. Only time that the caller may
+          view counts: their own and, with time_entry.view_others, that of others, on work items that they may view. Nothing tells that there is more, so a project or person that they may not view is one
+          without time. An interval across midnight counts for both days. The time zone and the first weekday are those of the preferences, and timeZone counts
+          while these leave it to the device. Fails with 400 VALIDATION_FAILED on from and to for a period of no day or more than 366, and with 409 TIMESHEET_TOO_LARGE for more rows than the installation allows.
+    - method: api.workspace.v1.TimesheetService.ListTimesheetExports
+      option:
+        description: Lists the exports of the caller that did not expire, the newest first. Needs timesheet.export in the workspace. Nobody sees those of others.
+    - method: api.workspace.v1.TimesheetService.CreateTimesheetExport
+      option:
+        description: >-
+          Asks for a timesheet as a file. A worker generates it soon with the access that the caller has then, and the list of exports tells when it is ready. Needs timesheet.export in the workspace.
+          The file is in the language of the preferences, or in that of Accept-Language while these leave it to the device. A caller has up to 20 exports, and one more replaces the oldest.
+          Fails like the timesheet on the period, with 409 TIMESHEET_EXPORT_LIMIT while five wait, and with 503 SERVICE_UNAVAILABLE without object storage.
+        responses:
+          "201": {description: The export was accepted., schema: {jsonSchema: {ref: .api.workspace.v1.TimesheetExportView}}}
+    - method: api.workspace.v1.TimesheetService.CreateTimesheetDownloadLink
+      option:
+        description: >-
+          Answers with a link for the file of an export of the caller. Whoever has it can read the file for 60 seconds. Needs timesheet.export, and a view of everything in the file as it is now. Fails with 409
+          TIMESHEET_EXPORT_OUTDATED when the caller may no longer view a person, a work item, the time of others on it or an estimate, which a new export leaves out, with 409 TIMESHEET_EXPORT_NOT_READY
+          without a file, with 404 NOT_FOUND for an export of somebody else or an expired one, and with 503 SERVICE_UNAVAILABLE when the storage does not answer.
+    - method: api.workspace.v1.RecurringWorkItemService.ListRecurringWorkItems
+      option:
+        description: >-
+          Lists the schedules on which a list gets new work items, by name. Without a listId those of every list where the caller holds
+          recurring_work_item.manage. Answers 403 AUTH_FORBIDDEN without that permission, and 404 NOT_FOUND for a list that the caller does not reach.
+    - method: api.workspace.v1.RecurringWorkItemService.GetRecurringWorkItem
+      option:
+        description: Shows a schedule. Needs recurring_work_item.manage at its list.
+    - method: api.workspace.v1.RecurringWorkItemService.PreviewRecurringWorkItem
+      option:
+        description: >-
+          Shows the next dates of a schedule, up to 10 from now, and saves nothing. It needs what the creation needs and fails like it, on the values only when they are
+          there. A time that a clock change skips counts as if the clocks had not changed, so 02:30 becomes 03:30. Of a time that comes twice the first one counts.
+    - method: api.workspace.v1.RecurringWorkItemService.CreateRecurringWorkItem
+      option:
+        description: >-
+          Adds a schedule on which the list gets new work items. Needs recurring_work_item.manage and work_item.create there, and the right to every value. The caller
+          becomes responsible: the work items are created with their access. The values need a title and have to be possible in the list now. Otherwise it fails with 400 VALIDATION_FAILED on
+          the member of values, as the creation of a work item does. A parent and the work items of a custom field are not possible. It fails on a member of recurrence that the
+          pattern lacks or does not use, on endDate without any date from now on, on name for the 101st schedule of the list, and with 409 PROJECT_ARCHIVED and LIST_WITHOUT_WORKFLOW.
+        responses:
+          "201": {description: The schedule was created., schema: {jsonSchema: {ref: .api.workspace.v1.RecurringWorkItemView}}}
+    - method: api.workspace.v1.RecurringWorkItemService.UpdateRecurringWorkItem
+      option:
+        description: >-
+          Changes the given fields for the work items that are still to come. The next one is computed again from now, a paused schedule stays paused, and the caller becomes responsible. Values that the
+          caller may not view stay, and answer 403 AUTH_FORBIDDEN when the caller could not create a work item with them or names another list. Fails with 409 RECURRING_WORK_ITEM_CHANGED when
+          the schedule changed after the edit started, and otherwise as the creation does.
+    - method: api.workspace.v1.RecurringWorkItemService.PauseRecurringWorkItem
+      option:
+        description: >-
+          Stops the schedule until somebody resumes it. Everything else about it stays, and a paused one stays as it is. Needs recurring_work_item.manage, and works in an archived project.
+          Fails with 409 RECURRING_WORK_ITEM_CHANGED.
+    - method: api.workspace.v1.RecurringWorkItemService.ResumeRecurringWorkItem
+      option:
+        description: >-
+          Goes on with a paused schedule at its next date from now. What was due during the pause is left out. The caller becomes responsible and needs what the creation needs. One that is not paused stays as it is.
+          Fails with 409 RECURRING_WORK_ITEM_CHANGED, on endDate when no date is left, and otherwise as the creation does.
+    - method: api.workspace.v1.RecurringWorkItemService.DeleteRecurringWorkItem
+      option:
+        description: Deletes the schedule and leaves its work items. Needs recurring_work_item.manage, and fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "204": {description: The schedule was deleted.}
+    - method: api.workspace.v1.RecurringWorkItemService.ListRecurringWorkItemOccurrences
+      option:
+        description: >-
+          Shows what became of the dates on which a schedule was due, the latest first. Each has its own work item, or a failure that says why there is none. Send nextCursor as cursor for the next
+          page. A work item that the caller may not view is left out, and hasHiddenFields replaces such fields. Needs recurring_work_item.manage at the list. Fails with 400 VALIDATION_FAILED on cursor
+          unless it belongs to this schedule.
+    - method: api.workspace.v1.RecurringWorkItemService.RetryRecurringWorkItemOccurrence
+      option:
+        description: >-
+          Tries again to create the work item of a failed occurrence, with the list, the values and the responsible person that the schedule has now. Answers with the occurrence, which can have failed again. One that
+          has its work item stays as it is, so nobody can create a second one. Needs recurring_work_item.manage at the list, and changes neither the schedule nor who is responsible.
+          Fails with 409 RECURRING_WORK_ITEM_PAUSED while the schedule is paused, and with 409 RECURRING_WORK_ITEM_CHANGED when somebody changes it at the same time.
     - method: api.workspace.v1.WorkItemMoveService.PreviewWorkItemMove
       option:
         description: >-
@@ -2094,7 +2227,7 @@ openapiOptions:
     - message: api.workspace.v1.ProjectView
       option:
         jsonSchema:
-          required: [id, name, identifier, description, icon, visibility, leadId, defaultAssigneeId, timeZone, workflowId, features, permissions, createdAt, updatedAt]
+          required: [id, name, identifier, description, icon, visibility, leadId, defaultAssigneeId, timeZone, workflowId, features, permissions, createdAt, updatedAt, timeTracking]
     - message: api.workspace.v1.ProjectView.Feature
       option: {jsonSchema: {required: [key, enabled, available]}}
     - message: api.workspace.v1.ListProjectsResponse
@@ -2235,6 +2368,8 @@ openapiOptions:
       option: {jsonSchema: {required: [id, key, title]}}
     - message: api.workspace.v1.WorkItemView.SourceComment
       option: {jsonSchema: {required: [id, threadId, itemId, itemKey, itemTitle]}}
+    - message: api.workspace.v1.WorkItemView.SourceSchedule
+      option: {jsonSchema: {required: [name, localTime, utcOffset, at]}}
     - message: api.workspace.v1.AssignCommentRequest
       option: {jsonSchema: {required: [userId]}}
     - message: api.workspace.v1.ConvertCommentRequest
@@ -2251,6 +2386,28 @@ openapiOptions:
       option: {jsonSchema: {required: [body]}}
     - message: api.workspace.v1.UpdateCommentRequest
       option: {jsonSchema: {required: [updatedAt, body]}}
+    - message: api.workspace.v1.TimeEntryView
+      option: {jsonSchema: {required: [id, description, source, state, intervals, elapsedSeconds, canEdit, canPause, canResume, canStop, createdAt, updatedAt]}}
+    - message: api.workspace.v1.TimeEntryView.Interval
+      option: {jsonSchema: {required: [startedAt]}}
+    - message: api.workspace.v1.OpenTimer
+      option: {jsonSchema: {required: [item, entry]}}
+    - message: api.workspace.v1.OpenTimer.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.ListTimeEntriesResponse
+      option: {jsonSchema: {required: [items, recordedSeconds, ownRecordedSeconds, isTracking, canTrack]}}
+    - message: api.workspace.v1.TimeSpan
+      option: {jsonSchema: {required: [startedAt, endedAt]}}
+    - message: api.workspace.v1.CreateTimeEntryRequest
+      option: {jsonSchema: {required: [description, intervals]}}
+    - message: api.workspace.v1.PauseTimerRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ResumeTimerRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.StopTimerRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.UpdateTimeEntryRequest
+      option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.PagePassage
       option: {jsonSchema: {required: [id, quote]}}
     - message: api.workspace.v1.PagePassage.Whereabouts
@@ -2524,6 +2681,64 @@ openapiOptions:
     - message: api.workspace.v1.CreateWorkItemTemplateRequest
       option: {jsonSchema: {required: [name]}}
     - message: api.workspace.v1.UpdateWorkItemTemplateRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.WorkedTime
+      option: {jsonSchema: {required: [seconds, days, weeks]}}
+    - message: api.workspace.v1.WorkedTime.WorkedDay
+      option: {jsonSchema: {required: [date, seconds]}}
+    - message: api.workspace.v1.WorkedTime.WorkedWeek
+      option: {jsonSchema: {required: [startDate, seconds]}}
+    - message: api.workspace.v1.TimesheetProject
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.Timesheet
+      option: {jsonSchema: {required: [from, to, timeZone, firstWeekday, generatedAt, hoursPerDay, total, rows, people, projects, items, canExport]}}
+    - message: api.workspace.v1.Timesheet.Row
+      option: {jsonSchema: {required: [project, time]}}
+    - message: api.workspace.v1.Timesheet.PersonTotal
+      option: {jsonSchema: {required: [time]}}
+    - message: api.workspace.v1.Timesheet.ProjectTotal
+      option: {jsonSchema: {required: [project, time]}}
+    - message: api.workspace.v1.Timesheet.Estimate
+      option: {jsonSchema: {required: [label]}}
+    - message: api.workspace.v1.Timesheet.ItemTime
+      option: {jsonSchema: {required: [id, key, title, project, seconds, recordedSeconds]}}
+    - message: api.workspace.v1.TimesheetExportView
+      option: {jsonSchema: {required: [id, format, from, to, timeZone, firstWeekday, state, createdAt, expiresAt]}}
+    - message: api.workspace.v1.TimesheetDownload
+      option: {jsonSchema: {required: [url, expiresAt]}}
+    - message: api.workspace.v1.CreateTimesheetExportRequest
+      option: {jsonSchema: {required: [format, from, to]}}
+    - message: api.workspace.v1.Recurrence
+      option: {jsonSchema: {required: [pattern]}}
+    - message: api.workspace.v1.RecurringDate
+      option: {jsonSchema: {required: [localTime, utcOffset, at]}}
+    - message: api.workspace.v1.RecurringWorkItemView
+      option: {jsonSchema: {required: [id, name, list, recurrence, timeZone, startDate, endDate, timeOfDay, values, hasHiddenValues, isPaused, failedOccurrences, createdAt, updatedAt]}}
+    - message: api.workspace.v1.RecurringWorkItemView.List
+      option: {jsonSchema: {required: [id, name, projectId, isAvailable]}}
+    - message: api.workspace.v1.RecurringWorkItemView.Person
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.RecurringWorkItemOccurrence
+      option: {jsonSchema: {required: [id, scheduled, state, attemptedAt]}}
+    - message: api.workspace.v1.RecurringWorkItemOccurrence.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.RecurringWorkItemOccurrence.RefusedField
+      option: {jsonSchema: {required: [key, isMissing]}}
+    - message: api.workspace.v1.RecurringWorkItemOccurrence.Failure
+      option: {jsonSchema: {required: [reason, fields, hasHiddenFields]}}
+    - message: api.workspace.v1.ListRecurringWorkItemOccurrencesResponse
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.PreviewRecurringWorkItemRequest
+      option: {jsonSchema: {required: [listId, recurrence, timeZone, startDate, timeOfDay]}}
+    - message: api.workspace.v1.RecurringWorkItemPreview
+      option: {jsonSchema: {required: [dates]}}
+    - message: api.workspace.v1.CreateRecurringWorkItemRequest
+      option: {jsonSchema: {required: [listId, name, recurrence, timeZone, startDate, timeOfDay, values]}}
+    - message: api.workspace.v1.UpdateRecurringWorkItemRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.PauseRecurringWorkItemRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ResumeRecurringWorkItemRequest
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.ListAssignableMembersResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
@@ -2833,7 +3048,7 @@ openapiOptions:
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, automation.view, automation.manage, page.view, page.create,
           page.comment, page.edit, page.share, page.delete,
-          comment.create, comment.moderate, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, timesheet.export, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
       option: *workspacePermission
@@ -3057,7 +3272,8 @@ openapiOptions:
           commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned,
           comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
           The kinds that begin with approval_ are about an approval request, without changes as well.
-        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted, approval_requested, approval_granted, approval_rejected, approval_withdrawn, approval_invalidated]
+          created_by_schedule is the creation of a work item by a recurring one, with the access of the actor.
+        enum: [created, created_by_schedule, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted, approval_requested, approval_granted, approval_rejected, approval_withdrawn, approval_invalidated]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
       option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
@@ -4583,6 +4799,98 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.CreateCommentRequest.thread_id
       option: *uuid
+    - field: api.workspace.v1.ListTimeEntriesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListTimeEntriesRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimeEntryRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimeEntryRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.StartTimerRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.StartTimerRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.PauseTimerRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PauseTimerRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.PauseTimerRequest.entry_id
+      option: *uuid
+    - field: api.workspace.v1.ResumeTimerRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ResumeTimerRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ResumeTimerRequest.entry_id
+      option: *uuid
+    - field: api.workspace.v1.StopTimerRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.StopTimerRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.StopTimerRequest.entry_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTimeEntryRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTimeEntryRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTimeEntryRequest.entry_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteTimeEntryRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteTimeEntryRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteTimeEntryRequest.entry_id
+      option: *uuid
+    - field: api.workspace.v1.ListOpenTimersRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.TimeEntryView.id
+      option: *uuid
+    - field: api.workspace.v1.OpenTimer.Item.id
+      option: *uuid
+    - field: api.workspace.v1.TimeEntryView.person
+      option: {description: Whose time it is. Absent once the account is deleted.}
+    - field: api.workspace.v1.TimeEntryView.description
+      option: {description: Plain text. Empty only for a timer that nobody described.}
+    - field: api.workspace.v1.TimeEntryView.source
+      option: {enum: [manual, timer]}
+    - field: api.workspace.v1.TimeEntryView.state
+      option: {enum: [running, paused, recorded], description: Only a recorded entry counts in totals.}
+    - field: api.workspace.v1.TimeEntryView.intervals
+      option: {description: "When the person worked, the earliest first and without the pauses, in whole seconds. Empty times count nothing."}
+    - field: api.workspace.v1.TimeEntryView.Interval.ended_at
+      option: {description: Absent while the timer runs.}
+    - field: api.workspace.v1.TimeEntryView.elapsed_seconds
+      option: {description: "The sum of the intervals, for a running timer up to the moment of this reply."}
+    - field: api.workspace.v1.TimeEntryView.can_edit
+      option: {description: Whether the caller may correct the entry and delete it.}
+    - field: api.workspace.v1.ListTimeEntriesRequest.limit
+      option: {description: Entries per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListTimeEntriesResponse.recorded_seconds
+      option: {description: "What all recorded entries add up to that the caller may view, whatever the page."}
+    - field: api.workspace.v1.ListTimeEntriesResponse.own_recorded_seconds
+      option: {description: What the caller recorded.}
+    - field: api.workspace.v1.ListTimeEntriesResponse.is_tracking
+      option: {description: Whether the project tracks time. The entries stay readable without it.}
+    - field: api.workspace.v1.ListTimeEntriesResponse.can_track
+      option: {description: Whether the caller may enter time and start a timer on the work item now.}
+    - field: api.workspace.v1.CreateTimeEntryRequest.description
+      option: {description: "Plain text, up to 1000 characters."}
+    - field: api.workspace.v1.CreateTimeEntryRequest.intervals
+      option: {description: "1 to 100 times that end after their start, do not overlap and are over. Fractions of a second are dropped."}
+    - field: api.workspace.v1.UpdateTimeEntryRequest.intervals
+      option: {description: "All times of the entry, instead of the former ones, as in the creation."}
+    - field: api.workspace.v1.PauseTimerRequest.updated_at
+      option: {description: The updatedAt of the entry that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.ResumeTimerRequest.updated_at
+      option: {description: The updatedAt of the entry that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.StopTimerRequest.updated_at
+      option: {description: The updatedAt of the entry that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.UpdateTimeEntryRequest.updated_at
+      option: {description: The updatedAt of the entry that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.ProjectView.time_tracking
+      option: {description: Whether people record the time that they spend on the work items.}
+    - field: api.workspace.v1.UpdateProjectRequest.time_tracking
+      option: {description: "Lets people record time, or ends that. Then nobody starts a timer or enters time, and running timers pause."}
     - field: api.workspace.v1.TextMention.user_id
       option: *uuid
     - field: api.workspace.v1.TextAttachment.attachment_id
@@ -4660,6 +4968,16 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.CommentView.ConvertedItem.id
       option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceSchedule.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceSchedule.name
+      option: {description: The name that the schedule had then. Whoever may view the work item sees it.}
+    - field: api.workspace.v1.WorkItemView.SourceSchedule.local_time
+      option: {description: "The date and time for which the work item was created, as the clocks in the time zone of the schedule showed it, such as 2040-03-14T09:30."}
+    - field: api.workspace.v1.WorkItemView.SourceSchedule.utc_offset
+      option: {description: "How far these clocks were from UTC then, such as +02:00."}
+    - field: api.workspace.v1.WorkItemView.source_schedule
+      option: {description: "The recurring work item that created the work item, and the date for which. Its id is absent once it is deleted, and without recurring_work_item.manage at its list."}
     - field: api.workspace.v1.WorkItemView.SourceComment.id
       option: *uuid
     - field: api.workspace.v1.WorkItemView.SourceComment.thread_id
@@ -5568,6 +5886,227 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteWorkItemTemplateRequest.template_id
       option: *uuid
+    - field: api.workspace.v1.GetTimesheetRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetTimesheetRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetTimesheetRequest.person_id
+      option: *uuid
+    - field: api.workspace.v1.ListTimesheetExportsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimesheetExportRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimesheetExportRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimesheetExportRequest.person_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimesheetDownloadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateTimesheetDownloadLinkRequest.export_id
+      option: *uuid
+    - field: api.workspace.v1.TimesheetProject.id
+      option: *uuid
+    - field: api.workspace.v1.Timesheet.ItemTime.id
+      option: *uuid
+    - field: api.workspace.v1.TimesheetExportView.id
+      option: *uuid
+    - field: api.workspace.v1.TimesheetExportView.project_id
+      option: *uuid
+    - field: api.workspace.v1.TimesheetExportView.person_id
+      option: *uuid
+    - field: api.workspace.v1.GetTimesheetRequest.from
+      option: {description: "The first day of the period as YYYY-MM-DD."}
+    - field: api.workspace.v1.GetTimesheetRequest.to
+      option: {description: "The last day of the period as YYYY-MM-DD."}
+    - field: api.workspace.v1.GetTimesheetRequest.time_zone
+      option: {description: "The IANA time zone of the device. It counts while the preferences leave the time zone to the device.", maxLength: 64}
+    - field: api.workspace.v1.CreateTimesheetExportRequest.from
+      option: {description: "The first day of the period as YYYY-MM-DD."}
+    - field: api.workspace.v1.CreateTimesheetExportRequest.to
+      option: {description: "The last day of the period as YYYY-MM-DD."}
+    - field: api.workspace.v1.CreateTimesheetExportRequest.format
+      option: {enum: [csv, xlsx, pdf]}
+    - field: api.workspace.v1.CreateTimesheetExportRequest.time_zone
+      option: {description: "The IANA time zone of the device. It counts while the preferences leave the time zone to the device.", maxLength: 64}
+    - field: api.workspace.v1.Timesheet.time_zone
+      option: {description: The IANA name of the time zone in which the days count.}
+    - field: api.workspace.v1.Timesheet.first_weekday
+      option: {description: "The first day of the weeks.", enum: [monday, saturday, sunday]}
+    - field: api.workspace.v1.Timesheet.hours_per_day
+      option: {description: "How many hours one day of an estimate counts, for the comparison alone."}
+    - field: api.workspace.v1.Timesheet.can_export
+      option: {description: "Whether the caller holds timesheet.export and the installation has object storage."}
+    - field: api.workspace.v1.WorkedTime.days
+      option: {description: "The days with recorded time in the period, the earliest first."}
+    - field: api.workspace.v1.WorkedTime.WorkedDay.date
+      option: {description: As YYYY-MM-DD.}
+    - field: api.workspace.v1.WorkedTime.WorkedWeek.start_date
+      option: {description: "As YYYY-MM-DD. The first week can begin before the period, and counts only what lies in it."}
+    - field: api.workspace.v1.Timesheet.Row.person
+      option: {description: "Absent for deleted accounts, which share a row in each project."}
+    - field: api.workspace.v1.Timesheet.PersonTotal.person
+      option: {description: Absent for deleted accounts.}
+    - field: api.workspace.v1.Timesheet.ItemTime.seconds
+      option: {description: The recorded time that the report counts.}
+    - field: api.workspace.v1.Timesheet.ItemTime.recorded_seconds
+      option: {description: "All recorded time on the work item that the caller may view, whatever the period and the person. The estimate is compared with it."}
+    - field: api.workspace.v1.Timesheet.ItemTime.estimate
+      option: {description: "Absent without an estimate, and when the caller may not view it."}
+    - field: api.workspace.v1.Timesheet.Estimate.label
+      option: {description: "The value of the scale, such as 5 or L."}
+    - field: api.workspace.v1.Timesheet.Estimate.unit
+      option: {description: "What the scale counts. Absent for sizes and custom values.", enum: [POINTS, HOURS, DAYS]}
+    - field: api.workspace.v1.Timesheet.Estimate.seconds
+      option: {description: "The estimate as time. Absent when it is none, because points, sizes and custom values are never converted."}
+    - field: api.workspace.v1.Timesheet.Estimate.difference_seconds
+      option: {description: "recordedSeconds without the estimate, below 0 for less than that. Absent like seconds."}
+    - field: api.workspace.v1.TimesheetExportView.format
+      option: {enum: [csv, xlsx, pdf]}
+    - field: api.workspace.v1.TimesheetExportView.first_weekday
+      option: {description: "The first day of the weeks.", enum: [monday, saturday, sunday]}
+    - field: api.workspace.v1.TimesheetExportView.state
+      option: {enum: [pending, ready, failed]}
+    - field: api.workspace.v1.TimesheetExportView.failure
+      option: {description: "Why there is no file. TOO_LARGE for more rows than the installation allows, ACCESS_LOST when the caller lost timesheet.export before it was there. Present only for failed.", enum: [TOO_LARGE, ACCESS_LOST, GENERATION_FAILED]}
+    - field: api.workspace.v1.TimesheetExportView.size_bytes
+      option: {type: [INTEGER], format: int64, description: "Present only for ready."}
+    - field: api.workspace.v1.TimesheetExportView.generated_at
+      option: {description: "The moment whose time entries the file shows. Present only for ready."}
+    - field: api.workspace.v1.TimesheetExportView.expires_at
+      option: {description: When the export goes with its file.}
+    - field: api.workspace.v1.TimesheetDownload.url
+      option: {description: "A signed link for one GET request to the object storage. Whoever has it can read the file, so keep it out of logs."}
+    - field: api.workspace.v1.ListRecurringWorkItemsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListRecurringWorkItemsRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.GetRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetRecurringWorkItemRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PreviewRecurringWorkItemRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreateRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateRecurringWorkItemRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.PauseRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PauseRecurringWorkItemRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.ResumeRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ResumeRecurringWorkItemRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteRecurringWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteRecurringWorkItemRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.ListRecurringWorkItemOccurrencesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListRecurringWorkItemOccurrencesRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.RetryRecurringWorkItemOccurrenceRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RetryRecurringWorkItemOccurrenceRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.RetryRecurringWorkItemOccurrenceRequest.occurrence_id
+      option: *uuid
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.id
+      option: *uuid
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.Item.id
+      option: *uuid
+    - field: api.workspace.v1.ListRecurringWorkItemOccurrencesRequest.limit
+      option: {description: Occurrences per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.state
+      option: {enum: [created, failed]}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.scheduled
+      option: {description: "The date for which the work item is, in the time zone that the schedule had when it was due."}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.item
+      option: {description: "Absent for a failure, once the work item is deleted, and when the caller may not view it."}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.failure
+      option: {description: Why there is no work item. Only for failed.}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.attempted_at
+      option: {description: When the schedule last tried to create the work item.}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.Failure.reason
+      option:
+        description: >-
+          RESPONSIBLE_DELETED and RESPONSIBLE_NOT_MEMBER are about the responsible person, whose account is gone, or who left the workspace or has no Staff identity. PERMISSION_LOST says that they may no
+          longer manage schedules in the list or create this work item there. LIST_UNAVAILABLE is a list in the Trash. VALUES_REFUSED is about the values of the schedule, of which fields names those that
+          are not possible or missing.
+        enum: [RESPONSIBLE_DELETED, RESPONSIBLE_NOT_MEMBER, PERMISSION_LOST, LIST_UNAVAILABLE, PROJECT_ARCHIVED, LIST_WITHOUT_WORKFLOW, VALUES_REFUSED]
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.Failure.fields
+      option: {description: The fields that VALUES_REFUSED is about and that the caller may view.}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.Failure.has_hidden_fields
+      option: {description: "Whether there are fields that the caller may not view, or that the responsible person may not."}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.RefusedField.key
+      option: {description: "The key of a field of the work item, such as labels, or of a custom field."}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.RefusedField.name
+      option: {description: The name of a custom field. Absent for any other field and for a deleted one.}
+    - field: api.workspace.v1.RecurringWorkItemOccurrence.RefusedField.is_missing
+      option: {description: Whether the field is required and has no value. Otherwise its value is not possible.}
+    - field: api.workspace.v1.RecurringWorkItemView.id
+      option: *uuid
+    - field: api.workspace.v1.RecurringWorkItemView.List.id
+      option: *uuid
+    - field: api.workspace.v1.RecurringWorkItemView.List.project_id
+      option: *uuid
+    - field: api.workspace.v1.RecurringWorkItemView.Person.id
+      option: *uuid
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.updated_at
+      option: {description: "The updatedAt of the schedule that the caller saw. Send it exactly as received."}
+    - field: api.workspace.v1.PauseRecurringWorkItemRequest.updated_at
+      option: {description: "The updatedAt of the schedule that the caller saw. Send it exactly as received."}
+    - field: api.workspace.v1.ResumeRecurringWorkItemRequest.updated_at
+      option: {description: "The updatedAt of the schedule that the caller saw. Send it exactly as received."}
+    - field: api.workspace.v1.Recurrence.pattern
+      option: {description: "Monthly and quarterly use day, quarterly also quarterMonth, weekly uses weekdays, and custom recurs every interval units.", enum: [daily, weekly, monthly, quarterly, custom]}
+    - field: api.workspace.v1.Recurrence.weekdays
+      option: {description: "For weekly and for custom with weeks. An empty list is none."}
+    - field: api.workspace.v1.Recurrence.day
+      option: {description: "The day of the month from 1 to 31, for monthly, quarterly and custom with months. In a shorter month its last day counts."}
+    - field: api.workspace.v1.Recurrence.quarter_month
+      option: {description: "The first, second or third month of each quarter of the calendar, for quarterly."}
+    - field: api.workspace.v1.Recurrence.interval
+      option: {description: "Every how many units it recurs from the start date, 1 to 365, for custom."}
+    - field: api.workspace.v1.Recurrence.unit
+      option: {description: "For custom. The first week begins on the start date, whatever weekday that is. Of a month the calendar counts.", enum: [day, week, month]}
+    - field: api.workspace.v1.RecurringDate.local_time
+      option: {description: "The date and time that the clocks in the time zone show, such as 2040-03-14T09:30."}
+    - field: api.workspace.v1.RecurringDate.utc_offset
+      option: {description: "How far these clocks are from UTC then, such as +02:00."}
+    - field: api.workspace.v1.RecurringWorkItemView.time_zone
+      option: {description: The IANA name of the time zone in which the dates and the time count.}
+    - field: api.workspace.v1.RecurringWorkItemView.start_date
+      option: {description: As YYYY-MM-DD.}
+    - field: api.workspace.v1.RecurringWorkItemView.end_date
+      option: {description: "The last day on which it can recur, as YYYY-MM-DD. Empty for no end."}
+    - field: api.workspace.v1.RecurringWorkItemView.time_of_day
+      option: {description: "As HH:MM."}
+    - field: api.workspace.v1.RecurringWorkItemView.values
+      option: {description: What the work items start with. Those in fields that the caller may not view are missing.}
+    - field: api.workspace.v1.RecurringWorkItemView.has_hidden_values
+      option: {description: Whether there are values that the caller may not view.}
+    - field: api.workspace.v1.RecurringWorkItemView.next
+      option: {description: When the next work item is due. Absent while the schedule is paused and after its last date.}
+    - field: api.workspace.v1.RecurringWorkItemView.responsible
+      option: {description: "With whose access the schedule creates work items: who last saved or resumed it. Absent once the account is deleted."}
+    - field: api.workspace.v1.RecurringWorkItemView.List.is_available
+      option: {description: False while the list is in the Trash.}
+    - field: api.workspace.v1.PreviewRecurringWorkItemRequest.values
+      option: {description: Without them nothing checks them.}
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.end_date
+      option: {description: Empty for no end.}
+    - field: api.workspace.v1.UpdateRecurringWorkItemRequest.values
+      option: {description: "They replace all former ones, except those that the caller may not view."}
     - field: api.workspace.v1.PreviewWorkItemMoveRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.PreviewWorkItemMoveRequest.list_id

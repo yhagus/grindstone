@@ -33,7 +33,7 @@ changes. Run the database commands in `app`. Tests, checks and generators run on
 - Schema: `docker compose exec app make db-status`, `docker compose exec app make db-rollback`.
 - Deployment: `make up`, `make down` and the `make deploy-*` targets act on the deployment only, never on
   development. Mail capture and monitoring in development are the Compose profiles `mail` and `observability`.
-- Test: `make test` runs every Go test and needs Docker and, for the browser tests, the tools of `web/`. One suite: `go test -count=1 ./tests/migration`.
+- Test: `make test` runs every Go test and needs Docker and, for `tests/browser` and `tests/editor`, the tools of `web/`. One suite: `go test -count=1 ./tests/migration`.
 - Fix: `make fmt` and `make imports`.
 - Verify: `make check` runs the format, version pin, test integrity, import, vet, lint, vulnerability and
   generated code checks, and `make web-check` for the web application. `make ci` adds the tests,

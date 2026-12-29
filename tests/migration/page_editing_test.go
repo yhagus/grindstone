@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -47,6 +48,7 @@ func testPageEditing(t *testing.T, redis tc.Container) {
 	t.Run("written by the application", func(t *testing.T) { testApplicationPageContent(t, a) })
 	t.Run("trash", func(t *testing.T) { testTrashedPageContent(t, a) })
 	t.Run("traces", func(t *testing.T) { testPageTraces(t, a) })
+	t.Run("edits without a pause", func(t *testing.T) { testPageFlood(t, a) })
 }
 
 // pageTeam is a team with a page in a project, and a member who may edit it.
@@ -1030,5 +1032,71 @@ func testPageTraces(t *testing.T, a identityAdmin) {
 	}
 	if !strings.Contains(logs, "operation=page_live method=GET path=/api/v1/workspaces/"+s.w.ID+"/pages/"+s.page.ID+"/live status=101") || !strings.Contains(logs, "page edit refused") {
 		t.Errorf("the log lacks the connections:\n%s", logs)
+	}
+}
+
+// testPageFlood ends the rights of people while they write on many pages at once. Their edits overlap, so
+// without an order among the locks there is never a moment for the revocation, which then times out.
+func testPageFlood(t *testing.T, a identityAdmin) {
+	const pages = 10
+	s := a.newPageTeam(t, "editing-flood")
+	member, guest := s.roles(t)["Member"], s.roles(t)["Guest"]
+	secondID, second := s.team.member(t, "editing-flood-second", member)
+	type writer struct {
+		*editor
+		page wikiPage
+	}
+	var writers []writer
+	for _, token := range []string{s.member, second} {
+		for range pages {
+			p := s.newPage(t, s.owner, "Busy", inProject(s.project))
+			e := s.openEditor(t, a.base, token, p)
+			e.save(t, paragraph("a"))
+			writers = append(writers, writer{e, p})
+		}
+	}
+	var writing [2]sync.WaitGroup
+	begun := make(chan struct{}, len(writers))
+	for i, w := range writers {
+		// Each goes on until the server refuses an edit or ends the connection.
+		writing[i/pages].Go(func() {
+			tick := time.NewTicker(17 * time.Millisecond) // The limit is 60 messages a second.
+			defer tick.Stop()
+			for stored := 0; ; stored++ {
+				if stored == 3 {
+					begun <- struct{}{}
+				}
+				update := protocol.EncodeSyncMessage(protocol.EncodeUpdate(changed(t, w.doc, typed(0, 0, "a"))))
+				if w.socket.WriteMessage(websocket.BinaryMessage, update) != nil {
+					return
+				}
+				for w.answers = nil; len(w.answers) == 0; {
+					if w.receive(t) != nil {
+						return
+					}
+				}
+				if w.answers[0] != "stored" {
+					return
+				}
+				<-tick.C
+			}
+		})
+	}
+	for range writers {
+		select {
+		case <-begun:
+		case <-time.After(liveLimit):
+			t.Fatal("not everybody could write")
+		}
+	}
+
+	s.replace(t, s.owner, s.w.ID, secondID, []workspaceRole{guest}, []workspaceRole{member}, 200, "")
+	writing[1].Wait()
+	apiHTTP(t, a.base, "POST", "auth/logout", "", s.member, 204, "")
+	writing[0].Wait()
+	for _, w := range writers {
+		if got := s.contentOf(t, s.owner, w.page); got.Revision < 4 || len(got.Text) != got.Revision {
+			t.Errorf("the page has %d letters at revision %d, want one for each stored edit", len(got.Text), got.Revision)
+		}
 	}
 }

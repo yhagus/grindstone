@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"grindstone/internal/biz"
 )
@@ -198,8 +197,11 @@ func (w workspaceWriter) DeletionWorkspace(ctx context.Context, id string) (stri
 }
 
 func (w workspaceWriter) LockWorkspaceForCleanup(ctx context.Context, id string) error {
-	recordOf(w.tx).noteWorkspace(id)
-	return w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Take(&workspace{}).Error
+	found, err := lockWorkspace(w.tx.WithContext(ctx), id)
+	if err == nil && !found {
+		return gorm.ErrRecordNotFound
+	}
+	return err
 }
 
 func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id string) ([]string, error) {

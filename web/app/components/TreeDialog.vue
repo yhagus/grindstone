@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pageMessages } from "~/messages/pages";
 import { treeMessages } from "~/messages/tree";
 
 /**
@@ -6,6 +7,7 @@ import { treeMessages } from "~/messages/tree";
  * When what it is about is gone, it says so in place of the form.
  */
 const messages = useMessages(treeMessages);
+const pageTexts = useMessages(pageMessages);
 const { tree } = useWorkspaceTree();
 const workspace = useOpenWorkspace();
 const { subject } = useTreeDialog();
@@ -23,7 +25,7 @@ const entry = computed(() => {
   return found?.isPathOnly ? undefined : found;
 });
 const node = computed(() => (entry.value && isReachedNode(entry.value) ? entry.value : undefined));
-const createdKind = computed<NodeKind | undefined>(() => {
+const createdKind = computed<"folder" | "list" | undefined>(() => {
   if (subject.value?.task === "create-folder") return "folder";
   return subject.value?.task === "create-list" ? "list" : undefined;
 });
@@ -38,6 +40,10 @@ const texts = computed(() => {
   if (createdKind.value && entry.value) {
     return { title: create[createdKind.value], detail: create.detail(nameEntry(entry.value)) };
   }
+  if (subject.value?.task === "create-page" && entry.value) {
+    const { title, detail } = pageTexts.value.create;
+    return { title, detail };
+  }
   if (subject.value?.task === "rename" && entry.value) {
     return { title: rename.title(entry.value.name), detail: rename.detail };
   }
@@ -51,7 +57,8 @@ const texts = computed(() => {
     return { title: move.title(node.value.name), detail: move.access[node.value.kind] };
   }
   if (subject.value?.task === "share" && node.value) {
-    return { title: share.title(node.value.name), detail: share.detail };
+    const { detail } = node.value.kind === "page" ? pageTexts.value.sharing : share;
+    return { title: share.title(node.value.name), detail };
   }
   if (subject.value?.task === "restrict" && node.value) {
     return { title: restrict.title(node.value.name), detail: restrict.detail };
@@ -80,6 +87,13 @@ function finish(text: string): void {
 function handleCreated(container: ReachedEntry, name: string): void {
   if (tree.value) revealContainer(tree.value, container);
   finish(messages.value.create.done(name));
+}
+
+/** Whoever adds a page goes on with it, so it opens. */
+async function handlePageCreated(id: string, name: string): Promise<void> {
+  const wasOpen = isOpen.value;
+  finish(messages.value.create.done(name));
+  if (wasOpen && workspace.value) await navigateTo(toNodePath(workspace.value.slug, "page", id));
 }
 
 function handleMoved(name: string, destination?: string): void {
@@ -123,6 +137,12 @@ watch(isOpen, (isOpening) => {
           :container="entry"
           @created="handleCreated(entry, $event.name)"
         />
+        <PageCreateForm
+          v-else-if="subject?.task === 'create-page'"
+          :tree="tree"
+          :container="entry"
+          @created="handlePageCreated($event.id, $event.title)"
+        />
         <TreeRenameForm
           v-else-if="subject?.task === 'rename'"
           :workspace-id="tree.workspaceId"
@@ -147,6 +167,13 @@ watch(isOpen, (isOpening) => {
           :tree="tree"
           :node="node"
           @moved="handleMoved(node.name, $event)"
+        />
+        <PageSharing
+          v-else-if="node?.kind === 'page' && subject?.task === 'share'"
+          :key="node.id"
+          :tree="tree"
+          :page="node"
+          @saved="finish(pageTexts.sharing.done(node.name))"
         />
         <FolderSharing
           v-else-if="workspace && node && subject?.task === 'share'"

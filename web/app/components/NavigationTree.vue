@@ -3,9 +3,9 @@ import { commonMessages } from "~/messages/common";
 import { treeMessages } from "~/messages/tree";
 
 /**
- * The projects of the open workspace with their folders and lists. Tab leads to one row and its buttons,
+ * The projects of the open workspace with their folders, lists and pages. Tab leads to one row and its buttons,
  * and the arrow keys, Home and End move between the rows. A right click, the menu key and a button open
- * the menu of a row. Folders and lists can be dragged, and the menu moves them too.
+ * the menu of a row. All but the projects can be dragged, and the menu moves them too.
  */
 const common = useMessages(commonMessages);
 const messages = useMessages(treeMessages);

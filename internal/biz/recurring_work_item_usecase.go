@@ -46,9 +46,7 @@ func (uc RecurringItemUsecase) List(ctx context.Context, actor Actor, workspaceI
 		manages := func(scopeID string) bool { return state.Decide(actor.UserID, scopeID).Allows(ManageRecurringItems) }
 		allowed := false
 		if listID == "" {
-			for id := range state.Scopes {
-				allowed = allowed || manages(id)
-			}
+			allowed = state.managesRecurringItems(actor.UserID)
 		} else {
 			list, err := r.Node(ctx, workspace.ID, ListNode, listID)
 			if err != nil {

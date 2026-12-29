@@ -3,7 +3,7 @@ package timesheet
 import (
 	"bytes"
 	"encoding/csv"
-	"strings"
+	"regexp"
 )
 
 // byteOrderMark tells spreadsheet programs that a CSV file is UTF-8.
@@ -43,11 +43,15 @@ func renderCSV(l layout) ([]byte, error) {
 	return out.Bytes(), w.Error()
 }
 
-// harmless returns s as a text that no spreadsheet program takes for a formula. Some read the
-// wide forms of the signs like the usual ones.
+// formula finds the signs that begin a formula where a cell can begin: at the start of a text, and
+// after a semicolon, which separates the cells where a comma marks decimals. Such a program does
+// not take the quotes in the middle of a cell for the end of one, but can skip them at its start.
+// Some read the wide forms of the signs like the usual ones.
+var formula = regexp.MustCompile(`(^\pZ*|;[\pZ"]*)([=+\-@＝＋－＠])`)
+
+// harmless returns s, a text of plain, with a ' before each sign that a spreadsheet program could
+// take for the start of a formula, whether it separates cells by commas, semicolons or tabs. plain
+// leaves no tab in a text, and a comma counts only outside the quotes of the file.
 func harmless(s string) string {
-	if strings.IndexAny(strings.TrimSpace(s), "=+-@＝＋－＠") == 0 {
-		return "'" + s
-	}
-	return s
+	return formula.ReplaceAllString(s, "$1'$2")
 }

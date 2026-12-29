@@ -13,6 +13,10 @@ For example, Velodiva's Documentation folder can contain a Business Requirements
 | Restricted | People explicitly selected for the page |
 | Published | Readers with the public link, after an authorized user publishes the page |
 
+A child page inherits from the page above it, so nothing below a private page is open to the folder. The nearest private or restricted page decides alone, as the nearest scope with an assignment does for roles. Its audience replaces the roles in both directions: a selected member needs no role in the folder, and an Admin who is not selected cannot open the page. A move keeps the choice made for a page, while an inheriting page follows its new place. Changing an audience that way needs the right to share, because it is a change of who can read.
+
+The owner may do everything with their page while they can open it. Others can hand out only what they hold on it, and only the owner can make it private, so that nobody takes a page away from its author.
+
 Control viewing, commenting, editing, sharing and deletion separately. Publishing requires both [installation-wide enablement and explicit permission](0004-separate-dashboard-identities-from-scoped-roles.md#public-sharing). Apply [access checks](0004-separate-dashboard-identities-from-scoped-roles.md#inheritance-and-sharing) to the content a viewer opens through a link or reference.
 
 ## Editing and recovery

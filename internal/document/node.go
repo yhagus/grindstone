@@ -161,8 +161,6 @@ func canonical(n biz.PageNode) biz.PageNode {
 	return out
 }
 
-func same(a, b biz.PageNode) bool { return reflect.DeepEqual(a, b) }
-
 // insert adds canonical nodes to p from the index at on.
 func insert(txn *ygo.TransactionMut, p parent, at uint64, content []biz.PageNode) error {
 	var text *ygo.XmlText

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -144,7 +145,11 @@ func (w workspaceWriter) AddPageUpdate(ctx context.Context, pageID string, u biz
 	if err := tx.Exec("INSERT INTO page_updates (page_id, revision, body) VALUES (?, ?, ?)", pageID, u.Revision, u.Body).Error; err != nil {
 		return err
 	}
-	return tx.Exec("UPDATE page_documents SET revision = ?, pending_bytes = pending_bytes + ?, unsettled = true WHERE page_id = ?", u.Revision, len(u.Body), pageID).Error
+	return tx.Exec(`UPDATE page_documents SET revision = @revision, pending_bytes = pending_bytes + @bytes, unsettled = true,
+			unversioned_since = COALESCE(unversioned_since, @now),
+			unversioned_by = CASE WHEN CAST(@author AS uuid) IS NULL OR CAST(@author AS uuid) = ANY(unversioned_by) THEN unversioned_by ELSE unversioned_by || CAST(@author AS uuid) END
+		WHERE page_id = @page`,
+		map[string]any{"page": pageID, "revision": u.Revision, "bytes": len(u.Body), "author": nullable(u.AuthorID), "now": time.Now().UTC()}).Error
 }
 
 // UnsettledPages implements biz.PageUpkeepRepo.

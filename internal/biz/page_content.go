@@ -16,8 +16,8 @@ type PageDocument interface {
 	// anything else, and ErrMissingUpdates when the update builds on others that the document
 	// lacks. It does not check the content.
 	Apply(update []byte) (PageEdit, error)
-	// Replace changes the content to a valid one. It leaves the blocks alone that stay at the
-	// beginning and at the end, so that cursors and concurrent edits there survive.
+	// Replace changes the content to a valid one. It leaves the blocks at the top alone that stay
+	// the same, so that cursors and concurrent edits there survive.
 	Replace(content PageNode) (PageEdit, error)
 	// Vector tells another replica which updates the document has, and Missing returns what a
 	// replica with that vector lacks. Missing wraps ErrMalformedUpdate for any other bytes.
@@ -36,6 +36,11 @@ type PageEdit struct {
 	Update []byte
 	// Clients are the IDs of the replicas that wrote the new content. A deletion names none.
 	Clients []uint64
+	// Buried is set by PageDocument.Apply when a part of the new content is gone at once: somebody had
+	// deleted its place, or the edit deletes it itself.
+	Buried bool
+	// Removed is set by PageDocument.Replace when blocks went away, with what others write in them later.
+	Removed bool
 }
 
 var (
@@ -53,6 +58,9 @@ var (
 type PageUpdate struct {
 	Revision int64
 	Body     []byte
+	// AuthorID is the user who made it, and empty for the application. Only
+	// PageUpdateWriter.AddPageUpdate cares: the next version of the page names them.
+	AuthorID string
 }
 
 // PageUpdateReader reads the stored documents of pages.
@@ -76,6 +84,8 @@ type PageUpdateWriter interface {
 	// AddPageUpdate stores the next update and announces it to every replica of the API once
 	// the transaction is committed. Call it with the document locked.
 	AddPageUpdate(ctx context.Context, pageID string, u PageUpdate) error
+	// AddPageReplacement stores what PageRecoverer needs. Call it with the document locked.
+	AddPageReplacement(ctx context.Context, pageID string, r PageReplacement) error
 }
 
 // PageContentSnapshot reads the content of pages and what decides access to it at one moment.
@@ -96,6 +106,7 @@ type PageContentWriter interface {
 	PageAccessReader
 	ProjectReader
 	PageUpdateWriter
+	PageRecoverer
 	// ShareSession reports whether the session can go on under its identity, and keeps it from
 	// ending until the transaction ends. Call it after LockStaff.
 	ShareSession(ctx context.Context, session LiveSession) (bool, error)
@@ -122,6 +133,10 @@ type PageContent struct {
 type PageContents struct {
 	// Open returns an empty document.
 	Open func() PageDocument
+	// Recover returns what was lost of an update that arrived after the replacement, and nothing when the
+	// replacement took nothing of it away. earlier returns the other updates since the replacement, on which
+	// the late one can build.
+	Recover func(r PageReplacement, late PageUpdate, earlier func() ([]PageUpdate, error)) (PageRecovery, error)
 	// MaxBytes limits PageDocument.State.
 	MaxBytes int
 }
@@ -155,7 +170,8 @@ func (c PageContents) Read(ctx context.Context, r PageUpdateReader, pageID strin
 
 // Write makes content that of the page, as one more change after those that are stored. Everybody
 // who has the page open receives it once the transaction is committed, and it is merged with what
-// they write meanwhile. Content that the page has already changes nothing.
+// they write meanwhile. What they write in a block that the change removes becomes a version of
+// its own, see PageRecovery. Content that the page has already changes nothing.
 //
 // Call Write in a transaction after LockForChange and after RequirePage returned page. It
 // returns an error that wraps ErrInvalidPageContent for content that no editor shows, and
@@ -171,6 +187,7 @@ func (c PageContents) Write(ctx context.Context, w PageUpdateWriter, page Page, 
 	if err != nil {
 		return PageContent{}, err
 	}
+	before := doc.State()
 	edit, err := doc.Replace(content)
 	if err != nil {
 		return PageContent{}, err
@@ -188,6 +205,11 @@ func (c PageContents) Write(ctx context.Context, w PageUpdateWriter, page Page, 
 		revision++
 		if err := w.AddPageUpdate(ctx, page.ID, PageUpdate{Revision: revision, Body: edit.Update}); err != nil {
 			return PageContent{}, err
+		}
+		if edit.Removed {
+			if err := w.AddPageReplacement(ctx, page.ID, PageReplacement{Revision: revision, Before: before, Change: edit.Update}); err != nil {
+				return PageContent{}, err
+			}
 		}
 	}
 	saved, err := doc.Content()

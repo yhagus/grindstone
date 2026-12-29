@@ -174,6 +174,8 @@ var tableEffects = map[string]tableEffect{
 
 	"pages": pageEffect, "page_people": pageEffect,
 	// noteDocument describes what is on a page. The rest nobody sees.
+	// The writers of versions name the page in the record.
+	"page_versions":  noEffect,
 	"page_documents": noEffect, "page_updates": noEffect, "page_clients": noEffect, "page_texts": noEffect,
 
 	"work_items": itemEffect, "work_item_assignees": itemEffect, "work_item_labels": itemEffect, "work_item_keys": itemEffect,

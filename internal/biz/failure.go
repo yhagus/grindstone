@@ -125,6 +125,12 @@ const (
 	// PageChanged rejects a change that started from an earlier state of the page, and a
 	// place before a page that the actor does not see there.
 	PageChanged Failure = "PAGE_CHANGED"
+	// PageVersionNamed rejects a name for what is on the page now when the latest version holds
+	// that under another name.
+	PageVersionNamed Failure = "PAGE_VERSION_NAMED"
+	// PageVersionUnusable rejects the restoration of a version that a page cannot hold any more,
+	// after the limit of its size was lowered or what it can contain was narrowed.
+	PageVersionUnusable Failure = "PAGE_VERSION_UNUSABLE"
 	// UnknownPagePlace rejects a place for a page that is no project, folder or page which
 	// the actor can open. It does not say why.
 	UnknownPagePlace Failure = "UNKNOWN_PAGE_PLACE"

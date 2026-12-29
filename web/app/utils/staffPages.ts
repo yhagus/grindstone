@@ -7,6 +7,7 @@ import {
   KeyRound,
   LayoutDashboard,
   ListTodo,
+  Repeat,
   Settings,
   Shapes,
   ShieldCheck,
@@ -151,6 +152,14 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         label: defineMessages({ en: "Custom fields", id: "Bidang khusus" }),
         icon: TextCursorInput,
         visibleTo: ["field.manage"],
+      },
+      {
+        id: "recurring-work-items",
+        path: "/recurring-work-items",
+        label: defineMessages({ en: "Recurring work items", id: "Item kerja berulang" }),
+        icon: Repeat,
+        visibleTo: [MANAGE_RECURRING_WORK_ITEMS],
+        visibleAnywhereTo: [MANAGE_RECURRING_WORK_ITEMS],
       },
       {
         id: "access",

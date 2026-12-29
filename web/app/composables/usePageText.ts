@@ -1,4 +1,4 @@
-import { until, useEventListener } from "@vueuse/core";
+import { until, useEventListener, useOnline } from "@vueuse/core";
 
 import { createPageSession } from "~/utils/pageSession";
 import type { PageDocument, PageSessionState } from "~/utils/pageSession";
@@ -19,6 +19,8 @@ interface PageText {
   document: Readonly<Ref<PageDocument>>;
   status: ComputedRef<PageStatus>;
   participants: Readonly<Ref<readonly PageParticipant[]>>;
+  /** Tries at once to connect, instead of at the next attempt. */
+  retry(): void;
   /** Gives up what is unsaved and loads the page again. */
   startOver(): void;
   /** Waits a moment for edits that are on their way. */
@@ -45,7 +47,8 @@ export function usePageText(workspaceId: string, pageId: string): PageText {
   const state = shallowRef(session.state);
   const document = shallowRef(session.document);
   const participants = shallowRef<readonly PageParticipant[]>([]);
-  const status = computed(() => findPageStatus(state.value));
+  const isOnline = useOnline();
+  const status = computed(() => findPageStatus(state.value, isOnline.value));
 
   function readSession(): void {
     state.value = session.state;
@@ -108,6 +111,7 @@ export function usePageText(workspaceId: string, pageId: string): PageText {
     document,
     status,
     participants,
+    retry: session.resume,
     startOver: session.startOver,
     finishSaving,
   };

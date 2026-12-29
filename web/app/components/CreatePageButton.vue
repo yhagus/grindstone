@@ -3,8 +3,10 @@ import { FilePlus } from "@lucide/vue";
 
 import { pageMessages } from "~/messages/pages";
 
-/** Opens the form for a new page, as an entry of a menu beside `<CreateWorkItemButton>`. */
-/** Sent before the form opens, for the menu to close and to take the focus back. */
+/**
+ * Opens the form for a new page, as an entry of a menu beside `<CreateWorkItemButton>`. It sends `open` before
+ * that, for the menu to close and to take the focus back.
+ */
 const emit = defineEmits<{ open: [] }>();
 
 const messages = useMessages(pageMessages);

@@ -5,7 +5,7 @@ import { refDebounced } from "@vueuse/core";
 
 import { pageTextMessages } from "~/messages/pageText";
 import { hasUnknownContent, listPageExtensions, PAGE_FIELD } from "~/utils/pageExtensions";
-import { needsAction } from "~/utils/pageStatus";
+import { isKeptFromLoading, needsAction } from "~/utils/pageStatus";
 
 /**
  * The text of a page, which several people can write at once. It is saved by itself. The connection decides
@@ -14,25 +14,32 @@ import { needsAction } from "~/utils/pageStatus";
 const props = defineProps<{ workspaceId: string; workspaceSlug: string; pageId: string }>();
 
 const messages = useMessages(pageTextMessages);
-const { state, document, status, participants, startOver, finishSaving } = usePageText(
+const { state, document, status, participants, retry, startOver, finishSaving } = usePageText(
   props.workspaceId,
   props.pageId,
 );
+/** The files of the text. Its edits report themselves in `state`. */
+const isUploading = collectUnsavedEdits();
 const titleId = useId();
 const title = useTemplateRef("title");
 const editor = useTemplateRef("editor");
+const obstacle = useTemplateRef<HTMLElement>("obstacle");
 const copyResult = ref<"copied" | "notCopied">();
 
 const canEdit = computed(() => state.value.access === "edit" && state.value.connection !== "ended");
-const detail = computed(() =>
-  status.value in messages.value.details
+const detail = computed(() => {
+  if (status.value === "misunderstood" && !state.value.isLoaded) return messages.value.notOpened;
+  return status.value in messages.value.details
     ? messages.value.details[status.value as keyof typeof messages.value.details]
-    : undefined,
-);
+    : undefined;
+});
 
 /** A short interruption must not move the text down under the cursor. */
 const DETAIL_DELAY_MS = 3_000;
 const lastingStatus = refDebounced(status, DETAIL_DELAY_MS);
+const isKept = computed(() => isKeptFromLoading(status.value));
+const isKeptForLong = refDebounced(isKept, DETAIL_DELAY_MS);
+const hasObstacle = computed(() => isKept.value && isKeptForLong.value);
 
 const schema = getSchema(listPageExtensions());
 /** Whether a later version of the application wrote something that this one would delete for everybody. */
@@ -47,6 +54,31 @@ watch(
 
 watch(status, () => {
   copyResult.value = undefined;
+});
+
+/** Whether the attempt that the user asked for is still going on. */
+const isRetrying = ref(false);
+function handleRetry(): void {
+  retry();
+  isRetrying.value = state.value.connection === "connecting";
+}
+watch(
+  () => state.value.connection,
+  (connection) => {
+    if (connection !== "connecting") isRetrying.value = false;
+  },
+);
+// The button for another attempt goes away with a success, and the focus with it.
+watch(status, async () => {
+  if (!obstacle.value?.contains(window.document.activeElement)) return;
+  await nextTick();
+  if (!obstacle.value) title.value?.focus();
+});
+
+const leaveDetail = computed(() => {
+  const { leave, leaveFiles } = messages.value;
+  if (!isUploading.value) return leave;
+  return state.value.hasUnsavedEdits ? `${leave} ${leaveFiles}` : leaveFiles;
 });
 
 async function copyText(): Promise<void> {
@@ -75,7 +107,7 @@ function handleStartOver(): void {
       <p class="font-semibold">{{ messages.unavailable.title }}</p>
       <p class="text-sm text-muted-foreground">{{ messages.unavailable.detail }}</p>
       <Button variant="outline" class="touch-target" @click="handleStartOver">
-        {{ messages.unavailable.retry }}
+        {{ messages.retry }}
       </Button>
     </div>
 
@@ -90,17 +122,36 @@ function handleStartOver(): void {
         <AlertDescription>
           <p>{{ detail }}</p>
           <div class="mt-2 flex flex-wrap items-center gap-2">
-            <Button v-if="!isOutdated" variant="outline" class="touch-target" @click="copyText">
+            <Button
+              v-if="state.isLoaded && !isOutdated"
+              variant="outline"
+              class="touch-target"
+              @click="copyText"
+            >
               {{ messages.copy }}
             </Button>
             <Button variant="outline" class="touch-target" @click="handleStartOver">
-              {{ messages.startOver }}
+              {{ state.isLoaded || state.hasUnsavedEdits ? messages.startOver : messages.retry }}
             </Button>
             <p role="status" class="text-foreground">{{ copyResult && messages[copyResult] }}</p>
           </div>
         </AlertDescription>
       </Alert>
-      <p v-else-if="detail && lastingStatus === status" class="text-sm text-muted-foreground">
+      <div v-else-if="hasObstacle" ref="obstacle" class="min-h-64 space-y-3">
+        <p class="text-sm">{{ detail }}</p>
+        <Button
+          variant="outline"
+          class="touch-target aria-disabled:opacity-50"
+          :aria-disabled="isRetrying"
+          @click="handleRetry"
+        >
+          {{ isRetrying ? messages.retrying : messages.retry }}
+        </Button>
+      </div>
+      <p
+        v-else-if="state.isLoaded && detail && lastingStatus === status"
+        class="text-sm text-muted-foreground"
+      >
         {{ detail }}
       </p>
 
@@ -118,14 +169,18 @@ function handleStartOver(): void {
         :page-id="pageId"
         @outdated="isOutdated = true"
       />
-      <p v-else role="status" class="min-h-64 text-sm text-muted-foreground">
+      <p
+        v-else-if="!hasObstacle && !needsAction(status)"
+        role="status"
+        class="min-h-64 text-sm text-muted-foreground"
+      >
         {{ messages.loading }}
       </p>
     </template>
 
     <LeaveConfirmation
-      :is-edited="state.hasUnsavedEdits"
-      :detail="messages.leave"
+      :is-edited="state.hasUnsavedEdits || isUploading"
+      :detail="leaveDetail"
       :finish-saving="finishSaving"
     />
   </section>

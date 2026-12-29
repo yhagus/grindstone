@@ -76,6 +76,7 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
 const { destination: destinationError, problem } = useTreeErrors(
   error,
   () => messages.value.move.changedMeanwhile,
+  () => true,
 );
 </script>
 

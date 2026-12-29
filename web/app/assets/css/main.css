@@ -558,16 +558,16 @@
     color: var(--muted-foreground);
   }
   :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag, .hljs-section) {
-    color: light-dark(#5a43d6, #a89fff);
+    color: var(--theme-text);
   }
   :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-symbol, .hljs-bullet) {
-    color: light-dark(#18794e, #3dd68c);
+    color: var(--success-text);
   }
   :is(.hljs-title, .hljs-name, .hljs-link, .hljs-selector-id, .hljs-selector-class) {
     color: light-dark(#0b68cb, #91caff);
   }
   :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-built_in) {
-    color: light-dark(#915930, #ffcc4d);
+    color: var(--warning-text);
   }
   :is(.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-deletion) {
     color: light-dark(#cb1d63, #ff8589);

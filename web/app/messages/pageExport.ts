@@ -40,25 +40,25 @@ export const pageExportMessages = defineMessages({
     action: "Ekspor ke Markdown atau PDF",
     title: (name: string) => `Ekspor ${name}`,
     detail:
-      "Mengunduh teks halaman ini yang sudah disimpan sebagai file. Halaman di bawahnya tidak disertakan.",
+      "Mengunduh teks halaman ini yang sudah disimpan sebagai berkas. Halaman di bawahnya tidak disertakan.",
     format: "Format",
     formats: { markdown: "Markdown", pdf: "PDF" },
     omissions: {
-      title: "Yang tidak ada di dalam file",
-      markdown: "Gambar, video, dan file hanya muncul sebagai nama, dan garis bawah dihilangkan.",
-      pdf: "Video dan file hanya muncul sebagai nama. Emoji dan beberapa aksara, seperti Tionghoa dan Arab, muncul sebagai kode. Markdown mempertahankannya.",
+      title: "Yang tidak ada di dalam berkas",
+      markdown: "Gambar, video, dan berkas hanya muncul sebagai nama, dan garis bawah dihilangkan.",
+      pdf: "Video dan berkas hanya muncul sebagai nama. Emoji dan beberapa aksara, seperti Tionghoa dan Arab, muncul sebagai kode. Markdown mempertahankannya.",
       references:
         "Apa pun yang disebut tetapi tidak dapat Anda buka muncul sebagai “(tidak tersedia)”.",
     },
     unsaved:
-      "Sebagian perubahan Anda belum disimpan, jadi tidak akan ada di dalam file. Tutup dialog ini untuk kembali ke perubahan itu, atau ekspor halaman seperti yang tersimpan.",
+      "Sebagian perubahan Anda belum disimpan, jadi tidak akan ada di dalam berkas. Tutup dialog ini untuk kembali ke perubahan itu, atau ekspor halaman seperti yang tersimpan.",
     submit: "Ekspor",
     submitWithoutEdits: "Ekspor tanpa perubahan itu",
     stop: "Hentikan",
     steps: {
       saving: "Menyimpan perubahan terakhir Anda",
-      writing: "Menyiapkan file",
-      receiving: "Mengunduh file",
+      writing: "Menyiapkan berkas",
+      receiving: "Mengunduh berkas",
       stopped: "Ekspor dihentikan.",
     },
     progress: "Terunduh",

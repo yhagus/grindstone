@@ -32,6 +32,8 @@ export const trashMessages = defineMessages({
         "It was not restored, because what it was in is closed to you now or gone. Choose another place in the project.",
       parentForbidden:
         "It was not restored, because you may not put it back where it was. Choose another place in the project.",
+      sharingNeeded:
+        "When other people could open the page there than before, only somebody who may share it can restore it there.",
       place: "Restore to",
       placeUnavailable: "This place is gone or closed to you now. Choose another one.",
       placeForbidden: "You may not restore it to this place. Choose another one.",
@@ -110,6 +112,8 @@ export const trashMessages = defineMessages({
         "Ini belum dipulihkan, karena tempat asalnya sekarang tertutup bagi Anda atau sudah tidak ada. Pilih tempat lain di proyeknya.",
       parentForbidden:
         "Ini belum dipulihkan, karena Anda tidak boleh mengembalikannya ke tempat semula. Pilih tempat lain di proyeknya.",
+      sharingNeeded:
+        "Jika orang yang dapat membuka halaman itu di sana berbeda dari sebelumnya, hanya orang yang boleh membagikannya yang dapat memulihkannya ke sana.",
       place: "Pulihkan ke",
       placeUnavailable:
         "Tempat ini sekarang sudah tidak ada atau tertutup bagi Anda. Pilih tempat lain.",

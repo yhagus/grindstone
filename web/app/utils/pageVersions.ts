@@ -4,7 +4,6 @@ import { toNodePath } from "./workspaceTree";
 /** A retained state of a page, without its content. */
 export type PageVersion = components["schemas"]["v1PageVersionView"];
 export type PageVersionContent = components["schemas"]["v1PageVersionContentView"];
-export type PageVersionSettings = components["schemas"]["v1PageVersionSettings"];
 
 /** The most characters that the API takes as the name of a version. */
 export const LONGEST_VERSION_NAME = 200;

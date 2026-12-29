@@ -271,6 +271,8 @@ export function listPageNodes({ describeTask, describeToggle }: PageNodeTexts): 
     }),
     PageDetails.configure({
       persist: true,
+      // Otherwise an open section would be drawn closed first.
+      openWithoutDelay: true,
       renderToggleButton: ({ element, isOpen }) => {
         element.setAttribute("aria-label", describeToggle(isOpen));
         element.setAttribute("aria-expanded", String(isOpen));

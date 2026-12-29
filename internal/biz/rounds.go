@@ -22,3 +22,24 @@ func repeat(ctx context.Context, interval time.Duration, logger *slog.Logger, fa
 		}
 	}
 }
+
+// handAll calls hand for every ID that next returns, page by page. next returns up to limit IDs in order and after
+// the ID after, which is empty at first.
+func handAll(ctx context.Context, limit int, next func(ctx context.Context, after string, limit int) ([]string, error), hand func(ctx context.Context, id string) error) error {
+	after := ""
+	for {
+		ids, err := next(ctx, after, limit)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := hand(ctx, id); err != nil {
+				return err
+			}
+		}
+		if len(ids) < limit {
+			return nil
+		}
+		after = ids[len(ids)-1]
+	}
+}

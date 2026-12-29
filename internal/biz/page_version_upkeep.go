@@ -66,37 +66,14 @@ type PageVersionDispatcher struct {
 
 // Run looks for such pages every Interval until ctx is done, then returns nil.
 func (d *PageVersionDispatcher) Run(ctx context.Context) error {
-	ticker := time.NewTicker(d.Interval)
-	defer ticker.Stop()
-	for {
-		if err := d.enqueue(ctx, time.Now().UTC()); err != nil && ctx.Err() == nil {
-			d.Logger.Warn("upkeep of page versions failed", "error", err)
+	repeat(ctx, d.Interval, d.Logger, "upkeep of page versions failed", func(ctx context.Context) error {
+		now := time.Now().UTC()
+		due := func(ctx context.Context, after string, limit int) ([]string, error) {
+			return d.Repo.PagesForVersions(ctx, d.Policy, now, after, limit)
 		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-		}
-	}
-}
-
-func (d *PageVersionDispatcher) enqueue(ctx context.Context, now time.Time) error {
-	after := ""
-	for {
-		ids, err := d.Repo.PagesForVersions(ctx, d.Policy, now, after, unsettledBatch)
-		if err != nil {
-			return err
-		}
-		for _, id := range ids {
-			if err := d.Queue.EnqueuePageVersions(ctx, id); err != nil {
-				return err
-			}
-		}
-		if len(ids) < unsettledBatch {
-			return nil
-		}
-		after = ids[len(ids)-1]
-	}
+		return handAll(ctx, unsettledBatch, due, d.Queue.EnqueuePageVersions)
+	})
+	return nil
 }
 
 // PageVersionJob names the work of PageVersionKeeper for a JobRecorder. Its outcomes are kept (a new

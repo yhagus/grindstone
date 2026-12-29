@@ -333,6 +333,38 @@ func testPageAccessChanges(t *testing.T, a identityAdmin, replica string) {
 		bo.requireAnswer(t, "stored")
 		ada.awaitText(t, "Later text goes on")
 	})
+	t.Run("a selected person", func(t *testing.T) {
+		s := a.newPageTeam(t, "editing-selected")
+		s.share(t, s.owner, s.page, "restricted", []string{selecting(s.memberID, "page.edit")}, 200, "")
+		ada := s.openEditor(t, a.base, s.owner, s.page)
+		near, far := s.openEditor(t, a.base, s.member, s.page), s.openEditor(t, replica, s.member, s.page)
+		far.save(t, paragraph("chosen"))
+		near.awaitText(t, "chosen")
+
+		// Without the right to edit they still read.
+		s.share(t, s.owner, s.page, "restricted", []string{selecting(s.memberID)}, 200, "")
+		for _, e := range []*editor{near, far} {
+			e.awaitScope(t, "readonly")
+			e.change(t, typed(0, 0, "Not "))
+			e.requireAnswer(t, "READ_ONLY")
+		}
+		ada.awaitText(t, "chosen")
+		ada.save(t, typed(0, 6, " well"))
+		far.awaitText(t, "Not chosen well")
+		s.requireContent(t, s.page, 2, "chosen well")
+
+		// Without the selection their role in the project does not help.
+		s.share(t, s.owner, s.page, "restricted", nil, 200, "")
+		ada.save(t, typed(0, 11, " and hidden"))
+		for _, e := range []*editor{near, far} {
+			e.awaitEnd(t, 4404)
+			if strings.Contains(e.text(), "hidden") {
+				t.Errorf("after the end of the selection the client got %q", e.text())
+			}
+		}
+		s.connectPage(t, replica, s.member, s.page, ygo.NewDoc()).awaitEnd(t, 4404)
+		s.requireContent(t, s.page, 3, "chosen well and hidden")
+	})
 	t.Run("an archived project", func(t *testing.T) {
 		s := a.newPageTeam(t, "editing-archive")
 		ada := s.openEditor(t, a.base, s.owner, s.page)
@@ -514,6 +546,27 @@ func testRefusedPageConnections(t *testing.T, a identityAdmin) {
 			}
 		})
 	}
+	// A refusal reads nothing that was written, and does not wait for whoever writes there. So neither its
+	// time nor its answer tells a hidden page from none.
+	draft := s.newPage(t, s.owner, "Draft", inProject(s.project)+`,"visibility":"private"`)
+	refused := []wikiPage{private, draft, {ID: "0199f3a5-0000-7000-8000-000000000000"}}
+	for _, table := range []string{"page_documents", "page_updates"} {
+		release := a.state.HoldTable(t, table)
+		for _, p := range refused {
+			s.connectPage(t, a.base, s.member, p, ygo.NewDoc()).awaitEnd(t, 4404)
+		}
+		release()
+	}
+	author := s.openEditor(t, a.base, s.owner, draft)
+	release := a.state.HoldPageDocument(t, draft.ID)
+	author.change(t, paragraph("waits"))
+	a.state.AwaitBlocked(t, 1)
+	for _, p := range refused {
+		s.connectPage(t, a.base, s.member, p, ygo.NewDoc()).awaitEnd(t, 4404)
+	}
+	release()
+	author.requireAnswer(t, "stored")
+
 	// An ID in capitals names the same page.
 	upper := s.team
 	upper.w.ID = strings.ToUpper(s.w.ID)

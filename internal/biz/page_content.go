@@ -101,6 +101,9 @@ type PageContentSnapshot interface {
 	PageReferenceReader
 	ProjectReader
 	PageUpdateReader
+	// ViewsPage reports whether the actor may view the page, in one query that is the same for a
+	// page that they may not view and for one that does not exist.
+	ViewsPage(ctx context.Context, actor Actor, workspaceID, pageID string) (bool, error)
 	// LiveSessions is that of LiveRepo.
 	LiveSessions(ctx context.Context, sessions []LiveSession) ([]LiveSession, error)
 	// Preferences returns what the user chose, or the defaults.

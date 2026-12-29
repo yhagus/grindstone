@@ -109,6 +109,14 @@ func VisiblePages(db *gorm.DB, actor biz.Actor, workspaceID string) *gorm.DB {
 		map[string]any{"user": actor.UserID, "identity": actor.Identity, "workspace": workspaceID, "view": biz.ViewPage})
 }
 
+// ViewsPage implements biz.PageContentSnapshot.
+func (s *Store) ViewsPage(ctx context.Context, actor biz.Actor, workspaceID, pageID string) (bool, error) {
+	db := s.db.WithContext(ctx)
+	var views bool
+	err := db.Raw("SELECT EXISTS (SELECT FROM (?) AS visible WHERE id = ?)", VisiblePages(db, actor, workspaceID), pageID).Scan(&views).Error
+	return views, err
+}
+
 // WithPageSnapshot implements biz.PageRepo.
 func (s *Store) WithPageSnapshot(ctx context.Context, fn func(biz.PageSnapshot) error) error {
 	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })

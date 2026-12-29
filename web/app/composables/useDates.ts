@@ -13,6 +13,8 @@ interface Dates {
   formatDate(timestamp: string): string;
   /** The day and the time of a timestamp of the API, such as "31 Dec 2026, 18:05". */
   formatDateTime(timestamp: string): string;
+  /** From one timestamp to another. The second has a day of its own only when that is another one. */
+  formatDateTimeRange(from: string, to: string): string;
 }
 
 /** Writes dates in the language, the time zone and the formats of the user. */
@@ -24,6 +26,14 @@ export function useDates(): Dates {
     const { dateFormat, timeZone } = preferences.value;
     return formatDay(new Date(timestamp), locale.value, dateFormat, timeZone);
   }
+
+  function formatClock(timestamp: string): string {
+    const { timeFormat, timeZone } = preferences.value;
+    return formatTime(new Date(timestamp), locale.value, timeFormat, timeZone);
+  }
+
+  const formatDateTime = (timestamp: string): string =>
+    `${formatDate(timestamp)}, ${formatClock(timestamp)}`;
 
   const formatCalendarDate = (day: string): string =>
     formatDay(new Date(day), locale.value, preferences.value.dateFormat, "UTC");
@@ -37,10 +47,10 @@ export function useDates(): Dates {
     formatMonth: (day) => formatCivilDay(day, locale.value, { month: "long", year: "numeric" }),
     formatShortMonth: (day) => formatCivilDay(day, locale.value, { month: "short" }),
     formatDate,
-    formatDateTime(timestamp) {
-      const { timeFormat, timeZone } = preferences.value;
-      const time = formatTime(new Date(timestamp), locale.value, timeFormat, timeZone);
-      return `${formatDate(timestamp)}, ${time}`;
+    formatDateTime,
+    formatDateTimeRange(from, to) {
+      const isOneDay = formatDate(from) === formatDate(to);
+      return `${formatDateTime(from)} – ${isOneDay ? formatClock(to) : formatDateTime(to)}`;
     },
   };
 }

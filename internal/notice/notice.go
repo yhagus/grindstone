@@ -59,6 +59,9 @@ func (l Links) Item(i biz.ItemReference) string {
 	return l.Base + "/" + l.Slug + "/work-items/" + i.Key
 }
 
+// Page returns the address of the page with id.
+func (l Links) Page(id string) string { return l.Base + "/" + l.Slug + "/pages/" + id }
+
 // Notification returns the address of what the notification is about: a comment or a work item.
 func (l Links) Notification(n biz.InboxNotification) string {
 	if n.CommentID == "" {

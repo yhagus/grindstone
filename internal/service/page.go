@@ -17,6 +17,7 @@ type PageService struct {
 	v1.UnimplementedPageServiceServer
 	Pages    biz.PageUsecase
 	Contents biz.PageContentUsecase
+	Exports  *biz.PageExportUsecase
 }
 
 func (s *PageService) ListPages(ctx context.Context, in *v1.ListPagesRequest) (*v1.ListPagesResponse, error) {
@@ -92,6 +93,22 @@ func pageReferences(found []biz.ResolvedPageReference) []*v1.PageReference {
 		out = append(out, view)
 	}
 	return out
+}
+
+// exportedAs is how each format is served.
+var exportedAs = map[biz.PageFormat]struct{ extension, contentType string }{
+	biz.MarkdownPage: {".md", "text/markdown; charset=utf-8"},
+	biz.PDFPage:      {".pdf", "application/pdf"},
+}
+
+func (s *PageService) ExportPage(ctx context.Context, in *v1.ExportPageRequest) (*v1.ExportPageResponse, error) {
+	format := biz.PageFormat(in.Format)
+	file, err := s.Exports.Export(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId, format, requestedLanguage(ctx))
+	if err != nil {
+		return nil, err
+	}
+	served := exportedAs[format]
+	return &v1.ExportPageResponse{Content: file.Content, FileName: file.Name + served.extension, ContentType: served.contentType}, nil
 }
 
 func (s *PageService) UpdatePage(ctx context.Context, in *v1.UpdatePageRequest) (*v1.PageView, error) {

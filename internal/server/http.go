@@ -3,8 +3,10 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"mime"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/go-kratos/kratos/v3/transport"
@@ -108,6 +110,9 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		_, err := w.Write(nil)
 		return err
 	}
+	if file, ok := value.(*workspacev1.ExportPageResponse); ok {
+		return encodeFile(w, file.ContentType, file.FileName, file.Content)
+	}
 	msg := value.(proto.Message)
 	data, err := (protojson.MarshalOptions{EmitUnpopulated: true}).Marshal(msg)
 	if err != nil {
@@ -143,6 +148,20 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		}
 	}
 	_, err = w.Write(data)
+	return err
+}
+
+// encodeFile replies with a file that a browser saves under name. What is in it depends on the caller, so
+// no proxy or browser keeps it.
+func encodeFile(w http.ResponseWriter, contentType, name string, content []byte) error {
+	h := w.Header()
+	h.Set("Content-Type", contentType)
+	h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	// Pages of another trusted origin can read the name only then.
+	h.Set("Access-Control-Expose-Headers", "Content-Disposition")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Length", strconv.Itoa(len(content)))
+	_, err := w.Write(content)
 	return err
 }
 

@@ -4,6 +4,7 @@ package api.workspace.v1;
 
 import "api/policy/v1/policy.proto";
 import "api/workspace/v1/role.proto";
+import "api/workspace/v1/work_item.proto";
 import "api/workspace/v1/work_item_expression.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
@@ -58,6 +59,21 @@ service AutomationService {
   // PreviewAutomationEvent tells what each rule would do about an event of one work item.
   rpc PreviewAutomationEvent(PreviewAutomationEventRequest) returns (PreviewAutomationEventResponse) {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/automation-preview" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ListAutomationRuleRuns shows what became of the events that a rule waited for.
+  rpc ListAutomationRuleRuns(ListAutomationRuleRunsRequest) returns (AutomationRunPage) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/runs"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ListWorkItemAutomationRuns shows what every rule did, or did not do, about a work item.
+  rpc ListWorkItemAutomationRuns(ListWorkItemAutomationRunsRequest) returns (AutomationRunPage) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/automation-runs"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // GetAutomationRun returns one run in full, to which an AutomationSource leads.
+  rpc GetAutomationRun(GetAutomationRunRequest) returns (AutomationRunDetails) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/automation-runs/{run_id}"};
     option (api.policy.v1.access) = {staff: true};
   }
 }
@@ -261,4 +277,111 @@ message PreviewAutomationEventResponse {
   }
   // Every rule that applies where the work item is, in the order of ListAutomationRules.
   repeated Outcome items = 1;
+}
+
+// AutomationRun is one execution of a rule about one event of a work item.
+message AutomationRun {
+  // Rule is the rule as it was at the event.
+  message Rule {
+    string id = 1;
+    // Whether the rule comes from a place where the caller may not see any. Then it has nothing
+    // but its ID and, if they reach that, its place.
+    bool is_hidden = 2;
+    optional string name = 3;
+    // Where it is now.
+    optional AutomationRule.Place place = 4;
+    bool is_deleted = 5;
+    // updated_at of the AutomationRule at the event.
+    optional google.protobuf.Timestamp updated_at = 6;
+  }
+  string id = 1;
+  Rule rule = 2;
+  AutomationMatches.Item work_item = 3;
+  // The automation identity that acted.
+  optional string identity_id = 4;
+  // What the rule waited for. Absent while the rule is hidden or the trigger is withheld.
+  optional AutomationEvent trigger = 5;
+  // The entry in the history of the work item that is the event.
+  string activity_id = 6;
+  google.protobuf.Timestamp happened_at = 7;
+  // Who caused the event, or the first one of the chain. Absent once the account is deleted.
+  optional WorkItemView.Person initiator = 8;
+  // pending, done, failed, skipped or withheld.
+  string state = 9;
+  // Why the run was skipped or gave up. Absent otherwise.
+  optional string reason = 10;
+  // Absent while it is pending or withheld.
+  optional google.protobuf.Timestamp finished_at = 11;
+}
+message AutomationRunDetails {
+  // Action is what became of the action at the same position of the definition.
+  message Action {
+    // Whether the result would tell something that the caller may not view. Nothing else is there
+    // then.
+    bool is_hidden = 1;
+    // pending, done, failed or skipped, the last for the reason of the run.
+    optional string state = 2;
+    // The code of the refusal, or attempts_exhausted.
+    optional string reason = 3;
+    // The number of the attempt that took it, absent without an effect.
+    optional int32 attempt = 4;
+    optional google.protobuf.Timestamp finished_at = 5;
+  }
+  // Attempt is one time that a worker took up the run.
+  message Attempt {
+    int32 number = 1;
+    google.protobuf.Timestamp started_at = 2;
+    // Absent while it goes on, and for one that was lost.
+    optional google.protobuf.Timestamp finished_at = 3;
+    // running, finished, error, interrupted or lost.
+    string outcome = 4;
+    // The position of the action that it did not get past.
+    optional int32 stopped_at_action = 5;
+  }
+  // Cause is a run that led to this one.
+  message Cause {
+    // Whether the caller may not see it. Nothing else is there then.
+    bool is_hidden = 1;
+    optional string run_id = 2;
+    optional string rule_id = 3;
+    // The name of the rule at that time.
+    optional string rule_name = 4;
+  }
+  AutomationRun run = 1;
+  // As it was at the event. Absent while the rule is hidden.
+  optional AutomationDefinition definition = 2;
+  // As in AutomationRule.
+  repeated string withheld = 3;
+  // The rules that led to this run, the first one first. Empty when the event was the change of a
+  // person.
+  repeated Cause chain = 4;
+  repeated Action actions = 5;
+  // Empty while the state is withheld.
+  repeated Attempt attempts = 6;
+}
+message AutomationRunPage {
+  // The newest first.
+  repeated AutomationRun items = 1;
+  // Absent on the last page.
+  optional string next_cursor = 2;
+}
+message ListAutomationRuleRunsRequest {
+  string workspace_id = 1;
+  string rule_id = 2;
+  // next_cursor of the page before.
+  optional string cursor = 3 [(buf.validate.field).string.uuid = true];
+  // 20 without a choice.
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListWorkItemAutomationRunsRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // next_cursor of the page before.
+  optional string cursor = 3 [(buf.validate.field).string.uuid = true];
+  // 20 without a choice.
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message GetAutomationRunRequest {
+  string workspace_id = 1;
+  string run_id = 2;
 }

@@ -23,6 +23,9 @@ const (
 type AutomationRun struct {
 	ID, WorkspaceID, ItemID string
 	RuleID, RuleName        string
+	// Place is that of the rule, of which only Kind and ID are stored. It is empty for a run from
+	// before places were recorded whose rule is gone.
+	Place RulePlace
 	// RuleRevision is the UpdatedAt of the rule at the event.
 	RuleRevision time.Time
 	IdentityID   string
@@ -43,6 +46,8 @@ type AutomationRun struct {
 	// ItemRevision is the UpdatedAt of the work item right after the last change of the run
 	// itself, and nil before there is one.
 	ItemRevision *time.Time
+	// FinishedAt is nil while the run is pending.
+	FinishedAt *time.Time
 	// Results are those of the first actions, in their order. The others had no effect.
 	Results []ActionResult
 }
@@ -94,6 +99,8 @@ type ActionResult struct {
 	// Failure is the code of a refusal.
 	Failure    string
 	FinishedAt time.Time
+	// Attempt is the number of the attempt that took the action.
+	Attempt int
 }
 
 // actor returns who carries out the actions of the run.
@@ -161,10 +168,10 @@ func (a WorkItemActivity) ruleEvents() []RuleEvent {
 	return events
 }
 
-// startRules records a run for every enabled rule that waits for one of activities where its work
-// item is now, with an outbox event that carries it out. Call it in the transaction of the change
-// and after it, so that both or neither happen. A rule that ran in the chain before is recorded as
-// stopped.
+// startRules records a run for every rule that waits for one of activities where its work item is
+// now, with an outbox event that carries it out. Call it in the transaction of the change and after
+// it, so that both or neither happen. The run of a rule that is disabled, leaves out the place or
+// ran in the chain before is recorded as skipped at once, without an event.
 func startRules(ctx context.Context, w activityRecorder, outbox *Outbox, workspaceID string, actor Actor, activities []WorkItemActivity) error {
 	events := map[string][]RuleEvent{}
 	var itemIDs []string
@@ -184,7 +191,7 @@ func startRules(ctx context.Context, w activityRecorder, outbox *Outbox, workspa
 		return slices.ContainsFunc(events[a.ID], r.Definition.Trigger.startedBy)
 	}
 	rules = slices.DeleteFunc(rules, func(r AutomationRule) bool {
-		return !r.Enabled || !slices.ContainsFunc(activities, func(a WorkItemActivity) bool { return waitsFor(r, a) })
+		return !slices.ContainsFunc(activities, func(a WorkItemActivity) bool { return waitsFor(r, a) })
 	})
 	if len(rules) == 0 {
 		return nil
@@ -213,10 +220,17 @@ func startRules(ctx context.Context, w activityRecorder, outbox *Outbox, workspa
 		}
 		reaching, path := state.inherited(place), state.path(place)
 		for _, r := range rules {
-			if !waitsFor(r, a) || !slices.Contains(reaching, r.Place.ID) || r.excludes(path) {
+			if !waitsFor(r, a) || !slices.Contains(reaching, r.Place.ID) {
 				continue
 			}
-			run, err := began.run(r, a)
+			var obstacle RunReason
+			switch {
+			case !r.Enabled:
+				obstacle = RuleSwitchedOff
+			case r.excludes(path):
+				obstacle = BranchExcluded
+			}
+			run, err := began.run(r, a, obstacle)
 			if err != nil {
 				return err
 			}
@@ -253,19 +267,21 @@ func beginningOf(ctx context.Context, w runPlanner, workspaceID string, actor Ac
 	return chainStart{cause.InitiatorID, cause.OriginID, append(slices.Clone(cause.Chain), cause.RuleID), count}, err
 }
 
-// run returns the run of the rule about a.
-func (s *chainStart) run(r AutomationRule, a WorkItemActivity) (AutomationRun, error) {
+// run returns the run of the rule about a. With an obstacle it ends before it begins.
+func (s *chainStart) run(r AutomationRule, a WorkItemActivity, obstacle RunReason) (AutomationRun, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return AutomationRun{}, err
 	}
-	run := AutomationRun{ID: id.String(), WorkspaceID: a.WorkspaceID, ItemID: a.ItemID, RuleID: r.ID, RuleName: r.Name, RuleRevision: r.UpdatedAt, IdentityID: r.IdentityID,
+	run := AutomationRun{ID: id.String(), WorkspaceID: a.WorkspaceID, ItemID: a.ItemID, RuleID: r.ID, RuleName: r.Name, Place: r.Place, RuleRevision: r.UpdatedAt, IdentityID: r.IdentityID,
 		Definition: r.Definition, ActivityID: a.ID, HappenedAt: a.At, InitiatorID: s.initiatorID, OriginID: s.originID, Chain: s.chain, State: RunPending}
 	if run.OriginID == "" {
 		run.OriginID = a.ID
-		return run, nil
 	}
 	switch {
+	case obstacle != "":
+		run.State, run.Reason = RunSkipped, obstacle
+	case s.originID == "":
 	case slices.Contains(s.chain, r.ID):
 		run.State, run.Reason = RunSkipped, LoopStopped
 	case len(s.chain) >= maxRuleChain || s.count >= maxOriginRuns:

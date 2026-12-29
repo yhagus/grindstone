@@ -1424,6 +1424,473 @@ func (x *PreviewAutomationEventResponse) GetItems() []*PreviewAutomationEventRes
 	return nil
 }
 
+// AutomationRun is one execution of a rule about one event of a work item.
+type AutomationRun struct {
+	state    protoimpl.MessageState  `protogen:"open.v1"`
+	Id       string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Rule     *AutomationRun_Rule     `protobuf:"bytes,2,opt,name=rule,proto3" json:"rule,omitempty"`
+	WorkItem *AutomationMatches_Item `protobuf:"bytes,3,opt,name=work_item,json=workItem,proto3" json:"work_item,omitempty"`
+	// The automation identity that acted.
+	IdentityId *string `protobuf:"bytes,4,opt,name=identity_id,json=identityId,proto3,oneof" json:"identity_id,omitempty"`
+	// What the rule waited for. Absent while the rule is hidden or the trigger is withheld.
+	Trigger *AutomationEvent `protobuf:"bytes,5,opt,name=trigger,proto3,oneof" json:"trigger,omitempty"`
+	// The entry in the history of the work item that is the event.
+	ActivityId string                 `protobuf:"bytes,6,opt,name=activity_id,json=activityId,proto3" json:"activity_id,omitempty"`
+	HappenedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=happened_at,json=happenedAt,proto3" json:"happened_at,omitempty"`
+	// Who caused the event, or the first one of the chain. Absent once the account is deleted.
+	Initiator *WorkItemView_Person `protobuf:"bytes,8,opt,name=initiator,proto3,oneof" json:"initiator,omitempty"`
+	// pending, done, failed, skipped or withheld.
+	State string `protobuf:"bytes,9,opt,name=state,proto3" json:"state,omitempty"`
+	// Why the run was skipped or gave up. Absent otherwise.
+	Reason *string `protobuf:"bytes,10,opt,name=reason,proto3,oneof" json:"reason,omitempty"`
+	// Absent while it is pending or withheld.
+	FinishedAt    *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=finished_at,json=finishedAt,proto3,oneof" json:"finished_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AutomationRun) Reset() {
+	*x = AutomationRun{}
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutomationRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutomationRun) ProtoMessage() {}
+
+func (x *AutomationRun) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutomationRun.ProtoReflect.Descriptor instead.
+func (*AutomationRun) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_automation_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *AutomationRun) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AutomationRun) GetRule() *AutomationRun_Rule {
+	if x != nil {
+		return x.Rule
+	}
+	return nil
+}
+
+func (x *AutomationRun) GetWorkItem() *AutomationMatches_Item {
+	if x != nil {
+		return x.WorkItem
+	}
+	return nil
+}
+
+func (x *AutomationRun) GetIdentityId() string {
+	if x != nil && x.IdentityId != nil {
+		return *x.IdentityId
+	}
+	return ""
+}
+
+func (x *AutomationRun) GetTrigger() *AutomationEvent {
+	if x != nil {
+		return x.Trigger
+	}
+	return nil
+}
+
+func (x *AutomationRun) GetActivityId() string {
+	if x != nil {
+		return x.ActivityId
+	}
+	return ""
+}
+
+func (x *AutomationRun) GetHappenedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.HappenedAt
+	}
+	return nil
+}
+
+func (x *AutomationRun) GetInitiator() *WorkItemView_Person {
+	if x != nil {
+		return x.Initiator
+	}
+	return nil
+}
+
+func (x *AutomationRun) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *AutomationRun) GetReason() string {
+	if x != nil && x.Reason != nil {
+		return *x.Reason
+	}
+	return ""
+}
+
+func (x *AutomationRun) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+type AutomationRunDetails struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Run   *AutomationRun         `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	// As it was at the event. Absent while the rule is hidden.
+	Definition *AutomationDefinition `protobuf:"bytes,2,opt,name=definition,proto3,oneof" json:"definition,omitempty"`
+	// As in AutomationRule.
+	Withheld []string `protobuf:"bytes,3,rep,name=withheld,proto3" json:"withheld,omitempty"`
+	// The rules that led to this run, the first one first. Empty when the event was the change of a
+	// person.
+	Chain   []*AutomationRunDetails_Cause  `protobuf:"bytes,4,rep,name=chain,proto3" json:"chain,omitempty"`
+	Actions []*AutomationRunDetails_Action `protobuf:"bytes,5,rep,name=actions,proto3" json:"actions,omitempty"`
+	// Empty while the state is withheld.
+	Attempts      []*AutomationRunDetails_Attempt `protobuf:"bytes,6,rep,name=attempts,proto3" json:"attempts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AutomationRunDetails) Reset() {
+	*x = AutomationRunDetails{}
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutomationRunDetails) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutomationRunDetails) ProtoMessage() {}
+
+func (x *AutomationRunDetails) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutomationRunDetails.ProtoReflect.Descriptor instead.
+func (*AutomationRunDetails) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_automation_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *AutomationRunDetails) GetRun() *AutomationRun {
+	if x != nil {
+		return x.Run
+	}
+	return nil
+}
+
+func (x *AutomationRunDetails) GetDefinition() *AutomationDefinition {
+	if x != nil {
+		return x.Definition
+	}
+	return nil
+}
+
+func (x *AutomationRunDetails) GetWithheld() []string {
+	if x != nil {
+		return x.Withheld
+	}
+	return nil
+}
+
+func (x *AutomationRunDetails) GetChain() []*AutomationRunDetails_Cause {
+	if x != nil {
+		return x.Chain
+	}
+	return nil
+}
+
+func (x *AutomationRunDetails) GetActions() []*AutomationRunDetails_Action {
+	if x != nil {
+		return x.Actions
+	}
+	return nil
+}
+
+func (x *AutomationRunDetails) GetAttempts() []*AutomationRunDetails_Attempt {
+	if x != nil {
+		return x.Attempts
+	}
+	return nil
+}
+
+type AutomationRunPage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The newest first.
+	Items []*AutomationRun `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// Absent on the last page.
+	NextCursor    *string `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AutomationRunPage) Reset() {
+	*x = AutomationRunPage{}
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutomationRunPage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutomationRunPage) ProtoMessage() {}
+
+func (x *AutomationRunPage) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutomationRunPage.ProtoReflect.Descriptor instead.
+func (*AutomationRunPage) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_automation_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *AutomationRunPage) GetItems() []*AutomationRun {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *AutomationRunPage) GetNextCursor() string {
+	if x != nil && x.NextCursor != nil {
+		return *x.NextCursor
+	}
+	return ""
+}
+
+type ListAutomationRuleRunsRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	RuleId      string                 `protobuf:"bytes,2,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
+	// next_cursor of the page before.
+	Cursor *string `protobuf:"bytes,3,opt,name=cursor,proto3,oneof" json:"cursor,omitempty"`
+	// 20 without a choice.
+	Limit         *int32 `protobuf:"varint,4,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAutomationRuleRunsRequest) Reset() {
+	*x = ListAutomationRuleRunsRequest{}
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAutomationRuleRunsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAutomationRuleRunsRequest) ProtoMessage() {}
+
+func (x *ListAutomationRuleRunsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAutomationRuleRunsRequest.ProtoReflect.Descriptor instead.
+func (*ListAutomationRuleRunsRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_automation_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListAutomationRuleRunsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ListAutomationRuleRunsRequest) GetRuleId() string {
+	if x != nil {
+		return x.RuleId
+	}
+	return ""
+}
+
+func (x *ListAutomationRuleRunsRequest) GetCursor() string {
+	if x != nil && x.Cursor != nil {
+		return *x.Cursor
+	}
+	return ""
+}
+
+func (x *ListAutomationRuleRunsRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+type ListWorkItemAutomationRunsRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ItemId      string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	// next_cursor of the page before.
+	Cursor *string `protobuf:"bytes,3,opt,name=cursor,proto3,oneof" json:"cursor,omitempty"`
+	// 20 without a choice.
+	Limit         *int32 `protobuf:"varint,4,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWorkItemAutomationRunsRequest) Reset() {
+	*x = ListWorkItemAutomationRunsRequest{}
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWorkItemAutomationRunsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWorkItemAutomationRunsRequest) ProtoMessage() {}
+
+func (x *ListWorkItemAutomationRunsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWorkItemAutomationRunsRequest.ProtoReflect.Descriptor instead.
+func (*ListWorkItemAutomationRunsRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_automation_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListWorkItemAutomationRunsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ListWorkItemAutomationRunsRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *ListWorkItemAutomationRunsRequest) GetCursor() string {
+	if x != nil && x.Cursor != nil {
+		return *x.Cursor
+	}
+	return ""
+}
+
+func (x *ListWorkItemAutomationRunsRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+type GetAutomationRunRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	RunId         string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAutomationRunRequest) Reset() {
+	*x = GetAutomationRunRequest{}
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAutomationRunRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAutomationRunRequest) ProtoMessage() {}
+
+func (x *GetAutomationRunRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAutomationRunRequest.ProtoReflect.Descriptor instead.
+func (*GetAutomationRunRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_automation_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *GetAutomationRunRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *GetAutomationRunRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
 // Place is where the rule belongs, or a branch below that it leaves out.
 type AutomationRule_Place struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1438,7 +1905,7 @@ type AutomationRule_Place struct {
 
 func (x *AutomationRule_Place) Reset() {
 	*x = AutomationRule_Place{}
-	mi := &file_api_workspace_v1_automation_proto_msgTypes[19]
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1450,7 +1917,7 @@ func (x *AutomationRule_Place) String() string {
 func (*AutomationRule_Place) ProtoMessage() {}
 
 func (x *AutomationRule_Place) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_automation_proto_msgTypes[19]
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1498,7 +1965,7 @@ type AutomationMatches_Item struct {
 
 func (x *AutomationMatches_Item) Reset() {
 	*x = AutomationMatches_Item{}
-	mi := &file_api_workspace_v1_automation_proto_msgTypes[20]
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1510,7 +1977,7 @@ func (x *AutomationMatches_Item) String() string {
 func (*AutomationMatches_Item) ProtoMessage() {}
 
 func (x *AutomationMatches_Item) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_automation_proto_msgTypes[20]
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1558,7 +2025,7 @@ type PreviewAutomationEventResponse_Outcome struct {
 
 func (x *PreviewAutomationEventResponse_Outcome) Reset() {
 	*x = PreviewAutomationEventResponse_Outcome{}
-	mi := &file_api_workspace_v1_automation_proto_msgTypes[21]
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1570,7 +2037,7 @@ func (x *PreviewAutomationEventResponse_Outcome) String() string {
 func (*PreviewAutomationEventResponse_Outcome) ProtoMessage() {}
 
 func (x *PreviewAutomationEventResponse_Outcome) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_automation_proto_msgTypes[21]
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,11 +2067,333 @@ func (x *PreviewAutomationEventResponse_Outcome) GetOutcome() string {
 	return ""
 }
 
+// Rule is the rule as it was at the event.
+type AutomationRun_Rule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Whether the rule comes from a place where the caller may not see any. Then it has nothing
+	// but its ID and, if they reach that, its place.
+	IsHidden bool    `protobuf:"varint,2,opt,name=is_hidden,json=isHidden,proto3" json:"is_hidden,omitempty"`
+	Name     *string `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// Where it is now.
+	Place     *AutomationRule_Place `protobuf:"bytes,4,opt,name=place,proto3,oneof" json:"place,omitempty"`
+	IsDeleted bool                  `protobuf:"varint,5,opt,name=is_deleted,json=isDeleted,proto3" json:"is_deleted,omitempty"`
+	// updated_at of the AutomationRule at the event.
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3,oneof" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AutomationRun_Rule) Reset() {
+	*x = AutomationRun_Rule{}
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutomationRun_Rule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutomationRun_Rule) ProtoMessage() {}
+
+func (x *AutomationRun_Rule) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutomationRun_Rule.ProtoReflect.Descriptor instead.
+func (*AutomationRun_Rule) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_automation_proto_rawDescGZIP(), []int{19, 0}
+}
+
+func (x *AutomationRun_Rule) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AutomationRun_Rule) GetIsHidden() bool {
+	if x != nil {
+		return x.IsHidden
+	}
+	return false
+}
+
+func (x *AutomationRun_Rule) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *AutomationRun_Rule) GetPlace() *AutomationRule_Place {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+func (x *AutomationRun_Rule) GetIsDeleted() bool {
+	if x != nil {
+		return x.IsDeleted
+	}
+	return false
+}
+
+func (x *AutomationRun_Rule) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+// Action is what became of the action at the same position of the definition.
+type AutomationRunDetails_Action struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether the result would tell something that the caller may not view. Nothing else is there
+	// then.
+	IsHidden bool `protobuf:"varint,1,opt,name=is_hidden,json=isHidden,proto3" json:"is_hidden,omitempty"`
+	// pending, done, failed or skipped, the last for the reason of the run.
+	State *string `protobuf:"bytes,2,opt,name=state,proto3,oneof" json:"state,omitempty"`
+	// The code of the refusal, or attempts_exhausted.
+	Reason *string `protobuf:"bytes,3,opt,name=reason,proto3,oneof" json:"reason,omitempty"`
+	// The number of the attempt that took it, absent without an effect.
+	Attempt       *int32                 `protobuf:"varint,4,opt,name=attempt,proto3,oneof" json:"attempt,omitempty"`
+	FinishedAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=finished_at,json=finishedAt,proto3,oneof" json:"finished_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AutomationRunDetails_Action) Reset() {
+	*x = AutomationRunDetails_Action{}
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutomationRunDetails_Action) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutomationRunDetails_Action) ProtoMessage() {}
+
+func (x *AutomationRunDetails_Action) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutomationRunDetails_Action.ProtoReflect.Descriptor instead.
+func (*AutomationRunDetails_Action) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_automation_proto_rawDescGZIP(), []int{20, 0}
+}
+
+func (x *AutomationRunDetails_Action) GetIsHidden() bool {
+	if x != nil {
+		return x.IsHidden
+	}
+	return false
+}
+
+func (x *AutomationRunDetails_Action) GetState() string {
+	if x != nil && x.State != nil {
+		return *x.State
+	}
+	return ""
+}
+
+func (x *AutomationRunDetails_Action) GetReason() string {
+	if x != nil && x.Reason != nil {
+		return *x.Reason
+	}
+	return ""
+}
+
+func (x *AutomationRunDetails_Action) GetAttempt() int32 {
+	if x != nil && x.Attempt != nil {
+		return *x.Attempt
+	}
+	return 0
+}
+
+func (x *AutomationRunDetails_Action) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+// Attempt is one time that a worker took up the run.
+type AutomationRunDetails_Attempt struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Number    int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
+	StartedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// Absent while it goes on, and for one that was lost.
+	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=finished_at,json=finishedAt,proto3,oneof" json:"finished_at,omitempty"`
+	// running, finished, error, interrupted or lost.
+	Outcome string `protobuf:"bytes,4,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	// The position of the action that it did not get past.
+	StoppedAtAction *int32 `protobuf:"varint,5,opt,name=stopped_at_action,json=stoppedAtAction,proto3,oneof" json:"stopped_at_action,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *AutomationRunDetails_Attempt) Reset() {
+	*x = AutomationRunDetails_Attempt{}
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutomationRunDetails_Attempt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutomationRunDetails_Attempt) ProtoMessage() {}
+
+func (x *AutomationRunDetails_Attempt) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutomationRunDetails_Attempt.ProtoReflect.Descriptor instead.
+func (*AutomationRunDetails_Attempt) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_automation_proto_rawDescGZIP(), []int{20, 1}
+}
+
+func (x *AutomationRunDetails_Attempt) GetNumber() int32 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *AutomationRunDetails_Attempt) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *AutomationRunDetails_Attempt) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+func (x *AutomationRunDetails_Attempt) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *AutomationRunDetails_Attempt) GetStoppedAtAction() int32 {
+	if x != nil && x.StoppedAtAction != nil {
+		return *x.StoppedAtAction
+	}
+	return 0
+}
+
+// Cause is a run that led to this one.
+type AutomationRunDetails_Cause struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether the caller may not see it. Nothing else is there then.
+	IsHidden bool    `protobuf:"varint,1,opt,name=is_hidden,json=isHidden,proto3" json:"is_hidden,omitempty"`
+	RunId    *string `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3,oneof" json:"run_id,omitempty"`
+	RuleId   *string `protobuf:"bytes,3,opt,name=rule_id,json=ruleId,proto3,oneof" json:"rule_id,omitempty"`
+	// The name of the rule at that time.
+	RuleName      *string `protobuf:"bytes,4,opt,name=rule_name,json=ruleName,proto3,oneof" json:"rule_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AutomationRunDetails_Cause) Reset() {
+	*x = AutomationRunDetails_Cause{}
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutomationRunDetails_Cause) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutomationRunDetails_Cause) ProtoMessage() {}
+
+func (x *AutomationRunDetails_Cause) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_automation_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutomationRunDetails_Cause.ProtoReflect.Descriptor instead.
+func (*AutomationRunDetails_Cause) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_automation_proto_rawDescGZIP(), []int{20, 2}
+}
+
+func (x *AutomationRunDetails_Cause) GetIsHidden() bool {
+	if x != nil {
+		return x.IsHidden
+	}
+	return false
+}
+
+func (x *AutomationRunDetails_Cause) GetRunId() string {
+	if x != nil && x.RunId != nil {
+		return *x.RunId
+	}
+	return ""
+}
+
+func (x *AutomationRunDetails_Cause) GetRuleId() string {
+	if x != nil && x.RuleId != nil {
+		return *x.RuleId
+	}
+	return ""
+}
+
+func (x *AutomationRunDetails_Cause) GetRuleName() string {
+	if x != nil && x.RuleName != nil {
+		return *x.RuleName
+	}
+	return ""
+}
+
 var File_api_workspace_v1_automation_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_automation_proto_rawDesc = "" +
 	"\n" +
-	"!api/workspace/v1/automation.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bapi/workspace/v1/role.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd2\x05\n" +
+	"!api/workspace/v1/automation.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bapi/workspace/v1/role.proto\x1a api/workspace/v1/work_item.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd2\x05\n" +
 	"\x0eAutomationRule\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tis_hidden\x18\x02 \x01(\bR\bisHidden\x12\x12\n" +
@@ -1794,7 +2583,107 @@ const file_api_workspace_v1_automation_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v28.api.workspace.v1.PreviewAutomationEventResponse.OutcomeR\x05items\x1aY\n" +
 	"\aOutcome\x124\n" +
 	"\x04rule\x18\x01 \x01(\v2 .api.workspace.v1.AutomationRuleR\x04rule\x12\x18\n" +
-	"\aoutcome\x18\x02 \x01(\tR\aoutcome2\x94\x0f\n" +
+	"\aoutcome\x18\x02 \x01(\tR\aoutcome\"\xfd\x06\n" +
+	"\rAutomationRun\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x128\n" +
+	"\x04rule\x18\x02 \x01(\v2$.api.workspace.v1.AutomationRun.RuleR\x04rule\x12E\n" +
+	"\twork_item\x18\x03 \x01(\v2(.api.workspace.v1.AutomationMatches.ItemR\bworkItem\x12$\n" +
+	"\videntity_id\x18\x04 \x01(\tH\x00R\n" +
+	"identityId\x88\x01\x01\x12@\n" +
+	"\atrigger\x18\x05 \x01(\v2!.api.workspace.v1.AutomationEventH\x01R\atrigger\x88\x01\x01\x12\x1f\n" +
+	"\vactivity_id\x18\x06 \x01(\tR\n" +
+	"activityId\x12;\n" +
+	"\vhappened_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"happenedAt\x12H\n" +
+	"\tinitiator\x18\b \x01(\v2%.api.workspace.v1.WorkItemView.PersonH\x02R\tinitiator\x88\x01\x01\x12\x14\n" +
+	"\x05state\x18\t \x01(\tR\x05state\x12\x1b\n" +
+	"\x06reason\x18\n" +
+	" \x01(\tH\x03R\x06reason\x88\x01\x01\x12@\n" +
+	"\vfinished_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampH\x04R\n" +
+	"finishedAt\x88\x01\x01\x1a\x90\x02\n" +
+	"\x04Rule\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tis_hidden\x18\x02 \x01(\bR\bisHidden\x12\x17\n" +
+	"\x04name\x18\x03 \x01(\tH\x00R\x04name\x88\x01\x01\x12A\n" +
+	"\x05place\x18\x04 \x01(\v2&.api.workspace.v1.AutomationRule.PlaceH\x01R\x05place\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"is_deleted\x18\x05 \x01(\bR\tisDeleted\x12>\n" +
+	"\n" +
+	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampH\x02R\tupdatedAt\x88\x01\x01B\a\n" +
+	"\x05_nameB\b\n" +
+	"\x06_placeB\r\n" +
+	"\v_updated_atB\x0e\n" +
+	"\f_identity_idB\n" +
+	"\n" +
+	"\b_triggerB\f\n" +
+	"\n" +
+	"_initiatorB\t\n" +
+	"\a_reasonB\x0e\n" +
+	"\f_finished_at\"\xc6\b\n" +
+	"\x14AutomationRunDetails\x121\n" +
+	"\x03run\x18\x01 \x01(\v2\x1f.api.workspace.v1.AutomationRunR\x03run\x12K\n" +
+	"\n" +
+	"definition\x18\x02 \x01(\v2&.api.workspace.v1.AutomationDefinitionH\x00R\n" +
+	"definition\x88\x01\x01\x12\x1a\n" +
+	"\bwithheld\x18\x03 \x03(\tR\bwithheld\x12B\n" +
+	"\x05chain\x18\x04 \x03(\v2,.api.workspace.v1.AutomationRunDetails.CauseR\x05chain\x12G\n" +
+	"\aactions\x18\x05 \x03(\v2-.api.workspace.v1.AutomationRunDetails.ActionR\aactions\x12J\n" +
+	"\battempts\x18\x06 \x03(\v2..api.workspace.v1.AutomationRunDetails.AttemptR\battempts\x1a\xef\x01\n" +
+	"\x06Action\x12\x1b\n" +
+	"\tis_hidden\x18\x01 \x01(\bR\bisHidden\x12\x19\n" +
+	"\x05state\x18\x02 \x01(\tH\x00R\x05state\x88\x01\x01\x12\x1b\n" +
+	"\x06reason\x18\x03 \x01(\tH\x01R\x06reason\x88\x01\x01\x12\x1d\n" +
+	"\aattempt\x18\x04 \x01(\x05H\x02R\aattempt\x88\x01\x01\x12@\n" +
+	"\vfinished_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampH\x03R\n" +
+	"finishedAt\x88\x01\x01B\b\n" +
+	"\x06_stateB\t\n" +
+	"\a_reasonB\n" +
+	"\n" +
+	"\b_attemptB\x0e\n" +
+	"\f_finished_at\x1a\x8f\x02\n" +
+	"\aAttempt\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\x05R\x06number\x129\n" +
+	"\n" +
+	"started_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12@\n" +
+	"\vfinished_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\n" +
+	"finishedAt\x88\x01\x01\x12\x18\n" +
+	"\aoutcome\x18\x04 \x01(\tR\aoutcome\x12/\n" +
+	"\x11stopped_at_action\x18\x05 \x01(\x05H\x01R\x0fstoppedAtAction\x88\x01\x01B\x0e\n" +
+	"\f_finished_atB\x14\n" +
+	"\x12_stopped_at_action\x1a\xa5\x01\n" +
+	"\x05Cause\x12\x1b\n" +
+	"\tis_hidden\x18\x01 \x01(\bR\bisHidden\x12\x1a\n" +
+	"\x06run_id\x18\x02 \x01(\tH\x00R\x05runId\x88\x01\x01\x12\x1c\n" +
+	"\arule_id\x18\x03 \x01(\tH\x01R\x06ruleId\x88\x01\x01\x12 \n" +
+	"\trule_name\x18\x04 \x01(\tH\x02R\bruleName\x88\x01\x01B\t\n" +
+	"\a_run_idB\n" +
+	"\n" +
+	"\b_rule_idB\f\n" +
+	"\n" +
+	"_rule_nameB\r\n" +
+	"\v_definition\"\x80\x01\n" +
+	"\x11AutomationRunPage\x125\n" +
+	"\x05items\x18\x01 \x03(\v2\x1f.api.workspace.v1.AutomationRunR\x05items\x12$\n" +
+	"\vnext_cursor\x18\x02 \x01(\tH\x00R\n" +
+	"nextCursor\x88\x01\x01B\x0e\n" +
+	"\f_next_cursor\"\xbd\x01\n" +
+	"\x1dListAutomationRuleRunsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\arule_id\x18\x02 \x01(\tR\x06ruleId\x12%\n" +
+	"\x06cursor\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\x06cursor\x88\x01\x01\x12$\n" +
+	"\x05limit\x18\x04 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x01R\x05limit\x88\x01\x01B\t\n" +
+	"\a_cursorB\b\n" +
+	"\x06_limit\"\xc1\x01\n" +
+	"!ListWorkItemAutomationRunsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12%\n" +
+	"\x06cursor\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\x06cursor\x88\x01\x01\x12$\n" +
+	"\x05limit\x18\x04 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x01R\x05limit\x88\x01\x01B\t\n" +
+	"\a_cursorB\b\n" +
+	"\x06_limit\"S\n" +
+	"\x17GetAutomationRunRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x15\n" +
+	"\x06run_id\x18\x02 \x01(\tR\x05runId2\xd7\x13\n" +
 	"\x11AutomationService\x12\xb4\x01\n" +
 	"\x13ListAutomationRules\x12,.api.workspace.v1.ListAutomationRulesRequest\x1a-.api.workspace.v1.ListAutomationRulesResponse\"@\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x024\x122/api/v1/workspaces/{workspace_id}/automation-rules\x12\xac\x01\n" +
 	"\x14CreateAutomationRule\x12-.api.workspace.v1.CreateAutomationRuleRequest\x1a .api.workspace.v1.AutomationRule\"C\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x027:\x01*\"2/api/v1/workspaces/{workspace_id}/automation-rules\x12\xb9\x01\n" +
@@ -1805,7 +2694,10 @@ const file_api_workspace_v1_automation_proto_rawDesc = "" +
 	"\x15ListAutomationMatches\x12..api.workspace.v1.ListAutomationMatchesRequest\x1a#.api.workspace.v1.AutomationMatches\"R\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02F\x12D/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/matches\x12\xcb\x01\n" +
 	"\x19ExcludeFromAutomationRule\x122.api.workspace.v1.ExcludeFromAutomationRuleRequest\x1a .api.workspace.v1.AutomationRule\"X\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02L:\x01*\x1aG/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/exclusions\x12\xc4\x01\n" +
 	"\x17IncludeInAutomationRule\x120.api.workspace.v1.IncludeInAutomationRuleRequest\x1a .api.workspace.v1.AutomationRule\"U\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02I*G/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/exclusions\x12\xd7\x01\n" +
-	"\x16PreviewAutomationEvent\x12/.api.workspace.v1.PreviewAutomationEventRequest\x1a0.api.workspace.v1.PreviewAutomationEventResponse\"Z\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02N:\x01*\"I/api/v1/workspaces/{workspace_id}/work-items/{item_id}/automation-previewB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
+	"\x16PreviewAutomationEvent\x12/.api.workspace.v1.PreviewAutomationEventRequest\x1a0.api.workspace.v1.PreviewAutomationEventResponse\"Z\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02N:\x01*\"I/api/v1/workspaces/{workspace_id}/work-items/{item_id}/automation-preview\x12\xbf\x01\n" +
+	"\x16ListAutomationRuleRuns\x12/.api.workspace.v1.ListAutomationRuleRunsRequest\x1a#.api.workspace.v1.AutomationRunPage\"O\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02C\x12A/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/runs\x12\xcc\x01\n" +
+	"\x1aListWorkItemAutomationRuns\x123.api.workspace.v1.ListWorkItemAutomationRunsRequest\x1a#.api.workspace.v1.AutomationRunPage\"T\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02H\x12F/api/v1/workspaces/{workspace_id}/work-items/{item_id}/automation-runs\x12\xaf\x01\n" +
+	"\x10GetAutomationRun\x12).api.workspace.v1.GetAutomationRunRequest\x1a&.api.workspace.v1.AutomationRunDetails\"H\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02<\x12:/api/v1/workspaces/{workspace_id}/automation-runs/{run_id}B\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
 var (
 	file_api_workspace_v1_automation_proto_rawDescOnce sync.Once
@@ -1819,7 +2711,7 @@ func file_api_workspace_v1_automation_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_automation_proto_rawDescData
 }
 
-var file_api_workspace_v1_automation_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_api_workspace_v1_automation_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_api_workspace_v1_automation_proto_goTypes = []any{
 	(*AutomationRule)(nil),                         // 0: api.workspace.v1.AutomationRule
 	(*AutomationDefinition)(nil),                   // 1: api.workspace.v1.AutomationDefinition
@@ -1840,62 +2732,96 @@ var file_api_workspace_v1_automation_proto_goTypes = []any{
 	(*AutomationMatches)(nil),                      // 16: api.workspace.v1.AutomationMatches
 	(*PreviewAutomationEventRequest)(nil),          // 17: api.workspace.v1.PreviewAutomationEventRequest
 	(*PreviewAutomationEventResponse)(nil),         // 18: api.workspace.v1.PreviewAutomationEventResponse
-	(*AutomationRule_Place)(nil),                   // 19: api.workspace.v1.AutomationRule.Place
-	(*AutomationMatches_Item)(nil),                 // 20: api.workspace.v1.AutomationMatches.Item
-	(*PreviewAutomationEventResponse_Outcome)(nil), // 21: api.workspace.v1.PreviewAutomationEventResponse.Outcome
-	(*WorkspaceGrant)(nil),                         // 22: api.workspace.v1.WorkspaceGrant
-	(*timestamppb.Timestamp)(nil),                  // 23: google.protobuf.Timestamp
-	(*WorkItemExpression)(nil),                     // 24: api.workspace.v1.WorkItemExpression
-	(*WorkspaceGrants)(nil),                        // 25: api.workspace.v1.WorkspaceGrants
+	(*AutomationRun)(nil),                          // 19: api.workspace.v1.AutomationRun
+	(*AutomationRunDetails)(nil),                   // 20: api.workspace.v1.AutomationRunDetails
+	(*AutomationRunPage)(nil),                      // 21: api.workspace.v1.AutomationRunPage
+	(*ListAutomationRuleRunsRequest)(nil),          // 22: api.workspace.v1.ListAutomationRuleRunsRequest
+	(*ListWorkItemAutomationRunsRequest)(nil),      // 23: api.workspace.v1.ListWorkItemAutomationRunsRequest
+	(*GetAutomationRunRequest)(nil),                // 24: api.workspace.v1.GetAutomationRunRequest
+	(*AutomationRule_Place)(nil),                   // 25: api.workspace.v1.AutomationRule.Place
+	(*AutomationMatches_Item)(nil),                 // 26: api.workspace.v1.AutomationMatches.Item
+	(*PreviewAutomationEventResponse_Outcome)(nil), // 27: api.workspace.v1.PreviewAutomationEventResponse.Outcome
+	(*AutomationRun_Rule)(nil),                     // 28: api.workspace.v1.AutomationRun.Rule
+	(*AutomationRunDetails_Action)(nil),            // 29: api.workspace.v1.AutomationRunDetails.Action
+	(*AutomationRunDetails_Attempt)(nil),           // 30: api.workspace.v1.AutomationRunDetails.Attempt
+	(*AutomationRunDetails_Cause)(nil),             // 31: api.workspace.v1.AutomationRunDetails.Cause
+	(*WorkspaceGrant)(nil),                         // 32: api.workspace.v1.WorkspaceGrant
+	(*timestamppb.Timestamp)(nil),                  // 33: google.protobuf.Timestamp
+	(*WorkItemExpression)(nil),                     // 34: api.workspace.v1.WorkItemExpression
+	(*WorkspaceGrants)(nil),                        // 35: api.workspace.v1.WorkspaceGrants
+	(*WorkItemView_Person)(nil),                    // 36: api.workspace.v1.WorkItemView.Person
 }
 var file_api_workspace_v1_automation_proto_depIdxs = []int32{
-	19, // 0: api.workspace.v1.AutomationRule.place:type_name -> api.workspace.v1.AutomationRule.Place
+	25, // 0: api.workspace.v1.AutomationRule.place:type_name -> api.workspace.v1.AutomationRule.Place
 	1,  // 1: api.workspace.v1.AutomationRule.definition:type_name -> api.workspace.v1.AutomationDefinition
-	22, // 2: api.workspace.v1.AutomationRule.grants:type_name -> api.workspace.v1.WorkspaceGrant
-	19, // 3: api.workspace.v1.AutomationRule.exclusions:type_name -> api.workspace.v1.AutomationRule.Place
-	23, // 4: api.workspace.v1.AutomationRule.updated_at:type_name -> google.protobuf.Timestamp
+	32, // 2: api.workspace.v1.AutomationRule.grants:type_name -> api.workspace.v1.WorkspaceGrant
+	25, // 3: api.workspace.v1.AutomationRule.exclusions:type_name -> api.workspace.v1.AutomationRule.Place
+	33, // 4: api.workspace.v1.AutomationRule.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 5: api.workspace.v1.AutomationDefinition.trigger:type_name -> api.workspace.v1.AutomationEvent
-	24, // 6: api.workspace.v1.AutomationDefinition.filter:type_name -> api.workspace.v1.WorkItemExpression
+	34, // 6: api.workspace.v1.AutomationDefinition.filter:type_name -> api.workspace.v1.WorkItemExpression
 	3,  // 7: api.workspace.v1.AutomationDefinition.actions:type_name -> api.workspace.v1.AutomationAction
 	0,  // 8: api.workspace.v1.ListAutomationRulesResponse.items:type_name -> api.workspace.v1.AutomationRule
 	1,  // 9: api.workspace.v1.CreateAutomationRuleRequest.definition:type_name -> api.workspace.v1.AutomationDefinition
-	25, // 10: api.workspace.v1.CreateAutomationRuleRequest.grants:type_name -> api.workspace.v1.WorkspaceGrants
+	35, // 10: api.workspace.v1.CreateAutomationRuleRequest.grants:type_name -> api.workspace.v1.WorkspaceGrants
 	4,  // 11: api.workspace.v1.CreateAutomationRuleRequest.exclusions:type_name -> api.workspace.v1.AutomationBranch
-	23, // 12: api.workspace.v1.UpdateAutomationRuleRequest.updated_at:type_name -> google.protobuf.Timestamp
+	33, // 12: api.workspace.v1.UpdateAutomationRuleRequest.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 13: api.workspace.v1.UpdateAutomationRuleRequest.definition:type_name -> api.workspace.v1.AutomationDefinition
-	25, // 14: api.workspace.v1.UpdateAutomationRuleRequest.grants:type_name -> api.workspace.v1.WorkspaceGrants
-	24, // 15: api.workspace.v1.PreviewAutomationRuleRequest.filter:type_name -> api.workspace.v1.WorkItemExpression
-	25, // 16: api.workspace.v1.PreviewAutomationRuleRequest.grants:type_name -> api.workspace.v1.WorkspaceGrants
+	35, // 14: api.workspace.v1.UpdateAutomationRuleRequest.grants:type_name -> api.workspace.v1.WorkspaceGrants
+	34, // 15: api.workspace.v1.PreviewAutomationRuleRequest.filter:type_name -> api.workspace.v1.WorkItemExpression
+	35, // 16: api.workspace.v1.PreviewAutomationRuleRequest.grants:type_name -> api.workspace.v1.WorkspaceGrants
 	4,  // 17: api.workspace.v1.PreviewAutomationRuleRequest.exclusions:type_name -> api.workspace.v1.AutomationBranch
-	20, // 18: api.workspace.v1.AutomationMatches.items:type_name -> api.workspace.v1.AutomationMatches.Item
+	26, // 18: api.workspace.v1.AutomationMatches.items:type_name -> api.workspace.v1.AutomationMatches.Item
 	2,  // 19: api.workspace.v1.PreviewAutomationEventRequest.event:type_name -> api.workspace.v1.AutomationEvent
-	21, // 20: api.workspace.v1.PreviewAutomationEventResponse.items:type_name -> api.workspace.v1.PreviewAutomationEventResponse.Outcome
-	0,  // 21: api.workspace.v1.PreviewAutomationEventResponse.Outcome.rule:type_name -> api.workspace.v1.AutomationRule
-	5,  // 22: api.workspace.v1.AutomationService.ListAutomationRules:input_type -> api.workspace.v1.ListAutomationRulesRequest
-	7,  // 23: api.workspace.v1.AutomationService.CreateAutomationRule:input_type -> api.workspace.v1.CreateAutomationRuleRequest
-	14, // 24: api.workspace.v1.AutomationService.PreviewAutomationRule:input_type -> api.workspace.v1.PreviewAutomationRuleRequest
-	8,  // 25: api.workspace.v1.AutomationService.GetAutomationRule:input_type -> api.workspace.v1.GetAutomationRuleRequest
-	9,  // 26: api.workspace.v1.AutomationService.UpdateAutomationRule:input_type -> api.workspace.v1.UpdateAutomationRuleRequest
-	10, // 27: api.workspace.v1.AutomationService.DeleteAutomationRule:input_type -> api.workspace.v1.DeleteAutomationRuleRequest
-	15, // 28: api.workspace.v1.AutomationService.ListAutomationMatches:input_type -> api.workspace.v1.ListAutomationMatchesRequest
-	12, // 29: api.workspace.v1.AutomationService.ExcludeFromAutomationRule:input_type -> api.workspace.v1.ExcludeFromAutomationRuleRequest
-	13, // 30: api.workspace.v1.AutomationService.IncludeInAutomationRule:input_type -> api.workspace.v1.IncludeInAutomationRuleRequest
-	17, // 31: api.workspace.v1.AutomationService.PreviewAutomationEvent:input_type -> api.workspace.v1.PreviewAutomationEventRequest
-	6,  // 32: api.workspace.v1.AutomationService.ListAutomationRules:output_type -> api.workspace.v1.ListAutomationRulesResponse
-	0,  // 33: api.workspace.v1.AutomationService.CreateAutomationRule:output_type -> api.workspace.v1.AutomationRule
-	16, // 34: api.workspace.v1.AutomationService.PreviewAutomationRule:output_type -> api.workspace.v1.AutomationMatches
-	0,  // 35: api.workspace.v1.AutomationService.GetAutomationRule:output_type -> api.workspace.v1.AutomationRule
-	0,  // 36: api.workspace.v1.AutomationService.UpdateAutomationRule:output_type -> api.workspace.v1.AutomationRule
-	11, // 37: api.workspace.v1.AutomationService.DeleteAutomationRule:output_type -> api.workspace.v1.DeleteAutomationRuleResponse
-	16, // 38: api.workspace.v1.AutomationService.ListAutomationMatches:output_type -> api.workspace.v1.AutomationMatches
-	0,  // 39: api.workspace.v1.AutomationService.ExcludeFromAutomationRule:output_type -> api.workspace.v1.AutomationRule
-	0,  // 40: api.workspace.v1.AutomationService.IncludeInAutomationRule:output_type -> api.workspace.v1.AutomationRule
-	18, // 41: api.workspace.v1.AutomationService.PreviewAutomationEvent:output_type -> api.workspace.v1.PreviewAutomationEventResponse
-	32, // [32:42] is the sub-list for method output_type
-	22, // [22:32] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	27, // 20: api.workspace.v1.PreviewAutomationEventResponse.items:type_name -> api.workspace.v1.PreviewAutomationEventResponse.Outcome
+	28, // 21: api.workspace.v1.AutomationRun.rule:type_name -> api.workspace.v1.AutomationRun.Rule
+	26, // 22: api.workspace.v1.AutomationRun.work_item:type_name -> api.workspace.v1.AutomationMatches.Item
+	2,  // 23: api.workspace.v1.AutomationRun.trigger:type_name -> api.workspace.v1.AutomationEvent
+	33, // 24: api.workspace.v1.AutomationRun.happened_at:type_name -> google.protobuf.Timestamp
+	36, // 25: api.workspace.v1.AutomationRun.initiator:type_name -> api.workspace.v1.WorkItemView.Person
+	33, // 26: api.workspace.v1.AutomationRun.finished_at:type_name -> google.protobuf.Timestamp
+	19, // 27: api.workspace.v1.AutomationRunDetails.run:type_name -> api.workspace.v1.AutomationRun
+	1,  // 28: api.workspace.v1.AutomationRunDetails.definition:type_name -> api.workspace.v1.AutomationDefinition
+	31, // 29: api.workspace.v1.AutomationRunDetails.chain:type_name -> api.workspace.v1.AutomationRunDetails.Cause
+	29, // 30: api.workspace.v1.AutomationRunDetails.actions:type_name -> api.workspace.v1.AutomationRunDetails.Action
+	30, // 31: api.workspace.v1.AutomationRunDetails.attempts:type_name -> api.workspace.v1.AutomationRunDetails.Attempt
+	19, // 32: api.workspace.v1.AutomationRunPage.items:type_name -> api.workspace.v1.AutomationRun
+	0,  // 33: api.workspace.v1.PreviewAutomationEventResponse.Outcome.rule:type_name -> api.workspace.v1.AutomationRule
+	25, // 34: api.workspace.v1.AutomationRun.Rule.place:type_name -> api.workspace.v1.AutomationRule.Place
+	33, // 35: api.workspace.v1.AutomationRun.Rule.updated_at:type_name -> google.protobuf.Timestamp
+	33, // 36: api.workspace.v1.AutomationRunDetails.Action.finished_at:type_name -> google.protobuf.Timestamp
+	33, // 37: api.workspace.v1.AutomationRunDetails.Attempt.started_at:type_name -> google.protobuf.Timestamp
+	33, // 38: api.workspace.v1.AutomationRunDetails.Attempt.finished_at:type_name -> google.protobuf.Timestamp
+	5,  // 39: api.workspace.v1.AutomationService.ListAutomationRules:input_type -> api.workspace.v1.ListAutomationRulesRequest
+	7,  // 40: api.workspace.v1.AutomationService.CreateAutomationRule:input_type -> api.workspace.v1.CreateAutomationRuleRequest
+	14, // 41: api.workspace.v1.AutomationService.PreviewAutomationRule:input_type -> api.workspace.v1.PreviewAutomationRuleRequest
+	8,  // 42: api.workspace.v1.AutomationService.GetAutomationRule:input_type -> api.workspace.v1.GetAutomationRuleRequest
+	9,  // 43: api.workspace.v1.AutomationService.UpdateAutomationRule:input_type -> api.workspace.v1.UpdateAutomationRuleRequest
+	10, // 44: api.workspace.v1.AutomationService.DeleteAutomationRule:input_type -> api.workspace.v1.DeleteAutomationRuleRequest
+	15, // 45: api.workspace.v1.AutomationService.ListAutomationMatches:input_type -> api.workspace.v1.ListAutomationMatchesRequest
+	12, // 46: api.workspace.v1.AutomationService.ExcludeFromAutomationRule:input_type -> api.workspace.v1.ExcludeFromAutomationRuleRequest
+	13, // 47: api.workspace.v1.AutomationService.IncludeInAutomationRule:input_type -> api.workspace.v1.IncludeInAutomationRuleRequest
+	17, // 48: api.workspace.v1.AutomationService.PreviewAutomationEvent:input_type -> api.workspace.v1.PreviewAutomationEventRequest
+	22, // 49: api.workspace.v1.AutomationService.ListAutomationRuleRuns:input_type -> api.workspace.v1.ListAutomationRuleRunsRequest
+	23, // 50: api.workspace.v1.AutomationService.ListWorkItemAutomationRuns:input_type -> api.workspace.v1.ListWorkItemAutomationRunsRequest
+	24, // 51: api.workspace.v1.AutomationService.GetAutomationRun:input_type -> api.workspace.v1.GetAutomationRunRequest
+	6,  // 52: api.workspace.v1.AutomationService.ListAutomationRules:output_type -> api.workspace.v1.ListAutomationRulesResponse
+	0,  // 53: api.workspace.v1.AutomationService.CreateAutomationRule:output_type -> api.workspace.v1.AutomationRule
+	16, // 54: api.workspace.v1.AutomationService.PreviewAutomationRule:output_type -> api.workspace.v1.AutomationMatches
+	0,  // 55: api.workspace.v1.AutomationService.GetAutomationRule:output_type -> api.workspace.v1.AutomationRule
+	0,  // 56: api.workspace.v1.AutomationService.UpdateAutomationRule:output_type -> api.workspace.v1.AutomationRule
+	11, // 57: api.workspace.v1.AutomationService.DeleteAutomationRule:output_type -> api.workspace.v1.DeleteAutomationRuleResponse
+	16, // 58: api.workspace.v1.AutomationService.ListAutomationMatches:output_type -> api.workspace.v1.AutomationMatches
+	0,  // 59: api.workspace.v1.AutomationService.ExcludeFromAutomationRule:output_type -> api.workspace.v1.AutomationRule
+	0,  // 60: api.workspace.v1.AutomationService.IncludeInAutomationRule:output_type -> api.workspace.v1.AutomationRule
+	18, // 61: api.workspace.v1.AutomationService.PreviewAutomationEvent:output_type -> api.workspace.v1.PreviewAutomationEventResponse
+	21, // 62: api.workspace.v1.AutomationService.ListAutomationRuleRuns:output_type -> api.workspace.v1.AutomationRunPage
+	21, // 63: api.workspace.v1.AutomationService.ListWorkItemAutomationRuns:output_type -> api.workspace.v1.AutomationRunPage
+	20, // 64: api.workspace.v1.AutomationService.GetAutomationRun:output_type -> api.workspace.v1.AutomationRunDetails
+	52, // [52:65] is the sub-list for method output_type
+	39, // [39:52] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_automation_proto_init() }
@@ -1904,6 +2830,7 @@ func file_api_workspace_v1_automation_proto_init() {
 		return
 	}
 	file_api_workspace_v1_role_proto_init()
+	file_api_workspace_v1_work_item_proto_init()
 	file_api_workspace_v1_work_item_expression_proto_init()
 	file_api_workspace_v1_automation_proto_msgTypes[0].OneofWrappers = []any{}
 	file_api_workspace_v1_automation_proto_msgTypes[1].OneofWrappers = []any{}
@@ -1918,13 +2845,22 @@ func file_api_workspace_v1_automation_proto_init() {
 	file_api_workspace_v1_automation_proto_msgTypes[14].OneofWrappers = []any{}
 	file_api_workspace_v1_automation_proto_msgTypes[15].OneofWrappers = []any{}
 	file_api_workspace_v1_automation_proto_msgTypes[19].OneofWrappers = []any{}
+	file_api_workspace_v1_automation_proto_msgTypes[20].OneofWrappers = []any{}
+	file_api_workspace_v1_automation_proto_msgTypes[21].OneofWrappers = []any{}
+	file_api_workspace_v1_automation_proto_msgTypes[22].OneofWrappers = []any{}
+	file_api_workspace_v1_automation_proto_msgTypes[23].OneofWrappers = []any{}
+	file_api_workspace_v1_automation_proto_msgTypes[25].OneofWrappers = []any{}
+	file_api_workspace_v1_automation_proto_msgTypes[28].OneofWrappers = []any{}
+	file_api_workspace_v1_automation_proto_msgTypes[29].OneofWrappers = []any{}
+	file_api_workspace_v1_automation_proto_msgTypes[30].OneofWrappers = []any{}
+	file_api_workspace_v1_automation_proto_msgTypes[31].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_automation_proto_rawDesc), len(file_api_workspace_v1_automation_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -287,9 +287,10 @@ type ruleReader interface {
 type AutomationSnapshot interface {
 	memberWorkspaceReader
 	ruleReader
+	runHistoryReader
 }
 
-// AutomationRepo stores the automation rules of workspaces.
+// AutomationRepo stores the automation rules of workspaces, and shows their runs.
 type AutomationRepo interface {
 	WithAutomationSnapshot(context.Context, func(AutomationSnapshot) error) error
 	WithAutomationTransaction(context.Context, func(AutomationWriter) error) error

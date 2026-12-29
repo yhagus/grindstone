@@ -22,8 +22,6 @@ export type ApprovalReviewer = ApprovalStep["reviewers"][number];
 export type ApprovalRole = ApprovalStep["roles"][number];
 export type ApprovalDecision = ApprovalStep["decisions"][number];
 export type ApprovalStepDefinition = components["schemas"]["v1ApprovalStepDefinition"];
-/** What a notification knows of the request that it is about. */
-export type NotifiedApproval = components["schemas"]["NotificationApproval"];
 
 /** What a reviewer decides. Only a rejection has a reason, and it needs one. */
 export type ApprovalVerdict = { decision: "approved" } | { decision: "rejected"; reason: string };

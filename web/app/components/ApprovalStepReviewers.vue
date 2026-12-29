@@ -3,8 +3,8 @@ import { approvalMessages } from "~/messages/approvals";
 
 /** Who can decide in a step of an approval: named people and whoever holds a role. */
 const props = defineProps<{
-  reviewers: readonly ApprovalReviewer[];
-  roles: readonly ApprovalRole[];
+  reviewers: readonly { name?: string; isEligible?: boolean }[];
+  roles: readonly { name?: string; isHidden: boolean }[];
   /** Whether to tell who of the people cannot decide now, which matters only until the step is over. */
   showsEligibility?: boolean;
 }>();

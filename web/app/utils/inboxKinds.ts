@@ -7,6 +7,7 @@ import {
   MessageSquare,
   MessageSquareDot,
   UserCheck,
+  Zap,
 } from "@lucide/vue";
 import type { Component } from "vue";
 
@@ -33,6 +34,7 @@ export const INBOX_KINDS: Record<InboxNotification["kind"], InboxKind> = {
   due: { icon: CalendarClock },
   subscribed: { icon: Bell },
   reminder: { icon: AlarmClock },
+  automation: { icon: Zap },
 };
 
 /** The API can be newer than this build. */

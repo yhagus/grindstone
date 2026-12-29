@@ -172,9 +172,8 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rm.part(c)
-	if err := rm.serve(c); err != nil {
-		h.log.Info("connection ended", "document", documentID, "user", access.UserID, "reason", err)
-	}
+	reason := rm.serve(c)
+	h.log.Info("connection ended", "document", documentID, "user", access.UserID, "reason", reason)
 }
 
 func (h *Hub) context() (context.Context, context.CancelFunc) {

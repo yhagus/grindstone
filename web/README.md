@@ -353,6 +353,17 @@ A project tracks time once its settings say so. The [README of the API](../READM
 - `<TimeEntryForm>` records time and corrects it. `app/utils/timeEntries.ts` keeps the end and the duration of a period in line, in the time zone that the form began with. A time that the user did not change goes back exactly as it came. The input stays after every refusal, also when the entry is gone or the project stopped tracking.
 - `useTimeEntryRefusals()` explains each refusal.
 
+### Timesheets
+
+`/atlas/timesheets` has the recorded time of a period for every member, as far as they may view it. The [README of the API](../README.md#timesheets) has the rules.
+
+- `useTimesheetPeriod()` keeps the period and the filters in the address. `?period=` names a preset, which moves on with the days, and `?from=` and `?to=` name the days of a free period. The API refuses more than 366 days.
+- `useTimesheet()` loads the report. Only the person who recorded time gets a live message about it, so the page also reads it again on each return to the tab and has a button for that.
+- `listTimesheetColumns()` in `app/utils/timesheets.ts` gives a period of up to 31 days a column for each day, with the sum of each week, and a longer one only the weeks. `<TimesheetTable>` shows them by person and by project.
+- Whoever has `time_entry.view_others` nowhere reads that timesheets show their own time. Never say that there is more, because the API tells nobody.
+- `<TimesheetEstimates>` compares only estimates that the API gives as time. Never convert points or sizes.
+- `useTimesheetExports()` lists the files of the user. No live message tells that one is ready, so it asks again while one is on its way and the tab is in sight. Each download asks for a link of its own, which belongs in no text or log. After `TIMESHEET_EXPORT_OUTDATED`, the page offers to create the file again.
+
 ### Formatted text
 
 A description is restricted Markdown in a string: three levels of headings, bold, italic, strikethrough, code, lists, tasks, quotes, links and rules. Anything else, such as HTML, is text.

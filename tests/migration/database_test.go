@@ -113,6 +113,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("my work", testMyWork)
 	t.Run("pages", testPages)
 	t.Run("page editing", func(t *testing.T) { testPageEditing(t, redis) })
+	t.Run("page content", testPageContents)
 	t.Run("sub-items", testSubItems)
 	t.Run("work item moves", testWorkItemMoves)
 	t.Run("archived work items", testArchivedWorkItems)

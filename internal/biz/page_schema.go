@@ -49,7 +49,8 @@ type pageNodeRule struct {
 	// plain is for text without marks.
 	plain bool
 	attrs map[string]pageAttribute
-	// text returns what an inline node stands for in the text of the page.
+	// text returns what a node without content stands for in the text of the page. It never tells
+	// what a reference leads to, because not every reader may know.
 	text func(PageNode) string
 }
 
@@ -81,14 +82,60 @@ var (
 		"listItem":       {holds: []string{blockNodes}},
 		"codeBlock":      {group: blockNodes, holds: []string{pageText}, plain: true, attrs: map[string]pageAttribute{"language": shortText}},
 		"horizontalRule": {group: blockNodes},
-		pageText:         {group: inlineNodes, text: func(n PageNode) string { return n.Text }},
-		"hardBreak":      {group: inlineNodes, text: func(PageNode) string { return "\n" }},
+		"table":          {group: blockNodes, holds: []string{"tableRow"}},
+		"tableRow":       {holds: []string{"tableCell", "tableHeader"}},
+		"tableCell":      {holds: []string{blockNodes}, attrs: cellAttributes},
+		"tableHeader":    {holds: []string{blockNodes}, attrs: cellAttributes},
+		"taskList":       {group: blockNodes, holds: []string{"taskItem"}},
+		"taskItem":       {holds: []string{blockNodes}, attrs: map[string]pageAttribute{"checked": yesOrNo}},
+		"details":        {group: blockNodes, holds: []string{"detailsSummary", "detailsContent"}, attrs: map[string]pageAttribute{"open": yesOrNo}},
+		"detailsSummary": {holds: []string{pageText}},
+		"detailsContent": {holds: []string{blockNodes}},
+		"callout":        {group: blockNodes, holds: []string{blockNodes}, attrs: map[string]pageAttribute{"kind": oneOf("info", "success", "warning", "danger")}},
+		// The text of a diagram is its source, which the browser draws.
+		"diagram":             {group: blockNodes, holds: []string{pageText}, plain: true},
+		imageNode:             {group: blockNodes, attrs: mediaAttributes, text: alternative},
+		videoNode:             {group: blockNodes, attrs: mediaAttributes, text: alternative},
+		fileNode:              {group: blockNodes, attrs: map[string]pageAttribute{attachmentAttribute: resourceID}},
+		mentionNode:           {group: inlineNodes, attrs: map[string]pageAttribute{referenceAttribute: resourceID, "mentionSuggestionChar": oneOf("@")}, text: func(PageNode) string { return "@" + omitted }},
+		pageReferenceNode:     {group: inlineNodes, attrs: map[string]pageAttribute{referenceAttribute: resourceID}, text: func(PageNode) string { return omitted }},
+		workItemReferenceNode: {group: inlineNodes, attrs: map[string]pageAttribute{referenceAttribute: resourceID}, text: func(PageNode) string { return omitted }},
+
+		pageText:    {group: inlineNodes, text: func(n PageNode) string { return n.Text }},
+		"hardBreak": {group: inlineNodes, text: func(PageNode) string { return "\n" }},
 	}
 	pageMarks = map[string]pageMarkRule{
 		"bold": {}, "italic": {}, "strike": {}, "underline": {}, "code": {},
 		"link": {attrs: map[string]pageAttribute{"href": linkAddress, "target": shortText, "rel": shortText, "class": shortText, "title": anyText}},
 	}
 )
+
+// The nodes that refer to something else, and their attribute with its ID. They hold no name or
+// title: that would grow stale, and tell it to readers who may not know it.
+const (
+	imageNode             = "image"
+	videoNode             = "video"
+	fileNode              = "file"
+	mentionNode           = "mention"
+	pageReferenceNode     = "pageReference"
+	workItemReferenceNode = "workItemReference"
+
+	attachmentAttribute = "attachmentId"
+	referenceAttribute  = "id"
+)
+
+var (
+	// The limit of 1000 is that of HTML for columns. The editor takes time for each cell covered.
+	cellAttributes = map[string]pageAttribute{"colspan": wholeNumber(1, 1000), "rowspan": wholeNumber(1, 1000),
+		"colwidth": listOf(1000, wholeNumber(0, 10000)), "align": oneOf("left", "center", "right")}
+	mediaAttributes = map[string]pageAttribute{attachmentAttribute: resourceID, "alt": anyText, "width": wholeNumber(1, 10000)}
+)
+
+// alternative returns what the author wrote for readers who do not see n.
+func alternative(n PageNode) string {
+	text, _ := n.Attrs["alt"].(string)
+	return text
+}
 
 // RepeatablePageMark reports whether the mark can cover the same text more than once.
 func RepeatablePageMark(name string) bool { return pageMarks[name].repeatable }
@@ -106,6 +153,32 @@ func wholeNumber(least, most float64) pageAttribute {
 		}
 		return number == math.Trunc(number) && number >= least && number <= most
 	}
+}
+
+func yesOrNo(value any) bool {
+	_, ok := value.(bool)
+	return ok
+}
+
+func oneOf(values ...string) pageAttribute {
+	return func(value any) bool {
+		text, ok := value.(string)
+		return ok && slices.Contains(values, text)
+	}
+}
+
+func listOf(most int, accepts pageAttribute) pageAttribute {
+	return func(value any) bool {
+		list, ok := value.([]any)
+		return ok && len(list) <= most && !slices.ContainsFunc(list, func(entry any) bool { return !accepts(entry) })
+	}
+}
+
+// resourceID accepts an ID in the form in which the API writes it, so that equal IDs compare.
+func resourceID(value any) bool {
+	text, _ := value.(string)
+	id, valid := canonicalID(text)
+	return valid && id == text
 }
 
 func shortText(value any) bool {
@@ -210,12 +283,16 @@ func (n PageNode) PlainText() string {
 	begun, written := false, false
 	var walk func(PageNode)
 	walk = func(n PageNode) {
-		if stands := pageNodes[n.Type].text; stands != nil {
-			if !begun && written {
-				text.WriteByte('\n')
+		if rule := pageNodes[n.Type]; rule.text != nil {
+			block := rule.group == blockNodes
+			if stands := rule.text(n); stands != "" {
+				if (!begun || block) && written {
+					text.WriteByte('\n')
+				}
+				begun, written = true, true
+				text.WriteString(stands)
 			}
-			begun, written = true, true
-			text.WriteString(stands(n))
+			begun = begun && !block
 			return
 		}
 		begun = false

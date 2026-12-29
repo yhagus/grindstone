@@ -647,7 +647,14 @@ func (r *pageRoom) store(ctx context.Context, s *PageSeat, update []byte) (store
 			return errForeignClient
 		}
 		revision++
-		return w.AddPageUpdate(ctx, page.ID, PageUpdate{Revision: revision, Body: edit.Update})
+		if edit.Buried {
+			// The body is that of the client, because edit.Update has no text for what is gone.
+			late := PageUpdate{Revision: revision, Body: update, AuthorID: s.session.UserID}
+			if err := r.rooms.contents.recover(ctx, w, page, late); err != nil {
+				return err
+			}
+		}
+		return w.AddPageUpdate(ctx, page.ID, PageUpdate{Revision: revision, Body: edit.Update, AuthorID: s.session.UserID})
 	})
 	if err != nil {
 		if touched {

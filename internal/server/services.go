@@ -20,6 +20,7 @@ type Services struct {
 	Pages              *service.PageService
 	PageAttachments    *service.PageAttachmentService
 	PageTemplates      *service.PageTemplateService
+	PageVersions       *service.PageVersionService
 	Trash              *service.TrashService
 	StatusCategories   *service.StatusCategoryService
 	WorkItemTypes      *service.WorkItemTypeService

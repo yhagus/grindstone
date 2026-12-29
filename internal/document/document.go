@@ -46,7 +46,7 @@ func (d *document) Apply(update []byte) (edit biz.PageEdit, err error) {
 	if err := ygo.ValidateUpdate(update); err != nil {
 		return biz.PageEdit{}, fmt.Errorf("%w: %v", biz.ErrMalformedUpdate, err)
 	}
-	return d.record(func() error {
+	edit, written, err := d.record(func() error {
 		if err := ygo.ApplyUpdate(d.doc, update); err != nil {
 			return fmt.Errorf("%w: %v", biz.ErrMalformedUpdate, err)
 		}
@@ -55,36 +55,37 @@ func (d *document) Apply(update []byte) (edit biz.PageEdit, err error) {
 		}
 		return nil
 	})
+	edit.Buried = err == nil && buried(d.doc, written)
+	return edit, err
 }
 
-// record runs change and returns what it added. One change can cause several updates, because the
-// library removes formats that became useless in a transaction of its own.
-func (d *document) record(change func() error) (biz.PageEdit, error) {
+// record runs change and returns what it added, and which part of it each replica wrote. One change can
+// cause several updates, because the library removes formats that became useless in a transaction of its own.
+func (d *document) record(change func() error) (edit biz.PageEdit, written ygo.UpdateMeta, err error) {
 	var updates [][]byte
 	stop := d.doc.OnUpdate(func(update []byte, _ any) { updates = append(updates, slices.Clone(update)) })
 	defer stop()
 	if err := change(); err != nil {
-		return biz.PageEdit{}, err
+		return biz.PageEdit{}, ygo.UpdateMeta{}, err
 	}
-	var edit biz.PageEdit
 	switch len(updates) {
 	case 0:
-		return edit, nil
+		return edit, written, nil
 	case 1:
 		edit.Update = updates[0]
 	default:
 		merged, err := ygo.MergeUpdates(updates)
 		if err != nil {
-			return biz.PageEdit{}, fmt.Errorf("merge page updates: %w", err)
+			return biz.PageEdit{}, ygo.UpdateMeta{}, fmt.Errorf("merge page updates: %w", err)
 		}
 		edit.Update = merged
 	}
-	written, err := ygo.ParseUpdateMeta(edit.Update)
+	written, err = ygo.ParseUpdateMeta(edit.Update)
 	if err != nil {
-		return biz.PageEdit{}, fmt.Errorf("read authors of a page update: %w", err)
+		return biz.PageEdit{}, ygo.UpdateMeta{}, fmt.Errorf("read authors of a page update: %w", err)
 	}
 	edit.Clients = slices.Sorted(maps.Keys(written.To))
-	return edit, nil
+	return edit, written, nil
 }
 
 // Vector implements biz.PageDocument.
@@ -133,24 +134,33 @@ func (d *document) Replace(content biz.PageNode) (biz.PageEdit, error) {
 		return biz.PageEdit{}, err
 	}
 	from, to := present.Content, canonical(content).Content
-	begin := 0
-	for begin < min(len(from), len(to)) && same(from[begin], to[begin]) {
-		begin++
-	}
-	end := 0
-	for end < min(len(from), len(to))-begin && same(from[len(from)-1-end], to[len(to)-1-end]) {
-		end++
-	}
-	if begin+end == len(from) && len(from) == len(to) {
+	kept := biz.KeptBlocks(from, to)
+	if len(kept) == len(from) && len(from) == len(to) {
 		return biz.PageEdit{}, nil
 	}
 	fragment := ygo.NewXmlFragment(d.doc, field)
-	return d.record(func() error {
+	edit, _, err := d.record(func() error {
 		txn := d.doc.WriteTxn()
 		defer txn.Commit()
-		if gone := len(from) - begin - end; gone > 0 {
-			fragment.Delete(txn, uint64(begin), uint64(gone))
+		// From the last gap between them to the first, so that the positions before stay as they are.
+		end := [2]int{len(from), len(to)}
+		for i := len(kept); i >= 0; i-- {
+			begin := [2]int{}
+			if i > 0 {
+				begin = [2]int{kept[i-1][0] + 1, kept[i-1][1] + 1}
+			}
+			if gone := end[0] - begin[0]; gone > 0 {
+				fragment.Delete(txn, uint64(begin[0]), uint64(gone))
+			}
+			if err := insert(txn, fragment, uint64(begin[0]), to[begin[1]:end[1]]); err != nil {
+				return err
+			}
+			if i > 0 {
+				end = kept[i-1]
+			}
 		}
-		return insert(txn, fragment, uint64(begin), to[begin:len(to)-end])
+		return nil
 	})
+	edit.Removed = len(kept) < len(from)
+	return edit, err
 }

@@ -104,7 +104,8 @@ const commands = {
   select({ from, to }) {
     const { state } = tab.editor;
     const range = findText(state.doc, { from, to });
-    return range && { ...range, quote: quoteText(state.doc, range), anchor: toAnchor(state, range) };
+    if (!range) return undefined;
+    return { ...range, quote: quoteText(state.doc, range), anchor: toAnchor(state, range) };
   },
   /** Where the place of a passage, as the API gives it, leads in this editor. */
   locate({ place }) {

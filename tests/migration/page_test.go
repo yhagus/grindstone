@@ -346,7 +346,7 @@ func testPageMoves(t *testing.T, a identityAdmin) {
 	if got := s.open(t, member, two, 200, ""); !got.UpdatedAt.Equal(two.UpdatedAt) {
 		t.Errorf("the neighbor was updated at %v, want %v", got.UpdatedAt, two.UpdatedAt)
 	}
-	three, _ = s.shift(t, member, three, inProject(p), 200, "")
+	s.shift(t, member, three, inProject(p), 200, "")
 	s.requirePageTree(t, member, "HERE: One", "HERE:   Child", "HERE:     Leaf", "HERE: Two", "HERE: Three")
 
 	// Below another page, to a folder, and to another project with everything below.

@@ -209,6 +209,9 @@ interface AutomationMessages {
     notify: (people: string) => string;
     comment: string;
     dueDate: (days: number) => string;
+    /** Stand for what a later version of the API knows. */
+    unknownEvent: string;
+    unknownAction: string;
     noGrants: string;
   };
 }
@@ -500,11 +503,13 @@ export const automationMessages = defineMessages<AutomationMessages>({
       changed: (field) => `The field ${field} of a work item changes`,
       assign: (people) => `Assign ${people}`,
       notify: (people) => `Notify ${people}`,
-      comment: "Write this comment:",
+      comment: "Write a comment",
       dueDate: (days) => {
         if (days === 0) return "Set the due date to the day of the event";
         return `Set the due date to ${days} ${days === 1 ? "day" : "days"} after the event`;
       },
+      unknownEvent: "An event that this version of the page does not know",
+      unknownAction: "An action that this version of the page does not know",
       noGrants: "The rule has no permissions.",
     },
   },
@@ -799,11 +804,13 @@ export const automationMessages = defineMessages<AutomationMessages>({
       changed: (field) => `Bidang ${field} pada item kerja berubah`,
       assign: (people) => `Tugaskan ${people}`,
       notify: (people) => `Beri tahu ${people}`,
-      comment: "Tulis komentar ini:",
+      comment: "Tulis komentar",
       dueDate: (days) =>
         days === 0
           ? "Atur tenggat ke hari kejadian"
           : `Atur tenggat ke ${days} hari setelah kejadian`,
+      unknownEvent: "Kejadian yang belum dikenal versi halaman ini",
+      unknownAction: "Tindakan yang belum dikenal versi halaman ini",
       noGrants: "Aturan ini tidak memiliki izin.",
     },
   },

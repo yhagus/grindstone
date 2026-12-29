@@ -121,7 +121,7 @@ export function toInboxChange(action: InboxAction, until?: string): InboxChange 
 }
 
 /** Whether what `change` changed is no longer in the view. */
-function leavesView(view: InboxView, { isRead, isArchived, snooze }: InboxChange): boolean {
+export function leavesView(view: InboxView, { isRead, isArchived, snooze }: InboxChange): boolean {
   if (isArchived !== undefined) return isArchived !== (view === "archived");
   if (snooze) return Boolean(snooze.until) !== (view === "snoozed");
   return view === "unread" && isRead === true;

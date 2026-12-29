@@ -28,14 +28,17 @@ const frame = useTemplateRef("frame");
 const isFull = computed(() => steps.value.length >= MOST_APPROVAL_STEPS);
 
 const items = computed(() =>
-  steps.value.map((step, index) => ({
-    id: step.id,
-    label: messages.value.step.title(index + 1),
-    step,
-    people: listPeople(step),
-    roles: listRoles(step),
-    problems: explain(step),
-  })),
+  steps.value.map((step, index) => {
+    const people = listPeople(step);
+    return {
+      id: step.id,
+      label: messages.value.step.title(index + 1),
+      step,
+      people,
+      roles: listRoles(step),
+      problems: explain(step, Object.keys(people).length > 0),
+    };
+  }),
 );
 
 /** Everybody on offer, and first those who are chosen but not on offer, so that the user can take them out. */
@@ -77,6 +80,7 @@ function nameLostRole(id: string): string {
 
 function explain(
   step: ApprovalStepDraft,
+  hasPeople: boolean,
 ): Partial<Record<"people" | "roles" | "threshold", string>> {
   // An edit makes a new object, so the refusal is no longer about it.
   const index = props.refused.indexOf(step);
@@ -92,9 +96,11 @@ function explain(
     ? thresholdOutOfReach
     : thresholdInvalid;
   const missing = parts.includes("reviewers") ? noReviewers : undefined;
+  // Without anybody to choose, the group of the people is not there to say it.
+  const missingBesideRoles = hasPeople ? undefined : missing;
   return {
     people: parts.includes("userIds") ? personUnavailable : missing,
-    roles: parts.includes("roleIds") ? roleUnavailable : undefined,
+    roles: parts.includes("roleIds") ? roleUnavailable : missingBesideRoles,
     threshold: parts.includes("threshold") ? thresholdProblem : undefined,
   };
 }

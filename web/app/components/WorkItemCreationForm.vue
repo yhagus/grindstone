@@ -21,8 +21,7 @@ const messages = useMessages(workItemCreationMessages);
 const itemTexts = useMessages(workItemMessages);
 const explainDraftRefusal = useDraftRefusals();
 const toItemLink = useWorkItemLink(props.workspace.slug);
-const { nameField } = useWorkItemFieldNames();
-const { entries: customFields } = useCustomFields(props.workspace.id);
+const nameNewFields = useNewWorkItemFieldNames(props.workspace.id);
 const { tree } = useWorkspaceTree();
 const { namePlace } = useTreeNames();
 const {
@@ -75,7 +74,7 @@ const pendingTemplate = shallowRef<WorkItemTemplate>();
 const contestedNames = computed(() => {
   const { value: template } = pendingTemplate;
   const fields = template ? props.creation.listContestedFields(template) : [];
-  return fields.map(nameEnteredField).join(", ");
+  return nameNewFields(fields);
 });
 const templateNames = computed<Record<string, string>>(() => ({
   "": messages.value.template.none,
@@ -114,12 +113,6 @@ watch(notice, async (current) => {
   await nextTick();
   top.value?.focus();
 });
-
-function nameEnteredField(field: keyof NewWorkItem): string {
-  const key = field === "statusId" ? "status" : toWorkItemFieldKey(field);
-  const customField = customFields.value?.find((each) => each.key === key);
-  return nameField(key) ?? customField?.name ?? key;
-}
 
 function chooseList(listId: string): void {
   startsAtTitle.value = false;

@@ -3113,8 +3113,10 @@ Run these tests alone, with Playwright's report, from the project root:
 go test -count=1 -v ./tests/browser
 ```
 
-Traces of failed specs and the log of the API are in `web/test-results`,
-one directory per group of specs. Every run replaces them. It also
+What failed specs showed and the log of the API are in `web/test-results`,
+one directory per group of specs. Put `E2E_TRACE=on` before the command to
+record traces of failed specs there too, which slows the run down. Every run
+replaces them. It also
 replaces the build in `web/.output` and removes it at the end, because its
 files call the API of the test.
 
@@ -3124,6 +3126,12 @@ and add a group to `tests/browser/browser_test.go` that selects it and
 lists the settings. A spec file that no group selects fails the suite.
 Specs in `web/tests/proxy` get a fixture in place of the API that echoes
 requests and WebSocket messages.
+
+The tests of a group run in parallel, also those of one file, so each needs
+accounts and workspaces of its own. When the tests of a file change a setting
+of the whole installation, run them in turn with
+`test.describe.configure({ mode: "default" })`, as
+`web/tests/admission/policy.spec.ts` does.
 
 The tests with a host each use names below `localhost`, such as
 `app.grindstone.localhost`. Chromium finds them by itself, but the specs also

@@ -493,8 +493,11 @@ func testFailedOccurrences(t *testing.T, a identityAdmin) {
 			if creator := b.readItem(t, b.owner, made.Item.ID).CreatedBy; !reflect.DeepEqual(creator, before.Responsible) {
 				t.Errorf("created by %+v, want the responsible %+v", creator, before.Responsible)
 			}
-			if after := b.readRecurring(t, b.owner, b.schedule.ID, 200, ""); !reflect.DeepEqual(after, before) {
-				t.Errorf("the retry changed the schedule to %+v, want %+v", after, before)
+			// Only the failure is gone from the schedule.
+			want := before
+			want.FailedOccurrences = 0
+			if after := b.readRecurring(t, b.owner, b.schedule.ID, 200, ""); before.FailedOccurrences != 1 || !reflect.DeepEqual(after, want) {
+				t.Errorf("the retry changed the schedule from %+v to %+v, want %+v", before, after, want)
 			}
 		})
 	}

@@ -230,6 +230,7 @@ type state struct {
 	Scope      string
 	Unsaved    bool
 	Refused    bool
+	Renewing   bool
 	CloseCode  int
 	// Others are the names of the other participants.
 	Others []string

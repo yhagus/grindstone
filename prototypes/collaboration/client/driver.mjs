@@ -36,6 +36,7 @@ const commands = {
         scope: session.scope ?? "",
         unsaved: session.unsaved,
         refused: session.refused,
+        renewing: session.renewing,
         closeCode: session.close?.code ?? 0,
         others: [...awareness.getStates()].filter(([id]) => id !== doc.clientID)
             .map(([, state]) => state.user?.name ?? "").sort(),

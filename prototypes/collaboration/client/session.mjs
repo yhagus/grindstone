@@ -39,6 +39,9 @@ export class Session {
         /** Whether the server refused an edit that this document still holds. */
         this.refused = false;
 
+        /** Whether a new token waits for the server. Keep the old one valid until then. */
+        this.renewing = false;
+
         // Edits sent and not answered yet, in the order they were sent.
         this.waiting = [];
         // Whether the document holds edits that no message carries yet.
@@ -88,6 +91,7 @@ export class Session {
     /** Continues the open connection with a new token of the same user. */
     renew(token) {
         this.token = token;
+        this.renewing = true;
         this.sendToken();
     }
 
@@ -194,6 +198,7 @@ export class Session {
     granted(scope) {
         const first = this.scope === null;
         this.scope = scope;
+        this.renewing = false;
         this.connection = "connected";
         this.attempts = 0;
         if (scope !== "read-write") this.answered = false;

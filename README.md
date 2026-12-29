@@ -1332,7 +1332,7 @@ The paths follow `/api/v1/workspaces/{workspaceId}`.
 | `POST …/recurring-work-items/{scheduleId}/pause` with `{"updatedAt": "<updatedAt>"}` | | Pauses it. Everything else about it stays |
 | `POST …/recurring-work-items/{scheduleId}/resume` with `{"updatedAt": "<updatedAt>"}` | Creating the work item | Goes on with the next date from now |
 | `DELETE …/recurring-work-items/{scheduleId}` | | Deletes it. Its work items stay |
-| `GET …/recurring-work-items/{scheduleId}/occurrences?limit=20&cursor=<nextCursor>` | | Shows what became of its dates, the latest first |
+| `GET …/recurring-work-items/{scheduleId}/occurrences?limit=20&cursor=<nextCursor>` | | Shows what became of its dates, the latest first. `failedOccurrences` of the schedule counts those that still have a failure |
 | `POST …/recurring-work-items/{scheduleId}/occurrences/{occurrenceId}/retry` | | Tries a failed date again and answers with the result |
 
 - A `recurrence` has a `pattern` and what that needs, and nothing else:

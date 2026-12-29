@@ -529,6 +529,9 @@ func (s workplace) failing(t *testing.T, name string) (recurringItem, occurrence
 func testOccurrenceRetries(t *testing.T, a identityAdmin) {
 	s := a.newWorkplace(t, "occurring-again", "AGAIN")
 	i, failed := s.failing(t, "Backups")
+	if got := s.readRecurring(t, s.owner, i.ID, 200, "").FailedOccurrences; got != 1 {
+		t.Errorf("the schedule counts %d failed dates, want 1", got)
+	}
 	seen := a.audited(t)
 	paused, _ := s.halt(t, s.owner, "pause", i, 200, "")
 	s.retry(t, s.owner, i.ID, failed.ID, 409, "RECURRING_WORK_ITEM_PAUSED")
@@ -540,6 +543,9 @@ func testOccurrenceRetries(t *testing.T, a identityAdmin) {
 		if made, _ := s.retry(t, s.owner, strings.ToUpper(i.ID), strings.ToUpper(failed.ID), 200, ""); made.String() != onDue+"created AGAIN-1 Backups" {
 			t.Errorf("a retry answers %s, want AGAIN-1", made)
 		}
+	}
+	if got := s.readRecurring(t, s.owner, i.ID, 200, "").FailedOccurrences; got != 0 {
+		t.Errorf("the schedule counts %d failed dates after the retry, want 0", got)
 	}
 	event := func(result, outcome string) string {
 		return result + " " + s.w.ID + " {" + outcome + `"schedule_id": "` + i.ID + `", "occurrence_id": "` + failed.ID + `"}`

@@ -6750,6 +6750,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * Format: int32
+             * @description How many of its dates still have a failure instead of a work item.
+             */
+            failedOccurrences: number;
         };
         v1RecurringWorkItemViewPerson: {
             /** Format: uuid */

@@ -19,6 +19,7 @@ type recurringItem struct {
 	Recurrence, Values                      map[string]any
 	TimeZone, StartDate, EndDate, TimeOfDay string
 	HasHiddenValues, IsPaused               bool
+	FailedOccurrences                       int
 	Next                                    *plannedDate
 	Responsible                             *person
 	CreatedAt, UpdatedAt                    time.Time

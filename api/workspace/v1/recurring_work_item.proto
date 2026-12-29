@@ -136,6 +136,8 @@ message RecurringWorkItemView {
   optional Person responsible = 13;
   google.protobuf.Timestamp created_at = 14;
   google.protobuf.Timestamp updated_at = 15;
+  // How many of its dates still have a failure instead of a work item.
+  int32 failed_occurrences = 16;
 }
 
 message ListRecurringWorkItemsRequest {

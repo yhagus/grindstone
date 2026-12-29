@@ -152,7 +152,7 @@ func recurringItemReply(i biz.ReachedRecurringItem, err error) (*v1.RecurringWor
 	out := &v1.RecurringWorkItemView{Id: i.ID, Name: i.Name,
 		List:       &v1.RecurringWorkItemView_List{Id: i.List.ID, Name: i.List.Name, ProjectId: i.List.ProjectID, IsAvailable: !i.ListIsTrashed},
 		Recurrence: recurrenceView(i.Recurrence), TimeZone: i.TimeZone, StartDate: i.StartDate, EndDate: i.EndDate, TimeOfDay: i.TimeOfDay,
-		Values: values, HasHiddenValues: i.HidesValues, IsPaused: i.Paused, CreatedAt: timestamppb.New(i.CreatedAt), UpdatedAt: timestamppb.New(i.UpdatedAt)}
+		Values: values, HasHiddenValues: i.HidesValues, IsPaused: i.Paused, FailedOccurrences: int32(i.FailedOccurrences), CreatedAt: timestamppb.New(i.CreatedAt), UpdatedAt: timestamppb.New(i.UpdatedAt)}
 	next, err := i.LocalNext()
 	if err != nil {
 		return nil, err

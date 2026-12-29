@@ -25,7 +25,9 @@ type RecurringWorkItem struct {
 	// access, so that nobody can use the rights of somebody else. It is empty for a deleted
 	// account.
 	Responsible NamedReference
-	CreatedAt   time.Time
+	// FailedOccurrences counts the dates that still have a failure instead of a work item.
+	FailedOccurrences int
+	CreatedAt         time.Time
 	// UpdatedAt is later after every change that somebody makes, so it tells two states apart.
 	UpdatedAt time.Time
 }

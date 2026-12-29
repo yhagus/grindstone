@@ -205,11 +205,13 @@ type RecurringWorkItemView struct {
 	Next *RecurringDate `protobuf:"bytes,12,opt,name=next,proto3,oneof" json:"next,omitempty"`
 	// With whose access it creates work items: who last saved or resumed it. Absent once the
 	// account is deleted.
-	Responsible   *RecurringWorkItemView_Person `protobuf:"bytes,13,opt,name=responsible,proto3,oneof" json:"responsible,omitempty"`
-	CreatedAt     *timestamppb.Timestamp        `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp        `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Responsible *RecurringWorkItemView_Person `protobuf:"bytes,13,opt,name=responsible,proto3,oneof" json:"responsible,omitempty"`
+	CreatedAt   *timestamppb.Timestamp        `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt   *timestamppb.Timestamp        `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// How many of its dates still have a failure instead of a work item.
+	FailedOccurrences int32 `protobuf:"varint,16,opt,name=failed_occurrences,json=failedOccurrences,proto3" json:"failed_occurrences,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *RecurringWorkItemView) Reset() {
@@ -345,6 +347,13 @@ func (x *RecurringWorkItemView) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *RecurringWorkItemView) GetFailedOccurrences() int32 {
+	if x != nil {
+		return x.FailedOccurrences
+	}
+	return 0
 }
 
 type ListRecurringWorkItemsRequest struct {
@@ -1699,7 +1708,7 @@ const file_api_workspace_v1_recurring_work_item_proto_rawDesc = "" +
 	"local_time\x18\x01 \x01(\tR\tlocalTime\x12\x1d\n" +
 	"\n" +
 	"utc_offset\x18\x02 \x01(\tR\tutcOffset\x12*\n" +
-	"\x02at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xf6\x06\n" +
+	"\x02at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xa5\a\n" +
 	"\x15RecurringWorkItemView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12@\n" +
@@ -1721,7 +1730,8 @@ const file_api_workspace_v1_recurring_work_item_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x1al\n" +
+	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12-\n" +
+	"\x12failed_occurrences\x18\x10 \x01(\x05R\x11failedOccurrences\x1al\n" +
 	"\x04List\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +

@@ -44,12 +44,14 @@ func findRecurringWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.R
 		ParentID            *string
 		ListIsTrashed       bool
 		ResponsibleName     *string
+		FailedOccurrences   int
 	}
 	err := db.Table("recurring_work_items AS schedule").Where(condition, args...).
 		Joins("JOIN project_nodes AS list ON list.id = schedule.list_id").
 		Joins("LEFT JOIN users AS responsible ON responsible.id = schedule.responsible_id").
 		Select(`schedule.*, to_char(schedule.start_date, 'YYYY-MM-DD') AS start_date, to_char(schedule.end_date, 'YYYY-MM-DD') AS end_date,
 			to_char(schedule.time_of_day, 'HH24:MI') AS time_of_day, responsible.name AS responsible_name,
+			(SELECT count(*) FROM recurring_work_item_occurrences WHERE schedule_id = schedule.id AND failure IS NOT NULL) AS failed_occurrences,
 			list.name AS list_name, list.project_id, list.parent_id, list.deletion_id IS NOT NULL AS list_is_trashed`).
 		Order("schedule.name, schedule.id").Scan(&rows).Error
 	if err != nil {
@@ -64,7 +66,7 @@ func findRecurringWorkItems(db *gorm.DB, condition string, args ...any) ([]biz.R
 			RecurrenceSchedule: biz.RecurrenceSchedule{Recurrence: biz.Recurrence(s.Recurrence), TimeZone: s.TimeZone, StartDate: s.StartDate, EndDate: valueOf(s.EndDate),
 				TimeOfDay: s.TimeOfDay},
 			Values: s.ItemValues.entity(), Paused: s.Paused, NextAt: s.NextOccurrenceAt,
-			Responsible: biz.NamedReference{ID: valueOf(s.ResponsibleID), Name: valueOf(row.ResponsibleName)}, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt}
+			Responsible: biz.NamedReference{ID: valueOf(s.ResponsibleID), Name: valueOf(row.ResponsibleName)}, FailedOccurrences: row.FailedOccurrences, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt}
 	}
 	return found, nil
 }

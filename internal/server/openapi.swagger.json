@@ -20706,6 +20706,11 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "failedOccurrences": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many of its dates still have a failure instead of a work item."
         }
       },
       "required": [
@@ -20720,6 +20725,7 @@
         "values",
         "hasHiddenValues",
         "isPaused",
+        "failedOccurrences",
         "createdAt",
         "updatedAt"
       ]

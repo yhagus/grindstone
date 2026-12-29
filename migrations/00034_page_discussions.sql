@@ -82,6 +82,9 @@ CREATE TABLE page_passages (
     text text NOT NULL,
     text_before text NOT NULL,
     text_after text NOT NULL,
+    -- On how many sides all of that has to be there, so that no other place with the same words is taken for the
+    -- passage. With 0 only the anchors find it.
+    known_by_sides smallint NOT NULL CHECK (known_by_sides BETWEEN 0 AND 2),
     UNIQUE (page_id, creation_key),
     CHECK (num_nonnulls(comment_id, creation_key) = 1),
     CHECK (item_id IS NULL OR creation_key IS NOT NULL),

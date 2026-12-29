@@ -29,6 +29,7 @@ func testPageDiscussions(t *testing.T) {
 	t.Run("refused anchors", func(t *testing.T) { testRefusedPageAnchors(t, a) })
 	t.Run("lasting anchors", func(t *testing.T) { testLastingPageAnchors(t, a) })
 	t.Run("repeated words", func(t *testing.T) { testRepeatedPageAnchors(t, a) })
+	t.Run("similar sentences", func(t *testing.T) { testSimilarPageAnchors(t, a) })
 	t.Run("changed threads", func(t *testing.T) { testChangedAnchoredThreads(t, a) })
 	t.Run("many anchors", func(t *testing.T) { testManyPageAnchors(t, a) })
 	t.Run("unreadable anchors", func(t *testing.T) { testUnreadablePageAnchors(t, a) })
@@ -89,19 +90,52 @@ type spot struct{ block, at uint64 }
 // Y.encodeRelativePosition in Base64, both sticking to what follows.
 func (e *editor) selection(t *testing.T, from, to spot) string {
 	t.Helper()
-	encoded := func(s spot) string {
-		text := root(e.doc).Get(s.block).(*ygo.XmlElement).Get(0).(*ygo.XmlText)
-		position, err := ygo.CreateRelativePositionFromTypeIndex(text, s.at, 0)
-		if err != nil {
-			t.Fatal(err)
+	in := func(s spot) *ygo.XmlText { return root(e.doc).Get(s.block).(*ygo.XmlElement).Get(0).(*ygo.XmlText) }
+	return `{"start":"` + relativePosition(t, in(from), from.at) + `","end":"` + relativePosition(t, in(to), to.at) + `"}`
+}
+
+// selectionOf is that of a word where the page has it for the nth time, from 0 on, at any depth.
+func (e *editor) selectionOf(t *testing.T, word string, nth int) string {
+	t.Helper()
+	var found []string
+	var walk func(index uint64, child any) bool
+	walk = func(_ uint64, child any) bool {
+		switch child := child.(type) {
+		case *ygo.XmlElement:
+			child.Range(walk)
+		case *ygo.XmlText:
+			text := child.ToString()
+			for at := strings.Index(text, word); at >= 0; {
+				end := at + len(word)
+				found = append(found, `{"start":"`+relativePosition(t, child, uint64(at))+`","end":"`+relativePosition(t, child, uint64(end))+`"}`)
+				next := strings.Index(text[end:], word)
+				if next < 0 {
+					break
+				}
+				at = end + next
+			}
 		}
-		b, err := ygo.EncodeRelativePosition(position)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return base64.StdEncoding.EncodeToString(b)
+		return true
 	}
-	return `{"start":"` + encoded(from) + `","end":"` + encoded(to) + `"}`
+	root(e.doc).Range(walk)
+	if nth >= len(found) {
+		t.Fatalf("the page has %q %d times, want more than %d", word, len(found), nth)
+	}
+	return found[nth]
+}
+
+// relativePosition writes the position in the text as Y.encodeRelativePosition does, in Base64.
+func relativePosition(t *testing.T, text *ygo.XmlText, at uint64) string {
+	t.Helper()
+	position, err := ygo.CreateRelativePositionFromTypeIndex(text, at, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := ygo.EncodeRelativePosition(position)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return base64.StdEncoding.EncodeToString(b)
 }
 
 // remark asks for a thread about a selected text.
@@ -491,6 +525,119 @@ func testRepeatedPageAnchors(t *testing.T, a identityAdmin) {
 			s.requirePassage(t, about.ID, c.want)
 		})
 	}
+}
+
+// testSimilarPageAnchors loses the position of a passage whose words stand in similar places too. Those of the
+// words "TBD" are counted from 0 on.
+func testSimilarPageAnchors(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "wiki-similar", "WSI")
+	const budget, owner, date = "The budget is TBD today", "The owner is TBD today", "The date is TBD today"
+	row := func(name string) string {
+		return `{"type":"tableRow","content":[{"type":"tableCell","content":[` + words(name) + `]},{"type":"tableCell","content":[` + words("TBD") + `]},{"type":"tableCell","content":[` + words("open") + `]}]}`
+	}
+	item := func(text string) string { return `{"type":"listItem","content":[` + words(text) + `]}` }
+	table := `{"type":"table","content":[` + row("Budget") + "," + row("Owner") + "," + row("Owner") + `]}`
+	list := `{"type":"bulletList","content":[` + item(budget) + "," + item(owner) + "," + item(date) + `]}`
+	sentences := words(budget) + "," + words(owner)
+	remove := func(block uint64) func(*ygo.TransactionMut, *ygo.XmlFragment) {
+		return func(txn *ygo.TransactionMut, f *ygo.XmlFragment) { f.Delete(txn, block, 1) }
+	}
+	// Of the first block, which is a table or a list.
+	removeInside := func(child uint64) func(*ygo.TransactionMut, *ygo.XmlFragment) {
+		return func(txn *ygo.TransactionMut, f *ygo.XmlFragment) { f.Get(0).(*ygo.XmlElement).Delete(txn, child, 1) }
+	}
+	// The Enter key in front of the block, which the editor writes anew.
+	split := func(block uint64, text string) func(*ygo.TransactionMut, *ygo.XmlFragment) {
+		return func(txn *ygo.TransactionMut, f *ygo.XmlFragment) {
+			f.Delete(txn, block, 1)
+			f.InsertXmlElement(txn, block, "paragraph")
+			if err := f.InsertXmlElement(txn, block+1, "paragraph").InsertXmlText(txn, 0).Insert(txn, 0, text); err != nil {
+				panic(err)
+			}
+		}
+	}
+	for _, c := range []struct {
+		name, blocks string
+		about        int
+		change       func(*ygo.TransactionMut, *ygo.XmlFragment)
+		want         string
+	}{
+		{"the second sentence deleted", sentences, 1, remove(1), `"TBD" gone`},
+		{"the first sentence deleted", sentences, 0, remove(0), `"TBD" gone`},
+		{"the first of three deleted", sentences + "," + words(date), 0, remove(0), `"TBD" gone`},
+		{"the second of three deleted", sentences + "," + words(date), 1, remove(1), `"TBD" gone`},
+		{"the third of three deleted", sentences + "," + words(date), 2, remove(2), `"TBD" gone`},
+		{"a table row deleted", table, 1, removeInside(1), `"TBD" gone`},
+		{"a repeated table row deleted", table, 2, removeInside(2), `"TBD" gone`},
+		{"a list item deleted", list, 1, removeInside(1), `"TBD" gone`},
+		// Afterwards the first "TBD" has the same word before it as ever, and all that followed the second.
+		{"deleted from the other one on", words("Owner TBD today or Owner TBD at the latest"), 1, erased(0, 9, 19), `"TBD" gone`},
+		// All around the passage tells it from the others.
+		{"the second sentence split", sentences + "," + words(date), 1, split(1, owner), `"TBD" at 41-44 "TBD"`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := discussedPage{s, s.newPage(t, s.owner, c.name, inProject(s.project))}
+			ada := s.openEditor(t, a.base, s.owner, s.page)
+			ada.save(t, nodes(t, c.blocks))
+			about, _ := s.remark(t, s.owner, ada.selectionOf(t, "TBD", c.about), "Who?", 201, "")
+			ada.save(t, c.change)
+			s.requirePassage(t, about.ID, c.want)
+		})
+	}
+
+	t.Run("a sentence added later", func(t *testing.T) {
+		s := discussedPage{s, s.newPage(t, s.owner, "Later", inProject(s.project))}
+		ada := s.openEditor(t, a.base, s.owner, s.page)
+		ada.save(t, paragraph(owner))
+		about, _ := s.remark(t, s.owner, ada.selectionOf(t, "TBD", 0), "Who?", 201, "")
+		ada.save(t, func(txn *ygo.TransactionMut, f *ygo.XmlFragment) {
+			if err := f.InsertXmlElement(txn, 0, "paragraph").InsertXmlText(txn, 0).Insert(txn, 0, budget); err != nil {
+				panic(err)
+			}
+		})
+		support.Poll(t, liveLimit, "the passage to be followed", func() bool {
+			return a.state.PassagesAfter(t, s.page.ID, "udget is TBD today\nThe owner is ") == 1
+		})
+		ada.save(t, remove(1))
+		s.requirePassage(t, about.ID, `"TBD" gone`)
+	})
+	t.Run("a sentence added after the deletion", func(t *testing.T) {
+		s := discussedPage{s, s.newPage(t, s.owner, "Replaced", inProject(s.project))}
+		ada := s.openEditor(t, a.base, s.owner, s.page)
+		ada.save(t, nodes(t, words("Open questions")+","+words(owner)))
+		about, _ := s.remark(t, s.owner, ada.selectionOf(t, "TBD", 0), "Who?", 201, "")
+		ada.save(t, remove(1))
+		support.Poll(t, liveLimit, "the deletion to be noticed", func() bool { return a.state.PassagesKnownBy(t, s.page.ID, 2) == 1 })
+		ada.save(t, paragraph(budget))
+		s.requirePassage(t, about.ID, `"TBD" gone`)
+		// The same text in the same place is what somebody brings back.
+		ada.save(t, remove(1))
+		ada.save(t, paragraph(owner))
+		s.requirePassage(t, about.ID, `"TBD" at 30-33 "TBD"`)
+	})
+	t.Run("the last word split off", func(t *testing.T) {
+		s := discussedPage{s, s.newPage(t, s.owner, "Last word", inProject(s.project))}
+		ada := s.openEditor(t, a.base, s.owner, s.page)
+		ada.save(t, nodes(t, words("The budget is TBD")+","+words("The owner is TBD")))
+		about, _ := s.remark(t, s.owner, ada.selectionOf(t, "TBD", 1), "Who?", 201, "")
+		ada.save(t, func(txn *ygo.TransactionMut, f *ygo.XmlFragment) {
+			erased(1, 13, 3)(txn, f)
+			paragraph("TBD")(txn, f)
+		})
+		s.requirePassage(t, about.ID, `"TBD" at 35-38 "TBD"`)
+	})
+	t.Run("a sentence far away added later", func(t *testing.T) {
+		s := discussedPage{s, s.newPage(t, s.owner, "Far", inProject(s.project))}
+		ada := s.openEditor(t, a.base, s.owner, s.page)
+		between := strings.Repeat("Something else. ", 5)
+		ada.save(t, nodes(t, words(owner)+","+words(between)))
+		about, _ := s.remark(t, s.owner, ada.selectionOf(t, "TBD", 0), "Who?", 201, "")
+		// Nothing of what stands around the passage changes.
+		ada.save(t, paragraph(budget))
+		support.Poll(t, liveLimit, "the passage to be followed", func() bool { return a.state.PassagesKnownBy(t, s.page.ID, 2) == 1 })
+		ada.save(t, remove(0))
+		s.requirePassage(t, about.ID, `"TBD" gone`)
+	})
 }
 
 // testChangedAnchoredThreads changes a thread about a passage in every way while text moves.

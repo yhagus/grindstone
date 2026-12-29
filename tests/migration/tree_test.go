@@ -238,7 +238,7 @@ func testTreePermissions(t *testing.T, a identityAdmin) {
 	requireAudit(t, a, seen, "folder.create", "success "+s.w.ID+` {"name": "Design", "folder_id": "`+f.ID+`", "parent_id": "", "project_id": "`+p.ID+`"}`)
 	requireAudit(t, a, seen, "list.create", "success "+s.w.ID+` {"name": "Sketches", "list_id": "`+l.ID+`", "parent_id": "`+f.ID+`", "project_id": "`+p.ID+`"}`)
 	_, guest := s.member(t, "tree-permitting-guest", s.roles(t)["Guest"])
-	const may = `["folder.view","page.view","comment.create","work_item.view","work_item.view_field"]`
+	const may = `["folder.view","page.view","page.comment","comment.create","work_item.view","work_item.view_field"]`
 	b, _ = apiHTTP(t, a.base, "GET", s.path("projects/"+p.ID+"/lists"), "", guest, 200, "")
 	general := decoded[pageOf[node]](t, b).Items[0]
 	b, _ = apiHTTP(t, a.base, "GET", s.path("tree"), "", guest, 200, "")

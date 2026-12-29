@@ -167,7 +167,7 @@ var (
 		"language": oneOf("", "en", "id"), "timeZone": text, "dateFormat": oneOf("medium", "dmy", "mdy", "iso"),
 		"timeFormat": oneOf("24h", "12h"), "firstWeekday": oneOf("monday", "saturday", "sunday"), "singleKeyShortcuts": boolean,
 	})
-	favorites      = arrayOf(*object(map[string]shape{"type": oneOf("destination", "project", "folder", "list"), "id": text}))
+	favorites      = arrayOf(*object(map[string]shape{"type": oneOf("destination", "project", "folder", "list", "page"), "id": text}))
 	navigationView = object(map[string]shape{
 		"sidebarWidth": integer, "collapsed": boolean, "collapsedGroups": arrayOf(text),
 		"hiddenSections": arrayOf(text), "sectionOrder": arrayOf(text), "favorites": favorites,
@@ -176,7 +176,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "comment.moderate", "attachment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "comment.create", "comment.moderate", "attachment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -227,6 +227,20 @@ var (
 		"permissions": arrayOf(workspacePermission), "createdAt": instant, "updatedAt": instant,
 		"ancestors": arrayOf(*object(map[string]shape{"id": id, "kind": oneOf("project", "folder"), "pathOnly": boolean, "name?": text, "identifier?": text})),
 	})
+	pagePermission       = oneOf("page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete")
+	chosenPagePermission = oneOf("page.view", "page.comment", "page.edit", "page.share", "page.delete")
+	pagePlace            = oneOf("project", "folder", "page")
+	pageVisibility       = oneOf("inherited", "private", "restricted")
+	pageOwner            = *object(map[string]shape{"id": id, "name": text})
+	pageView             = object(map[string]shape{
+		"id": id, "projectId": id, "parentKind": pagePlace, "parentId": id, "title": text, "icon": text, "visibility": pageVisibility, "owner?": pageOwner,
+		"permissions": arrayOf(pagePermission), "createdAt": instant, "updatedAt": instant,
+		"ancestors": arrayOf(*object(map[string]shape{"id": id, "kind": pagePlace, "pathOnly": boolean, "name?": text, "identifier?": text})),
+	})
+	pageSharingView = object(map[string]shape{
+		"visibility": pageVisibility, "inheritedFrom?": id, "owner?": pageOwner, "updatedAt": instant,
+		"people": arrayOf(*object(map[string]shape{"id": id, "name": text, "email": text, "permissions": arrayOf(chosenPagePermission)})),
+	})
 	nodePage = object(map[string]shape{
 		"items": arrayOf(*nodeView), "total": integer, "page": integer, "limit": integer,
 	})
@@ -239,10 +253,14 @@ var (
 			"id": id, "kind": nodeKind, "projectId": id, "parentId": text, "pathOnly": boolean, "name?": text, "icon?": text, "restricted?": boolean,
 			"updatedAt?": instant, "permissions": arrayOf(workspacePermission), "listCount?": integer, "workflowId?": text,
 		})),
+		"pages": arrayOf(*object(map[string]shape{
+			"id": id, "projectId": id, "parentKind": pagePlace, "parentId": id, "pathOnly": boolean, "title?": text, "icon?": text, "visibility?": pageVisibility,
+			"updatedAt?": instant, "permissions": arrayOf(pagePermission),
+		})),
 	})
 	trashPage = object(map[string]shape{
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("project", "folder", "list", "work_item"), "key?": text, "resourceId": id, "name": text, "projectId": id, "projectName?": text,
+			"id": id, "kind": oneOf("project", "folder", "list", "work_item", "page"), "key?": text, "resourceId": id, "name": text, "projectId": id, "projectName?": text,
 			"deletedAt": instant, "purgeAt": instant, "canRestore": boolean, "canPurge": boolean,
 			"deletedBy?": *object(map[string]shape{"id": id, "name": text}),
 		})),
@@ -546,7 +564,7 @@ var (
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
-			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
+			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "PAGE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
@@ -697,6 +715,25 @@ var operations = map[string]operation{
 	"TreeService_RestrictFolder": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}/restriction", status: 200, reply: nodeView, request: restriction},
 	"TreeService_MoveList":       {method: "POST", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/move", status: 200, reply: nodeView, request: nodePlace},
 
+	"PageService_ListPages": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*pageView), "total": integer, "page": integer, "limit": integer}),
+		query: map[string]shape{"query": text, "page": integer, "limit": integer}},
+	"PageService_CreatePage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages", status: 201, reply: pageView,
+		request: object(map[string]shape{"title": text, "icon?": text, "parentKind": pagePlace, "parentId": id, "visibility?": oneOf("inherited", "private")})},
+	"PageService_GetPage": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 200, reply: pageView},
+	"PageService_UpdatePage": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 200, reply: pageView,
+		request: object(map[string]shape{"updatedAt": instant, "title?": text, "icon?": text})},
+	"PageService_MovePage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move", status: 200, reply: pageView,
+		request: object(map[string]shape{"updatedAt": instant, "parentKind": pagePlace, "parentId": id, "beforeId?": id})},
+	"PageService_GetPageSharing": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/sharing", status: 200, reply: pageSharingView},
+	"PageService_SharePage": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/sharing", status: 200, reply: pageSharingView,
+		request: object(map[string]shape{"updatedAt": instant, "visibility": pageVisibility,
+			"people?": arrayOf(*object(map[string]shape{"id": id, "permissions?": arrayOf(chosenPagePermission)}))})},
+	"PageService_ListRecentPages": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/recent-pages", status: 200,
+		reply: new(arrayOf(*object(map[string]shape{"page": *pageView, "openedAt": instant}))), query: map[string]shape{"limit": integer}},
+	"PageService_VisitPage": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/recent-pages/{pageId}", status: 204},
+
+	"TrashService_DeletePage":     {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 204},
 	"TrashService_DeleteProject":  {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}", status: 204},
 	"TrashService_DeleteFolder":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 204},
 	"TrashService_DeleteList":     {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 204},
@@ -1484,6 +1521,38 @@ func testResponses(t *testing.T, base, inbox string) {
 	list, _ = c.ok(t, "TreeService_GetList", request{token: owner, params: listID})
 	c.fail(t, "TreeService_MoveList", request{token: owner, params: listID, body: changing(list, `"parentId":"`+field(t, near, "id")+`"`)}, 409, "MOVE_OUTSIDE_PROJECT")
 
+	// Pages of the project.
+	inRoot := `"parentKind":"project","parentId":"` + projectID[1] + `"`
+	document, _ := c.ok(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"title":"Page","icon":"book",` + inRoot + `}`})
+	documentID := []string{workspaceID[0], field(t, document, "id")}
+	inDocument := `"parentKind":"page","parentId":"` + documentID[1] + `"`
+	lower, _ := c.ok(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"title":"Below","visibility":"private",` + inDocument + `}`})
+	c.fail(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"visibility":"published"}`}, 400, "VALIDATION_FAILED", "parentId", "parentKind", "title", "visibility")
+	c.fail(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"title":"Page","parentKind":"folder","parentId":"` + unknown + `"}`}, 400, "VALIDATION_FAILED", "parentId")
+	c.ok(t, "PageService_GetPage", request{token: owner, params: []string{workspaceID[0], field(t, lower, "id")}})
+	c.fail(t, "PageService_GetPage", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_ListPages", request{token: owner, params: workspaceID, query: "?query=page&page=1&limit=1"})
+	c.fail(t, "PageService_ListPages", request{token: owner, params: workspaceID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	c.ok(t, "TreeService_GetTree", request{token: owner, params: workspaceID})
+	editing = request{token: owner, params: documentID, body: changing(document, `"title":"Plan"`)}
+	document, _ = c.ok(t, "PageService_UpdatePage", editing)
+	c.fail(t, "PageService_UpdatePage", editing, 409, "PAGE_CHANGED")
+	c.fail(t, "PageService_MovePage", request{token: owner, params: documentID, body: changing(document, inDocument)}, 409, "MOVE_INTO_DESCENDANT")
+	c.fail(t, "PageService_MovePage", request{token: owner, params: documentID}, 400, "VALIDATION_FAILED", "parentId", "parentKind", "updatedAt")
+	document, _ = c.ok(t, "PageService_MovePage", request{token: owner, params: documentID, body: changing(document, `"parentKind":"folder","parentId":"`+folderID[1]+`"`)})
+	restricting = request{token: owner, params: documentID, body: changing(document, `"visibility":"restricted","people":[{"id":"`+field(t, document.(map[string]any)["owner"], "id")+`","permissions":["page.comment"]}]`)}
+	c.ok(t, "PageService_SharePage", restricting)
+	c.fail(t, "PageService_SharePage", restricting, 409, "PAGE_CHANGED")
+	c.fail(t, "PageService_SharePage", request{token: owner, params: documentID}, 400, "VALIDATION_FAILED", "updatedAt", "visibility")
+	c.ok(t, "PageService_GetPageSharing", request{token: owner, params: documentID})
+	c.fail(t, "PageService_GetPageSharing", request{token: owner, params: []string{workspaceID[0], "page"}}, 400, "BAD_REQUEST")
+	c.ok(t, "PageService_VisitPage", request{token: owner, params: documentID})
+	c.fail(t, "PageService_VisitPage", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_ListRecentPages", request{token: owner, params: workspaceID, query: "?limit=5"})
+	c.fail(t, "PageService_ListRecentPages", request{token: owner, params: workspaceID, query: "?limit=51"}, 400, "VALIDATION_FAILED", "limit")
+	c.ok(t, "TrashService_DeletePage", request{token: owner, params: documentID})
+	c.fail(t, "TrashService_DeletePage", request{token: owner, params: documentID}, 404, "NOT_FOUND")
+
 	// The archive and the Trash.
 	set, _ := c.ok(t, "ProjectService_GetProject", request{token: owner, params: projectID})
 	archiving := request{token: owner, params: projectID, body: `{"updatedAt":"` + field(t, set, "updatedAt") + `"}`}
@@ -2092,8 +2161,6 @@ func testResponses(t *testing.T, base, inbox string) {
 	inviter, _ := c.ok(t, "WorkspaceRoleService_CreateWorkspaceRole", newRole)
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", newRole, 409, "ROLE_NAME_TAKEN")
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "grants", "name")
-	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: owner, params: workspaceID,
-		body: `{"name":"Early","grants":[{"permission":"page.view","condition":"ALL","target":""}]}`}, 409, "PERMISSION_UNAVAILABLE")
 	inviterID := []string{workspaceID[0], field(t, inviter, "id")}
 	c.ok(t, "WorkspaceRoleService_GetWorkspaceRole", request{token: owner, params: inviterID})
 	duplicate, _ := c.ok(t, "WorkspaceRoleService_DuplicateWorkspaceRole", request{token: owner, params: inviterID, body: `{"name":"Copy"}`})

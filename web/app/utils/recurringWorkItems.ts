@@ -10,6 +10,10 @@ import type { ReachedNode, WorkspaceTree } from "./workspaceTree";
 
 /** A schedule on which a list gets new work items. */
 export type RecurringWorkItem = components["schemas"]["v1RecurringWorkItemView"];
+/** What became of one date of a schedule. */
+export type RecurringWorkItemOccurrence = components["schemas"]["v1RecurringWorkItemOccurrence"];
+export type OccurrencePage = components["schemas"]["v1ListRecurringWorkItemOccurrencesResponse"];
+export type OccurrenceFailureReason = NonNullable<RecurringWorkItemOccurrence["failure"]>["reason"];
 export type RecurringDate = components["schemas"]["v1RecurringDate"];
 export type Recurrence = components["schemas"]["v1Recurrence"];
 export type RecurrencePattern = Recurrence["pattern"];
@@ -25,6 +29,9 @@ export type RecurrencePreviewRequest =
 
 /** What somebody needs for the page of the schedules, in the workspace or in one of its places. */
 export const MANAGE_RECURRING_WORK_ITEMS = "recurring_work_item.manage";
+
+/** Where the page of a schedule shows what became of its dates. */
+export const OCCURRENCES_ID = "occurrences";
 
 /** The days of a week in the order of the API. */
 export const WEEKDAYS = [

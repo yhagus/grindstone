@@ -2783,7 +2783,8 @@ to these specs too.
 
 `tests/editor` shows that the editor of the web application and the API understand each other when people
 [write on pages](#writing-on-pages). It starts the built server with PostgreSQL and Redis, and a Node.js process for each tab.
-`tests/editor/client.mjs` loads `web/app/utils/pageSession.ts` and `pageExtensions.ts` there as they are, with a Tiptap editor. It needs
+`tests/editor/client.mjs` loads `web/app/utils/pageSession.ts` and `pageExtensions.ts` there as they are, with a Tiptap editor. For
+[selected text](#discussions-of-pages) it adds `pagePassages.ts` and `pagePassageMarks.ts`. It needs
 Docker, Node.js, pnpm and the web dependencies, but no Chromium, and prints what to run when one is missing. One area alone:
 
 ```sh

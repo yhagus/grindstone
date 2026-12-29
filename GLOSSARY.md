@@ -126,7 +126,9 @@ _Avoid_ Sprint
 
 **Estimate** — The value of the estimation scale of its project that a work item has. An estimate in a former scale of the project waits until the project uses that scale again.
 
-**Time Entry** — A period of work a person records against a work item, manually or with a timer.
+**Time Entry** — Work of one person on a work item, recorded manually or with a timer. It has a description and one or more intervals without the pauses between them. Others see it only with a permission of their own.
+
+**Timer** — A time entry that is still being measured. It runs or is paused until its person stops it, which records the time.
 
 **Timesheet** — A person's time entries for a reporting period.
 

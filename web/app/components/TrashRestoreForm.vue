@@ -5,7 +5,7 @@ import { accessManagementMessages } from "~/messages/accessManagement";
 import { trashMessages } from "~/messages/trash";
 
 /**
- * Restores a folder or list to another place in its project. `refusal` is why it could not return to its
+ * Restores a folder, list or page to another place in its project. `refusal` is why it could not return to its
  * former one. The choices always follow the tree, so whatever is gone from it can no longer be chosen.
  */
 const props = defineProps<{

@@ -35,7 +35,7 @@ export function useAccessPlaces(
   function listInTree(known: WorkspaceTree): AccessPlace[] {
     return listEntries(known).flatMap((entry) => {
       const { kind, id } = entry;
-      if (entry.isPathOnly || kind === "list") return [];
+      if (entry.isPathOnly || kind === "list" || kind === "page") return [];
       return [toPlace({ kind, id, name: namePlace(known, entry) }, canAssignIn(entry))];
     });
   }

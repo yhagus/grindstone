@@ -13,6 +13,7 @@ const props = defineProps<{ identity: DashboardIdentity }>();
 const messages = useMessages(navigationMessages);
 const { creations } = useNavigation(props.identity);
 const { canCreate } = useWorkItemCreation();
+const { canCreatePage } = usePageCreation();
 
 const contentId = useId();
 const menu = useTemplateRef("menu");
@@ -22,7 +23,7 @@ const { isExpanded, close, handleEscape, handleFocusOut } = useDropdown(menu, to
 
 <template>
   <div
-    v-if="creations.length > 0 || canCreate"
+    v-if="creations.length > 0 || canCreate || canCreatePage"
     ref="menu"
     class="relative"
     @keydown.esc="handleEscape"
@@ -46,6 +47,7 @@ const { isExpanded, close, handleEscape, handleFocusOut } = useDropdown(menu, to
       :class="{ hidden: !isExpanded }"
     >
       <CreateWorkItemButton v-if="canCreate" @open="close" />
+      <CreatePageButton v-if="canCreatePage" @open="close" />
       <NavigationLinks
         v-if="creations.length > 0"
         :aria-label="messages.create"

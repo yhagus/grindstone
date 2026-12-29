@@ -1,7 +1,8 @@
-/** What a dialog about the tree can do. The first two put something into the project or folder. */
+/** What a dialog about the tree can do. The first three put something into the entry. */
 export type TreeTask =
   | "create-folder"
   | "create-list"
+  | "create-page"
   | "rename"
   | "change-icon"
   | "choose-workflow"
@@ -15,7 +16,7 @@ export type TreeTask =
 
 interface TreeDialogSubject {
   task: TreeTask;
-  /** The project, folder or list that it is about. */
+  /** The project, folder, list or page that it is about. */
   entryId: string;
 }
 

@@ -12,9 +12,10 @@ export function useTimesheetRefusals(): TimesheetRefusals {
   const messages = useMessages(timesheetMessages);
 
   function explainValidation(error: unknown): string {
-    const { period, filter } = messages.value.refused;
+    const { period, timeZone, filter } = messages.value.refused;
     const fields = rejectedFields(error);
-    return fields.includes("from") || fields.includes("to") ? period : filter;
+    if (fields.includes("from") || fields.includes("to")) return period;
+    return fields.includes("timeZone") ? timeZone : filter;
   }
 
   return {

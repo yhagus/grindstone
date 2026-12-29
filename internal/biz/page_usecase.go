@@ -13,6 +13,7 @@ import (
 // PageSnapshot reads pages and what decides access to them at one moment.
 type PageSnapshot interface {
 	pagePathReader
+	staffReader
 	// FindPages returns limit of the pages that the actor may view and whose title or text
 	// contains query after offset, by title, and how many there are.
 	FindPages(ctx context.Context, actor Actor, workspaceID, query string, offset, limit int) ([]Page, int, error)

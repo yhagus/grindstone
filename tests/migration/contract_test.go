@@ -747,6 +747,9 @@ var operations = map[string]operation{
 		reply: object(map[string]shape{"revision": integer, "content": mapOf(anyValue), "text": text})},
 	"PageService_ListPageReferences": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/references", status: 200,
 		reply: object(map[string]shape{"revision": integer, "items": arrayOf(*pageReferenceView)})},
+	"PageService_ListMentionableMembers": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/mentionable-members", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "name": text, "email": text})), "total": integer, "page": integer, "limit": integer}),
+		query: map[string]shape{"query": text, "page": integer, "limit": integer}},
 	"PageService_ExportPage": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/export", status: 200, reply: &shape{kind: "string", format: "binary"},
 		query: map[string]shape{"format": text}, queryRequired: true},
 	"PageAttachmentService_ListPageAttachments": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments", status: 200, reply: attachmentsView},
@@ -1633,6 +1636,9 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "PageService_GetPage", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
 	c.ok(t, "PageService_GetPageContent", request{token: owner, params: documentID})
 	c.fail(t, "PageService_GetPageContent", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_ListMentionableMembers", request{token: owner, params: documentID, query: "?query=&page=1&limit=1"})
+	c.fail(t, "PageService_ListMentionableMembers", request{token: owner, params: documentID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	c.fail(t, "PageService_ListMentionableMembers", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
 	kept, _ := c.ok(t, "PageVersionService_CreatePageVersion", request{token: owner, params: documentID, body: `{"name":"Empty"}`})
 	c.fail(t, "PageVersionService_CreatePageVersion", request{token: owner, params: documentID, body: `{"name":"Another"}`}, 409, "PAGE_VERSION_NAMED")
 	c.fail(t, "PageVersionService_CreatePageVersion", request{token: owner, params: documentID, body: `{}`}, 400, "VALIDATION_FAILED", "name")

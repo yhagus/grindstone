@@ -37,6 +37,7 @@ func testPages(t *testing.T) {
 	t.Run("refused sharing", func(t *testing.T) { testRefusedSharing(t, a) })
 	t.Run("audience after a move", func(t *testing.T) { testMovedAudience(t, a) })
 	t.Run("hidden from a guest", func(t *testing.T) { testHiddenPages(t, a) })
+	t.Run("mentionable members", func(t *testing.T) { testMentionableMembers(t, a) })
 	t.Run("search and visits", func(t *testing.T) { testFoundPages(t, a) })
 	t.Run("trash", func(t *testing.T) { testTrashedPages(t, a) })
 	t.Run("trashed parents", func(t *testing.T) { testTrashedPageParents(t, a) })

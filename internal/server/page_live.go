@@ -109,6 +109,8 @@ func (c *pageConnection) authenticate(ctx context.Context, token string) {
 	switch {
 	case errors.Is(err, biz.Unauthenticated):
 		c.close(closeUnauthenticated, "invalid access token")
+	case errors.Is(err, biz.NotFound):
+		c.Ended(biz.PageGone)
 	case errors.Is(err, biz.RateLimited):
 		c.close(closeTooMany, "too many open pages")
 	case err != nil:

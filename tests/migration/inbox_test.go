@@ -1,6 +1,7 @@
 package migration_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -96,6 +97,13 @@ type notification struct {
 	SnoozedUntil       *time.Time
 	CreatedAt          time.Time
 	Reminder           *reminder
+	Approval           *struct {
+		RequestID, State     string
+		Submission           int
+		Step                 *int
+		FromStatus, ToStatus string
+		CanDecide            bool
+	}
 }
 
 // String describes the notification as its kind, its actor, its work item and what changed.
@@ -121,6 +129,16 @@ func (n notification) String() string {
 	}
 	if n.Reminder != nil {
 		text += " " + n.Reminder.String()
+	}
+	if n.Approval != nil {
+		text += fmt.Sprintf(" of %s to %s, submission %d", n.Approval.FromStatus, n.Approval.ToStatus, n.Approval.Submission)
+		if n.Approval.Step != nil {
+			text += fmt.Sprintf(" step %d", *n.Approval.Step)
+		}
+		text += " " + n.Approval.State
+		if n.Approval.CanDecide {
+			text += ", to decide"
+		}
 	}
 	if n.Excerpt != "" {
 		text += ` "` + n.Excerpt + `"`

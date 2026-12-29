@@ -125,6 +125,9 @@ var fieldFailures = []struct {
 	{biz.MisplacedExclusion, "folderId", "Name a place below that of the rule"},
 	{biz.MisplacedExclusion, "listId", "Name a place below that of the rule"},
 	{biz.UnknownTransition, "transitionId", "Name a transition of the workflow"},
+	{biz.UnavailableTransition, "toStatusId", "Name a status to which the workflow leads from the present one"},
+	{biz.UnknownApprovalStep, "step", "Name a step of the submission"},
+	{biz.MisplacedReason, "reason", "Say why you reject it, and leave the reason out of an approval"},
 	{biz.UnknownGrantedRole, "roleId", "Name a role of the workspace"},
 	{biz.RoleGrantLimit, "conditions", "The role has as many grants as it can"},
 }
@@ -233,6 +236,9 @@ var queryFailures = map[biz.Failure]string{
 	biz.MalformedAction:         "Name what this kind of action needs and nothing else",
 	biz.UntriggeringField:       "Name a field that can start a rule",
 	biz.MisplacedExclusion:      "Name one project, folder or list below the place of the rule",
+	biz.ReviewerIneligible:      "Name somebody else who can see the work item",
+	biz.ReviewerRoleUnavailable: "Name a role that somebody else holds where the work item is",
+	biz.ThresholdOutOfReach:     "Name at most as many approvals as there are people who can decide",
 	biz.ScheduleTooLong:         "Name at most 400 days, from and to included",
 }
 
@@ -283,7 +289,7 @@ func describe(err error) problem {
 		biz.EstimationScaleChanged, biz.EstimationScaleNameTaken, biz.EstimationScaleInUse, biz.EstimationValueInUse,
 		biz.CycleChanged, biz.CyclesOverlap, biz.CycleAlreadyActive, biz.CycleNotPlanned, biz.CycleClosed, biz.CycleNotActive, biz.CycleNotClosed, biz.CycleAlreadyTransferred, biz.WorkItemInActiveCycle, biz.ParallelCyclesInUse,
 		biz.ModuleChanged, biz.ModuleArchived, biz.CommentChanged, biz.ReminderDelivered,
-		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.AutomationRuleChanged, biz.StatusEffectMismatch,
+		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.AutomationRuleChanged, biz.ApprovalChanged, biz.ApprovalOpen, biz.ApprovalStepNotOpen, biz.ApprovalDecided, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems, biz.WorkItemEditsRefused,
 		biz.AttachmentQuotaExceeded, biz.AttachmentLimit, biz.AttachmentNotUploaded, biz.AttachmentMismatch, biz.AttachmentExpired, biz.AttachmentComplete,

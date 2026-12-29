@@ -27,11 +27,15 @@ const (
 	// AutomationNotification is what a rule wants the recipient to know. The event is not about
 	// them otherwise.
 	AutomationNotification NotificationKind = "automation"
+	// ReviewNotification asks the recipient to decide in a step of an approval request, and
+	// ReviewedNotification tells who asked what the reviewers decided.
+	ReviewNotification   NotificationKind = "approval_requested"
+	ReviewedNotification NotificationKind = "approval_decided"
 )
 
 // specificKinds has every kind, the most specific one first. An event that concerns somebody
 // in several ways becomes the first of these that they did not mute.
-var specificKinds = []NotificationKind{ReminderNotification, AutomationNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
+var specificKinds = []NotificationKind{ReminderNotification, AutomationNotification, ReviewNotification, ReviewedNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
 	DueNotification, StatusNotification, SubscribedNotification}
 
 // NotificationSource is what a notification is about. It names records and holds nothing that
@@ -45,6 +49,12 @@ type NotificationSource struct {
 	CommentID, ThreadID string
 	// ReminderID is empty for anything but a reminder.
 	ReminderID string
+	// ApprovalID is an approval request of the work item and Submission the number of one of its
+	// submissions. They are empty for anything else.
+	ApprovalID string
+	Submission int
+	// Step is the position of the step to review, and nil for anything but a ReviewNotification.
+	Step *int
 	// ActivityID is an entry in the history of the work item, and Change its kind. An event of
 	// the discussion has the kind without the entry.
 	ActivityID string
@@ -62,6 +72,8 @@ type NotificationSource struct {
 // groupKey names the entry of the inbox to which notifications about s belong.
 func (s NotificationSource) groupKey() string {
 	switch {
+	case s.ApprovalID != "":
+		return "approval:" + s.ApprovalID
 	case s.ThreadID != "":
 		return "thread:" + s.ThreadID
 	case s.ItemID != "":
@@ -105,6 +117,8 @@ type NotificationReader interface {
 	textReferenceReader
 	customFieldReader
 	notificationSettingsReader
+	staffReader
+	approvalReader
 	// Comment returns the comment with id of the work item, or NotFound.
 	Comment(ctx context.Context, workspaceID, itemID, id string) (Comment, error)
 	// Activity returns the entry with id in the history of the work item, or NotFound.
@@ -339,6 +353,8 @@ type InboxNotification struct {
 	Item ItemReference
 	// ProjectID is that of the work item.
 	ProjectID string
+	// Approval is nil for what is about no approval request.
+	Approval *NotifiedApproval
 	// DueDate is the date as YYYY-MM-DD that a DueNotification is about.
 	DueDate             string
 	CommentID, ThreadID string
@@ -356,6 +372,19 @@ type InboxNotification struct {
 	SnoozedUntil       *time.Time
 	IsRead, IsArchived bool
 	CreatedAt          time.Time
+}
+
+// NotifiedApproval is a submission of an approval request as it is now.
+type NotifiedApproval struct {
+	RequestID  string
+	Submission int
+	// Step is as in NotificationSource.
+	Step  *int
+	State SubmissionState
+	// From and To are the names of the statuses between which the transition leads.
+	From, To string
+	// Decidable is set while the recipient can decide in the step.
+	Decidable bool
 }
 
 // ChangedField is a field of a work item by its key. Name is empty unless it is a custom one.

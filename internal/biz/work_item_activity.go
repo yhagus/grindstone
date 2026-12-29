@@ -54,6 +54,12 @@ const (
 	CommentAssignmentCompleted ActivityKind = "comment_assignment_completed"
 	CommentAssignmentReopened  ActivityKind = "comment_assignment_reopened"
 	CommentConverted           ActivityKind = "comment_converted"
+	// ApprovalRequested and the next three are about an approval request: a submission, the end of
+	// one by its reviewers and by whoever withdrew it. They name neither the request nor a reason.
+	ApprovalRequested ActivityKind = "approval_requested"
+	ApprovalGranted   ActivityKind = "approval_granted"
+	ApprovalRejected  ActivityKind = "approval_rejected"
+	ApprovalWithdrawn ActivityKind = "approval_withdrawn"
 )
 
 // WorkItemActivity is an entry in the history of a work item. Nothing changes it later

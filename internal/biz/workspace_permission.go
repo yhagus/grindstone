@@ -42,6 +42,7 @@ const (
 	CreateComment         = "comment.create"
 	ModerateComments      = "comment.moderate"
 	CreateAttachment      = "attachment.create"
+	RequestApproval       = "approval.request"
 	ViewWorkItem          = "work_item.view"
 	CreateWorkItem        = "work_item.create"
 	ViewWorkItemField     = "work_item.view_field"
@@ -202,6 +203,7 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: ModerateComments, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: CreateAttachment, Conditions: conditional, Target: NoTarget, On: items, Available: true},
+		{Name: RequestApproval, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items, Available: true},
 		{Name: EditWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items, Available: true},

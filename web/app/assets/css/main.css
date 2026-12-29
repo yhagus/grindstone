@@ -625,6 +625,28 @@
 }
 
 /*
+ * Passages that threads are about. The kind of line tells them from links and from each other, and not only the
+ * color: dotted for a thread, a full line for the one that the user is looking at, dashed for what they are
+ * commenting on now.
+ */
+.rich-text .page-passage {
+  border-radius: 2px;
+  background: var(--color-warning-subtle);
+  color: inherit;
+  text-decoration: underline dotted 2px var(--warning-text);
+  text-underline-offset: 3px;
+
+  &[data-active] {
+    box-shadow: 0 0 0 2px var(--color-warning-subtle);
+    text-decoration-style: solid;
+    text-decoration-thickness: 3px;
+  }
+  &[data-kind="draft"] {
+    text-decoration-style: dashed;
+  }
+}
+
+/*
  * What changed between two states of a page. A line at the side, a word and a line through or below the text say
  * the same as the color. The background of a piece of text is that of its block, so both keep their contrast.
  */

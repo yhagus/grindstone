@@ -13,7 +13,6 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(workItemMessages);
-const toItemLink = useWorkItemLink(props.workspace.slug);
 const { tree } = useWorkspaceTree();
 const { item, isUnavailable, failure, progress, reload } = props.openItem;
 
@@ -91,15 +90,7 @@ watch(isUnavailable, (isStillUnavailable) => {
       <WorkItemArchivedNotice v-if="item.archivedAt" :archived-at="item.archivedAt" />
       <header class="space-y-2">
         <WorkItemParent :workspace="workspace" :open-item="openItem" :item="item" />
-        <p v-if="item.sourceComment" class="text-sm wrap-anywhere text-muted-foreground">
-          {{ messages.details.fromComment }}
-          <NuxtLink
-            :to="toItemLink(item.sourceComment.itemKey, item.sourceComment.id)"
-            class="inline-flex touch-target items-center rounded-sm font-medium underline underline-offset-4"
-          >
-            {{ item.sourceComment.itemKey }}: {{ item.sourceComment.itemTitle }}
-          </NuxtLink>
-        </p>
+        <WorkItemOrigin :workspace-slug="workspace.slug" :item="item" />
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
           <NuxtLink
             :to="toWorkItemPath(workspace.slug, item.key)"
@@ -120,7 +111,7 @@ watch(isUnavailable, (isStillUnavailable) => {
         <!-- What the user can do with the whole work item goes here, as a row of buttons. -->
         <div class="flex flex-wrap items-start gap-2 empty:hidden">
           <WorkItemFollowing :workspace-id="workspace.id" :open-item="openItem" :item="item" />
-          <WorkItemReminder :item="item" />
+          <ReminderButton :source="{ kind: 'work_item', isAvailable: true, item }" />
           <WorkItemMoveAction
             :workspace-id="workspace.id"
             :open-item="openItem"

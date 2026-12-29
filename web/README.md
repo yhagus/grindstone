@@ -358,7 +358,7 @@ A new work item can mention only people who can view its list, and has no files 
 
 ### Discussions
 
-`<WorkItemDiscussion>` is a section of the open work item. `useDiscussion()` holds its threads and sends every change, and `provideDiscussionContext()` gives both to the parts below: `<DiscussionThread>`, `<DiscussionComment>` and `<CommentForm>`.
+Work items and [pages](#discussions-of-pages) have the same discussion. `<WorkItemDiscussion>` is a section of the open work item, and `<PageDiscussion>` stands beside the text of a page. Each makes a `useDiscussion()`, which holds the threads and sends every change, and a `DiscussionSubject`, which says in what the two differ, such as the files and who can be mentioned. `<DiscussionThreads>` shows them and gives both to the parts below with `provideDiscussionContext()`: `<DiscussionThread>`, `<DiscussionComment>` and `<CommentForm>`. These know nothing about work items or pages. `createWorkItemComments()` and `createPageComments()` in `app/utils/commentRequests.ts` have the addresses of the API.
 
 - `?comment=<ID>` in the address of a work item, also beside `?item=ATL-142` over a list, leads to a comment or reply. Its thread then stands above the others with the replies around it, whichever page it is on. When the comment is not there for the user, the section says so without telling why. `toOpenWorkItem()` drops the parameter, because it belongs to one work item. `<LinkedDiscussionThread>` asks before the user leaves the thread while a file for it is on its way.
 - The live message `comments` names work items whose discussions changed. As much is then loaded again as was shown: pages of threads, and for each thread the replies back to the first one that was there. A `comments` message changes no work item, so lists ignore it. The titles of work items that came from a comment follow `work_items`.
@@ -371,17 +371,18 @@ A new work item can mention only people who can view its list, and has no files 
 
 The menu of a comment assigns it to somebody, with `<CommentAssignmentForm>`, and makes a work item of it. `<CommentFollowUp>` shows below the text who follows it up, whether that is done, and which work items came from it.
 
-- `openCreation({ source: { itemId, commentId } })` opens the usual form for a new work item, from a comment as from its entry in the inbox. It reads the comment first, and starts with its first line as the title and its text as the description.
+- `openCreation({ source: { itemId, commentId } })`, or with a `pageId`, opens the usual form for a new work item, from a comment as from its entry in the inbox. It reads the comment first, and starts with its first line as the title and its text as the description.
 - The session makes one `conversionKey` when the form opens and sends it with each attempt, so that a retry after a lost answer creates nothing twice. A form that opens later has another one, and names the work items that came from the comment before.
 - After a refusal, the session reads the comment again to tell whether that is gone or no longer the user's to convert, or whether the list or a value is the reason. The input stays either way. Once the comment is gone or out of reach, also before anybody sends the form, `useSourceAccess()` tells it: the form then loses the title and description that the user left as they were, says why, and can no longer be sent. There is no draft of such a form, because a draft cannot hold the link to the comment.
-- The open work item links back with `sourceComment`, through `?comment=`.
+- `<WorkItemOrigin>` links the open work item back to its `sourceComment` or `sourcePage`, through `?comment=` or `?passage=`. Without either, the user may not see where it came from.
+- `source` can also be a [passage](#discussions-of-pages) of a page. Only the title starts with its text then, because everybody who can view the work item reads that.
 
 ### Inbox
 
-`/atlas/inbox` has the notifications of the user in the workspace. The [README of the API](../README.md#inbox) says who gets which. Nothing on this page changes work. `<WorkItemFollowing>` on a work item lets the user get its updates or stop them.
+`/atlas/inbox` has the notifications of the user in the workspace. The [README of the API](../README.md#inbox) says who gets which. Nothing on this page changes work. `<WorkItemFollowing>` on a work item and `<PageFollowing>` on a page let the user get the updates or stop them.
 
 - `?view=` names one of `INBOX_VIEWS` in `app/utils/inbox.ts`. Each tab is a link with the unread notifications of its view.
-- `useInbox()` holds the entries of the open view and follows the live connection. A change of the user's own shows at once, and then the list is read again, as long as it was. It sends `asOf` with each change of whole entries, so that nothing changes that the user has not seen. A work item that goes takes its entries away before the API is asked, and an answer from before that does not count.
+- `useInbox()` holds the entries of the open view and follows the live connection. A change of the user's own shows at once, and then the list is read again, as long as it was. It sends `asOf` with each change of whole entries, so that nothing changes that the user has not seen. A work item or page that goes takes its entries away before the API is asked, and an answer from before that does not count.
 - `followInboxCounts()` runs once, in the frame, and keeps the counts for the navigation and the tabs. `useInboxCounts()` reads them. It also knows when the first unread snooze ends, because the API sends no message then, and raises `wakeUps`. A snooze of something already read is known only in the tab that chose it.
 - Opening the title of an entry marks the entry as read, and one of its other notifications marks that one. A comment opens through `?comment=`, as in [Discussions](#discussions).
 - `useKeptFocus()` keeps the focus while rows move, and gives it to the row in the place of one that goes. The browser keeps the scroll position. What the user chose stays chosen as long as it is in the view.
@@ -412,7 +413,7 @@ To add a group of events, add it to `NOTIFICATION_EVENTS` and `mapEvents()` in `
 
 The user sets private reminders, and nobody else sees one. The [README of the API](../README.md#reminders) says when they arrive. Say in the interface that they are private and that no due date changes.
 
-- `openReminder()` of `useReminderForm()` opens `<ReminderDialog>` over any page of a workspace. `source` is what a new reminder is about, and `reminder` is one to change. Without either, it stands alone and needs a note. A work item, the menu of a comment, the view "Reminders" of the inbox and a command call it.
+- `openReminder()` of `useReminderForm()` opens `<ReminderDialog>` over any page of a workspace. `source` is what a new reminder is about, a work item, a page or a comment, and `reminder` is one to change. Without either, it stands alone and needs a note. A work item, the menu of a comment, the view "Reminders" of the inbox and a command call it.
 - `useReminderSession()` holds the input and sends it. The time counts in the time zone of the preferences, or else that of the device, and the form names it. Whether a time is yet to come is up to the API, whose clock counts. A refusal keeps the input.
 - `<ScheduledReminders>` lists those to come with `useReminders()`, which follows the live connection as `useInbox()` does. A reminder that arrived is an entry of the inbox, with its note as the title and a link to its source.
 - `useReminderTexts()` says what a reminder is about. When a work item goes out of reach, the list, the inbox and the open form forget its key and title before they ask the API. The note and the time stay, because they are the user's own.
@@ -679,6 +680,20 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 - Mermaid and the highlighter are loaded with the first diagram or the first code block with a language. A diagram is shown as an `<img>` with a data address, where nothing in it can run, load anything or change the page. It cannot choose its theme, because it has to be readable in both.
 - `<PageBlockControls>` shows what the user can do with the block at the cursor. Tab moves between the cells of a table, so `Alt+F10` leads from the text to these buttons and Escape back.
 - Whether a section is open is stored in the page, so it is so for everybody. Somebody who may only read opens it for themselves.
+
+#### Discussions of pages
+
+`<OpenPage>` holds the text and the discussion of a page. The discussion stands beside the text when both have room, and below it otherwise. A thread can be about a passage: a text that somebody selected. The [README of the API](../README.md#discussions-of-pages) says how it follows its text.
+
+- `usePagePassages()` is all that the text and the discussion know of each other: which passages to mark, what the user is commenting on, and where to go in the text. It has no Yjs, because the text loads apart from the page.
+- `app/utils/pagePassages.ts` turns a selection into the anchor that the API takes (`findText()`, `toAnchor()`), and the `place` that it answers into positions of the editor (`toRange()`). Node.js can import it, as well as `pagePassageMarks.ts`.
+- `PagePassageMarks` marks the passages for this reader alone. Never put a passage into the document, and add nothing to the schema for it. It moves them with the edits of the user, which keeps them when a paragraph is split, and follows those of others by their anchors. When such an edit takes away a part of a passage, or brings back its text, `outdated` rises and the discussion asks the API, which also finds passages by their words.
+- The marks differ by their line, and not only by color: dotted for a thread, a full line for the one that the user is looking at, dashed for the text of a comment that is not sent yet. Resolved threads are marked only while the user looks at them.
+- `<PagePassageMenu>` stands below the selection, because phones put their own menu above it. It comments, creates a work item, and opens the threads at the cursor. Ctrl+Alt+M or ⌘+Alt+M comments too. Somebody who may not edit has no cursor, so for them the arrow keys choose words and blocks (`moveChoice()`).
+- The API takes an anchor only once it has the text. The form for a comment opens at once and waits with sending, for a moment. The user keeps what they wrote when the text is not saved by then.
+- `?comment=<ID>` leads to a comment, and beside the text also to its passage. `?passage=<ID>` leads to a passage alone, such as the one that a work item came from, and says so when its text is gone. Closed sections around it open for this reader only.
+- All threads are loaded at once, because the text marks every open one and the filters are about all of them.
+- The text never asks for a new right to comment: `canComment` comes with the threads, which are read again after `pages`, `page_comments` and `refresh`.
 
 #### Exports of a page
 

@@ -23,18 +23,22 @@ const { session, opening, isActive, hasInput, isCreating, isSavingDraft, outcome
 const leaving = useTemplateRef("leaving");
 
 const isShown = computed(() => isActive.value && openDialog.value === "create-work-item");
-const isConversion = computed(
-  () => session.value?.conversion !== undefined || opening.value?.request.source !== undefined,
-);
+const source = computed(() => session.value?.conversion?.source ?? opening.value?.request.source);
+const conversionTexts = computed(() => {
+  const { conversion } = messages.value;
+  return source.value && isPassageSource(source.value)
+    ? { ...conversion, ...conversion.passage }
+    : conversion;
+});
 const title = computed(() => {
-  if (isConversion.value) return messages.value.conversion.title;
+  if (source.value) return conversionTexts.value.title;
   return session.value?.draft || opening.value
     ? messages.value.resume.title
     : itemTexts.value.create.title;
 });
 const savingDraft = computed(() =>
-  // The answer decides whether there is anything left to save. A draft would lose the link to a comment.
-  isCreating.value || isConversion.value
+  // The answer decides whether there is anything left to save. A draft would lose the link to the source.
+  isCreating.value || source.value
     ? undefined
     : {
         label: messages.value.draft.save,
@@ -99,7 +103,7 @@ onBeforeUnmount(() => {
         <div class="space-y-2 pr-8">
           <DialogTitle>{{ title }}</DialogTitle>
           <DialogDescription>
-            {{ isConversion ? messages.conversion.detail : messages.detail }}
+            {{ source ? conversionTexts.detail : messages.detail }}
           </DialogDescription>
         </div>
         <WorkItemCreationForm
@@ -109,7 +113,7 @@ onBeforeUnmount(() => {
           @open="openCreated"
         />
         <p v-else-if="opening?.conversionRefusal" role="alert" class="text-sm">
-          {{ messages.conversion.unavailable[opening.conversionRefusal] }}
+          {{ conversionTexts.unavailable[opening.conversionRefusal] }}
         </p>
         <LoadFailure
           v-else-if="opening?.failure"
@@ -117,7 +121,7 @@ onBeforeUnmount(() => {
           @retry="creation.begin(opening.request)"
         />
         <p v-else role="status" class="text-sm text-muted-foreground">
-          {{ isConversion ? messages.conversion.loading : messages.resume.loading }}
+          {{ source ? conversionTexts.loading : messages.resume.loading }}
         </p>
       </DialogContent>
     </Dialog>

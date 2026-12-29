@@ -25,16 +25,24 @@ watch(
 </script>
 
 <template>
-  <TreeNodePage
-    v-slot="{ tree: known, node }"
-    kind="page"
-    :node-id="pageId"
-    :workspace-slug="workspace.slug"
-  >
-    <LazyPageText :workspace-id="workspace.id" :workspace-slug="workspace.slug" :page-id="pageId" />
-    <section :aria-labelledby="subpagesId" class="space-y-4">
-      <h2 :id="subpagesId" class="text-xl font-semibold">{{ messages.contents.subpages }}</h2>
-      <TreeContents :tree="known" :container="node" :workspace-slug="workspace.slug" />
-    </section>
+  <TreeNodePage kind="page" :node-id="pageId" :workspace-slug="workspace.slug">
+    <template #actions="{ node }">
+      <PageFollowing :workspace-id="workspace.id" :page-id="node.id" />
+      <ReminderButton
+        :source="{ kind: 'page', isAvailable: true, page: { id: node.id, title: node.name } }"
+      />
+    </template>
+    <template #default="{ tree: known, node }">
+      <OpenPage
+        :workspace-id="workspace.id"
+        :workspace-slug="workspace.slug"
+        :page="{ id: node.id, title: node.name }"
+        :is-archived="findArchivedProject(known, node) !== undefined"
+      />
+      <section :aria-labelledby="subpagesId" class="space-y-4">
+        <h2 :id="subpagesId" class="text-xl font-semibold">{{ messages.contents.subpages }}</h2>
+        <TreeContents :tree="known" :container="node" :workspace-slug="workspace.slug" />
+      </section>
+    </template>
   </TreeNodePage>
 </template>

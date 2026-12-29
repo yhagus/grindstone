@@ -1,4 +1,6 @@
 import type { components } from "../generated/api";
+import type { CommentPlace } from "./comments";
+import type { PassageAnchor } from "./pagePassages";
 import { parseJson, toRecord } from "./storedValue";
 import { listCreatableLists } from "./subItems";
 import type { SavedWorkItemValues } from "./workItems";
@@ -17,10 +19,23 @@ export interface FormStart {
   values: SavedWorkItemValues;
 }
 
-/** What the API needs to create the work item from a comment, besides its values. */
-export interface CommentConversionRequest {
-  itemId: string;
-  commentId: string;
+/** The comment, or the passage of a page, that becomes a work item. */
+export type ConversionSource = (CommentPlace & { commentId: string }) | PassageSource;
+
+export interface PassageSource {
+  pageId: string;
+  passage: PassageAnchor;
+  /** The selected text. */
+  quote: string;
+}
+
+export function isPassageSource(source: ConversionSource): source is PassageSource {
+  return "passage" in source;
+}
+
+/** What the API needs to create the work item from `source`, besides its values. */
+export interface ConversionRequest {
+  source: ConversionSource;
   /** Made once for the open form. With it, the API answers a retry with the work item that it created before. */
   conversionKey: string;
 }

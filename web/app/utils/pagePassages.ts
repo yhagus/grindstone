@@ -55,25 +55,48 @@ export function quoteText(doc: Node, { from, to }: PassageRange, most = MOST_QUO
   return doc.textBetween(from, to, " ", describeLeaf).trim().slice(0, most);
 }
 
+/** What brings the document of the editor and that of Yjs together. */
+interface DocumentBinding {
+  doc: Y.Doc;
+  type: Y.XmlFragment;
+  mapping: Parameters<typeof relativePositionToAbsolutePosition>[3];
+}
+
+function readBinding(state: EditorState): DocumentBinding | undefined {
+  const { doc, type, binding } = ySyncPluginKey.getState(state) ?? {};
+  return doc && type && binding ? { doc, type, mapping: binding.mapping } : undefined;
+}
+
+function encodePosition(
+  { doc, type, mapping }: DocumentBinding,
+  position: number,
+  side: number,
+): string | undefined {
+  const relative = absolutePositionToRelativePosition(position, type, mapping);
+  const place = Y.createAbsolutePositionFromRelativePosition(relative, doc);
+  if (!place) return undefined;
+  const sticking = Y.createRelativePositionFromTypeIndex(place.type, place.index, side);
+  return encodeBase64(Y.encodeRelativePosition(sticking));
+}
+
+function decodePosition(
+  { doc, type, mapping }: DocumentBinding,
+  encoded: string,
+): number | undefined {
+  const relative = Y.decodeRelativePosition(decodeBase64(encoded));
+  return relativePositionToAbsolutePosition(doc, type, relative, mapping) ?? undefined;
+}
+
 /**
  * The anchor of `range`, whose ends come from `findText()`. What others write beside the passage stays outside.
  * `undefined` when the Yjs document does not have this text, which it has right after each edit.
  */
 export function toAnchor(state: EditorState, range: PassageRange): PassageAnchor | undefined {
-  const { doc, type, binding } = ySyncPluginKey.getState(state) ?? {};
-  if (!doc || !type || !binding) return undefined;
-
-  function encode(position: number, side: number): string | undefined {
-    const relative = absolutePositionToRelativePosition(position, type, binding.mapping);
-    const place = Y.createAbsolutePositionFromRelativePosition(relative, doc);
-    if (!place) return undefined;
-    const sticking = Y.createRelativePositionFromTypeIndex(place.type, place.index, side);
-    return encodeBase64(Y.encodeRelativePosition(sticking));
-  }
-
+  const binding = readBinding(state);
+  if (!binding) return undefined;
   try {
-    const start = encode(range.from, TO_NEXT);
-    const end = encode(range.to, TO_PREVIOUS);
+    const start = encodePosition(binding, range.from, TO_NEXT);
+    const end = encodePosition(binding, range.to, TO_PREVIOUS);
     return start && end ? { start, end } : undefined;
   } catch {
     // The library throws when the two documents differ.
@@ -89,18 +112,13 @@ export function toRange(
   state: EditorState,
   { start, end }: PassageAnchor,
 ): PassageRange | undefined {
-  const { doc, type, binding } = ySyncPluginKey.getState(state) ?? {};
-  if (!doc || !type || !binding) return undefined;
-
-  function decode(encoded: string): number | null {
-    const relative = Y.decodeRelativePosition(decodeBase64(encoded));
-    return relativePositionToAbsolutePosition(doc, type, relative, binding.mapping);
-  }
-
+  const binding = readBinding(state);
+  if (!binding) return undefined;
   try {
-    const from = decode(start);
-    const to = decode(end);
-    if (from === null || to === null || from >= to || to > state.doc.content.size) return undefined;
+    const from = decodePosition(binding, start);
+    const to = decodePosition(binding, end);
+    if (from === undefined || to === undefined) return undefined;
+    if (from >= to || to > state.doc.content.size) return undefined;
     return findText(state.doc, { from, to });
   } catch {
     // It comes from outside, so it can be anything.

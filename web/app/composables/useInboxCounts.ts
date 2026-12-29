@@ -139,7 +139,8 @@ export function followInboxCounts(): void {
         if (!message.isFirst) reading.request();
         return;
       case "work_items":
-        // Work items that go take their notifications along, which only counts while one is unread.
+      case "pages":
+        // Work items and pages that go take their notifications along, which only counts while one is unread.
         if (Object.values(state.value.counts ?? {}).some((count) => count > 0)) reading.request();
     }
   });

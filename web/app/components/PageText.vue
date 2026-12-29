@@ -112,6 +112,7 @@ function handleStartOver(): void {
         :document="document"
         :can-edit="canEdit"
         :is-saved="!state.hasUnsavedEdits"
+        :finish-saving="finishSaving"
         :workspace-id="workspaceId"
         :workspace-slug="workspaceSlug"
         :page-id="pageId"

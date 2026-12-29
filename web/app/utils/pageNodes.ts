@@ -286,3 +286,23 @@ export function listPageNodes({ describeTask, describeToggle }: PageNodeTexts): 
     ...REFERENCE_NODES.map(createReferenceNode),
   ];
 }
+
+/**
+ * Opens the closed sections around `element` for this reader alone, because the button of each would open it for
+ * everybody. `label` is what that button says then.
+ */
+export function openSectionsAround(element: Element, label: string): void {
+  let content = element.closest("[data-type=detailsContent]");
+  while (content) {
+    const section: Element | null = content.closest("[data-type=details]");
+    if (section && content.hasAttribute("hidden")) {
+      section.classList.add("is-open");
+      // The view of the node shows its content when it hears this, as after a press of the button.
+      content.dispatchEvent(new Event("toggleDetailsContent"));
+      const button = section.querySelector(":scope > button");
+      button?.setAttribute("aria-expanded", "true");
+      button?.setAttribute("aria-label", label);
+    }
+    content = section?.parentElement?.closest("[data-type=detailsContent]") ?? null;
+  }
+}

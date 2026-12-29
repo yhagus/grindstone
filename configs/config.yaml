@@ -21,6 +21,12 @@ OUTBOX_DISPATCH_INTERVAL: 1s
 TRASH_CLEANUP_INTERVAL: 1h
 REMINDER_DISPATCH_INTERVAL: 1s
 NOTIFICATION_INTERVAL: 1m
+# What the document of one page can hold, with its formatting.
+PAGE_MAX_SIZE_KB: 2048
+# Messages of one connection to a page: edits and moves of the cursor.
+PAGE_MESSAGE_LIMIT: 600/10s
+PAGE_COMPACT_AFTER: 500
+PAGE_UPKEEP_INTERVAL: 2s
 # local runs without a mail server: no mail is sent, registration is
 # closed and administrators invite new users.
 MAIL_MODE: smtp

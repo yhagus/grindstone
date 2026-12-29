@@ -1110,7 +1110,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Finds the pages that the caller may view by a part of their title, in the order of the titles, wherever they are. The total counts no others. Answers 404 NOT_FOUND to anyone who is not a member. */
+        /** @description Finds the pages that the caller may view by a part of their title or of the text on them, in the order of the titles, wherever they are. The text is a few seconds behind what people write. The total counts no others. Answers 404 NOT_FOUND to anyone who is not a member. */
         get: operations["PageService_ListPages"];
         put?: never;
         /** @description Creates a page that the caller owns, last among those with the same parent, which is a project, a folder or another page. Needs page.view and page.create there. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, and with 409 PROJECT_ARCHIVED in an archived project. */
@@ -1141,6 +1141,26 @@ export interface paths {
         head?: never;
         /** @description Changes the given fields. Needs page.edit. Fails with 409 PAGE_CHANGED when the page changed after the edit started, and with 409 PROJECT_ARCHIVED. */
         patch: operations["PageService_UpdatePage"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
+         * @description Reads what is on a page, with every edit that an editor was told is stored. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one. Edits go through the WebSocket at the same address with /live in place of /content, which README.md describes.
+         */
+        get: operations["PageService_GetPageContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move": {
@@ -6119,6 +6139,20 @@ export interface components {
             /** @description The time zone in which the hours are: that of the preferences, else the latest one of the device, else UTC. */
             timeZone: string;
         };
+        /** @description PageContentView is what is on a page at one revision. */
+        v1PageContentView: {
+            /**
+             * Format: int32
+             * @description Every stored edit adds one. A page that nobody wrote on has 0.
+             */
+            revision: number;
+            /** @description The document as the editor reads it: type is "doc" and content holds the blocks. */
+            content: {
+                [key: string]: unknown;
+            };
+            /** @description The text alone, with one line for each block. */
+            text: string;
+        };
         /** @description PageOwner is the member who created a page. */
         v1PageOwner: {
             /** Format: uuid */
@@ -10755,6 +10789,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1PageView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_GetPageContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageContentView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

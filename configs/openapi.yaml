@@ -1326,8 +1326,9 @@ openapiOptions:
     - method: api.workspace.v1.PageService.ListPages
       option:
         description: >-
-          Finds the pages that the caller may view by a part of their title, in the order of the titles, wherever they are. The
-          total counts no others. Answers 404 NOT_FOUND to anyone who is not a member.
+          Finds the pages that the caller may view by a part of their title or of the text on them, in the order of the titles,
+          wherever they are. The text is a few seconds behind what people write. The total counts no others. Answers 404
+          NOT_FOUND to anyone who is not a member.
     - method: api.workspace.v1.PageService.CreatePage
       option:
         description: >-
@@ -1341,6 +1342,12 @@ openapiOptions:
         description: >-
           Shows a page at its permanent address, with its present ancestors. Answers 404 NOT_FOUND for a page that the caller may
           not view, like an unknown one.
+    - method: api.workspace.v1.PageService.GetPageContent
+      option:
+        description: >-
+          Reads what is on a page, with every edit that an editor was told is stored. Needs page.view. Answers 404 NOT_FOUND for a
+          page that the caller may not view, like an unknown one. Edits go through the WebSocket at the same address with /live
+          in place of /content, which README.md describes.
     - method: api.workspace.v1.PageService.UpdatePage
       option:
         description: >-
@@ -2122,6 +2129,8 @@ openapiOptions:
       option: {jsonSchema: {required: [id, kind, pathOnly]}}
     - message: api.workspace.v1.PageOwner
       option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.PageContentView
+      option: {jsonSchema: {required: [revision, content, text]}}
     - message: api.workspace.v1.PageView
       option:
         jsonSchema: {required: [id, projectId, parentKind, parentId, title, icon, visibility, permissions, ancestors, createdAt, updatedAt]}
@@ -2500,6 +2509,8 @@ openapiOptions:
       option: {description: "list for a workflow of its own, project for the default of its project, none without either.", enum: [list, project, none]}
     - field: api.workspace.v1.UpdateProjectRequest.features
       option: {description: "Every feature once, in the new order. One that is not available yet can be set in advance."}
+    - field: api.workspace.v1.PageContentView.content
+      option: {description: 'The document as the editor reads it: type is "doc" and content holds the blocks.'}
     - field: api.workspace.v1.PageView.permissions
       option: &pagePermission {enum: [page.view, page.create, page.comment, page.edit, page.share, page.delete]}
     - field: api.workspace.v1.Tree.Page.permissions
@@ -4681,6 +4692,10 @@ openapiOptions:
     - field: api.workspace.v1.MovePageRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.MovePageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageContentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageContentRequest.page_id
       option: *uuid
     - field: api.workspace.v1.GetPageSharingRequest.workspace_id
       option: *uuid

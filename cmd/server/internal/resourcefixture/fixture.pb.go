@@ -11,6 +11,7 @@ import (
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	structpb "google.golang.org/protobuf/types/known/structpb"
 	_ "grindstone/api/policy/v1"
 	reflect "reflect"
 	sync "sync"
@@ -655,6 +656,110 @@ func (*DeleteItemResponse) Descriptor() ([]byte, []int) {
 	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{9}
 }
 
+type WritePageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Content       *structpb.Struct       `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WritePageRequest) Reset() {
+	*x = WritePageRequest{}
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WritePageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WritePageRequest) ProtoMessage() {}
+
+func (x *WritePageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WritePageRequest.ProtoReflect.Descriptor instead.
+func (*WritePageRequest) Descriptor() ([]byte, []int) {
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *WritePageRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *WritePageRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WritePageRequest) GetContent() *structpb.Struct {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+type WritePageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Revision      int32                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WritePageResponse) Reset() {
+	*x = WritePageResponse{}
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WritePageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WritePageResponse) ProtoMessage() {}
+
+func (x *WritePageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WritePageResponse.ProtoReflect.Descriptor instead.
+func (*WritePageResponse) Descriptor() ([]byte, []int) {
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *WritePageResponse) GetRevision() int32 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
 type GetNavigationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -664,7 +769,7 @@ type GetNavigationRequest struct {
 
 func (x *GetNavigationRequest) Reset() {
 	*x = GetNavigationRequest{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[10]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -676,7 +781,7 @@ func (x *GetNavigationRequest) String() string {
 func (*GetNavigationRequest) ProtoMessage() {}
 
 func (x *GetNavigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[10]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -689,7 +794,7 @@ func (x *GetNavigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNavigationRequest.ProtoReflect.Descriptor instead.
 func (*GetNavigationRequest) Descriptor() ([]byte, []int) {
-	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{10}
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetNavigationRequest) GetWorkspaceId() string {
@@ -708,7 +813,7 @@ type GetNavigationResponse struct {
 
 func (x *GetNavigationResponse) Reset() {
 	*x = GetNavigationResponse{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[11]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -720,7 +825,7 @@ func (x *GetNavigationResponse) String() string {
 func (*GetNavigationResponse) ProtoMessage() {}
 
 func (x *GetNavigationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[11]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -733,7 +838,7 @@ func (x *GetNavigationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNavigationResponse.ProtoReflect.Descriptor instead.
 func (*GetNavigationResponse) Descriptor() ([]byte, []int) {
-	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{11}
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetNavigationResponse) GetItems() []*GetNavigationResponse_Scope {
@@ -754,7 +859,7 @@ type ListItemsResponse_Group struct {
 
 func (x *ListItemsResponse_Group) Reset() {
 	*x = ListItemsResponse_Group{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[12]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -766,7 +871,7 @@ func (x *ListItemsResponse_Group) String() string {
 func (*ListItemsResponse_Group) ProtoMessage() {}
 
 func (x *ListItemsResponse_Group) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[12]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -809,7 +914,7 @@ type GetNavigationResponse_Scope struct {
 
 func (x *GetNavigationResponse_Scope) Reset() {
 	*x = GetNavigationResponse_Scope{}
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[13]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -821,7 +926,7 @@ func (x *GetNavigationResponse_Scope) String() string {
 func (*GetNavigationResponse_Scope) ProtoMessage() {}
 
 func (x *GetNavigationResponse_Scope) ProtoReflect() protoreflect.Message {
-	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[13]
+	mi := &file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -834,7 +939,7 @@ func (x *GetNavigationResponse_Scope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNavigationResponse_Scope.ProtoReflect.Descriptor instead.
 func (*GetNavigationResponse_Scope) Descriptor() ([]byte, []int) {
-	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{11, 0}
+	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP(), []int{13, 0}
 }
 
 func (x *GetNavigationResponse_Scope) GetId() string {
@@ -869,7 +974,7 @@ var File_cmd_server_internal_resourcefixture_fixture_proto protoreflect.FileDesc
 
 const file_cmd_server_internal_resourcefixture_fixture_proto_rawDesc = "" +
 	"\n" +
-	"1cmd/server/internal/resourcefixture/fixture.proto\x12#cmd.server.internal.resourcefixture\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\xf3\x01\n" +
+	"1cmd/server/internal/resourcefixture/fixture.proto\x12#cmd.server.internal.resourcefixture\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\"\xf3\x01\n" +
 	"\bItemView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bscope_id\x18\x02 \x01(\tR\ascopeId\x12\x19\n" +
@@ -934,7 +1039,13 @@ const file_cmd_server_internal_resourcefixture_fixture_proto_rawDesc = "" +
 	"\x11DeleteItemRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"\x14\n" +
-	"\x12DeleteItemResponse\"9\n" +
+	"\x12DeleteItemResponse\"\x80\x01\n" +
+	"\x10WritePageRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x129\n" +
+	"\acontent\x18\x03 \x01(\v2\x17.google.protobuf.StructB\x06\xbaH\x03\xc8\x01\x01R\acontent\"/\n" +
+	"\x11WritePageResponse\x12\x1a\n" +
+	"\brevision\x18\x01 \x01(\x05R\brevision\"9\n" +
 	"\x14GetNavigationRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\xd6\x01\n" +
 	"\x15GetNavigationResponse\x12V\n" +
@@ -943,7 +1054,8 @@ const file_cmd_server_internal_resourcefixture_fixture_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1b\n" +
 	"\tparent_id\x18\x03 \x01(\tR\bparentId\x12\x1b\n" +
-	"\tpath_only\x18\x04 \x01(\bR\bpathOnly2\xa3\t\n" +
+	"\tpath_only\x18\x04 \x01(\bR\bpathOnly2\xef\n" +
+	"\n" +
 	"\x0eFixtureService\x12\xb1\x01\n" +
 	"\aGetItem\x123.cmd.server.internal.resourcefixture.GetItemRequest\x1a-.cmd.server.internal.resourcefixture.ItemView\"B\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x026\x124/api/v1/fixture/workspaces/{workspace_id}/items/{id}\x12\xb9\x01\n" +
 	"\tListItems\x125.cmd.server.internal.resourcefixture.ListItemsRequest\x1a6.cmd.server.internal.resourcefixture.ListItemsResponse\"=\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x021\x12//api/v1/fixture/workspaces/{workspace_id}/items\x12\xc4\x01\n" +
@@ -951,7 +1063,8 @@ const file_cmd_server_internal_resourcefixture_fixture_proto_rawDesc = "" +
 	"ChangeItem\x126.cmd.server.internal.resourcefixture.ChangeItemRequest\x1a7.cmd.server.internal.resourcefixture.ChangeItemResponse\"E\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x029:\x01*24/api/v1/fixture/workspaces/{workspace_id}/items/{id}\x12\xce\x01\n" +
 	"\vQueueChange\x126.cmd.server.internal.resourcefixture.ChangeItemRequest\x1a8.cmd.server.internal.resourcefixture.QueueChangeResponse\"M\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02A:\x01*\"</api/v1/fixture/workspaces/{workspace_id}/items/{id}/changes\x12\xbb\x01\n" +
 	"\n" +
-	"DeleteItem\x126.cmd.server.internal.resourcefixture.DeleteItemRequest\x1a7.cmd.server.internal.resourcefixture.DeleteItemResponse\"<\x82\xd3\xe4\x93\x026*4/api/v1/fixture/workspaces/{workspace_id}/items/{id}\x12\xca\x01\n" +
+	"DeleteItem\x126.cmd.server.internal.resourcefixture.DeleteItemRequest\x1a7.cmd.server.internal.resourcefixture.DeleteItemResponse\"<\x82\xd3\xe4\x93\x026*4/api/v1/fixture/workspaces/{workspace_id}/items/{id}\x12\xc9\x01\n" +
+	"\tWritePage\x125.cmd.server.internal.resourcefixture.WritePageRequest\x1a6.cmd.server.internal.resourcefixture.WritePageResponse\"M\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02A:\x01*\x1a</api/v1/fixture/workspaces/{workspace_id}/pages/{id}/content\x12\xca\x01\n" +
 	"\rGetNavigation\x129.cmd.server.internal.resourcefixture.GetNavigationRequest\x1a:.cmd.server.internal.resourcefixture.GetNavigationResponse\"B\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x026\x124/api/v1/fixture/workspaces/{workspace_id}/navigationB5Z3cmd/server/internal/resourcefixture;resourcefixtureb\x06proto3"
 
 var (
@@ -966,7 +1079,7 @@ func file_cmd_server_internal_resourcefixture_fixture_proto_rawDescGZIP() []byte
 	return file_cmd_server_internal_resourcefixture_fixture_proto_rawDescData
 }
 
-var file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_cmd_server_internal_resourcefixture_fixture_proto_goTypes = []any{
 	(*ItemView)(nil),                    // 0: cmd.server.internal.resourcefixture.ItemView
 	(*GetItemRequest)(nil),              // 1: cmd.server.internal.resourcefixture.GetItemRequest
@@ -978,34 +1091,40 @@ var file_cmd_server_internal_resourcefixture_fixture_proto_goTypes = []any{
 	(*QueueChangeResponse)(nil),         // 7: cmd.server.internal.resourcefixture.QueueChangeResponse
 	(*DeleteItemRequest)(nil),           // 8: cmd.server.internal.resourcefixture.DeleteItemRequest
 	(*DeleteItemResponse)(nil),          // 9: cmd.server.internal.resourcefixture.DeleteItemResponse
-	(*GetNavigationRequest)(nil),        // 10: cmd.server.internal.resourcefixture.GetNavigationRequest
-	(*GetNavigationResponse)(nil),       // 11: cmd.server.internal.resourcefixture.GetNavigationResponse
-	(*ListItemsResponse_Group)(nil),     // 12: cmd.server.internal.resourcefixture.ListItemsResponse.Group
-	(*GetNavigationResponse_Scope)(nil), // 13: cmd.server.internal.resourcefixture.GetNavigationResponse.Scope
+	(*WritePageRequest)(nil),            // 10: cmd.server.internal.resourcefixture.WritePageRequest
+	(*WritePageResponse)(nil),           // 11: cmd.server.internal.resourcefixture.WritePageResponse
+	(*GetNavigationRequest)(nil),        // 12: cmd.server.internal.resourcefixture.GetNavigationRequest
+	(*GetNavigationResponse)(nil),       // 13: cmd.server.internal.resourcefixture.GetNavigationResponse
+	(*ListItemsResponse_Group)(nil),     // 14: cmd.server.internal.resourcefixture.ListItemsResponse.Group
+	(*GetNavigationResponse_Scope)(nil), // 15: cmd.server.internal.resourcefixture.GetNavigationResponse.Scope
+	(*structpb.Struct)(nil),             // 16: google.protobuf.Struct
 }
 var file_cmd_server_internal_resourcefixture_fixture_proto_depIdxs = []int32{
 	0,  // 0: cmd.server.internal.resourcefixture.ListItemsResponse.items:type_name -> cmd.server.internal.resourcefixture.ItemView
-	12, // 1: cmd.server.internal.resourcefixture.ListItemsResponse.groups:type_name -> cmd.server.internal.resourcefixture.ListItemsResponse.Group
+	14, // 1: cmd.server.internal.resourcefixture.ListItemsResponse.groups:type_name -> cmd.server.internal.resourcefixture.ListItemsResponse.Group
 	4,  // 2: cmd.server.internal.resourcefixture.ChangeItemRequest.related_ids:type_name -> cmd.server.internal.resourcefixture.ItemIds
 	4,  // 3: cmd.server.internal.resourcefixture.ChangeItemRequest.sub_item_ids:type_name -> cmd.server.internal.resourcefixture.ItemIds
-	13, // 4: cmd.server.internal.resourcefixture.GetNavigationResponse.items:type_name -> cmd.server.internal.resourcefixture.GetNavigationResponse.Scope
-	1,  // 5: cmd.server.internal.resourcefixture.FixtureService.GetItem:input_type -> cmd.server.internal.resourcefixture.GetItemRequest
-	2,  // 6: cmd.server.internal.resourcefixture.FixtureService.ListItems:input_type -> cmd.server.internal.resourcefixture.ListItemsRequest
-	5,  // 7: cmd.server.internal.resourcefixture.FixtureService.ChangeItem:input_type -> cmd.server.internal.resourcefixture.ChangeItemRequest
-	5,  // 8: cmd.server.internal.resourcefixture.FixtureService.QueueChange:input_type -> cmd.server.internal.resourcefixture.ChangeItemRequest
-	8,  // 9: cmd.server.internal.resourcefixture.FixtureService.DeleteItem:input_type -> cmd.server.internal.resourcefixture.DeleteItemRequest
-	10, // 10: cmd.server.internal.resourcefixture.FixtureService.GetNavigation:input_type -> cmd.server.internal.resourcefixture.GetNavigationRequest
-	0,  // 11: cmd.server.internal.resourcefixture.FixtureService.GetItem:output_type -> cmd.server.internal.resourcefixture.ItemView
-	3,  // 12: cmd.server.internal.resourcefixture.FixtureService.ListItems:output_type -> cmd.server.internal.resourcefixture.ListItemsResponse
-	6,  // 13: cmd.server.internal.resourcefixture.FixtureService.ChangeItem:output_type -> cmd.server.internal.resourcefixture.ChangeItemResponse
-	7,  // 14: cmd.server.internal.resourcefixture.FixtureService.QueueChange:output_type -> cmd.server.internal.resourcefixture.QueueChangeResponse
-	9,  // 15: cmd.server.internal.resourcefixture.FixtureService.DeleteItem:output_type -> cmd.server.internal.resourcefixture.DeleteItemResponse
-	11, // 16: cmd.server.internal.resourcefixture.FixtureService.GetNavigation:output_type -> cmd.server.internal.resourcefixture.GetNavigationResponse
-	11, // [11:17] is the sub-list for method output_type
-	5,  // [5:11] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	16, // 4: cmd.server.internal.resourcefixture.WritePageRequest.content:type_name -> google.protobuf.Struct
+	15, // 5: cmd.server.internal.resourcefixture.GetNavigationResponse.items:type_name -> cmd.server.internal.resourcefixture.GetNavigationResponse.Scope
+	1,  // 6: cmd.server.internal.resourcefixture.FixtureService.GetItem:input_type -> cmd.server.internal.resourcefixture.GetItemRequest
+	2,  // 7: cmd.server.internal.resourcefixture.FixtureService.ListItems:input_type -> cmd.server.internal.resourcefixture.ListItemsRequest
+	5,  // 8: cmd.server.internal.resourcefixture.FixtureService.ChangeItem:input_type -> cmd.server.internal.resourcefixture.ChangeItemRequest
+	5,  // 9: cmd.server.internal.resourcefixture.FixtureService.QueueChange:input_type -> cmd.server.internal.resourcefixture.ChangeItemRequest
+	8,  // 10: cmd.server.internal.resourcefixture.FixtureService.DeleteItem:input_type -> cmd.server.internal.resourcefixture.DeleteItemRequest
+	10, // 11: cmd.server.internal.resourcefixture.FixtureService.WritePage:input_type -> cmd.server.internal.resourcefixture.WritePageRequest
+	12, // 12: cmd.server.internal.resourcefixture.FixtureService.GetNavigation:input_type -> cmd.server.internal.resourcefixture.GetNavigationRequest
+	0,  // 13: cmd.server.internal.resourcefixture.FixtureService.GetItem:output_type -> cmd.server.internal.resourcefixture.ItemView
+	3,  // 14: cmd.server.internal.resourcefixture.FixtureService.ListItems:output_type -> cmd.server.internal.resourcefixture.ListItemsResponse
+	6,  // 15: cmd.server.internal.resourcefixture.FixtureService.ChangeItem:output_type -> cmd.server.internal.resourcefixture.ChangeItemResponse
+	7,  // 16: cmd.server.internal.resourcefixture.FixtureService.QueueChange:output_type -> cmd.server.internal.resourcefixture.QueueChangeResponse
+	9,  // 17: cmd.server.internal.resourcefixture.FixtureService.DeleteItem:output_type -> cmd.server.internal.resourcefixture.DeleteItemResponse
+	11, // 18: cmd.server.internal.resourcefixture.FixtureService.WritePage:output_type -> cmd.server.internal.resourcefixture.WritePageResponse
+	13, // 19: cmd.server.internal.resourcefixture.FixtureService.GetNavigation:output_type -> cmd.server.internal.resourcefixture.GetNavigationResponse
+	13, // [13:20] is the sub-list for method output_type
+	6,  // [6:13] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_cmd_server_internal_resourcefixture_fixture_proto_init() }
@@ -1016,14 +1135,14 @@ func file_cmd_server_internal_resourcefixture_fixture_proto_init() {
 	file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[0].OneofWrappers = []any{}
 	file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[2].OneofWrappers = []any{}
 	file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[5].OneofWrappers = []any{}
-	file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[12].OneofWrappers = []any{}
+	file_cmd_server_internal_resourcefixture_fixture_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cmd_server_internal_resourcefixture_fixture_proto_rawDesc), len(file_cmd_server_internal_resourcefixture_fixture_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

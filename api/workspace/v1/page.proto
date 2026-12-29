@@ -5,6 +5,7 @@ package api.workspace.v1;
 import "api/policy/v1/policy.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "api/workspace/v1;workspacev1";
@@ -26,6 +27,11 @@ service PageService {
   }
   rpc UpdatePage(UpdatePageRequest) returns (PageView) {
     option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/pages/{page_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
+  rpc GetPageContent(GetPageContentRequest) returns (PageContentView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/content"};
     option (api.policy.v1.access) = {staff: true};
   }
   rpc MovePage(MovePageRequest) returns (PageView) {
@@ -118,7 +124,7 @@ message RecentPage {
 
 message ListPagesRequest {
   string workspace_id = 1;
-  // Text anywhere in the title.
+  // Text anywhere in the title or on the page.
   optional string query = 2 [(buf.validate.field).string.max_len = 200];
   optional int32 page = 3 [(buf.validate.field).int32.gte = 1];
   optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
@@ -141,6 +147,19 @@ message CreatePageRequest {
 message GetPageRequest {
   string workspace_id = 1;
   string page_id = 2;
+}
+message GetPageContentRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+}
+// PageContentView is what is on a page at one revision.
+message PageContentView {
+  // Every stored edit adds one. A page that nobody wrote on has 0.
+  int32 revision = 1;
+  // The document in the JSON form of the editor. Its type is "doc".
+  google.protobuf.Struct content = 2;
+  // The text alone, with one line for each block.
+  string text = 3;
 }
 message UpdatePageRequest {
   string workspace_id = 1;

@@ -23,6 +23,7 @@ const OperationFixtureServiceGetItem = "/cmd.server.internal.resourcefixture.Fix
 const OperationFixtureServiceGetNavigation = "/cmd.server.internal.resourcefixture.FixtureService/GetNavigation"
 const OperationFixtureServiceListItems = "/cmd.server.internal.resourcefixture.FixtureService/ListItems"
 const OperationFixtureServiceQueueChange = "/cmd.server.internal.resourcefixture.FixtureService/QueueChange"
+const OperationFixtureServiceWritePage = "/cmd.server.internal.resourcefixture.FixtureService/WritePage"
 
 type FixtureServiceHTTPServer interface {
 	ChangeItem(context.Context, *ChangeItemRequest) (*ChangeItemResponse, error)
@@ -35,6 +36,8 @@ type FixtureServiceHTTPServer interface {
 	// QueueChange QueueChange lets a worker make the change for the caller. It checks nothing
 	// itself, because their rights count when the worker runs.
 	QueueChange(context.Context, *ChangeItemRequest) (*QueueChangeResponse, error)
+	// WritePage WritePage replaces what is on a page, as a template or a restored version does.
+	WritePage(context.Context, *WritePageRequest) (*WritePageResponse, error)
 }
 
 func RegisterFixtureServiceHTTPServer(s *http.Server, srv FixtureServiceHTTPServer) {
@@ -44,6 +47,7 @@ func RegisterFixtureServiceHTTPServer(s *http.Server, srv FixtureServiceHTTPServ
 	r.Handle("PATCH", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}", _FixtureService_ChangeItem0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}/changes", _FixtureService_QueueChange0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/fixture/workspaces/{workspace_id}/items/{id}", _FixtureService_DeleteItem0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/fixture/workspaces/{workspace_id}/pages/{id}/content", _FixtureService_WritePage0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/fixture/workspaces/{workspace_id}/navigation", _FixtureService_GetNavigation0_HTTP_Handler(srv))
 }
 
@@ -157,6 +161,28 @@ func _FixtureService_DeleteItem0_HTTP_Handler(srv FixtureServiceHTTPServer) func
 	}
 }
 
+func _FixtureService_WritePage0_HTTP_Handler(srv FixtureServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in WritePageRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationFixtureServiceWritePage)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.WritePage(ctx, req.(*WritePageRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WritePageResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _FixtureService_GetNavigation0_HTTP_Handler(srv FixtureServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in GetNavigationRequest
@@ -190,6 +216,8 @@ type FixtureServiceHTTPClient interface {
 	// QueueChange QueueChange lets a worker make the change for the caller. It checks nothing
 	// itself, because their rights count when the worker runs.
 	QueueChange(ctx context.Context, req *ChangeItemRequest, opts ...http.CallOption) (rsp *QueueChangeResponse, err error)
+	// WritePage WritePage replaces what is on a page, as a template or a restored version does.
+	WritePage(ctx context.Context, req *WritePageRequest, opts ...http.CallOption) (rsp *WritePageResponse, err error)
 }
 
 type FixtureServiceHTTPClientImpl struct {
@@ -296,6 +324,24 @@ func (c *FixtureServiceHTTPClientImpl) QueueChange(ctx context.Context, in *Chan
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// WritePage WritePage replaces what is on a page, as a template or a restored version does.
+func (c *FixtureServiceHTTPClientImpl) WritePage(ctx context.Context, in *WritePageRequest, opts ...http.CallOption) (*WritePageResponse, error) {
+	var out WritePageResponse
+	pattern := "/api/v1/fixture/workspaces/{workspace_id}/pages/{id}/content"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationFixtureServiceWritePage),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

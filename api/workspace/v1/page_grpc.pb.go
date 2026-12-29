@@ -23,6 +23,7 @@ const (
 	PageService_CreatePage_FullMethodName      = "/api.workspace.v1.PageService/CreatePage"
 	PageService_GetPage_FullMethodName         = "/api.workspace.v1.PageService/GetPage"
 	PageService_UpdatePage_FullMethodName      = "/api.workspace.v1.PageService/UpdatePage"
+	PageService_GetPageContent_FullMethodName  = "/api.workspace.v1.PageService/GetPageContent"
 	PageService_MovePage_FullMethodName        = "/api.workspace.v1.PageService/MovePage"
 	PageService_GetPageSharing_FullMethodName  = "/api.workspace.v1.PageService/GetPageSharing"
 	PageService_SharePage_FullMethodName       = "/api.workspace.v1.PageService/SharePage"
@@ -41,6 +42,8 @@ type PageServiceClient interface {
 	CreatePage(ctx context.Context, in *CreatePageRequest, opts ...grpc.CallOption) (*PageView, error)
 	GetPage(ctx context.Context, in *GetPageRequest, opts ...grpc.CallOption) (*PageView, error)
 	UpdatePage(ctx context.Context, in *UpdatePageRequest, opts ...grpc.CallOption) (*PageView, error)
+	// GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
+	GetPageContent(ctx context.Context, in *GetPageContentRequest, opts ...grpc.CallOption) (*PageContentView, error)
 	MovePage(ctx context.Context, in *MovePageRequest, opts ...grpc.CallOption) (*PageView, error)
 	GetPageSharing(ctx context.Context, in *GetPageSharingRequest, opts ...grpc.CallOption) (*PageSharing, error)
 	SharePage(ctx context.Context, in *SharePageRequest, opts ...grpc.CallOption) (*PageSharing, error)
@@ -91,6 +94,16 @@ func (c *pageServiceClient) UpdatePage(ctx context.Context, in *UpdatePageReques
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PageView)
 	err := c.cc.Invoke(ctx, PageService_UpdatePage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pageServiceClient) GetPageContent(ctx context.Context, in *GetPageContentRequest, opts ...grpc.CallOption) (*PageContentView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PageContentView)
+	err := c.cc.Invoke(ctx, PageService_GetPageContent_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -158,6 +171,8 @@ type PageServiceServer interface {
 	CreatePage(context.Context, *CreatePageRequest) (*PageView, error)
 	GetPage(context.Context, *GetPageRequest) (*PageView, error)
 	UpdatePage(context.Context, *UpdatePageRequest) (*PageView, error)
+	// GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
+	GetPageContent(context.Context, *GetPageContentRequest) (*PageContentView, error)
 	MovePage(context.Context, *MovePageRequest) (*PageView, error)
 	GetPageSharing(context.Context, *GetPageSharingRequest) (*PageSharing, error)
 	SharePage(context.Context, *SharePageRequest) (*PageSharing, error)
@@ -185,6 +200,9 @@ func (UnimplementedPageServiceServer) GetPage(context.Context, *GetPageRequest) 
 }
 func (UnimplementedPageServiceServer) UpdatePage(context.Context, *UpdatePageRequest) (*PageView, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdatePage not implemented")
+}
+func (UnimplementedPageServiceServer) GetPageContent(context.Context, *GetPageContentRequest) (*PageContentView, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPageContent not implemented")
 }
 func (UnimplementedPageServiceServer) MovePage(context.Context, *MovePageRequest) (*PageView, error) {
 	return nil, status.Error(codes.Unimplemented, "method MovePage not implemented")
@@ -290,6 +308,24 @@ func _PageService_UpdatePage_Handler(srv interface{}, ctx context.Context, dec f
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PageServiceServer).UpdatePage(ctx, req.(*UpdatePageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PageService_GetPageContent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPageContentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PageServiceServer).GetPageContent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PageService_GetPageContent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PageServiceServer).GetPageContent(ctx, req.(*GetPageContentRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -406,6 +442,10 @@ var PageService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdatePage",
 			Handler:    _PageService_UpdatePage_Handler,
+		},
+		{
+			MethodName: "GetPageContent",
+			Handler:    _PageService_GetPageContent_Handler,
 		},
 		{
 			MethodName: "MovePage",

@@ -3,11 +3,15 @@ package main
 import (
 	"log/slog"
 
+	"golang.org/x/time/rate"
+
 	"grindstone/internal/biz"
 	"grindstone/internal/conf"
 	"grindstone/internal/data"
+	"grindstone/internal/server"
 	"grindstone/internal/service"
 	"grindstone/internal/storage"
+	"grindstone/internal/telemetry"
 )
 
 // newUserServices builds the user and role services on the Standard use
@@ -28,4 +32,11 @@ func newAttachments(cfg *conf.Config, logger *slog.Logger, items biz.WorkItemUse
 	attachments.Files = storage.New(cfg)
 	attachments.Limits = storage.Limits(cfg)
 	return attachments
+}
+
+// newPageLive builds what keeps the open pages of this replica in step.
+func newPageLive(cfg *conf.Config, logger *slog.Logger, store *data.Store, contents biz.PageContents, presence *data.Presence, metrics *telemetry.Metrics) server.PageLive {
+	limit := cfg.PageMessages
+	return server.PageLive{Rooms: biz.NewPageRooms(store, contents, presence, metrics, logger), Feed: presence, MaxBytes: contents.MaxBytes,
+		Limit: rate.Limit(float64(limit.Count) / float64(limit.WindowSeconds)), Burst: int(limit.Count)}
 }

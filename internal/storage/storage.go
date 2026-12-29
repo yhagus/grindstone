@@ -4,6 +4,7 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -127,6 +128,14 @@ func savedAs(name string) string {
 func checkLifetime(lifetime time.Duration) error {
 	if lifetime < time.Second || lifetime%time.Second != 0 {
 		return fmt.Errorf("a link lasts whole seconds, not %s", lifetime)
+	}
+	return nil
+}
+
+// Put stores body as key, with its type.
+func (s *Store) Put(ctx context.Context, key, contentType string, body []byte) error {
+	if _, err := s.server.PutObject(ctx, &s3.PutObjectInput{Bucket: &s.bucket, Key: &key, ContentType: &contentType, Body: bytes.NewReader(body)}); err != nil {
+		return fmt.Errorf("put object: %w", withoutURL(err))
 	}
 	return nil
 }

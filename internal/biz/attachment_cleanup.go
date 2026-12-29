@@ -21,6 +21,10 @@ const (
 	// cleanupCallTimeout bounds each request to the storage, so a store that does not answer
 	// holds up neither a record nor the other work of the worker for long.
 	cleanupCallTimeout = 10 * time.Second
+	// exportOrphanAge is how old the file of an export has to be at least before it counts as
+	// lost. A TimesheetGenerator stores it before it records it, both within DeliveryTimeout. The
+	// rest is for clocks that differ a little.
+	exportOrphanAge = DeliveryTimeout + 30*time.Second
 )
 
 // UnusedFileReader finds the files that nobody needs any more: those whose reservation
@@ -42,6 +46,12 @@ type FileCleanupRepo interface {
 	PendingFiles(ctx context.Context, ids []string) ([]string, error)
 	// NamedObjects returns those of keys that belong to complete files.
 	NamedObjects(ctx context.Context, keys []string) ([]string, error)
+	// ExpiredTimesheetExports returns up to limit exports whose time is over.
+	ExpiredTimesheetExports(ctx context.Context, limit int) ([]TimesheetExport, error)
+	// DeleteTimesheetExport deletes the export with id, if it is there.
+	DeleteTimesheetExport(ctx context.Context, id string) error
+	// NamedExports returns those of keys that belong to exports.
+	NamedExports(ctx context.Context, keys []string) ([]string, error)
 }
 
 // ListedObject is an object as a listing of the storage shows it.
@@ -124,7 +134,8 @@ type FileCleanup struct {
 	Repo  FileCleanupRepo
 	Files ObjectCleaner
 	// OrphanAge is how old an object without a record has to be. A confirmation copies the
-	// bytes before it records them, so this must be longer than the deadline of its request.
+	// bytes before it records them, so this must be longer than the deadline of its request. The
+	// files of exports have exportOrphanAge instead.
 	OrphanAge time.Duration
 	Logger    *slog.Logger
 	Jobs      JobRecorder // Optional.
@@ -170,8 +181,9 @@ func (c *FileCleanup) remove(ctx context.Context, key string) error {
 	return c.Files.Delete(ctx, key)
 }
 
-// Sweep removes the objects older than OrphanAge that no record names, such as the copy of a
-// confirmation that crashed.
+// Sweep removes the exports of timesheets that expired, and then the objects that are old enough
+// and that no record names, such as the copy of a confirmation that crashed and the exports of
+// somebody who left.
 func (c *FileCleanup) Sweep(ctx context.Context) error {
 	started, outcome, removed := time.Now(), "error", 0
 	defer func() {
@@ -180,12 +192,16 @@ func (c *FileCleanup) Sweep(ctx context.Context) error {
 			c.Logger.InfoContext(ctx, "objects without a file removed", "count", removed)
 		}
 	}()
+	if err := c.removeExpiredExports(ctx); err != nil {
+		return err
+	}
 	for _, area := range []struct {
 		prefix string
+		age    time.Duration
 		// named returns those of the keys that have to stay.
 		named func(ctx context.Context, keys []string) ([]string, error)
-	}{{uploadPrefix, c.pendingUploads}, {filePrefix, c.Repo.NamedObjects}} {
-		n, err := c.sweep(ctx, area.prefix, started.Add(-c.OrphanAge), area.named)
+	}{{exportPrefix, exportOrphanAge, c.Repo.NamedExports}, {uploadPrefix, c.OrphanAge, c.pendingUploads}, {filePrefix, c.OrphanAge, c.Repo.NamedObjects}} {
+		n, err := c.sweep(ctx, area.prefix, started.Add(-area.age), area.named)
 		removed += n
 		if err != nil {
 			return err
@@ -193,6 +209,29 @@ func (c *FileCleanup) Sweep(ctx context.Context) error {
 	}
 	outcome = "done"
 	return nil
+}
+
+// removeExpiredExports removes the files of the exports that expired and then their records.
+func (c *FileCleanup) removeExpiredExports(ctx context.Context) error {
+	for {
+		expired, err := c.Repo.ExpiredTimesheetExports(ctx, unusedBatch)
+		if err != nil {
+			return err
+		}
+		for _, e := range expired {
+			if e.ObjectKey != "" {
+				if err := c.remove(ctx, e.ObjectKey); err != nil {
+					return err
+				}
+			}
+			if err := c.Repo.DeleteTimesheetExport(ctx, e.ID); err != nil {
+				return err
+			}
+		}
+		if len(expired) < unusedBatch {
+			return nil
+		}
+	}
 }
 
 // sweep is Sweep for the keys with prefix. It returns how many objects it removed, also with

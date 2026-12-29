@@ -143,8 +143,10 @@ type PageVersionContentView struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Version *PageVersionView       `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
 	// As that of PageContentView.
-	Content       *structpb.Struct `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
-	Text          string           `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Content *structpb.Struct `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	Text    string           `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// What the content refers to, as far as the caller may know it now.
+	References    []*PageReference `protobuf:"bytes,4,rep,name=references,proto3" json:"references,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -200,6 +202,13 @@ func (x *PageVersionContentView) GetText() string {
 	return ""
 }
 
+func (x *PageVersionContentView) GetReferences() []*PageReference {
+	if x != nil {
+		return x.References
+	}
+	return nil
+}
+
 // PageComparison says what changed on a page between two of its states.
 type PageComparison struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -212,7 +221,9 @@ type PageComparison struct {
 	Blocks []*PageBlockChange `protobuf:"bytes,4,rep,name=blocks,proto3" json:"blocks,omitempty"`
 	// Whether the states differ so much that some blocks count as removed and added although
 	// parts of them are the same.
-	Simplified    bool `protobuf:"varint,5,opt,name=simplified,proto3" json:"simplified,omitempty"`
+	Simplified bool `protobuf:"varint,5,opt,name=simplified,proto3" json:"simplified,omitempty"`
+	// What either state refers to, each once, as far as the caller may know it now.
+	References    []*PageReference `protobuf:"bytes,6,rep,name=references,proto3" json:"references,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -280,6 +291,13 @@ func (x *PageComparison) GetSimplified() bool {
 		return x.Simplified
 	}
 	return false
+}
+
+func (x *PageComparison) GetReferences() []*PageReference {
+	if x != nil {
+		return x.References
+	}
+	return nil
 }
 
 // PageBlockChange is a block of a comparison.
@@ -1242,7 +1260,7 @@ var File_api_workspace_v1_page_version_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_page_version_proto_rawDesc = "" +
 	"\n" +
-	"#api/workspace/v1/page_version.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc8\x04\n" +
+	"#api/workspace/v1/page_version.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bapi/workspace/v1/page.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc8\x04\n" +
 	"\x0fPageVersionView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x05R\brevision\x12\x12\n" +
@@ -1264,11 +1282,14 @@ const file_api_workspace_v1_page_version_proto_rawDesc = "" +
 	"\x03_idB\a\n" +
 	"\x05_nameB\r\n" +
 	"\v_expires_atB\x10\n" +
-	"\x0e_restored_from\"\x9c\x01\n" +
+	"\x0e_restored_from\"\xdd\x01\n" +
 	"\x16PageVersionContentView\x12;\n" +
 	"\aversion\x18\x01 \x01(\v2!.api.workspace.v1.PageVersionViewR\aversion\x121\n" +
 	"\acontent\x18\x02 \x01(\v2\x17.google.protobuf.StructR\acontent\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"\x82\x02\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12?\n" +
+	"\n" +
+	"references\x18\x04 \x03(\v2\x1f.api.workspace.v1.PageReferenceR\n" +
+	"references\"\xc3\x02\n" +
 	"\x0ePageComparison\x125\n" +
 	"\x04from\x18\x01 \x01(\v2!.api.workspace.v1.PageVersionViewR\x04from\x126\n" +
 	"\x02to\x18\x02 \x01(\v2!.api.workspace.v1.PageVersionViewH\x00R\x02to\x88\x01\x01\x12\x1f\n" +
@@ -1277,7 +1298,10 @@ const file_api_workspace_v1_page_version_proto_rawDesc = "" +
 	"\x06blocks\x18\x04 \x03(\v2!.api.workspace.v1.PageBlockChangeR\x06blocks\x12\x1e\n" +
 	"\n" +
 	"simplified\x18\x05 \x01(\bR\n" +
-	"simplifiedB\x05\n" +
+	"simplified\x12?\n" +
+	"\n" +
+	"references\x18\x06 \x03(\v2\x1f.api.workspace.v1.PageReferenceR\n" +
+	"referencesB\x05\n" +
 	"\x03_to\"\x8c\x02\n" +
 	"\x0fPageBlockChange\x12\x16\n" +
 	"\x06change\x18\x01 \x01(\tR\x06change\x12+\n" +
@@ -1394,6 +1418,7 @@ var file_api_workspace_v1_page_version_proto_goTypes = []any{
 	(*PageVersionView_RestoredVersion)(nil),  // 18: api.workspace.v1.PageVersionView.RestoredVersion
 	(*timestamppb.Timestamp)(nil),            // 19: google.protobuf.Timestamp
 	(*structpb.Struct)(nil),                  // 20: google.protobuf.Struct
+	(*PageReference)(nil),                    // 21: api.workspace.v1.PageReference
 }
 var file_api_workspace_v1_page_version_proto_depIdxs = []int32{
 	17, // 0: api.workspace.v1.PageVersionView.authors:type_name -> api.workspace.v1.PageVersionView.Author
@@ -1402,40 +1427,42 @@ var file_api_workspace_v1_page_version_proto_depIdxs = []int32{
 	18, // 3: api.workspace.v1.PageVersionView.restored_from:type_name -> api.workspace.v1.PageVersionView.RestoredVersion
 	0,  // 4: api.workspace.v1.PageVersionContentView.version:type_name -> api.workspace.v1.PageVersionView
 	20, // 5: api.workspace.v1.PageVersionContentView.content:type_name -> google.protobuf.Struct
-	0,  // 6: api.workspace.v1.PageComparison.from:type_name -> api.workspace.v1.PageVersionView
-	0,  // 7: api.workspace.v1.PageComparison.to:type_name -> api.workspace.v1.PageVersionView
-	3,  // 8: api.workspace.v1.PageComparison.blocks:type_name -> api.workspace.v1.PageBlockChange
-	20, // 9: api.workspace.v1.PageBlockChange.node:type_name -> google.protobuf.Struct
-	20, // 10: api.workspace.v1.PageBlockChange.former:type_name -> google.protobuf.Struct
-	3,  // 11: api.workspace.v1.PageBlockChange.children:type_name -> api.workspace.v1.PageBlockChange
-	4,  // 12: api.workspace.v1.PageBlockChange.text:type_name -> api.workspace.v1.PageTextChange
-	20, // 13: api.workspace.v1.PageTextChange.node:type_name -> google.protobuf.Struct
-	20, // 14: api.workspace.v1.PageTextChange.former:type_name -> google.protobuf.Struct
-	0,  // 15: api.workspace.v1.ListPageVersionsResponse.items:type_name -> api.workspace.v1.PageVersionView
-	19, // 16: api.workspace.v1.PageVersionView.RestoredVersion.created_at:type_name -> google.protobuf.Timestamp
-	6,  // 17: api.workspace.v1.PageVersionService.ListPageVersions:input_type -> api.workspace.v1.ListPageVersionsRequest
-	8,  // 18: api.workspace.v1.PageVersionService.CreatePageVersion:input_type -> api.workspace.v1.CreatePageVersionRequest
-	9,  // 19: api.workspace.v1.PageVersionService.GetPageVersion:input_type -> api.workspace.v1.GetPageVersionRequest
-	10, // 20: api.workspace.v1.PageVersionService.UpdatePageVersion:input_type -> api.workspace.v1.UpdatePageVersionRequest
-	11, // 21: api.workspace.v1.PageVersionService.DeletePageVersion:input_type -> api.workspace.v1.DeletePageVersionRequest
-	13, // 22: api.workspace.v1.PageVersionService.RestorePageVersion:input_type -> api.workspace.v1.RestorePageVersionRequest
-	14, // 23: api.workspace.v1.PageVersionService.ComparePageVersions:input_type -> api.workspace.v1.ComparePageVersionsRequest
-	15, // 24: api.workspace.v1.PageVersionService.GetPageVersionSettings:input_type -> api.workspace.v1.GetPageVersionSettingsRequest
-	16, // 25: api.workspace.v1.PageVersionService.UpdatePageVersionSettings:input_type -> api.workspace.v1.UpdatePageVersionSettingsRequest
-	7,  // 26: api.workspace.v1.PageVersionService.ListPageVersions:output_type -> api.workspace.v1.ListPageVersionsResponse
-	0,  // 27: api.workspace.v1.PageVersionService.CreatePageVersion:output_type -> api.workspace.v1.PageVersionView
-	1,  // 28: api.workspace.v1.PageVersionService.GetPageVersion:output_type -> api.workspace.v1.PageVersionContentView
-	0,  // 29: api.workspace.v1.PageVersionService.UpdatePageVersion:output_type -> api.workspace.v1.PageVersionView
-	12, // 30: api.workspace.v1.PageVersionService.DeletePageVersion:output_type -> api.workspace.v1.DeletePageVersionResponse
-	0,  // 31: api.workspace.v1.PageVersionService.RestorePageVersion:output_type -> api.workspace.v1.PageVersionView
-	2,  // 32: api.workspace.v1.PageVersionService.ComparePageVersions:output_type -> api.workspace.v1.PageComparison
-	5,  // 33: api.workspace.v1.PageVersionService.GetPageVersionSettings:output_type -> api.workspace.v1.PageVersionSettings
-	5,  // 34: api.workspace.v1.PageVersionService.UpdatePageVersionSettings:output_type -> api.workspace.v1.PageVersionSettings
-	26, // [26:35] is the sub-list for method output_type
-	17, // [17:26] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	21, // 6: api.workspace.v1.PageVersionContentView.references:type_name -> api.workspace.v1.PageReference
+	0,  // 7: api.workspace.v1.PageComparison.from:type_name -> api.workspace.v1.PageVersionView
+	0,  // 8: api.workspace.v1.PageComparison.to:type_name -> api.workspace.v1.PageVersionView
+	3,  // 9: api.workspace.v1.PageComparison.blocks:type_name -> api.workspace.v1.PageBlockChange
+	21, // 10: api.workspace.v1.PageComparison.references:type_name -> api.workspace.v1.PageReference
+	20, // 11: api.workspace.v1.PageBlockChange.node:type_name -> google.protobuf.Struct
+	20, // 12: api.workspace.v1.PageBlockChange.former:type_name -> google.protobuf.Struct
+	3,  // 13: api.workspace.v1.PageBlockChange.children:type_name -> api.workspace.v1.PageBlockChange
+	4,  // 14: api.workspace.v1.PageBlockChange.text:type_name -> api.workspace.v1.PageTextChange
+	20, // 15: api.workspace.v1.PageTextChange.node:type_name -> google.protobuf.Struct
+	20, // 16: api.workspace.v1.PageTextChange.former:type_name -> google.protobuf.Struct
+	0,  // 17: api.workspace.v1.ListPageVersionsResponse.items:type_name -> api.workspace.v1.PageVersionView
+	19, // 18: api.workspace.v1.PageVersionView.RestoredVersion.created_at:type_name -> google.protobuf.Timestamp
+	6,  // 19: api.workspace.v1.PageVersionService.ListPageVersions:input_type -> api.workspace.v1.ListPageVersionsRequest
+	8,  // 20: api.workspace.v1.PageVersionService.CreatePageVersion:input_type -> api.workspace.v1.CreatePageVersionRequest
+	9,  // 21: api.workspace.v1.PageVersionService.GetPageVersion:input_type -> api.workspace.v1.GetPageVersionRequest
+	10, // 22: api.workspace.v1.PageVersionService.UpdatePageVersion:input_type -> api.workspace.v1.UpdatePageVersionRequest
+	11, // 23: api.workspace.v1.PageVersionService.DeletePageVersion:input_type -> api.workspace.v1.DeletePageVersionRequest
+	13, // 24: api.workspace.v1.PageVersionService.RestorePageVersion:input_type -> api.workspace.v1.RestorePageVersionRequest
+	14, // 25: api.workspace.v1.PageVersionService.ComparePageVersions:input_type -> api.workspace.v1.ComparePageVersionsRequest
+	15, // 26: api.workspace.v1.PageVersionService.GetPageVersionSettings:input_type -> api.workspace.v1.GetPageVersionSettingsRequest
+	16, // 27: api.workspace.v1.PageVersionService.UpdatePageVersionSettings:input_type -> api.workspace.v1.UpdatePageVersionSettingsRequest
+	7,  // 28: api.workspace.v1.PageVersionService.ListPageVersions:output_type -> api.workspace.v1.ListPageVersionsResponse
+	0,  // 29: api.workspace.v1.PageVersionService.CreatePageVersion:output_type -> api.workspace.v1.PageVersionView
+	1,  // 30: api.workspace.v1.PageVersionService.GetPageVersion:output_type -> api.workspace.v1.PageVersionContentView
+	0,  // 31: api.workspace.v1.PageVersionService.UpdatePageVersion:output_type -> api.workspace.v1.PageVersionView
+	12, // 32: api.workspace.v1.PageVersionService.DeletePageVersion:output_type -> api.workspace.v1.DeletePageVersionResponse
+	0,  // 33: api.workspace.v1.PageVersionService.RestorePageVersion:output_type -> api.workspace.v1.PageVersionView
+	2,  // 34: api.workspace.v1.PageVersionService.ComparePageVersions:output_type -> api.workspace.v1.PageComparison
+	5,  // 35: api.workspace.v1.PageVersionService.GetPageVersionSettings:output_type -> api.workspace.v1.PageVersionSettings
+	5,  // 36: api.workspace.v1.PageVersionService.UpdatePageVersionSettings:output_type -> api.workspace.v1.PageVersionSettings
+	28, // [28:37] is the sub-list for method output_type
+	19, // [19:28] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_page_version_proto_init() }
@@ -1443,6 +1470,7 @@ func file_api_workspace_v1_page_version_proto_init() {
 	if File_api_workspace_v1_page_version_proto != nil {
 		return
 	}
+	file_api_workspace_v1_page_proto_init()
 	file_api_workspace_v1_page_version_proto_msgTypes[0].OneofWrappers = []any{}
 	file_api_workspace_v1_page_version_proto_msgTypes[2].OneofWrappers = []any{}
 	file_api_workspace_v1_page_version_proto_msgTypes[3].OneofWrappers = []any{}

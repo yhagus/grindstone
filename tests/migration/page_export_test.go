@@ -605,7 +605,7 @@ func testExportedFile(t *testing.T, a identityAdmin) {
 			if disposition != want+kind[0] {
 				t.Errorf("%q has the Content-Disposition %s, want %s", title, disposition, want+kind[0])
 			}
-			for name, value := range map[string]string{"Content-Type": kind[1], "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Access-Control-Expose-Headers": "Content-Disposition"} {
+			for name, value := range map[string]string{"Content-Type": kind[1], "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"} {
 				if got := res.Header.Get(name); got != value {
 					t.Errorf("%s = %q, want %q", name, got, value)
 				}
@@ -700,7 +700,7 @@ func testExportLimits(t *testing.T, a identityAdmin) {
 	})
 	t.Run("at the same time", func(t *testing.T) {
 		silent, asked := silentStorage(t)
-		base := serve(t, "PAGE_EXPORT_CONCURRENCY=1", "STORAGE_ENDPOINT="+silent)
+		base := serve(t, "CORS_ORIGINS="+trustedOrigin, "PAGE_EXPORT_CONCURRENCY=1", "STORAGE_ENDPOINT="+silent)
 		written := make(chan []byte, 1)
 		go func() {
 			req, err := http.NewRequestWithContext(t.Context(), "GET", base+"/api/v1/"+s.path("pages/"+s.page.ID+"/export?format=pdf"), nil)
@@ -719,11 +719,12 @@ func testExportLimits(t *testing.T, a identityAdmin) {
 			written <- body
 		}()
 		<-asked
-		res, body := send(t, "GET", base+"/api/v1/"+s.path("pages/"+s.page.ID+"/export?format=markdown"), "", "Authorization", "Bearer "+s.owner)
+		res, body := send(t, "GET", base+"/api/v1/"+s.path("pages/"+s.page.ID+"/export?format=markdown"), "", "Authorization", "Bearer "+s.owner, "Origin", trustedOrigin)
 		expect(t, res, body, 503, "PAGE_EXPORT_BUSY")
 		if got := res.Header.Get("Retry-After"); got != "5" {
 			t.Errorf("Retry-After = %q, want 5", got)
 		}
+		requireExposed(t, res)
 		// Whoever may not see the page learns nothing else.
 		apiHTTP(t, base, "GET", s.path("pages/"+unknownID+"/export?format=pdf"), "", s.owner, 404, "NOT_FOUND")
 		// A storage that does not answer costs the images, not the file.
@@ -731,7 +732,12 @@ func testExportLimits(t *testing.T, a identityAdmin) {
 		if want := []string{"Plan", "Image:", "loud.png", "– cannot be shown here", "Image:", "small.png", "– cannot be shown here", "1 / 1"}; !slices.Equal(lines, want) {
 			t.Errorf("without the storage the PDF says %q, want %q", lines, want)
 		}
-		s.exportPage(t, base, s.owner, s.page, "markdown")
+		res, body = send(t, "GET", base+"/api/v1/"+s.path("pages/"+s.page.ID+"/export?format=markdown"), "", "Authorization", "Bearer "+s.owner, "Origin", trustedOrigin)
+		expect(t, res, body, 200, "")
+		if got := res.Header.Get("Content-Disposition"); got != "attachment; filename=Plan.md" {
+			t.Errorf("Content-Disposition = %q, want the name Plan.md", got)
+		}
+		requireExposed(t, res)
 	})
 	t.Run("the time", func(t *testing.T) {
 		silent, _ := silentStorage(t)

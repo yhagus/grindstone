@@ -15,6 +15,8 @@ const { formatDuration } = useDurations();
 const profile = useLoadedProfile();
 const frame = useTemplateRef("frame");
 const addFrame = useTemplateRef("addFrame");
+const list = useTemplateRef("list");
+const moreFrame = useTemplateRef("moreFrame");
 
 const { time, failure, reload, loadMore, create, correct, stop, remove } = useWorkItemTime(
   props.workspace.id,
@@ -25,12 +27,6 @@ watch(
   () => props.item,
   () => void reload(),
 );
-
-const {
-  isSubmitting: isLoadingMore,
-  error: moreError,
-  submit: showMore,
-} = useFormSubmission(loadMore);
 
 const { timers, hasFailed } = useOpenTimers(props.workspace.id);
 const ownTimer = computed(() => timers.value?.find(({ item }) => item.id === props.item.id));
@@ -126,6 +122,18 @@ const rows = computed((): EntryRow[] => {
   ];
 });
 
+const {
+  isSubmitting: isLoadingMore,
+  error: moreError,
+  submit: showMore,
+} = useFormSubmission(
+  useShowMore(moreFrame, {
+    load: loadMore,
+    readItems: () => rows.value.map(({ entry }) => entry),
+    focusItem: ({ id }) => list.value?.querySelector<HTMLElement>(`[data-entry="${id}"]`)?.focus(),
+  }),
+);
+
 function hasEntry(entryId: string, isAllowed: (entry: TimeEntry) => boolean): boolean {
   return Boolean(time.value?.items.some((entry) => entry.id === entryId && isAllowed(entry)));
 }
@@ -208,7 +216,12 @@ function handleRemove(entry: TimeEntry): Promise<void> {
       <p role="status" :class="notice ? 'wrap-anywhere' : 'sr-only'">{{ notice }}</p>
       <p v-if="problem" role="alert" class="text-destructive">{{ problem }}</p>
 
-      <ul v-if="rows.length > 0" :aria-label="messages.entries" class="divide-y border-y">
+      <ul
+        v-if="rows.length > 0"
+        ref="list"
+        :aria-label="messages.entries"
+        class="divide-y border-y"
+      >
         <TimeEntryRow
           v-for="{ entry, isGone } in rows"
           :key="entry.id"
@@ -219,6 +232,9 @@ function handleRemove(entry: TimeEntry): Promise<void> {
           :correct="(correction) => handleCorrect(entry, correction)"
           :stop="() => handleStop(entry)"
           :remove="() => handleRemove(entry)"
+          :data-entry="entry.id"
+          tabindex="-1"
+          class="outline-none"
           @open="openCorrection(entry)"
           @close="closeCorrection(entry.id)"
         />
@@ -227,17 +243,19 @@ function handleRemove(entry: TimeEntry): Promise<void> {
       <p v-if="moreError" role="alert" class="text-destructive">
         {{ describeApiError(moreError) }}
       </p>
-      <Button
-        v-if="time?.nextCursor"
-        type="button"
-        variant="outline"
-        size="sm"
-        class="touch-target aria-disabled:opacity-50"
-        :aria-disabled="isLoadingMore"
-        @click="showMore"
-      >
-        {{ messages.more }}
-      </Button>
+      <div ref="moreFrame" class="empty:hidden">
+        <Button
+          v-if="time?.nextCursor"
+          type="button"
+          variant="outline"
+          size="sm"
+          class="touch-target aria-disabled:opacity-50"
+          :aria-disabled="isLoadingMore"
+          @click="showMore"
+        >
+          {{ messages.more }}
+        </Button>
+      </div>
     </div>
   </WorkItemSection>
 </template>

@@ -91,16 +91,16 @@ const failureReasons = defineMessages<Record<OccurrenceFailureReason, string>>({
       "Some values that the work items start with were missing or no longer possible in the list.",
   },
   id: {
-    RESPONSIBLE_DELETED: "Akun orang yang aksesnya dipakai jadwal sudah dihapus.",
+    RESPONSIBLE_DELETED: "Saat itu akun orang yang aksesnya dipakai jadwal sudah dihapus.",
     RESPONSIBLE_NOT_MEMBER:
-      "Orang yang aksesnya dipakai jadwal bukan lagi anggota aktif ruang kerja.",
+      "Saat itu orang yang aksesnya dipakai jadwal bukan lagi anggota aktif ruang kerja.",
     PERMISSION_LOST:
-      "Orang yang aksesnya dipakai jadwal tidak memiliki salah satu izin. Orang itu harus dapat mengelola item kerja berulang di daftar, dan membuat item kerja di sana dengan semua nilai ini.",
-    LIST_UNAVAILABLE: "Daftarnya ada di Sampah.",
-    PROJECT_ARCHIVED: "Proyek daftar ini diarsipkan.",
-    LIST_WITHOUT_WORKFLOW: "Daftarnya tidak memiliki alur kerja.",
+      "Saat itu orang yang aksesnya dipakai jadwal tidak memiliki salah satu izin. Orang itu harus dapat mengelola item kerja berulang di daftar, dan membuat item kerja di sana dengan semua nilai ini.",
+    LIST_UNAVAILABLE: "Saat itu daftarnya ada di Sampah.",
+    PROJECT_ARCHIVED: "Saat itu proyek daftar ini diarsipkan.",
+    LIST_WITHOUT_WORKFLOW: "Saat itu daftarnya tidak memiliki alur kerja.",
     VALUES_REFUSED:
-      "Beberapa nilai awal item kerja kosong atau tidak lagi dimungkinkan di daftar ini.",
+      "Saat itu beberapa nilai awal item kerja kosong atau tidak lagi dimungkinkan di daftar ini.",
   },
 });
 

@@ -19,18 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	PageService_ListPages_FullMethodName          = "/api.workspace.v1.PageService/ListPages"
-	PageService_CreatePage_FullMethodName         = "/api.workspace.v1.PageService/CreatePage"
-	PageService_GetPage_FullMethodName            = "/api.workspace.v1.PageService/GetPage"
-	PageService_UpdatePage_FullMethodName         = "/api.workspace.v1.PageService/UpdatePage"
-	PageService_GetPageContent_FullMethodName     = "/api.workspace.v1.PageService/GetPageContent"
-	PageService_ListPageReferences_FullMethodName = "/api.workspace.v1.PageService/ListPageReferences"
-	PageService_ExportPage_FullMethodName         = "/api.workspace.v1.PageService/ExportPage"
-	PageService_MovePage_FullMethodName           = "/api.workspace.v1.PageService/MovePage"
-	PageService_GetPageSharing_FullMethodName     = "/api.workspace.v1.PageService/GetPageSharing"
-	PageService_SharePage_FullMethodName          = "/api.workspace.v1.PageService/SharePage"
-	PageService_ListRecentPages_FullMethodName    = "/api.workspace.v1.PageService/ListRecentPages"
-	PageService_VisitPage_FullMethodName          = "/api.workspace.v1.PageService/VisitPage"
+	PageService_ListPages_FullMethodName              = "/api.workspace.v1.PageService/ListPages"
+	PageService_CreatePage_FullMethodName             = "/api.workspace.v1.PageService/CreatePage"
+	PageService_GetPage_FullMethodName                = "/api.workspace.v1.PageService/GetPage"
+	PageService_UpdatePage_FullMethodName             = "/api.workspace.v1.PageService/UpdatePage"
+	PageService_GetPageContent_FullMethodName         = "/api.workspace.v1.PageService/GetPageContent"
+	PageService_ListPageReferences_FullMethodName     = "/api.workspace.v1.PageService/ListPageReferences"
+	PageService_ListMentionableMembers_FullMethodName = "/api.workspace.v1.PageService/ListMentionableMembers"
+	PageService_ExportPage_FullMethodName             = "/api.workspace.v1.PageService/ExportPage"
+	PageService_MovePage_FullMethodName               = "/api.workspace.v1.PageService/MovePage"
+	PageService_GetPageSharing_FullMethodName         = "/api.workspace.v1.PageService/GetPageSharing"
+	PageService_SharePage_FullMethodName              = "/api.workspace.v1.PageService/SharePage"
+	PageService_ListRecentPages_FullMethodName        = "/api.workspace.v1.PageService/ListRecentPages"
+	PageService_VisitPage_FullMethodName              = "/api.workspace.v1.PageService/VisitPage"
 )
 
 // PageServiceClient is the client API for PageService service.
@@ -48,6 +49,8 @@ type PageServiceClient interface {
 	GetPageContent(ctx context.Context, in *GetPageContentRequest, opts ...grpc.CallOption) (*PageContentView, error)
 	// ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
 	ListPageReferences(ctx context.Context, in *ListPageReferencesRequest, opts ...grpc.CallOption) (*PageReferences, error)
+	// ListMentionableMembers finds the members who can view the page now, whom its text and its comments can name.
+	ListMentionableMembers(ctx context.Context, in *ListMentionableMembersRequest, opts ...grpc.CallOption) (*ListMentionableMembersResponse, error)
 	// ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.
 	ExportPage(ctx context.Context, in *ExportPageRequest, opts ...grpc.CallOption) (*ExportPageResponse, error)
 	MovePage(ctx context.Context, in *MovePageRequest, opts ...grpc.CallOption) (*PageView, error)
@@ -120,6 +123,16 @@ func (c *pageServiceClient) ListPageReferences(ctx context.Context, in *ListPage
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PageReferences)
 	err := c.cc.Invoke(ctx, PageService_ListPageReferences_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pageServiceClient) ListMentionableMembers(ctx context.Context, in *ListMentionableMembersRequest, opts ...grpc.CallOption) (*ListMentionableMembersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListMentionableMembersResponse)
+	err := c.cc.Invoke(ctx, PageService_ListMentionableMembers_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -201,6 +214,8 @@ type PageServiceServer interface {
 	GetPageContent(context.Context, *GetPageContentRequest) (*PageContentView, error)
 	// ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
 	ListPageReferences(context.Context, *ListPageReferencesRequest) (*PageReferences, error)
+	// ListMentionableMembers finds the members who can view the page now, whom its text and its comments can name.
+	ListMentionableMembers(context.Context, *ListMentionableMembersRequest) (*ListMentionableMembersResponse, error)
 	// ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.
 	ExportPage(context.Context, *ExportPageRequest) (*ExportPageResponse, error)
 	MovePage(context.Context, *MovePageRequest) (*PageView, error)
@@ -236,6 +251,9 @@ func (UnimplementedPageServiceServer) GetPageContent(context.Context, *GetPageCo
 }
 func (UnimplementedPageServiceServer) ListPageReferences(context.Context, *ListPageReferencesRequest) (*PageReferences, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPageReferences not implemented")
+}
+func (UnimplementedPageServiceServer) ListMentionableMembers(context.Context, *ListMentionableMembersRequest) (*ListMentionableMembersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMentionableMembers not implemented")
 }
 func (UnimplementedPageServiceServer) ExportPage(context.Context, *ExportPageRequest) (*ExportPageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ExportPage not implemented")
@@ -384,6 +402,24 @@ func _PageService_ListPageReferences_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PageService_ListMentionableMembers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListMentionableMembersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PageServiceServer).ListMentionableMembers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PageService_ListMentionableMembers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PageServiceServer).ListMentionableMembers(ctx, req.(*ListMentionableMembersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _PageService_ExportPage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ExportPageRequest)
 	if err := dec(in); err != nil {
@@ -522,6 +558,10 @@ var PageService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPageReferences",
 			Handler:    _PageService_ListPageReferences_Handler,
+		},
+		{
+			MethodName: "ListMentionableMembers",
+			Handler:    _PageService_ListMentionableMembers_Handler,
 		},
 		{
 			MethodName: "ExportPage",

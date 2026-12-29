@@ -682,7 +682,7 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 
 #### Page templates
 
-`usePageTemplates()` is the [catalog](#catalogs) of a project or the workspace, which `<PageTemplateSettings>` shows in the settings of both. The text of a template always comes from a page, as a copy. `<PageTemplateForm>` makes one from the open page, wherever `usePageTemplatePlaces()` finds the right to it. `<PageCreateForm>` offers the templates of the chosen place, from `useOfferedPageTemplates()`.
+`usePageTemplates()` is the [catalog](#catalogs) of a project or the workspace, which `<PageTemplateSettings>` shows at `/atlas/settings/page-templates` and in the settings of the project. A further page of the workspace settings needs a line in `screens` of `settings.vue`. The text of a template always comes from a page, as a copy. `<PageTemplateForm>` makes one from the open page, wherever `usePageTemplatePlaces()` finds the right to it. `<PageCreateForm>` offers the templates of the chosen place, from `useOfferedPageTemplates()`.
 
 ### Trash
 

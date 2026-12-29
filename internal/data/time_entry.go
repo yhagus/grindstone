@@ -128,7 +128,14 @@ func (w workspaceWriter) Now(ctx context.Context) (time.Time, error) {
 	return (&Store{db: w.tx}).Now(ctx)
 }
 
+// TimeEntry locks the entry until the transaction ends. The end of an account or of its Staff
+// identity pauses timers without the lock of the workspace, and a change that read the entry
+// before would run it again.
 func (w workspaceWriter) TimeEntry(ctx context.Context, workspaceID, itemID, id string) (biz.TimeEntry, error) {
+	if err := w.tx.WithContext(ctx).Exec("SELECT FROM time_entries WHERE workspace_id = ? AND id = ? FOR UPDATE", workspaceID, id).Error; err != nil {
+		return biz.TimeEntry{}, err
+	}
+	// A query of its own sees what the lock waited for.
 	return (&Store{db: w.tx}).TimeEntry(ctx, workspaceID, itemID, id)
 }
 
@@ -189,9 +196,17 @@ func (w workspaceWriter) DeleteTimeEntry(ctx context.Context, e biz.TimeEntry) e
 const onItems = "entry.item_id = ANY(CAST(@ids AS uuid[]))"
 
 // pauseTimers pauses the running timers for which the condition on "entry" holds, now by the
-// clock of the database. Call it in every change after which nobody could pause them: when their
-// work item is archived, goes to the Trash or to a project that does not track time, and when
-// their person leaves the workspace. args are the parameters that the condition names.
+// clock of the database. args are the parameters that the condition names. Call it in every
+// change after which their person could not pause them or the project tracks no time:
+//   - UpdateProject, when a project does not track time or is archived
+//   - SetArchived, when work items are archived
+//   - TrashWorkItems and Trash, when work items or the places around them go to the Trash
+//   - MoveWorkItems, into a project that does not track time
+//   - RemoveMember, when their person leaves the workspace or is removed
+//   - setIdentity, when the Staff identity of their person is disabled, in all workspaces
+//   - DeleteUser, in all workspaces
+//
+// The callers for a person have locked the user, and the others the workspace.
 func pauseTimers(tx *gorm.DB, condition string, args map[string]any) error {
 	var paused []struct{ ItemID, UserID string }
 	err := tx.Raw(`WITH paused AS (

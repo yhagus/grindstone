@@ -693,6 +693,16 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 
 `usePageTemplates()` is the [catalog](#catalogs) of a project or the workspace, which `<PageTemplateSettings>` shows at `/atlas/settings/page-templates` and in the settings of the project. A further page of the workspace settings needs a line in `screens` of `settings.vue`. The text of a template always comes from a page, as a copy. `<PageTemplateForm>` makes one from the open page, wherever `usePageTemplatePlaces()` finds the right to it. `<PageCreateForm>` offers the templates of the chosen place, from `useOfferedPageTemplates()`.
 
+#### Page versions
+
+`/atlas/pages/<id>/versions` lists the versions of a page, `versions/<id>` shows one and `versions/compare?from=<id>&to=<id>` compares two. Without `to`, the later state is the page as it is now. "Versions" in `useTreeActions()` leads there. `usePageVersions()` has the requests, `usePageVersionTexts()` the names and refusals, and `<PageVersionFrame>` the frame and rights of all three pages. The [README of the API](../README.md#page-versions) explains kinds, retention and refusals.
+
+- `<PageReading>` draws a text of a page that nobody edits: a version, and a comparison. It has the nodes of the editor, without Yjs. Use it for any other stored text of a page, always as `<LazyPageReading>` where the editor is not loaded yet.
+- `useVersionReferences()` names what such a text refers to. The API resolves references only for the present text, so the names of people come from the members, those of pages from the tree, those of work items from a query and those of files from the files of the page. Whatever is not there shows as not available.
+- `mergeComparison()` in `app/utils/pageComparison.ts` puts both states into one text, with the places of the changes. `createPageChangeMarks()` draws these: each block gets a label, each piece of text a line below or through it and words for screen readers, and a former format or type stands beside it. Color is never the only sign. A section with a change inside is open, and a diagram with another source shows as that source.
+- A restoration starts from a comparison with the page as it is now, so that the user has seen what it takes away. `toRevision` goes along as `revision`. After `PAGE_CHANGED`, the user compares again first. An open editor receives the restored text through its session like any edit.
+- `<RetentionForm>` changes for how many days something is kept. `/atlas/trash` has it for deleted items and for page versions.
+
 ### Trash
 
 `/atlas/trash` lists what was deleted in the workspace, as far as the user may restore it or delete it for good. `useTrashRequests()` reads and changes it.

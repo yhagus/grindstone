@@ -106,5 +106,6 @@ watch(treeContents, (_, previous) => {
     </section>
 
     <TrashRetention :workspace="workspace" @changed="list?.checkAgain()" />
+    <PageVersionRetention :workspace="workspace" />
   </div>
 </template>

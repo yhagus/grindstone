@@ -176,7 +176,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "attachment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "attachment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -410,7 +410,17 @@ var (
 	timeEntriesView = object(map[string]shape{
 		"items": arrayOf(*timeEntryView), "nextCursor?": text, "recordedSeconds": integer, "ownRecordedSeconds": integer, "isTracking": boolean, "canTrack": boolean,
 	})
-	openTimers   = arrayOf(*object(map[string]shape{"item": *object(map[string]shape{"id": id, "key": text, "title": text}), "entry": *timeEntryView}))
+	openTimers = arrayOf(*object(map[string]shape{"item": *object(map[string]shape{"id": id, "key": text, "title": text}), "entry": *timeEntryView}))
+	recurrence = object(map[string]shape{
+		"pattern": oneOf("daily", "weekly", "monthly", "quarterly", "custom"), "weekdays?": arrayOf(text), "day?": integer, "quarterMonth?": integer, "interval?": integer,
+		"unit?": oneOf("day", "week", "month"),
+	})
+	recurringDate         = object(map[string]shape{"localTime": text, "utcOffset": text, "at": instant})
+	recurringWorkItemView = object(map[string]shape{
+		"id": id, "name": text, "list": *object(map[string]shape{"id": id, "name": text, "projectId": id, "isAvailable": boolean}), "recurrence": *recurrence, "timeZone": text,
+		"startDate": text, "endDate": text, "timeOfDay": text, "values": *savedItemValues, "hasHiddenValues": boolean, "isPaused": boolean, "next?": *recurringDate,
+		"responsible?": *object(map[string]shape{"id": id, "name": text}), "createdAt": instant, "updatedAt": instant,
+	})
 	inboxView    = oneOf("all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived")
 	inboxCounted = object(map[string]shape{"all": integer, "unread": integer, "mentions": integer, "replies": integer, "assignedComments": integer, "assignedWorkItems": integer,
 		"reminders": integer, "snoozed": integer, "archived": integer})
@@ -561,7 +571,7 @@ var (
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
 			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
-			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED",
+			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED", "RECURRING_WORK_ITEM_CHANGED",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
@@ -965,6 +975,21 @@ var operations = map[string]operation{
 	"WorkItemTemplateService_UpdateWorkItemTemplate": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}", status: 200, reply: workItemTemplateView,
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "values?": *savedItemValues})},
 	"WorkItemTemplateService_DeleteWorkItemTemplate": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}", status: 204},
+	"RecurringWorkItemService_ListRecurringWorkItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/recurring-work-items", status: 200, reply: new(arrayOf(*recurringWorkItemView)),
+		query: map[string]shape{"listId": id}},
+	"RecurringWorkItemService_GetRecurringWorkItem": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}", status: 200, reply: recurringWorkItemView},
+	"RecurringWorkItemService_PreviewRecurringWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/recurring-work-items/preview", status: 200,
+		reply:   object(map[string]shape{"dates": arrayOf(*recurringDate)}),
+		request: object(map[string]shape{"listId": id, "recurrence": *recurrence, "timeZone": text, "startDate": text, "endDate?": text, "timeOfDay": text, "values?": *savedItemValues})},
+	"RecurringWorkItemService_CreateRecurringWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/recurring-work-items", status: 201, reply: recurringWorkItemView,
+		request: object(map[string]shape{"listId": id, "name": text, "recurrence": *recurrence, "timeZone": text, "startDate": text, "endDate?": text, "timeOfDay": text, "values": *savedItemValues})},
+	"RecurringWorkItemService_UpdateRecurringWorkItem": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}", status: 200, reply: recurringWorkItemView,
+		request: object(map[string]shape{"updatedAt": instant, "listId?": id, "name?": text, "recurrence?": *recurrence, "timeZone?": text, "startDate?": text, "endDate?": text, "timeOfDay?": text, "values?": *savedItemValues})},
+	"RecurringWorkItemService_PauseRecurringWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/pause", status: 200, reply: recurringWorkItemView,
+		request: object(map[string]shape{"updatedAt": instant})},
+	"RecurringWorkItemService_ResumeRecurringWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/resume", status: 200, reply: recurringWorkItemView,
+		request: object(map[string]shape{"updatedAt": instant})},
+	"RecurringWorkItemService_DeleteRecurringWorkItem": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}", status: 204},
 	"WorkItemMoveService_PreviewWorkItemMove": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-moves/preview", status: 200, reply: moveImpactView,
 		request: object(map[string]shape{"listId": id, "itemIds": arrayOf(id)})},
 	"WorkItemMoveService_MoveWorkItems": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-moves", status: 200,
@@ -1836,6 +1861,34 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkItemTemplateService_UpdateWorkItemTemplate", retemplating, 409, "WORK_ITEM_TEMPLATE_CHANGED")
 	c.ok(t, "WorkItemTemplateService_DeleteWorkItemTemplate", request{token: owner, params: templateID})
 	c.fail(t, "WorkItemTemplateService_DeleteWorkItemTemplate", request{token: owner, params: templateID}, 404, "NOT_FOUND")
+
+	// A schedule with every member, and one without the optional ones.
+	calendar := `"listId":"` + itemListID[1] + `","recurrence":{"pattern":"custom","interval":2,"unit":"week","weekdays":["monday"]},"timeZone":"Europe/Berlin","startDate":"2040-01-01","endDate":"2040-12-31","timeOfDay":"09:30"`
+	c.ok(t, "RecurringWorkItemService_PreviewRecurringWorkItem", request{token: owner, params: workspaceID, body: `{` + calendar + `,"values":` + saved + `}}`})
+	c.fail(t, "RecurringWorkItemService_PreviewRecurringWorkItem", request{token: owner, params: workspaceID, body: `{` + strings.Replace(calendar, "custom", "daily", 1) + `}`}, 400, "VALIDATION_FAILED",
+		"recurrence.interval", "recurrence.unit", "recurrence.weekdays")
+	schedule, _ := c.ok(t, "RecurringWorkItemService_CreateRecurringWorkItem", request{token: owner, params: workspaceID, body: `{` + calendar + `,"name":"Report","values":` + saved + `}}`})
+	c.ok(t, "RecurringWorkItemService_CreateRecurringWorkItem", request{token: owner, params: workspaceID,
+		body: `{"listId":"` + itemListID[1] + `","name":"Quarter","recurrence":{"pattern":"quarterly","quarterMonth":1,"day":31},"timeZone":"UTC","startDate":"2040-01-01","timeOfDay":"00:00","values":{"title":"Report"}}`})
+	c.fail(t, "RecurringWorkItemService_CreateRecurringWorkItem", request{token: owner, params: workspaceID, body: `{` + calendar + `,"name":"Report","values":{"customFields":{"stage":"yes"}}}`}, 400, "VALIDATION_FAILED",
+		"values.customFields.stage", "values.title")
+	scheduleID := []string{workspaceID[0], field(t, schedule, "id")}
+	c.ok(t, "RecurringWorkItemService_ListRecurringWorkItems", request{token: owner, params: workspaceID, query: "?listId=" + itemListID[1]})
+	c.fail(t, "RecurringWorkItemService_ListRecurringWorkItems", request{token: owner, params: workspaceID, query: "?listId=" + unknown}, 404, "NOT_FOUND")
+	rescheduling := request{token: owner, params: scheduleID, body: changing(schedule, `"name":"Late report","recurrence":{"pattern":"monthly","day":1},"timeZone":"UTC","startDate":"2041-01-01","endDate":"","timeOfDay":"10:00","values":{"title":"Report"}`)}
+	schedule, _ = c.ok(t, "RecurringWorkItemService_UpdateRecurringWorkItem", rescheduling)
+	c.fail(t, "RecurringWorkItemService_UpdateRecurringWorkItem", rescheduling, 409, "RECURRING_WORK_ITEM_CHANGED")
+	seenSchedule := func() request {
+		return request{token: owner, params: scheduleID, body: `{"updatedAt":"` + field(t, schedule, "updatedAt") + `"}`}
+	}
+	schedule, _ = c.ok(t, "RecurringWorkItemService_PauseRecurringWorkItem", seenSchedule())
+	c.fail(t, "RecurringWorkItemService_PauseRecurringWorkItem", request{token: owner, params: scheduleID}, 400, "VALIDATION_FAILED", "updatedAt")
+	schedule, _ = c.ok(t, "RecurringWorkItemService_ResumeRecurringWorkItem", seenSchedule())
+	c.fail(t, "RecurringWorkItemService_ResumeRecurringWorkItem", request{token: owner, params: scheduleID, body: `{"updatedAt":"2026-01-01T00:00:00Z"}`}, 409, "RECURRING_WORK_ITEM_CHANGED")
+	c.ok(t, "RecurringWorkItemService_GetRecurringWorkItem", request{token: owner, params: scheduleID})
+	c.ok(t, "RecurringWorkItemService_DeleteRecurringWorkItem", request{token: owner, params: scheduleID})
+	c.fail(t, "RecurringWorkItemService_DeleteRecurringWorkItem", request{token: owner, params: scheduleID}, 404, "NOT_FOUND")
+	c.fail(t, "RecurringWorkItemService_GetRecurringWorkItem", request{token: owner, params: scheduleID}, 404, "NOT_FOUND")
 
 	// What relationships can mean.
 	naming := request{token: owner, params: workspaceID, body: `{"name":"Tests","inverseName":"Tested by","isDirectional":true}`}

@@ -44,6 +44,8 @@ A move can take something away: labels of the former project, assignees without 
 
 The [queue/scheduler](0002-run-three-application-containers.md#deployment-boundary) creates an independent work item for each occurrence. Support daily, weekly, monthly, quarterly and custom schedules. Each occurrence receives its own key, status and history. Completing Monday's server check leaves Tuesday's check independent.
 
+A schedule acts with the access of whoever last saved or resumed it, so nobody can create work through the rights of somebody else. They need every right for its work items when they save it. Its dates count in a time zone that somebody chose, not in that of a person or the server. A pause leaves out what would have been due, and an edit changes only what is still to come.
+
 ## Activity history
 
 Keep a user-facing chronological history for each work item, separate from the security audit log. Record the actor, time and meaningful change, including creation, field and status changes, assignments, comments, relationships, attachments, moves and automated actions. Identify actions taken by automations.

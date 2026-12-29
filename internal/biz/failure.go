@@ -235,6 +235,21 @@ const (
 	// InvalidTimeSpans rejects times of work that do not end after their start, overlap or lie
 	// in the future.
 	InvalidTimeSpans Failure = "INVALID_TIME_SPANS"
+	// RecurringItemChanged rejects a change that started from an earlier state of the schedule.
+	RecurringItemChanged Failure = "RECURRING_WORK_ITEM_CHANGED"
+	// RecurrenceOver rejects a schedule without a date from now on.
+	RecurrenceOver Failure = "RECURRENCE_OVER"
+	// InvalidRecurrenceWeekdays rejects a pattern without the weekdays that it needs, or with
+	// those that it does not use. So do the next ones for other members.
+	InvalidRecurrenceWeekdays Failure = "INVALID_RECURRENCE_WEEKDAYS"
+	InvalidRecurrenceDay      Failure = "INVALID_RECURRENCE_DAY"
+	InvalidRecurrenceMonth    Failure = "INVALID_RECURRENCE_MONTH"
+	InvalidRecurrenceInterval Failure = "INVALID_RECURRENCE_INTERVAL"
+	InvalidRecurrenceUnit     Failure = "INVALID_RECURRENCE_UNIT"
+	// InvalidTimeOfDay rejects a text that is no time of a day.
+	InvalidTimeOfDay Failure = "INVALID_TIME_OF_DAY"
+	// MissingItemTitle rejects a schedule whose work items would have no title.
+	MissingItemTitle Failure = "MISSING_ITEM_TITLE"
 	// InvalidReminderTime rejects a local time that does not exist in the calendar or whose
 	// moment is over.
 	InvalidReminderTime Failure = "INVALID_REMINDER_TIME"
@@ -386,7 +401,8 @@ const (
 	UnassignedPrimary Failure = "UNASSIGNED_PRIMARY"
 	// InvalidStartDate rejects a start that is no date.
 	InvalidStartDate Failure = "INVALID_START_DATE"
-	// InvalidEndDate rejects an end of a cycle that is no date or is before the start.
+	// InvalidEndDate rejects an end of a cycle or schedule that is no date or is before the
+	// start.
 	InvalidEndDate Failure = "INVALID_END_DATE"
 	// InvalidDueDate rejects a due date that is no date or before the start.
 	InvalidDueDate Failure = "INVALID_DUE_DATE"
@@ -462,7 +478,7 @@ const (
 	WorkItemDraftUsed Failure = "WORK_ITEM_DRAFT_USED"
 	// WorkItemDraftLimit rejects more drafts than a member can have in a workspace.
 	WorkItemDraftLimit Failure = "WORK_ITEM_DRAFT_LIMIT"
-	// UnstorableValues rejects values of a draft or template that are too long together or
+	// UnstorableValues rejects values of a draft, template or schedule that are too long together or
 	// that PostgreSQL cannot keep.
 	UnstorableValues Failure = "UNSTORABLE_VALUES"
 	// WorkItemTemplateChanged rejects an edit of a template that changed after the edit
@@ -478,7 +494,7 @@ const (
 	// UnstorableDefinition rejects the definition of a saved view that is too long or that
 	// PostgreSQL cannot keep.
 	UnstorableDefinition Failure = "UNSTORABLE_DEFINITION"
-	// ParentInTemplate rejects a template with a parent.
+	// ParentInTemplate rejects a template or schedule with a parent.
 	ParentInTemplate Failure = "PARENT_IN_TEMPLATE"
 	// UnknownDraft rejects a form that starts from a draft that the actor does not have.
 	UnknownDraft Failure = "UNKNOWN_DRAFT"

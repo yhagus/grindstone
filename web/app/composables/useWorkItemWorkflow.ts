@@ -1,4 +1,4 @@
-/** The workflow that counts for a work item, as `useListWorkflow()` loads it. The list stays the same. */
+/** The workflow that counts for a work item, as `useListWorkflow()` loads it, also after a move into another list. */
 export function useWorkItemWorkflow(
   workspaceId: string,
   readItem: () => WorkItem,

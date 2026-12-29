@@ -27,7 +27,9 @@ const { nameInitiator } = useAutomationRunTexts();
       class="inline-flex touch-target items-center rounded-sm font-medium underline underline-offset-4"
     >
       {{ messages.source.open }}
-      <span class="sr-only">{{ messages.source.ofRule(source.ruleName) }}</span>
+      <span class="sr-only">{{
+        messages.source.ofRule(source.ruleName ?? messages.hiddenRuleInSentence)
+      }}</span>
     </NuxtLink>
   </p>
 </template>

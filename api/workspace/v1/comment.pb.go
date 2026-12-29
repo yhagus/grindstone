@@ -299,7 +299,7 @@ type PagePassage struct {
 	// The first 1000 characters of what somebody selected. It stays when the page changes.
 	Quote string `protobuf:"bytes,2,opt,name=quote,proto3" json:"quote,omitempty"`
 	// Absent once the text is gone from the page.
-	Place         *PagePassage_Place `protobuf:"bytes,3,opt,name=place,proto3,oneof" json:"place,omitempty"`
+	Place         *PagePassage_Whereabouts `protobuf:"bytes,3,opt,name=place,proto3,oneof" json:"place,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -348,7 +348,7 @@ func (x *PagePassage) GetQuote() string {
 	return ""
 }
 
-func (x *PagePassage) GetPlace() *PagePassage_Place {
+func (x *PagePassage) GetPlace() *PagePassage_Whereabouts {
 	if x != nil {
 		return x.Place
 	}
@@ -2000,8 +2000,8 @@ func (x *CommentView_ConvertedItem) GetTitle() string {
 	return ""
 }
 
-// Place is where the passage is in the content of the page at one revision.
-type PagePassage_Place struct {
+// Whereabouts tell where the passage is in the content of the page at one revision.
+type PagePassage_Whereabouts struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Revision int32                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
 	// Positions around the passage as the editor counts them, where the first block begins at 0.
@@ -2016,20 +2016,20 @@ type PagePassage_Place struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *PagePassage_Place) Reset() {
-	*x = PagePassage_Place{}
+func (x *PagePassage_Whereabouts) Reset() {
+	*x = PagePassage_Whereabouts{}
 	mi := &file_api_workspace_v1_comment_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *PagePassage_Place) String() string {
+func (x *PagePassage_Whereabouts) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*PagePassage_Place) ProtoMessage() {}
+func (*PagePassage_Whereabouts) ProtoMessage() {}
 
-func (x *PagePassage_Place) ProtoReflect() protoreflect.Message {
+func (x *PagePassage_Whereabouts) ProtoReflect() protoreflect.Message {
 	mi := &file_api_workspace_v1_comment_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2041,47 +2041,47 @@ func (x *PagePassage_Place) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PagePassage_Place.ProtoReflect.Descriptor instead.
-func (*PagePassage_Place) Descriptor() ([]byte, []int) {
+// Deprecated: Use PagePassage_Whereabouts.ProtoReflect.Descriptor instead.
+func (*PagePassage_Whereabouts) Descriptor() ([]byte, []int) {
 	return file_api_workspace_v1_comment_proto_rawDescGZIP(), []int{2, 0}
 }
 
-func (x *PagePassage_Place) GetRevision() int32 {
+func (x *PagePassage_Whereabouts) GetRevision() int32 {
 	if x != nil {
 		return x.Revision
 	}
 	return 0
 }
 
-func (x *PagePassage_Place) GetFrom() int32 {
+func (x *PagePassage_Whereabouts) GetFrom() int32 {
 	if x != nil {
 		return x.From
 	}
 	return 0
 }
 
-func (x *PagePassage_Place) GetTo() int32 {
+func (x *PagePassage_Whereabouts) GetTo() int32 {
 	if x != nil {
 		return x.To
 	}
 	return 0
 }
 
-func (x *PagePassage_Place) GetStart() []byte {
+func (x *PagePassage_Whereabouts) GetStart() []byte {
 	if x != nil {
 		return x.Start
 	}
 	return nil
 }
 
-func (x *PagePassage_Place) GetEnd() []byte {
+func (x *PagePassage_Whereabouts) GetEnd() []byte {
 	if x != nil {
 		return x.End
 	}
 	return nil
 }
 
-func (x *PagePassage_Place) GetText() string {
+func (x *PagePassage_Whereabouts) GetText() string {
 	if x != nil {
 		return x.Text
 	}
@@ -2149,12 +2149,12 @@ const file_api_workspace_v1_comment_proto_rawDesc = "" +
 	"\vnext_cursor\x18\x03 \x01(\tH\x01R\n" +
 	"nextCursor\x88\x01\x01B\x12\n" +
 	"\x10_previous_cursorB\x0e\n" +
-	"\f_next_cursor\"\x83\x02\n" +
+	"\f_next_cursor\"\x8f\x02\n" +
 	"\vPagePassage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05quote\x18\x02 \x01(\tR\x05quote\x12>\n" +
-	"\x05place\x18\x03 \x01(\v2#.api.workspace.v1.PagePassage.PlaceH\x00R\x05place\x88\x01\x01\x1a\x83\x01\n" +
-	"\x05Place\x12\x1a\n" +
+	"\x05quote\x18\x02 \x01(\tR\x05quote\x12D\n" +
+	"\x05place\x18\x03 \x01(\v2).api.workspace.v1.PagePassage.WhereaboutsH\x00R\x05place\x88\x01\x01\x1a\x89\x01\n" +
+	"\vWhereabouts\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x05R\brevision\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\x05R\x04from\x12\x0e\n" +
 	"\x02to\x18\x03 \x01(\x05R\x02to\x12\x14\n" +
@@ -2388,7 +2388,7 @@ var file_api_workspace_v1_comment_proto_goTypes = []any{
 	(*CommentView_Reaction)(nil),             // 23: api.workspace.v1.CommentView.Reaction
 	(*CommentView_Assignment)(nil),           // 24: api.workspace.v1.CommentView.Assignment
 	(*CommentView_ConvertedItem)(nil),        // 25: api.workspace.v1.CommentView.ConvertedItem
-	(*PagePassage_Place)(nil),                // 26: api.workspace.v1.PagePassage.Place
+	(*PagePassage_Whereabouts)(nil),          // 26: api.workspace.v1.PagePassage.Whereabouts
 	nil,                                      // 27: api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry
 	(*WorkItemView_Person)(nil),              // 28: api.workspace.v1.WorkItemView.Person
 	(*TextMention)(nil),                      // 29: api.workspace.v1.TextMention
@@ -2409,7 +2409,7 @@ var file_api_workspace_v1_comment_proto_depIdxs = []int32{
 	24, // 6: api.workspace.v1.CommentView.assignment:type_name -> api.workspace.v1.CommentView.Assignment
 	25, // 7: api.workspace.v1.CommentView.converted_items:type_name -> api.workspace.v1.CommentView.ConvertedItem
 	0,  // 8: api.workspace.v1.CommentReplies.items:type_name -> api.workspace.v1.CommentView
-	26, // 9: api.workspace.v1.PagePassage.place:type_name -> api.workspace.v1.PagePassage.Place
+	26, // 9: api.workspace.v1.PagePassage.place:type_name -> api.workspace.v1.PagePassage.Whereabouts
 	0,  // 10: api.workspace.v1.CommentThread.comment:type_name -> api.workspace.v1.CommentView
 	1,  // 11: api.workspace.v1.CommentThread.replies:type_name -> api.workspace.v1.CommentReplies
 	31, // 12: api.workspace.v1.CommentThread.resolved_at:type_name -> google.protobuf.Timestamp

@@ -175,7 +175,7 @@ func commentThread(t biz.ReachedThread) *v1.CommentThread {
 func passageView(p biz.ReachedPassage) *v1.PagePassage {
 	view := &v1.PagePassage{Id: p.ID, Quote: p.Quote}
 	if at := p.Place; at != nil {
-		view.Place = &v1.PagePassage_Place{Revision: int32(at.Revision), From: int32(at.From), To: int32(at.To), Start: at.Anchor.Start, End: at.Anchor.End, Text: at.Text}
+		view.Place = &v1.PagePassage_Whereabouts{Revision: int32(at.Revision), From: int32(at.From), To: int32(at.To), Start: at.Anchor.Start, End: at.Anchor.End, Text: at.Text}
 	}
 	return view
 }

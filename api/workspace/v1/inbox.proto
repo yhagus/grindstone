@@ -41,7 +41,7 @@ message Notification {
     string key = 2;
     string title = 3;
   }
-  message Page {
+  message NotifiedPage {
     string id = 1;
     string title = 2;
   }
@@ -84,7 +84,7 @@ message Notification {
   // The date as YYYY-MM-DD that a notification of the kind due is about. Absent for others.
   optional string due_date = 13;
   // The page that it is about, also for a comment there. Absent for anything else.
-  optional Page page = 14;
+  optional NotifiedPage page = 14;
 }
 
 // InboxEntry is the notifications of a view that belong together: those about one thread, or

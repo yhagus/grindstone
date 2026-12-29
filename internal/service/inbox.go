@@ -84,7 +84,7 @@ func notificationView(n biz.InboxNotification) *v1.Notification {
 		view.Item = &v1.Notification_Item{Id: n.Item.ID, Key: n.Item.Key, Title: n.Item.Title}
 	}
 	if n.Page.ID != "" {
-		view.Page = &v1.Notification_Page{Id: n.Page.ID, Title: n.Page.Name}
+		view.Page = &v1.Notification_NotifiedPage{Id: n.Page.ID, Title: n.Page.Name}
 	}
 	if n.CommentID != "" {
 		view.Comment = &v1.Notification_Comment{Id: n.CommentID, ThreadId: n.ThreadID}

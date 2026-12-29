@@ -2102,7 +2102,7 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt, body]}}
     - message: api.workspace.v1.PagePassage
       option: {jsonSchema: {required: [id, quote]}}
-    - message: api.workspace.v1.PagePassage.Place
+    - message: api.workspace.v1.PagePassage.Whereabouts
       option: {jsonSchema: {required: [revision, from, to, start, end, text]}}
     - message: api.workspace.v1.PageSelection
       option: {jsonSchema: {required: [start, end]}}
@@ -2124,9 +2124,9 @@ openapiOptions:
       option: {jsonSchema: {required: [id, threadId]}}
     - message: api.workspace.v1.WorkItemView.SourcePage.Passage
       option: {jsonSchema: {required: [id, quote]}}
-    - message: api.workspace.v1.Notification.Page
+    - message: api.workspace.v1.Notification.NotifiedPage
       option: {jsonSchema: {required: [id, title]}}
-    - message: api.workspace.v1.Reminder.Source.Page
+    - message: api.workspace.v1.Reminder.Source.RemindedPage
       option: {jsonSchema: {required: [id, title]}}
     - message: api.workspace.v1.WorkItemSubscription
       option: {jsonSchema: {required: [isFollowing]}}
@@ -4587,17 +4587,17 @@ openapiOptions:
       option: {description: "The first 1000 characters of what somebody selected, as plain text. A mention in it is @… and another reference …. It stays when the page changes."}
     - field: api.workspace.v1.PagePassage.place
       option: {description: "Where the text is now. Absent once it is gone from the page."}
-    - field: api.workspace.v1.PagePassage.Place.revision
+    - field: api.workspace.v1.PagePassage.Whereabouts.revision
       option: {description: "The revision of the content to which from and to belong."}
-    - field: api.workspace.v1.PagePassage.Place.from
+    - field: api.workspace.v1.PagePassage.Whereabouts.from
       option: {description: "The position before the passage in the document of the editor, where the first block begins at 0."}
-    - field: api.workspace.v1.PagePassage.Place.to
+    - field: api.workspace.v1.PagePassage.Whereabouts.to
       option: {description: "The position after the passage."}
-    - field: api.workspace.v1.PagePassage.Place.start
+    - field: api.workspace.v1.PagePassage.Whereabouts.start
       option: {description: "The position before the passage for an open editor, as Y.encodeRelativePosition writes it, in Base64."}
-    - field: api.workspace.v1.PagePassage.Place.end
+    - field: api.workspace.v1.PagePassage.Whereabouts.end
       option: {description: "The position after the passage, like start."}
-    - field: api.workspace.v1.PagePassage.Place.text
+    - field: api.workspace.v1.PagePassage.Whereabouts.text
       option: {description: "The first 1000 characters of the passage as it is now."}
     - field: api.workspace.v1.CommentThread.passage
       option: {description: "The text of the page that the thread is about. Absent for one about the whole page, and on a work item."}
@@ -4611,9 +4611,9 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.WorkItemView.source_page
       option: {description: "The page from which the work item was created, with the comment there or the text that somebody selected. Absent for any other one, when the caller may not view the page, and in a list of work items."}
-    - field: api.workspace.v1.Notification.Page.id
+    - field: api.workspace.v1.Notification.NotifiedPage.id
       option: *uuid
-    - field: api.workspace.v1.Reminder.Source.Page.id
+    - field: api.workspace.v1.Reminder.Source.RemindedPage.id
       option: *uuid
     - field: api.workspace.v1.ReminderTarget.page_id
       option: *uuid

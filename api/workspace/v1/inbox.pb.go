@@ -48,7 +48,7 @@ type Notification struct {
 	// The date as YYYY-MM-DD that a notification of the kind due is about. Absent for others.
 	DueDate *string `protobuf:"bytes,13,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
 	// The page that it is about, also for a comment there. Absent for anything else.
-	Page          *Notification_Page `protobuf:"bytes,14,opt,name=page,proto3,oneof" json:"page,omitempty"`
+	Page          *Notification_NotifiedPage `protobuf:"bytes,14,opt,name=page,proto3,oneof" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -174,7 +174,7 @@ func (x *Notification) GetDueDate() string {
 	return ""
 }
 
-func (x *Notification) GetPage() *Notification_Page {
+func (x *Notification) GetPage() *Notification_NotifiedPage {
 	if x != nil {
 		return x.Page
 	}
@@ -763,7 +763,7 @@ func (x *Notification_Item) GetTitle() string {
 	return ""
 }
 
-type Notification_Page struct {
+type Notification_NotifiedPage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
@@ -771,20 +771,20 @@ type Notification_Page struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Notification_Page) Reset() {
-	*x = Notification_Page{}
+func (x *Notification_NotifiedPage) Reset() {
+	*x = Notification_NotifiedPage{}
 	mi := &file_api_workspace_v1_inbox_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Notification_Page) String() string {
+func (x *Notification_NotifiedPage) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Notification_Page) ProtoMessage() {}
+func (*Notification_NotifiedPage) ProtoMessage() {}
 
-func (x *Notification_Page) ProtoReflect() protoreflect.Message {
+func (x *Notification_NotifiedPage) ProtoReflect() protoreflect.Message {
 	mi := &file_api_workspace_v1_inbox_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -796,19 +796,19 @@ func (x *Notification_Page) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Notification_Page.ProtoReflect.Descriptor instead.
-func (*Notification_Page) Descriptor() ([]byte, []int) {
+// Deprecated: Use Notification_NotifiedPage.ProtoReflect.Descriptor instead.
+func (*Notification_NotifiedPage) Descriptor() ([]byte, []int) {
 	return file_api_workspace_v1_inbox_proto_rawDescGZIP(), []int{0, 1}
 }
 
-func (x *Notification_Page) GetId() string {
+func (x *Notification_NotifiedPage) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *Notification_Page) GetTitle() string {
+func (x *Notification_NotifiedPage) GetTitle() string {
 	if x != nil {
 		return x.Title
 	}
@@ -1041,7 +1041,7 @@ var File_api_workspace_v1_inbox_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\n" +
-	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/reminder.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd6\t\n" +
+	"\x1capi/workspace/v1/inbox.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/reminder.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe6\t\n" +
 	"\fNotification\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12@\n" +
@@ -1058,13 +1058,13 @@ const file_api_workspace_v1_inbox_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
 	"\breminder\x18\f \x01(\v2\x1a.api.workspace.v1.ReminderH\x05R\breminder\x88\x01\x01\x12\x1e\n" +
-	"\bdue_date\x18\r \x01(\tH\x06R\adueDate\x88\x01\x01\x12<\n" +
-	"\x04page\x18\x0e \x01(\v2#.api.workspace.v1.Notification.PageH\aR\x04page\x88\x01\x01\x1a>\n" +
+	"\bdue_date\x18\r \x01(\tH\x06R\adueDate\x88\x01\x01\x12D\n" +
+	"\x04page\x18\x0e \x01(\v2+.api.workspace.v1.Notification.NotifiedPageH\aR\x04page\x88\x01\x01\x1a>\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\x1a,\n" +
-	"\x04Page\x12\x0e\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x1a4\n" +
+	"\fNotifiedPage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x1a6\n" +
 	"\aComment\x12\x0e\n" +
@@ -1179,7 +1179,7 @@ var file_api_workspace_v1_inbox_proto_goTypes = []any{
 	(*UpdateInboxRequest)(nil),               // 6: api.workspace.v1.UpdateInboxRequest
 	(*MarkInboxReadRequest)(nil),             // 7: api.workspace.v1.MarkInboxReadRequest
 	(*Notification_Item)(nil),                // 8: api.workspace.v1.Notification.Item
-	(*Notification_Page)(nil),                // 9: api.workspace.v1.Notification.Page
+	(*Notification_NotifiedPage)(nil),        // 9: api.workspace.v1.Notification.NotifiedPage
 	(*Notification_Comment)(nil),             // 10: api.workspace.v1.Notification.Comment
 	(*Notification_Change)(nil),              // 11: api.workspace.v1.Notification.Change
 	(*Notification_Change_ChangedField)(nil), // 12: api.workspace.v1.Notification.Change.ChangedField
@@ -1196,7 +1196,7 @@ var file_api_workspace_v1_inbox_proto_depIdxs = []int32{
 	15, // 4: api.workspace.v1.Notification.snoozed_until:type_name -> google.protobuf.Timestamp
 	15, // 5: api.workspace.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
 	16, // 6: api.workspace.v1.Notification.reminder:type_name -> api.workspace.v1.Reminder
-	9,  // 7: api.workspace.v1.Notification.page:type_name -> api.workspace.v1.Notification.Page
+	9,  // 7: api.workspace.v1.Notification.page:type_name -> api.workspace.v1.Notification.NotifiedPage
 	0,  // 8: api.workspace.v1.InboxEntry.notifications:type_name -> api.workspace.v1.Notification
 	1,  // 9: api.workspace.v1.ListInboxEntriesResponse.items:type_name -> api.workspace.v1.InboxEntry
 	15, // 10: api.workspace.v1.ListInboxEntriesResponse.as_of:type_name -> google.protobuf.Timestamp

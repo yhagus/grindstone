@@ -52,9 +52,11 @@ type attachmentPlace struct {
 	// mayAdd reports whether the actor has the right to add a file, also while the place is set
 	// aside.
 	mayAdd bool
-	// item is the zero value for a page, and projectID empty for a work item.
-	item      WorkItem
-	projectID string
+	// item is the zero value for a page, and page for a work item.
+	item WorkItem
+	page Page
+	// discusses is set for somebody who may add a file to the page only for its discussion.
+	discusses bool
 }
 
 // findAttachmentPlace returns the owner of files for the actor, or NotFound unless they may view it. To
@@ -66,7 +68,7 @@ func findAttachmentPlace(ctx context.Context, r attachmentPlaceReader, actor Act
 		if err != nil {
 			return attachmentPlace{}, err
 		}
-		place := attachmentPlace{AttachmentOwner: page.attachmentOwner(), WorkspaceID: workspaceID, projectID: page.ProjectID, mayAdd: rights.Allows(EditPage) || rights.Allows(CommentPage)}
+		place := attachmentPlace{AttachmentOwner: page.attachmentOwner(), WorkspaceID: workspaceID, page: page, mayAdd: rights.Allows(EditPage) || rights.Allows(CommentPage), discusses: !rights.Allows(EditPage)}
 		if place.mayAdd && page.Audience == nil {
 			state, err := r.ActorAccess(ctx, actor, workspaceID, page.ScopeID)
 			if err != nil {
@@ -94,10 +96,39 @@ func (p attachmentPlace) requireAttachable(ctx context.Context, r ProjectReader)
 	case !p.mayAdd:
 		return Forbidden
 	case p.Kind == PageAttachment:
-		return requireActiveProject(ctx, r, p.WorkspaceID, p.projectID)
+		return requireActiveProject(ctx, r, p.WorkspaceID, p.page.ProjectID)
 	default:
 		return requireChangeable(ctx, r, p.item)
 	}
+}
+
+// requireSlot returns AttachmentLimit when the place takes no more files from the actor. added counts those that
+// are there by the user who added them.
+func (p attachmentPlace) requireSlot(ctx context.Context, r workspaceAccessReader, added map[string]int) error {
+	total := 0
+	for _, count := range added {
+		total += count
+	}
+	if total >= maxAttachments {
+		return AttachmentLimit
+	}
+	if !p.discusses || total < maxDiscussionFiles {
+		return nil
+	}
+	state, err := r.WorkspaceAccess(ctx, p.WorkspaceID)
+	if err != nil {
+		return err
+	}
+	ofOthers := 0
+	for userID, count := range added {
+		if !state.DecideOnPage(userID, p.page.PageAccess).Allows(EditPage) {
+			ofOthers += count
+		}
+	}
+	if ofOthers >= maxDiscussionFiles {
+		return AttachmentLimit
+	}
+	return nil
 }
 
 // addable reports whether requireAttachable returns nil.

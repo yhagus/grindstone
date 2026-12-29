@@ -5,11 +5,12 @@ import { automationRunMessages } from "~/messages/automationRuns";
 const props = defineProps<{ workspaceId: string; details: AutomationRunDetails }>();
 
 const messages = useMessages(automationRunMessages);
-const { describeAction } = useAutomationActionTexts(props.workspaceId);
+const { describeAction, failure, reload } = useAutomationActionTexts(props.workspaceId);
 const { describeResult } = useAutomationRunTexts();
 const { formatDateTime } = useDates();
 const titleId = useId();
 
+const isAnyoneNamed = computed(() => props.details.definition?.actions?.some(namesPeople) ?? false);
 const results = computed(() => {
   const { actions, definition, run } = props.details;
   return actions.map((result, index) => {
@@ -28,6 +29,7 @@ const results = computed(() => {
 <template>
   <section :aria-labelledby="titleId" class="space-y-4">
     <h2 :id="titleId" class="text-xl font-semibold">{{ messages.actions.title }}</h2>
+    <LoadFailure v-if="failure && isAnyoneNamed" :error="failure" @retry="reload" />
     <ol class="divide-y border-y text-sm">
       <li
         v-for="({ name, icon, label, colors, detail, attempt, finishedAt }, index) in results"

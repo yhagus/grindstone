@@ -198,8 +198,6 @@ interface AutomationMessages {
     timeZone: string;
     grants: string;
     everyItem: string;
-    all: string;
-    any: string;
     hiddenPart: string;
     created: string;
     entered: (to: string) => string;
@@ -494,8 +492,6 @@ export const automationMessages = defineMessages<AutomationMessages>({
       timeZone: "Time zone",
       grants: "Permissions",
       everyItem: "Every work item",
-      all: "All of these hold:",
-      any: "Any of these holds:",
       hiddenPart: "Not shown, because it names something that you may not view.",
       created: "A work item is created",
       entered: (to) => `A work item enters the status ${to}`,
@@ -795,8 +791,6 @@ export const automationMessages = defineMessages<AutomationMessages>({
       timeZone: "Zona waktu",
       grants: "Izin",
       everyItem: "Setiap item kerja",
-      all: "Semua ini terpenuhi:",
-      any: "Salah satu dari ini terpenuhi:",
       hiddenPart: "Tidak ditampilkan, karena menyebut sesuatu yang tidak dapat Anda lihat.",
       created: "Item kerja dibuat",
       entered: (to) => `Item kerja masuk ke status ${to}`,

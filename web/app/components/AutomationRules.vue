@@ -14,7 +14,6 @@ const props = defineProps<{
 
 const messages = useMessages(automationMessages);
 const { rules, failure, reload } = useAutomationRules(props.workspace.id, props.place);
-const { statuses } = useAutomationStatuses(props.workspace.id, props.place);
 const { canManage } = useAutomationPlaces(() => props.workspace);
 useReadOnReturn(reload);
 const id = useId();
@@ -72,7 +71,6 @@ async function handleChange(what = ""): Promise<void> {
           :workspace="workspace"
           :place="place"
           :rule="rule"
-          :statuses="statuses"
           @changed="handleChange"
         />
       </ul>
@@ -97,7 +95,6 @@ async function handleChange(what = ""): Promise<void> {
           :workspace="workspace"
           :place="place"
           :rule="rule"
-          :statuses="statuses"
           @changed="handleChange"
         />
       </ul>

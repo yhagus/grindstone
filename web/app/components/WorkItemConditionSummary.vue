@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { workItemFilterMessages } from "~/messages/workItemFilters";
 
-/** One condition of a `<WorkItemFilterSummary>`. Without a `field`, it is about one that is gone. */
+/**
+ * One condition of a `<WorkItemFilterSummary>`. Without a `field`, it is about one that is gone. The names of its
+ * values are left out until they are loaded.
+ */
 const props = defineProps<{
   workspaceId: string;
   place: QueryPlace;
@@ -16,6 +19,13 @@ const choices =
   props.field && isChosen
     ? useQueryFieldChoices(props.workspaceId, props.place, props.field)
     : undefined;
+/** Whether the condition has values whose names are not loaded. */
+const lacksNames = computed(
+  () =>
+    choices !== undefined &&
+    !choices.options.value &&
+    props.condition.operands.some(({ text }) => text !== undefined),
+);
 const { nameReference } = useWorkItemReferences(props.workspaceId, () =>
   props.field?.kind === "work_item"
     ? props.condition.operands.flatMap(({ text }) => text ?? [])
@@ -55,11 +65,18 @@ function describeOperand({ text = "", boolean, me, relativeDate }: ConditionOper
 const description = computed(() => {
   const { field, condition } = props;
   const name = field?.name ?? messages.value.unavailableField(condition.field);
-  const values = condition.operands.map(describeOperand).join(", ");
+  const values = lacksNames.value ? "…" : condition.operands.map(describeOperand).join(", ");
   return [name, messages.value.operators[condition.operator], values].filter(Boolean).join(" ");
 });
 </script>
 
 <template>
-  <span>{{ description }}</span>
+  <div class="space-y-2">
+    <p>{{ description }}</p>
+    <LoadFailure
+      v-if="lacksNames && choices?.failure.value"
+      :error="choices.failure.value"
+      @retry="choices.reload"
+    />
+  </div>
 </template>

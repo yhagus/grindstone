@@ -6,6 +6,7 @@ import type { CustomFieldValue } from "./customFields";
 import { applyEdits, findDifferences, keepFields } from "./edits";
 import { toFormField } from "./fieldActivations";
 import { dropMissing, toRecord } from "./storedValue";
+import { WORK_ITEM_FIELD_KEYS } from "./workItemFieldKeys";
 
 /** A work item as the API shows it. A field that the user may not view is absent. */
 export type WorkItem = components["schemas"]["v1WorkItemView"];
@@ -62,21 +63,6 @@ export interface StatusAttempt {
 
 /** How many milliseconds without another change pass before a choice of several things is saved. */
 export const SAVING_PAUSE = 1000;
-
-/** The key under which `editableFields` names each field. */
-export const WORK_ITEM_FIELD_KEYS = {
-  title: "title",
-  description: "description",
-  typeId: "type",
-  priorityId: "priority",
-  estimateId: "estimate",
-  labelIds: "labels",
-  assignees: "assignees",
-  primaryAssigneeId: "primary_assignee",
-  startDate: "start_date",
-  dueDate: "due_date",
-  reviewLink: "review_link",
-} as const satisfies Record<StandardWorkItemField, WorkItemFieldKey>;
 
 export function isStandardWorkItemField(name: string): name is StandardWorkItemField {
   return name in WORK_ITEM_FIELD_KEYS;

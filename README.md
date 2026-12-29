@@ -1242,7 +1242,7 @@ project, a folder or a list, and applies there and to everything below. A worker
 | `GET …/automation-rules/{ruleId}` | `automation.view` or `automation.manage` at its place | Shows a rule |
 | `PATCH …/automation-rules/{ruleId}` with `{"updatedAt": "<updatedAt>", "enabled": true}` | `automation.manage` at its place, and the grants described below | Changes the given fields. `definition` and `grants` replace the whole former ones |
 | `DELETE …/automation-rules/{ruleId}` | `automation.manage` at its place | Deletes the rule |
-| `PUT …/automation-rules/{ruleId}/exclusions` with `{"folderId": "<folder ID>"}`, `DELETE …/automation-rules/{ruleId}/exclusions?folderId=<folder ID>` | `automation.manage` at the branch, or at the place of the rule | Keeps the rule away from a branch, or lets it back |
+| `PUT …/automation-rules/{ruleId}/exclusions` with `{"folderId": "<folder ID>"}`, `DELETE …/automation-rules/{ruleId}/exclusions?folderId=<folder ID>` | `automation.manage` at the branch, or at the place of the rule. `DELETE` also needs every grant of the rule at the branch | Keeps the rule away from a branch, or lets it back |
 | `POST …/automation-rules/preview` with `projectId`, `filter`, `grants` and `exclusions` | `automation.manage` at the place | Finds the work items of a rule that nobody saved |
 | `GET …/automation-rules/{ruleId}/matches?limit=20` | `automation.view` or `automation.manage` at its place | Finds the work items of a saved rule |
 | `POST …/work-items/{itemId}/automation-preview` with `{"event": {"kind": "status.entered", "toStatusId": "<status ID>"}}` | `automation.view` or `automation.manage` at the list, and a view of the work item | Tells what each rule there would do about the event |
@@ -1284,8 +1284,8 @@ project, a folder or a list, and applies there and to everything below. A worker
 | `set_due_date` with `days` after the event | `work_item.edit_field` for `due_date` and `work_item.view_field` for `start_date` |
 
 - Nobody can delegate more than they hold. A grant that is new to a rule needs the same grant of the caller, at the place and wherever the rule reaches below it. Another
-  `definition` needs all that the rule holds afterwards, so nobody can borrow the grants of a rule. Otherwise it answers 403 `DELEGATION_EXCEEDED`. Taking grants away, disabling and
-  deleting a rule need only `automation.manage`.
+  `definition` needs all that the rule holds afterwards, so nobody can borrow the grants of a rule. The same goes for enabling a rule, and for letting it back into a branch, where the
+  caller needs them. Otherwise it answers 403 `DELEGATION_EXCEEDED`. Taking grants away, disabling, excluding and deleting a rule need only `automation.manage`.
 - Whatever a rule names has to be there and visible to the caller: fields, statuses, people, projects, lists and everything else with an ID. 400 `VALIDATION_FAILED` names everything that is
   wrong at its position, such as `definition.trigger.toStatusId`, `definition.filter.all.0.condition.operands.0`, `definition.actions.1` or `grants`. What is hidden, of another workspace or
   unknown gets the same answer.

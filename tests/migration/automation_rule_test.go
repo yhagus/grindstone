@@ -360,8 +360,16 @@ func testRuleExclusions(t *testing.T, a identityAdmin) {
 	if again := s.readRule(t, s.owner, r.ID, 200, ""); !reflect.DeepEqual(again, excluded) {
 		t.Errorf("the rule is %+v, want %+v as before", again, excluded)
 	}
-	if got, _ := s.exclude(t, lead, "DELETE", r.ID, branch, 200, ""); got.IsExcluded {
-		t.Errorf("the lead gets %+v, want it included", got)
+	// Letting it back in lends its grants to the branch, which takes them there.
+	s.exclude(t, lead, "DELETE", r.ID, branch, 403, "DELEGATION_EXCEEDED")
+	if again := s.readRule(t, s.owner, r.ID, 200, ""); !reflect.DeepEqual(again, excluded) {
+		t.Errorf("the rule is %+v, want the folder still left out", again)
+	}
+	s.exclude(t, lead, "DELETE", r.ID, ofPlace("list", inside.ID), 200, "")
+	hostID, host := s.member(t, "rules-branches-host")
+	s.assign(t, folder.ID, hostID, s.role(t, "Branch host", all("folder.view", "work_item.view", "comment.create", "automation.manage")...))
+	if got, _ := s.exclude(t, host, "DELETE", r.ID, branch, 200, ""); got.IsExcluded {
+		t.Errorf("the host gets %+v, want it included", got)
 	}
 	s.matchesOf(t, s.owner, r.ID).require(t, "Outside", "Inside")
 
@@ -597,6 +605,14 @@ func testRuleDelegation(t *testing.T, a identityAdmin) {
 	if got := s.readRule(t, s.owner, rich.ID, 200, ""); !reflect.DeepEqual(got, rich) {
 		t.Errorf("the rule is %+v, want %+v as before", got, rich)
 	}
+	// Turning it off takes no right to its grants, but turning it on again does.
+	rich, _ = s.editRule(t, designer, rich, `"enabled":false`, 200, "")
+	s.editRule(t, designer, rich, `"enabled":true`, 403, "DELEGATION_EXCEEDED")
+	if got := s.readRule(t, s.owner, rich.ID, 200, ""); !reflect.DeepEqual(got, rich) {
+		t.Errorf("the rule is %+v, want %+v as before", got, rich)
+	}
+	rich, _ = s.editRule(t, s.owner, rich, `"enabled":true`, 200, "")
+	own, _ = s.editRule(t, designer, own, `"enabled":true`, 200, "")
 	// The same definition is no change of it, and what a grant narrows is not new.
 	rich, _ = s.editRule(t, designer, rich, `"name":"Poor","enabled":false,`+assign, 200, "")
 	rich, _ = s.editRule(t, designer, rich, granting(all("work_item.view")...), 200, "")

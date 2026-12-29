@@ -19,8 +19,8 @@ import (
 // project that is set aside returns ProjectArchived.
 //
 // A rule acts with its own grants. So nobody can add a grant to one that they lack at its place
-// or in a scope below, and nobody can tell a rule what to do that holds such a grant. Both
-// return DelegationExceeded.
+// or in a scope below, and nobody can tell a rule what to do that holds such a grant, turn it on or
+// let it into a branch again. All of these return DelegationExceeded.
 type AutomationUsecase struct {
 	Repo    AutomationRepo
 	Catalog WorkspaceCatalog
@@ -336,7 +336,7 @@ func (uc AutomationUsecase) Create(ctx context.Context, actor Actor, workspaceID
 		if err := uc.requireDefinition(ctx, w, state, actor.UserID, rule, misplaced); err != nil {
 			return err
 		}
-		if err := requireDelegated(ctx, w, actor, rule, nil); err != nil {
+		if err := requireDelegated(ctx, w, actor, rule, place, nil); err != nil {
 			return err
 		}
 		present, err := w.AutomationRulesAt(ctx, workspace.ID, []string{place.ID})
@@ -444,13 +444,14 @@ func (uc AutomationUsecase) requireDefinition(ctx context.Context, r ruleReader,
 }
 
 // requireDelegated returns DelegationExceeded unless the actor holds every grant of the rule
-// wherever it counts. had are grants for which that does not matter.
-func requireDelegated(ctx context.Context, w AutomationWriter, actor Actor, rule AutomationRule, had []Grant) error {
+// at the place, which is that of the rule or a branch below, and wherever the rule reaches from
+// there. had are grants for which that does not matter.
+func requireDelegated(ctx context.Context, w AutomationWriter, actor Actor, rule AutomationRule, place RulePlace, had []Grant) error {
 	state, err := w.ActorTrashAccess(ctx, actor, rule.WorkspaceID)
 	if err != nil {
 		return err
 	}
-	return state.requireHeld(actor.UserID, rule.Place, rule.Grants, had)
+	return state.requireHeld(actor.UserID, place, rule.Grants, had)
 }
 
 // RulePatch holds the changes of a rule. Nil leaves a field as it is.
@@ -482,9 +483,10 @@ func (patch RulePatch) details(ruleID string) map[string]any {
 }
 
 // Update applies patch to the rule with id. Another definition needs every grant that the rule
-// holds afterwards, because whoever writes it uses them. Without one only the grants that are
-// new count, so anybody who manages the rule can take grants away and disable it. Then a part
-// of the definition that is no longer covered becomes a problem, and the rule does nothing.
+// holds afterwards, because whoever writes it uses them, and so does enabling the rule. Without
+// either only the grants that are new count, so anybody who manages the rule can take grants away
+// and disable it. Then a part of the definition that is no longer covered becomes a problem, and
+// the rule does nothing.
 //
 // Update returns AutomationRuleChanged when the rule is no longer as the patch started from,
 // and otherwise fails as Create does. It checks the whole rule for another definition and when
@@ -514,10 +516,8 @@ func (uc AutomationUsecase) Update(ctx context.Context, actor Actor, workspaceID
 			}
 			rule.Definition = next
 		}
-		if redefined {
-			had = nil
-		}
 		if redefined || enables {
+			had = nil
 			err = uc.requireDefinition(ctx, w, state, actor.UserID, rule, nil)
 		} else {
 			err = requireAutomationGrants(uc.Catalog, rule.Grants)
@@ -525,7 +525,7 @@ func (uc AutomationUsecase) Update(ctx context.Context, actor Actor, workspaceID
 		if err != nil {
 			return err
 		}
-		if err := requireDelegated(ctx, w, actor, rule, had); err != nil {
+		if err := requireDelegated(ctx, w, actor, rule, rule.Place, had); err != nil {
 			return err
 		}
 		if err := w.UpdateAutomationRule(ctx, rule); err != nil {
@@ -587,7 +587,8 @@ func (uc AutomationUsecase) Delete(ctx context.Context, actor Actor, workspaceID
 
 // Exclude keeps the rule with id away from the branch, or lets it work there again. Whoever
 // holds ManageAutomations at the branch may, without any right to the rule, and so may who
-// manages the rule. It returns AmbiguousPlace, and MisplacedExclusion unless the branch is below
+// manages the rule. Letting it work there again needs every grant of the rule at the branch as
+// well. It returns AmbiguousPlace, and MisplacedExclusion unless the branch is below
 // the place of the rule. A rule that is as asked already keeps its UpdatedAt.
 func (uc AutomationUsecase) Exclude(ctx context.Context, actor Actor, workspaceID, id string, branch ViewPlace, excluded bool) (_ ReachedRule, err error) {
 	action := AuditAutomationRuleExclude
@@ -630,6 +631,11 @@ func (uc AutomationUsecase) Exclude(ctx context.Context, actor Actor, workspaceI
 			return err
 		}
 		if slices.ContainsFunc(rule.Exclusions, func(e RulePlace) bool { return e.ID == place.ID }) != excluded {
+			if !excluded {
+				if err := requireDelegated(ctx, w, actor, rule, place, nil); err != nil {
+					return err
+				}
+			}
 			if err := w.SetExclusion(ctx, rule, place, excluded); err != nil {
 				return err
 			}

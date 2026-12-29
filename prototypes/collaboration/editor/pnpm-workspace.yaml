@@ -1,0 +1,9 @@
+# Record exact versions when a dependency is added.
+savePrefix: ""
+
+# What dependencies may do, as in web/pnpm-workspace.yaml.
+permissions:
+  esbuild:
+    build: false
+  vue-router:
+    skills: false

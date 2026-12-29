@@ -21,8 +21,11 @@ Nothing found blocks the integrated design.
 | Between servers | Redis Pub/Sub says that a document changed. The edit itself comes from PostgreSQL |
 
 **What was not tested:** no browser has opened an editor. The editors ran in Node with jsdom, which has no
-layout. Keyboard input, input methods, selection by mouse and the drawing of cursors remain open, as
-does everything in the Nuxt page of the following ticket.
+layout. Keyboard input, input methods, selection by mouse and the drawing of cursors remain open.
+
+The Nuxt page in `prototypes/collaboration/editor/` type checks and builds with `client/session.mjs`
+unchanged. It must load a single copy of Yjs, which `dedupe` in its configuration ensures. No browser
+has opened it, so typing, cursors, participants and the status display are unverified.
 
 ## Reproduce
 

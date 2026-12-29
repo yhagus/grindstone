@@ -34,17 +34,13 @@ export function useAutomationRuns(
   ): Promise<RunList> {
     // Otherwise, nobody would learn of a change between the first answer and the first message.
     if (!shown) await $live.untilSubscribed(workspaceId);
-    const count = shown?.items.length ?? 0;
-    const limit = Math.min(MOST_RUNS, Math.max(RUNS_AT_ONCE, count));
-    noteRequests(1);
-    let { items, nextCursor }: RunList = await loadRuns(subject, { limit });
-    while (nextCursor && items.length < count) {
-      noteRequests(1);
-      const page = await loadRuns(subject, { limit: RUNS_AT_ONCE, cursor: nextCursor });
-      items = [...items, ...page.items];
-      nextCursor = page.nextCursor;
-    }
-    return { items, nextCursor };
+    return readAsMuchAgain({
+      count: shown?.items.length ?? 0,
+      atOnce: RUNS_AT_ONCE,
+      most: MOST_RUNS,
+      loadPage: (query) => loadRuns(subject, query),
+      noteRequests,
+    });
   }
 
   const {

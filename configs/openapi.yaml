@@ -2109,7 +2109,7 @@ openapiOptions:
     - message: api.workspace.v1.RecurringDate
       option: {jsonSchema: {required: [localTime, utcOffset, at]}}
     - message: api.workspace.v1.RecurringWorkItemView
-      option: {jsonSchema: {required: [id, name, list, recurrence, timeZone, startDate, endDate, timeOfDay, values, hasHiddenValues, isPaused, createdAt, updatedAt]}}
+      option: {jsonSchema: {required: [id, name, list, recurrence, timeZone, startDate, endDate, timeOfDay, values, hasHiddenValues, isPaused, failedOccurrences, createdAt, updatedAt]}}
     - message: api.workspace.v1.RecurringWorkItemView.List
       option: {jsonSchema: {required: [id, name, projectId, isAvailable]}}
     - message: api.workspace.v1.RecurringWorkItemView.Person

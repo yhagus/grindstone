@@ -419,7 +419,7 @@ var (
 	recurringDate         = object(map[string]shape{"localTime": text, "utcOffset": text, "at": instant})
 	recurringWorkItemView = object(map[string]shape{
 		"id": id, "name": text, "list": *object(map[string]shape{"id": id, "name": text, "projectId": id, "isAvailable": boolean}), "recurrence": *recurrence, "timeZone": text,
-		"startDate": text, "endDate": text, "timeOfDay": text, "values": *savedItemValues, "hasHiddenValues": boolean, "isPaused": boolean, "next?": *recurringDate,
+		"startDate": text, "endDate": text, "timeOfDay": text, "values": *savedItemValues, "hasHiddenValues": boolean, "isPaused": boolean, "failedOccurrences": integer, "next?": *recurringDate,
 		"responsible?": *object(map[string]shape{"id": id, "name": text}), "createdAt": instant, "updatedAt": instant,
 	})
 	recurringOccurrence = object(map[string]shape{

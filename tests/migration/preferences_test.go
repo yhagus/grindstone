@@ -447,17 +447,20 @@ func testFavoritePermissions(t *testing.T, a identityAdmin) {
 		s := a.newTeam(t, "nav-opening")
 		project := a.state.InsertScope(t, s.w.ID, s.w.ID, "project", false)
 		for i, tt := range []struct {
-			permission, scope string
-			roles, settings   bool
+			permission, scope           string
+			roles, settings, automation bool
 		}{
-			{"workspace.manage_roles", s.w.ID, true, false},
-			{"membership.invite", s.w.ID, true, false},
-			{"membership.assign_roles", s.w.ID, true, false},
-			{"membership.assign_roles", project, true, false},
-			{"membership.invite", project, false, false},
-			{"membership.remove", s.w.ID, false, false},
-			{"workspace.update", s.w.ID, false, true},
-			{"workspace.update", project, false, false},
+			{"workspace.manage_roles", s.w.ID, true, false, false},
+			{"membership.invite", s.w.ID, true, false, false},
+			{"membership.assign_roles", s.w.ID, true, false, false},
+			{"membership.assign_roles", project, true, false, false},
+			{"membership.invite", project, false, false, false},
+			{"membership.remove", s.w.ID, false, false, false},
+			{"workspace.update", s.w.ID, false, true, false},
+			{"workspace.update", project, false, false, false},
+			{"automation.view", s.w.ID, false, false, true},
+			{"automation.manage", s.w.ID, false, false, true},
+			{"automation.view", project, false, false, false},
 		} {
 			where := "the workspace"
 			if tt.scope == project {
@@ -467,7 +470,7 @@ func testFavoritePermissions(t *testing.T, a identityAdmin) {
 				id, token := s.member(t, fmt.Sprintf("nav-opener-%d", i))
 				s.assign(t, tt.scope, id, s.role(t, fmt.Sprintf("Opening %d", i), all(tt.permission)...))
 				a.arrange(t, token, s.w.ID, destinations("home", "projects", "members", "access"), pinned("home", "projects", "members", "access"))
-				for destination, open := range map[string]bool{"roles": tt.roles, "settings": tt.settings} {
+				for destination, open := range map[string]bool{"roles": tt.roles, "settings": tt.settings, "automation": tt.automation} {
 					if open {
 						a.arrange(t, token, s.w.ID, destinations(destination), pinned(destination))
 					} else {

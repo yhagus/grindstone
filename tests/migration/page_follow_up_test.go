@@ -98,11 +98,8 @@ func testWorkFromSelection(t *testing.T, a identityAdmin) {
 	}
 
 	// A view of the page and the right to create work are enough. The page stays as it is.
-	b, _ := apiHTTP(t, s.base, "POST", path, strings.Replace(body(firstKey, place.ID), "{", `{"description":"Soon","reviewLink":"https://acme.internal/parts","dueDate":"2030-01-02",`, 1), reader, 201, "")
+	b, _ := apiHTTP(t, s.base, "POST", path, body(firstKey, place.ID), reader, 201, "")
 	made := decoded[workItem](t, b)
-	if made.Description == nil || *made.Description != "Soon" || made.DueDate == nil || *made.DueDate != "2030-01-02" || made.ReviewLink == nil || *made.ReviewLink != "https://acme.internal/parts" {
-		t.Errorf("created %+v, want the description, the link and the date of the request", made)
-	}
 	b, _ = apiHTTP(t, s.base, "POST", path, body(firstKey, s.list.ID), reader, 201, "")
 	if again := decoded[workItem](t, b); made.Key != "INTO-1" || made.Title != "Order parts" || again.ID != made.ID {
 		t.Errorf("created %+v and then %+v, want INTO-1 twice", made, again)
@@ -149,6 +146,12 @@ func testWorkFromSelection(t *testing.T, a identityAdmin) {
 	// A purged work item leaves its key used.
 	s.purge(t, s.owner, s.discard(t, s.owner, "work_item", made.ID), 204, "")
 	apiHTTP(t, s.base, "POST", path, body(firstKey, place.ID), reader, 404, "NOT_FOUND")
+
+	// The request can fill in the new work item.
+	b, _ = apiHTTP(t, s.base, "POST", path, strings.Replace(body(secondKey, place.ID), "{", `{"description":"Soon","reviewLink":"https://acme.internal/parts","dueDate":"2030-01-02",`, 1), s.owner, 201, "")
+	if full := decoded[workItem](t, b); *full.Description != "Soon" || *full.DueDate != "2030-01-02" || *full.ReviewLink != "https://acme.internal/parts" {
+		t.Errorf("created %+v, want the description, the link and the date of the request", full)
+	}
 }
 
 // followsPage reads whether the owner of token follows the page.

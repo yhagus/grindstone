@@ -292,6 +292,11 @@ export function listActionGrants({ kind }: Pick<ActionDraft, "kind">): Workspace
   }
 }
 
+/** Whether a description of the action has the names of people. */
+export function namesPeople({ kind }: Pick<AutomationAction, "kind">): boolean {
+  return kind === "assign" || kind === "notify";
+}
+
 function listFilterFields({ all, any, condition }: WorkItemExpression): string[] {
   if (condition) return [condition.field];
   return (all ?? any ?? []).flatMap(listFilterFields);

@@ -16,10 +16,7 @@ const props = defineProps<{
 const emit = defineEmits<{ changed: [rule: AutomationRule] }>();
 
 const messages = useMessages(automationMessages);
-const { describeApiError } = useApiErrorMessages();
-const { changeRule, loadRule, previewDraft, loadMatches } = useAutomationRequests(
-  props.workspace.id,
-);
+const { changeRule, loadRule, loadMatches } = useAutomationRequests(props.workspace.id);
 
 const stored = computed(() => toContent(props.rule));
 const { content, edits, isEdited, contested, isContested, save, discard } =
@@ -29,7 +26,14 @@ reportUnsavedEdits(isEdited);
 /** Sending the definition would delete the part that the API leaves out. */
 const isDefinitionLocked = computed(() => props.rule.withheld.length > 0);
 const wasSaved = ref(false);
-const latestRefusal = shallowRef<RefusedRule>();
+const {
+  refusal: latestRefusal,
+  isDelegationRefused,
+  send: sendRule,
+  previewDraft,
+  explain,
+  clear,
+} = useRuleRefusals(props.workspace.id, () => content.value);
 /** Before the user sends anything, what keeps the stored rule from doing something. */
 const refusal = computed<RefusedRule>(
   () => latestRefusal.value ?? { content: stored.value, paths: props.rule.problems },
@@ -56,30 +60,21 @@ async function send(changed: Partial<AutomationContent>): Promise<void> {
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (!isEdited.value) return;
-  const sent = content.value;
   wasSaved.value = false;
-  latestRefusal.value = undefined;
-  try {
-    await save(send);
-    wasSaved.value = true;
-  } catch (failure) {
-    latestRefusal.value = readRefusedRule(failure, sent);
-    throw failure;
-  }
+  await sendRule(() => save(send));
+  wasSaved.value = true;
 });
 const problem = computed(() => {
-  const { changedMeanwhile, invalid, delegation } = messages.value.edit;
+  const { changedMeanwhile } = messages.value.edit;
   if (isRefusal(error.value, "AUTOMATION_RULE_CHANGED")) return changedMeanwhile;
-  if (isRefusal(error.value, "VALIDATION_FAILED")) return invalid;
-  if (isRefusal(error.value, "DELEGATION_EXCEEDED")) return delegation;
-  if (error.value) return describeApiError(error.value);
+  if (error.value) return explain(error.value);
   return isContested.value ? changedMeanwhile : undefined;
 });
 
 function handleDiscard(): void {
   discard();
   error.value = undefined;
-  latestRefusal.value = undefined;
+  clear();
 }
 
 /** The API knows the exclusions that the user cannot open only for the stored rule. */
@@ -91,22 +86,10 @@ const previewBasis = computed(() => {
   return { filter, timeZone, grants, updatedAt: props.rule.updatedAt };
 });
 
-async function loadPreview(): Promise<AutomationMatches> {
-  if (!isPreviewOfDraft.value || isDefinitionLocked.value) return loadMatches(props.rule.id);
-  const previewed = content.value;
-  const { filter, timeZone, grants } = previewed;
-  latestRefusal.value = undefined;
-  try {
-    return await previewDraft(props.rule.place, {
-      filter,
-      timeZone,
-      grants,
-      exclusions: props.rule.exclusions.map(toBranch),
-    });
-  } catch (failure) {
-    latestRefusal.value = readRefusedRule(failure, previewed);
-    throw failure;
-  }
+function loadPreview(): Promise<AutomationMatches> {
+  return isPreviewOfDraft.value && !isDefinitionLocked.value
+    ? previewDraft(props.rule.place, props.rule.exclusions)
+    : loadMatches(props.rule.id);
 }
 </script>
 
@@ -119,7 +102,7 @@ async function loadPreview(): Promise<AutomationMatches> {
         :workspace-id="workspace.id"
         :place="rule.place"
         :refusal="refusal"
-        :is-delegation-refused="isRefusal(error, 'DELEGATION_EXCEEDED')"
+        :is-delegation-refused="isDelegationRefused"
         :contested="contested"
       >
         <template v-if="isDefinitionLocked" #definition>

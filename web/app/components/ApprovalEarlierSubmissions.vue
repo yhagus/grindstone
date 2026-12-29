@@ -24,7 +24,7 @@ const { submissions, failure, hasEarlier, loadEarlier, reload } = useApprovalSub
       <li v-for="submission in submissions" :key="submission.number" class="space-y-2">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h4 class="font-medium">{{ messages.submissions.title(submission.number) }}</h4>
-          <AutomationMark v-bind="describeSubmission(submission.state)" />
+          <StateMark v-bind="describeSubmission(submission.state)" />
         </div>
         <p class="wrap-anywhere text-muted-foreground">
           {{ messages.submissions.submittedBy(namePerson(submission.submittedBy)) }} ·
@@ -32,6 +32,7 @@ const { submissions, failure, hasEarlier, loadEarlier, reload } = useApprovalSub
             {{ formatDateTime(submission.submittedAt) }}
           </time>
         </p>
+        <ApprovalEnding :submission="submission" />
         <ApprovalSteps :steps="submission.steps" />
       </li>
     </ol>

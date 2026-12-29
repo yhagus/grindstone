@@ -10,31 +10,26 @@ const props = defineProps<{
   requests: readonly ApprovalRequest[];
   /** Whether the user may ask. Without that, the form keeps only what they entered. */
   canRequest: boolean;
+  /** The status that the form begins with. */
+  startStatusId?: string;
   request: (
     toStatusId: string,
     fromStatusId: string,
-    steps: ApprovalStepDefinition[],
+    steps?: ApprovalStepDefinition[],
   ) => Promise<void>;
 }>();
 const emit = defineEmits<{ closed: [] }>();
 
 const messages = useMessages(approvalMessages);
 const { explainRefusal } = useApprovalTexts();
-const { tree } = useWorkspaceTree();
 const {
   effective,
   failure,
   reload: reloadWorkflow,
-} = useListWorkflow(props.workspaceId, () => {
-  const list = tree.value?.find(props.item.listId);
-  return {
-    id: props.item.listId,
-    updatedAt: list && isReachedNode(list) ? list.updatedAt : "",
-  };
-});
+} = useWorkItemWorkflow(props.workspaceId, () => props.item);
 
 const start = [startApprovalStep()];
-const chosenId = ref("");
+const chosenId = ref(props.startStatusId ?? "");
 const wasTried = ref(false);
 /** Whether the work item got another status while something was chosen. */
 const isStatusChanged = ref(false);
@@ -61,6 +56,14 @@ const isInReview = computed(() =>
       fromStatus.id === props.item.statusId &&
       toStatus.id === target.value?.id,
   ),
+);
+
+/** The approval that the chosen transition requires, if it requires one. */
+const policy = computed(() =>
+  findApprovalPolicy(effective.value?.workflow, {
+    fromStatusId: props.item.statusId,
+    toStatusId: chosenId.value,
+  }),
 );
 
 const targetError = computed(() => {
@@ -92,7 +95,7 @@ function checkTarget(): boolean {
   return target.value !== undefined && !isInReview.value;
 }
 
-async function send(steps: ApprovalStepDefinition[]): Promise<void> {
+async function send(steps?: ApprovalStepDefinition[]): Promise<void> {
   const { value: sent } = target;
   if (!sent) return;
   try {
@@ -122,7 +125,8 @@ function explain(error: unknown): string | undefined {
     :item-id="item.id"
     :start="start"
     :submit-label="messages.create.submit"
-    :has-other-input="chosenId !== ''"
+    :policy="policy"
+    :has-other-input="chosenId !== '' && chosenId !== startStatusId"
     :check-others="checkTarget"
     :blocked="canRequest ? undefined : messages.create.forbidden"
     :send="send"

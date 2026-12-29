@@ -1,17 +1,18 @@
 import {
   CircleCheck,
   CircleDashed,
-  CircleHelp,
   CircleMinus,
   CircleX,
   Clock,
   Undo2,
   UserRoundCheck,
 } from "@lucide/vue";
-import type { Component } from "vue";
 
 import type { components } from "../generated/api";
+import { STATE_COLORS } from "./stateLooks";
+import type { StateLook } from "./stateLooks";
 import { isSame } from "./storedValue";
+import type { TransitionEnds } from "./transitions";
 
 /** Asks reviewers whether a work item may take a transition, with the latest of its submissions. */
 export type ApprovalRequest = components["schemas"]["v1ApprovalRequestView"];
@@ -22,6 +23,15 @@ export type ApprovalReviewer = ApprovalStep["reviewers"][number];
 export type ApprovalRole = ApprovalStep["roles"][number];
 export type ApprovalDecision = ApprovalStep["decisions"][number];
 export type ApprovalStepDefinition = components["schemas"]["v1ApprovalStepDefinition"];
+/** What ended a submission without its reviewers. */
+export type ApprovalInvalidation = NonNullable<ApprovalSubmission["invalidation"]>;
+
+/** Who reviews in a step and how many of them have to approve, in a submission as in the policy of a transition. */
+export interface ApprovalPanel {
+  threshold: number;
+  reviewers: readonly { id: string; name?: string }[];
+  roles: readonly { id: string; name?: string }[];
+}
 
 /** What a reviewer decides. Only a rejection has a reason, and it needs one. */
 export type ApprovalVerdict = { decision: "approved" } | { decision: "rejected"; reason: string };
@@ -45,36 +55,23 @@ export const MOST_APPROVAL_STEPS = 10;
 export const MOST_REASON_CHARACTERS = 2000;
 const MOST_APPROVALS = 100;
 
-/** How a state looks, beside its text. */
-export interface ApprovalLook {
-  icon: Component;
-  colors: string;
-}
-
-const NEUTRAL = "bg-secondary text-foreground";
-const IN_PROGRESS = "bg-theme-subtle text-theme-text";
-const POSITIVE = "bg-success-subtle text-success";
-const NEGATIVE = "bg-danger-subtle text-destructive";
-
-export const SUBMISSION_LOOKS: Record<ApprovalSubmission["state"], ApprovalLook> = {
-  pending: { icon: Clock, colors: IN_PROGRESS },
-  approved: { icon: CircleCheck, colors: POSITIVE },
-  rejected: { icon: CircleX, colors: NEGATIVE },
-  withdrawn: { icon: Undo2, colors: NEUTRAL },
+export const SUBMISSION_LOOKS: Record<ApprovalSubmission["state"], StateLook> = {
+  pending: { icon: Clock, colors: STATE_COLORS.active },
+  approved: { icon: CircleCheck, colors: STATE_COLORS.positive },
+  rejected: { icon: CircleX, colors: STATE_COLORS.negative },
+  withdrawn: { icon: Undo2, colors: STATE_COLORS.neutral },
+  invalidated: { icon: CircleMinus, colors: STATE_COLORS.negative },
 };
 
-export const STEP_LOOKS: Record<ApprovalStep["state"], ApprovalLook> = {
-  waiting: { icon: CircleDashed, colors: NEUTRAL },
+export const STEP_LOOKS: Record<ApprovalStep["state"], StateLook> = {
+  waiting: { icon: CircleDashed, colors: STATE_COLORS.neutral },
   open: SUBMISSION_LOOKS.pending,
   approved: SUBMISSION_LOOKS.approved,
   rejected: SUBMISSION_LOOKS.rejected,
-  closed: { icon: CircleMinus, colors: NEUTRAL },
+  closed: { icon: CircleMinus, colors: STATE_COLORS.neutral },
 };
 
-export const YOUR_TURN_LOOK: ApprovalLook = { icon: UserRoundCheck, colors: IN_PROGRESS };
-
-/** The API can be newer than this build. */
-export const UNKNOWN_APPROVAL_LOOK: ApprovalLook = { icon: CircleHelp, colors: NEUTRAL };
+export const YOUR_TURN_LOOK: StateLook = { icon: UserRoundCheck, colors: STATE_COLORS.active };
 
 /** The step that the reviewers decide about now. -1 once the submission is over. */
 export function findOpenStep(submission: ApprovalSubmission): number {
@@ -106,6 +103,36 @@ export function findRejection({ steps }: ApprovalSubmission): ApprovalDecision |
     .find(({ decision }) => decision === "rejected");
 }
 
+/**
+ * The latest request that says how far the approval is that a transition requires, as the API judges it. One that
+ * was withdrawn or used up says nothing about the next move.
+ */
+export function findRequiredRequest(
+  requests: readonly ApprovalRequest[],
+  { fromStatusId, toStatusId }: TransitionEnds,
+): ApprovalRequest | undefined {
+  const standing = requests.filter(
+    ({ fromStatus, toStatus, submission: { isRequired, state, usedAt } }) =>
+      fromStatus.id === fromStatusId &&
+      toStatus.id === toStatusId &&
+      isRequired &&
+      state !== "withdrawn" &&
+      !usedAt,
+  );
+  const [latest] = standing.toSorted(
+    (one, other) => readSubmissionTime(other) - readSubmissionTime(one),
+  );
+  return (
+    standing.find(({ submission }) => submission.state === "approved") ??
+    standing.find(({ submission }) => submission.state === "pending") ??
+    latest
+  );
+}
+
+function readSubmissionTime({ submission }: ApprovalRequest): number {
+  return Date.parse(submission.submittedAt);
+}
+
 /** The people and roles that steps can name. */
 export interface ApprovalOffer {
   people: readonly { id: string; name: string; email: string }[];
@@ -119,7 +146,7 @@ export interface KnownReviewers {
   roles: readonly { id: string; name?: string }[];
 }
 
-export function listKnownReviewers(steps: readonly ApprovalStep[]): KnownReviewers {
+export function listKnownReviewers(steps: readonly ApprovalPanel[]): KnownReviewers {
   return {
     people: steps.flatMap(({ reviewers }) => reviewers),
     roles: steps.flatMap(({ roles }) => roles),
@@ -148,8 +175,8 @@ export function startApprovalStep(content: Partial<ApprovalStepDraft> = {}): App
   };
 }
 
-/** Drafts that begin with the steps of a former submission. */
-export function toApprovalStepDrafts(steps: readonly ApprovalStep[]): ApprovalStepDraft[] {
+/** Drafts that begin with the steps of a former submission or of a policy. */
+export function toApprovalStepDrafts(steps: readonly ApprovalPanel[]): ApprovalStepDraft[] {
   return steps.map(({ reviewers, roles, threshold }) =>
     startApprovalStep({
       userIds: reviewers.map(({ id }) => id),

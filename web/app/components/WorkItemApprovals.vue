@@ -4,7 +4,8 @@ import { approvalMessages } from "~/messages/approvals";
 
 /**
  * The approval requests of the open work item. `?approval=<ID>` in the address leads to one of them, whichever page
- * of the list it is on.
+ * of the list it is on. `?approvalFor=<ID>` leads to what the next status with that ID needs: the request that is
+ * there, or the form for one.
  */
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
@@ -29,12 +30,51 @@ const { requests, failure, canRequest, isLinkBroken, hasEarlier, loadEarlier, re
     () => props.item,
     () => linkedId.value,
   );
+const { effective, reload: reloadWorkflow } = useWorkItemWorkflow(
+  props.workspace.id,
+  () => props.item,
+);
 const { outcome, problem, announce, runForButton } = useSectionOutcome<ApprovalOutcome>(
   frame,
   explainRefusal,
 );
 
 const isAsking = ref(false);
+/** The next status that the form begins with, for a user who was led to it. */
+const suggestedStatusId = ref<string>();
+/** The request that the user was led to without its ID in the address. */
+const foundId = ref<string>();
+/** Whether the user was led here to ask, and may not. */
+const cannotAsk = ref(false);
+watch(canRequest, () => {
+  cannotAsk.value = false;
+});
+
+/** Sends a change, and learns what the transition requires now when the API expected other steps. */
+async function changeRequest(
+  send: (calls: ApprovalCalls) => Promise<ApprovalRequest>,
+): Promise<void> {
+  try {
+    await change(send);
+  } catch (refusal) {
+    if (rejectedFields(refusal).includes("steps")) await reloadWorkflow();
+    throw refusal;
+  }
+}
+
+function findPolicy({ fromStatus, toStatus }: ApprovalRequest): ApprovalPolicy | undefined {
+  return findApprovalPolicy(effective.value?.workflow, {
+    fromStatusId: fromStatus.id,
+    toStatusId: toStatus.id,
+  });
+}
+
+function canMove({ fromStatus, toStatus }: ApprovalRequest): boolean {
+  return (
+    props.item.statusId === fromStatus.id &&
+    props.openItem.transitions.value.some(({ toStatusId }) => toStatusId === toStatus.id)
+  );
+}
 
 /** Reads the outcome out, also when it is the same as before, and keeps the focus in the section. */
 async function finish(result: ApprovalOutcome): Promise<void> {
@@ -47,11 +87,16 @@ async function finish(result: ApprovalOutcome): Promise<void> {
 async function request(
   toStatusId: string,
   fromStatusId: string,
-  steps: ApprovalStepDefinition[],
+  steps?: ApprovalStepDefinition[],
 ): Promise<void> {
-  await change((calls) => calls.create({ fromStatusId, toStatusId, steps }));
+  await changeRequest((calls) => calls.create({ fromStatusId, toStatusId, steps }));
   isAsking.value = false;
   await finish("requested");
+}
+
+function startAsking(toStatusId?: string): void {
+  suggestedStatusId.value = toStatusId;
+  isAsking.value = true;
 }
 
 async function stopAsking(): Promise<void> {
@@ -69,11 +114,50 @@ watch(
     if (!id || id === shownLink || !shown?.some((each) => each.id === id)) return;
     shownLink = id;
     await section.value?.reveal();
-    const card = frame.value?.querySelector<HTMLElement>(`[data-approval-id="${CSS.escape(id)}"]`);
-    card?.focus({ preventScroll: true });
-    card?.scrollIntoView({ block: "start" });
+    showCard(id);
   },
   { flush: "post" },
+);
+
+function showCard(requestId: string): void {
+  const name = CSS.escape(requestId);
+  const card = frame.value?.querySelector<HTMLElement>(`[data-approval-id="${name}"]`);
+  card?.focus({ preventScroll: true });
+  card?.scrollIntoView({ block: "start" });
+}
+
+/** The next status whose approval somebody wants to see, until the requests are there. */
+const wantedStatusId = ref<string>();
+props.openItem.registerSectionControls("approvals", (toStatusId) => {
+  wantedStatusId.value = toStatusId;
+});
+watch(
+  () => route.query.approvalFor,
+  (toStatusId) => {
+    if (typeof toStatusId === "string" && toStatusId) {
+      wantedStatusId.value = toStatusId.toLowerCase();
+    }
+  },
+  { immediate: true },
+);
+watch(
+  [wantedStatusId, requests],
+  async ([toStatusId, shown]) => {
+    if (!toStatusId || !shown) return;
+    wantedStatusId.value = undefined;
+    foundId.value = findRequiredRequest(shown, {
+      fromStatusId: props.item.statusId,
+      toStatusId,
+    })?.id;
+    cannotAsk.value = !foundId.value && !isAsking.value && !canRequest.value;
+    if (!foundId.value && !isAsking.value && canRequest.value) startAsking(toStatusId);
+    await section.value?.reveal();
+    if (foundId.value) return showCard(foundId.value);
+    frame.value?.scrollIntoView({ block: "start" });
+    const target = isAsking.value ? frame.value?.querySelector("select") : undefined;
+    (target ?? frame.value)?.focus({ preventScroll: true });
+  },
+  { immediate: true, flush: "post" },
 );
 </script>
 
@@ -89,7 +173,7 @@ watch(
       role="group"
       :aria-label="messages.title"
       tabindex="-1"
-      class="space-y-4 text-sm outline-none"
+      class="scroll-mt-28 space-y-4 text-sm outline-none"
     >
       <p class="text-muted-foreground">{{ messages.detail }}</p>
       <!-- It stays without the right to ask, so that nobody loses their input without a word. -->
@@ -100,14 +184,16 @@ watch(
         :item="item"
         :requests="requests ?? []"
         :can-request="canRequest"
+        :start-status-id="suggestedStatusId"
         :request="request"
         @closed="stopAsking"
       />
       <span v-else-if="canRequest" ref="askButton" class="inline-flex">
-        <Button type="button" variant="outline" class="touch-target" @click="isAsking = true">
+        <Button type="button" variant="outline" class="touch-target" @click="startAsking()">
           {{ messages.create.open }}
         </Button>
       </span>
+      <p v-if="cannotAsk" role="status">{{ messages.create.askSomebody }}</p>
       <p v-if="isLinkBroken" role="status" class="text-muted-foreground">
         {{ messages.linkBroken }}
       </p>
@@ -125,8 +211,10 @@ watch(
             :workspace-id="workspace.id"
             :item-id="item.id"
             :request="each"
-            :is-linked="each.id === linkedId"
-            :change="change"
+            :is-linked="each.id === linkedId || each.id === foundId"
+            :policy="findPolicy(each)"
+            :can-move="canMove(each)"
+            :change="changeRequest"
             :run-for-button="runForButton"
             @done="finish"
           />

@@ -12,6 +12,11 @@ function countGiven(step: ApprovalStep): number {
   return step.decisions.filter(({ decision }) => decision === "approved").length;
 }
 
+function describeDecision({ decision, reviewer }: ApprovalDecision): string {
+  const { decided, decidedOtherwise } = messages.value.step;
+  return (decided[decision] ?? decidedOtherwise)(namePerson(reviewer));
+}
+
 function isUndecided({ state }: ApprovalStep): boolean {
   return state === "open" || state === "waiting";
 }
@@ -22,7 +27,7 @@ function isUndecided({ state }: ApprovalStep): boolean {
     <li v-for="(step, index) in steps" :key="index" class="space-y-1 border-l pl-3">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p class="font-medium">{{ messages.step.title(index + 1) }}</p>
-        <AutomationMark v-bind="describeStep(step.state)" />
+        <StateMark v-bind="describeStep(step.state)" />
         <p class="text-muted-foreground">
           {{ messages.step.approvals(countGiven(step), step.threshold) }}
         </p>
@@ -37,7 +42,7 @@ function isUndecided({ state }: ApprovalStep): boolean {
       </p>
       <ul v-else :aria-label="messages.step.decisions" class="space-y-1">
         <li v-for="decision in step.decisions" :key="decision.decidedAt" class="wrap-anywhere">
-          {{ messages.step.decided[decision.decision](namePerson(decision.reviewer)) }}
+          {{ describeDecision(decision) }}
           <time :datetime="decision.decidedAt" class="text-muted-foreground">
             {{ formatDateTime(decision.decidedAt) }}
           </time>

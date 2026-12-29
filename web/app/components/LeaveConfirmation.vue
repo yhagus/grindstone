@@ -15,6 +15,8 @@ import { commonMessages } from "~/messages/common";
 const props = defineProps<{
   isEdited: boolean;
   detail: string;
+  /** Replaces the question, for something else than a page. */
+  question?: string;
   /** Replaces the text of the button that leaves. */
   submit?: string;
   isStillShown?: (to: RouteLocationNormalized, from: RouteLocationNormalized) => boolean;
@@ -111,7 +113,7 @@ useEventListener(
   <Dialog :open="isAsking" @update:open="answer(false)">
     <DialogContent @close-auto-focus="returnFocus">
       <div class="space-y-2 pr-8">
-        <DialogTitle>{{ messages.leave.question }}</DialogTitle>
+        <DialogTitle>{{ question ?? messages.leave.question }}</DialogTitle>
         <DialogDescription>{{ detail }}</DialogDescription>
       </div>
       <p v-if="save && savingError" role="alert" class="text-sm text-destructive">

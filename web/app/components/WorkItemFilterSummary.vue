@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { automationMessages } from "~/messages/automations";
+import { workItemFilterMessages } from "~/messages/workItemFilters";
 
 /** Shows a filter in words, with its groups inside each other, to somebody who cannot change it. */
 const props = defineProps<{ workspaceId: string; place: QueryPlace; filter: FilterGroup }>();
 
-const messages = useMessages(automationMessages);
-const { fields } = useWorkItemQueryFields(props.workspaceId);
+const messages = useMessages(workItemFilterMessages);
+const { fields, failure, reload } = useWorkItemQueryFields(props.workspaceId);
 </script>
 
 <template>
-  <div class="space-y-1">
-    <p>{{ filter.match === "any" ? messages.summary.any : messages.summary.all }}</p>
+  <LoadFailure v-if="failure" :error="failure" @retry="reload" />
+  <p v-else-if="!fields" role="status" class="text-muted-foreground">{{ messages.loading }}</p>
+  <div v-else class="space-y-1">
+    <p>{{ filter.match === "any" ? messages.holding.any : messages.holding.all }}</p>
     <ul class="list-disc space-y-1 ps-5">
       <li v-for="node in filter.nodes" :key="node.id" class="wrap-anywhere">
         <WorkItemFilterSummary
@@ -20,7 +22,7 @@ const { fields } = useWorkItemQueryFields(props.workspaceId);
           :filter="node"
         />
         <WorkItemConditionSummary
-          v-else-if="fields"
+          v-else
           :workspace-id="workspaceId"
           :place="place"
           :condition="node"

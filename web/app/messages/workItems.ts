@@ -161,6 +161,7 @@ export const workItemMessages = defineMessages({
         approval_granted: "gave the last approval of a request",
         approval_rejected: "rejected a request for approval",
         approval_withdrawn: "withdrew a request for approval",
+        approval_invalidated: "ended an approval with a change",
       },
       /** Did what an entry about the hierarchy without a name says. */
       userOrCleanup: "A deleted user or the cleanup of the Trash",
@@ -345,6 +346,7 @@ export const workItemMessages = defineMessages({
         approval_granted: "memberikan persetujuan terakhir untuk sebuah permintaan",
         approval_rejected: "menolak permintaan persetujuan",
         approval_withdrawn: "menarik permintaan persetujuan",
+        approval_invalidated: "mengakhiri persetujuan dengan perubahan",
       },
       userOrCleanup: "Pengguna yang sudah dihapus atau pembersihan Sampah",
       set: (value: string) => `diisi dengan ${value}`,

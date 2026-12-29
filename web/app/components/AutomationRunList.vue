@@ -9,8 +9,7 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(automationRunMessages);
-const { describeApiError } = useApiErrorMessages();
-const { runs, failure, hasEarlier, isLoadingEarlier, problem, loadEarlier, reload } = props.history;
+const { runs, failure, hasEarlier, loadEarlier, reload } = props.history;
 </script>
 
 <template>
@@ -27,18 +26,6 @@ const { runs, failure, hasEarlier, isLoadingEarlier, problem, loadEarlier, reloa
         <AutomationRunRow :workspace-slug="workspaceSlug" :run="run" :subject="subject" />
       </li>
     </ol>
-    <p v-if="problem" role="alert" class="text-sm text-destructive">
-      {{ describeApiError(problem) }}
-    </p>
-    <Button
-      v-if="hasEarlier"
-      type="button"
-      variant="outline"
-      class="touch-target aria-disabled:opacity-50"
-      :aria-disabled="isLoadingEarlier"
-      @click="loadEarlier"
-    >
-      {{ messages.history.earlier }}
-    </Button>
+    <LoadMoreButton v-if="hasEarlier" :label="messages.history.earlier" :load="loadEarlier" />
   </div>
 </template>

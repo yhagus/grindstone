@@ -10,11 +10,7 @@ const props = defineProps<{
 
 const messages = useMessages(automationRunMessages);
 const { nameRule, nameInitiator } = useAutomationRunTexts();
-const { describeEvent } = useAutomationTexts(props.workspace.id);
-const { statuses } = useAutomationStatuses(
-  props.workspace.id,
-  props.run.rule.place ?? { kind: "workspace" },
-);
+const place = computed((): AutomationRulePlace => props.run.rule.place ?? { kind: "workspace" });
 const { formatDateTime } = useDates();
 </script>
 
@@ -33,8 +29,9 @@ const { formatDateTime } = useDates();
     </div>
     <div class="space-y-1">
       <dt>{{ messages.run.event }}</dt>
-      <dd class="wrap-anywhere">
-        {{ run.trigger ? describeEvent(run.trigger, statuses) : messages.run.eventHidden }}
+      <dd v-if="!run.trigger">{{ messages.run.eventHidden }}</dd>
+      <dd v-else>
+        <AutomationEventSummary :workspace-id="workspace.id" :place="place" :event="run.trigger" />
       </dd>
     </div>
     <div class="space-y-1">

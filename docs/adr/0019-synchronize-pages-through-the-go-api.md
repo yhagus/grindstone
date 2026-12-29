@@ -15,7 +15,8 @@ The [experiment](../research/collaboration-experiment.md) showed that Go alone i
 
 - **Wire format.** y-websocket messages with Yjs updates V1, and the token and status messages of Hocuspocus. A status follows the commit of an edit and names the
   reason of a refusal. [The README](../../README.md#writing-on-pages) describes the protocol.
-- **Library.** `github.com/Deln0r/ygo`, pinned and used by `internal/document` alone. `internal/biz` sees the port `PageDocument`.
+- **Library.** `github.com/Deln0r/ygo`, pinned and used by `internal/document` alone. `internal/biz` sees the port `PageDocument`. The server does not
+  tidy formats as Yjs does, because it could [remove a mark that an editor keeps](../research/collaboration-experiment.md#random-documents).
 - **Persistence.** Numbered updates and one snapshot for each page. The transaction that stores an edit locks the document, first applies what other replicas
   stored, and checks the session, the rights, the content, the size and the authors. A duplicate stores nothing.
 - **Between replicas.** Redis announces the new revision and carries participants. The edit itself comes from PostgreSQL.

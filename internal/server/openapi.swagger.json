@@ -3997,7 +3997,7 @@
       },
       "delete": {
         "summary": "DeletePage takes the pages below along that are not in the Trash yet.",
-        "description": "Moves the page to the Trash with everything below it, also what the caller may not view. What was in the Trash before stays a deletion of its own. Needs page.delete on the page.",
+        "description": "Moves the page to the Trash with everything below it. What was in the Trash before stays a deletion of its own. Needs page.delete on the page, and fails with 409 PAGE_HIDDEN_SUB_PAGES when the caller may not view or not delete one of the pages below.",
         "operationId": "TrashService_DeletePage",
         "responses": {
           "204": {
@@ -5326,7 +5326,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move": {
       "post": {
-        "description": "Moves a page with everything below it to a place in the same workspace, also in another project. It keeps its ID, its visibility and the people selected for it. While it inherits, it follows the audience at the new place. Needs page.edit, page.view and page.create at another parent, and page.share when it inherits from another page than before. Then nobody can get more than the caller holds, or it fails with 403 DELEGATION_EXCEEDED. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, with 409 MOVE_INTO_DESCENDANT when that is the page itself or below it, with 409 PAGE_CHANGED when the page changed after the move started or beforeId is no page there that the caller may view, and with 409 PROJECT_ARCHIVED.",
+        "description": "Moves a page with everything below it to a place in the same workspace, also in another project. It keeps its ID, its visibility and the people selected for it. While it inherits, it follows the audience at the new place. Needs page.edit, page.view and page.create at another parent, and page.share when others can view it there, or not all who could. Then nobody can get more than the caller holds, or it fails with 403 DELEGATION_EXCEEDED, and with 409 PAGE_OWNER_EXCLUDED when somebody else could not view a page of theirs any more, this one or one below. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, with 409 MOVE_INTO_DESCENDANT when that is the page itself or below it, with 409 PAGE_CHANGED when the page changed after the move started or beforeId is no page there that the caller may view, and with 409 PROJECT_ARCHIVED.",
         "operationId": "PageService_MovePage",
         "responses": {
           "200": {
@@ -9344,7 +9344,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/trash/{deletionId}/restore": {
       "post": {
-        "description": "Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see. A work item returns to its list with the sub-items that went with it, and needs work_item.delete on each and work_item.create at their lists. It fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller lacks one of these, or the view, on a sub-item, and with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash.",
+        "description": "Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see. A work item returns to its list with the sub-items that went with it, and needs work_item.delete on each and work_item.create at their lists. It fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller lacks one of these, or the view, on a sub-item, and with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash. A page can return to a folder or another page of its project. That needs page.share when others can view it there, or not all who could, and fails with 409 PAGE_OWNER_EXCLUDED as a move does.",
         "operationId": "TrashService_RestoreDeletion",
         "responses": {
           "204": {
@@ -26215,6 +26215,8 @@
             "PROJECT_ARCHIVED",
             "TREE_CHANGED",
             "PAGE_CHANGED",
+            "PAGE_OWNER_EXCLUDED",
+            "PAGE_HIDDEN_SUB_PAGES",
             "PAGE_TEMPLATE_CHANGED",
             "PAGE_VERSION_NAMED",
             "PAGE_VERSION_UNUSABLE",

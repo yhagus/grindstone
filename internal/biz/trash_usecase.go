@@ -107,9 +107,9 @@ func (uc TrashUsecase) DeleteWorkItem(ctx context.Context, actor Actor, workspac
 	})
 }
 
-// DeletePage moves the page with id to the Trash with everything below it, also what the actor
-// may not view there. It needs the permission DeletePage on the page. An archived project
-// permits it.
+// DeletePage moves the page with id to the Trash with the pages below it at any depth that are
+// not there yet. It needs the permission DeletePage on the page, and returns HiddenSubPages
+// unless the actor may also view and delete each one below. An archived project permits it.
 func (uc TrashUsecase) DeletePage(ctx context.Context, actor Actor, workspaceID, id string) (err error) {
 	id = strings.ToLower(id)
 	details := map[string]any{"page_id": id}
@@ -128,10 +128,34 @@ func (uc TrashUsecase) DeletePage(ctx context.Context, actor Actor, workspaceID,
 		if err != nil {
 			return err
 		}
-		details["project_id"], details["deletion_id"] = page.ProjectID, deletionID.String()
+		details["project_id"] = page.ProjectID
+		if err := requireDeletableBelow(ctx, w, actor, page); err != nil {
+			return err
+		}
+		details["deletion_id"] = deletionID.String()
 		return w.TrashPage(ctx, Deletion{ID: deletionID.String(), WorkspaceID: workspace.ID, ProjectID: page.ProjectID, Kind: TrashedPage,
 			ResourceID: page.ID, DeletedBy: actor.UserID, DeletedAt: time.Now().UTC()})
 	})
+}
+
+// requireDeletableBelow returns HiddenSubPages unless the actor may view and delete every page
+// below that is not in the Trash.
+func requireDeletableBelow(ctx context.Context, w TrashWriter, actor Actor, page Page) error {
+	below, err := w.PagesBelow(ctx, page.WorkspaceID, page.ID)
+	if err != nil {
+		return err
+	}
+	state, err := w.ActorWorkspaceAccess(ctx, actor, page.WorkspaceID)
+	if err != nil {
+		return err
+	}
+	for _, p := range below {
+		// Nobody holds DeletePage without ViewPage.
+		if !p.Trashed && !state.DecideOnPage(actor.UserID, p.PageAccess).Allows(DeletePage) {
+			return HiddenSubPages
+		}
+	}
+	return nil
 }
 
 // Items returns limit of the deletions that the actor may restore or purge after
@@ -366,7 +390,7 @@ func (uc TrashUsecase) restorePage(ctx context.Context, w TrashWriter, actor Act
 	}
 	returned := r.Page.in(holder)
 	rights := state.DecideOnPage(actor.UserID, r.Page.PageAccess)
-	if err := requirePageMove(ctx, w, actor, r.WorkspaceID, rights, r.Page.PageAccess, returned.PageAccess); err != nil {
+	if err := requirePageMove(ctx, w, actor, *r.Page, rights, returned.PageAccess); err != nil {
 		return err
 	}
 	if err := w.UntrashPage(ctx, r.Deletion); err != nil {

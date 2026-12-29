@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"time"
 )
@@ -240,21 +241,83 @@ func (s AccessState) requirePageDelegable(actorID string, before, after PageAcce
 	return nil
 }
 
-// requirePageMove returns nil when the actor, who holds rights on the page, may take it from
-// before to after. When it follows another audience there, that needs the right to share it
-// and has the limit of requirePageDelegable.
-func requirePageMove(ctx context.Context, r workspaceAccessReader, actor Actor, workspaceID string, rights PageRights, before, after PageAccess) error {
-	if before.audienceID() == after.audienceID() {
+// sameAudience reports whether the same users can view a page before and after. Where a
+// PageAudience decides, they also have to hold the same there. s covers the workspace.
+func (s AccessState) sameAudience(before, after PageAccess) bool {
+	users := s.everyHolder()
+	for _, a := range []PageAccess{before, after} {
+		if a.Audience != nil {
+			users = slices.AppendSeq(append(users, a.Audience.OwnerID), maps.Keys(a.Audience.People))
+		}
+	}
+	byRoles := before.Audience == nil && after.Audience == nil
+	return !slices.ContainsFunc(users, func(userID string) bool {
+		had, has := s.DecideOnPage(userID, before), s.DecideOnPage(userID, after)
+		return had.Allows(ViewPage) != has.Allows(ViewPage) || !byRoles && !slices.Equal(had, has)
+	})
+}
+
+// pageMoveReader reads what decides whether a page may go to another place.
+type pageMoveReader interface {
+	PageAccessReader
+	workspaceAccessReader
+	pageBranchReader
+}
+
+// pageBranchReader reads what is below a page.
+type pageBranchReader interface {
+	// PagesBelow returns every page below the one with id at any depth, also those in the Trash.
+	PagesBelow(ctx context.Context, workspaceID, id string) ([]PlacedPage, error)
+}
+
+// requirePageMove returns nil when the actor, who holds rights on page, may take it with everything
+// below to where after decides about it. When its audience is another one there, that needs the
+// right to share it and has the limit of requirePageDelegable. It returns PageOwnerExcluded when
+// somebody else could not view a page of theirs any more, be it this one or one below. The latter
+// inherits then, so it is no news to the actor.
+func requirePageMove(ctx context.Context, r pageMoveReader, actor Actor, page Page, rights PageRights, after PageAccess) error {
+	before := page.PageAccess
+	if before.audienceID() == after.audienceID() && (before.Audience != nil || before.ScopeID == after.ScopeID) {
+		return nil
+	}
+	state, err := r.WorkspaceAccess(ctx, page.WorkspaceID)
+	if err != nil {
+		return err
+	}
+	if state.sameAudience(before, after) {
 		return nil
 	}
 	if !rights.Allows(SharePage) {
 		return Forbidden
 	}
-	state, err := r.WorkspaceAccess(ctx, workspaceID)
+	if err := state.requirePageDelegable(actor.UserID, before, after); err != nil {
+		return err
+	}
+	below, err := r.PagesBelow(ctx, page.WorkspaceID, page.ID)
 	if err != nil {
 		return err
 	}
-	return state.requirePageDelegable(actor.UserID, before, after)
+	owners := []string{page.OwnerID}
+	for _, p := range below {
+		if p.audienceID() == before.audienceID() {
+			owners = append(owners, p.OwnerID)
+		}
+	}
+	slices.Sort(owners)
+	for _, ownerID := range slices.Compact(owners) {
+		if ownerID == "" || ownerID == actor.UserID || !state.DecideOnPage(ownerID, before).Allows(ViewPage) || state.DecideOnPage(ownerID, after).Allows(ViewPage) {
+			continue
+		}
+		// Pages keep an owner who left the workspace, and who can view none of them.
+		_, err := r.MemberWorkspace(ctx, page.WorkspaceID, ownerID)
+		if err == nil {
+			return PageOwnerExcluded
+		}
+		if !errors.Is(err, NotFound) {
+			return err
+		}
+	}
+	return nil
 }
 
 // ReachedPage is a page with what the user who asked may do there.

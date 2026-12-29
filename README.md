@@ -707,7 +707,7 @@ move. The paths follow `/api/v1/workspaces/{workspaceId}`.
 | `POST …/pages/{pageId}/move` with `{"updatedAt": "<updatedAt>", "parentKind": "page", "parentId": "<ID>", "beforeId": "<ID>"}` | `page.edit` on it, `page.view` and `page.create` at another parent | Moves it with everything below, also to another project. Without `beforeId` it becomes the last |
 | `GET …/pages/{pageId}/sharing` | `page.share` | Shows who can open it |
 | `PUT …/pages/{pageId}/sharing` with `{"updatedAt": "<updatedAt>", "visibility": "restricted", "people": [{"id": "<user ID>", "permissions": ["page.edit"]}]}` | `page.share` | Chooses who can open it |
-| `DELETE …/pages/{pageId}` | `page.delete` | Moves it to the [Trash](#trash) with everything below |
+| `DELETE …/pages/{pageId}` | `page.delete` on it and each page below | Moves it to the [Trash](#trash) with everything below |
 | `GET …/recent-pages`, `PUT …/recent-pages/{pageId}` | Member, `page.view` | Lists the pages that the caller opened, the latest first, and remembers one. Nobody else sees them |
 
 | `visibility` | Who can open the page |
@@ -726,7 +726,11 @@ move. The paths follow `/api/v1/workspaces/{workspaceId}`.
 - A person selected needs no role where the page lies. The project and the folders above are paths for them then. They have to be a member with
   an enabled `staff` identity, and the end of the membership ends the selection.
 - A move keeps the `visibility` of the page and the people selected for it. A page that inherits follows what is above it at the new place. When
-  this begins, ends or changes a private or restricted audience, the move needs `page.share` as well.
+  others can view it there, or not all who could, the move needs `page.share` as well. The reason can be a private or restricted page, a restricted
+  folder, other roles or another project. Between places with the same readers `page.edit` is enough, unless a private or
+  restricted page decides at one of them and gives somebody other rights.
+- A move by somebody else that would take the view of a page from its owner, or that of a page below from theirs, answers 409
+  `PAGE_OWNER_EXCLUDED`. Select them for the restricted page there first, or give them a role in the folder.
 - Nobody hands out more than they hold on the page: 403 `DELEGATION_EXCEEDED`. This also counts what members get back from their roles when a page
   inherits again. Only the owner can make a page private. Somebody else who restricts it and is not in `people` keeps what they hold.
 - A parent that the caller cannot open answers 400 `VALIDATION_FAILED` on `parentId`, and the page itself or one below it 409
@@ -1009,7 +1013,7 @@ retention of the workspace is over or somebody purges it. The paths follow `/api
 | --- | --- | --- |
 | `DELETE …/projects/{projectId}`, `…/folders/{folderId}`, `…/lists/{listId}` | `project.delete`, `folder.delete` or `list.delete` there | Moves it to the Trash |
 | `DELETE …/work-items/{itemId}` | `work_item.delete` on it and each sub-item | Moves it to the Trash |
-| `DELETE …/pages/{pageId}` | `page.delete` on it | Moves it to the Trash |
+| `DELETE …/pages/{pageId}` | `page.delete` on it and each page below | Moves it to the Trash |
 | `GET …/trash` | Member | Lists the deletions that the caller may restore or purge, the latest first |
 | `POST …/trash/{deletionId}/restore` with `{"parentId": "<folder ID>"}` | That of the deletion, and `folder.create`, `list.create` or `page.create` at the parent, or `work_item.create` at the list | Brings it back. Without `parentId` it returns to its former place |
 | `DELETE …/trash/{deletionId}` | `trash.purge` there | Removes it for good |
@@ -1034,7 +1038,10 @@ retention of the workspace is over or somebody purges it. The paths follow `/api
 - A work item returns to its own list. While that is in the Trash, or the list of a sub-item that comes along, the restore
   answers 409 `RESTORE_PARENT_UNAVAILABLE`.
 - A page is listed for whoever may view it, by its audience as it is now. Its `parentId` can be a folder or another page of the same project. A
-  restore that changes a private or restricted audience needs `page.share`, like a [move](#pages). A purge needs `trash.purge` in the folder or project.
+  restore to another parent that changes who can view it needs `page.share`, and none takes the view from an owner, as for a [move](#pages). A purge
+  needs `trash.purge` in the folder or project.
+- A page is only deleted by somebody who may view and delete every page below it that is not in the Trash yet. Otherwise the answer is 409
+  `PAGE_HIDDEN_SUB_PAGES`, which does not say which. The deletion of a folder or project takes hidden pages along, and so does a purge.
 - A purge of a work item leaves alone what was deleted separately. When a purged list held only a part of a deletion, the rest
   stays in the Trash with deletions of its own, as old as the former one.
 

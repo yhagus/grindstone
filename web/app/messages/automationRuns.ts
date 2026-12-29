@@ -19,6 +19,8 @@ interface AutomationRunMessages {
     startedBy: (person: string) => string;
   };
   hiddenRule: string;
+  /** The same within a sentence. */
+  hiddenRuleInSentence: string;
   hiddenRuleDetail: string;
   deletedPerson: string;
   states: Record<AutomationRunState, OutcomeText>;
@@ -112,6 +114,7 @@ export const automationRunMessages = defineMessages<AutomationRunMessages>({
       startedBy: (person) => `Started by ${person}`,
     },
     hiddenRule: "A rule that you may not see",
+    hiddenRuleInSentence: "a rule that you may not see",
     hiddenRuleDetail:
       "The rule comes from a place where you may not see automation rules, or from one that is gone. So its name, what it does and the outcome are left out.",
     deletedPerson: "a deleted user",
@@ -308,6 +311,7 @@ export const automationRunMessages = defineMessages<AutomationRunMessages>({
       startedBy: (person) => `Dimulai oleh ${person}`,
     },
     hiddenRule: "Aturan yang tidak dapat Anda lihat",
+    hiddenRuleInSentence: "aturan yang tidak dapat Anda lihat",
     hiddenRuleDetail:
       "Aturan ini berasal dari tempat yang aturan otomatisasinya tidak dapat Anda lihat, atau dari tempat yang sudah tidak ada. Karena itu nama, tindakan, dan hasilnya tidak ditampilkan.",
     deletedPerson: "pengguna yang sudah dihapus",
@@ -381,7 +385,7 @@ export const automationRunMessages = defineMessages<AutomationRunMessages>({
         detail: "Item kerja atau proyeknya diarsipkan atau berada di Sampah.",
       },
       attempts_exhausted: {
-        label: "menyerah",
+        label: "batas percobaan habis",
         detail:
           "Suatu kesalahan bertahan di semua percobaan. Yang sudah dilakukan sebelumnya tetap ada, dan sisanya tidak dilakukan.",
       },

@@ -70,6 +70,13 @@ function handlePressOutside(): void {
   isPressedElsewhere = true;
 }
 
+const route = useRoute();
+// A link in the editor can lead to a work item over the same page, such as to a missing approval. The focus
+// belongs there then, and not to the cell.
+watch([() => route.query.item, () => route.query.approvalFor], ([itemKey]) => {
+  if (itemKey && !hasUnsavedEdits.value) emit("closed", true);
+});
+
 function discard(): void {
   emit("closed", false);
 }

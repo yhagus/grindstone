@@ -5,11 +5,12 @@ import { automationRunMessages } from "~/messages/automationRuns";
 const props = defineProps<{ workspaceId: string; details: AutomationRunDetails }>();
 
 const messages = useMessages(automationRunMessages);
-const { describeAction } = useAutomationActionTexts(props.workspaceId);
+const { describeAction, failure, reload } = useAutomationActionTexts(props.workspaceId);
 const { describeResult } = useAutomationRunTexts();
 const { formatDateTime } = useDates();
 const titleId = useId();
 
+const isAnyoneNamed = computed(() => props.details.definition?.actions?.some(namesPeople) ?? false);
 const results = computed(() => {
   const { actions, definition, run } = props.details;
   return actions.map((result, index) => {
@@ -28,6 +29,7 @@ const results = computed(() => {
 <template>
   <section :aria-labelledby="titleId" class="space-y-4">
     <h2 :id="titleId" class="text-xl font-semibold">{{ messages.actions.title }}</h2>
+    <LoadFailure v-if="failure && isAnyoneNamed" :error="failure" @retry="reload" />
     <ol class="divide-y border-y text-sm">
       <li
         v-for="({ name, icon, label, colors, detail, attempt, finishedAt }, index) in results"
@@ -38,7 +40,7 @@ const results = computed(() => {
         <div class="min-w-0 flex-1 space-y-1">
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <span class="min-w-0 font-medium wrap-anywhere">{{ name }}</span>
-            <AutomationMark :icon="icon" :text="label" :colors="colors" />
+            <StateMark :icon="icon" :text="label" :colors="colors" />
           </div>
           <p v-if="detail">{{ detail }}</p>
           <p v-if="attempt && finishedAt" class="text-muted-foreground">

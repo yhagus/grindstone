@@ -1,14 +1,23 @@
 import { automationMessages } from "~/messages/automations";
 
 interface AutomationActionTexts {
-  /** What an action of a rule does, with the names of the people but without the text of a comment. */
+  /**
+   * What an action of a rule does, with the names of the people but without the text of a comment. Until the
+   * people are loaded, it says only the kind.
+   */
   describeAction(action: AutomationAction): string;
+  /** Why the people have no names, for `<LoadFailure>`. */
+  failure: ComputedRef<unknown>;
+  reload(): Promise<void>;
 }
 
 /** Puts the actions of automation rules into words, in the current language. */
 export function useAutomationActionTexts(workspaceId: string): AutomationActionTexts {
   const messages = useMessages(automationMessages);
-  const { nameOptions } = useAssignablePeople(workspaceId, () => undefined);
+  const { people, failure, reload, nameOptions } = useAssignablePeople(
+    workspaceId,
+    () => undefined,
+  );
 
   function namePeople(userIds: readonly string[] = []): string {
     const names = nameOptions(userIds);
@@ -16,13 +25,16 @@ export function useAutomationActionTexts(workspaceId: string): AutomationActionT
   }
 
   return {
+    failure,
+    reload,
     describeAction({ kind, userIds, days = 0 }) {
       const { assign, notify, comment, dueDate, unknownAction } = messages.value.summary;
+      const { kinds } = messages.value.fields.actions;
       switch (kind) {
         case "assign":
-          return assign(namePeople(userIds));
+          return people.value ? assign(namePeople(userIds)) : kinds[kind];
         case "notify":
-          return notify(namePeople(userIds));
+          return people.value ? notify(namePeople(userIds)) : kinds[kind];
         case "comment":
           return comment;
         case "set_due_date":

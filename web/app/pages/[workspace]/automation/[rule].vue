@@ -64,16 +64,20 @@ async function leaveDeleted(): Promise<void> {
 }
 
 /** The API answers the rule as the branch finds it, but this page is about the rule itself. */
-async function showExclusions(changed: AutomationRule): Promise<void> {
-  await handleChange({ ...changed, isExcluded: false });
+async function showExclusions(changed: AutomationRule, what: string): Promise<void> {
+  await handleChange({ ...changed, isExcluded: false }, what);
 }
 
 async function exclude(branch: AutomationRulePlace): Promise<void> {
-  await showExclusions(await excludeBranch(ruleId.value, branch));
+  const changed = await excludeBranch(ruleId.value, branch);
+  await showExclusions(changed, messages.value.exclusions.done.excluded(namePlace(branch)));
 }
 
 async function include(branch: AutomationRulePlace): Promise<void> {
-  await showExclusions(await includeBranch(ruleId.value, branch));
+  const changed = await includeBranch(ruleId.value, branch);
+  const { included, stillExcluded } = messages.value.exclusions.done;
+  const describe = changed.isExcluded ? stillExcluded : included;
+  await showExclusions(changed, describe(namePlace(branch)));
 }
 </script>
 

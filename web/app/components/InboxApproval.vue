@@ -68,8 +68,8 @@ async function handleDecided(decision: ApprovalVerdict["decision"]): Promise<voi
 <template>
   <div v-if="approval" ref="frame" tabindex="-1" class="space-y-2 outline-none">
     <p class="flex flex-wrap items-center gap-2">
-      <AutomationMark v-bind="describeSubmission(approval.state)" />
-      <AutomationMark v-if="openTurn" v-bind="yourTurn" />
+      <StateMark v-bind="describeSubmission(approval.state)" />
+      <StateMark v-if="openTurn" v-bind="yourTurn" />
       <span v-else-if="isNothingToDecide && !outcome" class="text-muted-foreground">
         {{ messages.inbox.nothingToDecide }}
       </span>

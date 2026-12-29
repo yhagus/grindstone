@@ -1,13 +1,15 @@
 import { automationRunMessages } from "~/messages/automationRuns";
 
-/** What came of something, as `<AutomationMark>` shows it, with a sentence that explains it. */
-export interface DescribedOutcome extends RunStateLook {
+/** What came of something, as `<StateMark>` shows it, with a sentence that explains it. */
+export interface DescribedOutcome extends StateLook {
   label: string;
   detail: string;
 }
 
 interface AutomationRunTexts {
   nameRule(rule: AutomationRunRule): string;
+  /** The same within a sentence, such as the title of a run. */
+  nameRuleInSentence(rule: Pick<AutomationRunRule, "name" | "isHidden">): string;
   /** The name of whoever started a run, or that their account is deleted, within a sentence. */
   nameInitiator(run: Pick<AutomationRun, "initiator">): string;
   describeOutcome(run: Pick<AutomationRun, "state" | "reason">): DescribedOutcome;
@@ -29,6 +31,8 @@ export function useAutomationRunTexts(): AutomationRunTexts {
 
   return {
     nameRule: ({ isHidden, name }) => (isHidden || !name ? messages.value.hiddenRule : name),
+    nameRuleInSentence: ({ isHidden, name }) =>
+      isHidden || !name ? messages.value.hiddenRuleInSentence : name,
     nameInitiator: ({ initiator }) => initiator?.name ?? messages.value.deletedPerson,
     describeOutcome({ state, reason }) {
       const text = messages.value.states[state] ?? messages.value.unknownState;

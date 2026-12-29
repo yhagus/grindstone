@@ -8,7 +8,7 @@ const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] 
 
 const route = useRoute();
 const messages = useMessages(automationRunMessages);
-const { nameRule, describeOutcome } = useAutomationRunTexts();
+const { nameRule, nameRuleInSentence, describeOutcome } = useAutomationRunTexts();
 const { namePlace, findRulesPath } = useAutomationPlaces(() => props.workspace);
 const { formatDateTime } = useDates();
 
@@ -27,7 +27,7 @@ const refusal = computed(() => {
   return undefined;
 });
 const title = computed(
-  () => details.value && messages.value.run.title(nameRule(details.value.run.rule)),
+  () => details.value && messages.value.run.title(nameRuleInSentence(details.value.run.rule)),
 );
 const outcome = computed(() => details.value && describeOutcome(details.value.run));
 
@@ -77,7 +77,7 @@ announceBreadcrumbs(() => {
       >
         <!-- It is read out when a run in progress comes to its end. -->
         <div role="status" class="space-y-2">
-          <AutomationMark
+          <StateMark
             :icon="outcome.icon"
             :text="outcome.label"
             :colors="outcome.colors"

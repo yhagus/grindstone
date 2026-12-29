@@ -89,12 +89,11 @@ type WorkItemWriter interface {
 	// UpdateWorkItem stores the status of i and what EditWorkItemField can change, except
 	// custom fields, and makes UpdatedAt later. Call it with the users locked whom
 	// PeopleAround returns, and those newly assigned. These were assigned by the user with
-	// editorID.
+	// editorID, which is empty for an automation.
 	UpdateWorkItem(ctx context.Context, i WorkItem, editorID string) error
 	// SaveFieldValues makes the values of each work item, all of the workspace, its only ones
 	// in the custom fields that it names. Lock the users to whom they refer first, as for
 	// UpdateWorkItem.
 	SaveFieldValues(ctx context.Context, workspaceID string, changes ...ChangedValues) error
-	activityWriter
-	OutboxWriter
+	activityRecorder
 }

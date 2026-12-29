@@ -13,8 +13,10 @@ import (
 type activityEntry struct {
 	ID, Kind string
 	Actor    struct{ Kind, ID, Name string }
-	At       time.Time
-	Changes  []struct {
+	// Automation is nil for what somebody did themselves.
+	Automation *automationSource
+	At         time.Time
+	Changes    []struct {
 		Field         string
 		Before, After any
 	}
@@ -66,7 +68,7 @@ func (e activityEntry) describe() string {
 	for _, c := range e.Changes {
 		changes = append(changes, fmt.Sprintf("%s %s to %s", c.Field, jsonOf(c.Before), jsonOf(c.After)))
 	}
-	return strings.TrimSuffix(e.Kind+" by "+e.Actor.Name+": "+strings.Join(changes, "; "), ": ")
+	return strings.TrimSuffix(e.Kind+" by "+e.Actor.Name+e.Automation.initiated()+": "+strings.Join(changes, "; "), ": ")
 }
 
 // requireItemHistory requires these entries, the newest first, as describe writes them,

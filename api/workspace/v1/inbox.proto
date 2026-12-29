@@ -62,7 +62,7 @@ message Notification {
   }
   string id = 1;
   string kind = 2;
-  // Absent once the account is deleted, and for what nobody did.
+  // Absent once the account is deleted, and for what nobody or an automation rule did.
   optional WorkItemView.Person actor = 3;
   // Absent for a reminder, which names its source itself.
   optional Item item = 4;
@@ -79,6 +79,8 @@ message Notification {
   optional Reminder reminder = 12;
   // The date as YYYY-MM-DD that a notification of the kind due is about. Absent for others.
   optional string due_date = 13;
+  // Absent unless an automation rule did it.
+  optional AutomationSource automation = 14;
 }
 
 // InboxEntry is the notifications of a view that belong together: those about one thread, or

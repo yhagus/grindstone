@@ -33,7 +33,7 @@ type CommentView struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// The comment that started the thread, which is this one unless it is a reply.
 	ThreadId string `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// Absent once the account or the comment is deleted.
+	// Absent once the account or the comment is deleted, and for a comment of an automation rule.
 	Author *WorkItemView_Person `protobuf:"bytes,3,opt,name=author,proto3,oneof" json:"author,omitempty"`
 	// Markdown. mention:<user ID> and attachment:<attachment ID> are targets of its links.
 	Body string `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
@@ -61,7 +61,9 @@ type CommentView struct {
 	// Whether the caller may complete and reopen the assignment.
 	CanComplete bool `protobuf:"varint,18,opt,name=can_complete,json=canComplete,proto3" json:"can_complete,omitempty"`
 	// Whether the caller may create a work item from the comment, wherever they may create one.
-	CanConvert    bool `protobuf:"varint,19,opt,name=can_convert,json=canConvert,proto3" json:"can_convert,omitempty"`
+	CanConvert bool `protobuf:"varint,19,opt,name=can_convert,json=canConvert,proto3" json:"can_convert,omitempty"`
+	// Absent unless an automation rule wrote the comment.
+	Automation    *AutomationSource `protobuf:"bytes,20,opt,name=automation,proto3,oneof" json:"automation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -227,6 +229,13 @@ func (x *CommentView) GetCanConvert() bool {
 		return x.CanConvert
 	}
 	return false
+}
+
+func (x *CommentView) GetAutomation() *AutomationSource {
+	if x != nil {
+		return x.Automation
+	}
+	return nil
 }
 
 // CommentReplies are some replies of a thread, the oldest first.
@@ -1932,8 +1941,7 @@ var File_api_workspace_v1_comment_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_comment_proto_rawDesc = "" +
 	"\n" +
-	"\x1eapi/workspace/v1/comment.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe3\n" +
-	"\n" +
+	"\x1eapi/workspace/v1/comment.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a api/workspace/v1/work_item.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\v\n" +
 	"\vCommentView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12B\n" +
@@ -1962,7 +1970,10 @@ const file_api_workspace_v1_comment_proto_rawDesc = "" +
 	"can_assign\x18\x11 \x01(\bR\tcanAssign\x12!\n" +
 	"\fcan_complete\x18\x12 \x01(\bR\vcanComplete\x12\x1f\n" +
 	"\vcan_convert\x18\x13 \x01(\bR\n" +
-	"canConvert\x1aU\n" +
+	"canConvert\x12G\n" +
+	"\n" +
+	"automation\x18\x14 \x01(\v2\".api.workspace.v1.AutomationSourceH\x02R\n" +
+	"automation\x88\x01\x01\x1aU\n" +
 	"\bReaction\x12\x1a\n" +
 	"\breaction\x18\x01 \x01(\tR\breaction\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x17\n" +
@@ -1982,7 +1993,8 @@ const file_api_workspace_v1_comment_proto_rawDesc = "" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05titleB\t\n" +
 	"\a_authorB\r\n" +
-	"\v_assignment\"\xbd\x01\n" +
+	"\v_assignmentB\r\n" +
+	"\v_automation\"\xbd\x01\n" +
 	"\x0eCommentReplies\x123\n" +
 	"\x05items\x18\x01 \x03(\v2\x1d.api.workspace.v1.CommentViewR\x05items\x12,\n" +
 	"\x0fprevious_cursor\x18\x02 \x01(\tH\x00R\x0epreviousCursor\x88\x01\x01\x12$\n" +
@@ -2217,10 +2229,11 @@ var file_api_workspace_v1_comment_proto_goTypes = []any{
 	(*TextMention)(nil),                      // 27: api.workspace.v1.TextMention
 	(*TextAttachment)(nil),                   // 28: api.workspace.v1.TextAttachment
 	(*timestamppb.Timestamp)(nil),            // 29: google.protobuf.Timestamp
-	(*WorkItemLabelIds)(nil),                 // 30: api.workspace.v1.WorkItemLabelIds
-	(*WorkItemAssigneeIds)(nil),              // 31: api.workspace.v1.WorkItemAssigneeIds
-	(*structpb.Value)(nil),                   // 32: google.protobuf.Value
-	(*WorkItemView)(nil),                     // 33: api.workspace.v1.WorkItemView
+	(*AutomationSource)(nil),                 // 30: api.workspace.v1.AutomationSource
+	(*WorkItemLabelIds)(nil),                 // 31: api.workspace.v1.WorkItemLabelIds
+	(*WorkItemAssigneeIds)(nil),              // 32: api.workspace.v1.WorkItemAssigneeIds
+	(*structpb.Value)(nil),                   // 33: google.protobuf.Value
+	(*WorkItemView)(nil),                     // 34: api.workspace.v1.WorkItemView
 }
 var file_api_workspace_v1_comment_proto_depIdxs = []int32{
 	26, // 0: api.workspace.v1.CommentView.author:type_name -> api.workspace.v1.WorkItemView.Person
@@ -2231,60 +2244,61 @@ var file_api_workspace_v1_comment_proto_depIdxs = []int32{
 	29, // 5: api.workspace.v1.CommentView.updated_at:type_name -> google.protobuf.Timestamp
 	23, // 6: api.workspace.v1.CommentView.assignment:type_name -> api.workspace.v1.CommentView.Assignment
 	24, // 7: api.workspace.v1.CommentView.converted_items:type_name -> api.workspace.v1.CommentView.ConvertedItem
-	0,  // 8: api.workspace.v1.CommentReplies.items:type_name -> api.workspace.v1.CommentView
-	0,  // 9: api.workspace.v1.CommentThread.comment:type_name -> api.workspace.v1.CommentView
-	1,  // 10: api.workspace.v1.CommentThread.replies:type_name -> api.workspace.v1.CommentReplies
-	29, // 11: api.workspace.v1.CommentThread.resolved_at:type_name -> google.protobuf.Timestamp
-	26, // 12: api.workspace.v1.CommentThread.resolved_by:type_name -> api.workspace.v1.WorkItemView.Person
-	2,  // 13: api.workspace.v1.ListCommentThreadsResponse.items:type_name -> api.workspace.v1.CommentThread
-	29, // 14: api.workspace.v1.UpdateCommentRequest.updated_at:type_name -> google.protobuf.Timestamp
-	30, // 15: api.workspace.v1.ConvertCommentRequest.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
-	31, // 16: api.workspace.v1.ConvertCommentRequest.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
-	25, // 17: api.workspace.v1.ConvertCommentRequest.custom_fields:type_name -> api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry
-	26, // 18: api.workspace.v1.CommentView.Assignment.assignee:type_name -> api.workspace.v1.WorkItemView.Person
-	26, // 19: api.workspace.v1.CommentView.Assignment.assigned_by:type_name -> api.workspace.v1.WorkItemView.Person
-	29, // 20: api.workspace.v1.CommentView.Assignment.assigned_at:type_name -> google.protobuf.Timestamp
-	29, // 21: api.workspace.v1.CommentView.Assignment.completed_at:type_name -> google.protobuf.Timestamp
-	32, // 22: api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry.value:type_name -> google.protobuf.Value
-	3,  // 23: api.workspace.v1.CommentService.ListCommentThreads:input_type -> api.workspace.v1.ListCommentThreadsRequest
-	5,  // 24: api.workspace.v1.CommentService.GetCommentThread:input_type -> api.workspace.v1.GetCommentThreadRequest
-	6,  // 25: api.workspace.v1.CommentService.ListCommentReplies:input_type -> api.workspace.v1.ListCommentRepliesRequest
-	7,  // 26: api.workspace.v1.CommentService.CreateComment:input_type -> api.workspace.v1.CreateCommentRequest
-	8,  // 27: api.workspace.v1.CommentService.UpdateComment:input_type -> api.workspace.v1.UpdateCommentRequest
-	9,  // 28: api.workspace.v1.CommentService.DeleteComment:input_type -> api.workspace.v1.DeleteCommentRequest
-	11, // 29: api.workspace.v1.CommentService.AddCommentReaction:input_type -> api.workspace.v1.AddCommentReactionRequest
-	12, // 30: api.workspace.v1.CommentService.RemoveCommentReaction:input_type -> api.workspace.v1.RemoveCommentReactionRequest
-	13, // 31: api.workspace.v1.CommentService.PinCommentThread:input_type -> api.workspace.v1.PinCommentThreadRequest
-	14, // 32: api.workspace.v1.CommentService.UnpinCommentThread:input_type -> api.workspace.v1.UnpinCommentThreadRequest
-	15, // 33: api.workspace.v1.CommentService.ResolveCommentThread:input_type -> api.workspace.v1.ResolveCommentThreadRequest
-	16, // 34: api.workspace.v1.CommentService.ReopenCommentThread:input_type -> api.workspace.v1.ReopenCommentThreadRequest
-	17, // 35: api.workspace.v1.CommentService.AssignComment:input_type -> api.workspace.v1.AssignCommentRequest
-	18, // 36: api.workspace.v1.CommentService.UnassignComment:input_type -> api.workspace.v1.UnassignCommentRequest
-	19, // 37: api.workspace.v1.CommentService.CompleteCommentAssignment:input_type -> api.workspace.v1.CompleteCommentAssignmentRequest
-	20, // 38: api.workspace.v1.CommentService.ReopenCommentAssignment:input_type -> api.workspace.v1.ReopenCommentAssignmentRequest
-	21, // 39: api.workspace.v1.CommentService.ConvertComment:input_type -> api.workspace.v1.ConvertCommentRequest
-	4,  // 40: api.workspace.v1.CommentService.ListCommentThreads:output_type -> api.workspace.v1.ListCommentThreadsResponse
-	2,  // 41: api.workspace.v1.CommentService.GetCommentThread:output_type -> api.workspace.v1.CommentThread
-	1,  // 42: api.workspace.v1.CommentService.ListCommentReplies:output_type -> api.workspace.v1.CommentReplies
-	0,  // 43: api.workspace.v1.CommentService.CreateComment:output_type -> api.workspace.v1.CommentView
-	0,  // 44: api.workspace.v1.CommentService.UpdateComment:output_type -> api.workspace.v1.CommentView
-	10, // 45: api.workspace.v1.CommentService.DeleteComment:output_type -> api.workspace.v1.DeleteCommentResponse
-	0,  // 46: api.workspace.v1.CommentService.AddCommentReaction:output_type -> api.workspace.v1.CommentView
-	0,  // 47: api.workspace.v1.CommentService.RemoveCommentReaction:output_type -> api.workspace.v1.CommentView
-	2,  // 48: api.workspace.v1.CommentService.PinCommentThread:output_type -> api.workspace.v1.CommentThread
-	2,  // 49: api.workspace.v1.CommentService.UnpinCommentThread:output_type -> api.workspace.v1.CommentThread
-	2,  // 50: api.workspace.v1.CommentService.ResolveCommentThread:output_type -> api.workspace.v1.CommentThread
-	2,  // 51: api.workspace.v1.CommentService.ReopenCommentThread:output_type -> api.workspace.v1.CommentThread
-	0,  // 52: api.workspace.v1.CommentService.AssignComment:output_type -> api.workspace.v1.CommentView
-	0,  // 53: api.workspace.v1.CommentService.UnassignComment:output_type -> api.workspace.v1.CommentView
-	0,  // 54: api.workspace.v1.CommentService.CompleteCommentAssignment:output_type -> api.workspace.v1.CommentView
-	0,  // 55: api.workspace.v1.CommentService.ReopenCommentAssignment:output_type -> api.workspace.v1.CommentView
-	33, // 56: api.workspace.v1.CommentService.ConvertComment:output_type -> api.workspace.v1.WorkItemView
-	40, // [40:57] is the sub-list for method output_type
-	23, // [23:40] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	30, // 8: api.workspace.v1.CommentView.automation:type_name -> api.workspace.v1.AutomationSource
+	0,  // 9: api.workspace.v1.CommentReplies.items:type_name -> api.workspace.v1.CommentView
+	0,  // 10: api.workspace.v1.CommentThread.comment:type_name -> api.workspace.v1.CommentView
+	1,  // 11: api.workspace.v1.CommentThread.replies:type_name -> api.workspace.v1.CommentReplies
+	29, // 12: api.workspace.v1.CommentThread.resolved_at:type_name -> google.protobuf.Timestamp
+	26, // 13: api.workspace.v1.CommentThread.resolved_by:type_name -> api.workspace.v1.WorkItemView.Person
+	2,  // 14: api.workspace.v1.ListCommentThreadsResponse.items:type_name -> api.workspace.v1.CommentThread
+	29, // 15: api.workspace.v1.UpdateCommentRequest.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 16: api.workspace.v1.ConvertCommentRequest.label_ids:type_name -> api.workspace.v1.WorkItemLabelIds
+	32, // 17: api.workspace.v1.ConvertCommentRequest.assignees:type_name -> api.workspace.v1.WorkItemAssigneeIds
+	25, // 18: api.workspace.v1.ConvertCommentRequest.custom_fields:type_name -> api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry
+	26, // 19: api.workspace.v1.CommentView.Assignment.assignee:type_name -> api.workspace.v1.WorkItemView.Person
+	26, // 20: api.workspace.v1.CommentView.Assignment.assigned_by:type_name -> api.workspace.v1.WorkItemView.Person
+	29, // 21: api.workspace.v1.CommentView.Assignment.assigned_at:type_name -> google.protobuf.Timestamp
+	29, // 22: api.workspace.v1.CommentView.Assignment.completed_at:type_name -> google.protobuf.Timestamp
+	33, // 23: api.workspace.v1.ConvertCommentRequest.CustomFieldsEntry.value:type_name -> google.protobuf.Value
+	3,  // 24: api.workspace.v1.CommentService.ListCommentThreads:input_type -> api.workspace.v1.ListCommentThreadsRequest
+	5,  // 25: api.workspace.v1.CommentService.GetCommentThread:input_type -> api.workspace.v1.GetCommentThreadRequest
+	6,  // 26: api.workspace.v1.CommentService.ListCommentReplies:input_type -> api.workspace.v1.ListCommentRepliesRequest
+	7,  // 27: api.workspace.v1.CommentService.CreateComment:input_type -> api.workspace.v1.CreateCommentRequest
+	8,  // 28: api.workspace.v1.CommentService.UpdateComment:input_type -> api.workspace.v1.UpdateCommentRequest
+	9,  // 29: api.workspace.v1.CommentService.DeleteComment:input_type -> api.workspace.v1.DeleteCommentRequest
+	11, // 30: api.workspace.v1.CommentService.AddCommentReaction:input_type -> api.workspace.v1.AddCommentReactionRequest
+	12, // 31: api.workspace.v1.CommentService.RemoveCommentReaction:input_type -> api.workspace.v1.RemoveCommentReactionRequest
+	13, // 32: api.workspace.v1.CommentService.PinCommentThread:input_type -> api.workspace.v1.PinCommentThreadRequest
+	14, // 33: api.workspace.v1.CommentService.UnpinCommentThread:input_type -> api.workspace.v1.UnpinCommentThreadRequest
+	15, // 34: api.workspace.v1.CommentService.ResolveCommentThread:input_type -> api.workspace.v1.ResolveCommentThreadRequest
+	16, // 35: api.workspace.v1.CommentService.ReopenCommentThread:input_type -> api.workspace.v1.ReopenCommentThreadRequest
+	17, // 36: api.workspace.v1.CommentService.AssignComment:input_type -> api.workspace.v1.AssignCommentRequest
+	18, // 37: api.workspace.v1.CommentService.UnassignComment:input_type -> api.workspace.v1.UnassignCommentRequest
+	19, // 38: api.workspace.v1.CommentService.CompleteCommentAssignment:input_type -> api.workspace.v1.CompleteCommentAssignmentRequest
+	20, // 39: api.workspace.v1.CommentService.ReopenCommentAssignment:input_type -> api.workspace.v1.ReopenCommentAssignmentRequest
+	21, // 40: api.workspace.v1.CommentService.ConvertComment:input_type -> api.workspace.v1.ConvertCommentRequest
+	4,  // 41: api.workspace.v1.CommentService.ListCommentThreads:output_type -> api.workspace.v1.ListCommentThreadsResponse
+	2,  // 42: api.workspace.v1.CommentService.GetCommentThread:output_type -> api.workspace.v1.CommentThread
+	1,  // 43: api.workspace.v1.CommentService.ListCommentReplies:output_type -> api.workspace.v1.CommentReplies
+	0,  // 44: api.workspace.v1.CommentService.CreateComment:output_type -> api.workspace.v1.CommentView
+	0,  // 45: api.workspace.v1.CommentService.UpdateComment:output_type -> api.workspace.v1.CommentView
+	10, // 46: api.workspace.v1.CommentService.DeleteComment:output_type -> api.workspace.v1.DeleteCommentResponse
+	0,  // 47: api.workspace.v1.CommentService.AddCommentReaction:output_type -> api.workspace.v1.CommentView
+	0,  // 48: api.workspace.v1.CommentService.RemoveCommentReaction:output_type -> api.workspace.v1.CommentView
+	2,  // 49: api.workspace.v1.CommentService.PinCommentThread:output_type -> api.workspace.v1.CommentThread
+	2,  // 50: api.workspace.v1.CommentService.UnpinCommentThread:output_type -> api.workspace.v1.CommentThread
+	2,  // 51: api.workspace.v1.CommentService.ResolveCommentThread:output_type -> api.workspace.v1.CommentThread
+	2,  // 52: api.workspace.v1.CommentService.ReopenCommentThread:output_type -> api.workspace.v1.CommentThread
+	0,  // 53: api.workspace.v1.CommentService.AssignComment:output_type -> api.workspace.v1.CommentView
+	0,  // 54: api.workspace.v1.CommentService.UnassignComment:output_type -> api.workspace.v1.CommentView
+	0,  // 55: api.workspace.v1.CommentService.CompleteCommentAssignment:output_type -> api.workspace.v1.CommentView
+	0,  // 56: api.workspace.v1.CommentService.ReopenCommentAssignment:output_type -> api.workspace.v1.CommentView
+	34, // 57: api.workspace.v1.CommentService.ConvertComment:output_type -> api.workspace.v1.WorkItemView
+	41, // [41:58] is the sub-list for method output_type
+	24, // [24:41] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_comment_proto_init() }

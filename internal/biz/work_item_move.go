@@ -388,7 +388,7 @@ func (uc WorkItemUsecase) recordMove(ctx context.Context, w WorkItemWriter, acto
 	if err := w.TouchWorkItems(ctx, workspaceID, left...); err != nil {
 		return err
 	}
-	return uc.recordActivities(ctx, w, workspaceID, activities)
+	return uc.recordActivities(ctx, w, workspaceID, actor, activities)
 }
 
 func workItemIDs(items []WorkItem) []string {

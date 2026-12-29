@@ -202,9 +202,7 @@ func (s *WorkItemService) ListWorkItemActivities(ctx context.Context, in *v1.Lis
 	}
 	out := &v1.ListWorkItemActivitiesResponse{}
 	for _, e := range entries {
-		// Every actor is a user until automations exist.
-		view := &v1.WorkItemActivity{Id: e.ID, Kind: string(e.Kind), At: timestamppb.New(e.At),
-			Actor: &v1.WorkItemActivity_Actor{Kind: "user", Id: optional(e.Actor.ID), Name: optional(e.Actor.Name)}}
+		view := &v1.WorkItemActivity{Id: e.ID, Kind: string(e.Kind), At: timestamppb.New(e.At), Actor: activityActor(e), Automation: automationSource(e.Automation)}
 		for _, c := range e.Changes {
 			before, err := structpb.NewValue(c.Before)
 			if err != nil {
@@ -222,6 +220,21 @@ func (s *WorkItemService) ListWorkItemActivities(ctx context.Context, in *v1.Lis
 		out.NextCursor = &entries[len(entries)-1].ID
 	}
 	return out, nil
+}
+
+func activityActor(e biz.WorkItemActivity) *v1.WorkItemActivity_Actor {
+	if e.Automation.RunID != "" {
+		return &v1.WorkItemActivity_Actor{Kind: "automation", Id: &e.Automation.IdentityID, Name: &e.Automation.RuleName}
+	}
+	return &v1.WorkItemActivity_Actor{Kind: "user", Id: optional(e.Actor.ID), Name: optional(e.Actor.Name)}
+}
+
+// automationSource returns nil for what no rule did.
+func automationSource(a biz.AutomationSource) *v1.AutomationSource {
+	if a.RunID == "" {
+		return nil
+	}
+	return &v1.AutomationSource{IdentityId: a.IdentityID, RuleId: a.RuleID, RuleName: a.RuleName, RunId: a.RunID, Initiator: knownPerson(a.Initiator)}
 }
 
 func (s *WorkItemService) FollowWorkItem(ctx context.Context, in *v1.FollowWorkItemRequest) (*v1.WorkItemSubscription, error) {

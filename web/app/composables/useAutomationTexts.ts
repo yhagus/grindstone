@@ -26,7 +26,7 @@ export function useAutomationTexts(workspaceId: string): AutomationTexts {
     describeEvent({ kind, fromStatusId, toStatusId, field = "" }, statuses) {
       const nameStatus = (id = ""): string =>
         statuses?.[id] ?? messages.value.fields.trigger.unknownStatus;
-      const { created, entered, enteredFrom, changed } = messages.value.summary;
+      const { created, entered, enteredFrom, changed, unknownEvent } = messages.value.summary;
       switch (kind) {
         case "work_item.created":
           return created;
@@ -36,6 +36,9 @@ export function useAutomationTexts(workspaceId: string): AutomationTexts {
             : entered(nameStatus(toStatusId));
         case "field.changed":
           return changed(nameField(field));
+        default:
+          // The API can be newer than this build.
+          return unknownEvent;
       }
     },
     describeGrant: ({ permission, target }) =>

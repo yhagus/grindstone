@@ -22,6 +22,25 @@ export type AutomationMatches = components["schemas"]["v1AutomationMatches"];
 /** What one rule would do about an event, and why. */
 export type AutomationOutcome = components["schemas"]["PreviewAutomationEventResponseOutcome"];
 
+/** One time that a rule was started by an event, as the lists have it. */
+export type AutomationRun = components["schemas"]["v1AutomationRun"];
+export type AutomationRunRule = components["schemas"]["AutomationRunRule"];
+export type AutomationRunPage = components["schemas"]["v1AutomationRunPage"];
+/** A run in full. */
+export type AutomationRunDetails = components["schemas"]["v1AutomationRunDetails"];
+/** What became of the action at the same position of the definition. */
+export type AutomationRunAction = components["schemas"]["AutomationRunDetailsAction"];
+export type AutomationRunAttempt = components["schemas"]["AutomationRunDetailsAttempt"];
+export type AutomationRunCause = components["schemas"]["AutomationRunDetailsCause"];
+/** Which rule made an entry, a comment or a notification, in which run, and who caused that. */
+export type AutomationSource = components["schemas"]["v1AutomationSource"];
+
+/** A rule or a work item whose runs somebody opens. */
+export interface AutomationRunSubject {
+  kind: "rule" | "work_item";
+  id: string;
+}
+
 /** A place whose rules somebody opens. That of the whole workspace has the ID of the workspace. */
 export interface AutomationPlace {
   kind: AutomationRulePlace["kind"];
@@ -369,6 +388,15 @@ export function readRefusedRule(
 export function toRuleCreation(slug: string, { kind, id }: AutomationPlace): string {
   const path = `/${slug}/automation/new`;
   return kind === "workspace" ? path : `${path}?${kind}=${id}`;
+}
+
+/** The address of a rule. A deleted one still has its runs there. */
+export function toRulePath(slug: string, ruleId: string): string {
+  return `/${slug}/automation/${ruleId}`;
+}
+
+export function toRunPath(slug: string, runId: string): string {
+  return `/${slug}/automation/runs/${runId}`;
 }
 
 /** Whether to offer the rules of a folder or list. The API checks every request itself. */

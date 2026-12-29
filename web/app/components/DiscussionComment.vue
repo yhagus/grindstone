@@ -26,7 +26,9 @@ const messages = useMessages(commentMessages);
 const itemTexts = useMessages(workItemMessages);
 const { describeApiError } = useApiErrorMessages();
 const { formatDateTime } = useDates();
-const { discussion, drafts, linkedId, openAttachment, perform, readItem } = useDiscussionContext();
+const { workspaceSlug, discussion, drafts, linkedId, openAttachment, perform, readItem } =
+  useDiscussionContext();
+const { canReadIn } = useAutomationAccess();
 const { canCreate, openCreation } = useWorkItemCreation();
 const reminderTexts = useMessages(reminderMessages);
 const { openReminder } = useReminderForm();
@@ -295,6 +297,12 @@ async function handleEditClosed(): Promise<void> {
         />
       </span>
     </div>
+    <AutomationSourceNote
+      v-if="comment.automation && !comment.isDeleted"
+      :workspace-slug="workspaceSlug"
+      :source="comment.automation"
+      :can-open="canReadIn(readItem().listId)"
+    />
     <ul
       v-if="(isFirst && thread.isPinned) || resolution"
       class="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium"

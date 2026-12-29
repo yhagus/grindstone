@@ -698,7 +698,7 @@ move. The paths follow `/api/v1/workspaces/{workspaceId}`.
 
 | Operation | Permission | Does |
 | --- | --- | --- |
-| `GET …/pages?query=plan` | Member | Finds pages by a part of their title, in the order of the titles, for inputs that ask for one |
+| `GET …/pages?query=plan` | Member | Finds pages by a part of their title or of the [text on them](#writing-on-pages), in the order of the titles. The text is a few seconds behind |
 | `POST …/pages` with `{"title": "Plan", "parentKind": "folder", "parentId": "<ID>"}` | `page.view` and `page.create` at the parent | Creates a page that the caller owns, last among its neighbors. `parentKind` is `project`, `folder` or `page`. With `"visibility": "private"` nobody else ever sees it |
 | `GET …/pages/{pageId}` | `page.view` | Shows a page with its ancestors and with what the caller may do in `permissions` |
 | `PATCH …/pages/{pageId}` with `{"updatedAt": "<updatedAt>", "title": "Plan"}` | `page.edit` | Changes the given fields |
@@ -736,6 +736,76 @@ move. The paths follow `/api/v1/workspaces/{workspaceId}`.
 `RequirePage` in `internal/biz/page.go` says what somebody may do on a page now, by the rules of `DecideOnPage`. Everything that shows or changes a page, or
 something that belongs to one, asks there. A list, count or search starts at `VisiblePages` in `internal/data/page.go`, which repeats these
 rules in SQL. `settleBranch` there keeps the project, the scope and the audience of a branch up to date.
+
+#### Writing on pages
+
+`GET …/pages/{pageId}/content` reads what is on a page for whoever holds `page.view`: `content` in the JSON form of the
+[Tiptap](https://tiptap.dev) editor, `text` with one line for each block, and the `revision`. Every stored edit adds one to the revision,
+and a page that nobody wrote on has 0. Edits do not change `updatedAt`, on which changes of the title build. They are not in the audit trail.
+
+People write through a WebSocket at `GET …/pages/{pageId}/live`, one for each open page. Several can write at once and offline. The content is a
+[Yjs](https://docs.yjs.dev) document with the root `default`, as Tiptap's Collaboration extension uses it.
+
+**Messages.** Each is one binary frame: a type as a variable-length integer, then the content. The types and encodings are those of
+y-websocket with Yjs updates in format V1, and the authentication and acknowledgement of Hocuspocus without its document name.
+
+| Type | Message | Direction | Content |
+| --- | --- | --- | --- |
+| 0 | Sync | both | y-protocols sync step 1 (0), step 2 (1) or update (2) |
+| 1 | Awareness | both | y-protocols awareness update |
+| 2 | Authentication | to the server | 0 and the access token |
+| 2 | Authentication | to the client | 2 and `read-write` or `readonly` |
+| 8 | Status | to the client | 1 for a stored edit. 0 and a reason as a string for a refused one |
+
+1. The client sends its access token within 5 seconds and before anything else. The token belongs there only, never in the address.
+2. The server answers with the scope. It asks an editor for what it lacks with step 1.
+3. The client sends its own step 1 and its awareness state, and gets step 2 with what it lacks.
+4. An editor answers the step 1 of the server with step 2, and only then sends updates.
+5. The server answers each step 2 and update of the client with one status, in the order in which they came.
+
+**Saved or not.** An edit counts as unsaved until its status 1, which means that PostgreSQL has committed it. When a connection ends, treat edits
+without a status as unsaved. The next step 2 carries them again, and one that is stored already changes nothing.
+
+**Refused.** After a status 0 the server refuses every update until it gets a step 2 with everything it lacks. Compute that from the vector of its
+last step 1. The document of the client keeps what was refused.
+
+| Reason | Meaning | What a client does |
+| --- | --- | --- |
+| `READ_ONLY` | The user may not edit the page now, or its project is archived | Shows it as unsaved. A new scope follows, and with `read-write` a step 1 |
+| `RESYNC` | The server lacks an earlier edit | Sends step 2, at the latest when the server asks for it |
+| `INVALID_CONTENT` | The page would have something that the editor does not know | Says that it cannot be saved. Undo it and send step 2, or load the page again |
+| `PAGE_TOO_LARGE` | The page would take more than `PAGE_MAX_SIZE_KB` | Says so. Sends step 2 after the user deleted something |
+| `CLIENT_ID_TAKEN` | The Yjs client ID belongs to another author of the page | Copies what is unsaved into a document of its own |
+
+- The server sends the scope again whenever it changes. Make the editor read-only with `readonly`.
+- Send a new access token on the open connection before the former one expires. The answer is the scope. The token has to belong to the same session
+  and identity.
+- An awareness state keeps its `cursor` only. The server adds `user` with the `id`, `name` and `color` of the session, so nobody can pose as another.
+  There are no profile pictures. Raise the clock of the own state after a reconnect, or the others ignore it. Readers take part too.
+- A client ID belongs for good to whoever wrote under it first on a page. Yjs would take the edits of a second one for repeats and drop them.
+- `biz.pageNodes` and `biz.pageMarks` list the nodes, marks and attributes that a page can have. An extension of the editor needs an entry there first.
+- Join the keystrokes of about 50 ms into one update. Each is a transaction.
+
+| Close code | Meaning | What a client does |
+| --- | --- | --- |
+| 4400 | A message has no meaning, or an update cannot be read | Nothing: this is a mistake in the client |
+| 4401 | No valid access token in time, it expired, or it belongs to another session or identity | Refresh the token and connect again |
+| 4403 | The session ended, changed its identity, or lost the account | Connect again only with a token issued afterwards |
+| 4404 | The user may not view the page, it is in the Trash, or there is none | Close the page |
+| 4408 | The client reads too slowly | Connect again |
+| 4409 | Another user holds the Yjs client ID of an awareness state | Connect again with a new document |
+| 4429 | The user has 20 pages open on this replica, or the connection sent more than `PAGE_MESSAGE_LIMIT` | Connect again after a minute. What is unsaved goes with the next step 2 |
+| 4503 | The server stops, or cannot reach the database | Connect again after a growing, random delay |
+| 1009 | A message is longer than `PAGE_MAX_SIZE_KB` and 64 KiB, or than 16 KiB before the authentication | Says that the edit is too large |
+
+**Storage.** `page_updates` holds numbered updates and `page_documents` a snapshot of the earlier ones. The rights and the session are checked in the
+transaction that stores an edit, so a revocation that is committed stops every later one, even when Redis is down. Nobody gets an edit before it is
+committed. Other replicas learn from `live:changes` that a page has a new revision and read it from PostgreSQL. Every 5 seconds a replica compares its open
+pages with the database, for lost announcements and expired sessions. `live:presence` carries participants, which nothing stores.
+
+`biz.PageContents` is how the rest of the application gets at the content. `Read` returns it at one revision. `Write` makes another content current as one
+more change, which open editors receive. It leaves the blocks alone that stay the same at the beginning and at the end. `internal/document` is the only
+package that knows the Yjs library.
 
 #### Trash
 
@@ -2037,6 +2107,10 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `TRASH_CLEANUP_INTERVAL` | `1h` | How often expired deletions are looked for, 1s–24h |
 | `REMINDER_DISPATCH_INTERVAL` | `1s` | How often [reminders](#reminders) that are due are looked for, 1s–1h |
 | `NOTIFICATION_INTERVAL` | `1m` | How often [due dates](#approaching-due-dates) and [digests](#notification-settings) are looked for, 1s–1h |
+| `PAGE_MAX_SIZE_KB` | `2048` | What the document of one [page](#writing-on-pages) can hold, 16–16384 |
+| `PAGE_MESSAGE_LIMIT` | `600/10s` | Messages of one connection to a page: edits and moves of the cursor |
+| `PAGE_COMPACT_AFTER` | `500` | How many edits a page gathers before a worker joins them, 1–100000 |
+| `PAGE_UPKEEP_INTERVAL` | `2s` | How often pages with new edits are looked for, 1s–1h |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
@@ -2221,7 +2295,7 @@ by the caller is kept). Log lines written with a request or job context
 include `request_id`, `trace_id` and `span_id`, and incoming W3C
 `traceparent` headers continue the caller's trace. No telemetry backend
 is needed to start. A connection for [live updates](#live-updates) counts as one short request
-of the operation `live`, and its end is a debug line.
+of the operation `live`, one to a [page](#writing-on-pages) as `page_live`, and its end is a debug line.
 
 Set OTEL_EXPORTER_OTLP_ENDPOINT to an OTLP/HTTP collector to export
 traces; it is empty, so disabled, by default. The standard `OTEL_*`
@@ -2230,7 +2304,8 @@ variables such as OTEL_TRACES_SAMPLER and OTEL_SERVICE_NAME also apply.
 METRICS_ENABLED serves Prometheus metrics at `/metrics`: request rate,
 latency and outcome by transport and operation (`server_requests_total`,
 `server_request_duration_seconds`) and background jobs
-(`jobs_total`, `job_duration_seconds`). A scrape needs
+(`jobs_total`, `job_duration_seconds`). `page_edits_total` counts the edits of open pages as
+`stored`, `duplicate`, `refused` or `error`. A scrape needs
 `Authorization: Bearer <METRICS_TOKEN>` or must come directly, not
 through a proxy, from METRICS_ALLOWED_NETWORKS. Production defaults to
 disabled and loopback only; keep METRICS_TOKEN in the environment.
@@ -2558,6 +2633,13 @@ Every `TRASH_CLEANUP_INTERVAL` a worker looks in PostgreSQL for [deletions](#tra
 and hands their IDs to Redis. The task locks the workspace, checks again and purges in one transaction. A
 repeated task therefore does nothing, and a lost one is replaced in the next round. An archived project is no
 deletion and never expires. `jobs_total` counts the tasks as `trash_purge`.
+
+### Upkeep of pages
+
+Every `PAGE_UPKEEP_INTERVAL` a worker looks in PostgreSQL for [pages](#writing-on-pages) with new edits and hands their IDs to Redis. The task
+brings the text for searches up to date. Once a page has `PAGE_COMPACT_AFTER` edits, it also joins them into a snapshot, after it checked
+that the snapshot has the same content. People can write meanwhile. A repeated task does no harm, and a lost one is replaced in the next round.
+Joining drops deleted text for good, and `revision` stays. `jobs_total` counts the tasks as `page_upkeep`.
 
 ### Cleanup of the object storage
 

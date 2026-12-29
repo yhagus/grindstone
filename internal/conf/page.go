@@ -14,7 +14,7 @@ func loadPages(cfg *Config, lookup func(string) string) error {
 	}
 	cfg.PageMaxBytes = int32(size) << 10
 	if cfg.PageMessages, err = parseLimit(lookup("PAGE_MESSAGE_LIMIT")); err != nil {
-		return errors.New("PAGE_MESSAGE_LIMIT must be <limit>/<duration>, for example 300/10s")
+		return errors.New("PAGE_MESSAGE_LIMIT must be <limit>/<duration>, for example 600/10s")
 	}
 	after, err := strconv.ParseInt(lookup("PAGE_COMPACT_AFTER"), 10, 32)
 	if err != nil || after < 1 || after > 100000 {

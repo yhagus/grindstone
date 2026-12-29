@@ -32,7 +32,9 @@ Multiple authors can edit a page at once. Show participant avatars and named, co
 
 Keep automatic snapshots and manually named versions with configurable retention. Users can compare versions. Restoring an earlier version creates a new revision so later edits remain recoverable within the retention period.
 
-Users can create workspace and project templates from existing pages. For example, the team can use its Business Requirements document as a starting point for each feature.
+Users can create workspace and project templates from existing pages. For example, the team can use its Business Requirements document as a starting point for each feature. A page from a template is an independent copy with attachments of its own. Whoever may update the workspace or the project manages its templates, and whoever may create a page there can use them.
+
+A page stores only the IDs of the users, pages, work items and files to which it refers. Each reader asks the API for the names, which answers with what they may see at that moment and says of the rest only that it is not available.
 
 ## Discussions
 

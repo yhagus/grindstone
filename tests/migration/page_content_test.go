@@ -259,7 +259,7 @@ func (s team) requireReferences(t *testing.T, token string, p wikiPage, want ...
 
 func testPageReferences(t *testing.T, a identityAdmin) {
 	s, other := a.newWorkplace(t, "content-references", "REFER"), a.newPageTeam(t, "content-references-other")
-	docs, internal := s.team.folder(t, s.project, "Docs", ""), s.team.folder(t, s.project, "Internal", "")
+	docs, internal := s.folder(t, s.project, "Docs", ""), s.folder(t, s.project, "Internal", "")
 	guest := s.roles(t)["Guest"]
 	readerID, reader := s.member(t, "content-reader")
 	s.assign(t, docs.ID, readerID, guest)

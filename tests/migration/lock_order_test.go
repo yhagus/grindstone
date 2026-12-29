@@ -439,6 +439,34 @@ func testLockOrder(t *testing.T) {
 				}
 			}
 		})
+		// Disabling a Staff identity pauses the timer that somebody else changes.
+		t.Run("the end of a Staff identity and a change of its timer", func(t *testing.T) {
+			s := a.newTimedWorkplace(t, fmt.Sprintf("timing-host-%d", round), "TIMED")
+			for _, archives := range []bool{false, true} {
+				for _, endFirst := range []bool{false, true} {
+					id, token := s.member(t, fmt.Sprintf("timing-%t-%t-%d", archives, endFirst, round), s.roles(t)["Member"])
+					item := s.newItem(t, s.list.ID, "Ship", "")
+					timer := s.startTimer(t, token, item.ID, "", 201, "")
+					end := request("PUT", "users/"+id+"/identities/staff", enabledBody(false), a.token, 200)
+					change := request("POST", s.path("work-items/"+item.ID+"/archive"), `{"updatedAt":"`+written(item.UpdatedAt)+`"}`, s.owner, 200)
+					if !archives {
+						status := 200
+						if endFirst {
+							status = 409 // The pause is newer than what the change started from.
+						}
+						change = request("PATCH", s.path("work-items/"+item.ID+"/time-entries/"+timer.ID), `{"updatedAt":"`+written(timer.UpdatedAt)+`","description":"Review"}`, s.owner, status)
+					}
+					if endFirst {
+						meet(t, "time_entries", timer.ID, end, change)
+					} else {
+						meet(t, "time_entries", timer.ID, change, end)
+					}
+					if left := s.time(t, s.owner, item.ID, "").Items; len(left) != 1 || left[0].State != "paused" {
+						t.Errorf("the time is %+v, want a paused timer", left)
+					}
+				}
+			}
+		})
 		// The user owns the cycle and chose its work items.
 		t.Run("the end of an account and a change of its cycle", func(t *testing.T) {
 			s := a.newTeam(t, fmt.Sprintf("cycle-host-%d", round))

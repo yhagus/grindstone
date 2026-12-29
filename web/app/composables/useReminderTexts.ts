@@ -14,15 +14,23 @@ export function useReminderTexts(): ReminderTexts {
   return {
     nameReminder({ note, source }) {
       if (note) return note;
-      return source?.item ? nameWorkItem(source.item) : messages.value.about.nothing;
+      if (source?.item) return nameWorkItem(source.item);
+      return source?.page?.title ?? messages.value.about.nothing;
     },
     describeSource(source) {
       const { about } = messages.value;
       if (!source) return about.nothing;
       const isComment = source.kind === "comment";
-      if (!source.item) return isComment ? about.unavailableComment : about.unavailableWorkItem;
-      const item = nameWorkItem(source.item);
-      return isComment ? about.comment(item) : about.workItem(item);
+      if (source.item) {
+        const item = nameWorkItem(source.item);
+        return isComment ? about.comment(item) : about.workItem(item);
+      }
+      if (source.page) {
+        const { title } = source.page;
+        return isComment ? about.commentOnPage(title) : about.page(title);
+      }
+      if (isComment) return about.unavailableComment;
+      return source.kind === "page" ? about.unavailablePage : about.unavailableWorkItem;
     },
   };
 }

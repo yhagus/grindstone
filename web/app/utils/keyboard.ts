@@ -67,6 +67,12 @@ export function nameModifiedPress(key: string): string[] {
   return [hasCommandKey() ? "⌘" : "Ctrl", key.toUpperCase()];
 }
 
+/** The keys that comment on the selected text of a page. */
+export function nameCommentKey(): string {
+  const [modifier] = nameModifiedPress("");
+  return `${modifier}+Alt+M`;
+}
+
 function hasCommandKey(): boolean {
   return /^(Mac|iPhone|iPad)/.test(navigator.platform);
 }

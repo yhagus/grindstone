@@ -11,8 +11,10 @@ const { nameSource } = useInboxTexts();
 const { canCreate, openCreation } = useWorkItemCreation();
 
 const source = computed((): ConversionSource | undefined => {
-  const { item, comment } = props.notification;
-  return item && comment ? { itemId: item.id, commentId: comment.id } : undefined;
+  const { item, page, comment } = props.notification;
+  if (!comment) return undefined;
+  if (item) return { itemId: item.id, commentId: comment.id };
+  return page && { pageId: page.id, commentId: comment.id };
 });
 </script>
 

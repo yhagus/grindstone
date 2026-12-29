@@ -50,7 +50,7 @@ export function useReminderSession(workspaceId: string): ReminderSessionControl 
   /** Fields that lack what the API would not miss, or not say. */
   const missing = ref<readonly (keyof ReminderInput)[]>([]);
   /** The IDs stay here when the source is no longer available, so that the API refuses it. */
-  let target: { itemId: string; commentId?: string } | undefined;
+  let target: { itemId?: string; pageId?: string; commentId?: string } | undefined;
 
   const hasInput = computed(() => {
     const { note, localTime } = session.value?.start ?? input.value;
@@ -64,7 +64,11 @@ export function useReminderSession(workspaceId: string): ReminderSessionControl 
       note: reminder?.note ?? "",
       localTime: reminder ? toLocalDateTime(reminder.remindAt, timeZone) : "",
     };
-    target = source?.item && { itemId: source.item.id, commentId: source.comment?.id };
+    target = source && {
+      itemId: source.item?.id,
+      pageId: source.page?.id,
+      commentId: source.comment?.id,
+    };
     saved.value = undefined;
     error.value = undefined;
     missing.value = [];
@@ -134,27 +138,37 @@ export function useReminderSession(workspaceId: string): ReminderSessionControl 
   }
 
   /** Asks whether the user can still see what the open form names. */
-  async function checkSource(itemId: string): Promise<void> {
+  async function checkSource({ item, page }: ReminderSource): Promise<void> {
     try {
-      await unwrap(
-        $api.GET("/api/v1/workspaces/{workspaceId}/work-items/{itemId}", {
-          params: { path: { workspaceId, itemId } },
-        }),
-      );
+      if (item) {
+        const params = { path: { workspaceId, itemId: item.id } };
+        await unwrap($api.GET("/api/v1/workspaces/{workspaceId}/work-items/{itemId}", { params }));
+      } else if (page) {
+        const params = { path: { workspaceId, pageId: page.id } };
+        await unwrap($api.GET("/api/v1/workspaces/{workspaceId}/pages/{pageId}", { params }));
+      }
     } catch (failure) {
-      if (isUnavailableAddress(failure) && session.value?.source?.item?.id === itemId) hideSource();
+      const isStillOpen = findSourceId() === (item ?? page)?.id;
+      if (isUnavailableAddress(failure) && isStillOpen) hideSource();
     }
   }
 
+  function findSourceId(): string | undefined {
+    const { item, page } = session.value?.source ?? {};
+    return (item ?? page)?.id;
+  }
+
   useLiveUpdates(
-    () => (session.value?.source?.item ? workspaceId : undefined),
+    () => (findSourceId() ? workspaceId : undefined),
     (message) => {
-      const itemId = session.value?.source?.item?.id;
-      if (!itemId) return;
-      if (message.type === "work_items" && message.removed.includes(itemId)) hideSource();
+      const source = session.value?.source;
+      const id = findSourceId();
+      if (!source || !id) return;
+      const hasRemoved = message.type === "work_items" || message.type === "pages";
+      if (hasRemoved && message.removed.includes(id)) hideSource();
       const isAnythingChanged =
         message.type === "refresh" || (message.type === "subscribed" && !message.isFirst);
-      if (isAnythingChanged) void checkSource(itemId);
+      if (isAnythingChanged) void checkSource(source);
     },
   );
 

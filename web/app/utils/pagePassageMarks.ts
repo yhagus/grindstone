@@ -74,13 +74,20 @@ export const PagePassageMarks = Extension.create({
     /** Where each passage is in the Yjs document, by its ID. */
     const anchors = new Map<string, PassageAnchor>();
 
-    function show(marks: readonly PassageMark[], before: MarksState, state: EditorState): MarksState {
+    function show(
+      marks: readonly PassageMark[],
+      before: MarksState,
+      state: EditorState,
+    ): MarksState {
       const passages = marks.map((mark): TrackedPassage => {
         const known = before.passages.find(({ mark: { id } }) => id === mark.id);
         const isKnown = known?.mark.start === mark.start && known.mark.end === mark.end;
         if (isKnown && known.range) return { mark, range: known.range };
+        const range = toRange(state, mark);
+        // The API can be behind the edits of the user.
+        if (!range && known?.range) return { mark, range: known.range };
         anchors.set(mark.id, { start: mark.start, end: mark.end });
-        return { mark, range: toRange(state, mark) };
+        return { mark, range };
       });
       for (const id of anchors.keys()) {
         if (!marks.some((mark) => mark.id === id)) anchors.delete(id);
@@ -89,7 +96,7 @@ export const PagePassageMarks = Extension.create({
     }
 
     function follow(transaction: Transaction, before: MarksState, state: EditorState): MarksState {
-      const isOfOthers = isRemote(transaction);
+      const isOfOthers = isChangeOfOthers(transaction);
       let { outdated } = before;
       const passages = before.passages.map((passage): TrackedPassage => {
         const { mark, range: former, lostText } = passage;
@@ -136,7 +143,8 @@ export const PagePassageMarks = Extension.create({
   },
 });
 
-function isRemote(transaction: Transaction): boolean {
+/** Whether the Yjs document brought the change, as it does for the edits of others and for undo. */
+export function isChangeOfOthers(transaction: Transaction): boolean {
   const change: { isChangeOrigin?: boolean } | undefined = transaction.getMeta(ySyncPluginKey);
   return change?.isChangeOrigin ?? false;
 }

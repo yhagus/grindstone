@@ -30,12 +30,12 @@ export interface CreationSession {
   /** What the user entered on top of all that. */
   entered: Partial<NewWorkItem>;
   notice?: HappenedNotice;
-  /** The comment that becomes the work item, if one does. */
-  conversion?: CommentConversionRequest;
+  /** The comment or passage that becomes the work item, if one does. */
+  conversion?: ConversionRequest;
   /** The keys of the work items that came from the comment before. */
   formerKeys?: readonly string[];
   /**
-   * Why the comment cannot become a work item. "gone" is final, and nothing that it said is left here then.
+   * Why the comment or passage cannot become a work item. "gone" is final, and nothing that it said is left here then.
    * "forbidden" is what the last attempt found, and the next one can succeed.
    */
   conversionRefusal?: ConversionRefusal;
@@ -98,7 +98,7 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
   const { tree } = useWorkspaceTree();
   const openEntry = useOpenTreeEntry();
   const createdItem = useCreatedWorkItem();
-  const { readSource, toValues } = useCommentConversion(workspaceId);
+  const { readSource } = useCommentConversion(workspaceId);
 
   const session = shallowRef<CreationSession>();
   const opening = shallowRef<Opening>();
@@ -166,14 +166,14 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
     }
   }
 
-  async function openComment(request: CreationRequest, source: ConversionSource): Promise<void> {
+  async function openSource(request: CreationRequest, source: ConversionSource): Promise<void> {
     const current: Opening = { request };
     opening.value = current;
     try {
       const changesBefore = sourceAccess.countChanges();
       const state = await readSource(source);
       if (opening.value !== current) return;
-      if (sourceAccess.countChanges() !== changesBefore) return openComment(request, source);
+      if (sourceAccess.countChanges() !== changesBefore) return openSource(request, source);
       if ("refusal" in state) {
         opening.value = { ...current, conversionRefusal: state.refusal };
         return;
@@ -181,9 +181,9 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
       start({
         listId: request.listId ?? findOfferedListId(),
         templateId: "",
-        given: { ...toValues(state.comment), ...request.values },
-        conversion: { ...source, conversionKey: createConversionKey() },
-        formerKeys: state.comment.convertedItems.map(({ key }) => key),
+        given: { ...state.values, ...request.values },
+        conversion: { source, conversionKey: createConversionKey() },
+        formerKeys: state.formerKeys,
       });
       opening.value = undefined;
     } catch (failure) {
@@ -200,7 +200,7 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
     readSource: () =>
       session.value?.conversionRefusal === "gone"
         ? undefined
-        : (session.value?.conversion ?? opening.value?.request.source),
+        : (session.value?.conversion?.source ?? opening.value?.request.source),
     async check() {
       try {
         if ((await findConversionRefusal()) === "gone") loseSource();
@@ -212,7 +212,7 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
     onLost: loseSource,
   });
 
-  /** Takes away what the form has from the comment. What the user made of it is their own. */
+  /** Takes away what the form has from the comment or passage. What the user made of it is their own. */
   function loseSource(): void {
     if (!session.value) return;
     const given = keepFields(
@@ -222,16 +222,17 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
     update({ given, formerKeys: [], conversionRefusal: "gone" });
   }
 
-  /** Why the comment of the open form cannot become a work item now, if that is so. */
+  /** Why the comment or passage of the open form cannot become a work item now, if that is so. */
   async function findConversionRefusal(): Promise<ConversionRefusal | undefined> {
     const { conversion, round } = session.value ?? {};
     if (!conversion) return undefined;
-    const state = await readSource(conversion);
+    const state = await readSource(conversion.source);
     return session.value?.round === round && "refusal" in state ? state.refusal : undefined;
   }
 
-  /** Finds out whether the comment, and not the values or the list, is why the API refused. */
+  /** Finds out whether the comment or passage, and not the values or the list, is why the API refused. */
   async function explainConversionRefusal(refusal: unknown): Promise<void> {
+    if (rejectedFields(refusal).includes("passage")) return loseSource();
     if (!isRefusal(refusal, "NOT_FOUND") && !isRefusal(refusal, "AUTH_FORBIDDEN")) return;
     try {
       const reason = await findConversionRefusal();
@@ -347,7 +348,7 @@ export function useWorkItemCreationSession(workspaceId: string): WorkItemCreatio
       createsAnother.value = false;
       const { listId = findOfferedListId(), values = {}, draftId, source } = asked;
       if (draftId) return openDraft(draftId);
-      if (source) return openComment(asked, source);
+      if (source) return openSource(asked, source);
       start({ listId, templateId: "", given: values });
     },
     end,

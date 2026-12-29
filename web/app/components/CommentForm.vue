@@ -5,7 +5,7 @@ import { commentMessages } from "~/messages/comments";
 
 /**
  * Writes a comment, a reply or an edit, whose text is the draft at `place`. The files that the user chooses are
- * attached to the work item, and the text then refers to them. After a refusal, the text stays.
+ * attached to the work item or page, and the text then refers to them. After a refusal, the text stays.
  */
 const props = defineProps<{
   place: DraftPlace;
@@ -26,9 +26,8 @@ defineSlots<{ default?(controls: { submit: () => Promise<void>; isSending: boole
 
 const messages = useMessages(commentMessages);
 const { describeApiError } = useApiErrorMessages();
-const { workspaceId, openItem, readItem, drafts, attachments, openAttachment, announce } =
-  useDiscussionContext();
-const { files } = attachments;
+const { workspaceId, subject, drafts, openAttachment, announce } = useDiscussionContext();
+const { files } = subject.attachments;
 const field = useTemplateRef("field");
 const fileInput = useTemplateRef("fileInput");
 const reasonId = useId();
@@ -39,8 +38,8 @@ const body = computed({
 });
 
 const { uploads, remainingLimits, add, retry, cancel } = useAttachmentUploads(
-  attachments,
-  () => openItem.reload(),
+  subject.attachments,
+  () => subject.reloadFiles(),
   (file) => field.value?.insertAttachment(file),
 );
 const isUploading = computed(() => uploads.value.some(({ state }) => isUploadRunning(state)));
@@ -61,16 +60,16 @@ watch(body, () => {
 
 const fieldProblem = computed(() => {
   if (isEmptyRefused.value) return messages.value.write.empty;
-  return rejectedFields(error.value).includes("body")
-    ? messages.value.write.refusedReference
-    : undefined;
+  if (!rejectedFields(error.value).includes("body")) return undefined;
+  const { refusedReference, refusedPageReference } = messages.value.write;
+  return subject.kind === "page" ? refusedPageReference : refusedReference;
 });
 const problem = computed(() => {
   if (!error.value || props.blocked || fieldProblem.value) return undefined;
   // The slot says so, with what is saved now.
   if (isRefusal(error.value, "COMMENT_CHANGED") && props.isContested) return undefined;
   if (isRefusal(error.value, "AUTH_FORBIDDEN")) return messages.value.write.forbidden;
-  return describeApiError(error.value);
+  return subject.explainRefusal?.(error.value) ?? describeApiError(error.value);
 });
 
 async function submitText(): Promise<void> {
@@ -103,6 +102,8 @@ function discard(): void {
   emit("closed");
 }
 
+defineExpose({ focus: () => field.value?.focus() });
+
 /** The editor makes a line break of the same keys, so this comes first. */
 function handleKeydown(event: KeyboardEvent): void {
   if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || isComposing(event)) return;
@@ -134,7 +135,7 @@ function handleKeydown(event: KeyboardEvent): void {
       :is-disabled="isSending"
       :mentions="mentions"
       :attachments="[...(references ?? []), ...(files ?? [])]"
-      :mention-place="{ workspaceId, listId: readItem().listId }"
+      :mention-place="{ workspaceId, listId: subject.readListId() }"
       :files="files ?? []"
       :open-attachment="openAttachment"
     />

@@ -49,6 +49,14 @@ make -C prototypes/collaboration test     # the scenarios, with real editors in 
 make -C prototypes/collaboration compare  # two Go implementations of Yjs on the same documents
 ```
 
+`compare` includes `TestRandomDocuments`, which has to pass before every upgrade of the library. It makes
+1,000 random pages in Yjs. For others, or more:
+
+```sh
+cd prototypes/collaboration/compare
+RANDOM_SEED=5001 RANDOM_DOCUMENTS=2000 go test -count=1 -v -run '^TestRandomDocuments$' .
+```
+
 They need Docker, Go, a C compiler, Node.js 22 or later and pnpm. One scenario:
 
 ```sh

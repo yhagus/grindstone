@@ -1,14 +1,28 @@
 package compare
 
-import "github.com/reearth/ygo/crdt"
+import (
+	"slices"
+
+	"github.com/reearth/ygo/crdt"
+)
 
 // Reearth is github.com/reearth/ygo.
-type Reearth struct{}
+type Reearth struct {
+	// KeepFormats turns off that Yjs tidies formats after a change of somebody else.
+	KeepFormats bool
+}
 
 type reearthDocument struct{ doc *crdt.Doc }
 
-func (Reearth) New() Document                          { return reearthDocument{crdt.New()} }
+// New implements Library.
+func (l Reearth) New() Document {
+	return reearthDocument{crdt.New(crdt.WithFormatCleanup(!l.KeepFormats))}
+}
+
+// Merge implements Library.
 func (Reearth) Merge(updates [][]byte) ([]byte, error) { return crdt.MergeUpdatesV1(updates...) }
+
+// Diff implements Library.
 func (Reearth) Diff(update, vector []byte) ([]byte, error) {
 	decoded, err := crdt.DecodeStateVectorV1(vector)
 	if err != nil {
@@ -18,6 +32,20 @@ func (Reearth) Diff(update, vector []byte) ([]byte, error) {
 }
 
 func (d reearthDocument) Apply(update []byte) error { return crdt.ApplyUpdateV1(d.doc, update, nil) }
+
+func (d reearthDocument) Record(update []byte) ([]byte, error) {
+	var changes [][]byte
+	stop := d.doc.OnUpdate(func(change []byte, _ any) { changes = append(changes, slices.Clone(change)) })
+	defer stop()
+	if err := d.Apply(update); err != nil {
+		return nil, err
+	}
+	if len(changes) == 0 {
+		return nil, nil
+	}
+	return crdt.MergeUpdatesV1(changes...)
+}
+
 func (d reearthDocument) Pending() bool {
 	stats := d.doc.PendingStats()
 	return stats.Items > 0 || stats.DeleteRanges > 0

@@ -44,8 +44,10 @@ type SavedView struct {
 	// The positions that the caller cannot use now, such as definition.filter.all.0.condition.field.
 	Problems []string `protobuf:"bytes,10,rep,name=problems,proto3" json:"problems,omitempty"`
 	// Whether the caller may change and delete the view.
-	CanEdit       bool                   `protobuf:"varint,11,opt,name=can_edit,json=canEdit,proto3" json:"can_edit,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	CanEdit   bool                   `protobuf:"varint,11,opt,name=can_edit,json=canEdit,proto3" json:"can_edit,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Whether the place is My Work of the caller, instead of any above.
+	InMyWork      bool `protobuf:"varint,13,opt,name=in_my_work,json=inMyWork,proto3" json:"in_my_work,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -164,6 +166,13 @@ func (x *SavedView) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *SavedView) GetInMyWork() bool {
+	if x != nil {
+		return x.InMyWork
+	}
+	return false
+}
+
 // SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show
 // the result. Settings that only one layout has go into SavedViewOptions.
 type SavedViewDefinition struct {
@@ -179,7 +188,9 @@ type SavedViewDefinition struct {
 	// without a choice.
 	Properties *PropertyKeys `protobuf:"bytes,6,opt,name=properties,proto3,oneof" json:"properties,omitempty"`
 	// Absent when no layout has a setting.
-	Options       *SavedViewOptions `protobuf:"bytes,7,opt,name=options,proto3,oneof" json:"options,omitempty"`
+	Options *SavedViewOptions `protobuf:"bytes,7,opt,name=options,proto3,oneof" json:"options,omitempty"`
+	// my_work of the query. Absent for none.
+	MyWork        *string `protobuf:"bytes,8,opt,name=my_work,json=myWork,proto3,oneof" json:"my_work,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -263,6 +274,13 @@ func (x *SavedViewDefinition) GetOptions() *SavedViewOptions {
 	return nil
 }
 
+func (x *SavedViewDefinition) GetMyWork() string {
+	if x != nil && x.MyWork != nil {
+		return *x.MyWork
+	}
+	return ""
+}
+
 // SavedViewOptions has a message for each layout with settings of its own. They stay while
 // the view has another layout, and one that nobody chose is absent.
 type SavedViewOptions struct {
@@ -337,9 +355,11 @@ type ListSavedViewsRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	// At most one of project_id, folder_id and list_id.
-	ProjectId     *string `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
-	FolderId      *string `protobuf:"bytes,3,opt,name=folder_id,json=folderId,proto3,oneof" json:"folder_id,omitempty"`
-	ListId        *string `protobuf:"bytes,4,opt,name=list_id,json=listId,proto3,oneof" json:"list_id,omitempty"`
+	ProjectId *string `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
+	FolderId  *string `protobuf:"bytes,3,opt,name=folder_id,json=folderId,proto3,oneof" json:"folder_id,omitempty"`
+	ListId    *string `protobuf:"bytes,4,opt,name=list_id,json=listId,proto3,oneof" json:"list_id,omitempty"`
+	// True for My Work, without the three above. Its views are personal.
+	InMyWork      *bool `protobuf:"varint,5,opt,name=in_my_work,json=inMyWork,proto3,oneof" json:"in_my_work,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -402,6 +422,13 @@ func (x *ListSavedViewsRequest) GetListId() string {
 	return ""
 }
 
+func (x *ListSavedViewsRequest) GetInMyWork() bool {
+	if x != nil && x.InMyWork != nil {
+		return *x.InMyWork
+	}
+	return false
+}
+
 type ListSavedViewsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// In the order of the caller. Those that they did not arrange come last, the oldest first.
@@ -456,9 +483,11 @@ type CreateSavedViewRequest struct {
 	ListId    *string `protobuf:"bytes,4,opt,name=list_id,json=listId,proto3,oneof" json:"list_id,omitempty"`
 	Name      string  `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
 	// Personal without a choice.
-	Visibility    *string              `protobuf:"bytes,6,opt,name=visibility,proto3,oneof" json:"visibility,omitempty"`
-	Layout        string               `protobuf:"bytes,7,opt,name=layout,proto3" json:"layout,omitempty"`
-	Definition    *SavedViewDefinition `protobuf:"bytes,8,opt,name=definition,proto3" json:"definition,omitempty"`
+	Visibility *string              `protobuf:"bytes,6,opt,name=visibility,proto3,oneof" json:"visibility,omitempty"`
+	Layout     string               `protobuf:"bytes,7,opt,name=layout,proto3" json:"layout,omitempty"`
+	Definition *SavedViewDefinition `protobuf:"bytes,8,opt,name=definition,proto3" json:"definition,omitempty"`
+	// True for My Work, without the three above. Its views are personal.
+	InMyWork      *bool `protobuf:"varint,9,opt,name=in_my_work,json=inMyWork,proto3,oneof" json:"in_my_work,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -549,14 +578,23 @@ func (x *CreateSavedViewRequest) GetDefinition() *SavedViewDefinition {
 	return nil
 }
 
+func (x *CreateSavedViewRequest) GetInMyWork() bool {
+	if x != nil && x.InMyWork != nil {
+		return *x.InMyWork
+	}
+	return false
+}
+
 type ReplaceSavedViewOrderRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	// At most one of project_id, folder_id and list_id.
-	ProjectId     *string  `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
-	FolderId      *string  `protobuf:"bytes,3,opt,name=folder_id,json=folderId,proto3,oneof" json:"folder_id,omitempty"`
-	ListId        *string  `protobuf:"bytes,4,opt,name=list_id,json=listId,proto3,oneof" json:"list_id,omitempty"`
-	Ids           []string `protobuf:"bytes,5,rep,name=ids,proto3" json:"ids,omitempty"`
+	ProjectId *string  `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
+	FolderId  *string  `protobuf:"bytes,3,opt,name=folder_id,json=folderId,proto3,oneof" json:"folder_id,omitempty"`
+	ListId    *string  `protobuf:"bytes,4,opt,name=list_id,json=listId,proto3,oneof" json:"list_id,omitempty"`
+	Ids       []string `protobuf:"bytes,5,rep,name=ids,proto3" json:"ids,omitempty"`
+	// True for My Work, without the three above. Its views are personal.
+	InMyWork      *bool `protobuf:"varint,6,opt,name=in_my_work,json=inMyWork,proto3,oneof" json:"in_my_work,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -624,6 +662,13 @@ func (x *ReplaceSavedViewOrderRequest) GetIds() []string {
 		return x.Ids
 	}
 	return nil
+}
+
+func (x *ReplaceSavedViewOrderRequest) GetInMyWork() bool {
+	if x != nil && x.InMyWork != nil {
+		return *x.InMyWork
+	}
+	return false
 }
 
 type GetSavedViewRequest struct {
@@ -1215,7 +1260,7 @@ var File_api_workspace_v1_saved_view_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_saved_view_proto_rawDesc = "" +
 	"\n" +
-	"!api/workspace/v1/saved_view.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a api/workspace/v1/work_item.proto\x1a(api/workspace/v1/work_item_display.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc1\x03\n" +
+	"!api/workspace/v1/saved_view.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a api/workspace/v1/work_item.proto\x1a(api/workspace/v1/work_item_display.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdf\x03\n" +
 	"\tSavedView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
@@ -1235,8 +1280,10 @@ const file_api_workspace_v1_saved_view_proto_rawDesc = "" +
 	" \x03(\tR\bproblems\x12\x19\n" +
 	"\bcan_edit\x18\v \x01(\bR\acanEdit\x129\n" +
 	"\n" +
-	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\b\n" +
-	"\x06_owner\"\xab\x03\n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1c\n" +
+	"\n" +
+	"in_my_work\x18\r \x01(\bR\binMyWorkB\b\n" +
+	"\x06_owner\"\xae\x04\n" +
 	"\x13SavedViewDefinition\x12\x1e\n" +
 	"\x05query\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\x05query\x12\x1a\n" +
 	"\barchived\x18\x02 \x01(\bR\barchived\x12A\n" +
@@ -1246,11 +1293,15 @@ const file_api_workspace_v1_saved_view_proto_rawDesc = "" +
 	"\n" +
 	"properties\x18\x06 \x01(\v2\x1e.api.workspace.v1.PropertyKeysH\x01R\n" +
 	"properties\x88\x01\x01\x12A\n" +
-	"\aoptions\x18\a \x01(\v2\".api.workspace.v1.SavedViewOptionsH\x02R\aoptions\x88\x01\x01B\t\n" +
+	"\aoptions\x18\a \x01(\v2\".api.workspace.v1.SavedViewOptionsH\x02R\aoptions\x88\x01\x01\x12u\n" +
+	"\amy_work\x18\b \x01(\tBW\xbaHTrRR\x05todayR\aoverdueR\bupcomingR\vno_due_dateR\acreatedR\n" +
+	"subscribedR\tdelegatedR\tcompletedH\x03R\x06myWork\x88\x01\x01B\t\n" +
 	"\a_filterB\r\n" +
 	"\v_propertiesB\n" +
 	"\n" +
-	"\b_options\"\xce\t\n" +
+	"\b_optionsB\n" +
+	"\n" +
+	"\b_my_work\"\xce\t\n" +
 	"\x10SavedViewOptions\x12U\n" +
 	"\vspreadsheet\x18\x01 \x01(\v2..api.workspace.v1.SavedViewOptions.SpreadsheetH\x00R\vspreadsheet\x88\x01\x01\x12L\n" +
 	"\bcalendar\x18\x02 \x01(\v2+.api.workspace.v1.SavedViewOptions.CalendarH\x01R\bcalendar\x88\x01\x01\x12C\n" +
@@ -1282,20 +1333,23 @@ const file_api_workspace_v1_saved_view_proto_rawDesc = "" +
 	"\f_spreadsheetB\v\n" +
 	"\t_calendarB\b\n" +
 	"\x06_ganttB\v\n" +
-	"\t_timeline\"\xe5\x01\n" +
+	"\t_timeline\"\x97\x02\n" +
 	"\x15ListSavedViewsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12,\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\tprojectId\x88\x01\x01\x12*\n" +
 	"\tfolder_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x01R\bfolderId\x88\x01\x01\x12&\n" +
-	"\alist_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\x06listId\x88\x01\x01B\r\n" +
+	"\alist_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\x06listId\x88\x01\x01\x12!\n" +
+	"\n" +
+	"in_my_work\x18\x05 \x01(\bH\x03R\binMyWork\x88\x01\x01B\r\n" +
 	"\v_project_idB\f\n" +
 	"\n" +
 	"_folder_idB\n" +
 	"\n" +
-	"\b_list_id\"K\n" +
+	"\b_list_idB\r\n" +
+	"\v_in_my_work\"K\n" +
 	"\x16ListSavedViewsResponse\x121\n" +
-	"\x05items\x18\x01 \x03(\v2\x1b.api.workspace.v1.SavedViewR\x05items\"\xf9\x03\n" +
+	"\x05items\x18\x01 \x03(\v2\x1b.api.workspace.v1.SavedViewR\x05items\"\xab\x04\n" +
 	"\x16CreateSavedViewRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12,\n" +
 	"\n" +
@@ -1310,25 +1364,31 @@ const file_api_workspace_v1_saved_view_proto_rawDesc = "" +
 	"\x06layout\x18\a \x01(\tB:\xbaH7r5R\x04listR\x05boardR\bcalendarR\vspreadsheetR\x05ganttR\btimelineR\x06layout\x12E\n" +
 	"\n" +
 	"definition\x18\b \x01(\v2%.api.workspace.v1.SavedViewDefinitionR\n" +
-	"definitionB\r\n" +
+	"definition\x12!\n" +
+	"\n" +
+	"in_my_work\x18\t \x01(\bH\x04R\binMyWork\x88\x01\x01B\r\n" +
 	"\v_project_idB\f\n" +
 	"\n" +
 	"_folder_idB\n" +
 	"\n" +
 	"\b_list_idB\r\n" +
-	"\v_visibility\"\x92\x02\n" +
+	"\v_visibilityB\r\n" +
+	"\v_in_my_work\"\xc4\x02\n" +
 	"\x1cReplaceSavedViewOrderRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12,\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\tprojectId\x88\x01\x01\x12*\n" +
 	"\tfolder_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x01R\bfolderId\x88\x01\x01\x12&\n" +
 	"\alist_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\x06listId\x88\x01\x01\x12$\n" +
-	"\x03ids\x18\x05 \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xc8\x01\x18\x01\"\x05r\x03\xb0\x01\x01R\x03idsB\r\n" +
+	"\x03ids\x18\x05 \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xc8\x01\x18\x01\"\x05r\x03\xb0\x01\x01R\x03ids\x12!\n" +
+	"\n" +
+	"in_my_work\x18\x06 \x01(\bH\x03R\binMyWork\x88\x01\x01B\r\n" +
 	"\v_project_idB\f\n" +
 	"\n" +
 	"_folder_idB\n" +
 	"\n" +
-	"\b_list_id\"Q\n" +
+	"\b_list_idB\r\n" +
+	"\v_in_my_work\"Q\n" +
 	"\x13GetSavedViewRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\aview_id\x18\x02 \x01(\tR\x06viewId\"\xc8\x03\n" +

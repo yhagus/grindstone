@@ -137,6 +137,17 @@ openapiOptions:
       option: {responses: *empty}
     - method: api.auth.v1.SessionService.RevokeOtherSessions
       option: {responses: *empty}
+    - method: api.auth.v1.PushService.SavePushSubscription
+      option:
+        description: >-
+          Lets the browser of this session receive notifications by Web Push, instead of any subscription it had. Send the endpoint and the keys of
+          PushSubscription.toJSON(), without its other members. The subscription ends with the session, and with one of another session for the same
+          endpoint. Fails with 409 PUSH_UNAVAILABLE while the installation has no key for push.
+        responses: *empty
+    - method: api.auth.v1.PushService.DeletePushSubscription
+      option:
+        description: Ends the subscription of the browser of this session. Repeating it changes nothing.
+        responses: *empty
     - method: api.auth.v1.SessionService.RevokeUserSession
       option: {responses: *empty}
     - method: api.auth.v1.UserService.CreateUser
@@ -553,6 +564,167 @@ openapiOptions:
           and a transfer that started by then may finish. Needs work_item.view on the work item now, also for an archived one. Answers
           404 NOT_FOUND for a file that is not complete, and fails with 503 SERVICE_UNAVAILABLE without object storage, while
           that does not answer and when it lacks the bytes.
+    - method: api.workspace.v1.CommentService.ListCommentThreads
+      option:
+        description: >-
+          Lists the discussion of a work item: the pinned threads first, and otherwise the newest first, each with its 5 latest replies.
+          Needs work_item.view there. canComment and the other rights take into account that nothing changes while the work item or
+          its project is archived. Answers 404 NOT_FOUND for a work item that the caller may not view.
+    - method: api.workspace.v1.CommentService.GetCommentThread
+      option:
+        description: >-
+          Shows the thread of a comment: with up to 10 replies on each side of the comment when it is a reply, and with the latest
+          replies when it started the thread. Needs work_item.view.
+    - method: api.workspace.v1.CommentService.ListCommentReplies
+      option:
+        description: >-
+          Lists replies of a thread, the oldest first. previousCursor of a page leads to the ones before it, and nextCursor to the ones
+          after it. Needs work_item.view. Answers 404 NOT_FOUND for a comment that did not start a thread.
+    - method: api.workspace.v1.CommentService.CreateComment
+      option:
+        description: >-
+          Starts a thread, or replies in the one of threadId, and tells the history of the work item. Needs work_item.view and comment.create. Fails
+          with 400 VALIDATION_FAILED on body when it mentions somebody who cannot view the work item or refers to something else
+          than a completed file of it, on threadId for something else than the start of a thread there, and with 409 PROJECT_ARCHIVED or
+          WORK_ITEM_ARCHIVED.
+        responses:
+          "201": {description: The comment was written., schema: {jsonSchema: {ref: .api.workspace.v1.CommentView}}}
+    - method: api.workspace.v1.CommentService.UpdateComment
+      option:
+        description: >-
+          Gives a comment another body. Needs comment.create for one's own comment, and comment.moderate for any other. References that the body had already
+          may stay. Fails with 409 COMMENT_CHANGED when the body changed after the edit started, and otherwise as the
+          creation does.
+    - method: api.workspace.v1.CommentService.DeleteComment
+      option:
+        description: >-
+          Deletes a comment with its text and reactions, and tells the history of the work item. The replies in its thread stay below an
+          empty comment with isDeleted, which goes with the last of them. Needs what an edit needs. Fails with 409 PROJECT_ARCHIVED or
+          WORK_ITEM_ARCHIVED.
+        responses: *empty
+    - method: api.workspace.v1.CommentService.AddCommentReaction
+      option:
+        description: >-
+          Adds a reaction of the caller to a comment. Repeating it changes nothing. Needs work_item.view and comment.create. Fails
+          with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.RemoveCommentReaction
+      option:
+        description: >-
+          Takes a reaction of the caller away. Repeating it changes nothing. Needs what adding it needs, and fails like that.
+    - method: api.workspace.v1.CommentService.PinCommentThread
+      option:
+        description: >-
+          Puts a thread before those that are not pinned. Repeating it changes nothing. Needs comment.moderate. Answers 404 NOT_FOUND for a reply and a
+          deleted comment. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.UnpinCommentThread
+      option:
+        description: Puts a pinned thread back among the others. Repeating it changes nothing. Needs what pinning needs, and fails like that.
+    - method: api.workspace.v1.CommentService.ResolveCommentThread
+      option:
+        description: >-
+          Marks a thread as resolved and tells the history of the work item. Repeating it changes nothing. The thread still takes replies. Needs
+          comment.create for a thread that the caller started, and comment.moderate for any other. Fails with 409 PROJECT_ARCHIVED or
+          WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.ReopenCommentThread
+      option:
+        description: Opens a resolved thread again. Repeating it changes nothing. Needs what resolving needs, and fails like that.
+    - method: api.workspace.v1.CommentService.AssignComment
+      option:
+        description: >-
+          Asks one person to follow the comment up, instead of whoever was asked before, and tells them in their inbox and the history of the work
+          item. They follow the work item then, unless they stopped. Repeating it changes nothing. Needs comment.create. Fails with 400 VALIDATION_FAILED on userId for
+          anybody but a member with an enabled Staff identity who may view the work item, without telling why, and with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.UnassignComment
+      option:
+        description: >-
+          Ends the assignment of a comment and tells the history of the work item. Without one it changes nothing. Needs comment.create, and fails with
+          409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.CompleteCommentAssignment
+      option:
+        description: >-
+          Marks the assignment of a comment as done and tells the history of the work item. The thread, the notification and the work item stay as they are.
+          Repeating it changes nothing. Needs comment.create or to be the assignee. Answers 404 NOT_FOUND for a comment without an assignment,
+          and fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED.
+    - method: api.workspace.v1.CommentService.ReopenCommentAssignment
+      option:
+        description: Opens a completed assignment again. Repeating it changes nothing. Needs what completing needs, and fails like that.
+    - method: api.workspace.v1.CommentService.ConvertComment
+      option:
+        description: >-
+          Creates a work item from a comment and links the two. Needs a view of the comment, comment.create there or to be the assignee, and everything that the
+          creation of a work item needs in the list, whose checks and failures apply. Without a description the new work item gets the body of the comment, which
+          needs work_item.edit_field for the description. A reference that leads nowhere at the new work item, such as one to a file, becomes its label. Repeating the request with its conversionKey, also at the same
+          time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Another key creates another work item. The
+          assignment, the thread and the notifications stay as they are, and a failure changes nothing. Fails with 409 PROJECT_ARCHIVED or WORK_ITEM_ARCHIVED for
+          the comment as well.
+        responses:
+          "201": {description: "The work item was created, by this request or by an earlier one with the key.", schema: {jsonSchema: {ref: .api.workspace.v1.WorkItemView}}}
+    - method: api.workspace.v1.WorkItemService.FollowWorkItem
+      option:
+        description: >-
+          Gives the caller the updates of a work item in their inbox. Whoever creates it, is assigned to it or to a comment, comments on it or is mentioned
+          there follows it already, unless they stopped. Repeating it changes nothing. Needs work_item.view, also for an archived work item.
+    - method: api.workspace.v1.WorkItemService.UnfollowWorkItem
+      option:
+        description: >-
+          Ends the updates and replies of a work item for the caller, until they follow it again. Assignments and mentions still arrive. Repeating it
+          changes nothing. Needs work_item.view.
+    - method: api.workspace.v1.ReminderService.ListReminders
+      option:
+        description: >-
+          Lists the reminders of the caller in the workspace that did not arrive yet, the next one first. nextCursor leads on. Nobody else can read them, administrators
+          included. A source that the caller cannot reach now shows only its kind, and the note stays.
+    - method: api.workspace.v1.ReminderService.CreateReminder
+      option:
+        description: >-
+          Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that
+          it repeats the first counts. source names a work item that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with
+          400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source.
+        responses:
+          "201": {description: The reminder was set., schema: {jsonSchema: {ref: .api.workspace.v1.Reminder}}}
+    - method: api.workspace.v1.ReminderService.UpdateReminder
+      option:
+        description: >-
+          Changes the given members, and the moment only with localTime or timeZone. An empty source ends the link. Fails with 409 REMINDER_DELIVERED once the reminder
+          arrived, and otherwise as the creation does.
+    - method: api.workspace.v1.ReminderService.CancelReminder
+      option:
+        description: Removes a reminder, which then never arrives. Fails with 409 REMINDER_DELIVERED once it arrived.
+        responses:
+          "204": {description: The reminder was cancelled.}
+    - method: api.workspace.v1.InboxService.ListInboxEntries
+      option:
+        description: >-
+          Lists the notifications of the caller in the workspace as entries: those about one thread together, and the others about one work item. Each
+          holds the ones that are in the view. nextCursor leads on up to the moment asOf, so what arrives meanwhile moves no page. Only what the
+          caller may view now is there: a notification whose source is out of reach, in the Trash or deleted is missing here and in every count. Only a reminder stays, without its source.
+    - method: api.workspace.v1.InboxService.GetInboxCounts
+      option:
+        description: Counts the unread notifications of each view, without those whose source the caller may not view now.
+    - method: api.workspace.v1.InboxService.UpdateInbox
+      option:
+        description: >-
+          Marks notifications as read or unread, sets them aside until a moment, or archives them, and the opposite. Name single ones, or whole entries as far as
+          they are in the view and arrived until the moment asOf of the list. Leaves out what the caller does not find. Changes neither work items nor
+          discussions, and nobody else's inbox. Answers the new counts.
+    - method: api.workspace.v1.InboxService.MarkInboxRead
+      option:
+        description: Marks everything in the view as read that arrived until the moment asOf of the list, and answers the new counts. What came later stays unread.
+    - method: api.workspace.v1.NotificationSettingsService.GetNotificationSettings
+      option:
+        description: >-
+          Shows how the caller wants to hear of events in the workspace, with the default for what they never chose, and which channels the
+          installation offers besides the inbox. Reminders are not among the events: they always arrive in the inbox.
+    - method: api.workspace.v1.NotificationSettingsService.UpdateNotificationSettings
+      option:
+        description: >-
+          Changes the given parts and leaves the others as they are. Each group of events in the list is replaced as a whole. A choice for a channel
+          that the installation does not offer is kept and has no effect.
+    - method: api.workspace.v1.NotificationSettingsService.ReplaceProjectNotificationSettings
+      option:
+        description: >-
+          Replaces every choice of the caller for one project. A group that is not in the list follows the choice for the workspace, so an empty list ends
+          all of them. Answers 404 NOT_FOUND for a project that the caller does not reach.
     - method: api.workspace.v1.ProjectWorkItemService.GetWorkItemSettings
       option:
         description: >-
@@ -832,7 +1004,7 @@ openapiOptions:
           Finds work items by an expression over standard and custom fields, with an order, groups and pages, and changes nothing.
           Me, relative dates and access are those of the caller at this moment. A field that the caller may not view on a work item
           counts as having no value there, in the filter, the order, the groups and all counts, and so does a reference to a work item
-          that they may not view. itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that
+          that they may not view. myWork, itemIds and schedule narrow the work items like the filter, for the total, the groups and the pages too: an ID that
           does not match or that the caller may not view is just missing, and a hidden date is none, so a work item with only hidden dates is undated. With fields, the work items have the values of these custom fields. With groupLimit, every group
           comes with its first work items and a nextCursor of its own. Send nextCursor as cursor with the same query for the next page. Fails with 400
           VALIDATION_FAILED on each wrong part of the expression at once, such as filter.all.0.condition.field for a field that does not exist,
@@ -840,6 +1012,13 @@ openapiOptions:
           value that it cannot have. It fails on sorts.0.field, groupBy, group and fields.0 likewise, on projectId, folderId and listId for more than one
           place, on schedule for neither days nor undated or both, on schedule.from and schedule.to for a day that does not exist, a range that ends
           before it begins and one of more than 400 days, on groupLimit without groupBy or with group or cursor, and on cursor for one of another query or caller. A place that the caller does not reach holds nothing for them.
+    - method: api.workspace.v1.WorkItemService.GetMyWorkCounts
+      option:
+        description: >-
+          Counts the work items in each group of the personal work of the caller. A query with the name of a group in myWork finds them. The day is
+          the present one in the time zone of their preferences, or in timeZone while these leave it to the device. A work item with a due date that the
+          caller may not view counts in noDueDate, and one with hidden assignees counts as assigned to nobody. Fails with 400 VALIDATION_FAILED on
+          timeZone for an unknown one.
     - method: api.workspace.v1.WorkItemService.CreateWorkItem
       option:
         description: >-
@@ -952,8 +1131,8 @@ openapiOptions:
     - method: api.workspace.v1.SavedViewService.ListSavedViews
       option:
         description: >-
-          Lists the saved views of a project, folder or list, or of the workspace without any of them: the shared ones and the personal ones of
-          the caller. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over
+          Lists the saved views of a project, folder or list, of My Work, or of the workspace without any of them: the shared ones and the personal ones of
+          the caller. My Work has only personal ones. They come in the order of the caller, and those that the caller did not arrange last, the oldest first. A view is a tab over
           work items and gives access to none. Run its definition as a query, which finds only what the caller may view. Answers
           404 NOT_FOUND for a place that the caller does not reach.
     - method: api.workspace.v1.SavedViewService.CreateSavedView
@@ -963,7 +1142,7 @@ openapiOptions:
           reaches the place. Every field in the definition has to be one that the caller may view. Otherwise it fails with 400
           VALIDATION_FAILED on each wrong position at once, such as definition.filter.all.0.condition.field, definition.sorts.0.field,
           definition.groupBy, definition.properties.0, definition.options.spreadsheet.columnWidths.<key> and definition.options.gantt.links.0.kindId. It also fails on definition for more than 64 KiB, on projectId, folderId and listId for more
-          than one place, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.
+          than one place, on inMyWork together with any of these, on visibility for a shared view in My Work, on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.
         responses:
           "201": {description: The view was created., schema: {jsonSchema: {ref: .api.workspace.v1.SavedView}}}
     - method: api.workspace.v1.SavedViewService.ReplaceSavedViewOrder
@@ -984,7 +1163,7 @@ openapiOptions:
           list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds
           it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation.
           Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED
-          on visibility to make a view personal whose owner left the workspace.
+          on visibility to make a view personal whose owner left the workspace, or to share one in My Work.
     - method: api.workspace.v1.SavedViewService.DuplicateSavedView
       option:
         description: >-
@@ -1560,6 +1739,84 @@ openapiOptions:
       option: {jsonSchema: {required: [canEdit, groups]}}
     - message: api.workspace.v1.Relationships.Group
       option: {jsonSchema: {required: [key, kindId, direction, name, relationships, hiddenCount]}}
+    - message: api.workspace.v1.TextMention
+      option: {jsonSchema: {required: [userId, name]}}
+    - message: api.workspace.v1.TextAttachment
+      option: {jsonSchema: {required: [attachmentId, name]}}
+    - message: api.workspace.v1.CommentView
+      option: {jsonSchema: {required: [id, threadId, body, mentions, attachments, reactions, isEdited, isDeleted, canEdit, canDelete, canReact, createdAt, updatedAt, convertedItems, canAssign, canComplete, canConvert]}}
+    - message: api.workspace.v1.CommentView.Assignment
+      option: {jsonSchema: {required: [assignee, assignedAt]}}
+    - message: api.workspace.v1.CommentView.ConvertedItem
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.WorkItemView.SourceComment
+      option: {jsonSchema: {required: [id, threadId, itemId, itemKey, itemTitle]}}
+    - message: api.workspace.v1.AssignCommentRequest
+      option: {jsonSchema: {required: [userId]}}
+    - message: api.workspace.v1.ConvertCommentRequest
+      option: {jsonSchema: {required: [conversionKey, listId, title]}}
+    - message: api.workspace.v1.CommentView.Reaction
+      option: {jsonSchema: {required: [reaction, count, isMine]}}
+    - message: api.workspace.v1.CommentReplies
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.CommentThread
+      option: {jsonSchema: {required: [comment, replies, replyCount, isPinned, canPin, canResolve]}}
+    - message: api.workspace.v1.ListCommentThreadsResponse
+      option: {jsonSchema: {required: [items, canComment]}}
+    - message: api.workspace.v1.CreateCommentRequest
+      option: {jsonSchema: {required: [body]}}
+    - message: api.workspace.v1.UpdateCommentRequest
+      option: {jsonSchema: {required: [updatedAt, body]}}
+    - message: api.workspace.v1.WorkItemSubscription
+      option: {jsonSchema: {required: [isFollowing]}}
+    - message: api.workspace.v1.Notification
+      option: {jsonSchema: {required: [id, kind, excerpt, isRead, isArchived, createdAt]}}
+    - message: api.workspace.v1.Notification.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.Notification.Comment
+      option: {jsonSchema: {required: [id, threadId]}}
+    - message: api.workspace.v1.Notification.Change
+      option: {jsonSchema: {required: [kind, fields]}}
+    - message: api.workspace.v1.Notification.Change.ChangedField
+      option: {jsonSchema: {required: [key]}}
+    - message: api.workspace.v1.Reminder
+      option: {jsonSchema: {required: [id, note, localTime, timeZone, remindAt, createdAt]}}
+    - message: api.workspace.v1.Reminder.Source
+      option: {jsonSchema: {required: [kind, isAvailable]}}
+    - message: api.workspace.v1.Reminder.Source.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.Reminder.Source.Comment
+      option: {jsonSchema: {required: [id, threadId, excerpt]}}
+    - message: api.workspace.v1.ListRemindersResponse
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.CreateReminderRequest
+      option: {jsonSchema: {required: [localTime, timeZone]}}
+    - message: api.workspace.v1.InboxEntry
+      option: {jsonSchema: {required: [groupKey, count, unreadCount, notifications]}}
+    - message: api.workspace.v1.MyWorkCounts
+      option: {jsonSchema: {required: [today, overdue, upcoming, noDueDate, created, subscribed, delegated, completed]}}
+    - message: api.workspace.v1.InboxCounts
+      option: {jsonSchema: {required: [all, unread, mentions, replies, assignedComments, assignedWorkItems, reminders, snoozed, archived]}}
+    - message: api.workspace.v1.NotificationSettings
+      option: {jsonSchema: {required: [channels, events, projects, digestHour, timeZone]}}
+    - message: api.workspace.v1.NotificationSettings.Channels
+      option: {jsonSchema: {required: [email, push]}}
+    - message: api.workspace.v1.NotificationSettings.ProjectOverride
+      option: {jsonSchema: {required: [projectId, name, events]}}
+    - message: api.workspace.v1.EventDelivery
+      option: {jsonSchema: {required: [event, inbox, email, push]}}
+    - message: api.workspace.v1.QuietHours
+      option: {jsonSchema: {required: [from, until]}}
+    - message: api.workspace.v1.ReplaceProjectNotificationSettingsRequest
+      option: {jsonSchema: {required: [events]}}
+    - message: api.auth.v1.SavePushSubscriptionRequest
+      option: {jsonSchema: {required: [endpoint, keys]}}
+    - message: api.auth.v1.SavePushSubscriptionRequest.Keys
+      option: {jsonSchema: {required: [p256dh, auth]}}
+    - message: api.workspace.v1.ListInboxEntriesResponse
+      option: {jsonSchema: {required: [items]}}
+    - message: api.workspace.v1.MarkInboxReadRequest
+      option: {jsonSchema: {required: [until]}}
     - message: api.workspace.v1.Attachments
       option: {jsonSchema: {required: [items, canAdd]}}
     - message: api.workspace.v1.Attachments.Limits
@@ -1649,7 +1906,7 @@ openapiOptions:
     - message: api.workspace.v1.UpdateWorkItemDraftRequest
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.SavedView
-      option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, layout, definition, problems, canEdit, updatedAt]}}
+      option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, inMyWork, layout, definition, problems, canEdit, updatedAt]}}
     - message: api.workspace.v1.CreateSavedViewRequest
       option: {jsonSchema: {required: [name, layout]}}
     - message: api.workspace.v1.SavedViewOptions.DrawnLink
@@ -1898,7 +2155,7 @@ openapiOptions:
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, page.view, page.create,
-          comment.create, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          comment.create, comment.moderate, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
       option: *workspacePermission
@@ -2099,7 +2356,9 @@ openapiOptions:
           transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow.
           linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way.
           archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own.
-        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored]
+          commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned,
+          comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
+        enum: [created, updated, transitioned, status_replaced, linked, unlinked, attached, parent_changed, moved, archived, unarchived, deleted, restored, commented, comment_deleted, thread_resolved, thread_reopened, comment_assigned, comment_unassigned, comment_assignment_completed, comment_assignment_reopened, comment_converted]
     - field: api.workspace.v1.WorkItemActivity.FieldChange.field
       option: {description: "status, or the key of a field. relationship in an entry that is linked or unlinked, attachments in one that is attached, and list, project and key in one that is moved."}
     - field: api.workspace.v1.WorkItemActivity.FieldChange.before
@@ -3267,6 +3526,362 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteRelationshipKindRequest.kind_id
       option: *uuid
+    - field: api.workspace.v1.FollowWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.FollowWorkItemRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UnfollowWorkItemRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnfollowWorkItemRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListRemindersRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReminderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateReminderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateReminderRequest.reminder_id
+      option: *uuid
+    - field: api.workspace.v1.CancelReminderRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CancelReminderRequest.reminder_id
+      option: *uuid
+    - field: api.workspace.v1.Reminder.id
+      option: *uuid
+    - field: api.workspace.v1.Reminder.Source.Item.id
+      option: *uuid
+    - field: api.workspace.v1.Reminder.Source.Comment.id
+      option: *uuid
+    - field: api.workspace.v1.Reminder.Source.Comment.thread_id
+      option: *uuid
+    - field: api.workspace.v1.ReminderTarget.item_id
+      option: *uuid
+    - field: api.workspace.v1.ReminderTarget.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ListInboxEntriesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetInboxCountsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateInboxRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateInboxRequest.notification_ids
+      option: *uuid
+    - field: api.workspace.v1.MarkInboxReadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetNotificationSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateNotificationSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceProjectNotificationSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceProjectNotificationSettingsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.NotificationSettings.ProjectOverride.project_id
+      option: *uuid
+    - field: api.workspace.v1.NotificationSettings.channels
+      option: {description: The channels that the installation offers besides the inbox.}
+    - field: api.workspace.v1.NotificationSettings.Channels.push_public_key
+      option: {description: "The applicationServerKey for which a browser subscribes, in URL-safe Base64. Absent without push."}
+    - field: api.workspace.v1.NotificationSettings.events
+      option: {description: Every group of events with the choice for the whole workspace.}
+    - field: api.workspace.v1.NotificationSettings.projects
+      option: {description: "The projects with choices of their own, as far as the caller reaches them now. Each has only the groups with a choice there."}
+    - field: api.workspace.v1.NotificationSettings.quiet_hours
+      option: {description: "Mail and push messages that would leave at once wait until these hours are over. The inbox and the digest do not. Absent for none."}
+    - field: api.workspace.v1.NotificationSettings.digest_hour
+      option: {description: "The hour from 0 to 23 at which the daily digest leaves."}
+    - field: api.workspace.v1.NotificationSettings.time_zone
+      option: {description: "The time zone in which the hours are: that of the preferences, else the latest one of the device, else UTC."}
+    - field: api.workspace.v1.EventDelivery.event
+      option:
+        description: >-
+          assignments are those of work items and comments, and due_dates tell assignees the day before the due date. followed_items is any other change of a
+          work item that the caller follows.
+        enum: [assignments, mentions, replies, status_changes, due_dates, followed_items]
+    - field: api.workspace.v1.EventDelivery.inbox
+      option: {description: "False mutes the events. Then no channel carries them."}
+    - field: api.workspace.v1.EventDelivery.email
+      option: {description: "daily collects them for the digest.", enum: ["off", immediate, daily]}
+    - field: api.workspace.v1.EventDelivery.push
+      option: {enum: ["off", immediate]}
+    - field: api.workspace.v1.QuietHours.from
+      option: {description: "HH:MM in the time zone of the caller."}
+    - field: api.workspace.v1.QuietHours.until
+      option: {description: "HH:MM in the time zone of the caller. Before from for hours that pass midnight."}
+    - field: api.workspace.v1.UpdateNotificationSettingsRequest.quiet_hours
+      option: {description: "Sets the quiet hours, or ends them without hours."}
+    - field: api.workspace.v1.UpdateNotificationSettingsRequest.time_zone
+      option: {description: "The IANA time zone of the device. It counts while the preferences leave the time zone to the device."}
+    - field: api.workspace.v1.Notification.due_date
+      option: {description: "The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one."}
+    - field: api.workspace.v1.Notification.id
+      option: *uuid
+    - field: api.workspace.v1.Notification.Item.id
+      option: *uuid
+    - field: api.workspace.v1.Notification.Comment.id
+      option: *uuid
+    - field: api.workspace.v1.Notification.Comment.thread_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.is_following
+      option: {description: Whether the caller follows the work item. Absent in a list of work items.}
+    - field: api.workspace.v1.Notification.kind
+      option:
+        description: >-
+          assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date
+          of a work item that is assigned to them. status is another status and
+          subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
+        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder]
+    - field: api.workspace.v1.Notification.actor
+      option: {description: "Absent once the account is deleted, and for what nobody did."}
+    - field: api.workspace.v1.Notification.item
+      option: {description: "The work item with its present key and title. Absent for a reminder that stands alone."}
+    - field: api.workspace.v1.Notification.comment
+      option: {description: The comment to open. Absent for what is about none.}
+    - field: api.workspace.v1.Notification.excerpt
+      option:
+        description: >-
+          Up to 200 characters of the comment, or of the description that mentions the caller, as it is now and without formatting. Empty for any other notification.
+    - field: api.workspace.v1.Notification.change
+      option: {description: The entry in the history of the work item that it is about. Absent for a reminder.}
+    - field: api.workspace.v1.Notification.Change.kind
+      option: {description: The kind of an entry in the history of a work item.}
+    - field: api.workspace.v1.Notification.Change.fields
+      option: {description: The changed fields that the caller may view now. Empty for a kind that says enough by itself.}
+    - field: api.workspace.v1.Notification.snoozed_until
+      option: {description: Absent unless the notification is set aside until then.}
+    - field: api.workspace.v1.Notification.reminder
+      option: {description: The reminder of the caller that arrived. Absent for any other kind.}
+    - field: api.workspace.v1.Reminder.note
+      option: {description: "Plain text, not Markdown. Empty without a note."}
+    - field: api.workspace.v1.Reminder.local_time
+      option: {description: "The date and time as the caller chose them, such as 2027-03-14T09:30. With remindAt it tells when a clock change moved it."}
+    - field: api.workspace.v1.Reminder.time_zone
+      option: {description: The IANA name of the time zone in which the time was chosen.}
+    - field: api.workspace.v1.Reminder.remind_at
+      option: {description: The moment of the reminder. It stays when the caller prefers another time zone later.}
+    - field: api.workspace.v1.Reminder.source
+      option: {description: What the reminder is about. Absent when it stands alone.}
+    - field: api.workspace.v1.Reminder.Source.kind
+      option: {enum: [work_item, comment]}
+    - field: api.workspace.v1.Reminder.Source.is_available
+      option: {description: "False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent."}
+    - field: api.workspace.v1.ListRemindersRequest.limit
+      option: {description: Reminders per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.CreateReminderRequest.local_time
+      option: {description: "The date and time without an offset, such as 2027-03-14T09:30. The moment has to be yet to come."}
+    - field: api.workspace.v1.CreateReminderRequest.time_zone
+      option: {description: The IANA name of the time zone in which the time counts.}
+    - field: api.workspace.v1.UpdateReminderRequest.source
+      option: {description: "Replaces what the reminder is about. {} ends the link."}
+    - field: api.workspace.v1.InboxEntry.group_key
+      option: {description: "Names the entry for a change of all of it. It stays the same."}
+    - field: api.workspace.v1.InboxEntry.count
+      option: {description: How many notifications of the view the entry holds.}
+    - field: api.workspace.v1.InboxEntry.notifications
+      option: {description: "The latest 5 of them, the newest first."}
+    - field: api.workspace.v1.ListInboxEntriesRequest.view
+      option: &inboxView
+        description: >-
+          all holds what is neither snoozed nor archived, and unread, mentions, replies, assigned_comments, assigned_work_items and reminders a part of that.
+          snoozed holds what is set aside until later, and archived what is put away. Defaults to all.
+        enum: [all, unread, mentions, replies, assigned_comments, assigned_work_items, reminders, snoozed, archived]
+    - field: api.workspace.v1.UpdateInboxRequest.view
+      option: *inboxView
+    - field: api.workspace.v1.MarkInboxReadRequest.view
+      option: *inboxView
+    - field: api.workspace.v1.ListInboxEntriesRequest.limit
+      option: {description: Entries per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListInboxEntriesResponse.as_of
+      option: {description: "The moment up to which the pages of this list reach. Send it as until, exactly as received. Absent in an empty view."}
+    - field: api.workspace.v1.UpdateInboxRequest.until
+      option: {description: "The asOf of the list that showed the groups. Without it their later notifications change as well. It does not concern notificationIds."}
+    - field: api.workspace.v1.UpdateInboxRequest.snooze
+      option: {description: "Sets aside until a later moment, or ends that without until."}
+    - field: api.workspace.v1.MarkInboxReadRequest.until
+      option: {description: "The asOf of the list that the caller saw, exactly as received."}
+    - field: api.workspace.v1.ListCommentThreadsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListCommentThreadsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.GetCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetCommentThreadRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.GetCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ListCommentRepliesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListCommentRepliesRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListCommentRepliesRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.CreateCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AddCommentReactionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AddCommentReactionRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.AddCommentReactionRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveCommentReactionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveCommentReactionRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.RemoveCommentReactionRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.PinCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PinCommentThreadRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.PinCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinCommentThreadRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UnpinCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ResolveCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ResolveCommentThreadRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ResolveCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentThreadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentThreadRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentThreadRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.CommentView.id
+      option: *uuid
+    - field: api.workspace.v1.CommentView.thread_id
+      option: *uuid
+    - field: api.workspace.v1.CreateCommentRequest.thread_id
+      option: *uuid
+    - field: api.workspace.v1.TextMention.user_id
+      option: *uuid
+    - field: api.workspace.v1.TextAttachment.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CommentView.Reaction.reaction
+      option: &commentReaction {enum: [thumbs_up, thumbs_down, smile, celebrate, confused, heart, rocket, eyes]}
+    - field: api.workspace.v1.AddCommentReactionRequest.reaction
+      option: *commentReaction
+    - field: api.workspace.v1.RemoveCommentReactionRequest.reaction
+      option: *commentReaction
+    - field: api.workspace.v1.CommentView.body
+      option: &commentBody
+        description: >-
+          Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>)
+          refers to a completed file of the work item. HTML in it is text.
+    - field: api.workspace.v1.CreateCommentRequest.body
+      option: *commentBody
+    - field: api.workspace.v1.UpdateCommentRequest.body
+      option: *commentBody
+    - field: api.workspace.v1.CommentView.author
+      option: {description: Absent once the account or the comment is deleted.}
+    - field: api.workspace.v1.CommentView.mentions
+      option: {description: "Those whom the body mentions and who may view the work item now, by their present names. Show no name for any other mention in the body."}
+    - field: api.workspace.v1.CommentView.attachments
+      option: {description: "The files of the work item to which the body refers."}
+    - field: api.workspace.v1.CommentView.is_deleted
+      option: {description: Whether only the place of the comment is left for its replies.}
+    - field: api.workspace.v1.UpdateCommentRequest.updated_at
+      option: {description: The updatedAt of the comment that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.CommentThread.resolved_at
+      option: {description: Absent unless the thread is resolved.}
+    - field: api.workspace.v1.CommentThread.resolved_by
+      option: {description: "Absent unless the thread is resolved, and once the account is deleted."}
+    - field: api.workspace.v1.AssignCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AssignCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.AssignCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.UnassignCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.CompleteCommentAssignmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CompleteCommentAssignmentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.CompleteCommentAssignmentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentAssignmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentAssignmentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ReopenCommentAssignmentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.comment_id
+      option: *uuid
+    - field: api.workspace.v1.AssignCommentRequest.user_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.conversion_key
+      option: {format: uuid, description: "Made by the client for one conversion. A repeated request with it answers the work item of the first one, whatever else it says."}
+    - field: api.workspace.v1.ConvertCommentRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.ConvertCommentRequest.type_id
+      option: *uuid
+    - field: api.workspace.v1.CommentView.ConvertedItem.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceComment.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceComment.thread_id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceComment.item_id
+      option: *uuid
+    - field: api.workspace.v1.CommentView.assignment
+      option: {description: "Who has to follow the comment up. Absent unless it is assigned."}
+    - field: api.workspace.v1.CommentView.Assignment.assigned_by
+      option: {description: Absent once the account is deleted.}
+    - field: api.workspace.v1.CommentView.Assignment.completed_at
+      option: {description: Absent while the follow-up is open.}
+    - field: api.workspace.v1.CommentView.converted_items
+      option: {description: "The work items that were created from the comment and that the caller may view, the oldest conversion first."}
+    - field: api.workspace.v1.CommentView.can_convert
+      option: {description: "Whether the caller may create a work item from the comment, in a list where they may create one."}
+    - field: api.workspace.v1.WorkItemView.source_comment
+      option: {description: "The comment from which the work item was created. Absent for any other one, when the caller may not view the work item with the comment, and in a list of work items. The comment may be deleted while its thread is there."}
+    - field: api.workspace.v1.ConvertCommentRequest.title
+      option: *itemTitle
+    - field: api.workspace.v1.ConvertCommentRequest.assignees
+      option: *itemAssignees
+    - field: api.workspace.v1.ConvertCommentRequest.custom_fields
+      option: *customValues
+    - field: api.workspace.v1.ConvertCommentRequest.description
+      option: {maxLength: 50000, description: "Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item becomes its label."}
+    - field: api.workspace.v1.ListCommentThreadsRequest.limit
+      option: {description: Threads per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListCommentRepliesRequest.limit
+      option: {description: Replies per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.WorkItemView.description_mentions
+      option: {description: "Those whom the description mentions and who may view the work item now, by their present names. Absent as the description is."}
+    - field: api.workspace.v1.WorkItemView.description_attachments
+      option: {description: "The files of the work item to which the description refers. Absent as the description is."}
     - field: api.workspace.v1.AttachmentView.id
       option: *uuid
     - field: api.workspace.v1.AttachmentView.Person.id
@@ -3419,6 +4034,10 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteWorkItemRequest.item_id
       option: *uuid
+    - field: api.workspace.v1.GetMyWorkCountsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.QueryWorkItemsRequest.my_work
+      option: &myWorkGroup {description: "A group of the personal work of the caller: assigned to them, open and due today, before or after it, or without a due date. Or open and created by them, followed by them, or assigned by them to somebody else. Or assigned to them and completed or cancelled.", enum: [today, overdue, upcoming, no_due_date, created, subscribed, delegated, completed]}
     - field: api.workspace.v1.QueryWorkItemsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.QueryWorkItemsRequest.project_id
@@ -3579,6 +4198,8 @@ openapiOptions:
       option: {description: "The positions that the caller cannot use now, such as definition.filter.all.0.condition.field."}
     - field: api.workspace.v1.SavedViewDefinition.group_by
       option: {description: "The key of a field of choices, people, dates or a checkbox. Empty for no groups."}
+    - field: api.workspace.v1.SavedViewDefinition.my_work
+      option: *myWorkGroup
     - field: api.workspace.v1.SavedViewDefinition.properties
       option: {description: "The keys of the fields to show, in this order, up to 250. Absent for those that the layout shows without a choice."}
     - field: api.workspace.v1.SavedViewDefinition.options

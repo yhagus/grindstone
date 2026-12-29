@@ -1,9 +1,6 @@
 /** How many files are on their way at once. The others wait. */
 const MOST_AT_ONCE = 3;
 
-/** The steps in which leaving would interrupt an upload. After a failure, there is nothing left to interrupt. */
-const RUNNING_STEPS: readonly UploadState["step"][] = ["waiting", "sending", "confirming"];
-
 interface AttachmentUploads {
   uploads: Readonly<ShallowRef<readonly AttachmentUpload[]>>;
   /** The limits for the next file, less the room for files that wait or that the API did not count yet. */
@@ -18,13 +15,13 @@ interface AttachmentUploads {
 
 /**
  * Sends files for the open work item, straight to the object storage, a few at a time. `onAttached` gets
- * the name of each file that is attached. Whatever is not attached when the
+ * each file that is attached. Whatever is not attached when the
  * calling component goes is cancelled, so ask the user before that.
  */
 export function useAttachmentUploads(
   attachments: WorkItemAttachments,
   openItem: OpenWorkItem,
-  onAttached: (name: string) => void,
+  onAttached: (file: RichTextName) => void,
 ): AttachmentUploads {
   const uploads = shallowRef<readonly OngoingUpload[]>([]);
   let lastId = 0;
@@ -54,13 +51,14 @@ export function useAttachmentUploads(
   /** The confirmation, an attempt to cancel and a new list can each find out first that the file is attached. */
   function settleAttached(upload: OngoingUpload): void {
     if (!isTracked(upload)) return;
-    onAttached(upload.file.name);
+    // An attachment keeps the ID of its reservation.
+    onAttached({ id: findReservation(upload) ?? "", name: upload.file.name });
     remove(upload);
     // The history has another entry. Unsaved edits stay on top of what this loads.
     void openItem.reload();
   }
 
-  // An attachment keeps the ID of its reservation, so a later answer can tell what became of an upload.
+  // A later answer can tell what became of an upload.
   watch(attachments.files, (files = []) => {
     const ids = new Set(files.map(({ id }) => id));
     for (const upload of uploads.value) {
@@ -116,9 +114,7 @@ export function useAttachmentUploads(
     }
   }
 
-  reportUnsavedEdits(
-    computed(() => uploads.value.some(({ state }) => RUNNING_STEPS.includes(state.step))),
-  );
+  reportUnsavedEdits(computed(() => uploads.value.some(({ state }) => isUploadRunning(state))));
   onScopeDispose(() => {
     const abandoned = uploads.value.filter(({ state }) => state.step !== "refused");
     uploads.value = [];

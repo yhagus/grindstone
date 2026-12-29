@@ -206,7 +206,7 @@ func (uc WorkItemUsecase) saveEdits(ctx context.Context, w WorkItemWriter, actor
 		if len(e.changes) == 0 {
 			continue
 		}
-		if err := w.UpdateWorkItem(ctx, e.after); err != nil {
+		if err := w.UpdateWorkItem(ctx, e.after, actor.UserID); err != nil {
 			return err
 		}
 		a, err := newItemActivity(e.kind, e.after, actor, e.changes)
@@ -256,7 +256,7 @@ func (uc WorkItemUsecase) edited(ctx context.Context, w WorkItemWriter, actor Ac
 		return WorkItem{}, err
 	}
 	custom := newItemFieldEditor(w, actor, before.fields)
-	custom.views, custom.hides, custom.keptAssigneeIDs = before.Views, before.hides, patch.keptAssigneeIDs
+	custom.views, custom.hides, custom.keptAssigneeIDs, custom.isWritten = before.Views, before.hides, patch.keptAssigneeIDs, true
 	return patch.valued(ctx, custom, place.fields(), settings, before.WorkItem, keys)
 }
 

@@ -42,6 +42,15 @@ const {
   reload: reloadTemplates,
 } = useOfferedTemplates(props.workspace.id, () => list.value?.id);
 
+/** The comment can go before anybody sends the form, so this stands above it and says why it cannot be sent. */
+const isSourceGone = computed(() => session.value?.conversionRefusal === "gone");
+/** What the API says about the comment counts more than what the form can tell from its refusal. */
+const refusalText = computed(() => {
+  if (isSourceGone.value) return "";
+  return session.value?.conversionRefusal && messages.value.conversion.refused.forbidden;
+});
+const formerKeys = computed(() => session.value?.formerKeys?.join(", ") ?? "");
+
 const anotherId = useId();
 const questionId = useId();
 const question = useTemplateRef("question");
@@ -177,7 +186,17 @@ function isExplainedByNotice(refusal: unknown): boolean {
       <AlertDescription>{{ messages.notices[notice.kind] }}</AlertDescription>
     </Alert>
 
-    <p v-if="tree && lists.length === 0" role="alert" class="text-sm">{{ messages.list.none }}</p>
+    <Alert v-if="isSourceGone" variant="destructive">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription>{{ messages.conversion.refused.gone }}</AlertDescription>
+    </Alert>
+    <p v-if="formerKeys" class="text-sm wrap-anywhere">
+      {{ messages.conversion.former(formerKeys) }}
+    </p>
+
+    <p v-if="tree && lists.length === 0" role="alert" class="text-sm">
+      {{ session.conversion ? messages.conversion.noList : messages.list.none }}
+    </p>
     <!-- Another list has a form of its own, which would not hear of a request that is on its way. -->
     <fieldset v-else :disabled="isBusy" class="max-w-xl min-w-0 space-y-5">
       <SelectField
@@ -236,20 +255,22 @@ function isExplainedByNotice(refusal: unknown): boolean {
       :start="session.start"
       :given="session.given"
       :draft-id="session.draft?.id"
+      :conversion="session.conversion"
+      :refusal-text="refusalText"
       :send-in-turn="creation.send"
-      :is-locked="isBusy || pendingTemplate !== undefined"
+      :is-locked="isBusy || pendingTemplate !== undefined || isSourceGone"
       :starts-at-title="startsAtTitle"
       :finish="(item) => creation.finish(item, templates ?? [])"
       @update:entered="creation.enter"
       @start-lost="creation.loseStart"
     >
-      <div class="flex items-center gap-2">
+      <div v-if="!session.conversion" class="flex items-center gap-2">
         <Checkbox :id="anotherId" v-model="createsAnother" />
         <Label :for="anotherId" class="touch-target">{{ messages.another }}</Label>
       </div>
     </WorkItemForm>
 
-    <div class="space-y-3 border-t pt-4">
+    <div v-if="!session.conversion" class="space-y-3 border-t pt-4">
       <p v-if="draftProblem" role="alert" class="text-sm text-destructive">{{ draftProblem }}</p>
       <div class="flex flex-wrap items-center gap-3">
         <Button

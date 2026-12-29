@@ -23,6 +23,7 @@ const (
 	WorkItemService_ListAssignableMembers_FullMethodName  = "/api.workspace.v1.WorkItemService/ListAssignableMembers"
 	WorkItemService_ListWorkItems_FullMethodName          = "/api.workspace.v1.WorkItemService/ListWorkItems"
 	WorkItemService_QueryWorkItems_FullMethodName         = "/api.workspace.v1.WorkItemService/QueryWorkItems"
+	WorkItemService_GetMyWorkCounts_FullMethodName        = "/api.workspace.v1.WorkItemService/GetMyWorkCounts"
 	WorkItemService_CreateWorkItem_FullMethodName         = "/api.workspace.v1.WorkItemService/CreateWorkItem"
 	WorkItemService_GetWorkItem_FullMethodName            = "/api.workspace.v1.WorkItemService/GetWorkItem"
 	WorkItemService_FindWorkItem_FullMethodName           = "/api.workspace.v1.WorkItemService/FindWorkItem"
@@ -33,6 +34,8 @@ const (
 	WorkItemService_UnarchiveWorkItem_FullMethodName      = "/api.workspace.v1.WorkItemService/UnarchiveWorkItem"
 	WorkItemService_ListSubItems_FullMethodName           = "/api.workspace.v1.WorkItemService/ListSubItems"
 	WorkItemService_ListWorkItemActivities_FullMethodName = "/api.workspace.v1.WorkItemService/ListWorkItemActivities"
+	WorkItemService_FollowWorkItem_FullMethodName         = "/api.workspace.v1.WorkItemService/FollowWorkItem"
+	WorkItemService_UnfollowWorkItem_FullMethodName       = "/api.workspace.v1.WorkItemService/UnfollowWorkItem"
 )
 
 // WorkItemServiceClient is the client API for WorkItemService service.
@@ -46,6 +49,8 @@ type WorkItemServiceClient interface {
 	ListWorkItems(ctx context.Context, in *ListWorkItemsRequest, opts ...grpc.CallOption) (*ListWorkItemsResponse, error)
 	// QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
 	QueryWorkItems(ctx context.Context, in *QueryWorkItemsRequest, opts ...grpc.CallOption) (*QueryWorkItemsResponse, error)
+	// GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+	GetMyWorkCounts(ctx context.Context, in *GetMyWorkCountsRequest, opts ...grpc.CallOption) (*MyWorkCounts, error)
 	CreateWorkItem(ctx context.Context, in *CreateWorkItemRequest, opts ...grpc.CallOption) (*WorkItemView, error)
 	GetWorkItem(ctx context.Context, in *GetWorkItemRequest, opts ...grpc.CallOption) (*WorkItemView, error)
 	// FindWorkItem finds a work item by a current or former key.
@@ -61,6 +66,9 @@ type WorkItemServiceClient interface {
 	UnarchiveWorkItem(ctx context.Context, in *UnarchiveWorkItemRequest, opts ...grpc.CallOption) (*WorkItemView, error)
 	ListSubItems(ctx context.Context, in *ListSubItemsRequest, opts ...grpc.CallOption) (*ListSubItemsResponse, error)
 	ListWorkItemActivities(ctx context.Context, in *ListWorkItemActivitiesRequest, opts ...grpc.CallOption) (*ListWorkItemActivitiesResponse, error)
+	// FollowWorkItem gives the caller the updates of a work item in their inbox.
+	FollowWorkItem(ctx context.Context, in *FollowWorkItemRequest, opts ...grpc.CallOption) (*WorkItemSubscription, error)
+	UnfollowWorkItem(ctx context.Context, in *UnfollowWorkItemRequest, opts ...grpc.CallOption) (*WorkItemSubscription, error)
 }
 
 type workItemServiceClient struct {
@@ -105,6 +113,16 @@ func (c *workItemServiceClient) QueryWorkItems(ctx context.Context, in *QueryWor
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(QueryWorkItemsResponse)
 	err := c.cc.Invoke(ctx, WorkItemService_QueryWorkItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) GetMyWorkCounts(ctx context.Context, in *GetMyWorkCountsRequest, opts ...grpc.CallOption) (*MyWorkCounts, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MyWorkCounts)
+	err := c.cc.Invoke(ctx, WorkItemService_GetMyWorkCounts_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -211,6 +229,26 @@ func (c *workItemServiceClient) ListWorkItemActivities(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *workItemServiceClient) FollowWorkItem(ctx context.Context, in *FollowWorkItemRequest, opts ...grpc.CallOption) (*WorkItemSubscription, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkItemSubscription)
+	err := c.cc.Invoke(ctx, WorkItemService_FollowWorkItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) UnfollowWorkItem(ctx context.Context, in *UnfollowWorkItemRequest, opts ...grpc.CallOption) (*WorkItemSubscription, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkItemSubscription)
+	err := c.cc.Invoke(ctx, WorkItemService_UnfollowWorkItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkItemServiceServer is the server API for WorkItemService service.
 // All implementations must embed UnimplementedWorkItemServiceServer
 // for forward compatibility.
@@ -222,6 +260,8 @@ type WorkItemServiceServer interface {
 	ListWorkItems(context.Context, *ListWorkItemsRequest) (*ListWorkItemsResponse, error)
 	// QueryWorkItems changes nothing. It is a POST because a filter is too long for an address.
 	QueryWorkItems(context.Context, *QueryWorkItemsRequest) (*QueryWorkItemsResponse, error)
+	// GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+	GetMyWorkCounts(context.Context, *GetMyWorkCountsRequest) (*MyWorkCounts, error)
 	CreateWorkItem(context.Context, *CreateWorkItemRequest) (*WorkItemView, error)
 	GetWorkItem(context.Context, *GetWorkItemRequest) (*WorkItemView, error)
 	// FindWorkItem finds a work item by a current or former key.
@@ -237,6 +277,9 @@ type WorkItemServiceServer interface {
 	UnarchiveWorkItem(context.Context, *UnarchiveWorkItemRequest) (*WorkItemView, error)
 	ListSubItems(context.Context, *ListSubItemsRequest) (*ListSubItemsResponse, error)
 	ListWorkItemActivities(context.Context, *ListWorkItemActivitiesRequest) (*ListWorkItemActivitiesResponse, error)
+	// FollowWorkItem gives the caller the updates of a work item in their inbox.
+	FollowWorkItem(context.Context, *FollowWorkItemRequest) (*WorkItemSubscription, error)
+	UnfollowWorkItem(context.Context, *UnfollowWorkItemRequest) (*WorkItemSubscription, error)
 	mustEmbedUnimplementedWorkItemServiceServer()
 }
 
@@ -258,6 +301,9 @@ func (UnimplementedWorkItemServiceServer) ListWorkItems(context.Context, *ListWo
 }
 func (UnimplementedWorkItemServiceServer) QueryWorkItems(context.Context, *QueryWorkItemsRequest) (*QueryWorkItemsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method QueryWorkItems not implemented")
+}
+func (UnimplementedWorkItemServiceServer) GetMyWorkCounts(context.Context, *GetMyWorkCountsRequest) (*MyWorkCounts, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMyWorkCounts not implemented")
 }
 func (UnimplementedWorkItemServiceServer) CreateWorkItem(context.Context, *CreateWorkItemRequest) (*WorkItemView, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateWorkItem not implemented")
@@ -288,6 +334,12 @@ func (UnimplementedWorkItemServiceServer) ListSubItems(context.Context, *ListSub
 }
 func (UnimplementedWorkItemServiceServer) ListWorkItemActivities(context.Context, *ListWorkItemActivitiesRequest) (*ListWorkItemActivitiesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListWorkItemActivities not implemented")
+}
+func (UnimplementedWorkItemServiceServer) FollowWorkItem(context.Context, *FollowWorkItemRequest) (*WorkItemSubscription, error) {
+	return nil, status.Error(codes.Unimplemented, "method FollowWorkItem not implemented")
+}
+func (UnimplementedWorkItemServiceServer) UnfollowWorkItem(context.Context, *UnfollowWorkItemRequest) (*WorkItemSubscription, error) {
+	return nil, status.Error(codes.Unimplemented, "method UnfollowWorkItem not implemented")
 }
 func (UnimplementedWorkItemServiceServer) mustEmbedUnimplementedWorkItemServiceServer() {}
 func (UnimplementedWorkItemServiceServer) testEmbeddedByValue()                         {}
@@ -378,6 +430,24 @@ func _WorkItemService_QueryWorkItems_Handler(srv interface{}, ctx context.Contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkItemServiceServer).QueryWorkItems(ctx, req.(*QueryWorkItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_GetMyWorkCounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMyWorkCountsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).GetMyWorkCounts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_GetMyWorkCounts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).GetMyWorkCounts(ctx, req.(*GetMyWorkCountsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -562,6 +632,42 @@ func _WorkItemService_ListWorkItemActivities_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkItemService_FollowWorkItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FollowWorkItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).FollowWorkItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_FollowWorkItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).FollowWorkItem(ctx, req.(*FollowWorkItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_UnfollowWorkItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UnfollowWorkItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).UnfollowWorkItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_UnfollowWorkItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).UnfollowWorkItem(ctx, req.(*UnfollowWorkItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkItemService_ServiceDesc is the grpc.ServiceDesc for WorkItemService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -584,6 +690,10 @@ var WorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "QueryWorkItems",
 			Handler:    _WorkItemService_QueryWorkItems_Handler,
+		},
+		{
+			MethodName: "GetMyWorkCounts",
+			Handler:    _WorkItemService_GetMyWorkCounts_Handler,
 		},
 		{
 			MethodName: "CreateWorkItem",
@@ -624,6 +734,14 @@ var WorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListWorkItemActivities",
 			Handler:    _WorkItemService_ListWorkItemActivities_Handler,
+		},
+		{
+			MethodName: "FollowWorkItem",
+			Handler:    _WorkItemService_FollowWorkItem_Handler,
+		},
+		{
+			MethodName: "UnfollowWorkItem",
+			Handler:    _WorkItemService_UnfollowWorkItem_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

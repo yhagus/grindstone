@@ -54,3 +54,11 @@ test("keeps pages that only start like the API in the application", async ({ req
 
   expect(response.headers()["content-type"]).toContain("text/html");
 });
+
+test("lets no cache hold back a new version of the push worker", async ({ request }) => {
+  const response = await request.get("/push-worker.js");
+
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("javascript");
+  expect(response.headers()["cache-control"]).toBe("no-cache");
+});

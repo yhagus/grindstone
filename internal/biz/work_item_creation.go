@@ -256,6 +256,9 @@ type NewWorkItem struct {
 	// project offers, without a priority the least urgent one, without assignees the default
 	// one of the project, and without a value in a custom field its default.
 	WorkItemValues
+	// losesReferences makes words of the references in the description that lead nowhere,
+	// instead of refusing them.
+	losesReferences bool
 }
 
 // editedFields returns the keys of the fields for which n, which is canonical, needs a
@@ -292,65 +295,24 @@ func (n NewWorkItem) editedFields(ctx context.Context, p newItemPlace, rights De
 // ListWithoutWorkflow, WorkItemDraftUsed and, joined, InvalidInitialStatus, UnavailableParent, what WorkItemValues.valued does,
 // and RefusedValues for the required custom fields that would stay without a value. Before all
 // of these comes what requireBounded returns.
-func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID string, n NewWorkItem) (_ ReachedWorkItem, err error) {
-	n.ListID, n.ParentID = strings.ToLower(n.ListID), strings.ToLower(n.ParentID)
-	n.StatusID, n.WorkItemValues = lowered(n.StatusID), n.canonical()
+func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID string, n NewWorkItem) (saved ReachedWorkItem, err error) {
+	n = n.canonicalized()
 	event := AuditEvent{Action: AuditWorkItemCreate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"list_id": n.ListID}}
 	defer func() { uc.auditRefusal(ctx, event, err) }()
 	if err := requireBounded(n.CustomFields); err != nil {
 		return ReachedWorkItem{}, err
 	}
-	id, err := uuid.NewV7()
-	if err != nil {
-		return ReachedWorkItem{}, err
-	}
-	var saved ReachedWorkItem
 	err = uc.Repo.WithWorkItemTransaction(ctx, func(w WorkItemWriter) error {
 		// The defaults of the project and the list can name users too.
 		workspace, err := lockAround(ctx, w, actor, workspaceID, n.ListID, n.people()...)
 		if err != nil {
 			return err
 		}
-		p, err := findNewItemPlace(ctx, w, actor, workspace.ID, n.ListID, n)
+		created, err := uc.create(ctx, w, actor, workspace.ID, n)
 		if err != nil {
 			return err
 		}
-		draft, err := submittedDraft(ctx, w, actor, workspace.ID, n.DraftID)
-		if err != nil {
-			return err
-		}
-		created, err := uc.compose(ctx, w, actor, p, n)
-		if err != nil {
-			return err
-		}
-		created.ID, created.CreatedBy.ID = id.String(), actor.UserID
-		if err := w.InsertWorkItem(ctx, created); err != nil {
-			return err
-		}
-		if err := w.SaveFieldValues(ctx, workspace.ID, ChangedValues{created, created.customKeys()}); err != nil {
-			return err
-		}
-		if draft.ID != "" {
-			if err := w.DeleteWorkItemDraft(ctx, draft); err != nil {
-				return err
-			}
-		}
-		if err := uc.recordItemActivity(ctx, w, ItemCreated, created, actor, itemChanges(WorkItem{}, created)); err != nil {
-			return err
-		}
-		stored, err := w.WorkItem(ctx, workspace.ID, created.ID)
-		if err != nil {
-			return err
-		}
-		if p.parent.ID != "" {
-			if err := w.TouchWorkItems(ctx, workspace.ID, p.parent.ID); err != nil {
-				return err
-			}
-			if err := uc.recordSubItem(ctx, w, actor, p.parent, FieldChange{Field: SubItemsField, After: stored.reference()}); err != nil {
-				return err
-			}
-		}
-		saved, err = ReachedWorkItem{WorkItem: stored, rights: p.access.DecideOn(actor.UserID, stored.resource())}.detailed(ctx, w, actor)
+		saved, err = created.detailed(ctx, w, actor)
 		return err
 	})
 	if err != nil {
@@ -359,9 +321,66 @@ func (uc WorkItemUsecase) Create(ctx context.Context, actor Actor, workspaceID s
 	return saved, nil
 }
 
+// canonicalized returns n with its IDs as PostgreSQL writes them.
+func (n NewWorkItem) canonicalized() NewWorkItem {
+	n.ListID, n.ParentID = strings.ToLower(n.ListID), strings.ToLower(n.ParentID)
+	n.StatusID, n.WorkItemValues = lowered(n.StatusID), n.canonical()
+	return n
+}
+
+// create is Create inside a transaction. Call it with n canonicalized and bounded, after lockAround
+// for its list and its people. The result has the rights of the actor and no details.
+func (uc WorkItemUsecase) create(ctx context.Context, w WorkItemWriter, actor Actor, workspaceID string, n NewWorkItem) (ReachedWorkItem, error) {
+	p, err := findNewItemPlace(ctx, w, actor, workspaceID, n.ListID, n)
+	if err != nil {
+		return ReachedWorkItem{}, err
+	}
+	draft, err := submittedDraft(ctx, w, actor, workspaceID, n.DraftID)
+	if err != nil {
+		return ReachedWorkItem{}, err
+	}
+	created, err := uc.compose(ctx, w, actor, p, n)
+	if err != nil {
+		return ReachedWorkItem{}, err
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return ReachedWorkItem{}, err
+	}
+	created.ID = id.String()
+	if err := w.InsertWorkItem(ctx, created); err != nil {
+		return ReachedWorkItem{}, err
+	}
+	if err := w.SaveFieldValues(ctx, workspaceID, ChangedValues{created, created.customKeys()}); err != nil {
+		return ReachedWorkItem{}, err
+	}
+	if draft.ID != "" {
+		if err := w.DeleteWorkItemDraft(ctx, draft); err != nil {
+			return ReachedWorkItem{}, err
+		}
+	}
+	if err := uc.recordItemActivity(ctx, w, ItemCreated, created, actor, itemChanges(WorkItem{}, created)); err != nil {
+		return ReachedWorkItem{}, err
+	}
+	stored, err := w.WorkItem(ctx, workspaceID, created.ID)
+	if err != nil {
+		return ReachedWorkItem{}, err
+	}
+	if p.parent.ID != "" {
+		if err := w.TouchWorkItems(ctx, workspaceID, p.parent.ID); err != nil {
+			return ReachedWorkItem{}, err
+		}
+		if err := uc.recordSubItem(ctx, w, actor, p.parent, FieldChange{Field: SubItemsField, After: stored.reference()}); err != nil {
+			return ReachedWorkItem{}, err
+		}
+	}
+	return ReachedWorkItem{WorkItem: stored, rights: p.access.DecideOn(actor.UserID, stored.resource())}, nil
+}
+
 // compose returns the work item that n describes at p, or everything that is wrong with n.
 func (uc WorkItemUsecase) compose(ctx context.Context, w WorkItemWriter, actor Actor, p newItemPlace, n NewWorkItem) (WorkItem, error) {
 	blank := p.blank()
+	blank.CreatedBy.ID = actor.UserID
 	var refused error
 	if n.StatusID != nil {
 		blank.Status, _ = Workflow{Statuses: p.workflow.initialStatuses()}.status(*n.StatusID)
@@ -377,7 +396,7 @@ func (uc WorkItemUsecase) compose(ctx context.Context, w WorkItemWriter, actor A
 		refused = errors.Join(refused, UnavailableParent)
 	}
 	custom := newItemFieldEditor(w, actor, p.configured)
-	custom.views, custom.isNew = p.rights(actor).viewsItemField, true
+	custom.views, custom.isNew, custom.isWritten, custom.losesReferences = p.rights(actor).viewsItemField, true, true, n.losesReferences
 	for _, c := range p.configured {
 		if c.Enabled && c.Default != nil {
 			value, err := custom.valued(ctx, blank, c.Field, ItemFieldValue{}, c.Default)

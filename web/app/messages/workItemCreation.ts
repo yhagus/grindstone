@@ -27,6 +27,23 @@ export const workItemCreationMessages = defineMessages({
       title: "This is not available to you here any more, so the form leaves it out:",
       hidden: "Something else that you may not view is left out too.",
     },
+    conversion: {
+      title: "Create a work item from the comment",
+      detail:
+        "The new work item and the thread link to each other. The comment and its assignment stay as they are.",
+      loading: "Loading the comment",
+      former: (keys: string) => `This comment already led to ${keys}.`,
+      noList: "There is no list in which you may create work items.",
+      unavailable: {
+        gone: "The comment was deleted, or you can no longer see it.",
+        forbidden: "You may no longer create work items from this comment.",
+      },
+      refused: {
+        gone: "Nothing was created. The comment was deleted, or you can no longer see it, so its text is no longer in this form. What you entered yourself stays here, so you can still copy it.",
+        forbidden:
+          "Nothing was created, because you may no longer create work items from this comment. What you entered stays here, so you can still copy it.",
+      },
+    },
     resume: { title: "Continue a draft", loading: "Loading the draft" },
     draft: {
       save: "Save as draft",
@@ -91,6 +108,23 @@ export const workItemCreationMessages = defineMessages({
     dropped: {
       title: "Ini tidak lagi tersedia bagi Anda di sini, jadi formulir tidak memuatnya:",
       hidden: "Hal lain yang tidak dapat Anda lihat juga tidak dimuat.",
+    },
+    conversion: {
+      title: "Buat item kerja dari komentar",
+      detail:
+        "Item kerja baru dan utasnya saling bertautan. Komentar dan penugasannya tetap seperti semula.",
+      loading: "Memuat komentar",
+      former: (keys: string) => `Komentar ini sudah menghasilkan ${keys}.`,
+      noList: "Tidak ada daftar tempat Anda dapat membuat item kerja.",
+      unavailable: {
+        gone: "Komentar ini sudah dihapus, atau Anda tidak lagi dapat melihatnya.",
+        forbidden: "Anda tidak lagi dapat membuat item kerja dari komentar ini.",
+      },
+      refused: {
+        gone: "Belum ada yang dibuat. Komentar ini sudah dihapus, atau Anda tidak lagi dapat melihatnya, jadi teksnya tidak ada lagi di formulir ini. Isian Anda sendiri tetap di sini, jadi masih dapat disalin.",
+        forbidden:
+          "Belum ada yang dibuat, karena Anda tidak lagi dapat membuat item kerja dari komentar ini. Isian Anda tetap di sini, jadi masih dapat disalin.",
+      },
     },
     resume: { title: "Lanjutkan draf", loading: "Memuat draf" },
     draft: {

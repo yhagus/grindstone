@@ -55,7 +55,8 @@ export const workItemMessages = defineMessages({
     loadingPeople: "Loading the people",
     invalid: {
       title: "Enter a title of up to 500 characters.",
-      description: "Enter a description of up to 50,000 characters.",
+      description:
+        "Use up to 50,000 characters, and mention only people who can view this work item.",
       statusId: "Work cannot start in this status any more. Choose another one.",
       typeId: "The project does not offer this type any more. Choose another one.",
       priorityId: "This priority no longer exists. Choose another one.",
@@ -80,6 +81,8 @@ export const workItemMessages = defineMessages({
       noTypes: "The project offers no type, so the work item gets none.",
       permissionChanged:
         "Nothing was created, because you may no longer set every field. The form now has only those that you may set. Check it, then create the work item again.",
+      staleReferences:
+        "This text mentions somebody who cannot view this list, or refers to a file, which a new work item does not have yet. Plain words take their place when you create it.",
       requiredFields: (fields: string) =>
         `Nothing was created. This list needs a value in ${fields}, which you may not fill in. Ask somebody who manages the list to add a default.`,
       hiddenFields:
@@ -110,6 +113,7 @@ export const workItemMessages = defineMessages({
       createdBy: "Created by",
       createdAt: "Created",
       updatedAt: "Last changed",
+      fromComment: "Created from a comment on",
       deletedUser: "A deleted user",
       openLink: "Open the review link",
       progress: { idle: "", saving: "Saving", saved: "All changes are saved." },
@@ -144,6 +148,15 @@ export const workItemMessages = defineMessages({
         unarchived: "brought the work item back from the archive",
         deleted: "moved the work item to the Trash",
         restored: "restored the work item from the Trash",
+        commented: "wrote a comment",
+        comment_deleted: "deleted a comment",
+        thread_resolved: "resolved a thread",
+        thread_reopened: "reopened a thread",
+        comment_assigned: "assigned a comment",
+        comment_unassigned: "ended the assignment of a comment",
+        comment_assignment_completed: "completed an assigned comment",
+        comment_assignment_reopened: "reopened an assigned comment",
+        comment_converted: "created a work item from a comment",
       },
       /** Did what an entry about the hierarchy without a name says. */
       userOrCleanup: "A deleted user or the cleanup of the Trash",
@@ -222,7 +235,8 @@ export const workItemMessages = defineMessages({
     loadingPeople: "Memuat daftar orang",
     invalid: {
       title: "Masukkan judul sepanjang paling banyak 500 karakter.",
-      description: "Masukkan deskripsi sepanjang paling banyak 50.000 karakter.",
+      description:
+        "Gunakan paling banyak 50.000 karakter, dan sebut hanya orang yang dapat melihat item kerja ini.",
       statusId: "Pekerjaan tidak dapat lagi dimulai dalam status ini. Pilih yang lain.",
       typeId: "Proyek tidak lagi menawarkan jenis ini. Pilih yang lain.",
       priorityId: "Prioritas ini sudah tidak ada. Pilih yang lain.",
@@ -247,6 +261,8 @@ export const workItemMessages = defineMessages({
       noTypes: "Proyek tidak menawarkan jenis, jadi item kerja ini tidak memilikinya.",
       permissionChanged:
         "Belum ada yang dibuat, karena Anda tidak lagi dapat mengisi setiap bidang. Formulir sekarang hanya memuat bidang yang dapat Anda isi. Periksa dahulu, lalu buat item kerja lagi.",
+      staleReferences:
+        "Teks ini menyebut seseorang yang tidak dapat melihat daftar ini, atau merujuk berkas, yang belum dimiliki item kerja baru. Kata biasa menggantikannya saat Anda membuatnya.",
       requiredFields: (fields: string) =>
         `Belum ada yang dibuat. Daftar ini memerlukan nilai untuk ${fields}, yang tidak dapat Anda isi. Minta orang yang mengelola daftar untuk menambahkan nilai bawaan.`,
       hiddenFields:
@@ -277,6 +293,7 @@ export const workItemMessages = defineMessages({
       createdBy: "Dibuat oleh",
       createdAt: "Dibuat",
       updatedAt: "Terakhir diubah",
+      fromComment: "Dibuat dari komentar pada",
       deletedUser: "Pengguna yang sudah dihapus",
       openLink: "Buka tautan tinjauan",
       progress: { idle: "", saving: "Menyimpan", saved: "Semua perubahan sudah disimpan." },
@@ -311,6 +328,15 @@ export const workItemMessages = defineMessages({
         unarchived: "mengembalikan item kerja dari arsip",
         deleted: "memindahkan item kerja ke Sampah",
         restored: "memulihkan item kerja dari Sampah",
+        commented: "menulis komentar",
+        comment_deleted: "menghapus komentar",
+        thread_resolved: "menyelesaikan utas",
+        thread_reopened: "membuka kembali utas",
+        comment_assigned: "menugaskan komentar",
+        comment_unassigned: "mengakhiri penugasan komentar",
+        comment_assignment_completed: "menyelesaikan komentar yang ditugaskan",
+        comment_assignment_reopened: "membuka kembali komentar yang ditugaskan",
+        comment_converted: "membuat item kerja dari komentar",
       },
       userOrCleanup: "Pengguna yang sudah dihapus atau pembersihan Sampah",
       set: (value: string) => `diisi dengan ${value}`,

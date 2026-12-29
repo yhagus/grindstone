@@ -1,6 +1,7 @@
 package data
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -70,7 +71,7 @@ func (q *itemQuery) column(f biz.QueryField) (queryColumn, error) {
 	if f.Open() {
 		q.access.Open[c.name] = c.value
 	} else {
-		q.access.Fields[c.name], q.access.Targets[c.name] = c.value, f.Key
+		q.access.Fields[c.name], q.access.Targets[c.name] = c.value, cmp.Or(c.target, f.Key)
 	}
 	q.columns[f.Key] = c
 	return c, nil
@@ -262,11 +263,23 @@ func (q *itemQuery) scheduled(s biz.WorkItemSchedule) (fragment, error) {
 	return fragment{"(COALESCE(" + first + ", " + last + ") <= ?::date AND COALESCE(" + last + ", " + first + ") >= ?::date) IS TRUE", []any{s.To, s.From}}, nil
 }
 
+// personalWorkItems narrows the records to those in which the viewer has a part. Every group of
+// their work is among them, and they are few in a workspace with many work items.
+const personalWorkItems = ` AND record.id IN (
+		SELECT item_id FROM work_item_assignees WHERE workspace_id = @workspace AND user_id = @user
+		UNION SELECT item_id FROM work_item_assignees WHERE workspace_id = @workspace AND assigned_by = @user
+		UNION SELECT item_id FROM work_item_subscriptions WHERE workspace_id = @workspace AND user_id = @user AND is_following
+		UNION SELECT id FROM work_items WHERE workspace_id = @workspace AND created_by = @user
+	)`
+
 func newItemQuery(asked biz.ResolvedQuery) itemQuery {
 	access := accessTo(asked.WorkItemFilter)
 	if asked.ItemIDs != nil {
 		access.Where += " AND record.id = ANY(@items ::uuid[])"
 		access.Args["items"] = anyOf(asked.ItemIDs)
+	}
+	if asked.Personal {
+		access.Where += personalWorkItems
 	}
 	access.ViewField = biz.ViewWorkItemField
 	access.Fields, access.Targets, access.Open = map[string]string{}, map[string]string{}, map[string]string{}
@@ -512,4 +525,27 @@ func (s *Store) CountMatchingWorkItems(ctx context.Context, actor biz.Actor, wor
 		groups[i] = biz.ItemGroup{Value: valueOf(row.Value), Count: row.Count}
 	}
 	return int(total), groups, err
+}
+
+// CountPersonalWorkItems implements biz.WorkItemSnapshot.
+func (s *Store) CountPersonalWorkItems(ctx context.Context, actor biz.Actor, workspaceID string, groups []biz.ResolvedExpression) ([]int, error) {
+	q := newItemQuery(biz.ResolvedQuery{Personal: true})
+	var counted fragment
+	numbers := make([]string, len(groups))
+	for i, g := range groups {
+		in, err := q.expression(g)
+		if err != nil {
+			return nil, err
+		}
+		numbers[i] = "count(*) FILTER (WHERE " + in.sql + ")"
+		counted.args = append(counted.args, in.args...)
+	}
+	counted.sql = "json_build_array(" + strings.Join(numbers, ", ") + ")::text"
+	var document string
+	err := q.matches(s.db.WithContext(ctx), actor, workspaceID, fragment{sql: "true"}).Clauses(clause.Select{Expression: counted.expression()}).Scan(&document).Error
+	if err != nil {
+		return nil, err
+	}
+	var counts []int
+	return counts, json.Unmarshal([]byte(document), &counts)
 }

@@ -244,7 +244,7 @@ func testSavedNavigation(t *testing.T, a identityAdmin) {
 	a.arrange(t, owner, first.ID, `{"collapsed":true}`, want)
 	const all = `{"sidebarWidth":320,"collapsed":false,"collapsedGroups":["work","folder:01930000-0000-7000-8000-00000000dead"],
 		"hiddenSections":["reports"],"sectionOrder":["work","people","reports"],
-		"favorites":[{"type":"destination","id":"settings"},{"type":"destination","id":"home"}],
+		"favorites":[{"type":"destination","id":"settings"},{"type":"destination","id":"inbox"},{"type":"destination","id":"home"}],
 		"expandedBranches":["01930000-0000-7000-8000-00000000dead"]}`
 	a.arrange(t, owner, first.ID, all, all)
 	// A list is replaced as a whole, and an empty one clears it.
@@ -397,8 +397,8 @@ func testFavoritePermissions(t *testing.T, a identityAdmin) {
 	t.Run("the pages of every member", func(t *testing.T) {
 		s := a.newTeam(t, "nav-open")
 		_, token := s.member(t, "nav-open-member")
-		a.arrange(t, token, s.w.ID, destinations("trash", "projects", "members", "access", "home"), pinned("trash", "projects", "members", "access", "home"))
-		a.requireNavigation(t, token, s.w.ID, pinned("trash", "projects", "members", "access", "home"))
+		a.arrange(t, token, s.w.ID, destinations("trash", "my-work", "projects", "members", "access", "home"), pinned("trash", "my-work", "projects", "members", "access", "home"))
+		a.requireNavigation(t, token, s.w.ID, pinned("trash", "my-work", "projects", "members", "access", "home"))
 	})
 	t.Run("a role edit", func(t *testing.T) {
 		s := a.newTeam(t, "nav-edited")

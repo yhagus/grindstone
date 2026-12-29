@@ -193,10 +193,13 @@ function addField(key: string): void {
         :error="valueErrors.estimateId"
         @update:model-value="choose('estimateId', $event)"
       />
-      <TextAreaField
+      <!-- It refers to nobody, because not everybody could view each work item that it starts. -->
+      <RichTextField
         :model-value="values.description ?? ''"
         :label="itemTexts.fields.description"
         name="description"
+        surface="description"
+        :most-characters="MOST_DESCRIPTION_CHARACTERS"
         :error="valueErrors.description"
         @update:model-value="write('description', $event)"
       />

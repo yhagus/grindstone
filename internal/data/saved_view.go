@@ -16,6 +16,7 @@ type savedView struct {
 	ID, WorkspaceID string
 	// NodeID is the folder or list, and ProjectID nil then.
 	ProjectID, NodeID *string
+	InMyWork          bool
 	// PersonalTo is the owner of a personal view and nil for a shared one.
 	OwnerID, PersonalTo *string
 	Name                string
@@ -33,7 +34,7 @@ type foundView struct {
 
 func (row foundView) entity() biz.SavedView {
 	v := row.View
-	found := biz.SavedView{ID: v.ID, WorkspaceID: v.WorkspaceID, Place: biz.ViewPlace{ProjectID: valueOf(v.ProjectID)}, Name: v.Name, Shared: v.PersonalTo == nil,
+	found := biz.SavedView{ID: v.ID, WorkspaceID: v.WorkspaceID, Place: biz.ViewPlace{ProjectID: valueOf(v.ProjectID), MyWork: v.InMyWork}, Name: v.Name, Shared: v.PersonalTo == nil,
 		OwnerID: valueOf(v.OwnerID), OwnerName: valueOf(row.OwnerName), Layout: v.Layout, Definition: v.Definition, UpdatedAt: v.UpdatedAt}
 	switch {
 	case row.NodeKind == nil:
@@ -49,15 +50,17 @@ func (row foundView) entity() biz.SavedView {
 type savedViewOrder struct {
 	WorkspaceID, UserID string
 	ProjectID, NodeID   *string
+	InMyWork            bool
 	ViewIDs             []string `gorm:"serializer:json"`
 }
 
-// viewPlaceColumns returns project_id and node_id for the place.
+// viewPlaceColumns returns project_id and node_id for the place, both nil for the workspace and
+// for My Work, which in_my_work tells apart.
 func viewPlaceColumns(place biz.ViewPlace) (projectID, nodeID *string) {
 	return nullable(place.ProjectID), nullable(cmp.Or(place.FolderID, place.ListID))
 }
 
-// inViewPlace limits a query for a table with viewPlaceColumns to the place.
+// inViewPlace limits a query for a table with viewPlaceColumns and in_my_work to the place.
 func inViewPlace(query *gorm.DB, workspaceID string, place biz.ViewPlace) *gorm.DB {
 	query = query.Where("workspace_id = ?", workspaceID)
 	projectID, nodeID := viewPlaceColumns(place)
@@ -67,7 +70,7 @@ func inViewPlace(query *gorm.DB, workspaceID string, place biz.ViewPlace) *gorm.
 	case nodeID != nil:
 		return query.Where("node_id = ?", *nodeID)
 	default:
-		return query.Where("project_id IS NULL AND node_id IS NULL")
+		return query.Where("project_id IS NULL AND node_id IS NULL AND in_my_work = ?", place.MyWork)
 	}
 }
 
@@ -168,7 +171,7 @@ func personalTo(v biz.SavedView) *string {
 func (w workspaceWriter) InsertSavedView(ctx context.Context, v biz.SavedView) error {
 	projectID, nodeID := viewPlaceColumns(v.Place)
 	tx := w.tx.WithContext(ctx)
-	err := tx.Create(&savedView{ID: v.ID, WorkspaceID: v.WorkspaceID, ProjectID: projectID, NodeID: nodeID, OwnerID: nullable(v.OwnerID), PersonalTo: personalTo(v),
+	err := tx.Create(&savedView{ID: v.ID, WorkspaceID: v.WorkspaceID, ProjectID: projectID, NodeID: nodeID, InMyWork: v.Place.MyWork, OwnerID: nullable(v.OwnerID), PersonalTo: personalTo(v),
 		Name: v.Name, Layout: v.Layout, Definition: v.Definition}).Error
 	if err != nil {
 		return err
@@ -203,7 +206,7 @@ func (w workspaceWriter) DeleteSavedView(ctx context.Context, v biz.SavedView) e
 
 func (w workspaceWriter) SaveSavedViewOrder(ctx context.Context, workspaceID, userID string, place biz.ViewPlace, ids []string) error {
 	projectID, nodeID := viewPlaceColumns(place)
-	row := savedViewOrder{WorkspaceID: workspaceID, UserID: userID, ProjectID: projectID, NodeID: nodeID, ViewIDs: ids}
-	key := []clause.Column{{Name: "workspace_id"}, {Name: "user_id"}, {Name: "project_id"}, {Name: "node_id"}}
+	row := savedViewOrder{WorkspaceID: workspaceID, UserID: userID, ProjectID: projectID, NodeID: nodeID, InMyWork: place.MyWork, ViewIDs: ids}
+	key := []clause.Column{{Name: "workspace_id"}, {Name: "user_id"}, {Name: "project_id"}, {Name: "node_id"}, {Name: "in_my_work"}}
 	return w.tx.WithContext(ctx).Clauses(clause.OnConflict{Columns: key, DoUpdates: clause.AssignmentColumns([]string{"view_ids"})}).Create(&row).Error
 }

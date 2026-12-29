@@ -16,6 +16,8 @@ export const COMMAND_LANGUAGES = [
     groupsInWorkspace: {
       "Go to": [
         "Home",
+        "Inbox",
+        "My Work",
         "Work items",
         "Projects",
         "Members",
@@ -30,6 +32,7 @@ export const COMMAND_LANGUAGES = [
       ],
       Actions: [
         "Show my drafts",
+        "Set a reminder",
         "Show or hide the sidebar",
         "Customize sidebar",
         "Theme: Light",
@@ -93,6 +96,8 @@ export const COMMAND_LANGUAGES = [
     groupsInWorkspace: {
       Buka: [
         "Beranda",
+        "Kotak masuk",
+        "Pekerjaan Saya",
         "Item kerja",
         "Proyek",
         "Anggota",
@@ -107,6 +112,7 @@ export const COMMAND_LANGUAGES = [
       ],
       Tindakan: [
         "Tampilkan draf saya",
+        "Pasang pengingat",
         "Tampilkan atau sembunyikan bilah sisi",
         "Atur bilah sisi",
         "Tema: Terang",

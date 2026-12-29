@@ -20,6 +20,7 @@ func TestQueue(t *testing.T) {
 	t.Run("production image", func(t *testing.T) { testMail(t, in) })
 	t.Run("redis", func(t *testing.T) { testRedis(t, in) })
 	t.Run("trash", func(t *testing.T) { testTrash(t, in) })
+	t.Run("notifications", func(t *testing.T) { testNotifications(t, in) })
 	t.Run("test event", func(t *testing.T) { testEvent(t, in) })
 }
 
@@ -192,7 +193,7 @@ func testTrash(t *testing.T, in *installation) {
 	kept, expired := deletion("Kept"), deletion("Expired")
 	in.state.BackdateDeletion(t, expired, 31*24*time.Hour)
 
-	release := in.state.HoldRow(t, "workspaces", workspaceID)
+	release := in.state.HoldRowNow(t, "workspaces", workspaceID)
 	cleaning := []string{"TRASH_CLEANUP_INTERVAL=1s", "WORKER_CONCURRENCY=1"}
 	replace(t, []string{"worker"}, cleaning...)
 	in.state.AwaitBlocked(t, 1)
@@ -212,6 +213,61 @@ func testTrash(t *testing.T, in *installation) {
 
 	replace(t, []string{"worker"}, cleaning...)
 	support.Poll(t, deliveryLimit, "the purge", func() bool { return slices.Equal(trash(), []string{"Kept " + kept}) })
+}
+
+// testNotifications kills the worker after it stored a notification and before it could say so.
+func testNotifications(t *testing.T, in *installation) {
+	compose(t, "stop", "worker")
+	replace(t, []string{"api"}, "EMAIL_VERIFICATION_ENABLED=false")
+	owner, colleague := in.register(t), in.register(t)
+	var admin, mine, theirs struct{ AccessToken string }
+	post(t, "login", adminLogin, 200, &admin)
+	post(t, "login", `{"email":"`+owner.Email+`","password":"correct-horse"}`, 200, &mine)
+	post(t, "login", `{"email":"`+colleague.Email+`","password":"correct-horse"}`, 200, &theirs)
+	var created struct{ ID string }
+	create := func(token, path, body string) string {
+		t.Helper()
+		request(t, "POST", path, body, token, 201, &created)
+		return created.ID
+	}
+	workspaceID := create(admin.AccessToken, "workspaces", `{"name":"Telling","slug":"telling","ownerEmail":"`+owner.Email+`"}`)
+	workspace := "workspaces/" + workspaceID
+	var categories []struct{ ID string }
+	request(t, "GET", workspace+"/status-categories", "", mine.AccessToken, 200, &categories)
+	workflow := create(mine.AccessToken, workspace+"/workflows", `{"name":"Delivery","statuses":[{"name":"Pending","color":"#8b8d98","categoryId":"`+categories[1].ID+`"}]}`)
+	project := create(mine.AccessToken, workspace+"/projects", `{"name":"Atlas","identifier":"ATL","workflowId":"`+workflow+`"}`)
+	list := create(mine.AccessToken, workspace+"/projects/"+project+"/lists", `{"name":"List"}`)
+	item := create(mine.AccessToken, workspace+"/work-items", `{"listId":"`+list+`","title":"Ship"}`)
+	in.state.AddMember(t, workspaceID, colleague.ID)
+	var roles struct{ Items []struct{ ID, Name string } }
+	request(t, "GET", workspace+"/roles", "", mine.AccessToken, 200, &roles)
+	member := roles.Items[slices.IndexFunc(roles.Items, func(r struct{ ID, Name string }) bool { return r.Name == "Member" })]
+	request(t, "PUT", workspace+"/scopes/"+workspaceID+"/assignments/"+colleague.ID, `{"roleIds":["`+member.ID+`"],"expectedRoleIds":[]}`, mine.AccessToken, 200, nil)
+	create(theirs.AccessToken, workspace+"/work-items/"+item+"/comments", `{"body":"Ready?"}`)
+	event := in.state.LatestEventOf(t, "comment.created")
+	count := func() int {
+		t.Helper()
+		var counts struct{ Unread int }
+		request(t, "GET", workspace+"/inbox/counts", "", mine.AccessToken, 200, &counts)
+		return counts.Unread
+	}
+
+	// The worker waits for the inbox, and then for the event that it wants to finish.
+	releaseInbox := in.state.HoldRowNow(t, "workspace_memberships", in.state.MembershipID(t, workspaceID, owner.ID))
+	replace(t, []string{"worker"})
+	in.state.AwaitBlocked(t, 1)
+	releaseEvent := in.state.HoldRowNow(t, "outbox_events", event)
+	releaseInbox()
+	support.Poll(t, deliveryLimit, "the notification", func() bool { return count() == 1 })
+	compose(t, "kill", "worker")
+	releaseEvent()
+	in.wait(t, event, "processing", 1)
+	in.state.ExpireClaim(t, event)
+	replace(t, []string{"worker"})
+	in.wait(t, event, "delivered", 2)
+	if got := count(); got != 1 {
+		t.Errorf("the owner has %d notifications, want the one of the first attempt", got)
+	}
 }
 
 // testEvent follows an event that is not mail. Each account records one, whose

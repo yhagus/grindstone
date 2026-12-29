@@ -1,0 +1,14 @@
+Hello {{.Name}},
+
+This is unread in your inbox of {{.Workspace}}:
+{{range .Items}}
+{{.Key}} {{.Title}}
+{{.Link}}
+{{range .Lines}}- {{.Text}}
+{{end}}{{if .More}}- and {{.More}} more
+{{end}}{{end}}{{if .More}}
+Further work items: {{.More}}
+{{end}}
+Open your inbox: {{.Inbox}}
+
+You chose this digest in the notification settings of {{.Workspace}}.

@@ -77,7 +77,7 @@ func (s *WorkItemService) ListWorkItems(ctx context.Context, in *v1.ListWorkItem
 
 func (s *WorkItemService) QueryWorkItems(ctx context.Context, in *v1.QueryWorkItemsRequest) (*v1.QueryWorkItemsResponse, error) {
 	q := biz.WorkItemQuery{WorkItemFilter: biz.WorkItemFilter{ProjectID: in.GetProjectId(), FolderID: in.GetFolderId(), ListID: in.GetListId(), Query: in.GetQuery(), Archived: in.GetArchived()},
-		Sorts: workItemSorts(in.Sorts), GroupBy: in.GetGroupBy(), Group: in.Group, TimeZone: in.GetTimeZone(), Fields: in.Fields, GroupLimit: int(in.GetGroupLimit())}
+		Sorts: workItemSorts(in.Sorts), GroupBy: in.GetGroupBy(), Group: in.Group, TimeZone: in.GetTimeZone(), Fields: in.Fields, GroupLimit: int(in.GetGroupLimit()), MyWork: biz.MyWorkGroup(in.GetMyWork())}
 	if in.ItemIds != nil {
 		q.ItemIDs = in.ItemIds.Values
 	}
@@ -131,12 +131,22 @@ func (s *WorkItemService) QueryWorkItems(ctx context.Context, in *v1.QueryWorkIt
 	return out, nil
 }
 
+func (s *WorkItemService) GetMyWorkCounts(ctx context.Context, in *v1.GetMyWorkCountsRequest) (*v1.MyWorkCounts, error) {
+	counts, err := s.Items.MyWorkCounts(ctx, CurrentActor(ctx), in.WorkspaceId, in.GetTimeZone())
+	if err != nil {
+		return nil, err
+	}
+	of := func(g biz.MyWorkGroup) int32 { return int32(counts[g]) }
+	return &v1.MyWorkCounts{Today: of(biz.DueToday), Overdue: of(biz.Overdue), Upcoming: of(biz.Upcoming), NoDueDate: of(biz.WithoutDueDate),
+		Created: of(biz.CreatedByMe), Subscribed: of(biz.FollowedByMe), Delegated: of(biz.DelegatedByMe), Completed: of(biz.CompletedWork)}, nil
+}
+
 // listedWorkItems returns the replies for work items in a list.
 func listedWorkItems(items []biz.ReachedWorkItem) []*v1.WorkItemView {
 	views := make([]*v1.WorkItemView, len(items))
 	for n, i := range items {
 		views[n] = workItemView(i)
-		views[n].Description = nil
+		views[n].Description, views[n].DescriptionMentions, views[n].DescriptionAttachments = nil, nil, nil
 	}
 	return views
 }
@@ -214,6 +224,21 @@ func (s *WorkItemService) ListWorkItemActivities(ctx context.Context, in *v1.Lis
 	return out, nil
 }
 
+func (s *WorkItemService) FollowWorkItem(ctx context.Context, in *v1.FollowWorkItemRequest) (*v1.WorkItemSubscription, error) {
+	return subscriptionReply(s.Items.Follow(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, true))
+}
+
+func (s *WorkItemService) UnfollowWorkItem(ctx context.Context, in *v1.UnfollowWorkItemRequest) (*v1.WorkItemSubscription, error) {
+	return subscriptionReply(s.Items.Follow(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, false))
+}
+
+func subscriptionReply(following bool, err error) (*v1.WorkItemSubscription, error) {
+	if err != nil {
+		return nil, err
+	}
+	return &v1.WorkItemSubscription{IsFollowing: following}, nil
+}
+
 // idList is a message that holds a list, so that a request can leave the list out.
 type idList interface {
 	comparable
@@ -246,6 +271,10 @@ func workItemReply(i biz.ReachedWorkItem, err error) (*v1.WorkItemView, error) {
 		return blindWorkItemView(i), nil
 	}
 	view := workItemView(i)
+	view.IsFollowing = new(i.Following())
+	if source := i.Source(); source != nil {
+		view.SourceComment = &v1.WorkItemView_SourceComment{Id: source.ID, ThreadId: source.ThreadID, ItemId: source.Item.ID, ItemKey: source.Item.Key, ItemTitle: source.Item.Title}
+	}
 	if view.CustomFields, err = customFieldViews(i); err != nil {
 		return nil, err
 	}
@@ -298,6 +327,10 @@ func workItemView(i biz.ReachedWorkItem) *v1.WorkItemView {
 		if i.Views(key) {
 			*field.view = &field.value
 		}
+	}
+	if i.Views(biz.DescriptionField) {
+		out.DescriptionMentions = &v1.TextMentions{Values: textMentions(i.DescribedPeople())}
+		out.DescriptionAttachments = &v1.TextAttachments{Values: textAttachments(i.DescribedFiles())}
 	}
 	if i.Estimates() {
 		out.EstimateId, out.EstimateLabel = &i.Estimate.ID, &i.Estimate.Name

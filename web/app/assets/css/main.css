@@ -172,6 +172,8 @@
   --color-theme-border: var(--theme-border);
   --color-placeholder: light-dark(#8d8d8d, #b4b4b4);
   --color-link: light-dark(#0b68cb, #a89fff);
+  /* Only for counters of unread notifications, never for errors. */
+  --color-notification: #e93d82;
   --color-rail: #000;
   --color-pressed: rgb(var(--overlay) / 12%);
   --color-rest-hover: rgb(var(--overlay) / 9%);
@@ -296,5 +298,124 @@
   width: min(384px, 100vw - 32px);
   @media (width >= 48rem) {
     left: min(anchor(--canvas left, 16px), 100vw - 400px);
+  }
+}
+
+/* A description or a comment, both in the editor and for reading. The working area has no text above 16px. */
+.rich-text {
+  border-radius: 7px;
+  outline-offset: -1px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+
+  > * + * {
+    margin-top: calc(var(--spacing) * 2);
+  }
+  :is(li, blockquote) > * + *,
+  [data-type="taskList"] > li > div > * + * {
+    margin-top: calc(var(--spacing) * 1);
+  }
+  p {
+    min-height: 1.5em;
+  }
+  :is(h1, h2, h3) {
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  h1 {
+    font-size: 1rem;
+  }
+  h3 {
+    color: var(--muted-foreground);
+    font-weight: 600;
+  }
+  :is(ul, ol) {
+    padding-left: calc(var(--spacing) * 6);
+  }
+  ul {
+    list-style: disc;
+  }
+  ol {
+    list-style: decimal;
+  }
+  [data-type="taskList"] {
+    list-style: none;
+    padding-left: 0;
+
+    > li {
+      display: flex;
+      gap: calc(var(--spacing) * 2);
+
+      > label {
+        display: flex;
+        flex: none;
+        align-items: center;
+        height: 1.5em;
+      }
+      > div {
+        flex: 1;
+        min-width: 0;
+        margin-top: 0;
+      }
+    }
+    input {
+      width: 1rem;
+      height: 1rem;
+      accent-color: var(--theme);
+    }
+  }
+  blockquote {
+    border-left: 2px solid var(--color-border-high);
+    padding-left: calc(var(--spacing) * 3);
+    color: var(--muted-foreground);
+  }
+  code {
+    border-radius: 4px;
+    background: var(--secondary);
+    padding: 0.1em 0.3em;
+    font-size: 0.75rem;
+  }
+  pre {
+    overflow-x: auto;
+    border-radius: 7px;
+    background: var(--secondary);
+    padding: calc(var(--spacing) * 2);
+    white-space: pre-wrap;
+
+    code {
+      background: none;
+      padding: 0;
+    }
+  }
+  a {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  hr {
+    margin-block: calc(var(--spacing) * 3);
+  }
+  .ProseMirror-gapcursor::after {
+    border-color: var(--foreground);
+  }
+  .ProseMirror-selectednode,
+  .rich-text-selected {
+    border-radius: 4px;
+    outline: 2px solid var(--ring);
+  }
+}
+.rich-text-reference {
+  border-radius: 4px;
+  background: var(--secondary);
+  padding-inline: 0.2em;
+  font-weight: 500;
+  text-align: start;
+  white-space: normal;
+
+  &[data-unknown] {
+    color: var(--muted-foreground);
+    font-weight: 400;
   }
 }

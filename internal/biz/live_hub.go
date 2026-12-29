@@ -368,7 +368,7 @@ func (h *LiveHub) end(v *LiveViewer) {
 func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChange) error {
 	viewers := h.viewersWhere(func(v *LiveViewer) bool {
 		_, follows := v.workspaces[workspaceID]
-		return follows
+		return follows && c.concerns(v.session.UserID)
 	})
 	if len(viewers) == 0 {
 		return nil
@@ -376,6 +376,10 @@ func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChang
 	itemIDs := make([]string, len(c.Items))
 	for i, item := range c.Items {
 		itemIDs[i] = item.ID
+	}
+	itemIDs = append(itemIDs, c.Discussions...)
+	for _, s := range c.Subscriptions {
+		itemIDs = append(itemIDs, s.ItemID)
 	}
 	ctx, cancel := context.WithTimeout(ctx, liveReadTimeout)
 	defer cancel()

@@ -16,7 +16,7 @@ export type WorkItemActivity = components["schemas"]["v1WorkItemActivity"];
 export type WorkItemFieldKey = WorkItem["editableFields"][number];
 /** What a draft or template holds. A value that it does not hold is absent. */
 export type SavedWorkItemValues = components["schemas"]["v1SavedWorkItemValues"];
-type WorkItemCreation = components["schemas"]["WorkItemServiceCreateWorkItemBody"];
+export type WorkItemCreation = components["schemas"]["WorkItemServiceCreateWorkItemBody"];
 type WorkItemChange = Omit<components["schemas"]["WorkItemServiceUpdateWorkItemBody"], "updatedAt">;
 
 const CUSTOM_FIELD_PREFIX = "customFields.";
@@ -96,6 +96,9 @@ export function toWorkItemFieldKey(field: keyof WorkItemValues): WorkItemFieldKe
     ? field.slice(CUSTOM_FIELD_PREFIX.length)
     : WORK_ITEM_FIELD_KEYS[field];
 }
+
+/** The most characters that the API takes for a description. */
+export const MOST_DESCRIPTION_CHARACTERS = 50_000;
 
 /** The values of the fields that the user may view. IDs of labels and people are sorted, so that their order is no edit. */
 export function readWorkItemValues(item: WorkItem): WorkItemEdits {
@@ -321,11 +324,13 @@ export function toWorkItemPath(slug: string, key: string): string {
 
 /**
  * The open page with the work item over it, as the user likes to see one. `query` is that of the page.
- * Without a key, it is the page alone.
+ * Without a key, it is the page alone. `commentId` leads to a comment of the work item. One that is in the
+ * address already belongs to the work item before.
  */
 export function toOpenWorkItem(
   query: LocationQuery,
   key: string | undefined,
+  commentId?: string,
 ): { query: LocationQueryRaw } {
-  return { query: { ...query, item: key } };
+  return { query: { ...query, item: key, comment: commentId } };
 }

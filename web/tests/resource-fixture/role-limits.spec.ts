@@ -41,7 +41,7 @@ for (const text of ROLE_LANGUAGES) {
       await permissionBox(page, permissions.viewFields).check();
       await fields.getByLabel(text.fields, { exact: true }).selectOption(text.oneField);
       await fields.getByLabel(text.fieldKey).fill("priority");
-      await page.getByRole("button", { name: `${text.selectAll}: ${text.groups[3]}` }).click();
+      await page.getByRole("button", { name: `${text.selectAll}: ${text.pages}` }).click();
       await saveRole(page, text);
 
       await page.reload();

@@ -54,6 +54,12 @@ export function useWorkItemHistory(workspaceId: string, readItem: () => WorkItem
 
   // What the user may view can change without another revision, so each answer of the API counts.
   watch(readItem, () => void reload(), { immediate: true });
+  // A comment is an entry too, but no change of the work item.
+  useLiveComments(workspaceId, readItem, async (noteRequests) => {
+    noteRequests(1);
+    await reload();
+    return failure.value === undefined;
+  });
 
   return {
     entries,

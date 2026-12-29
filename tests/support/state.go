@@ -52,7 +52,18 @@ func (s *State) exec(t *testing.T, query string, args ...any) {
 
 // HoldRow locks the row of table with id, as a slow transaction does. Call
 // release to end it.
+// It first lets a running worker finish its events, because AwaitBlocked would
+// count a delivery that waits for the row as well.
 func (s *State) HoldRow(t *testing.T, table, id string) (release func()) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); s.UnfinishedEvents(t) > 0 && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+	}
+	return s.HoldRowNow(t, table, id)
+}
+
+// HoldRowNow is HoldRow while events are still being delivered.
+func (s *State) HoldRowNow(t *testing.T, table, id string) (release func()) {
 	t.Helper()
 	return s.hold(t, "SELECT 1 FROM "+table+" WHERE id = $1 FOR UPDATE", id)
 }
@@ -143,6 +154,16 @@ func (s *State) LatestOutboxEvent(t *testing.T) string {
 	t.Helper()
 	var id string
 	if err := s.db.QueryRowContext(t.Context(), "SELECT id FROM outbox_events ORDER BY id DESC LIMIT 1").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// LatestEventOf is LatestOutboxEvent among those of one kind.
+func (s *State) LatestEventOf(t *testing.T, kind string) string {
+	t.Helper()
+	var id string
+	if err := s.db.QueryRowContext(t.Context(), "SELECT id FROM outbox_events WHERE kind = $1 ORDER BY id DESC LIMIT 1", kind).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id

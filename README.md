@@ -545,7 +545,7 @@ navigation of their own in each workspace, which ends with the membership.
 | `expandedBranches` | `[]` | The IDs of up to 500 different projects and folders that are open in the sidebar |
 
 - A list replaces the former one, and `[]` clears it.
-- The destinations are `home`, `projects`, `members`, `access` and `trash` for every member, `roles` for
+- The destinations are `home`, `inbox`, `my-work`, `projects`, `members`, `access` and `trash` for every member, `roles` for
   whoever may [read the roles](#roles-of-a-workspace), `workflows` for whoever may
   [read the workflows](#workflows), `work-item-settings` for whoever holds `work_item.configure`,
   `custom-fields` for whoever holds `field.manage`,
@@ -1135,7 +1135,8 @@ To show custom fields too, and to fill groups without one request for each, add 
   either is undated.
 - `itemIds` are 1 to 100 work items, and the query finds no others. One that does not match, that is gone or that the caller may not view is just
   missing. After a [live update](#live-updates) this tells which of the changed ones are in a view now.
-- Both narrow the query like `filter`: for `total`, `groups` and every page, and together with all other members.
+- `myWork` keeps one group of the [personal work](#my-work) of the caller.
+- These three narrow the query like `filter`: for `total`, `groups` and every page, and together with all other members.
 - `fields` are the keys of up to 50 custom fields. Each work item then has `customFields` with these as `GET …/work-items/{itemId}` shows
   them: `null` for no value, and none that the caller may not view there or that the list does not enable, unless it has a value. `editableFields` includes
   those of them that the caller may change. `references` names the work items in the values. The names of people are those of the members,
@@ -1150,9 +1151,34 @@ To show custom fields too, and to fill groups without one request for each, add 
   operator that the field does not have and a value that it cannot have. A wrong range fails on `schedule`, `schedule.from` or `schedule.to`.
 - `cursor` belongs to one caller and one query. Only `limit` and `fields` may differ. Any other one fails on `cursor`.
 
+#### My Work
+
+Everybody finds their own work of a workspace in eight groups, over all projects that they reach. `myWork` in a [query](#queries-of-work-items) names one, and
+every other member of the query works with it.
+
+| `myWork` | Finds |
+| --- | --- |
+| `today`, `overdue`, `upcoming`, `no_due_date` | Open work items that are assigned to the caller, by their due date |
+| `completed` | Completed ones that are assigned to the caller, without cancelled ones |
+| `created` | Open ones that the caller created |
+| `subscribed` | Open ones that the caller [follows](#following-a-work-item) |
+| `delegated` | Open ones to which the caller assigned somebody else who is still assigned |
+
+- `GET /api/v1/workspaces/{workspaceId}/my-work/counts?timeZone=Asia/Jakarta` answers how many work items each group has: `today`, `overdue`, `upcoming`,
+  `noDueDate`, `created`, `subscribed`, `delegated` and `completed`.
+- A day begins at midnight in the time zone of the preferences, or in `timeZone` while they leave it to the device. So a work item can be in another group after midnight
+  without a [live update](#live-updates).
+- Open is what is neither completed nor cancelled. Archived work items are in no group, unless the query asks for them with `archived`.
+- A field that the caller may not view on a work item has no value there. With a hidden due date the work item is in `no_due_date`, and with hidden assignees only in
+  `created` and `subscribed`.
+- Whoever creates a work item assigned its first assignees, also the default one of the project. An assignee who stays through later edits keeps who assigned them. For
+  assignments from before this version the history tells it, as far as it knows.
+- To plan a work item for another day, [change](#work-items) its `dueDate`. Nothing in the [inbox](#inbox) changes the groups, except following a work item.
+- [Saved views](#saved-views) with `inMyWork` keep personal selections.
+
 #### Saved views
 
-A saved view is a tab over the work items of the workspace, a project, a folder or a list. It holds a
+A saved view is a tab over the work items of the workspace, a project, a folder or a list, or over [My Work](#my-work). It holds a
 [query](#queries-of-work-items) and how to show the result, never work items, and gives access to none. The paths follow
 `/api/v1/workspaces/{workspaceId}`.
 
@@ -1169,9 +1195,11 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 - The place is at most one of `projectId`, `folderId` and `listId`, and the workspace without them. It never changes, but a folder
   or list that moves takes its views along, and the access to them follows. A place that the caller does not reach
   answers 404, also when they can view a single work item there. Every member reaches the workspace.
+- `"inMyWork": true` instead of these, or `?inMyWork=true`, is the place of [My Work](#my-work). Every member has views of their own there, and a shared one
+  answers 400 `VALIDATION_FAILED` on `visibility`.
 - `visibility` is `personal` or `shared`, and `layout` is `list`, `board`, `calendar`, `spreadsheet`, `gantt` or `timeline`. Nobody but
   its owner can find a personal view, whatever they hold. `canEdit` says whether the caller may change the view.
-- `definition` has the members `query`, `archived`, `filter`, `sorts` and `groupBy` of a query, and `properties`, the keys of the fields to
+- `definition` has the members `query`, `archived`, `myWork`, `filter`, `sorts` and `groupBy` of a query, and `properties`, the keys of the fields to
   show in their order, which are those of a query. Without `properties` the layout decides. `me` and relative dates stay as they are, so a view means something
   else for each viewer. Send these members with the place to `work-item-query` to get its work items.
 - `options` in the definition has the settings of single layouts. Each member can be left out, and stays while the view has another layout:
@@ -1215,12 +1243,15 @@ reads those through the operations above, which apply its rights. Every message 
 | The server sends | When |
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
+| `{"type":"comments","workspaceId":"…","changed":["<ID>"]}` | The [discussion](#comments) of these work items changed, and with it their history, but nothing else about them. The viewer may view each |
+| `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
 | `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
   one, and one message can stand for several changes. After a reconnect, read everything again.
+- Whoever begins to [follow](#following-a-work-item) a work item or stops gets it in `changed`, in all of their connections. Nobody else does.
 - Work items that get an estimate, or go into or out of a cycle or module, are in `changed`. A cycle that starts, closes or hands
   its work on is a `refresh`, because it changes what others count.
 - A work item is in `changed` as well when it shows another one that got a new title or key, went to the Trash or came back:
@@ -1393,6 +1424,204 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
 - Whoever has a link can use it. The replies with one carry `Cache-Control: no-store`, and the log never shows it.
 - A completed file adds one entry `attached` to the history. The work item keeps its `updatedAt`.
 - The copy happens within `REQUEST_TIMEOUT`. Raise that with `STORAGE_MAX_FILE_MB` when the store copies slowly.
+
+#### Text with mentions and files
+
+The description of a work item and the body of a comment are Markdown, and HTML in them is text. Two kinds of links have a meaning of their own:
+
+- `[@Ada](mention:<user ID>)` mentions somebody who can view the work item: a member with an enabled Staff identity whose roles reach it.
+- `[notes.txt](attachment:<attachment ID>)` refers to a completed file of the same work item.
+
+A new reference that leads nowhere answers 400 `VALIDATION_FAILED` on `description` or `body`, whether or not what it names exists elsewhere. One in
+code, between backticks or in a fence, is only text, and one that the text had already may stay. An indented line is no code. A draft or template keeps any text, and the creation of the work item
+checks it. A new work item has no files yet, so its description refers to none. The [conversion of a comment](#follow-up-of-a-comment) turns such references into words.
+
+The replies hold `mentions` with `{"userId", "name"}` and `attachments` with `{"attachmentId", "name"}`, and for the description
+`descriptionMentions` and `descriptionAttachments`. They name what the text refers to and what can be seen now, by its present name. Show no name for any
+other reference: the label in the text is only what its author wrote.
+
+#### Comments
+
+The discussion of a work item consists of threads: a comment with its replies, one level deep. The paths follow
+`/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`. Everything needs `work_item.view` there as well.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/comment-threads?limit=20&cursor=<nextCursor>` | | Lists the threads, the pinned ones first and otherwise the newest first, each with its 5 latest replies |
+| `GET …/comments/{commentId}/thread` | | Shows the thread of a comment, for a reply with up to 10 others on each side |
+| `GET …/comments/{commentId}/replies?limit=20&cursor=<cursor>` | | Lists the replies of the thread that this comment started, the oldest first |
+| `POST …/comments` with `{"body": "Ready?", "threadId": "<comment ID>"}` | `comment.create` | Replies in a thread, or starts one without `threadId` |
+| `PATCH …/comments/{commentId}` with `{"updatedAt": "<updatedAt>", "body": "Ready"}` | `comment.create` for one's own, or `comment.moderate` | Changes the text |
+| `DELETE …/comments/{commentId}` | The same | Deletes the comment |
+| `PUT …/comments/{commentId}/reactions/{reaction}`, `DELETE …/comments/{commentId}/reactions/{reaction}` | `comment.create` | Adds a reaction of the caller, or takes it away |
+| `PUT …/comments/{commentId}/resolution`, `DELETE …/comments/{commentId}/resolution` | `comment.create` for a thread that one started, or `comment.moderate` | Resolves the thread, or opens it again |
+| `PUT …/comments/{commentId}/pin`, `DELETE …/comments/{commentId}/pin` | `comment.moderate` | Pins the thread, or ends that |
+
+- `previousCursor` leads to the replies before a page and `nextCursor` to those after it. A cursor is a place and no comment, so a deletion between two
+  pages does not matter.
+- A deleted comment loses its text, author and reactions. While its thread has replies it stays in their place with `isDeleted`, and the last
+  reply takes it along. Without replies it is gone at once.
+- The reactions are `thumbs_up`, `thumbs_down`, `smile`, `celebrate`, `confused`, `heart`, `rocket` and `eyes`. Each person has each of them once. Repeating a
+  reaction, a pin or a resolution changes nothing.
+- A text has up to 20000 characters. The conflict of an edit is 409 `COMMENT_CHANGED`. A comment keeps its `updatedAt` through reactions, a pin
+  and a resolution, and the work item keeps its own through all of this.
+- The discussion follows the work item to another list or project, where the rights of that place count. It is read only while the work item or its project is
+  archived: 409 `WORK_ITEM_ARCHIVED` or `PROJECT_ARCHIVED`. The [Trash](#trash) hides it and brings it back, and a purge ends it.
+- The history gets `commented`, `comment_deleted`, `thread_resolved` and `thread_reopened`, and what a [follow-up](#follow-up-of-a-comment) adds, without any text. Outbox events of the kinds `comment.created`,
+  `comment.edited`, `comment.deleted`, `comment.resolved` and `comment.assigned` hold IDs, and those of the people newly mentioned. They fill the [inbox](#inbox).
+- The presets Owner and Admin hold `comment.moderate`. The [audit trail](#audit-records) records refused changes, and the edit or deletion of a comment of somebody else.
+
+#### Follow-up of a comment
+
+A comment, also a reply, can ask one person to follow up. A comment can become work items as well. The paths follow
+`/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/comments/{commentId}`, and everything needs `work_item.view` there.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `PUT …/assignment` with `{"userId": "<user ID>"}`, `DELETE …/assignment` | `comment.create` | Assigns the comment, instead of to whoever had it before, or ends that |
+| `PUT …/assignment/completion`, `DELETE …/assignment/completion` | `comment.create`, or to be the assignee | Marks the assignment as done, or as open again |
+| `POST …/work-items` with `{"conversionKey": "<UUID>", "listId": "<list ID>", "title": "Check"}` | The same, and that of a creation in the list | Creates a work item from the comment |
+
+- Only a member with an enabled Staff identity who may view the work item can be assigned. Anybody else answers 400 `VALIDATION_FAILED` on `userId`, whatever the reason.
+  The assignee gets an `assigned_comment` in the [inbox](#inbox) and follows the work item, unless they stopped.
+- The assignment is independent of the thread, the notification and the work items. Resolving, archiving or converting leaves it as it is. Another
+  assignee starts anew. It stays when the assignee loses the view, and ends with their membership and with the comment.
+- A comment tells its `assignment`, with `completedAt` once it is done, and what the caller may do: `canAssign`, `canComplete` and `canConvert`.
+- A conversion takes the values of `POST …/work-items` except a draft, and makes all its checks: the rights in the list, the workflow and the required fields. A
+  refusal changes nothing. Without a `description` the new work item gets the text of the comment, and an empty one needs no right for the description. A
+  reference that leads nowhere at the new work item becomes its label: a file always does, and so does somebody who may not view it.
+- The client makes a `conversionKey` for each conversion and repeats it with a retry, which answers the first work item with 201 whatever else it says, also when both arrive at once. It
+  answers 404 `NOT_FOUND` once the caller may not view that work item or its source. A refused conversion leaves its key free. A new key converts the comment again,
+  because one comment can hold several tasks.
+- The comment lists its `convertedItems`, and a single work item names its `sourceComment` with `id`, `threadId`, `itemId`, `itemKey` and `itemTitle`. Each shows only to whoever may view the
+  other side now. A deleted comment keeps the link while its place in the thread is there.
+- The history of the source gets `comment_assigned`, `comment_unassigned`, `comment_assignment_completed`, `comment_assignment_reopened` and
+  `comment_converted`. They name neither the comment, the assignee nor the new work item.
+
+#### Following a work item
+
+`PUT …/work-items/{workItemId}/subscription` makes the caller follow a work item and `DELETE` ends that. Both answer `{"isFollowing": …}`, repeat without
+effect and need `work_item.view`. A single work item tells `isFollowing`, and a list leaves it out.
+
+Whoever creates a work item, is assigned to it or to a comment, comments on it or is mentioned there follows it already. A mention in a description that somebody may not view
+does not count. Whoever stopped stays out until they follow it
+again themselves. The subscription ends with the membership.
+
+#### Inbox
+
+Every member has an inbox in each workspace. Workers fill it from the committed changes of others, without mail or any other service:
+
+| `kind` | Who gets it |
+| --- | --- |
+| `assigned_item` | Whoever is newly assigned to a work item |
+| `assigned_comment` | Whoever a comment is newly assigned to |
+| `mention` | Whoever a comment or description newly mentions |
+| `reply` | Those who wrote in the thread and follow the work item |
+| `status` | Those who follow a work item that got another status |
+| `subscribed` | Those who follow a work item, for any other change, comment or resolved thread |
+| `reminder` | Whoever set a [reminder](#reminders) for themselves |
+| `due` | Whoever is assigned to an open work item, when its due date [comes near](#approaching-due-dates) |
+
+One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `assigned_item`, `assigned_comment`,
+`mention`, `reply`, `due`, `status`, then `subscribed`. Nobody hears of what they did themselves, and a reopened thread is no news.
+
+| Operation | Does |
+| --- | --- |
+| `GET /api/v1/workspaces/{workspaceId}/inbox?view=all&limit=20&cursor=<nextCursor>` | Lists the entries of a view |
+| `GET …/inbox/counts` | Counts the unread notifications of each view |
+| `PATCH …/inbox` with `{"notificationIds": [], "groupKeys": [], "view": "all", "until": "<asOf>", "isRead": true}` | Changes single notifications and whole entries: `isRead`, `isArchived`, and `snooze` with `{"until": "<moment>"}`, or `{}` to end it |
+| `POST …/inbox/read-all` with `{"view": "all", "until": "<asOf>"}` | Marks everything in the view as read |
+
+- The views are `all`, `unread`, `mentions`, `replies`, `assigned_comments`, `assigned_work_items`, `reminders`, `snoozed` and `archived`. Only the last two hold what is
+  set aside. A snooze ends by itself, and the notification comes back as the newest one.
+- An entry has the notifications of the view about one thread, or the others about one work item, or one reminder: `count` of them, `unreadCount` and the latest 5. `groupKeys`
+  concern the ones in `view`, so name `archived` to bring an entry back.
+- `asOf` is the moment up to which a list and its further pages reach. Send it as `until`, and what arrived later stays as it is.
+- A change ignores what the caller does not find, and answers the new counts. Work items, assignments and discussions stay as they are, and so does everybody else's inbox.
+- A notification stores only what it is about. The key, title, names and `excerpt` are those of now, and the change names only fields that the caller may view.
+  Without access to the source the notification is in no list and no count, except a [reminder](#reminders), which stays without its source. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
+  work item or the membership.
+- The access counts at the delivery as well: whoever has none then gets nothing, also not later.
+- Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. The [notification settings](#notification-settings)
+  of the recipient decide there where it goes.
+- Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `comments` and `refresh`, which can change what an entry shows or whether it is there.
+
+#### Reminders
+
+A member can remind themselves of something in a workspace. Workers put the reminder into their [inbox](#inbox) at its time, without mail or any other service.
+
+| Operation | Does |
+| --- | --- |
+| `GET /api/v1/workspaces/{workspaceId}/reminders?limit=20&cursor=<nextCursor>` | Lists the caller's reminders that did not arrive yet, the next one first |
+| `POST …/reminders` with `{"note": "Ask again", "localTime": "2027-03-14T09:30", "timeZone": "Asia/Jakarta", "source": {"itemId": "<item ID>", "commentId": "<comment ID>"}}` | Sets one |
+| `PATCH …/reminders/{reminderId}` | Changes the given members. `"source": {}` ends the link |
+| `DELETE …/reminders/{reminderId}` | Cancels one |
+
+- `note` is plain text of up to 1,000 characters. It and `source` are optional. A source is a work item that the caller may view, or a comment of it with both IDs.
+  Any other one answers 400 `VALIDATION_FAILED` on `source`, whether it exists or not.
+- `localTime` counts in `timeZone`, and `remindAt` is the moment that the two mean. It has to be yet to come. Of a time that a clock change repeats the first one counts.
+  One that it skips counts as much later as the clock moves: when it goes from 02:00 to 03:00, 02:30 becomes 03:30, while `localTime` stays 02:30.
+- The moment is decided when the time is chosen. Another time zone in the [preferences](#preferences) and a new time zone database move no reminder.
+- Nobody else can reach a reminder, administrators and the owner of the workspace included. It is in no history, audit event or log, and only the connections of its
+  owner get an `inbox` [message](#live-updates) when it changes. The work item, its due date and the discussion stay as they are.
+- The access to the source counts at the creation and at every read, so also when the reminder arrives. While the caller has none, or it is in the [Trash](#trash) or deleted, `source`
+  has only its `kind` and `"isAvailable": false`, without an ID, key, title or excerpt. The reminder still arrives and counts, and its owner keeps the note and the time,
+  because these are their own words. The rest returns with the access.
+- In the inbox a notification of the kind `reminder` holds the `reminder`, and has no `item`, `comment` or `excerpt` of its own. Each one is an entry by itself.
+- Once a reminder arrived, a change or cancellation answers 409 `REMINDER_DELIVERED`. Snooze or archive its notification instead.
+- Reminders end with the membership. While the Staff identity of their owner is disabled they wait, and arrive once it is enabled.
+
+Every `REMINDER_DISPATCH_INTERVAL` each worker looks in PostgreSQL for reminders that are due. It locks the workspace, looks again, and stores the notification and the end of the
+reminder in one transaction. So a reminder arrives once with any number of workers and after a crash, one that was due during a downtime arrives late, and one that was changed or
+cancelled before never arrives at the former time. A page will be a third kind of source: `ReminderSourceKind` in `internal/biz/reminder.go` names the places to extend.
+
+#### Notification settings
+
+Every member chooses for each workspace how they hear of events. Without a choice everything arrives in the inbox and nothing leaves the application.
+
+| Operation | Does |
+| --- | --- |
+| `GET /api/v1/workspaces/{workspaceId}/notification-settings` | Shows the choices with their defaults, and the `channels` that the installation offers |
+| `PATCH …/notification-settings` with `{"events": [], "quietHours": {"hours": {"from": "22:00", "until": "07:00"}}, "digestHour": 8, "timeZone": "Asia/Jakarta"}` | Changes the given parts. `"quietHours": {}` ends the quiet hours |
+| `PUT …/notification-settings/projects/{projectId}` with `{"events": []}` | Replaces the choices for one project. An empty list ends them |
+
+A choice is `{"event": "mentions", "inbox": true, "email": "daily", "push": "immediate"}`:
+
+| `event` | `kind` in the inbox |
+| --- | --- |
+| `assignments` | `assigned_item`, `assigned_comment` |
+| `mentions` | `mention` |
+| `replies` | `reply` |
+| `status_changes` | `status` |
+| `due_dates` | `due` |
+| `followed_items` | `subscribed` |
+
+- A choice for a project comes before the one for the workspace.
+- When an event concerns somebody for several reasons, the most specific one that is not muted counts. With `assignments` muted, a new assignee whom the same change mentions gets the `mention`. With
+  `status_changes` muted, a transition that also changes the title arrives as `subscribed` and names only the title.
+- What is muted never comes back under another name: whoever mutes `mentions` hears nothing of a comment that only mentions them, also on a work item that they follow.
+- `inbox: false` mutes the events: no notification is stored, so mail and push have nothing to carry, and nothing is made up for later.
+- `email` is `off`, `immediate` or `daily`, and `push` is `off` or `immediate`. `channels.email` is true with `MAIL_MODE=smtp` and `channels.push` with a
+  [key for push](#browser-push). A choice for a channel that is not offered is kept without effect.
+- Quiet hours pass midnight when they end before they begin. Mail and push messages wait until the hours are over, and a digest whose hour is in them leaves
+  when they end. The inbox fills as always. An end that a clock change repeats or skips is always a moment to come.
+- Hours and days are in the time zone of the [preferences](#preferences). While those leave it to the device, the last `timeZone` that a client sent here counts, and then UTC. Clients send that
+  of the device with each change. The language of mail and push follows the same order, with the `Accept-Language` header of that change.
+- Reminders have no choice. They always arrive in the inbox, and only there. Approval requests become a group of their own with Spec 14: see `NotificationEvents` in
+  `internal/biz/notification_settings.go`.
+
+Mail and push messages are outbox events that name the notification and nothing else. A worker checks when each leaves whether the recipient is still a member with an enabled Staff identity, may
+view the source, wants the channel and has the notification unread, neither archived nor snoozed. Otherwise the event ends as `expired`. They contain the key of the work item, who did what and a link, and
+mail also the title, but never text of a comment or description.
+
+The daily digest is one mail for each member, workspace and local day, made at `digestHour`, or at the end of the quiet hours in which that is. It has what arrived since the one before, by work item, as far as the same conditions hold when it is
+sent, and it is not sent when nothing is left. Changing the hour brings no second one on the same day.
+
+##### Approaching due dates
+
+Every `NOTIFICATION_INTERVAL` a worker looks for open work items that are due tomorrow or today in the time zone of an assignee, or in that of the project while nobody knows it. So the notification comes at
+the start of the day before the due date, or as soon as a nearer date or a new assignee appears. Each assignee gets one for each date. Another date starts anew, and the notification of the former date
+disappears. Archived projects are left out. An assignee who may not view the due date gets nothing. A worker looks at them again every tenth round, in case they may by then.
 
 #### Sub-items
 
@@ -1756,11 +1985,16 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `WORKER_CONCURRENCY` | `10` | Background jobs a worker process runs at once, 1–1000 |
 | `OUTBOX_DISPATCH_INTERVAL` | `1s` | How often pending events are handed to Redis, 1s–1h |
 | `TRASH_CLEANUP_INTERVAL` | `1h` | How often expired deletions are looked for, 1s–24h |
+| `REMINDER_DISPATCH_INTERVAL` | `1s` | How often [reminders](#reminders) that are due are looked for, 1s–1h |
+| `NOTIFICATION_INTERVAL` | `1m` | How often [due dates](#approaching-due-dates) and [digests](#notification-settings) are looked for, 1s–1h |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
 | `MAIL_FROM` | `Starter <no-reply@example.test>` | Sender of every mail |
 | `WEB_APP_URL` | `http://localhost:8000` | Frontend that mailed links open, and the only origin whose pages may transfer files |
+| `VAPID_PRIVATE_KEY` | empty (off) | Turns on [browser push](#browser-push): 32 random bytes in hex |
+| `VAPID_SUBJECT` | empty (`MAIL_FROM`) | Where push services reach you, a `mailto:` or `https:` URL |
+| `PUSH_ALLOWED_NETWORKS` | empty | CIDR prefixes of private networks that push messages may go to |
 | `STORAGE_ENDPOINT` | `http://127.0.0.1:9000` | Object storage as the server reaches it |
 | `STORAGE_PUBLIC_ENDPOINT` | `http://localhost:9000` | Object storage as browsers reach it, in signed links |
 | `STORAGE_REGION` | `us-east-1` | Region of the object storage |
@@ -1789,7 +2023,7 @@ loopback address such as a database proxy, or `postgres:5432` with
 `DB_BUNDLED=true`; a local or example host in `WEB_APP_URL`, or in
 `CORS_ORIGINS` other than the origin of `WEB_APP_URL`; Mailpit on a loopback `SMTP_ADDR`, and
 an example domain (`example.test`, `example.com`, `localhost`) in
-`MAIL_FROM` or `SEED_ADMIN_EMAIL`. With `MAIL_MODE=local` the rules for
+`MAIL_FROM`, `SEED_ADMIN_EMAIL` or, with a key for push, `VAPID_SUBJECT`. With `MAIL_MODE=local` the rules for
 `WEB_APP_URL`, `SMTP_ADDR`, `MAIL_FROM` and `SEED_ADMIN_EMAIL` do not apply,
 because no mail leaves the installation.
 
@@ -1806,7 +2040,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
@@ -1853,7 +2087,7 @@ implements those ports.
 ## Mail
 
 Workers send verification, password reset and password change mail over
-SMTP. In development the Compose profile `mail` runs Mailpit, which captures
+SMTP, and the [notifications](#notification-settings) that members chose to get by mail. In development the Compose profile `mail` runs Mailpit, which captures
 every message at http://localhost:8025 instead of delivering it. For a real provider set
 SMTP_ADDR (host:port), SMTP_USERNAME and SMTP_PASSWORD; the connection
 upgrades with STARTTLS when the server offers it, and credentials are
@@ -1894,6 +2128,25 @@ The worker logs mail that an operation asks for as undeliverable and erases it,
 so it is not sent later either. An empty `SMTP_ADDR` alone does not select this
 mode: the server then refuses to start.
 
+
+## Browser push
+
+Members can get notifications in a browser that is closed. The messages leave through the push service of the browser maker, so this is off until you set `VAPID_PRIVATE_KEY`, for example to the output of
+`openssl rand -hex 32`. Keep the key: browsers subscribe for it, and with another one each has to subscribe again. The API and the worker need the same.
+
+A client subscribes with `channels.pushPublicKey` of the [notification settings](#notification-settings) as `applicationServerKey` and sends the `endpoint` and `keys` of `PushSubscription.toJSON()` to
+`PUT /api/v1/auth/push-subscription`. `DELETE` on the same path ends the subscription. It belongs to the session: a sign-out, a revocation and the end of the session take it along, and
+another session that brings the same endpoint takes it over. An endpoint that answers 404 or 410 is removed.
+
+The service worker gets JSON that only the browser can decrypt:
+
+`{"title": "ATL-142", "body": "Ada mentioned you", "language": "en", "url": "https://…/acme/work-items/ATL-142?comment=…", "tag": "<notification ID>"}`
+
+A push service keeps a message for a day. A message that is sent again has the same `Topic` and `tag`, so one replaces the other.
+
+The endpoint is an address that a client chooses. The worker therefore connects only over https, follows no redirect, uses no proxy, and refuses loopback, private and other special addresses
+after the name is resolved. `PUSH_ALLOWED_NETWORKS` makes exceptions, such as for a push service in your own network. Messages are encrypted and signed by
+[webpush-go](https://github.com/SherClockHolmes/webpush-go), which needs only modules that the server has already.
 
 ## Creating a migration
 
@@ -2245,6 +2498,9 @@ the change, and register a `biz.OutboxHandler` for its kind in `newWorker` in
 effect under the event ID. `cmd/server/fixture.go` is an example that only
 `tests/queue` builds, with the tag `eventfixture`. An external system can deduplicate only if it accepts that
 ID: SMTP does not, so a crash at the wrong moment sends a mail twice.
+
+An event whose recipient has [quiet hours](#notification-settings) goes back to `pending` until they end and keeps its attempts. `make queue-status` counts it among those that wait
+for their next attempt.
 
 ### Cleanup of the Trash
 

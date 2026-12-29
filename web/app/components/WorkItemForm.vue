@@ -17,6 +17,10 @@ const props = defineProps<{
   given?: Partial<NewWorkItem>;
   /** The draft that ends with the creation. */
   draftId?: string;
+  /** The comment that becomes the work item, if one does. */
+  conversion?: CommentConversionRequest;
+  /** Why the creation was refused, when whoever holds the form knows better. Empty when they say it themselves. */
+  refusalText?: string;
   sendInTurn?: OpenWorkItem["changeBeside"];
   /** Whether nothing can be sent now, because another request about the same input is on its way. */
   isLocked?: boolean;
@@ -53,6 +57,8 @@ watch(
     :parent-id="parentId"
     :given="given"
     :draft-id="draftId"
+    :conversion="conversion"
+    :refusal-text="refusalText"
     :send-in-turn="sendInTurn"
     :is-locked="isLocked"
     :starts-at-title="startsAtTitle"

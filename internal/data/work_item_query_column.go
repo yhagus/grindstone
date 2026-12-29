@@ -68,6 +68,9 @@ type queryColumn struct {
 	rank     string
 	rankArgs []any
 	rankOf   sqlType
+	// target is the key of the field that decides who may view the value, when that is another
+	// one than its own.
+	target string
 	// placed is set by the function placed. itemQuery.column sets the rankArgs then.
 	placed bool
 }
@@ -122,9 +125,13 @@ var standardColumns = map[string]queryColumn{
 	biz.ProjectField:        placed("record.project_id", "projects", "id"),
 	biz.ListField:           placed("record.list_id", "project_nodes", "COALESCE(parent_id, project_id)"),
 	biz.ParentField:         named("CASE WHEN "+workItemAccess.visible("record.parent_id")+" THEN record.parent_id END", "work_items", "title"),
-	"created_by":            named("record.created_by", "users", "name"),
-	"created_at":            plain("record.created_at", sqlTime),
-	"updated_at":            plain("record.updated_at", sqlTime),
+	// The table work_item_subscriptions says who follows, and only the viewer learns it here.
+	biz.FollowedField: plain("EXISTS (SELECT FROM work_item_subscriptions WHERE item_id = record.id AND user_id = @user AND is_following)", sqlBoolean),
+	biz.DelegatedField: {value: "EXISTS (SELECT FROM work_item_assignees WHERE item_id = record.id AND assigned_by = @user AND user_id <> @user )",
+		of: sqlBoolean, rankOf: sqlBoolean, target: biz.AssigneesField},
+	"created_by": named("record.created_by", "users", "name"),
+	"created_at": plain("record.created_at", sqlTime),
+	"updated_at": plain("record.updated_at", sqlTime),
 }
 
 // customColumn returns the column of a custom field. field is the name of the parameter that

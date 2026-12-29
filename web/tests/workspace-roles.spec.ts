@@ -184,7 +184,7 @@ for (const text of ROLE_LANGUAGES) {
         await catalogAnswer
       ).json();
 
-      await expect(page.getByRole("checkbox")).toHaveCount(33);
+      await expect(page.getByRole("checkbox")).toHaveCount(34);
       await expect(page.getByRole("main").getByRole("heading", { level: 3 })).toHaveText([
         ...text.groups,
       ]);
@@ -200,9 +200,9 @@ for (const text of ROLE_LANGUAGES) {
 
       // Every group and permission has this letter, in both languages.
       await page.getByLabel(text.search).fill("e");
-      await expect(page.getByRole("checkbox")).toHaveCount(33);
+      await expect(page.getByRole("checkbox")).toHaveCount(34);
       await page.getByRole("button", { name: text.selectResults }).click();
-      await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(30);
+      await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(32);
       await expect(createPages).not.toBeChecked();
     });
 

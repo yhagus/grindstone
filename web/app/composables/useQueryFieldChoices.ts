@@ -8,6 +8,13 @@ export interface QueryPlace {
   /** With everything below it. */
   folderId?: string;
   listId?: string;
+  /** Stands alone: the personal work of the user, from the whole workspace. */
+  inMyWork?: true;
+}
+
+/** Tells the place from every other one of the workspace, for the key of what is loaded there. */
+export function namePlace({ listId, folderId, projectId, inMyWork }: QueryPlace): string {
+  return listId ?? folderId ?? projectId ?? (inMyWork ? "my-work" : "");
 }
 
 /** Something that a field can have, by the value that a condition holds. */

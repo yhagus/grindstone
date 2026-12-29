@@ -131,6 +131,7 @@ Every screen of a dashboard is a destination in a registry, in both languages:
 - Keep the `id` of a destination and of a section for good, because stored choices refer to it.
 - `visibleTo` names the permission that a destination needs. For a screen of a workspace, it lists permissions in that workspace, and one of them is enough. `visibleAnywhereTo` lists those that are enough in a single project, folder or list too. Both only leave the link out. The page still has to explain a refusal, because its address can be opened directly.
 - `isFrequent` puts it into the bottom navigation, which has room for four.
+- A link with an `unreadCount` shows it with `<UnreadCount>`, which also names it for screen readers. Only the [inbox](#inbox) has one.
 - Give links and buttons of the frame and of the pages of a workspace the class `touch-target`, which makes them at least 44 pixels high and wide on a narrow screen and for a finger. Fields and drop-down lists have it already. What has its place from a script, such as a bar in a chart, asks `useHasLargeTargets()` for the same.
 
 The links that the user may open are in `useNavigation(identity).sections`. `useSidebar(identity)` holds how they arranged the sidebar and changes it, and `useSidebarSections(identity)` combines both. The sidebar of a workspace follows the account, separately for each workspace. The sidebars of administration and of Staff outside a workspace stay on the device, below `account:` like the copies in [Preferences](#preferences), so the next user of the device starts with the defaults.
@@ -265,12 +266,12 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 `$live`, in `app/utils/liveConnection.ts`, is the one connection of the tab to `GET /api/v1/live`. The [README of the API](../README.md#live-updates) lists the messages and close codes. It knows nothing about work items: whatever else follows changes in a workspace uses it too.
 
-- `useLiveUpdates(workspaceId, listener)` listens for as long as the component is open. The connection is open only while somebody listens.
-- A message has IDs and never values. Ask the API for those, through `createLiveReading()`: it merges messages that come together, waits when they would cost too many requests, and reads nothing in a tab that nobody sees. What it calls to read passes each request that it sends to `noteRequests()`. What was missed there is read once, when the user returns. `useLiveReload()` does that for one answer, `useLiveItems()` for a section that shows other work items, and `useLiveWorkspace()` for the workspace, its permissions and its tree. That one also takes the workspace away when the membership ends.
-- Take away what `removed` names, and everything after `refused`, before you ask the API. Drop answers to requests from before that. Whatever holds a work item itself, such as an open control or the choice for a bulk edit, uses `useItemAccess()`: it hears of a loss at once, and after a `refresh` or an interruption one request, or two when some are archived or gone, asks which of them the user may still view.
+- `useLiveUpdates(workspaceId, listener)` listens for as long as the component is open. The connection is open only while somebody listens. In a workspace that is always so, because the frame listens for the counter of the [inbox](#inbox).
+- A message has IDs and never values. Ask the API for those, through `createLiveReading()`: it merges messages that come together, waits when they would cost too many requests, and reads nothing in a tab that nobody sees. What it calls to read passes each request that it sends to `noteRequests()`. What was missed there is read once, when the user returns. `useLiveReload()` does that for one answer, `useLiveItems()` for a section that shows other work items, `useLiveComments()` for what a comment changes, `useSourceAccess()` for the comment that is becoming a work item, and `useLiveWorkspace()` for the workspace, its permissions and its tree. That one also takes the workspace away when the membership ends.
+- Take away what `removed` names, and everything after `refused`, before you ask the API. Drop answers to requests from before that. A list that loads more pages on request holds them with `usePagedReading()`, which does so for its pages too: the discussion, the inbox and the reminders use it. Whatever holds a work item itself, such as an open control or the choice for a bulk edit, uses `useItemAccess()`: it hears of a loss at once, and after a `refresh` or an interruption one request, or two when some are archived or gone, asks which of them the user may still view.
 - Everything that the application reads by itself shares the budget in `app/utils/requestBudget.ts`, over all tabs of the browser: 30 requests at once and 42 a minute after that, of the 100 that the API allows. That includes retries and the return to a tab, for which a page uses `useReadOnReturn()`. What the user does never waits for it. What counts is what is sent: a read takes an estimate when it is planned, and the difference is taken or given back as soon as the read has noted its requests. The check after a change of the user's own counts too, but does not wait. What goes beyond the budget delays later reads by about 45 seconds at most, in addition to their own requests, and a tab that is hidden, closed or loaded again gives back what it has not sent. After a 429, nothing is read by itself for as long as `Retry-After` says, or else for a minute. Only the check of the session on each return is outside of this.
 - `subscribed` comes after each connection. What was read before can be out of date. `untilSubscribed()` lets a first read wait for that, one second at most.
-- Pages with settings do not listen, because their forms compare what the user saw with what is there. They notice a lost membership with their next request.
+- Pages with settings do not listen themselves, because their forms compare what the user saw with what is there. They notice a lost membership with their next request.
 
 `authenticateSocket()` of the session writes the access token into the connection, so that no other code sees it, and renews it before it expires. The connection ends with the session and with the identity, and a new one begins for the next. After an interruption it tries again after 2 to 30 seconds, at random, and at once when the network or the user returns. Meanwhile `<LiveNotice>` says that changes of others may be missing. Closing that returns the focus to where the user was. It checks every minute whether the API still answers, because the browser tells nobody about pings.
 
@@ -330,15 +331,102 @@ To edit and create them:
 - `<WorkItemStatusProperty>` offers only the `transitions` of the user. `move()` of the open work item first saves what somebody is still editing, and never sends a status together with a field. After `TRANSITION_REQUIREMENTS_UNMET` it lists what is missing and leads there: each `<WorkItemProperty>` registers its controls, and `findControls(key)` finds them while they are on the page.
 - `<WorkItemRelationships>` shows and changes the links to other work items, with `useWorkItemRelationships()`. A link gives both work items another `updatedAt`. Send such a change with `changeBeside()` of the open work item, which waits for the changes before it and loads the current state, so that no field reports a conflict. `findSectionControls(name)` leads to a section that edits no field.
 - `<WorkItemAttachments>` lists the complete files and sends new ones, with `useWorkItemAttachments()` for the requests and `useAttachmentUploads()` for what is on its way. The bytes go straight to the object storage with `sendFile()`, never through `$api`. A signed address stays in the function that uses it: keep it out of state, attributes, messages and the console. A failed upload keeps its reservation, so that another attempt never attaches the file twice. `startDownload()` lets the browser save a file without leaving the page.
+- `<WorkItemDiscussion>` shows the comments, as [Discussions](#discussions) explains.
 - `<WorkItemParent>` and `<WorkItemSubItems>` show and change the hierarchy, with `useSubItems()` for the page of sub-items and how many of the visible ones are finished, which says nothing about the hidden ones, and `useParentChange()` for each change, sent with `changeBeside()`. `useWorkItemRights()` says what to offer there and for archiving and deleting, also to somebody whose roles count only for work items that they created or that are assigned to them. `usePlacePermissions()` asks for those roles, once for each project or folder. `useSectionOutcome()` says what came of a change in a section.
 - `<WorkItemMove>` moves the open work item, or those chosen in a list, to another list. `useWorkItemMove()` loads the preview, keeps the decisions of the user and sends both. After a refusal it loads the preview again and asks for a new confirmation. Like every task of `<WorkItemTaskDialog>`, it takes a `WorkItemSource`: it saves the edits of the open work item first, and does not start while any input there is left.
 - `<WorkItemPicker>` chooses other work items by title or key, all or those of one project, without those that `isOffered` refuses, and `useWorkItemReferences()` has the names for their IDs, which everyone on the page shares.
 - `<WorkItemForm>` creates a work item in a list, wherever it stands, with its custom fields and the default assignee of the project. Without a workflow it shows `<ListWithoutWorkflow>`. With `parent-id` it creates a sub-item. Bind `entered` to keep the input while the user chooses another list. `start` is the draft or template to begin with, and `finish` is called with the new work item.
-- `openCreation({ listId, values })` of `useWorkItemCreation()` opens `<WorkItemCreationDialog>` over any page of a workspace. Call it from every place where work comes up, such as a board, with the values that the place decides. Without a list, `findListToOffer()` takes the one that fits the open page. The key C, the menu "Create" and the commands call it too.
+- `openCreation({ listId, values })` of `useWorkItemCreation()` opens `<WorkItemCreationDialog>` over any page of a workspace. Call it from every place where work comes up, such as a board, with the values that the place decides. Without a list, `findListToOffer()` takes the one that fits the open page. The key C, the menu "Create" and the commands call it too. With `source`, the work item comes from a comment, as [Follow-up of a comment](#follow-up-of-a-comment) explains.
 - `useWorkItemCreationSession()` holds the input of that dialog, also while another dialog is open in its place, and decides what becomes of it: a work item, a draft or, after a question, nothing. When a draft or template is gone, its values become input of the user. A template fills in what the user did not enter, and a question decides about the rest.
 - `/atlas/work-items/drafts` lists the drafts of the user, with `useWorkItemDrafts()`.
 - `useAssignablePeople()` has the people who could be assigned in a list, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
 - `<WorkItemHistory>` shows the history, with the names of the time of each change.
+
+### Formatted text
+
+A description is restricted Markdown in a string: three levels of headings, bold, italic, strikethrough, code, lists, tasks, quotes, links and rules. Anything else, such as HTML, is text.
+
+- `<RichTextField>` edits such a text and `<LazyRichText>` shows it. Both take a `surface`, which decides what formatting there is: a `comment` has no headings or rules. `mostCharacters` is the limit of the API, which counts the characters of the Markdown.
+- `parseRichText()` in `app/utils/richText.ts` reads the Markdown for both, with markdown-it. The editor is Tiptap, and `app/utils/richTextSource.ts` writes its document with prosemirror-markdown. The Markdown support of Tiptap itself is not used, because it drops tables and images from the text and does not escape what somebody typed, such as `# 1`.
+- The model changes only when the user edits something. Each block that they leave alone keeps its Markdown to the letter, so an older plain text stays as it is.
+- The text names a person as `[@Name](mention:<user ID>)` and a file of the work item as `[name](attachment:<attachment ID>)`. Pass the names that the API gives for them as `mentions` and `attachments`. A reference without a name shows "someone" or "file", and never the name in the Markdown, which can be of somebody whom the user may not see. Never show the Markdown itself for the same reason.
+- `mentionPlace` lets the user mention the people who could be assigned there, and `files` refer to those files. `openAttachment` gets the ID of a file that the user wants to have.
+- Tiptap is loaded with the first editor on the page. Import it only from the components of the editor, so that lists stay light.
+- In a browser test, `descriptionOf()` and `fillDescription()` in `tests/support/richText.ts` find and fill in the editor.
+
+A new work item can mention only people who can view its list, and has no files yet. `useNewDescription()` finds the other references, which a draft or template can have, and puts plain words in their place when the work item is created.
+
+### Discussions
+
+`<WorkItemDiscussion>` is a section of the open work item. `useDiscussion()` holds its threads and sends every change, and `provideDiscussionContext()` gives both to the parts below: `<DiscussionThread>`, `<DiscussionComment>` and `<CommentForm>`.
+
+- `?comment=<ID>` in the address of a work item, also beside `?item=ATL-142` over a list, leads to a comment or reply. Its thread then stands above the others with the replies around it, whichever page it is on. When the comment is not there for the user, the section says so without telling why. `toOpenWorkItem()` drops the parameter, because it belongs to one work item. `<LinkedDiscussionThread>` asks before the user leaves the thread while a file for it is on its way.
+- The live message `comments` names work items whose discussions changed. As much is then loaded again as was shown: pages of threads, and for each thread the replies back to the first one that was there. A `comments` message changes no work item, so lists ignore it. The titles of work items that came from a comment follow `work_items`.
+- `useCommentDrafts()` keeps what the user is typing apart from the forms, by its `DraftPlace`. A comment or thread that is deleted meanwhile keeps its place, without its text, until the user discards theirs.
+- A form asks the user when somebody else changed the comment since the edit started. Saving then sends the present `updatedAt`, because the user saw what it replaces.
+- The API says with `canEdit`, `canDelete`, `canReact`, `canPin`, `canResolve`, `canComment`, `canAssign`, `canComplete` and `canConvert` what to offer. Do not work that out from permissions.
+- In a browser test, `discussionOf()` in `tests/support/comments.ts` finds the parts, and `createComments()` writes through the API.
+
+#### Follow-up of a comment
+
+The menu of a comment assigns it to somebody, with `<CommentAssignmentForm>`, and makes a work item of it. `<CommentFollowUp>` shows below the text who follows it up, whether that is done, and which work items came from it.
+
+- `openCreation({ source: { itemId, commentId } })` opens the usual form for a new work item, from a comment as from its entry in the inbox. It reads the comment first, and starts with its first line as the title and its text as the description.
+- The session makes one `conversionKey` when the form opens and sends it with each attempt, so that a retry after a lost answer creates nothing twice. A form that opens later has another one, and names the work items that came from the comment before.
+- After a refusal, the session reads the comment again to tell whether that is gone or no longer the user's to convert, or whether the list or a value is the reason. The input stays either way. Once the comment is gone or out of reach, also before anybody sends the form, `useSourceAccess()` tells it: the form then loses the title and description that the user left as they were, says why, and can no longer be sent. There is no draft of such a form, because a draft cannot hold the link to the comment.
+- The open work item links back with `sourceComment`, through `?comment=`.
+
+### Inbox
+
+`/atlas/inbox` has the notifications of the user in the workspace. The [README of the API](../README.md#inbox) says who gets which. Nothing on this page changes work. `<WorkItemFollowing>` on a work item lets the user get its updates or stop them.
+
+- `?view=` names one of `INBOX_VIEWS` in `app/utils/inbox.ts`. Each tab is a link with the unread notifications of its view.
+- `useInbox()` holds the entries of the open view and follows the live connection. A change of the user's own shows at once, and then the list is read again, as long as it was. It sends `asOf` with each change of whole entries, so that nothing changes that the user has not seen. A work item that goes takes its entries away before the API is asked, and an answer from before that does not count.
+- `followInboxCounts()` runs once, in the frame, and keeps the counts for the navigation and the tabs. `useInboxCounts()` reads them. It also knows when the first unread snooze ends, because the API sends no message then, and raises `wakeUps`. A snooze of something already read is known only in the tab that chose it.
+- Opening the title of an entry marks the entry as read, and one of its other notifications marks that one. A comment opens through `?comment=`, as in [Discussions](#discussions).
+- `useKeptFocus()` keeps the focus while rows move, and gives it to the row in the place of one that goes. The browser keeps the scroll position. What the user chose stays chosen as long as it is in the view.
+
+To add a kind of notification, give it an icon in `INBOX_KINDS` in `app/utils/inboxKinds.ts` and a sentence in `useInboxTexts()`. If its entries offer something of their own, name a component as `actions` there, such as `<InboxConversion>`: it stands before the actions that all entries have, which `<InboxActions>` holds. It gets the latest notification of its kind, also when the entry has something newer. The page stays as it is.
+
+#### Notification settings
+
+`/atlas/notification-settings` has how the user hears of events in the workspace. The inbox links to it, and so does the menu of the user while a workspace is open. The [README of the API](../README.md#notification-settings) says what each choice does.
+
+- `<NotificationWorkspaceForm>` holds the choices for the whole workspace with the times, and `<NotificationProjectForm>` those for one project. Each is saved on its own with `useRebasedEdit()`, and an edit stays when another device changes something meanwhile. Each channel of an event and each time of the quiet hours counts as a choice of its own.
+- In a project, `null` stands for an event that follows the workspace. The row then says so, with what counts there, and has no controls. A project without any choice of its own is only a draft in the page.
+- The API takes an event with all its channels, both quiet hours, and all choices for a project at once. `useNotificationSettings()` therefore asks for the stored ones right before it saves, and makes the edit in them. For a project, the request that brings the time zone of the device answers with them.
+- When the choices for a project are removed elsewhere, its form stays as long as it has unsaved edits, and says so. Saving them chooses for the project again.
+- A channel that the installation does not offer has no control, and a sentence says that it is missing. A stored choice for it stays as it is. Without email and push there are no times either.
+
+To add a group of events, add it to `NOTIFICATION_EVENTS` and `mapEvents()` in `app/utils/notificationSettings.ts` and to the messages.
+
+#### Browser push
+
+`<BrowserPush>` in the notification settings turns push on in this browser, when the API has a [key for it](../README.md#browser-push). Only its button asks for the permission of the browser.
+
+- `$push`, from `app/utils/browserPush.ts`, keeps the subscription in line with the session. It notes in local storage who turned push on here last, without any credential. A sign-in of the same user subscribes again. A sign-out ends the subscription and closes the notifications that still show, and so does the sign-in of somebody else. What fails is tried again on the next return to the tab.
+- `public/push-worker.js` is the service worker. It shows messages and opens their source: in the window that already shows it, or else in a new one, because another page can hold unsaved edits. It has no cache and handles no requests. No build step touches it, so it is plain JavaScript.
+- The browser needs a secure address: https, or localhost.
+
+#### Reminders
+
+The user sets private reminders, and nobody else sees one. The [README of the API](../README.md#reminders) says when they arrive. Say in the interface that they are private and that no due date changes.
+
+- `openReminder()` of `useReminderForm()` opens `<ReminderDialog>` over any page of a workspace. `source` is what a new reminder is about, and `reminder` is one to change. Without either, it stands alone and needs a note. A work item, the menu of a comment, the view "Reminders" of the inbox and a command call it.
+- `useReminderSession()` holds the input and sends it. The time counts in the time zone of the preferences, or else that of the device, and the form names it. Whether a time is yet to come is up to the API, whose clock counts. A refusal keeps the input.
+- `<ScheduledReminders>` lists those to come with `useReminders()`, which follows the live connection as `useInbox()` does. A reminder that arrived is an entry of the inbox, with its note as the title and a link to its source.
+- `useReminderTexts()` says what a reminder is about. When a work item goes out of reach, the list, the inbox and the open form forget its key and title before they ask the API. The note and the time stay, because they are the user's own.
+- A reminder has no seconds. In a browser test, `findNextMinute()` in `tests/support/reminders.ts` gives the next one to wait for.
+
+### My Work
+
+`/atlas/my-work` has the personal work of the user in the workspace, over all of its projects. The [README of the API](../README.md#my-work) says what is in each group. The page is `<WorkItemList>` with the place `{ inMyWork: true }`, so the filter, the order, the [saved views](#saved-views), the panel and the live updates are those of every list.
+
+- `?work=` names one of `MY_WORK_GROUPS` in `app/utils/myWork.ts`, and without it the page begins with today. `myWork` is a part of the view, so a saved view keeps the group too. Views are always personal there, which `canShare` of `useOpenView()` says.
+- `MY_WORK_LAYOUTS` names the layouts on offer. Calendar changes dates by dragging, by touch and with the keyboard. In List the button in the column for the due date does that, and in Board the open card.
+- `useMyWorkCounts()` counts the work items of every group, whatever the filter is, and reads them again after each `work_items` message. A work item that the user moved to another day counts in its new group at once. Its row stays until the focus leaves it, as after every edit in a list.
+- `useDayChange()` reads the counts and the open group again at midnight in the time zone of the user, and when they choose another one, because no message says that.
+- It is not in the bottom navigation, whose four places are taken. On a narrow screen, the drawer, the commands and the favorites lead to it.
 
 ### Filters and queries
 
@@ -661,6 +749,8 @@ Those in `tests/replicas` need a second API process with the same database, Redi
 
 The specs in `tests/short-access-token` wait for access tokens to expire, so they need an API with `ACCESS_TOKEN_TTL=3s`. The others pass with that setting too.
 
+The specs in `tests/push` need an API with a `VAPID_PRIVATE_KEY`, such as the output of `openssl rand -hex 32`, and `NOTIFICATION_INTERVAL=1s`. Chromium without a window has no push service and shows no notifications, so `tests/support/browserPush.ts` stands in for the service and hands the worker its messages.
+
 Those in `tests/resource-fixture` need a server where roles can give every permission. Build it with `go build -tags resourcefixture ./cmd/server`.
 
 ```sh
@@ -714,5 +804,7 @@ location / {
   try_files $uri /200.html;
 }
 ```
+
+Answer `/push-worker.js` with `Cache-Control: no-cache`, so that browsers find a new version of it at once.
 
 A host that cannot do this but serves `404.html` for missing files, such as GitHub Pages, also loads the application, with status 404.

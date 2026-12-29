@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { workItemMessages } from "~/messages/workItems";
 
-/** Edits a text of the open work item. It is saved on Enter in a single line, and when the focus leaves. */
+/** Edits a line of text of the open work item. It is saved on Enter, and when the focus leaves. */
 const props = defineProps<{
   openItem: OpenWorkItem;
-  field: "title" | "description" | "reviewLink";
+  field: "title" | "reviewLink";
 }>();
 defineSlots<{
   /** Replaces the name and the saved text for whoever may not edit. */
@@ -38,16 +38,7 @@ function describe(values: WorkItemEdits): string {
     :describe="describe"
     :is-explained="isExplained"
   >
-    <TextAreaField
-      v-if="field === 'description'"
-      v-model="text"
-      :label="name"
-      :name="field"
-      :error="errors[field]"
-      is-label-hidden
-    />
     <TextField
-      v-else
       v-model="text"
       :label="name"
       :name="field"

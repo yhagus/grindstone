@@ -54,6 +54,37 @@ type WorkspaceChange struct {
 	Items []ItemChange `json:"items,omitempty"`
 	// Views are the scopes of the places whose shared views changed.
 	Views []string `json:"views,omitempty"`
+	// Discussions are the IDs of the work items whose comments changed, and nothing else.
+	Discussions []string `json:"discussions,omitempty"`
+	// Inboxes are the IDs of the users whose notifications changed. Only they learn of it.
+	Inboxes []string `json:"inboxes,omitempty"`
+	// Subscriptions are those that began or ended. Only the subscriber learns of it, as of a
+	// change of the work item.
+	Subscriptions []SubscriptionChange `json:"subscriptions,omitempty"`
+}
+
+// SubscriptionChange says that a user began to follow a work item, or stopped.
+type SubscriptionChange struct {
+	ItemID string `json:"itemId"`
+	UserID string `json:"userId"`
+}
+
+// concerns reports whether c can mean something to the user. What is private to others does not.
+func (c WorkspaceChange) concerns(userID string) bool {
+	return c.Wide || len(c.Items)+len(c.Views)+len(c.Discussions) > 0 || slices.Contains(c.Inboxes, userID) ||
+		slices.ContainsFunc(c.Subscriptions, func(s SubscriptionChange) bool { return s.UserID == userID })
+}
+
+// itemsFor returns the changes of work items that concern the user, those of their own
+// subscriptions included.
+func (c WorkspaceChange) itemsFor(userID string) []ItemChange {
+	items := slices.Clone(c.Items)
+	for _, s := range c.Subscriptions {
+		if s.UserID == userID {
+			items = append(items, ItemChange{ID: s.ItemID})
+		}
+	}
+	return items
 }
 
 // ItemChange is a change of one work item. It does not say who may view the work item now:
@@ -95,10 +126,12 @@ func (c LiveChange) Merge(next LiveChange) LiveChange {
 }
 
 func (c WorkspaceChange) merge(next WorkspaceChange) WorkspaceChange {
-	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems {
+	if c.Wide || next.Wide || len(c.Items)+len(next.Items) > maxMergedItems || len(c.Discussions)+len(next.Discussions) > maxMergedItems || len(c.Inboxes)+len(next.Inboxes) > maxMergedItems ||
+		len(c.Subscriptions)+len(next.Subscriptions) > maxMergedItems {
 		return WorkspaceChange{Wide: true}
 	}
-	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Views: slices.Concat(c.Views, next.Views)}
+	return WorkspaceChange{Items: slices.Concat(c.Items, next.Items), Views: slices.Concat(c.Views, next.Views), Discussions: slices.Concat(c.Discussions, next.Discussions),
+		Inboxes: slices.Concat(c.Inboxes, next.Inboxes), Subscriptions: slices.Concat(c.Subscriptions, next.Subscriptions)}
 }
 
 // LiveEventKind says what a LiveEvent is about.
@@ -112,6 +145,11 @@ const (
 	LiveWorkItems LiveEventKind = "work_items"
 	// LiveViews says that shared views changed which the viewer finds.
 	LiveViews LiveEventKind = "views"
+	// LiveComments names work items whose discussion to read again. Nothing else about them
+	// changed.
+	LiveComments LiveEventKind = "comments"
+	// LiveInbox says that the notifications or the reminders of the viewer changed. Nobody else gets it.
+	LiveInbox LiveEventKind = "inbox"
 	// LiveRefresh says that anything can have changed, the rights of the viewer included.
 	LiveRefresh LiveEventKind = "refresh"
 )
@@ -121,8 +159,8 @@ type LiveEvent struct {
 	Kind LiveEventKind
 	// WorkspaceID is spelled as the viewer spelled it.
 	WorkspaceID string
-	// Changed and Removed are only for LiveWorkItems. The viewer may view the former and
-	// could view the latter before.
+	// Changed is for LiveWorkItems and LiveComments, and Removed only for the first. The viewer
+	// may view the former and could view the latter before.
 	Changed, Removed []string
 }
 
@@ -134,7 +172,10 @@ func liveEvents(state AccessState, items map[string]PlacedItem, userID string, c
 		return []LiveEvent{{Kind: LiveRefresh}}
 	}
 	var events []LiveEvent
-	if e := itemEvent(state, items, userID, c.Items); len(e.Changed)+len(e.Removed) > 0 {
+	if e := itemEvent(state, items, userID, c.itemsFor(userID)); len(e.Changed)+len(e.Removed) > 0 {
+		events = append(events, e)
+	}
+	if e := commentEvent(state, items, userID, c.Discussions); len(e.Changed) > 0 {
 		events = append(events, e)
 	}
 	for _, scopeID := range c.Views {
@@ -144,15 +185,33 @@ func liveEvents(state AccessState, items map[string]PlacedItem, userID string, c
 			break
 		}
 	}
+	if slices.Contains(c.Inboxes, userID) {
+		events = append(events, LiveEvent{Kind: LiveInbox})
+	}
 	return events
+}
+
+// views reports whether the user may view the work item with id where a says.
+func (a ItemAccess) views(state AccessState, userID, id string) bool {
+	return state.DecideOn(userID, Resource{Kind: WorkItemResource, ID: id, ScopeID: a.ScopeID, CreatorID: a.CreatorID, AssigneeIDs: a.AssigneeIDs}).Allows(ViewWorkItem)
+}
+
+// commentEvent names those of the work items with ids, which had a change in their discussion,
+// that the user may view now.
+func commentEvent(state AccessState, items map[string]PlacedItem, userID string, ids []string) LiveEvent {
+	event := LiveEvent{Kind: LiveComments}
+	for _, id := range ids {
+		item, stored := items[id]
+		if stored && !item.Trashed && !slices.Contains(event.Changed, id) && item.views(state, userID, id) {
+			event.Changed = append(event.Changed, id)
+		}
+	}
+	return event
 }
 
 // itemEvent names the work items that the user may view now, and those that a change took
 // away from them.
 func itemEvent(state AccessState, items map[string]PlacedItem, userID string, changes []ItemChange) LiveEvent {
-	views := func(id string, a ItemAccess) bool {
-		return state.DecideOn(userID, Resource{Kind: WorkItemResource, ID: id, ScopeID: a.ScopeID, CreatorID: a.CreatorID, AssigneeIDs: a.AssigneeIDs}).Allows(ViewWorkItem)
-	}
 	event := LiveEvent{Kind: LiveWorkItems}
 	named := map[string]bool{}
 	for _, c := range changes {
@@ -160,11 +219,11 @@ func itemEvent(state AccessState, items map[string]PlacedItem, userID string, ch
 			continue
 		}
 		item, stored := items[c.ID]
-		visible := stored && views(c.ID, item.ItemAccess)
+		visible := stored && item.views(state, userID, c.ID)
 		switch {
 		case visible && !item.Trashed:
 			event.Changed = append(event.Changed, c.ID)
-		case visible || c.Before != nil && views(c.ID, *c.Before):
+		case visible || c.Before != nil && c.Before.views(state, userID, c.ID):
 			event.Removed = append(event.Removed, c.ID)
 		default:
 			continue // A later change of the same work item can still concern the user.

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"math"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"slices"
@@ -19,6 +20,7 @@ import (
 	tc "github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 
+	"grindstone/internal/conf"
 	"grindstone/tests/support"
 )
 
@@ -174,7 +176,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "attachment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "comment.moderate", "attachment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -337,6 +339,8 @@ var (
 		"cycles?":  arrayOf(*object(map[string]shape{"id": id, "name": text, "state": oneOf("PLANNED", "ACTIVE")})),
 		"modules?": arrayOf(*object(map[string]shape{"id": id, "name": text})),
 		"typeId?":  id, "priorityId?": text, "labelIds?": arrayOf(id), "description?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text,
+		"descriptionMentions?": textMentions, "descriptionAttachments?": textAttachments, "isFollowing?": boolean,
+		"sourceComment?": *object(map[string]shape{"id": id, "threadId": id, "itemId": id, "itemKey": text, "itemTitle": text}),
 		"assignees?":     arrayOf(*object(map[string]shape{"id": id, "name": text, "isPrimary?": boolean})),
 		"createdBy?":     *object(map[string]shape{"id": id, "name": text}),
 		"editableFields": arrayOf(text), "customFields?": mapOf(anyValue), "transitions": arrayOf(*object(map[string]shape{"id": id, "toStatusId": id})),
@@ -381,6 +385,49 @@ var (
 	attachmentView = object(map[string]shape{
 		"id": id, "name": text, "contentType": text, "sizeBytes": integer, "createdBy?": *object(map[string]shape{"id": id, "name": text}), "createdAt": instant,
 	})
+	textMentions    = arrayOf(*object(map[string]shape{"userId": id, "name": text}))
+	textAttachments = arrayOf(*object(map[string]shape{"attachmentId": id, "name": text}))
+	reaction        = oneOf("thumbs_up", "thumbs_down", "smile", "celebrate", "confused", "heart", "rocket", "eyes")
+	commentView     = object(map[string]shape{
+		"id": id, "threadId": id, "author?": *object(map[string]shape{"id": id, "name": text}), "body": text, "mentions": textMentions, "attachments": textAttachments,
+		"reactions": arrayOf(*object(map[string]shape{"reaction": reaction, "count": integer, "isMine": boolean})),
+		"isEdited":  boolean, "isDeleted": boolean, "canEdit": boolean, "canDelete": boolean, "canReact": boolean, "createdAt": instant, "updatedAt": instant,
+		"assignment?":    *object(map[string]shape{"assignee": *object(map[string]shape{"id": id, "name": text}), "assignedBy?": *object(map[string]shape{"id": id, "name": text}), "assignedAt": instant, "completedAt?": instant}),
+		"convertedItems": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "canAssign": boolean, "canComplete": boolean, "canConvert": boolean,
+	})
+	commentRepliesView = object(map[string]shape{"items": arrayOf(*commentView), "previousCursor?": text, "nextCursor?": text})
+	commentThreadView  = object(map[string]shape{
+		"comment": *commentView, "replies": *commentRepliesView, "replyCount": integer, "isPinned": boolean, "resolvedAt?": instant,
+		"resolvedBy?": *object(map[string]shape{"id": id, "name": text}), "canPin": boolean, "canResolve": boolean,
+	})
+	commentThreadsView = object(map[string]shape{"items": arrayOf(*commentThreadView), "nextCursor?": text, "canComment": boolean})
+	inboxView          = oneOf("all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived")
+	inboxCounted       = object(map[string]shape{"all": integer, "unread": integer, "mentions": integer, "replies": integer, "assignedComments": integer, "assignedWorkItems": integer,
+		"reminders": integer, "snoozed": integer, "archived": integer})
+	reminderView = object(map[string]shape{"id": id, "note": text, "localTime": text, "timeZone": text, "remindAt": instant, "createdAt": instant,
+		"source?": *object(map[string]shape{"kind": oneOf("work_item", "comment"), "isAvailable": boolean, "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
+			"comment?": *object(map[string]shape{"id": id, "threadId": id, "excerpt": text})})})
+	reminderTarget   = object(map[string]shape{"itemId?": id, "commentId?": id})
+	inboxEntriesView = object(map[string]shape{"nextCursor?": text, "asOf?": instant, "items": arrayOf(*object(map[string]shape{
+		"groupKey": text, "count": integer, "unreadCount": integer,
+		"notifications": arrayOf(*object(map[string]shape{
+			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder"),
+			"actor?": *object(map[string]shape{"id": id, "name": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
+			"comment?": *object(map[string]shape{"id": id, "threadId": id}),
+			"change?":  *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
+			"excerpt":  text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant, "dueDate?": text, "reminder?": *reminderView,
+		})),
+	}))})
+	eventDeliveries = arrayOf(*object(map[string]shape{
+		"event": oneOf("assignments", "mentions", "replies", "status_changes", "due_dates", "followed_items"), "inbox": boolean,
+		"email": oneOf("off", "immediate", "daily"), "push": oneOf("off", "immediate"),
+	}))
+	quietHours               = object(map[string]shape{"from": text, "until": text})
+	notificationSettingsView = object(map[string]shape{
+		"channels": *object(map[string]shape{"email": boolean, "push": boolean, "pushPublicKey?": text}), "events": eventDeliveries,
+		"projects":    arrayOf(*object(map[string]shape{"projectId": id, "name": text, "events": eventDeliveries})),
+		"quietHours?": *quietHours, "digestHour": integer, "timeZone": text,
+	})
 	attachmentsView = object(map[string]shape{
 		"items": arrayOf(*attachmentView), "canAdd": boolean,
 		"limits?": *object(map[string]shape{"maxFileBytes": integer, "allowedTypes": arrayOf(text), "availableBytes": integer}),
@@ -399,21 +446,23 @@ var (
 	workItemActivities = object(map[string]shape{
 		"nextCursor?": id,
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "attached", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored"), "at": instant,
+			"id": id, "kind": oneOf("created", "updated", "transitioned", "status_replaced", "linked", "unlinked", "attached", "parent_changed", "moved", "archived", "unarchived", "deleted", "restored", "commented", "comment_deleted", "thread_resolved", "thread_reopened",
+				"comment_assigned", "comment_unassigned", "comment_assignment_completed", "comment_assignment_reopened", "comment_converted"), "at": instant,
 			"actor":   *object(map[string]shape{"kind": oneOf("user"), "id?": id, "name?": text}),
 			"changes": arrayOf(*object(map[string]shape{"field": text, "before": anyValue, "after": anyValue})),
 		})),
 	})
+	myWorkGroup         = oneOf("today", "overdue", "upcoming", "no_due_date", "created", "subscribed", "delegated", "completed")
 	savedViewLayout     = oneOf("list", "board", "calendar", "spreadsheet", "gantt", "timeline")
 	savedViewVisibility = oneOf("personal", "shared")
 	savedViewView       = object(map[string]shape{
 		"id": id, "name": text, "visibility": savedViewVisibility, "owner?": *object(map[string]shape{"id": id, "name": text}), "projectId": text, "folderId": text, "listId": text,
-		"layout": savedViewLayout, "problems": arrayOf(text), "canEdit": boolean, "updatedAt": instant,
+		"inMyWork": boolean, "layout": savedViewLayout, "problems": arrayOf(text), "canEdit": boolean, "updatedAt": instant,
 		"definition": *savedViewDefinition,
 	})
 	// Each member can be left out, in a request alone.
 	savedViewDefinition = object(map[string]shape{
-		"query?": text, "archived?": boolean, "filter?": *workItemExpression, "groupBy?": text, "properties?": arrayOf(text),
+		"query?": text, "archived?": boolean, "filter?": *workItemExpression, "groupBy?": text, "properties?": arrayOf(text), "myWork?": myWorkGroup,
 		"sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})),
 		"options?": *object(map[string]shape{
 			"spreadsheet?": *object(map[string]shape{"columnWidths?": mapOf(integer)}),
@@ -493,7 +542,7 @@ var (
 			"AUTH_EMAIL_NOT_VERIFIED", "AUTH_REGISTRATION_CLOSED", "AUTH_FORBIDDEN",
 			"AUTH_NO_IDENTITY", "AUTH_IDENTITY_REQUIRED", "AUTH_IDENTITY_UNAVAILABLE",
 			"AUTH_EMAIL_DOMAIN_NOT_ALLOWED", "AUTH_LOCAL_SIGN_IN_DISABLED",
-			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE",
+			"REGISTRATION_MODE_UNAVAILABLE", "SIGN_IN_PROVIDER_REQUIRED", "INVITATION_UNAVAILABLE", "PUSH_UNAVAILABLE",
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
@@ -501,7 +550,7 @@ var (
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
-			"MODULE_CHANGED", "MODULE_ARCHIVED",
+			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
@@ -567,7 +616,10 @@ var operations = map[string]operation{
 	"AuthService_UpdateProfile": {method: "PATCH", path: "/api/v1/auth/me", status: 200, reply: userView,
 		request: object(map[string]shape{"name": text})},
 
-	"PreferencesService_GetPreferences": {method: "GET", path: "/api/v1/auth/me/preferences", status: 200, reply: preferencesView},
+	"PushService_SavePushSubscription": {method: "PUT", path: "/api/v1/auth/push-subscription", status: 204,
+		request: object(map[string]shape{"endpoint": text, "keys": *object(map[string]shape{"p256dh": text, "auth": text})})},
+	"PushService_DeletePushSubscription": {method: "DELETE", path: "/api/v1/auth/push-subscription", status: 204},
+	"PreferencesService_GetPreferences":  {method: "GET", path: "/api/v1/auth/me/preferences", status: 200, reply: preferencesView},
 	"PreferencesService_UpdatePreferences": {method: "PATCH", path: "/api/v1/auth/me/preferences", status: 200, reply: preferencesView,
 		request: object(map[string]shape{
 			"theme?": oneOf("system", "light", "dark"), "accent?": oneOf("black", "indigo", "violet", "blue", "teal", "green", "orange", "rose"),
@@ -699,10 +751,56 @@ var operations = map[string]operation{
 	"AttachmentService_ListAttachments": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments", status: 200, reply: attachmentsView},
 	"AttachmentService_CreateAttachment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments", status: 201, reply: attachmentUpload,
 		request: object(map[string]shape{"name": text, "contentType": text, "sizeBytes": integer})},
-	"AttachmentService_ConfirmAttachment":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/confirmation", status: 200, reply: attachmentView},
-	"AttachmentService_RenewUploadLink":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/upload-link", status: 200, reply: attachmentUpload},
-	"AttachmentService_CancelUpload":        {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}", status: 204},
-	"AttachmentService_CreateDownloadLink":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/download-link", status: 200, reply: attachmentDownload},
+	"AttachmentService_ConfirmAttachment":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/confirmation", status: 200, reply: attachmentView},
+	"AttachmentService_RenewUploadLink":    {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/upload-link", status: 200, reply: attachmentUpload},
+	"AttachmentService_CancelUpload":       {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}", status: 204},
+	"AttachmentService_CreateDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/attachments/{attachmentId}/download-link", status: 200, reply: attachmentDownload},
+	"CommentService_ListCommentThreads": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comment-threads", status: 200, reply: commentThreadsView,
+		query: map[string]shape{"cursor": text, "limit": integer}},
+	"CommentService_GetCommentThread": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/thread", status: 200, reply: commentThreadView},
+	"CommentService_ListCommentReplies": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/replies", status: 200, reply: commentRepliesView,
+		query: map[string]shape{"cursor": text, "limit": integer}},
+	"CommentService_CreateComment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments", status: 201, reply: commentView,
+		request: object(map[string]shape{"body": text, "threadId?": id})},
+	"CommentService_UpdateComment": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", status: 200, reply: commentView,
+		request: object(map[string]shape{"updatedAt": instant, "body": text})},
+	"CommentService_DeleteComment":         {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}", status: 204},
+	"CommentService_AddCommentReaction":    {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
+	"CommentService_RemoveCommentReaction": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
+	"CommentService_PinCommentThread":      {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
+	"CommentService_UnpinCommentThread":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
+	"CommentService_ResolveCommentThread":  {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
+	"CommentService_ReopenCommentThread":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
+	"CommentService_AssignComment": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment", status: 200, reply: commentView,
+		request: object(map[string]shape{"userId": id})},
+	"CommentService_UnassignComment":           {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment", status: 200, reply: commentView},
+	"CommentService_CompleteCommentAssignment": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment/completion", status: 200, reply: commentView},
+	"CommentService_ReopenCommentAssignment":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/assignment/completion", status: 200, reply: commentView},
+	"CommentService_ConvertComment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/work-items", status: 201, reply: workItemView,
+		request: object(map[string]shape{"conversionKey": id, "listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "estimateId?": text, "description?": text, "labelIds?": arrayOf(id),
+			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text})},
+	"WorkItemService_FollowWorkItem":   {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"WorkItemService_UnfollowWorkItem": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"InboxService_ListInboxEntries": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/inbox", status: 200, reply: inboxEntriesView,
+		query: map[string]shape{"view": inboxView, "cursor": text, "limit": integer}},
+	"InboxService_GetInboxCounts": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/inbox/counts", status: 200, reply: inboxCounted},
+	"InboxService_UpdateInbox": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/inbox", status: 200, reply: inboxCounted,
+		request: object(map[string]shape{"notificationIds?": arrayOf(id), "groupKeys?": arrayOf(text), "view?": inboxView, "until?": instant, "isRead?": boolean, "isArchived?": boolean,
+			"snooze?": *object(map[string]shape{"until?": instant})})},
+	"InboxService_MarkInboxRead": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/inbox/read-all", status: 200, reply: inboxCounted,
+		request: object(map[string]shape{"view?": inboxView, "until": instant})},
+	"ReminderService_ListReminders": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reminders", status: 200, reply: object(map[string]shape{"items": arrayOf(*reminderView), "nextCursor?": text}),
+		query: map[string]shape{"cursor": text, "limit": integer}},
+	"ReminderService_CreateReminder": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/reminders", status: 201, reply: reminderView,
+		request: object(map[string]shape{"note?": text, "localTime": text, "timeZone": text, "source?": *reminderTarget})},
+	"ReminderService_UpdateReminder": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/reminders/{reminderId}", status: 200, reply: reminderView,
+		request: object(map[string]shape{"note?": text, "localTime?": text, "timeZone?": text, "source?": *reminderTarget})},
+	"ReminderService_CancelReminder":                      {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/reminders/{reminderId}", status: 204},
+	"NotificationSettingsService_GetNotificationSettings": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/notification-settings", status: 200, reply: notificationSettingsView},
+	"NotificationSettingsService_UpdateNotificationSettings": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/notification-settings", status: 200, reply: notificationSettingsView,
+		request: object(map[string]shape{"events?": eventDeliveries, "quietHours?": *object(map[string]shape{"hours?": *quietHours}), "digestHour?": integer, "timeZone?": text})},
+	"NotificationSettingsService_ReplaceProjectNotificationSettings": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/notification-settings/projects/{projectId}", status: 200,
+		reply: notificationSettingsView, request: object(map[string]shape{"events": eventDeliveries})},
 	"RelationshipService_ListRelationships": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items/{workItemId}/relationships", status: 200, reply: relationshipsView},
 	"RelationshipService_QueryWorkItemLinks": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-link-query", status: 200,
 		reply:   new(arrayOf(*object(map[string]shape{"id": id, "kindId": id, "fromId": id, "toId": id, "canDelete": boolean}))),
@@ -787,7 +885,9 @@ var operations = map[string]operation{
 			"references?": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text}))}),
 		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "query?": text, "archived?": boolean, "filter?": *workItemExpression,
 			"sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})), "groupBy?": text, "group?": text, "timeZone?": text, "cursor?": text, "limit?": integer,
-			"fields?": arrayOf(text), "groupLimit?": integer, "itemIds?": arrayOf(id), "schedule?": *object(map[string]shape{"from?": text, "to?": text, "undated?": boolean})})},
+			"fields?": arrayOf(text), "groupLimit?": integer, "itemIds?": arrayOf(id), "schedule?": *object(map[string]shape{"from?": text, "to?": text, "undated?": boolean}), "myWork?": myWorkGroup})},
+	"WorkItemService_GetMyWorkCounts": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/my-work/counts", status: 200, query: map[string]shape{"timeZone": text},
+		reply: object(map[string]shape{"today": integer, "overdue": integer, "upcoming": integer, "noDueDate": integer, "created": integer, "subscribed": integer, "delegated": integer, "completed": integer})},
 	"WorkItemService_CreateWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 201, reply: workItemView,
 		request: object(map[string]shape{"listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "estimateId?": text, "description?": text, "labelIds?": arrayOf(id),
 			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text, "draftId?": id})},
@@ -820,11 +920,11 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "listId?": text, "templateId?": text, "values?": *savedItemValues})},
 	"WorkItemDraftService_DeleteWorkItemDraft": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}", status: 204},
 	"SavedViewService_ListSavedViews": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-views", status: 200, reply: new(arrayOf(*savedViewView)),
-		query: map[string]shape{"projectId": id, "folderId": id, "listId": id}},
+		query: map[string]shape{"projectId": id, "folderId": id, "listId": id, "inMyWork": boolean}},
 	"SavedViewService_CreateSavedView": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-views", status: 201, reply: savedViewView,
-		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "name": text, "visibility?": savedViewVisibility, "layout": savedViewLayout, "definition?": *savedViewDefinition})},
+		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "name": text, "visibility?": savedViewVisibility, "layout": savedViewLayout, "inMyWork?": boolean, "definition?": *savedViewDefinition})},
 	"SavedViewService_ReplaceSavedViewOrder": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-item-views/order", status: 200, reply: new(arrayOf(*savedViewView)),
-		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "ids": arrayOf(id)})},
+		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "inMyWork?": boolean, "ids": arrayOf(id)})},
 	"SavedViewService_GetSavedView": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}", status: 200, reply: savedViewView},
 	"SavedViewService_UpdateSavedView": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}", status: 200, reply: savedViewView,
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "visibility?": savedViewVisibility, "layout?": savedViewLayout, "definition?": *savedViewDefinition})},
@@ -960,7 +1060,7 @@ func testContract(t *testing.T) {
 	}
 	t.Run("live invitations", testInvitationResponses)
 	startStorage(t)
-	addr, _, _ := startServer(t, "SMTP_ADDR="+smtp, "EMAIL_VERIFICATION_ENABLED=true", "THROTTLE_LIMIT=100000",
+	addr, _, _ := startServer(t, "SMTP_ADDR="+smtp, "EMAIL_VERIFICATION_ENABLED=true", "VAPID_PRIVATE_KEY="+vapidKey, "THROTTLE_LIMIT=100000",
 		"AUTH_THROTTLE_LOGIN=1000/1m", "AUTH_THROTTLE_REGISTER=1000/1m", "AUTH_THROTTLE_MAIL=1000/1m", "AUTH_THROTTLE_RESET=1000/1m")
 	base := "http://" + addr
 	t.Run("published description", func(t *testing.T) { testDescription(t, base) })
@@ -1225,6 +1325,10 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "AuthService_GetProfile", request{token: first})
 	c.fail(t, "AuthService_GetProfile", request{}, 401, "AUTH_UNAUTHENTICATED")
 	c.ok(t, "AuthService_UpdateProfile", request{token: first, body: `{"name":"Renamed"}`})
+	subscription := request{token: first, body: (&pushService{Server: &httptest.Server{URL: "https://push.example"}, browser: newBrowser(t), secret: []byte("sixteen byte key")}).subscription("/contract")}
+	c.ok(t, "PushService_SavePushSubscription", subscription)
+	c.fail(t, "PushService_SavePushSubscription", request{token: first}, 400, "VALIDATION_FAILED", "endpoint", "keys")
+	c.ok(t, "PushService_DeletePushSubscription", request{token: first})
 	c.ok(t, "PreferencesService_GetPreferences", request{token: first})
 	c.ok(t, "PreferencesService_UpdatePreferences", request{token: first, body: `{"theme":"dark","timeZone":"Asia/Jakarta"}`})
 	c.fail(t, "PreferencesService_UpdatePreferences", request{token: first, body: `{"theme":"sepia","timeZone":"nowhere"}`}, 400, "VALIDATION_FAILED", "theme", "timeZone")
@@ -1584,6 +1688,11 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"schedule":{"from":"2026-01-01","to":"2026-01-31","undated":false}}`})
 	c.fail(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"filter":{"all":[{"condition":{"field":"nowhere","operator":"is_empty"}}]},"groupBy":"title"}`}, 400, "VALIDATION_FAILED",
 		"filter.all.0.condition.field", "groupBy")
+	c.ok(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"myWork":"created"}`})
+	c.fail(t, "WorkItemService_QueryWorkItems", request{token: owner, params: workspaceID, body: `{"myWork":"other"}`}, 400, "VALIDATION_FAILED", "myWork")
+	c.ok(t, "WorkItemService_GetMyWorkCounts", request{token: owner, params: workspaceID, query: "?timeZone=Asia/Jakarta"})
+	c.fail(t, "WorkItemService_GetMyWorkCounts", request{token: owner, params: workspaceID, query: "?timeZone=Asia/Nowhere"}, 400, "VALIDATION_FAILED", "timeZone")
+	c.fail(t, "WorkItemService_GetMyWorkCounts", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
 	entries, _ := c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=1"})
 	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?cursor=" + field(t, entries, "nextCursor")})
 	c.ok(t, "ProjectService_GetProject", request{token: owner, params: itemProjectID})
@@ -1721,6 +1830,11 @@ func testResponses(t *testing.T, base, inbox string) {
 	}
 	view, _ := c.ok(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `",`)})
 	c.fail(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `","projectId":"` + itemProjectID[1] + `",`)}, 400, "VALIDATION_FAILED", "folderId", "listId", "projectId")
+	const selection = `{"name":"Late","layout":"calendar","inMyWork":true,"definition":{"myWork":"overdue"}}`
+	c.ok(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: selection})
+	c.fail(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: strings.Replace(selection, `"inMyWork"`, `"visibility":"shared","inMyWork"`, 1)}, 400, "VALIDATION_FAILED", "visibility")
+	c.fail(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `","inMyWork":true,`)}, 400, "VALIDATION_FAILED", "inMyWork")
+	c.ok(t, "SavedViewService_ListSavedViews", request{token: owner, params: workspaceID, query: "?inMyWork=true"})
 	viewID := []string{workspaceID[0], field(t, view, "id")}
 	c.ok(t, "SavedViewService_ListSavedViews", request{token: owner, params: workspaceID, query: "?listId=" + itemListID[1]})
 	c.fail(t, "SavedViewService_ListSavedViews", request{token: owner, params: workspaceID, query: "?listId=" + unknown}, 404, "NOT_FOUND")
@@ -1763,6 +1877,43 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "AttachmentService_CreateDownloadLink", request{token: owner, params: fileID})
 	c.fail(t, "AttachmentService_RenewUploadLink", request{token: owner, params: fileID}, 409, "ATTACHMENT_COMPLETE")
 	c.fail(t, "AttachmentService_CancelUpload", request{token: owner, params: fileID}, 409, "ATTACHMENT_COMPLETE")
+	// A discussion, with a mention and a file.
+	commenting := request{token: owner, params: itemID, body: `{"body":"[@Me](mention:` + assigneeID + `) [notes](attachment:` + fileID[2] + `)"}`}
+	c.fail(t, "CommentService_CreateComment", request{token: owner, params: itemID}, 400, "VALIDATION_FAILED", "body")
+	commented, _ := c.ok(t, "CommentService_CreateComment", commenting)
+	commentID := append(slices.Clone(itemID), field(t, commented, "id"))
+	replying := request{token: owner, params: itemID, body: `{"body":"Yes","threadId":"` + commentID[2] + `"}`}
+	c.ok(t, "CommentService_CreateComment", replying)
+	c.ok(t, "CommentService_CreateComment", replying)
+	revisingComment := request{token: owner, params: commentID, body: `{"updatedAt":"` + field(t, commented, "updatedAt") + `","body":"Ready"}`}
+	c.ok(t, "CommentService_UpdateComment", revisingComment)
+	c.fail(t, "CommentService_UpdateComment", revisingComment, 409, "COMMENT_CHANGED")
+	c.fail(t, "CommentService_UpdateComment", request{token: owner, params: commentID}, 400, "VALIDATION_FAILED", "body", "updatedAt")
+	reactionPath := append(slices.Clone(commentID), "heart")
+	c.ok(t, "CommentService_AddCommentReaction", request{token: owner, params: reactionPath})
+	c.fail(t, "CommentService_AddCommentReaction", request{token: owner, params: append(slices.Clone(commentID), "poop")}, 400, "VALIDATION_FAILED", "reaction")
+	c.ok(t, "CommentService_PinCommentThread", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_ResolveCommentThread", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_CreateComment", commenting)
+	c.ok(t, "CommentService_ListCommentThreads", request{token: owner, params: itemID, query: "?limit=1"})
+	c.fail(t, "CommentService_ListCommentThreads", request{token: owner, params: itemID, query: "?cursor=other&limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	c.ok(t, "CommentService_AssignComment", request{token: owner, params: commentID, body: `{"userId":"` + assigneeID + `"}`})
+	c.fail(t, "CommentService_AssignComment", request{token: owner, params: commentID, body: `{"userId":"` + unknown + `"}`}, 400, "VALIDATION_FAILED", "userId")
+	c.fail(t, "CommentService_AssignComment", request{token: owner, params: commentID}, 400, "VALIDATION_FAILED", "userId")
+	c.ok(t, "CommentService_CompleteCommentAssignment", request{token: owner, params: commentID})
+	c.fail(t, "CommentService_ConvertComment", request{token: owner, params: commentID}, 400, "VALIDATION_FAILED", "conversionKey", "listId", "title")
+	c.ok(t, "CommentService_ConvertComment", request{token: owner, params: commentID, body: `{"conversionKey":"` + unknown + `","listId":"` + itemListID[1] + `","title":"Converted"}`})
+	c.ok(t, "CommentService_GetCommentThread", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_ReopenCommentAssignment", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_UnassignComment", request{token: owner, params: commentID})
+	c.fail(t, "CommentService_CompleteCommentAssignment", request{token: owner, params: commentID}, 404, "NOT_FOUND")
+	c.ok(t, "CommentService_ListCommentReplies", request{token: owner, params: commentID, query: "?limit=1"})
+	c.ok(t, "WorkItemService_ListWorkItemActivities", request{token: owner, params: itemID, query: "?limit=4"})
+	c.ok(t, "CommentService_RemoveCommentReaction", request{token: owner, params: reactionPath})
+	c.ok(t, "CommentService_ReopenCommentThread", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_UnpinCommentThread", request{token: owner, params: commentID})
+	c.ok(t, "CommentService_DeleteComment", request{token: owner, params: commentID})
+	c.fail(t, "CommentService_DeleteComment", request{token: owner, params: commentID}, 404, "NOT_FOUND")
 	abandoned, _ := c.ok(t, "AttachmentService_CreateAttachment", attaching)
 	abandonedID := append(slices.Clone(itemID), field(t, abandoned, "id"))
 	c.ok(t, "AttachmentService_CancelUpload", request{token: owner, params: abandonedID})
@@ -1982,6 +2133,64 @@ func testResponses(t *testing.T, base, inbox string) {
 
 	c.ok(t, "WorkspaceService_TransferOwnership", succession)
 	c.fail(t, "WorkspaceService_TransferOwnership", succession, 403, "AUTH_FORBIDDEN")
+
+	// The former owner hears from the new one: an assignment, and a mention in a comment.
+	told, _ := c.ok(t, "WorkItemService_CreateWorkItem", request{token: guestToken, params: workspaceID,
+		body: `{"listId":"` + itemListID[1] + `","title":"Told","assignees":["` + assigneeID + `"]}`})
+	toldID := []string{workspaceID[0], field(t, told, "id")}
+	c.ok(t, "CommentService_CreateComment", request{token: guestToken, params: toldID, body: `{"body":"[@You](mention:` + assigneeID + `)"}`})
+	c.ok(t, "WorkItemService_FollowWorkItem", request{token: guestToken, params: toldID})
+	c.ok(t, "WorkItemService_UnfollowWorkItem", request{token: guestToken, params: toldID})
+	c.fail(t, "WorkItemService_FollowWorkItem", request{token: guestToken, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	var inboxed any
+	support.Poll(t, 30*time.Second, "the notifications of the former owner", func() bool {
+		inboxed, _ = c.ok(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?limit=1"})
+		return inboxed.(map[string]any)["nextCursor"] != nil
+	})
+	entry := inboxed.(map[string]any)["items"].([]any)[0]
+	asOf := field(t, inboxed, "asOf")
+	c.ok(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?view=mentions&limit=1"})
+	c.fail(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?view=mine&limit=0"}, 400, "VALIDATION_FAILED", "limit", "view")
+	c.fail(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?cursor=other"}, 400, "VALIDATION_FAILED", "cursor")
+	c.ok(t, "InboxService_GetInboxCounts", request{token: owner, params: workspaceID})
+	c.fail(t, "InboxService_GetInboxCounts", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "InboxService_MarkInboxRead", request{token: owner, params: workspaceID, body: `{"view":"all","until":"` + asOf + `"}`})
+	c.fail(t, "InboxService_MarkInboxRead", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "until")
+	c.ok(t, "InboxService_UpdateInbox", request{token: owner, params: workspaceID, body: `{"notificationIds":["` + field(t, entry.(map[string]any)["notifications"].([]any)[0], "id") +
+		`"],"groupKeys":["` + field(t, entry, "groupKey") + `"],"view":"all","until":"` + asOf + `","isRead":false,"isArchived":false,"snooze":{"until":"2999-01-01T00:00:00Z"}}`})
+	c.ok(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?view=snoozed"})
+	c.fail(t, "InboxService_UpdateInbox", request{token: owner, params: workspaceID, body: `{"notificationIds":["other"],"snooze":{}}`}, 400, "VALIDATION_FAILED", "notificationIds")
+	// Reminders about a comment, one of which arrives.
+	remarked, _ := c.ok(t, "CommentService_CreateComment", request{token: guestToken, params: toldID, body: `{"body":"Soon"}`})
+	reminding := request{token: guestToken, params: workspaceID, body: `{"note":"Ask","localTime":"2999-01-01T09:00","timeZone":"Asia/Jakarta","source":{"itemId":"` + toldID[1] +
+		`","commentId":"` + field(t, remarked, "id") + `"}}`}
+	due, _ := c.ok(t, "ReminderService_CreateReminder", reminding)
+	reminded, _ := c.ok(t, "ReminderService_CreateReminder", reminding)
+	c.fail(t, "ReminderService_CreateReminder", request{token: guestToken, params: workspaceID}, 400, "VALIDATION_FAILED", "localTime", "timeZone")
+	reminderID := []string{workspaceID[0], field(t, reminded, "id")}
+	c.ok(t, "ReminderService_ListReminders", request{token: guestToken, params: workspaceID, query: "?limit=1"})
+	c.fail(t, "ReminderService_ListReminders", request{token: guestToken, params: workspaceID, query: "?cursor=other"}, 400, "VALIDATION_FAILED", "cursor")
+	c.ok(t, "ReminderService_UpdateReminder", request{token: guestToken, params: reminderID, body: `{"note":"","localTime":"2999-01-02T09:00","timeZone":"UTC","source":{}}`})
+	c.fail(t, "ReminderService_UpdateReminder", request{token: owner, params: reminderID, body: `{"note":"Mine"}`}, 404, "NOT_FOUND")
+	c.ok(t, "ReminderService_CancelReminder", request{token: guestToken, params: reminderID})
+	cfg, err := conf.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	support.OpenState(t, cfg).MakeReminderDue(t, field(t, due, "id"))
+	support.Poll(t, 30*time.Second, "the reminder", func() bool {
+		arrived, _ := c.ok(t, "InboxService_ListInboxEntries", request{token: guestToken, params: workspaceID, query: "?view=reminders"})
+		return len(arrived.(map[string]any)["items"].([]any)) == 1
+	})
+	c.fail(t, "ReminderService_CancelReminder", request{token: guestToken, params: []string{workspaceID[0], field(t, due, "id")}}, 409, "REMINDER_DELIVERED")
+	c.ok(t, "NotificationSettingsService_GetNotificationSettings", request{token: owner, params: workspaceID})
+	c.fail(t, "NotificationSettingsService_GetNotificationSettings", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "NotificationSettingsService_UpdateNotificationSettings", request{token: owner, params: workspaceID,
+		body: `{"events":[{"event":"mentions","inbox":true,"email":"daily","push":"immediate"}],"quietHours":{"hours":{"from":"22:00","until":"07:00"}},"digestHour":9,"timeZone":"Asia/Jakarta"}`})
+	c.fail(t, "NotificationSettingsService_UpdateNotificationSettings", request{token: owner, params: workspaceID, body: `{"digestHour":24}`}, 400, "VALIDATION_FAILED", "digestHour")
+	c.ok(t, "NotificationSettingsService_ReplaceProjectNotificationSettings", request{token: owner, params: []string{workspaceID[0], field(t, told, "projectId")},
+		body: `{"events":[{"event":"mentions","inbox":false,"email":"off","push":"off"}]}`})
+	c.fail(t, "NotificationSettingsService_ReplaceProjectNotificationSettings", request{token: owner, params: []string{workspaceID[0], unknown}, body: `{"events":[]}`}, 404, "NOT_FOUND")
 	c.fail(t, "UserService_DeleteUser", request{token: admin, params: []string{field(t, guest, "id")}}, 409, "WORKSPACE_OWNER_PROTECTED")
 	c.ok(t, "RoleService_DeleteRole", request{token: admin, params: roleID})
 
@@ -2181,7 +2390,7 @@ func checkParameters(t *testing.T, doc description, got []parameter, want operat
 		switch param.In {
 		case "path":
 			format := "uuid"
-			if param.Name == "identityType" || param.Name == "slug" || param.Name == "identifier" || param.Name == "key" {
+			if param.Name == "identityType" || param.Name == "slug" || param.Name == "identifier" || param.Name == "key" || param.Name == "reaction" {
 				format = ""
 			}
 			if !param.Required || param.Type != "string" || param.Format != format {

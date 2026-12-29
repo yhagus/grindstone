@@ -21,6 +21,8 @@ const OperationWorkItemServiceArchiveWorkItem = "/api.workspace.v1.WorkItemServi
 const OperationWorkItemServiceChangeWorkItemParent = "/api.workspace.v1.WorkItemService/ChangeWorkItemParent"
 const OperationWorkItemServiceCreateWorkItem = "/api.workspace.v1.WorkItemService/CreateWorkItem"
 const OperationWorkItemServiceFindWorkItem = "/api.workspace.v1.WorkItemService/FindWorkItem"
+const OperationWorkItemServiceFollowWorkItem = "/api.workspace.v1.WorkItemService/FollowWorkItem"
+const OperationWorkItemServiceGetMyWorkCounts = "/api.workspace.v1.WorkItemService/GetMyWorkCounts"
 const OperationWorkItemServiceGetWorkItem = "/api.workspace.v1.WorkItemService/GetWorkItem"
 const OperationWorkItemServiceGetWorkItemForm = "/api.workspace.v1.WorkItemService/GetWorkItemForm"
 const OperationWorkItemServiceListAssignableMembers = "/api.workspace.v1.WorkItemService/ListAssignableMembers"
@@ -29,6 +31,7 @@ const OperationWorkItemServiceListWorkItemActivities = "/api.workspace.v1.WorkIt
 const OperationWorkItemServiceListWorkItems = "/api.workspace.v1.WorkItemService/ListWorkItems"
 const OperationWorkItemServiceQueryWorkItems = "/api.workspace.v1.WorkItemService/QueryWorkItems"
 const OperationWorkItemServiceUnarchiveWorkItem = "/api.workspace.v1.WorkItemService/UnarchiveWorkItem"
+const OperationWorkItemServiceUnfollowWorkItem = "/api.workspace.v1.WorkItemService/UnfollowWorkItem"
 const OperationWorkItemServiceUpdateWorkItem = "/api.workspace.v1.WorkItemService/UpdateWorkItem"
 const OperationWorkItemServiceUpdateWorkItems = "/api.workspace.v1.WorkItemService/UpdateWorkItems"
 
@@ -40,6 +43,10 @@ type WorkItemServiceHTTPServer interface {
 	CreateWorkItem(context.Context, *CreateWorkItemRequest) (*WorkItemView, error)
 	// FindWorkItem FindWorkItem finds a work item by a current or former key.
 	FindWorkItem(context.Context, *FindWorkItemRequest) (*WorkItemView, error)
+	// FollowWorkItem FollowWorkItem gives the caller the updates of a work item in their inbox.
+	FollowWorkItem(context.Context, *FollowWorkItemRequest) (*WorkItemSubscription, error)
+	// GetMyWorkCounts GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+	GetMyWorkCounts(context.Context, *GetMyWorkCountsRequest) (*MyWorkCounts, error)
 	GetWorkItem(context.Context, *GetWorkItemRequest) (*WorkItemView, error)
 	GetWorkItemForm(context.Context, *GetWorkItemFormRequest) (*WorkItemForm, error)
 	ListAssignableMembers(context.Context, *ListAssignableMembersRequest) (*ListAssignableMembersResponse, error)
@@ -50,6 +57,7 @@ type WorkItemServiceHTTPServer interface {
 	QueryWorkItems(context.Context, *QueryWorkItemsRequest) (*QueryWorkItemsResponse, error)
 	// UnarchiveWorkItem UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.
 	UnarchiveWorkItem(context.Context, *UnarchiveWorkItemRequest) (*WorkItemView, error)
+	UnfollowWorkItem(context.Context, *UnfollowWorkItemRequest) (*WorkItemSubscription, error)
 	UpdateWorkItem(context.Context, *UpdateWorkItemRequest) (*WorkItemView, error)
 	// UpdateWorkItems UpdateWorkItems makes the same changes to several work items, all or none.
 	UpdateWorkItems(context.Context, *UpdateWorkItemsRequest) (*UpdateWorkItemsResponse, error)
@@ -61,6 +69,7 @@ func RegisterWorkItemServiceHTTPServer(s *http.Server, srv WorkItemServiceHTTPSe
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/lists/{list_id}/assignable-members", _WorkItemService_ListAssignableMembers0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items", _WorkItemService_ListWorkItems0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-item-query", _WorkItemService_QueryWorkItems0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/my-work/counts", _WorkItemService_GetMyWorkCounts0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items", _WorkItemService_CreateWorkItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}", _WorkItemService_GetWorkItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-item-addresses/{key}", _WorkItemService_FindWorkItem0_HTTP_Handler(srv))
@@ -71,6 +80,8 @@ func RegisterWorkItemServiceHTTPServer(s *http.Server, srv WorkItemServiceHTTPSe
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/unarchive", _WorkItemService_UnarchiveWorkItem0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/sub-items", _WorkItemService_ListSubItems0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/activities", _WorkItemService_ListWorkItemActivities0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/subscription", _WorkItemService_FollowWorkItem0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/subscription", _WorkItemService_UnfollowWorkItem0_HTTP_Handler(srv))
 }
 
 func _WorkItemService_GetWorkItemForm0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
@@ -157,6 +168,28 @@ func _WorkItemService_QueryWorkItems0_HTTP_Handler(srv WorkItemServiceHTTPServer
 			return err
 		}
 		reply := out.(*QueryWorkItemsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _WorkItemService_GetMyWorkCounts0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetMyWorkCountsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkItemServiceGetMyWorkCounts)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetMyWorkCounts(ctx, req.(*GetMyWorkCountsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*MyWorkCounts)
 		return ctx.Result(200, reply)
 	}
 }
@@ -381,6 +414,50 @@ func _WorkItemService_ListWorkItemActivities0_HTTP_Handler(srv WorkItemServiceHT
 	}
 }
 
+func _WorkItemService_FollowWorkItem0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in FollowWorkItemRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkItemServiceFollowWorkItem)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.FollowWorkItem(ctx, req.(*FollowWorkItemRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkItemSubscription)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _WorkItemService_UnfollowWorkItem0_HTTP_Handler(srv WorkItemServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in UnfollowWorkItemRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWorkItemServiceUnfollowWorkItem)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.UnfollowWorkItem(ctx, req.(*UnfollowWorkItemRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*WorkItemSubscription)
+		return ctx.Result(200, reply)
+	}
+}
+
 type WorkItemServiceHTTPClient interface {
 	// ArchiveWorkItem ArchiveWorkItem sets a work item aside with every sub-item that is not archived yet.
 	ArchiveWorkItem(ctx context.Context, req *ArchiveWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
@@ -389,6 +466,10 @@ type WorkItemServiceHTTPClient interface {
 	CreateWorkItem(ctx context.Context, req *CreateWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	// FindWorkItem FindWorkItem finds a work item by a current or former key.
 	FindWorkItem(ctx context.Context, req *FindWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
+	// FollowWorkItem FollowWorkItem gives the caller the updates of a work item in their inbox.
+	FollowWorkItem(ctx context.Context, req *FollowWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemSubscription, err error)
+	// GetMyWorkCounts GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+	GetMyWorkCounts(ctx context.Context, req *GetMyWorkCountsRequest, opts ...http.CallOption) (rsp *MyWorkCounts, err error)
 	GetWorkItem(ctx context.Context, req *GetWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	GetWorkItemForm(ctx context.Context, req *GetWorkItemFormRequest, opts ...http.CallOption) (rsp *WorkItemForm, err error)
 	ListAssignableMembers(ctx context.Context, req *ListAssignableMembersRequest, opts ...http.CallOption) (rsp *ListAssignableMembersResponse, err error)
@@ -399,6 +480,7 @@ type WorkItemServiceHTTPClient interface {
 	QueryWorkItems(ctx context.Context, req *QueryWorkItemsRequest, opts ...http.CallOption) (rsp *QueryWorkItemsResponse, err error)
 	// UnarchiveWorkItem UnarchiveWorkItem brings back what ArchiveWorkItem set aside together.
 	UnarchiveWorkItem(ctx context.Context, req *UnarchiveWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
+	UnfollowWorkItem(ctx context.Context, req *UnfollowWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemSubscription, err error)
 	UpdateWorkItem(ctx context.Context, req *UpdateWorkItemRequest, opts ...http.CallOption) (rsp *WorkItemView, err error)
 	// UpdateWorkItems UpdateWorkItems makes the same changes to several work items, all or none.
 	UpdateWorkItems(ctx context.Context, req *UpdateWorkItemsRequest, opts ...http.CallOption) (rsp *UpdateWorkItemsResponse, err error)
@@ -473,6 +555,40 @@ func (c *WorkItemServiceHTTPClientImpl) FindWorkItem(ctx context.Context, in *Fi
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationWorkItemServiceFindWorkItem),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// FollowWorkItem FollowWorkItem gives the caller the updates of a work item in their inbox.
+func (c *WorkItemServiceHTTPClientImpl) FollowWorkItem(ctx context.Context, in *FollowWorkItemRequest, opts ...http.CallOption) (*WorkItemSubscription, error) {
+	var out WorkItemSubscription
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/subscription"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationWorkItemServiceFollowWorkItem),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetMyWorkCounts GetMyWorkCounts counts the work items in each group that the my_work of a query can name.
+func (c *WorkItemServiceHTTPClientImpl) GetMyWorkCounts(ctx context.Context, in *GetMyWorkCountsRequest, opts ...http.CallOption) (*MyWorkCounts, error) {
+	var out MyWorkCounts
+	pattern := "/api/v1/workspaces/{workspace_id}/my-work/counts"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationWorkItemServiceGetMyWorkCounts),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
@@ -608,6 +724,22 @@ func (c *WorkItemServiceHTTPClientImpl) UnarchiveWorkItem(ctx context.Context, i
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *WorkItemServiceHTTPClientImpl) UnfollowWorkItem(ctx context.Context, in *UnfollowWorkItemRequest, opts ...http.CallOption) (*WorkItemSubscription, error) {
+	var out WorkItemSubscription
+	pattern := "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/subscription"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationWorkItemServiceUnfollowWorkItem),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

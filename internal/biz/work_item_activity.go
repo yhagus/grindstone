@@ -39,6 +39,21 @@ const (
 	ItemUnarchived ActivityKind = "unarchived"
 	ItemDeleted    ActivityKind = "deleted"
 	ItemRestored   ActivityKind = "restored"
+	// ItemCommented is a new thread or reply, and CommentDeleted the end of one. ThreadResolved
+	// and ThreadReopened are about a whole thread. They have no changes: the text is only in the
+	// discussion.
+	ItemCommented  ActivityKind = "commented"
+	CommentDeleted ActivityKind = "comment_deleted"
+	ThreadResolved ActivityKind = "thread_resolved"
+	ThreadReopened ActivityKind = "thread_reopened"
+	// CommentAssigned and the next three are about the assignment of a comment, and
+	// CommentConverted about a work item created from one. They name neither the comment, the
+	// assignee nor the other work item.
+	CommentAssigned            ActivityKind = "comment_assigned"
+	CommentUnassigned          ActivityKind = "comment_unassigned"
+	CommentAssignmentCompleted ActivityKind = "comment_assignment_completed"
+	CommentAssignmentReopened  ActivityKind = "comment_assignment_reopened"
+	CommentConverted           ActivityKind = "comment_converted"
 )
 
 // WorkItemActivity is an entry in the history of a work item. Nothing changes it later
@@ -403,6 +418,13 @@ func storedReferenceIDs(value any) []string {
 // work item. Read the entry by its ID, under the rights of whoever is to see it.
 const WorkItemChangedEvent = "work_item.changed"
 
+// WorkItemEvent is what the consumers of the outbox learn about such an entry.
+type WorkItemEvent struct {
+	WorkspaceID string `json:"workspaceId"`
+	ItemID      string `json:"itemId"`
+	ActivityID  string `json:"activityId"`
+}
+
 // RecordedActivity names a stored entry in the history of a work item.
 type RecordedActivity struct{ ID, ItemID string }
 
@@ -411,7 +433,7 @@ type RecordedActivity struct{ ID, ItemID string }
 func announceActivities(ctx context.Context, w OutboxWriter, outbox *Outbox, workspaceID string, activities []RecordedActivity) error {
 	messages := make([]OutboxMessage, len(activities))
 	for i, a := range activities {
-		payload, err := json.Marshal(map[string]string{"workspaceId": workspaceID, "itemId": a.ItemID, "activityId": a.ID})
+		payload, err := json.Marshal(WorkItemEvent{WorkspaceID: workspaceID, ItemID: a.ItemID, ActivityID: a.ID})
 		if err != nil {
 			return err
 		}

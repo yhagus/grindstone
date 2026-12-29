@@ -170,10 +170,11 @@ test.describe("on a phone", () => {
 
     await page
       .getByRole("navigation", { name: "Frequent destinations" })
-      .getByRole("link", { name: "Members" })
+      .getByRole("link", { name: "Projects" })
       .tap();
     await expectQuestion(page);
     await leaveQuestion(page).getByRole("button", { name: "Leave page" }).tap();
-    await expectMembers(page, atlas, "Members");
+    await expect(page).toHaveURL(`/${atlas.slug}/projects`);
+    await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   });
 });

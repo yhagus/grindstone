@@ -21,6 +21,8 @@ export const NAVIGATION_LANGUAGES = [
     overview: "Overview",
     createWorkspace: "Create a workspace",
     home: "Home",
+    inbox: "Inbox",
+    myWork: "My Work",
     work: "Work items",
     project: "Project",
     projects: "Projects",
@@ -77,6 +79,8 @@ export const NAVIGATION_LANGUAGES = [
     overview: "Ikhtisar",
     createWorkspace: "Buat ruang kerja baru",
     home: "Beranda",
+    inbox: "Kotak masuk",
+    myWork: "Pekerjaan Saya",
     work: "Item kerja",
     project: "Proyek",
     projects: "Proyek",
@@ -173,7 +177,8 @@ export function smallTargets(page: Page, region: string): Promise<string[]> {
         const label = isChoice && target.id && `[for="${target.id}"]`;
         const area = (label && document.querySelector(label)) || target;
         const { width, height } = area.getBoundingClientRect();
-        return width < 44 || height < 44;
+        // The layout is in binary fractions, so 44 pixels can measure 43.99999.
+        return width < 43.99 || height < 43.99;
       })
       .map((target) => target.textContent.trim() || target.outerHTML.slice(0, 80));
   }, region);

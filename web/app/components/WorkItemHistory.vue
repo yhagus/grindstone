@@ -10,6 +10,8 @@ const { entries, failure, isLoading, hasEarlier, loadEarlier, reload } = useWork
   props.workspaceId,
   () => props.item,
 );
+const mentions = computed(() => toRichTextNames(props.item.descriptionMentions));
+const attachments = computed(() => toRichTextNames(props.item.descriptionAttachments));
 </script>
 
 <template>
@@ -27,6 +29,8 @@ const { entries, failure, isLoading, hasEarlier, loadEarlier, reload } = useWork
           :entry="entry"
           :workspace-id="workspaceId"
           :custom-fields="customFields ?? []"
+          :mentions="mentions"
+          :attachments="attachments"
         />
       </li>
     </ol>

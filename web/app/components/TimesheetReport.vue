@@ -9,6 +9,8 @@ import { timesheetMessages } from "~/messages/timesheets";
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
   query: TimesheetQuery;
+  /** What the tables have columns for when the period is long. */
+  detail: TimesheetDetail;
   seesOnlyOwn: boolean;
 }>();
 
@@ -28,9 +30,15 @@ const status = computed(() => {
   const { seconds } = timesheet.value.total;
   return seconds > 0 ? messages.value.total(formatDuration(seconds)) : messages.value.empty;
 });
+const statusClass = computed(() => {
+  if (timesheet.value) return "font-medium";
+  return status.value ? "text-muted-foreground" : "sr-only";
+});
 const refusal = computed(() => explainReport(failure.value));
 
-const columns = computed(() => (timesheet.value ? listTimesheetColumns(timesheet.value) : []));
+const columns = computed(() =>
+  timesheet.value ? listTimesheetColumns(timesheet.value, props.detail) : [],
+);
 const people = computed(() => {
   const { people: totals = [], rows = [] } = timesheet.value ?? {};
   const rowsOf = Map.groupBy(rows, ({ person }) => person?.id);
@@ -64,12 +72,7 @@ async function handleRefresh(): Promise<void> {
 <template>
   <div class="space-y-8">
     <div class="space-y-2">
-      <p
-        role="status"
-        :class="timesheet ? 'font-medium' : status ? 'text-muted-foreground' : 'sr-only'"
-      >
-        {{ status }}
-      </p>
+      <p role="status" :class="statusClass">{{ status }}</p>
       <template v-if="timesheet">
         <p class="max-w-3xl text-sm text-muted-foreground">
           {{

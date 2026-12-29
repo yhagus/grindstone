@@ -14,6 +14,8 @@ const { describeApiError } = useApiErrorMessages();
 const route = useRoute();
 const titleId = useId();
 const section = useTemplateRef("section");
+const list = useTemplateRef("list");
+const moreFrame = useTemplateRef("moreFrame");
 
 const { occurrences, failure, hasMore, loadMore, reload, retry } = useRecurringWorkItemOccurrences(
   props.workspace.id,
@@ -23,7 +25,14 @@ const {
   isSubmitting: isLoadingMore,
   error: moreError,
   submit: showMore,
-} = useFormSubmission(loadMore);
+} = useFormSubmission(
+  useShowMore(moreFrame, {
+    load: loadMore,
+    readItems: () => occurrences.value ?? [],
+    focusItem: ({ id }) =>
+      list.value?.querySelector<HTMLElement>(`[data-occurrence="${id}"]`)?.focus(),
+  }),
+);
 
 // The page above reads the schedule again by itself then.
 useReadOnReturn(reload);
@@ -76,7 +85,7 @@ async function handleRetry(occurrenceId: string): Promise<RecurringWorkItemOccur
     <p v-else-if="occurrences.length === 0" class="text-muted-foreground">
       {{ messages.occurrences.empty }}
     </p>
-    <ul v-else class="max-w-4xl divide-y border-y">
+    <ul v-else ref="list" class="max-w-4xl divide-y border-y">
       <ScheduleOccurrenceRow
         v-for="occurrence in occurrences"
         :key="occurrence.id"
@@ -84,20 +93,25 @@ async function handleRetry(occurrenceId: string): Promise<RecurringWorkItemOccur
         :occurrence="occurrence"
         :is-paused="schedule.isPaused"
         :retry="() => handleRetry(occurrence.id)"
+        :data-occurrence="occurrence.id"
+        tabindex="-1"
+        class="outline-none"
       />
     </ul>
 
     <p v-if="moreError" role="alert" class="text-destructive">{{ describeApiError(moreError) }}</p>
-    <Button
-      v-if="hasMore"
-      type="button"
-      variant="outline"
-      size="sm"
-      class="touch-target aria-disabled:opacity-50"
-      :aria-disabled="isLoadingMore"
-      @click="showMore"
-    >
-      {{ messages.occurrences.more }}
-    </Button>
+    <div ref="moreFrame" class="empty:hidden">
+      <Button
+        v-if="hasMore"
+        type="button"
+        variant="outline"
+        size="sm"
+        class="touch-target aria-disabled:opacity-50"
+        :aria-disabled="isLoadingMore"
+        @click="showMore"
+      >
+        {{ messages.occurrences.more }}
+      </Button>
+    </div>
   </section>
 </template>

@@ -166,7 +166,8 @@ var tableEffects = map[string]tableEffect{
 	// noteSharedView describes these.
 	"saved_views": noEffect, "saved_view_orders": noEffect,
 	// Nobody sees a file before its confirmation, and CompleteFile describes that.
-	"stored_files": noEffect, "work_item_attachments": noEffect,
+	"stored_files": noEffect, "work_item_attachments": noEffect, "page_attachments": noEffect,
+	"page_templates": noEffect, "page_template_attachments": noEffect,
 
 	// Only the reader has these.
 	"page_visits": noEffect,

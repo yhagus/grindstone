@@ -3,6 +3,8 @@ package data
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -12,12 +14,16 @@ import (
 )
 
 // unusedFiles keeps the files whose bytes nobody needs: pending ones that expired by
-// expiredBefore, and complete ones without an owner. Whatever else can have a file later
-// needs a condition here.
+// expiredBefore, and complete ones that nothing in attachmentTables has.
 func unusedFiles(db *gorm.DB, expiredBefore time.Time) *gorm.DB {
+	ownerless := ""
+	for _, kind := range slices.Sorted(maps.Keys(attachmentTables)) {
+		table := attachmentTables[kind]
+		ownerless += ` AND NOT EXISTS (SELECT 1 FROM ` + table.name + ` AS attachment
+			WHERE attachment.workspace_id = stored_files.workspace_id AND attachment.file_id = stored_files.id)`
+	}
 	return db.Model(&storedFile{}).Where(`(stored_files.completed_at IS NULL AND stored_files.expires_at <= ?
-		OR stored_files.completed_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM work_item_attachments AS attachment
-			WHERE attachment.workspace_id = stored_files.workspace_id AND attachment.file_id = stored_files.id))`, expiredBefore)
+		OR stored_files.completed_at IS NOT NULL`+ownerless+`)`, expiredBefore)
 }
 
 // UnusedFiles implements biz.UnusedFileReader.

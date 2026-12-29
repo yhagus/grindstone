@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/attachment.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// PageAttachmentService attaches private files to the pages of a workspace, as
+// AttachmentService does to its work items.
+service PageAttachmentService {
+  rpc ListPageAttachments(ListPageAttachmentsRequest) returns (Attachments) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/attachments"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreatePageAttachment(CreatePageAttachmentRequest) returns (AttachmentUpload) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/attachments" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ConfirmPageAttachment(ConfirmPageAttachmentRequest) returns (AttachmentView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/attachments/{attachment_id}/confirmation"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc RenewPageUploadLink(RenewPageUploadLinkRequest) returns (AttachmentUpload) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/attachments/{attachment_id}/upload-link"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CancelPageUpload(CancelPageUploadRequest) returns (CancelPageUploadResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/attachments/{attachment_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreatePageDownloadLink(CreatePageDownloadLinkRequest) returns (AttachmentDownload) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/attachments/{attachment_id}/download-link"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message ListPageAttachmentsRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+}
+message CreatePageAttachmentRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  // Without control characters.
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 255 pattern: "^\\P{Cc}*$"}];
+  string content_type = 4 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
+  int64 size_bytes = 5 [(buf.validate.field).int64.gte = 1];
+}
+message ConfirmPageAttachmentRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string attachment_id = 3;
+}
+message RenewPageUploadLinkRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string attachment_id = 3;
+}
+message CancelPageUploadRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string attachment_id = 3;
+}
+message CancelPageUploadResponse {}
+message CreatePageDownloadLinkRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string attachment_id = 3;
+}

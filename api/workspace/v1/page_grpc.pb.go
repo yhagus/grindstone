@@ -19,16 +19,17 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	PageService_ListPages_FullMethodName       = "/api.workspace.v1.PageService/ListPages"
-	PageService_CreatePage_FullMethodName      = "/api.workspace.v1.PageService/CreatePage"
-	PageService_GetPage_FullMethodName         = "/api.workspace.v1.PageService/GetPage"
-	PageService_UpdatePage_FullMethodName      = "/api.workspace.v1.PageService/UpdatePage"
-	PageService_GetPageContent_FullMethodName  = "/api.workspace.v1.PageService/GetPageContent"
-	PageService_MovePage_FullMethodName        = "/api.workspace.v1.PageService/MovePage"
-	PageService_GetPageSharing_FullMethodName  = "/api.workspace.v1.PageService/GetPageSharing"
-	PageService_SharePage_FullMethodName       = "/api.workspace.v1.PageService/SharePage"
-	PageService_ListRecentPages_FullMethodName = "/api.workspace.v1.PageService/ListRecentPages"
-	PageService_VisitPage_FullMethodName       = "/api.workspace.v1.PageService/VisitPage"
+	PageService_ListPages_FullMethodName          = "/api.workspace.v1.PageService/ListPages"
+	PageService_CreatePage_FullMethodName         = "/api.workspace.v1.PageService/CreatePage"
+	PageService_GetPage_FullMethodName            = "/api.workspace.v1.PageService/GetPage"
+	PageService_UpdatePage_FullMethodName         = "/api.workspace.v1.PageService/UpdatePage"
+	PageService_GetPageContent_FullMethodName     = "/api.workspace.v1.PageService/GetPageContent"
+	PageService_ListPageReferences_FullMethodName = "/api.workspace.v1.PageService/ListPageReferences"
+	PageService_MovePage_FullMethodName           = "/api.workspace.v1.PageService/MovePage"
+	PageService_GetPageSharing_FullMethodName     = "/api.workspace.v1.PageService/GetPageSharing"
+	PageService_SharePage_FullMethodName          = "/api.workspace.v1.PageService/SharePage"
+	PageService_ListRecentPages_FullMethodName    = "/api.workspace.v1.PageService/ListRecentPages"
+	PageService_VisitPage_FullMethodName          = "/api.workspace.v1.PageService/VisitPage"
 )
 
 // PageServiceClient is the client API for PageService service.
@@ -44,6 +45,8 @@ type PageServiceClient interface {
 	UpdatePage(ctx context.Context, in *UpdatePageRequest, opts ...grpc.CallOption) (*PageView, error)
 	// GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
 	GetPageContent(ctx context.Context, in *GetPageContentRequest, opts ...grpc.CallOption) (*PageContentView, error)
+	// ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
+	ListPageReferences(ctx context.Context, in *ListPageReferencesRequest, opts ...grpc.CallOption) (*PageReferences, error)
 	MovePage(ctx context.Context, in *MovePageRequest, opts ...grpc.CallOption) (*PageView, error)
 	GetPageSharing(ctx context.Context, in *GetPageSharingRequest, opts ...grpc.CallOption) (*PageSharing, error)
 	SharePage(ctx context.Context, in *SharePageRequest, opts ...grpc.CallOption) (*PageSharing, error)
@@ -104,6 +107,16 @@ func (c *pageServiceClient) GetPageContent(ctx context.Context, in *GetPageConte
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PageContentView)
 	err := c.cc.Invoke(ctx, PageService_GetPageContent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pageServiceClient) ListPageReferences(ctx context.Context, in *ListPageReferencesRequest, opts ...grpc.CallOption) (*PageReferences, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PageReferences)
+	err := c.cc.Invoke(ctx, PageService_ListPageReferences_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -173,6 +186,8 @@ type PageServiceServer interface {
 	UpdatePage(context.Context, *UpdatePageRequest) (*PageView, error)
 	// GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
 	GetPageContent(context.Context, *GetPageContentRequest) (*PageContentView, error)
+	// ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
+	ListPageReferences(context.Context, *ListPageReferencesRequest) (*PageReferences, error)
 	MovePage(context.Context, *MovePageRequest) (*PageView, error)
 	GetPageSharing(context.Context, *GetPageSharingRequest) (*PageSharing, error)
 	SharePage(context.Context, *SharePageRequest) (*PageSharing, error)
@@ -203,6 +218,9 @@ func (UnimplementedPageServiceServer) UpdatePage(context.Context, *UpdatePageReq
 }
 func (UnimplementedPageServiceServer) GetPageContent(context.Context, *GetPageContentRequest) (*PageContentView, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPageContent not implemented")
+}
+func (UnimplementedPageServiceServer) ListPageReferences(context.Context, *ListPageReferencesRequest) (*PageReferences, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPageReferences not implemented")
 }
 func (UnimplementedPageServiceServer) MovePage(context.Context, *MovePageRequest) (*PageView, error) {
 	return nil, status.Error(codes.Unimplemented, "method MovePage not implemented")
@@ -330,6 +348,24 @@ func _PageService_GetPageContent_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PageService_ListPageReferences_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPageReferencesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PageServiceServer).ListPageReferences(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PageService_ListPageReferences_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PageServiceServer).ListPageReferences(ctx, req.(*ListPageReferencesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _PageService_MovePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(MovePageRequest)
 	if err := dec(in); err != nil {
@@ -446,6 +482,10 @@ var PageService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetPageContent",
 			Handler:    _PageService_GetPageContent_Handler,
+		},
+		{
+			MethodName: "ListPageReferences",
+			Handler:    _PageService_ListPageReferences_Handler,
 		},
 		{
 			MethodName: "MovePage",

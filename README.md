@@ -703,6 +703,7 @@ move. The paths follow `/api/v1/workspaces/{workspaceId}`.
 | `GET …/pages?query=plan` | Member | Finds pages by a part of their title or of the [text on them](#writing-on-pages), in the order of the titles. The text is a few seconds behind |
 | `POST …/pages` with `{"title": "Plan", "parentKind": "folder", "parentId": "<ID>"}` | `page.view` and `page.create` at the parent | Creates a page that the caller owns, last among its neighbors. `parentKind` is `project`, `folder` or `page`. With `"visibility": "private"` nobody else ever sees it, and with a `templateId` it starts as a copy of a [template](#page-templates) |
 | `GET …/pages/{pageId}` | `page.view` | Shows a page with its ancestors and with what the caller may do in `permissions` |
+| `GET …/pages/{pageId}/mentionable-members?query=ada` | `page.comment` or `page.edit` | Lists the members who can view the page now, by name: those whom its text and comments can mention, and to whom a comment there can be assigned. `query` is a part of the name or address |
 | `PATCH …/pages/{pageId}` with `{"updatedAt": "<updatedAt>", "title": "Plan"}` | `page.edit` | Changes the given fields |
 | `POST …/pages/{pageId}/move` with `{"updatedAt": "<updatedAt>", "parentKind": "page", "parentId": "<ID>", "beforeId": "<ID>"}` | `page.edit` on it, `page.view` and `page.create` at another parent | Moves it with everything below, also to another project. Without `beforeId` it becomes the last |
 | `GET …/pages/{pageId}/sharing` | `page.share` | Shows who can open it |
@@ -2778,7 +2779,8 @@ to these specs too.
 
 `tests/editor` shows that the editor of the web application and the API understand each other when people
 [write on pages](#writing-on-pages). It starts the built server with PostgreSQL and Redis, and a Node.js process for each tab.
-`tests/editor/client.mjs` loads `web/app/utils/pageSession.ts` and `pageExtensions.ts` there as they are, with a Tiptap editor. It needs
+`tests/editor/client.mjs` loads `web/app/utils/pageSession.ts` and `pageExtensions.ts` there as they are, with a Tiptap editor. For
+[selected text](#discussions-of-pages) it adds `pagePassages.ts` and `pagePassageMarks.ts`. It needs
 Docker, Node.js, pnpm and the web dependencies, but no Chromium, and prints what to run when one is missing. One area alone:
 
 ```sh

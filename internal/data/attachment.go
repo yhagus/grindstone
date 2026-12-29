@@ -119,10 +119,18 @@ func (w workspaceWriter) UsedStorage(ctx context.Context, workspaceID string, at
 	return (&Store{db: w.tx}).UsedStorage(ctx, workspaceID, at)
 }
 
-func (w workspaceWriter) CountAttachments(ctx context.Context, workspaceID string, owner biz.AttachmentOwner, at time.Time) (int, error) {
-	var count int64
-	err := occupying(attachmentsOf(w.tx.WithContext(ctx), workspaceID, owner), "file", at).Count(&count).Error
-	return int(count), err
+func (w workspaceWriter) CountAttachments(ctx context.Context, workspaceID string, owner biz.AttachmentOwner, at time.Time) (map[string]int, error) {
+	var rows []struct {
+		CreatedBy *string
+		Files     int
+	}
+	err := occupying(attachmentsOf(w.tx.WithContext(ctx), workspaceID, owner), "file", at).
+		Select("attachment.created_by, count(*) AS files").Group("attachment.created_by").Scan(&rows).Error
+	added := make(map[string]int, len(rows))
+	for _, row := range rows {
+		added[valueOf(row.CreatedBy)] = row.Files
+	}
+	return added, err
 }
 
 func (w workspaceWriter) InsertAttachment(ctx context.Context, a biz.Attachment) error {

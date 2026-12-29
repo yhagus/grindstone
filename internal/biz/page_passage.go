@@ -5,7 +5,9 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 const (
@@ -16,6 +18,11 @@ const (
 	maxAnchors = 100
 	// passageContext is how many UTF-16 units around a passage help to find it again.
 	passageContext = 32
+	// maxPlaces is among how many places with the same words a passage is looked for.
+	maxPlaces = 1000
+	// maxPassages is how many threads of a page can be about a text of it, and how many work items can
+	// come from one. It bounds each round of the upkeep, which looks for all of them.
+	maxPassages = 500
 )
 
 // PageAnchor is a piece of a page between two positions that follow it through every edit, as
@@ -153,13 +160,36 @@ func limitedText(units []uint16) string {
 	return string(utf16.Decode(units))
 }
 
-// around returns the text before the unit first and after the unit last-1.
-func (t placedText) around(first, last int) (before, after string) {
-	return string(utf16.Decode(t.units[max(first-passageContext, 0):first])), string(utf16.Decode(t.units[last:min(last+passageContext, len(t.units))]))
+// around returns up to limit units of the text before the unit first and after the unit last-1.
+func (t placedText) around(first, last, limit int) (before, after string) {
+	return string(utf16.Decode(t.units[max(first-limit, 0):first])), string(utf16.Decode(t.units[last:min(last+limit, len(t.units))]))
 }
 
-// find returns where the text of the trace stands now. The same words can be in several places, so
-// something around them has to be as it was, and only one place may be the best.
+// surroundings compares what stands on one side of a place now with what stood there beside the passage.
+type surroundings struct {
+	// whole is set when all of that is still there. Nothing at all proves nothing.
+	whole bool
+	// contradicts is set when even the nearest word is another one, or gone.
+	contradicts bool
+}
+
+// compared compares the texts on one side. nearest returns the word next to the place, and has reports whether a
+// text goes on from the place with another one. Spaces and the ends of blocks do not count, because the Enter key
+// changes them.
+func compared(former, present string, nearest func([]string) string, has func(text, near string) bool) surroundings {
+	// Half of a character at the end of the text is unknown.
+	ignored := func(r rune) bool { return unicode.IsSpace(r) || r == utf8.RuneError }
+	was, is := strings.FieldsFunc(former, ignored), strings.FieldsFunc(present, ignored)
+	if len(was) == 0 {
+		return surroundings{}
+	}
+	whole := has(strings.Join(is, ""), strings.Join(was, ""))
+	return surroundings{whole: whole, contradicts: !whole && (len(is) == 0 || nearest(is) != nearest(was))}
+}
+
+// find returns where the text of the trace stands now. The same words can be in several places, also when their own
+// was deleted. So all on one side has to be as it was, the other side may not contradict, and only one place may be
+// the best.
 func (t placedText) find(trace PassageTrace) (PageSpan, bool) {
 	words := utf16.Encode([]rune(trace.Text))
 	// Of a longer passage the end is not known.
@@ -167,22 +197,28 @@ func (t placedText) find(trace PassageTrace) (PageSpan, bool) {
 		return PageSpan{}, false
 	}
 	var found PageSpan
-	best, places := 0, 0
+	best, places, seen := 0, 0, 0
 	for first := range len(t.units) - len(words) + 1 {
 		last := first + len(words)
 		if !slices.Equal(t.units[first:last], words) {
 			continue
 		}
-		before, after := t.around(first, last)
+		if seen++; seen > maxPlaces {
+			return PageSpan{}, false
+		}
+		// More than the trace has, because there can be more spaces now.
+		before, after := t.around(first, last, 4*passageContext)
+		ahead := compared(trace.Before, before, func(words []string) string { return words[len(words)-1] }, strings.HasSuffix)
+		behind := compared(trace.After, after, func(words []string) string { return words[0] }, strings.HasPrefix)
 		same := 0
-		if before == trace.Before {
+		if ahead.whole {
 			same++
 		}
-		if after == trace.After {
+		if behind.whole {
 			same++
 		}
 		switch {
-		case same == 0 || same < best:
+		case same == 0 || same < best || ahead.contradicts || behind.contradicts:
 		case same == best:
 			places++
 		default:
@@ -228,7 +264,7 @@ func (p openPage) trace(s PageSpan) (FoundPassage, PassageTrace, bool, error) {
 		anchors = slices.Concat(anchors[:maxAnchors-1], anchors[len(anchors)-1:])
 	}
 	trace := PassageTrace{Anchors: anchors, Text: text}
-	trace.Before, trace.After = p.text.around(first, last)
+	trace.Before, trace.After = p.text.around(first, last, passageContext)
 	return place, trace, true, nil
 }
 
@@ -279,6 +315,15 @@ func (p openPage) selected(selection PageAnchor) (PagePassage, error) {
 	return PagePassage{Quote: trace.Text, PassageTrace: trace}, err
 }
 
+// requireRoomForPassage returns PassageLimit when the page has as many passages of the kind as it can.
+func requireRoomForPassage(ctx context.Context, r passageWriter, pageID string, ofThreads bool) error {
+	count, err := r.CountPassages(ctx, pageID, ofThreads)
+	if err == nil && count >= maxPassages {
+		return PassageLimit
+	}
+	return err
+}
+
 // passageReader reads the passages of pages.
 type passageReader interface {
 	// CommentPassages returns the passages of the threads that the comments started, by the ID of the comment.
@@ -295,5 +340,7 @@ type passageWriter interface {
 	passageReader
 	// CreatedPassage returns the passage of the creation with the key on the page, or NotFound.
 	CreatedPassage(ctx context.Context, pageID, key string) (PagePassage, error)
+	// CountPassages counts those of the threads of the page, or those of the work items that are not purged.
+	CountPassages(ctx context.Context, pageID string, ofThreads bool) (int, error)
 	InsertPassage(ctx context.Context, p PagePassage) error
 }

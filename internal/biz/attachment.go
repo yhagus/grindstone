@@ -71,6 +71,10 @@ const AttachmentsField = "attachments"
 // takes no more.
 const maxAttachments = 200
 
+// maxDiscussionFiles is how many of the files of a page people can have added who may not edit it now, all
+// together. So whoever may comment cannot take the room of those who write the page.
+const maxDiscussionFiles = maxAttachments / 2
+
 // uploadLinkLifetime bounds the wait before a transfer. The storage checks a link when the
 // request starts, so the transfer itself may take longer.
 const uploadLinkLifetime = 5 * time.Minute
@@ -100,8 +104,9 @@ type attachmentReader interface {
 // attachmentWriter changes files.
 type attachmentWriter interface {
 	attachmentReader
-	// CountAttachments counts the files of the owner that UsedStorage counts.
-	CountAttachments(ctx context.Context, workspaceID string, owner AttachmentOwner, at time.Time) (int, error)
+	// CountAttachments counts the files of the owner that UsedStorage counts, by the ID of the user who added
+	// them. It is empty for a deleted account.
+	CountAttachments(ctx context.Context, workspaceID string, owner AttachmentOwner, at time.Time) (map[string]int, error)
 	// InsertAttachment stores a with its file, which are not there yet.
 	InsertAttachment(ctx context.Context, a Attachment) error
 	// CompleteFile stores CompletedAt and ObjectKey of f. It returns NotFound unless the file
@@ -275,19 +280,19 @@ func (uc AttachmentUsecase) Reserve(ctx context.Context, actor Actor, workspaceI
 }
 
 // requireRoomFor returns what the limits say against one more file at the place.
-func (uc AttachmentUsecase) requireRoomFor(ctx context.Context, w attachmentWriter, place attachmentPlace, content FileContent, now time.Time) error {
+func (uc AttachmentUsecase) requireRoomFor(ctx context.Context, w AttachmentWriter, place attachmentPlace, content FileContent, now time.Time) error {
 	if !slices.Contains(uc.Limits.AllowedTypes, content.Type) {
 		return AttachmentTypeNotAllowed
 	}
 	if content.Size > uc.Limits.MaxFileBytes {
 		return AttachmentTooLarge
 	}
-	count, err := w.CountAttachments(ctx, place.WorkspaceID, place.AttachmentOwner, now)
+	added, err := w.CountAttachments(ctx, place.WorkspaceID, place.AttachmentOwner, now)
 	if err != nil {
 		return err
 	}
-	if count >= maxAttachments {
-		return AttachmentLimit
+	if err := place.requireSlot(ctx, w, added); err != nil {
+		return err
 	}
 	available, err := uc.availableBytes(ctx, w, place.WorkspaceID, now)
 	if err != nil {

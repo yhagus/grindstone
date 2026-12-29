@@ -98,6 +98,7 @@ var fieldFailures = []struct {
 	{biz.CommentAssigneeIneligible, "userId", "Name a member who can see what the comment is about"},
 	{biz.UnknownThread, "threadId", "Name the comment that started a thread here"},
 	{biz.UnknownPassage, "passage", "Select text that is stored on the page"},
+	{biz.PassageLimit, "passage", "Too many discussions or work items are about selected text of this page"},
 	{biz.InvalidReminderTime, "localTime", "Name a date and time that is yet to come"},
 	{biz.UnknownReminderSource, "source", "Name a work item or a page that you can view, or a comment of it"},
 	{biz.UnknownCursor, "cursor", "Name the nextCursor of a page"},

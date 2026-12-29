@@ -2,12 +2,8 @@ package document
 
 import (
 	"cmp"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"reflect"
-	"regexp"
 	"slices"
 
 	"github.com/Deln0r/ygo"
@@ -77,19 +73,12 @@ func appendText(nodes []biz.PageNode, text *ygo.XmlText) ([]biz.PageNode, error)
 	return nodes, nil
 }
 
-// hashed matches the key of a repeatable mark. A Yjs text holds one value for each key, so the
-// editor adds a hash of the mark.
-var hashed = regexp.MustCompile(`^(.*)--[a-zA-Z0-9+/=]{8}$`)
-
 func marks(formats map[string]any) ([]biz.PageMark, error) {
 	var list []biz.PageMark
 	for key, value := range formats {
 		attrs, ok := value.(map[string]any)
 		if !ok {
 			return nil, fmt.Errorf("%w: a mark without attributes", biz.ErrInvalidPageContent)
-		}
-		if match := hashed.FindStringSubmatch(key); match != nil {
-			key = match[1]
 		}
 		list = append(list, biz.PageMark{Type: key, Attrs: attributes(attrs)})
 	}
@@ -99,10 +88,7 @@ func marks(formats map[string]any) ([]biz.PageMark, error) {
 
 // sortMarks gives marks an order of their own, because formats of a text have none.
 func sortMarks(list []biz.PageMark) {
-	slices.SortFunc(list, func(a, b biz.PageMark) int {
-		// Attributes only matter between repeated marks. fmt prints a map in the order of its keys.
-		return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(fmt.Sprint(a.Attrs), fmt.Sprint(b.Attrs)))
-	})
+	slices.SortFunc(list, func(a, b biz.PageMark) int { return cmp.Compare(a.Type, b.Type) })
 }
 
 // attributes returns attrs as JSON has them: numbers are float64 and null is absent.
@@ -171,11 +157,7 @@ func insert(txn *ygo.TransactionMut, p parent, at uint64, content []biz.PageNode
 				text = p.InsertXmlText(txn, at)
 				at++
 			}
-			format, err := formats(node.Marks)
-			if err != nil {
-				return err
-			}
-			if err := text.InsertWithAttributes(txn, text.Length(), node.Text, format); err != nil {
+			if err := text.InsertWithAttributes(txn, text.Length(), node.Text, formats(node.Marks)); err != nil {
 				return fmt.Errorf("insert text: %w", err)
 			}
 			continue
@@ -193,26 +175,16 @@ func insert(txn *ygo.TransactionMut, p parent, at uint64, content []biz.PageNode
 	return nil
 }
 
-func formats(list []biz.PageMark) (map[string]any, error) {
+func formats(list []biz.PageMark) map[string]any {
 	result := map[string]any{}
 	for _, mark := range list {
-		key := mark.Type
-		if biz.RepeatablePageMark(key) {
-			// The editor only needs keys that differ, not its own hash.
-			body, err := json.Marshal(mark)
-			if err != nil {
-				return nil, fmt.Errorf("encode mark: %w", err)
-			}
-			sum := sha256.Sum256(body)
-			key += "--" + base64.StdEncoding.EncodeToString(sum[:])[:8]
-		}
 		attrs := map[string]any{}
 		for name, value := range mark.Attrs {
 			attrs[name] = stored(value)
 		}
-		result[key] = attrs
+		result[mark.Type] = attrs
 	}
-	return result, nil
+	return result
 }
 
 // stored gives whole numbers the type that they have when an editor writes them. JSON makes every

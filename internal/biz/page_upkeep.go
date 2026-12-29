@@ -33,6 +33,10 @@ type PageUpkeepRepo interface {
 	// SettlePage stores the text of the page, and has follow change what else depends on the content in the same
 	// transaction. It does neither when the page is gone or was settled at that revision or a later one.
 	SettlePage(ctx context.Context, page SettledPage, follow func(w PageSettler, workspaceID string) error) error
+	// FollowedPassages returns the passages of the page that a thread or a work item has.
+	FollowedPassages(ctx context.Context, pageID string) ([]PagePassage, error)
+	// UpdatePassageTrace replaces the trace of the passage with id, unless it is not the former one any more.
+	UpdatePassageTrace(ctx context.Context, id string, former, next PassageTrace) error
 }
 
 // PageUpkeepQueue hands the ID of a page to background workers.
@@ -51,37 +55,10 @@ type PageKeeper struct {
 
 // Run looks for such pages every Interval until ctx is done, then returns nil.
 func (k *PageKeeper) Run(ctx context.Context) error {
-	ticker := time.NewTicker(k.Interval)
-	defer ticker.Stop()
-	for {
-		if err := k.enqueue(ctx); err != nil && ctx.Err() == nil {
-			k.Logger.Warn("page upkeep failed", "error", err)
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-		}
-	}
-}
-
-func (k *PageKeeper) enqueue(ctx context.Context) error {
-	after := ""
-	for {
-		ids, err := k.Repo.UnsettledPages(ctx, after, unsettledBatch)
-		if err != nil {
-			return err
-		}
-		for _, id := range ids {
-			if err := k.Queue.EnqueuePageUpkeep(ctx, id); err != nil {
-				return err
-			}
-		}
-		if len(ids) < unsettledBatch {
-			return nil
-		}
-		after = ids[len(ids)-1]
-	}
+	repeat(ctx, k.Interval, k.Logger, "page upkeep failed", func(ctx context.Context) error {
+		return handAll(ctx, unsettledBatch, k.Repo.UnsettledPages, k.Queue.EnqueuePageUpkeep)
+	})
+	return nil
 }
 
 // PageUpkeepJob names the work of PageUpkeep for a JobRecorder. Its outcomes are settled, compacted,
@@ -103,12 +80,14 @@ type PageUpkeep struct {
 }
 
 // Settle does so for the page. It can run any number of times, at once with other workers and
-// while people write on the page.
+// while people write on the page. What fails keeps nothing after it from happening, and is repeated.
 func (u *PageUpkeep) Settle(ctx context.Context, pageID string) error {
 	started, outcome := time.Now(), "error"
 	if u.Jobs != nil {
 		defer func() { u.Jobs.RecordJob(ctx, PageUpkeepJob, outcome, time.Since(started)) }()
 	}
+	// Read before the document, no trace comes from a later revision than that. See followPassages.
+	passages, unread := u.Repo.FollowedPassages(ctx, pageID)
 	stored, err := u.Repo.StoredPageDocument(ctx, pageID)
 	if err != nil {
 		return err
@@ -131,29 +110,51 @@ func (u *PageUpkeep) Settle(ctx context.Context, pageID string) error {
 	if err != nil {
 		return err
 	}
-	done := "settled"
 	revision := stored.Updates[len(stored.Updates)-1].Revision
+	mentions := doc.Mentions()
+	unsettled := u.Repo.SettlePage(ctx, SettledPage{ID: pageID, Revision: revision, Text: content.PlainText()}, func(w PageSettler, workspaceID string) error {
+		return u.announceMentions(ctx, w, workspaceID, pageID, mentions)
+	})
+	done := "settled"
+	var uncompacted error
 	if pending >= u.CompactAfter || bytes > u.Contents.MaxBytes {
-		compacted, err := u.compact(ctx, pageID, stored.SnapshotRevision, PageUpdate{Revision: revision, Body: doc.State()}, content)
-		if err != nil {
-			return err
-		}
+		var compacted bool
+		compacted, uncompacted = u.compact(ctx, pageID, stored.SnapshotRevision, PageUpdate{Revision: revision, Body: doc.State()}, content)
 		if compacted {
 			done = "compacted"
 			u.Logger.InfoContext(ctx, "page updates compacted", "page_id", pageID, "updates", pending)
 		}
 	}
-	mentions, open := doc.Mentions(), openPage{doc: doc, revision: revision, text: content.textWithPositions()}
-	err = u.Repo.SettlePage(ctx, SettledPage{ID: pageID, Revision: revision, Text: content.PlainText()}, func(w PageSettler, workspaceID string) error {
-		if err := u.announceMentions(ctx, w, workspaceID, pageID, mentions); err != nil {
-			return err
-		}
-		return followPassages(ctx, w, open, pageID)
-	})
-	if err != nil {
+	// This can take longest, so it comes last and holds no lock.
+	unfollowed := u.followPassages(ctx, openPage{doc: doc, revision: revision, text: content.textWithPositions()}, passages)
+	if err := errors.Join(unread, unsettled, uncompacted, unfollowed); err != nil {
 		return err
 	}
 	outcome = done
+	return nil
+}
+
+// followPassages stores where the passages are on the page, so that they are still found after more changes. It
+// leaves alone those whose text is gone, because somebody can bring it back.
+//
+// Another worker can do so at the same time for a later revision. It keeps what that one stored: a trace that
+// changed since passages were read is not replaced.
+func (u *PageUpkeep) followPassages(ctx context.Context, page openPage, passages []PagePassage) error {
+	for _, p := range passages {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		_, next, found, err := page.locate(p.PassageTrace)
+		if err != nil {
+			return err
+		}
+		if !found || next.equal(p.PassageTrace) {
+			continue
+		}
+		if err := u.Repo.UpdatePassageTrace(ctx, p.ID, p.PassageTrace, next); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

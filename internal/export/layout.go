@@ -16,7 +16,7 @@ type piece struct {
 	// draw puts the piece on the present page. x and y are its upper left corner. It is nil for room
 	// between blocks, which is left out at the top of a page.
 	draw func(x, y float64)
-	// leads is for a heading, which stays with what follows.
+	// leads is for a heading and the room below it, which stay with what follows.
 	leads bool
 }
 

@@ -33,37 +33,14 @@ type TrashCleaner struct {
 
 // Run looks for expired deletions every Interval until ctx is done, then returns nil.
 func (c *TrashCleaner) Run(ctx context.Context) error {
-	ticker := time.NewTicker(c.Interval)
-	defer ticker.Stop()
-	for {
-		if err := c.enqueueExpired(ctx, time.Now().UTC()); err != nil && ctx.Err() == nil {
-			c.Logger.Warn("trash cleanup failed", "error", err)
+	repeat(ctx, c.Interval, c.Logger, "trash cleanup failed", func(ctx context.Context) error {
+		now := time.Now().UTC()
+		expired := func(ctx context.Context, after string, limit int) ([]string, error) {
+			return c.Repo.ExpiredDeletions(ctx, now, after, limit)
 		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-		}
-	}
-}
-
-func (c *TrashCleaner) enqueueExpired(ctx context.Context, now time.Time) error {
-	after := ""
-	for {
-		ids, err := c.Repo.ExpiredDeletions(ctx, now, after, expiredBatch)
-		if err != nil {
-			return err
-		}
-		for _, id := range ids {
-			if err := c.Queue.EnqueuePurge(ctx, id); err != nil {
-				return err
-			}
-		}
-		if len(ids) < expiredBatch {
-			return nil
-		}
-		after = ids[len(ids)-1]
-	}
+		return handAll(ctx, expiredBatch, expired, c.Queue.EnqueuePurge)
+	})
+	return nil
 }
 
 // TrashJob names the purges of the cleanup for a JobRecorder. Their outcomes are

@@ -258,6 +258,49 @@ func testNotificationMail(t *testing.T, s *suite) {
 
 	t.Run("every event at once", func(t *testing.T) { testMailedEvents(t, s, n, atlas, atlasList) })
 	t.Run("a digest and quiet hours", func(t *testing.T) { testQuietDigest(t, s, n, atlas, atlasList) })
+	t.Run("a page", func(t *testing.T) { testPageMail(t, s, n, atlas) })
+}
+
+// testPageMail tells of comments on a page at once and in a digest, as long as it can be opened.
+func testPageMail(t *testing.T, s *suite, n newsroom, project string) {
+	start(t, s.binary, "worker", "NOTIFICATION_INTERVAL=1s")
+	hugo, ida := n.join(t, "Hugo", project), n.join(t, "Ida", project)
+	for who, pace := range map[string]string{hugo.token: "immediate", ida.token: "daily"} {
+		n.ask(t, who, "PATCH", "/notification-settings", `{"events":[{"event":"mentions","inbox":true,"email":"`+pace+`","push":"off"}]}`, 200, nil)
+	}
+	page := n.create(t, "/pages", `{"title":"Launch <plan>","parentKind":"project","parentId":"`+project+`"}`)
+	comment := n.create(t, "/pages/"+page+"/comments", `{"body":"secret `+mention(hugo)+` `+mention(ida)+`"}`)
+	n.settle(t)
+	link := webAppURL + "/acme/pages/" + page
+	requireText(t, s.waitMailTo(t, hugo.addr, 1)[0], "Launch <plan>", "Hello Hugo,\n\nOlive mentioned you: Launch <plan>\n\n"+link+"?comment="+comment+
+		"\n\nYou chose these emails in the notification settings of Acme & Co.")
+
+	s.state.DelayEvents(t, "notification.digest")
+	digests := s.state.CountEvents(t, "notification.digest")
+	digest := func() string {
+		t.Helper()
+		s.state.AgeNotifications(t, ida.id, 24*time.Hour)
+		digests++
+		support.Poll(t, deliveryLimit, "the digest", func() bool { return s.state.CountEvents(t, "notification.digest") == digests })
+		return s.state.LatestEventOf(t, "notification.digest")
+	}
+	first := digest()
+	s.due(t, first)
+	s.waitDelivered(t, first)
+	requireText(t, s.waitMailTo(t, ida.addr, 1)[0], "Daily digest of Acme & Co", "Hello Ida,\n\nThis is unread in your inbox of Acme & Co:\n\nLaunch <plan>\n"+link+"\n"+
+		"- Olive mentioned you\n\nOpen your inbox: "+webAppURL+"/acme/inbox\n\nYou chose this digest in the notification settings of Acme & Co.")
+
+	// A digest of a page that became private meanwhile does not leave.
+	n.create(t, "/pages/"+page+"/comments", `{"body":"`+mention(ida)+`"}`)
+	n.settle(t)
+	s.state.AgeDigests(t, ida.id)
+	second := digest()
+	var shared struct{ UpdatedAt string }
+	n.ask(t, n.owner, "GET", "/pages/"+page, "", 200, &shared)
+	n.ask(t, n.owner, "PUT", "/pages/"+page+"/sharing", `{"updatedAt":"`+shared.UpdatedAt+`","visibility":"private","people":[]}`, 200, nil)
+	s.due(t, second)
+	s.waitState(t, second, "expired")
+	s.waitMailTo(t, ida.addr, 1)
 }
 
 // testMailedEvents has a mail at once for each group of events but mentions, and holds one in the

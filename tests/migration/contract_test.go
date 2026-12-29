@@ -373,6 +373,7 @@ var (
 		"typeId?":  id, "priorityId?": text, "labelIds?": arrayOf(id), "description?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text,
 		"descriptionMentions?": textMentions, "descriptionAttachments?": textAttachments, "isFollowing?": boolean,
 		"sourceComment?": *object(map[string]shape{"id": id, "threadId": id, "itemId": id, "itemKey": text, "itemTitle": text}),
+		"sourcePage?":    *object(map[string]shape{"id": id, "title": text, "comment?": *object(map[string]shape{"id": id, "threadId": id}), "passage?": *object(map[string]shape{"id": id, "quote": text})}),
 		"assignees?":     arrayOf(*object(map[string]shape{"id": id, "name": text, "isPrimary?": boolean})),
 		"createdBy?":     *object(map[string]shape{"id": id, "name": text}),
 		"editableFields": arrayOf(text), "customFields?": mapOf(anyValue), "transitions": arrayOf(*object(map[string]shape{"id": id, "toStatusId": id})),
@@ -427,27 +428,30 @@ var (
 		"assignment?":    *object(map[string]shape{"assignee": *object(map[string]shape{"id": id, "name": text}), "assignedBy?": *object(map[string]shape{"id": id, "name": text}), "assignedAt": instant, "completedAt?": instant}),
 		"convertedItems": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "canAssign": boolean, "canComplete": boolean, "canConvert": boolean,
 	})
+	pageSelection = object(map[string]shape{"start": text, "end": text})
+	passageView   = object(map[string]shape{"id": id, "quote": text,
+		"place?": *object(map[string]shape{"revision": integer, "from": integer, "to": integer, "start": text, "end": text, "text": text})})
 	commentRepliesView = object(map[string]shape{"items": arrayOf(*commentView), "previousCursor?": text, "nextCursor?": text})
 	commentThreadView  = object(map[string]shape{
 		"comment": *commentView, "replies": *commentRepliesView, "replyCount": integer, "isPinned": boolean, "resolvedAt?": instant,
-		"resolvedBy?": *object(map[string]shape{"id": id, "name": text}), "canPin": boolean, "canResolve": boolean,
+		"resolvedBy?": *object(map[string]shape{"id": id, "name": text}), "canPin": boolean, "canResolve": boolean, "passage?": *passageView,
 	})
 	commentThreadsView = object(map[string]shape{"items": arrayOf(*commentThreadView), "nextCursor?": text, "canComment": boolean})
 	inboxView          = oneOf("all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived")
 	inboxCounted       = object(map[string]shape{"all": integer, "unread": integer, "mentions": integer, "replies": integer, "assignedComments": integer, "assignedWorkItems": integer,
 		"reminders": integer, "snoozed": integer, "archived": integer})
 	reminderView = object(map[string]shape{"id": id, "note": text, "localTime": text, "timeZone": text, "remindAt": instant, "createdAt": instant,
-		"source?": *object(map[string]shape{"kind": oneOf("work_item", "comment"), "isAvailable": boolean, "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
+		"source?": *object(map[string]shape{"kind": oneOf("work_item", "page", "comment"), "isAvailable": boolean, "page?": *object(map[string]shape{"id": id, "title": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 			"comment?": *object(map[string]shape{"id": id, "threadId": id, "excerpt": text})})})
-	reminderTarget   = object(map[string]shape{"itemId?": id, "commentId?": id})
+	reminderTarget   = object(map[string]shape{"itemId?": id, "pageId?": id, "commentId?": id})
 	inboxEntriesView = object(map[string]shape{"nextCursor?": text, "asOf?": instant, "items": arrayOf(*object(map[string]shape{
 		"groupKey": text, "count": integer, "unreadCount": integer,
 		"notifications": arrayOf(*object(map[string]shape{
 			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder"),
 			"actor?": *object(map[string]shape{"id": id, "name": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
-			"comment?": *object(map[string]shape{"id": id, "threadId": id}),
-			"change?":  *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
-			"excerpt":  text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant, "dueDate?": text, "reminder?": *reminderView,
+			"comment?": *object(map[string]shape{"id": id, "threadId": id}), "page?": *object(map[string]shape{"id": id, "title": text}),
+			"change?": *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
+			"excerpt": text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant, "dueDate?": text, "reminder?": *reminderView,
 		})),
 	}))})
 	eventDeliveries = arrayOf(*object(map[string]shape{
@@ -872,8 +876,39 @@ var operations = map[string]operation{
 	"CommentService_ConvertComment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/work-items", status: 201, reply: workItemView,
 		request: object(map[string]shape{"conversionKey": id, "listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "estimateId?": text, "description?": text, "labelIds?": arrayOf(id),
 			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text})},
-	"WorkItemService_FollowWorkItem":   {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
-	"WorkItemService_UnfollowWorkItem": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"PageCommentService_ListPageCommentThreads": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comment-threads", status: 200, reply: commentThreadsView,
+		query: map[string]shape{"cursor": text, "limit": integer}},
+	"PageCommentService_GetPageCommentThread": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/thread", status: 200, reply: commentThreadView},
+	"PageCommentService_ListPageCommentReplies": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/replies", status: 200, reply: commentRepliesView,
+		query: map[string]shape{"cursor": text, "limit": integer}},
+	"PageCommentService_CreatePageComment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments", status: 201, reply: commentView,
+		request: object(map[string]shape{"body": text, "threadId?": id, "passage?": *pageSelection})},
+	"PageCommentService_UpdatePageComment": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}", status: 200, reply: commentView,
+		request: object(map[string]shape{"updatedAt": instant, "body": text})},
+	"PageCommentService_DeletePageComment":         {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}", status: 204},
+	"PageCommentService_AddPageCommentReaction":    {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
+	"PageCommentService_RemovePageCommentReaction": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
+	"PageCommentService_PinPageCommentThread":      {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
+	"PageCommentService_UnpinPageCommentThread":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
+	"PageCommentService_ResolvePageCommentThread":  {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
+	"PageCommentService_ReopenPageCommentThread":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
+	"PageCommentService_AssignPageComment": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment", status: 200, reply: commentView,
+		request: object(map[string]shape{"userId": id})},
+	"PageCommentService_UnassignPageComment":           {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment", status: 200, reply: commentView},
+	"PageCommentService_CompletePageCommentAssignment": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment/completion", status: 200, reply: commentView},
+	"PageCommentService_ReopenPageCommentAssignment":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment/completion", status: 200, reply: commentView},
+	"PageCommentService_ConvertPageComment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/work-items", status: 201, reply: workItemView,
+		request: object(map[string]shape{"conversionKey": id, "listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "estimateId?": text, "description?": text, "labelIds?": arrayOf(id),
+			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text})},
+	"PageCommentService_CreatePageWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/work-items", status: 201, reply: workItemView,
+		request: object(map[string]shape{"passage": *pageSelection, "conversionKey": id, "listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "estimateId?": text, "description?": text, "labelIds?": arrayOf(id),
+			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text})},
+	"PageCommentService_GetPagePassage":      {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/passages/{passageId}", status: 200, reply: passageView},
+	"PageCommentService_GetPageSubscription": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"PageCommentService_FollowPage":          {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"PageCommentService_UnfollowPage":        {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"WorkItemService_FollowWorkItem":         {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"WorkItemService_UnfollowWorkItem":       {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
 	"InboxService_ListInboxEntries": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/inbox", status: 200, reply: inboxEntriesView,
 		query: map[string]shape{"view": inboxView, "cursor": text, "limit": integer}},
 	"InboxService_GetInboxCounts": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/inbox/counts", status: 200, reply: inboxCounted},
@@ -2100,6 +2135,7 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "CommentService_UnpinCommentThread", request{token: owner, params: commentID})
 	c.ok(t, "CommentService_DeleteComment", request{token: owner, params: commentID})
 	c.fail(t, "CommentService_DeleteComment", request{token: owner, params: commentID}, 404, "NOT_FOUND")
+	testPageCommentContract(t, c, contractTeam, owner, assigneeID, field(t, itemList, "projectId"), itemListID[1])
 	abandoned, _ := c.ok(t, "AttachmentService_CreateAttachment", attaching)
 	abandonedID := append(slices.Clone(itemID), field(t, abandoned, "id"))
 	c.ok(t, "AttachmentService_CancelUpload", request{token: owner, params: abandonedID})
@@ -2663,4 +2699,56 @@ func (d description) check(at string, got schema, want shape) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// testPageCommentContract discusses a page of its own with every operation of PageCommentService.
+func testPageCommentContract(t *testing.T, c *apiClient, s team, owner, assigneeID, projectID, listID string) {
+	const unknown = "0193f0a1-0000-7000-8000-000000000001"
+	created, _ := c.ok(t, "PageService_CreatePage", request{token: owner, params: []string{s.w.ID}, body: `{"title":"Discussed","parentKind":"project","parentId":"` + projectID + `"}`})
+	page := []string{s.w.ID, field(t, created, "id")}
+	editor := s.openEditor(t, c.base, owner, wikiPage{ID: page[1]})
+	editor.save(t, paragraph("Selected words"))
+	selection := `"passage":` + editor.selection(t, spot{0, 0}, spot{0, 8})
+	commenting := request{token: owner, params: page, body: `{"body":"[@Me](mention:` + assigneeID + `)",` + selection + `}`}
+	c.fail(t, "PageCommentService_CreatePageComment", request{token: owner, params: page}, 400, "VALIDATION_FAILED", "body")
+	c.fail(t, "PageCommentService_CreatePageComment", request{token: owner, params: page, body: `{"body":"no","passage":{"start":"AAAA","end":"AAAA"}}`}, 400, "VALIDATION_FAILED", "passage")
+	c.fail(t, "PageCommentService_CreatePageComment", request{token: owner, params: []string{s.w.ID, unknown}, body: commenting.body}, 404, "NOT_FOUND")
+	commented, _ := c.ok(t, "PageCommentService_CreatePageComment", commenting)
+	comment := append(slices.Clone(page), field(t, commented, "id"))
+	c.ok(t, "PageCommentService_CreatePageComment", request{token: owner, params: page, body: `{"body":"Yes","threadId":"` + comment[2] + `"}`})
+	c.ok(t, "PageCommentService_CreatePageComment", commenting)
+	revising := request{token: owner, params: comment, body: `{"updatedAt":"` + field(t, commented, "updatedAt") + `","body":"Ready"}`}
+	c.ok(t, "PageCommentService_UpdatePageComment", revising)
+	c.fail(t, "PageCommentService_UpdatePageComment", revising, 409, "COMMENT_CHANGED")
+	reaction := append(slices.Clone(comment), "heart")
+	c.ok(t, "PageCommentService_AddPageCommentReaction", request{token: owner, params: reaction})
+	c.ok(t, "PageCommentService_PinPageCommentThread", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_ResolvePageCommentThread", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_ListPageCommentThreads", request{token: owner, params: page, query: "?limit=1"})
+	c.fail(t, "PageCommentService_ListPageCommentThreads", request{token: owner, params: page, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	c.ok(t, "PageCommentService_AssignPageComment", request{token: owner, params: comment, body: `{"userId":"` + assigneeID + `"}`})
+	c.fail(t, "PageCommentService_AssignPageComment", request{token: owner, params: comment, body: `{"userId":"` + unknown + `"}`}, 400, "VALIDATION_FAILED", "userId")
+	c.ok(t, "PageCommentService_CompletePageCommentAssignment", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_ReopenPageCommentAssignment", request{token: owner, params: comment})
+	planning := `"conversionKey":"` + unknown + `","listId":"` + listID + `","title":"From a page"`
+	c.fail(t, "PageCommentService_ConvertPageComment", request{token: owner, params: comment}, 400, "VALIDATION_FAILED", "conversionKey", "listId", "title")
+	c.ok(t, "PageCommentService_ConvertPageComment", request{token: owner, params: comment, body: "{" + planning + "}"})
+	c.fail(t, "PageCommentService_CreatePageWorkItem", request{token: owner, params: page, body: "{" + planning + "}"}, 400, "VALIDATION_FAILED", "passage")
+	c.ok(t, "PageCommentService_CreatePageWorkItem", request{token: owner, params: page, body: "{" + planning + "," + selection + "}"})
+	c.ok(t, "PageCommentService_GetPageCommentThread", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_ListPageCommentReplies", request{token: owner, params: comment, query: "?limit=1"})
+	c.ok(t, "PageCommentService_GetPagePassage", request{token: owner, params: comment})
+	c.fail(t, "PageCommentService_GetPagePassage", request{token: owner, params: append(slices.Clone(page), unknown)}, 404, "NOT_FOUND")
+	c.ok(t, "PageCommentService_UnassignPageComment", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_RemovePageCommentReaction", request{token: owner, params: reaction})
+	c.ok(t, "PageCommentService_ReopenPageCommentThread", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_UnpinPageCommentThread", request{token: owner, params: comment})
+	reminded, _ := c.ok(t, "ReminderService_CreateReminder", request{token: owner, params: page[:1], body: `{` + at("2031-05-01T09:00", "UTC") + `,"source":{"pageId":"` + page[1] + `","commentId":"` + comment[2] + `"}}`})
+	c.ok(t, "ReminderService_CancelReminder", request{token: owner, params: []string{s.w.ID, field(t, reminded, "id")}})
+	c.ok(t, "PageCommentService_DeletePageComment", request{token: owner, params: comment})
+	c.fail(t, "PageCommentService_DeletePageComment", request{token: owner, params: comment}, 404, "NOT_FOUND")
+	c.ok(t, "PageCommentService_GetPageSubscription", request{token: owner, params: page})
+	c.ok(t, "PageCommentService_UnfollowPage", request{token: owner, params: page})
+	c.ok(t, "PageCommentService_FollowPage", request{token: owner, params: page})
+	c.fail(t, "PageCommentService_FollowPage", request{token: owner, params: []string{s.w.ID, unknown}}, 404, "NOT_FOUND")
 }

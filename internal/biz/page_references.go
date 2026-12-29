@@ -149,7 +149,7 @@ func resolvePageReferences(ctx context.Context, r PageReferenceReader, actor Act
 			if err != nil {
 				return nil, err
 			}
-			people = slices.DeleteFunc(people, func(p NamedReference) bool { return !state.DecideOnPage(p.ID, on.PageAccess).Allows(ViewPage) })
+			people = slices.DeleteFunc(people, func(p NamedReference) bool { return !on.viewableBy(state, p.ID) })
 		}
 		for _, p := range people {
 			add(UserReference, p.ID, ResolvedPageReference{Name: p.Name})

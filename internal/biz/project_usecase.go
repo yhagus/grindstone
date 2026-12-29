@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -492,6 +493,22 @@ type staffReader interface {
 	// StaffMembers returns the members of the workspace with an enabled Staff identity
 	// whose name or address contains query in any case, by name.
 	StaffMembers(ctx context.Context, workspaceID, query string) ([]Member, error)
+}
+
+// findStaff returns limit of those StaffMembers whom listed accepts after offset, by name, and how many
+// it accepts. It reads the members and the access of the workspace once, however many there are.
+func findStaff(ctx context.Context, r staffReader, workspaceID, query string, offset, limit int, listed func(state AccessState, userID string) bool) ([]Member, int, error) {
+	members, err := r.StaffMembers(ctx, workspaceID, query)
+	if err != nil || len(members) == 0 {
+		return nil, 0, err
+	}
+	state, err := r.WorkspaceAccess(ctx, workspaceID)
+	if err != nil {
+		return nil, 0, err
+	}
+	members = slices.DeleteFunc(members, func(m Member) bool { return !listed(state, m.UserID) })
+	start := min(offset, len(members))
+	return members[start:min(start+limit, len(members))], len(members), nil
 }
 
 // eligiblePeople returns whether a user is eligible in p, for many users at once: a member with

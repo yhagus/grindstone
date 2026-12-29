@@ -167,7 +167,7 @@ var (
 		"language": oneOf("", "en", "id"), "timeZone": text, "dateFormat": oneOf("medium", "dmy", "mdy", "iso"),
 		"timeFormat": oneOf("24h", "12h"), "firstWeekday": oneOf("monday", "saturday", "sunday"), "singleKeyShortcuts": boolean,
 	})
-	favorites      = arrayOf(*object(map[string]shape{"type": oneOf("destination", "project", "folder", "list"), "id": text}))
+	favorites      = arrayOf(*object(map[string]shape{"type": oneOf("destination", "project", "folder", "list", "page"), "id": text}))
 	navigationView = object(map[string]shape{
 		"sidebarWidth": integer, "collapsed": boolean, "collapsedGroups": arrayOf(text),
 		"hiddenSections": arrayOf(text), "sectionOrder": arrayOf(text), "favorites": favorites,
@@ -176,7 +176,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "comment.create", "comment.moderate", "attachment.create",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "comment.create", "comment.moderate", "attachment.create",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -227,7 +227,36 @@ var (
 		"permissions": arrayOf(workspacePermission), "createdAt": instant, "updatedAt": instant,
 		"ancestors": arrayOf(*object(map[string]shape{"id": id, "kind": oneOf("project", "folder"), "pathOnly": boolean, "name?": text, "identifier?": text})),
 	})
-	nodePage = object(map[string]shape{
+	pagePermission       = oneOf("page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete")
+	chosenPagePermission = oneOf("page.view", "page.comment", "page.edit", "page.share", "page.delete")
+	pagePlace            = oneOf("project", "folder", "page")
+	pageVisibility       = oneOf("inherited", "private", "restricted")
+	pageOwner            = *object(map[string]shape{"id": id, "name": text})
+	pageView             = object(map[string]shape{
+		"id": id, "projectId": id, "parentKind": pagePlace, "parentId": id, "title": text, "icon": text, "visibility": pageVisibility, "owner?": pageOwner,
+		"permissions": arrayOf(pagePermission), "createdAt": instant, "updatedAt": instant,
+		"ancestors": arrayOf(*object(map[string]shape{"id": id, "kind": pagePlace, "pathOnly": boolean, "name?": text, "identifier?": text})),
+	})
+	pageSharingView = object(map[string]shape{
+		"visibility": pageVisibility, "inheritedFrom?": id, "owner?": pageOwner, "updatedAt": instant,
+		"people": arrayOf(*object(map[string]shape{"id": id, "name": text, "email": text, "permissions": arrayOf(chosenPagePermission)})),
+	})
+	pageVersionView = object(map[string]shape{
+		"id": id, "revision": integer, "kind": oneOf("automatic", "named", "restored", "recovered"), "name?": text, "createdAt": instant, "expiresAt?": instant,
+		"authors":       arrayOf(*object(map[string]shape{"id": id, "name": text})),
+		"restoredFrom?": *object(map[string]shape{"id?": id, "createdAt": instant}),
+	})
+	pageChange     = oneOf("unchanged", "added", "removed", "changed")
+	pageComparison = object(map[string]shape{
+		"from": *pageVersionView, "to?": *pageVersionView, "toRevision": integer, "simplified": boolean,
+		"blocks": arrayOf(*object(map[string]shape{
+			"change": pageChange, "node": mapOf(anyValue), "former?": mapOf(anyValue), "children": arrayOf(shape{again: "v1PageBlockChange"}),
+			"text": arrayOf(*object(map[string]shape{"change": pageChange, "node": mapOf(anyValue), "former?": mapOf(anyValue)})),
+		})),
+		"references": arrayOf(*pageReferenceView),
+	})
+	pageVersionSettings = object(map[string]shape{"retentionDays": integer})
+	nodePage            = object(map[string]shape{
 		"items": arrayOf(*nodeView), "total": integer, "page": integer, "limit": integer,
 	})
 	treeView = object(map[string]shape{
@@ -239,10 +268,14 @@ var (
 			"id": id, "kind": nodeKind, "projectId": id, "parentId": text, "pathOnly": boolean, "name?": text, "icon?": text, "restricted?": boolean,
 			"updatedAt?": instant, "permissions": arrayOf(workspacePermission), "listCount?": integer, "workflowId?": text,
 		})),
+		"pages": arrayOf(*object(map[string]shape{
+			"id": id, "projectId": id, "parentKind": pagePlace, "parentId": id, "pathOnly": boolean, "title?": text, "icon?": text, "visibility?": pageVisibility,
+			"updatedAt?": instant, "permissions": arrayOf(pagePermission),
+		})),
 	})
 	trashPage = object(map[string]shape{
 		"items": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("project", "folder", "list", "work_item"), "key?": text, "resourceId": id, "name": text, "projectId": id, "projectName?": text,
+			"id": id, "kind": oneOf("project", "folder", "list", "work_item", "page"), "key?": text, "resourceId": id, "name": text, "projectId": id, "projectName?": text,
 			"deletedAt": instant, "purgeAt": instant, "canRestore": boolean, "canPurge": boolean,
 			"deletedBy?": *object(map[string]shape{"id": id, "name": text}),
 		})),
@@ -341,6 +374,7 @@ var (
 		"typeId?":  id, "priorityId?": text, "labelIds?": arrayOf(id), "description?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text,
 		"descriptionMentions?": textMentions, "descriptionAttachments?": textAttachments, "isFollowing?": boolean,
 		"sourceComment?": *object(map[string]shape{"id": id, "threadId": id, "itemId": id, "itemKey": text, "itemTitle": text}),
+		"sourcePage?":    *object(map[string]shape{"id": id, "title": text, "comment?": *object(map[string]shape{"id": id, "threadId": id}), "passage?": *object(map[string]shape{"id": id, "quote": text})}),
 		"assignees?":     arrayOf(*object(map[string]shape{"id": id, "name": text, "isPrimary?": boolean})),
 		"createdBy?":     *object(map[string]shape{"id": id, "name": text}),
 		"editableFields": arrayOf(text), "customFields?": mapOf(anyValue), "transitions": arrayOf(*object(map[string]shape{"id": id, "toStatusId": id})),
@@ -395,27 +429,30 @@ var (
 		"assignment?":    *object(map[string]shape{"assignee": *object(map[string]shape{"id": id, "name": text}), "assignedBy?": *object(map[string]shape{"id": id, "name": text}), "assignedAt": instant, "completedAt?": instant}),
 		"convertedItems": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "canAssign": boolean, "canComplete": boolean, "canConvert": boolean,
 	})
+	pageSelection = object(map[string]shape{"start": text, "end": text})
+	passageView   = object(map[string]shape{"id": id, "quote": text,
+		"place?": *object(map[string]shape{"revision": integer, "from": integer, "to": integer, "start": text, "end": text, "text": text})})
 	commentRepliesView = object(map[string]shape{"items": arrayOf(*commentView), "previousCursor?": text, "nextCursor?": text})
 	commentThreadView  = object(map[string]shape{
 		"comment": *commentView, "replies": *commentRepliesView, "replyCount": integer, "isPinned": boolean, "resolvedAt?": instant,
-		"resolvedBy?": *object(map[string]shape{"id": id, "name": text}), "canPin": boolean, "canResolve": boolean,
+		"resolvedBy?": *object(map[string]shape{"id": id, "name": text}), "canPin": boolean, "canResolve": boolean, "passage?": *passageView,
 	})
 	commentThreadsView = object(map[string]shape{"items": arrayOf(*commentThreadView), "nextCursor?": text, "canComment": boolean})
 	inboxView          = oneOf("all", "unread", "mentions", "replies", "assigned_comments", "assigned_work_items", "reminders", "snoozed", "archived")
 	inboxCounted       = object(map[string]shape{"all": integer, "unread": integer, "mentions": integer, "replies": integer, "assignedComments": integer, "assignedWorkItems": integer,
 		"reminders": integer, "snoozed": integer, "archived": integer})
 	reminderView = object(map[string]shape{"id": id, "note": text, "localTime": text, "timeZone": text, "remindAt": instant, "createdAt": instant,
-		"source?": *object(map[string]shape{"kind": oneOf("work_item", "comment"), "isAvailable": boolean, "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
+		"source?": *object(map[string]shape{"kind": oneOf("work_item", "page", "comment"), "isAvailable": boolean, "page?": *object(map[string]shape{"id": id, "title": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 			"comment?": *object(map[string]shape{"id": id, "threadId": id, "excerpt": text})})})
-	reminderTarget   = object(map[string]shape{"itemId?": id, "commentId?": id})
+	reminderTarget   = object(map[string]shape{"itemId?": id, "pageId?": id, "commentId?": id})
 	inboxEntriesView = object(map[string]shape{"nextCursor?": text, "asOf?": instant, "items": arrayOf(*object(map[string]shape{
 		"groupKey": text, "count": integer, "unreadCount": integer,
 		"notifications": arrayOf(*object(map[string]shape{
 			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder"),
 			"actor?": *object(map[string]shape{"id": id, "name": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
-			"comment?": *object(map[string]shape{"id": id, "threadId": id}),
-			"change?":  *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
-			"excerpt":  text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant, "dueDate?": text, "reminder?": *reminderView,
+			"comment?": *object(map[string]shape{"id": id, "threadId": id}), "page?": *object(map[string]shape{"id": id, "title": text}),
+			"change?": *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
+			"excerpt": text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant, "dueDate?": text, "reminder?": *reminderView,
 		})),
 	}))})
 	eventDeliveries = arrayOf(*object(map[string]shape{
@@ -428,6 +465,9 @@ var (
 		"projects":    arrayOf(*object(map[string]shape{"projectId": id, "name": text, "events": eventDeliveries})),
 		"quietHours?": *quietHours, "digestHour": integer, "timeZone": text,
 	})
+	pageTemplateView  = object(map[string]shape{"id": id, "projectId": text, "name": text, "description": text, "updatedAt": instant})
+	pageReferenceView = object(map[string]shape{"kind": oneOf("user", "page", "work_item", "attachment"), "id": id, "available": boolean,
+		"name?": text, "key?": text, "contentType?": text, "sizeBytes?": integer})
 	attachmentsView = object(map[string]shape{
 		"items": arrayOf(*attachmentView), "canAdd": boolean,
 		"limits?": *object(map[string]shape{"maxFileBytes": integer, "allowedTypes": arrayOf(text), "availableBytes": integer}),
@@ -546,7 +586,7 @@ var (
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
-			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
+			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "PAGE_CHANGED", "PAGE_OWNER_EXCLUDED", "PAGE_HIDDEN_SUB_PAGES", "PAGE_TEMPLATE_CHANGED", "PAGE_VERSION_NAMED", "PAGE_VERSION_UNUSABLE", "PAGE_EXPORT_TOO_LARGE", "PAGE_EXPORT_BUSY", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
@@ -697,6 +737,69 @@ var operations = map[string]operation{
 	"TreeService_RestrictFolder": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}/restriction", status: 200, reply: nodeView, request: restriction},
 	"TreeService_MoveList":       {method: "POST", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/move", status: 200, reply: nodeView, request: nodePlace},
 
+	"PageService_ListPages": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*pageView), "total": integer, "page": integer, "limit": integer}),
+		query: map[string]shape{"query": text, "page": integer, "limit": integer}},
+	"PageService_CreatePage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages", status: 201, reply: pageView,
+		request: object(map[string]shape{"title": text, "icon?": text, "parentKind": pagePlace, "parentId": id, "visibility?": oneOf("inherited", "private"), "templateId?": id})},
+	"PageService_GetPage": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 200, reply: pageView},
+	"PageService_GetPageContent": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/content", status: 200,
+		reply: object(map[string]shape{"revision": integer, "content": mapOf(anyValue), "text": text})},
+	"PageService_ListPageReferences": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/references", status: 200,
+		reply: object(map[string]shape{"revision": integer, "items": arrayOf(*pageReferenceView)})},
+	"PageService_ListMentionableMembers": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/mentionable-members", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "name": text, "email": text})), "total": integer, "page": integer, "limit": integer}),
+		query: map[string]shape{"query": text, "page": integer, "limit": integer}},
+	"PageService_ExportPage": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/export", status: 200, reply: &shape{kind: "string", format: "binary"},
+		query: map[string]shape{"format": text}, queryRequired: true},
+	"PageAttachmentService_ListPageAttachments": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments", status: 200, reply: attachmentsView},
+	"PageAttachmentService_CreatePageAttachment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments", status: 201, reply: attachmentUpload,
+		request: object(map[string]shape{"name": text, "contentType": text, "sizeBytes": integer})},
+	"PageAttachmentService_ConfirmPageAttachment":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/confirmation", status: 200, reply: attachmentView},
+	"PageAttachmentService_RenewPageUploadLink":    {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/upload-link", status: 200, reply: attachmentUpload},
+	"PageAttachmentService_CancelPageUpload":       {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}", status: 204},
+	"PageAttachmentService_CreatePageDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/download-link", status: 200, reply: attachmentDownload},
+	"PageTemplateService_ListPageTemplates": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/page-templates", status: 200, reply: new(arrayOf(*pageTemplateView)),
+		query: map[string]shape{"parentKind": pagePlace, "parentId": id}},
+	"PageTemplateService_CreatePageTemplate": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/page-templates", status: 201, reply: pageTemplateView,
+		request: object(map[string]shape{"projectId?": text, "name": text, "description?": text, "pageId?": id})},
+	"PageTemplateService_GetPageTemplateContent": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}/content", status: 200,
+		reply: object(map[string]shape{"updatedAt": instant, "content": mapOf(anyValue), "references": arrayOf(*pageReferenceView)}),
+		query: map[string]shape{"parentKind": pagePlace, "parentId": id}},
+	"PageTemplateService_UpdatePageTemplate": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}", status: 200, reply: pageTemplateView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "pageId?": id, "content?": mapOf(anyValue)})},
+	"PageTemplateService_DeletePageTemplate": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}", status: 204},
+	"PageTemplateService_CreatePageTemplateDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}/attachments/{attachmentId}/download-link", status: 200, reply: attachmentDownload,
+		request: object(map[string]shape{"parentKind?": pagePlace, "parentId?": id})},
+	"PageVersionService_ListPageVersions": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*pageVersionView), "total": integer, "page": integer, "limit": integer}),
+		query: map[string]shape{"page": integer, "limit": integer}},
+	"PageVersionService_CreatePageVersion": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions", status: 201, reply: pageVersionView,
+		request: object(map[string]shape{"name": text})},
+	"PageVersionService_GetPageVersion": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}", status: 200,
+		reply: object(map[string]shape{"version": *pageVersionView, "content": mapOf(anyValue), "text": text, "references": arrayOf(*pageReferenceView)})},
+	"PageVersionService_UpdatePageVersion": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}", status: 200, reply: pageVersionView,
+		request: object(map[string]shape{"name": text})},
+	"PageVersionService_DeletePageVersion": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}", status: 204},
+	"PageVersionService_RestorePageVersion": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}/restore", status: 200, reply: pageVersionView,
+		request: object(map[string]shape{"revision?": integer})},
+	"PageVersionService_ComparePageVersions": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comparison", status: 200, reply: pageComparison,
+		query: map[string]shape{"from": id, "to": id}},
+	"PageVersionService_GetPageVersionSettings":    {method: "GET", path: "/api/v1/workspaces/{workspaceId}/page-version-settings", status: 200, reply: pageVersionSettings},
+	"PageVersionService_UpdatePageVersionSettings": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/page-version-settings", status: 200, reply: pageVersionSettings, request: pageVersionSettings},
+	"PageService_UpdatePage": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 200, reply: pageView,
+		request: object(map[string]shape{"updatedAt": instant, "title?": text, "icon?": text})},
+	"PageService_MovePage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move", status: 200, reply: pageView,
+		request: object(map[string]shape{"updatedAt": instant, "parentKind": pagePlace, "parentId": id, "beforeId?": id})},
+	"PageService_GetPageSharing": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/sharing", status: 200, reply: pageSharingView},
+	"PageService_SharePage": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/sharing", status: 200, reply: pageSharingView,
+		request: object(map[string]shape{"updatedAt": instant, "visibility": pageVisibility,
+			"people?": arrayOf(*object(map[string]shape{"id": id, "permissions?": arrayOf(chosenPagePermission)}))})},
+	"PageService_ListRecentPages": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/recent-pages", status: 200,
+		reply: new(arrayOf(*object(map[string]shape{"page": *pageView, "openedAt": instant}))), query: map[string]shape{"limit": integer}},
+	"PageService_VisitPage": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/recent-pages/{pageId}", status: 204},
+
+	"TrashService_DeletePage":     {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}", status: 204},
 	"TrashService_DeleteProject":  {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}", status: 204},
 	"TrashService_DeleteFolder":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/folders/{folderId}", status: 204},
 	"TrashService_DeleteList":     {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}", status: 204},
@@ -779,8 +882,39 @@ var operations = map[string]operation{
 	"CommentService_ConvertComment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/comments/{commentId}/work-items", status: 201, reply: workItemView,
 		request: object(map[string]shape{"conversionKey": id, "listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "estimateId?": text, "description?": text, "labelIds?": arrayOf(id),
 			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text})},
-	"WorkItemService_FollowWorkItem":   {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
-	"WorkItemService_UnfollowWorkItem": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"PageCommentService_ListPageCommentThreads": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comment-threads", status: 200, reply: commentThreadsView,
+		query: map[string]shape{"cursor": text, "limit": integer}},
+	"PageCommentService_GetPageCommentThread": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/thread", status: 200, reply: commentThreadView},
+	"PageCommentService_ListPageCommentReplies": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/replies", status: 200, reply: commentRepliesView,
+		query: map[string]shape{"cursor": text, "limit": integer}},
+	"PageCommentService_CreatePageComment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments", status: 201, reply: commentView,
+		request: object(map[string]shape{"body": text, "threadId?": id, "passage?": *pageSelection})},
+	"PageCommentService_UpdatePageComment": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}", status: 200, reply: commentView,
+		request: object(map[string]shape{"updatedAt": instant, "body": text})},
+	"PageCommentService_DeletePageComment":         {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}", status: 204},
+	"PageCommentService_AddPageCommentReaction":    {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
+	"PageCommentService_RemovePageCommentReaction": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/reactions/{reaction}", status: 200, reply: commentView},
+	"PageCommentService_PinPageCommentThread":      {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
+	"PageCommentService_UnpinPageCommentThread":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/pin", status: 200, reply: commentThreadView},
+	"PageCommentService_ResolvePageCommentThread":  {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
+	"PageCommentService_ReopenPageCommentThread":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/resolution", status: 200, reply: commentThreadView},
+	"PageCommentService_AssignPageComment": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment", status: 200, reply: commentView,
+		request: object(map[string]shape{"userId": id})},
+	"PageCommentService_UnassignPageComment":           {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment", status: 200, reply: commentView},
+	"PageCommentService_CompletePageCommentAssignment": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment/completion", status: 200, reply: commentView},
+	"PageCommentService_ReopenPageCommentAssignment":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment/completion", status: 200, reply: commentView},
+	"PageCommentService_ConvertPageComment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/work-items", status: 201, reply: workItemView,
+		request: object(map[string]shape{"conversionKey": id, "listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "estimateId?": text, "description?": text, "labelIds?": arrayOf(id),
+			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text})},
+	"PageCommentService_CreatePageWorkItem": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/work-items", status: 201, reply: workItemView,
+		request: object(map[string]shape{"passage": *pageSelection, "conversionKey": id, "listId": id, "title": text, "statusId?": id, "typeId?": id, "priorityId?": text, "estimateId?": text, "description?": text, "labelIds?": arrayOf(id),
+			"assignees?": arrayOf(id), "primaryAssigneeId?": text, "startDate?": text, "dueDate?": text, "reviewLink?": text, "customFields?": mapOf(anyValue), "parentId?": text})},
+	"PageCommentService_GetPagePassage":      {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/passages/{passageId}", status: 200, reply: passageView},
+	"PageCommentService_GetPageSubscription": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"PageCommentService_FollowPage":          {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"PageCommentService_UnfollowPage":        {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"WorkItemService_FollowWorkItem":         {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
+	"WorkItemService_UnfollowWorkItem":       {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription", status: 200, reply: object(map[string]shape{"isFollowing": boolean})},
 	"InboxService_ListInboxEntries": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/inbox", status: 200, reply: inboxEntriesView,
 		query: map[string]shape{"view": inboxView, "cursor": text, "limit": integer}},
 	"InboxService_GetInboxCounts": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/inbox/counts", status: 200, reply: inboxCounted},
@@ -1129,6 +1263,12 @@ func (c *apiClient) ok(t *testing.T, name string, in request) (any, *http.Cookie
 	if op.reply == nil {
 		if len(body) != 0 {
 			t.Errorf("%s replied %s, want an empty body", name, body)
+		}
+		return nil, cookie
+	}
+	if op.reply.format == "binary" { // a file, whose content has scenarios of its own
+		if got := res.Header.Get("Content-Disposition"); len(body) == 0 || !strings.HasPrefix(got, "attachment; ") {
+			t.Errorf("%s replied %d bytes with the Content-Disposition %q, want a file", name, len(body), got)
 		}
 		return nil, cookie
 	}
@@ -1483,6 +1623,106 @@ func testResponses(t *testing.T, base, inbox string) {
 	near, _ = c.ok(t, "TreeService_CreateFolder", request{token: owner, params: []string{workspaceID[0], field(t, near, "id")}, body: `{"name":"Near"}`})
 	list, _ = c.ok(t, "TreeService_GetList", request{token: owner, params: listID})
 	c.fail(t, "TreeService_MoveList", request{token: owner, params: listID, body: changing(list, `"parentId":"`+field(t, near, "id")+`"`)}, 409, "MOVE_OUTSIDE_PROJECT")
+
+	// Pages of the project.
+	inRoot := `"parentKind":"project","parentId":"` + projectID[1] + `"`
+	document, _ := c.ok(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"title":"Page","icon":"book",` + inRoot + `}`})
+	documentID := []string{workspaceID[0], field(t, document, "id")}
+	inDocument := `"parentKind":"page","parentId":"` + documentID[1] + `"`
+	lower, _ := c.ok(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"title":"Below","visibility":"private",` + inDocument + `}`})
+	c.fail(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"visibility":"published"}`}, 400, "VALIDATION_FAILED", "parentId", "parentKind", "title", "visibility")
+	c.fail(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"title":"Page","parentKind":"folder","parentId":"` + unknown + `"}`}, 400, "VALIDATION_FAILED", "parentId")
+	c.ok(t, "PageService_GetPage", request{token: owner, params: []string{workspaceID[0], field(t, lower, "id")}})
+	c.fail(t, "PageService_GetPage", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_GetPageContent", request{token: owner, params: documentID})
+	c.fail(t, "PageService_GetPageContent", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_ListMentionableMembers", request{token: owner, params: documentID, query: "?query=&page=1&limit=1"})
+	c.fail(t, "PageService_ListMentionableMembers", request{token: owner, params: documentID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	c.fail(t, "PageService_ListMentionableMembers", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	kept, _ := c.ok(t, "PageVersionService_CreatePageVersion", request{token: owner, params: documentID, body: `{"name":"Empty"}`})
+	c.fail(t, "PageVersionService_CreatePageVersion", request{token: owner, params: documentID, body: `{"name":"Another"}`}, 409, "PAGE_VERSION_NAMED")
+	c.fail(t, "PageVersionService_CreatePageVersion", request{token: owner, params: documentID, body: `{}`}, 400, "VALIDATION_FAILED", "name")
+	versionID := []string{documentID[0], documentID[1], field(t, kept, "id")}
+	noVersion := []string{documentID[0], documentID[1], unknown}
+	c.ok(t, "PageVersionService_ListPageVersions", request{token: owner, params: documentID, query: "?page=1&limit=5"})
+	c.fail(t, "PageVersionService_ListPageVersions", request{token: owner, params: documentID, query: "?limit=101"}, 400, "VALIDATION_FAILED", "limit")
+	c.ok(t, "PageVersionService_GetPageVersion", request{token: owner, params: versionID})
+	c.fail(t, "PageVersionService_GetPageVersion", request{token: owner, params: noVersion}, 404, "NOT_FOUND")
+	c.ok(t, "PageVersionService_UpdatePageVersion", request{token: owner, params: versionID, body: `{"name":"Start"}`})
+	c.fail(t, "PageVersionService_UpdatePageVersion", request{token: owner, params: versionID, body: `{}`}, 400, "VALIDATION_FAILED", "name")
+	c.ok(t, "PageVersionService_ComparePageVersions", request{token: owner, params: documentID, query: "?from=" + versionID[2]})
+	c.fail(t, "PageVersionService_ComparePageVersions", request{token: owner, params: documentID}, 400, "VALIDATION_FAILED", "from")
+	c.ok(t, "PageVersionService_RestorePageVersion", request{token: owner, params: versionID})
+	c.fail(t, "PageVersionService_RestorePageVersion", request{token: owner, params: noVersion}, 404, "NOT_FOUND")
+	c.ok(t, "PageVersionService_DeletePageVersion", request{token: owner, params: versionID})
+	c.fail(t, "PageVersionService_DeletePageVersion", request{token: owner, params: versionID}, 404, "NOT_FOUND")
+	c.ok(t, "PageVersionService_GetPageVersionSettings", request{token: owner, params: workspaceID})
+	c.ok(t, "PageVersionService_UpdatePageVersionSettings", request{token: owner, params: workspaceID, body: `{"retentionDays":14}`})
+	c.fail(t, "PageVersionService_UpdatePageVersionSettings", request{token: owner, params: workspaceID, body: `{"retentionDays":0}`}, 400, "VALIDATION_FAILED", "retentionDays")
+	c.ok(t, "PageService_ListPages", request{token: owner, params: workspaceID, query: "?query=page&page=1&limit=1"})
+	c.fail(t, "PageService_ListPages", request{token: owner, params: workspaceID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	c.ok(t, "TreeService_GetTree", request{token: owner, params: workspaceID})
+	editing = request{token: owner, params: documentID, body: changing(document, `"title":"Plan"`)}
+	document, _ = c.ok(t, "PageService_UpdatePage", editing)
+	c.fail(t, "PageService_UpdatePage", editing, 409, "PAGE_CHANGED")
+	c.fail(t, "PageService_MovePage", request{token: owner, params: documentID, body: changing(document, inDocument)}, 409, "MOVE_INTO_DESCENDANT")
+	c.fail(t, "PageService_MovePage", request{token: owner, params: documentID}, 400, "VALIDATION_FAILED", "parentId", "parentKind", "updatedAt")
+	document, _ = c.ok(t, "PageService_MovePage", request{token: owner, params: documentID, body: changing(document, `"parentKind":"folder","parentId":"`+folderID[1]+`"`)})
+	restricting = request{token: owner, params: documentID, body: changing(document, `"visibility":"restricted","people":[{"id":"`+field(t, document.(map[string]any)["owner"], "id")+`","permissions":["page.comment"]}]`)}
+	c.ok(t, "PageService_SharePage", restricting)
+	c.fail(t, "PageService_SharePage", restricting, 409, "PAGE_CHANGED")
+	c.fail(t, "PageService_SharePage", request{token: owner, params: documentID}, 400, "VALIDATION_FAILED", "updatedAt", "visibility")
+	c.ok(t, "PageService_GetPageSharing", request{token: owner, params: documentID})
+	c.fail(t, "PageService_GetPageSharing", request{token: owner, params: []string{workspaceID[0], "page"}}, 400, "BAD_REQUEST")
+	c.ok(t, "PageService_VisitPage", request{token: owner, params: documentID})
+	c.fail(t, "PageService_VisitPage", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_ListRecentPages", request{token: owner, params: workspaceID, query: "?limit=5"})
+	c.fail(t, "PageService_ListRecentPages", request{token: owner, params: workspaceID, query: "?limit=51"}, 400, "VALIDATION_FAILED", "limit")
+	// The files of a page, and a template with them.
+	inFolder := `"parentKind":"folder","parentId":"` + folderID[1] + `"`
+	attached := request{token: owner, params: documentID, body: attachmentBody("notes.txt", "text/plain", 5)}
+	c.fail(t, "PageAttachmentService_CreatePageAttachment", request{token: owner, params: documentID}, 400, "VALIDATION_FAILED", "contentType", "name", "sizeBytes")
+	taken, _ := c.ok(t, "PageAttachmentService_CreatePageAttachment", attached)
+	pageFileID := append(slices.Clone(documentID), field(t, taken, "id"))
+	c.fail(t, "PageAttachmentService_ConfirmPageAttachment", request{token: owner, params: pageFileID}, 409, "ATTACHMENT_NOT_UPLOADED")
+	c.ok(t, "PageAttachmentService_RenewPageUploadLink", request{token: owner, params: pageFileID})
+	(upload{URL: field(t, taken, "url"), Headers: map[string]string{"Content-Type": "text/plain"}}).send(t, "hello")
+	c.ok(t, "PageAttachmentService_ConfirmPageAttachment", request{token: owner, params: pageFileID})
+	c.fail(t, "PageAttachmentService_CancelPageUpload", request{token: owner, params: pageFileID}, 409, "ATTACHMENT_COMPLETE")
+	taken, _ = c.ok(t, "PageAttachmentService_CreatePageAttachment", attached)
+	c.ok(t, "PageAttachmentService_CancelPageUpload", request{token: owner, params: append(slices.Clone(documentID), field(t, taken, "id"))})
+	c.ok(t, "PageAttachmentService_ListPageAttachments", request{token: owner, params: documentID})
+	c.ok(t, "PageAttachmentService_CreatePageDownloadLink", request{token: owner, params: pageFileID})
+	contractTeam := team{identityAdmin: identityAdmin{base: c.base}, owner: owner}
+	contractTeam.w.ID = workspaceID[0]
+	contractTeam.openEditor(t, c.base, owner, wikiPage{ID: documentID[1]}).save(t, nodes(t, inLine(refer("pageReference", unknown), refer("pageReference", documentID[1]))+","+media("file", pageFileID[2])))
+	c.ok(t, "PageService_GetPageContent", request{token: owner, params: documentID})
+	c.ok(t, "PageService_ListPageReferences", request{token: owner, params: documentID})
+	c.fail(t, "PageService_ListPageReferences", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_ExportPage", request{token: owner, params: documentID, query: "?format=markdown"})
+	c.ok(t, "PageService_ExportPage", request{token: owner, params: documentID, query: "?format=pdf"})
+	c.fail(t, "PageService_ExportPage", request{token: owner, params: documentID, query: "?format=html"}, 400, "VALIDATION_FAILED", "format")
+	c.fail(t, "PageService_ExportPage", request{token: owner, params: []string{workspaceID[0], unknown}, query: "?format=pdf"}, 404, "NOT_FOUND")
+	c.fail(t, "PageTemplateService_CreatePageTemplate", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "name")
+	pageTemplate, _ := c.ok(t, "PageTemplateService_CreatePageTemplate", request{token: owner, params: workspaceID, body: `{"name":"Plan","description":"","projectId":"","pageId":"` + documentID[1] + `"}`})
+	pageTemplateID := []string{workspaceID[0], field(t, pageTemplate, "id")}
+	c.ok(t, "PageTemplateService_ListPageTemplates", request{token: owner, params: workspaceID, query: "?parentKind=folder&parentId=" + folderID[1]})
+	c.fail(t, "PageTemplateService_ListPageTemplates", request{token: owner, params: workspaceID, query: "?parentKind=list&parentId=here"}, 400, "VALIDATION_FAILED", "parentId", "parentKind")
+	started, _ := c.ok(t, "PageTemplateService_GetPageTemplateContent", request{token: owner, params: pageTemplateID, query: "?parentKind=folder&parentId=" + folderID[1]})
+	references := started.(map[string]any)["references"].([]any)
+	templateFileID := append(slices.Clone(pageTemplateID), field(t, references[len(references)-1], "id"))
+	c.ok(t, "PageTemplateService_CreatePageTemplateDownloadLink", request{token: owner, params: templateFileID, body: `{` + inFolder + `}`})
+	c.fail(t, "PageTemplateService_CreatePageTemplateDownloadLink", request{token: owner, params: append(slices.Clone(pageTemplateID), unknown)}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"title":"Copy","templateId":"` + pageTemplateID[1] + `",` + inFolder + `}`})
+	c.fail(t, "PageService_CreatePage", request{token: owner, params: workspaceID, body: `{"title":"Copy","templateId":"` + unknown + `",` + inFolder + `}`}, 400, "VALIDATION_FAILED", "templateId")
+	revisingTemplate := request{token: owner, params: pageTemplateID, body: changing(pageTemplate, `"name":"Outline","content":{"type":"doc"}`)}
+	c.ok(t, "PageTemplateService_UpdatePageTemplate", revisingTemplate)
+	c.fail(t, "PageTemplateService_UpdatePageTemplate", revisingTemplate, 409, "PAGE_TEMPLATE_CHANGED")
+	c.fail(t, "PageTemplateService_UpdatePageTemplate", request{token: owner, params: pageTemplateID}, 400, "VALIDATION_FAILED", "updatedAt")
+	c.ok(t, "PageTemplateService_DeletePageTemplate", request{token: owner, params: pageTemplateID})
+	c.fail(t, "PageTemplateService_DeletePageTemplate", request{token: owner, params: pageTemplateID}, 404, "NOT_FOUND")
+	c.ok(t, "TrashService_DeletePage", request{token: owner, params: documentID})
+	c.fail(t, "TrashService_DeletePage", request{token: owner, params: documentID}, 404, "NOT_FOUND")
 
 	// The archive and the Trash.
 	set, _ := c.ok(t, "ProjectService_GetProject", request{token: owner, params: projectID})
@@ -1914,6 +2154,7 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "CommentService_UnpinCommentThread", request{token: owner, params: commentID})
 	c.ok(t, "CommentService_DeleteComment", request{token: owner, params: commentID})
 	c.fail(t, "CommentService_DeleteComment", request{token: owner, params: commentID}, 404, "NOT_FOUND")
+	testPageCommentContract(t, c, contractTeam, owner, assigneeID, field(t, itemList, "projectId"), itemListID[1])
 	abandoned, _ := c.ok(t, "AttachmentService_CreateAttachment", attaching)
 	abandonedID := append(slices.Clone(itemID), field(t, abandoned, "id"))
 	c.ok(t, "AttachmentService_CancelUpload", request{token: owner, params: abandonedID})
@@ -2092,8 +2333,6 @@ func testResponses(t *testing.T, base, inbox string) {
 	inviter, _ := c.ok(t, "WorkspaceRoleService_CreateWorkspaceRole", newRole)
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", newRole, 409, "ROLE_NAME_TAKEN")
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "grants", "name")
-	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: owner, params: workspaceID,
-		body: `{"name":"Early","grants":[{"permission":"page.view","condition":"ALL","target":""}]}`}, 409, "PERMISSION_UNAVAILABLE")
 	inviterID := []string{workspaceID[0], field(t, inviter, "id")}
 	c.ok(t, "WorkspaceRoleService_GetWorkspaceRole", request{token: owner, params: inviterID})
 	duplicate, _ := c.ok(t, "WorkspaceRoleService_DuplicateWorkspaceRole", request{token: owner, params: inviterID, body: `{"name":"Copy"}`})
@@ -2479,4 +2718,56 @@ func (d description) check(at string, got schema, want shape) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// testPageCommentContract discusses a page of its own with every operation of PageCommentService.
+func testPageCommentContract(t *testing.T, c *apiClient, s team, owner, assigneeID, projectID, listID string) {
+	const unknown = "0193f0a1-0000-7000-8000-000000000001"
+	created, _ := c.ok(t, "PageService_CreatePage", request{token: owner, params: []string{s.w.ID}, body: `{"title":"Discussed","parentKind":"project","parentId":"` + projectID + `"}`})
+	page := []string{s.w.ID, field(t, created, "id")}
+	editor := s.openEditor(t, c.base, owner, wikiPage{ID: page[1]})
+	editor.save(t, paragraph("Selected words"))
+	selection := `"passage":` + editor.selection(t, spot{0, 0}, spot{0, 8})
+	commenting := request{token: owner, params: page, body: `{"body":"[@Me](mention:` + assigneeID + `)",` + selection + `}`}
+	c.fail(t, "PageCommentService_CreatePageComment", request{token: owner, params: page}, 400, "VALIDATION_FAILED", "body")
+	c.fail(t, "PageCommentService_CreatePageComment", request{token: owner, params: page, body: `{"body":"no","passage":{"start":"AAAA","end":"AAAA"}}`}, 400, "VALIDATION_FAILED", "passage")
+	c.fail(t, "PageCommentService_CreatePageComment", request{token: owner, params: []string{s.w.ID, unknown}, body: commenting.body}, 404, "NOT_FOUND")
+	commented, _ := c.ok(t, "PageCommentService_CreatePageComment", commenting)
+	comment := append(slices.Clone(page), field(t, commented, "id"))
+	c.ok(t, "PageCommentService_CreatePageComment", request{token: owner, params: page, body: `{"body":"Yes","threadId":"` + comment[2] + `"}`})
+	c.ok(t, "PageCommentService_CreatePageComment", commenting)
+	revising := request{token: owner, params: comment, body: `{"updatedAt":"` + field(t, commented, "updatedAt") + `","body":"Ready"}`}
+	c.ok(t, "PageCommentService_UpdatePageComment", revising)
+	c.fail(t, "PageCommentService_UpdatePageComment", revising, 409, "COMMENT_CHANGED")
+	reaction := append(slices.Clone(comment), "heart")
+	c.ok(t, "PageCommentService_AddPageCommentReaction", request{token: owner, params: reaction})
+	c.ok(t, "PageCommentService_PinPageCommentThread", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_ResolvePageCommentThread", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_ListPageCommentThreads", request{token: owner, params: page, query: "?limit=1"})
+	c.fail(t, "PageCommentService_ListPageCommentThreads", request{token: owner, params: page, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	c.ok(t, "PageCommentService_AssignPageComment", request{token: owner, params: comment, body: `{"userId":"` + assigneeID + `"}`})
+	c.fail(t, "PageCommentService_AssignPageComment", request{token: owner, params: comment, body: `{"userId":"` + unknown + `"}`}, 400, "VALIDATION_FAILED", "userId")
+	c.ok(t, "PageCommentService_CompletePageCommentAssignment", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_ReopenPageCommentAssignment", request{token: owner, params: comment})
+	planning := `"conversionKey":"` + unknown + `","listId":"` + listID + `","title":"From a page"`
+	c.fail(t, "PageCommentService_ConvertPageComment", request{token: owner, params: comment}, 400, "VALIDATION_FAILED", "conversionKey", "listId", "title")
+	c.ok(t, "PageCommentService_ConvertPageComment", request{token: owner, params: comment, body: "{" + planning + "}"})
+	c.fail(t, "PageCommentService_CreatePageWorkItem", request{token: owner, params: page, body: "{" + planning + "}"}, 400, "VALIDATION_FAILED", "passage")
+	c.ok(t, "PageCommentService_CreatePageWorkItem", request{token: owner, params: page, body: "{" + planning + "," + selection + "}"})
+	c.ok(t, "PageCommentService_GetPageCommentThread", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_ListPageCommentReplies", request{token: owner, params: comment, query: "?limit=1"})
+	c.ok(t, "PageCommentService_GetPagePassage", request{token: owner, params: comment})
+	c.fail(t, "PageCommentService_GetPagePassage", request{token: owner, params: append(slices.Clone(page), unknown)}, 404, "NOT_FOUND")
+	c.ok(t, "PageCommentService_UnassignPageComment", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_RemovePageCommentReaction", request{token: owner, params: reaction})
+	c.ok(t, "PageCommentService_ReopenPageCommentThread", request{token: owner, params: comment})
+	c.ok(t, "PageCommentService_UnpinPageCommentThread", request{token: owner, params: comment})
+	reminded, _ := c.ok(t, "ReminderService_CreateReminder", request{token: owner, params: page[:1], body: `{` + at("2031-05-01T09:00", "UTC") + `,"source":{"pageId":"` + page[1] + `","commentId":"` + comment[2] + `"}}`})
+	c.ok(t, "ReminderService_CancelReminder", request{token: owner, params: []string{s.w.ID, field(t, reminded, "id")}})
+	c.ok(t, "PageCommentService_DeletePageComment", request{token: owner, params: comment})
+	c.fail(t, "PageCommentService_DeletePageComment", request{token: owner, params: comment}, 404, "NOT_FOUND")
+	c.ok(t, "PageCommentService_GetPageSubscription", request{token: owner, params: page})
+	c.ok(t, "PageCommentService_UnfollowPage", request{token: owner, params: page})
+	c.ok(t, "PageCommentService_FollowPage", request{token: owner, params: page})
+	c.fail(t, "PageCommentService_FollowPage", request{token: owner, params: []string{s.w.ID, unknown}}, 404, "NOT_FOUND")
 }

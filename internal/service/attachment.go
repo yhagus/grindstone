@@ -16,10 +16,18 @@ type AttachmentService struct {
 }
 
 func (s *AttachmentService) ListAttachments(ctx context.Context, in *v1.ListAttachmentsRequest) (*v1.Attachments, error) {
-	read, err := s.Attachments.Attachments(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId)
+	read, err := s.Attachments.Attachments(ctx, CurrentActor(ctx), in.WorkspaceId, itemFiles(in.ItemId))
 	if err != nil {
 		return nil, err
 	}
+	return attachmentsView(read), nil
+}
+
+func itemFiles(id string) biz.AttachmentOwner {
+	return biz.AttachmentOwner{Kind: biz.ItemAttachment, ID: id}
+}
+
+func attachmentsView(read biz.OwnedAttachments) *v1.Attachments {
 	out := &v1.Attachments{CanAdd: read.Addable}
 	for _, a := range read.Files {
 		out.Items = append(out.Items, attachmentView(a))
@@ -27,11 +35,11 @@ func (s *AttachmentService) ListAttachments(ctx context.Context, in *v1.ListAtta
 	if l := read.Limits; l != nil {
 		out.Limits = &v1.Attachments_Limits{MaxFileBytes: float64(l.MaxFileBytes), AllowedTypes: l.AllowedTypes, AvailableBytes: float64(l.AvailableBytes)}
 	}
-	return out, nil
+	return out
 }
 
 func (s *AttachmentService) CreateAttachment(ctx context.Context, in *v1.CreateAttachmentRequest) (*v1.AttachmentUpload, error) {
-	upload, err := s.Attachments.Reserve(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId,
+	upload, err := s.Attachments.Reserve(ctx, CurrentActor(ctx), in.WorkspaceId, itemFiles(in.ItemId),
 		biz.NewAttachment{Name: in.Name, Content: biz.FileContent{Type: in.ContentType, Size: in.SizeBytes}})
 	if err != nil {
 		return nil, err
@@ -40,7 +48,7 @@ func (s *AttachmentService) CreateAttachment(ctx context.Context, in *v1.CreateA
 }
 
 func (s *AttachmentService) ConfirmAttachment(ctx context.Context, in *v1.ConfirmAttachmentRequest) (*v1.AttachmentView, error) {
-	a, err := s.Attachments.Confirm(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.AttachmentId)
+	a, err := s.Attachments.Confirm(ctx, CurrentActor(ctx), in.WorkspaceId, itemFiles(in.ItemId), in.AttachmentId)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +56,7 @@ func (s *AttachmentService) ConfirmAttachment(ctx context.Context, in *v1.Confir
 }
 
 func (s *AttachmentService) RenewUploadLink(ctx context.Context, in *v1.RenewUploadLinkRequest) (*v1.AttachmentUpload, error) {
-	upload, err := s.Attachments.Relink(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.AttachmentId)
+	upload, err := s.Attachments.Relink(ctx, CurrentActor(ctx), in.WorkspaceId, itemFiles(in.ItemId), in.AttachmentId)
 	if err != nil {
 		return nil, err
 	}
@@ -56,18 +64,22 @@ func (s *AttachmentService) RenewUploadLink(ctx context.Context, in *v1.RenewUpl
 }
 
 func (s *AttachmentService) CancelUpload(ctx context.Context, in *v1.CancelUploadRequest) (*v1.CancelUploadResponse, error) {
-	if err := s.Attachments.Cancel(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.AttachmentId); err != nil {
+	if err := s.Attachments.Cancel(ctx, CurrentActor(ctx), in.WorkspaceId, itemFiles(in.ItemId), in.AttachmentId); err != nil {
 		return nil, err
 	}
 	return &v1.CancelUploadResponse{}, nil
 }
 
 func (s *AttachmentService) CreateDownloadLink(ctx context.Context, in *v1.CreateDownloadLinkRequest) (*v1.AttachmentDownload, error) {
-	link, err := s.Attachments.Download(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.AttachmentId)
+	link, err := s.Attachments.Download(ctx, CurrentActor(ctx), in.WorkspaceId, itemFiles(in.ItemId), in.AttachmentId)
 	if err != nil {
 		return nil, err
 	}
-	return &v1.AttachmentDownload{Url: link.URL, ExpiresAt: timestamppb.New(link.ExpiresAt)}, nil
+	return attachmentDownload(link), nil
+}
+
+func attachmentDownload(link biz.AttachmentDownload) *v1.AttachmentDownload {
+	return &v1.AttachmentDownload{Url: link.URL, ExpiresAt: timestamppb.New(link.ExpiresAt)}
 }
 
 // attachmentView shows a complete file.

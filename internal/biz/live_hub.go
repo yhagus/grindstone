@@ -36,9 +36,9 @@ type LiveRepo interface {
 	// LiveSessions returns those of sessions that have not ended and can still act under
 	// the same identity.
 	LiveSessions(ctx context.Context, sessions []LiveSession) ([]LiveSession, error)
-	// LiveRights returns what sessions may learn about the workspace and its work items with
-	// itemIDs. All of it comes from one moment.
-	LiveRights(ctx context.Context, workspaceID string, sessions []LiveSession, itemIDs []string) (LiveRights, error)
+	// LiveRights returns what sessions may learn about the workspace, its work items with
+	// itemIDs and its pages with pageIDs. All of it comes from one moment.
+	LiveRights(ctx context.Context, workspaceID string, sessions []LiveSession, itemIDs, pageIDs []string) (LiveRights, error)
 }
 
 // LiveRights decides what some sessions learn about a workspace.
@@ -46,10 +46,12 @@ type LiveRights struct {
 	// Live are the sessions that LiveSessions would return, and Members those of them that
 	// belong to a member who acts as Staff.
 	Live, Members []LiveSession
-	// State is that of the whole workspace. It and Items are empty without Members.
+	// State is that of the whole workspace. It, Items and Pages are empty without Members.
 	State AccessState
 	// Items are the work items that are stored, by their ID.
 	Items map[string]PlacedItem
+	// Pages are the pages that are stored, by their ID.
+	Pages map[string]PlacedPage
 }
 
 // LiveListener is the connection of a viewer. The hub calls it while it holds a lock, so no
@@ -154,7 +156,7 @@ func (h *LiveHub) Subscribe(ctx context.Context, v *LiveViewer, spelled string) 
 	if !h.follow(v, workspaceID, spelled) {
 		return nil
 	}
-	rights, err := h.repo.LiveRights(ctx, workspaceID, []LiveSession{v.session}, nil)
+	rights, err := h.repo.LiveRights(ctx, workspaceID, []LiveSession{v.session}, nil, nil)
 	if err != nil {
 		h.Unsubscribe(v, workspaceID)
 		return err
@@ -378,12 +380,21 @@ func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChang
 		itemIDs[i] = item.ID
 	}
 	itemIDs = append(itemIDs, c.Discussions...)
+	pageIDs := make([]string, len(c.Pages))
+	for i, page := range c.Pages {
+		pageIDs[i] = page.ID
+	}
+	pageIDs = append(pageIDs, c.PageDiscussions...)
 	for _, s := range c.Subscriptions {
-		itemIDs = append(itemIDs, s.ItemID)
+		if s.PageID != "" {
+			pageIDs = append(pageIDs, s.PageID)
+		} else {
+			itemIDs = append(itemIDs, s.ItemID)
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, liveReadTimeout)
 	defer cancel()
-	rights, err := h.repo.LiveRights(ctx, workspaceID, sessionsOf(viewers), itemIDs)
+	rights, err := h.repo.LiveRights(ctx, workspaceID, sessionsOf(viewers), itemIDs, pageIDs)
 	if err != nil {
 		return err
 	}
@@ -392,7 +403,7 @@ func (h *LiveHub) tell(ctx context.Context, workspaceID string, c WorkspaceChang
 	events := map[string][]LiveEvent{}
 	for s := range members {
 		if _, known := events[s.UserID]; !known {
-			events[s.UserID] = liveEvents(rights.State, rights.Items, s.UserID, c)
+			events[s.UserID] = liveEvents(rights.State, rights.Items, rights.Pages, s.UserID, c)
 		}
 	}
 	h.mu.Lock()

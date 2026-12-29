@@ -4,7 +4,7 @@ import { projectMessages } from "~/messages/projects";
 import { treeMessages } from "~/messages/tree";
 
 /**
- * The page of the folder or list `nodeId`: its name, the breadcrumbs, what the user can do with it, and in
+ * The page of the folder, list or page `nodeId`: its name, the breadcrumbs, what the user can do with it, and in
  * the slot what it holds. It gives way at once when the tree no longer contains it. `subpage` names a
  * further page about it, whose address continues with `path`.
  */
@@ -14,7 +14,11 @@ const props = defineProps<{
   nodeId: string;
   subpage?: { label: string; path: string };
 }>();
-defineSlots<{ default(props: { tree: WorkspaceTree; node: ReachedNode }): unknown }>();
+defineSlots<{
+  default(props: { tree: WorkspaceTree; node: ReachedNode }): unknown;
+  /** More buttons behind those that the tree offers too. */
+  actions?(props: { node: ReachedNode }): unknown;
+}>();
 
 const messages = useMessages(treeMessages);
 const projects = useMessages(projectMessages);
@@ -83,7 +87,10 @@ announceBreadcrumbs(() => {
           <RestrictedMark :entry="node" class="mt-2 size-5" />
         </h1>
       </div>
-      <TreeActions :entry="node" />
+      <div class="flex flex-wrap items-start gap-2 empty:hidden">
+        <TreeActions :entry="node" />
+        <slot name="actions" :node="node" />
+      </div>
     </div>
     <slot :tree="tree" :node="node" />
   </div>

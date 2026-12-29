@@ -15,7 +15,9 @@ type ReminderSourceKind string
 // A new kind also needs an ID in Reminder and ReminderTarget, a check in requireReminderSource, its
 // part of showReminders, a column in the table and members in api/workspace/v1/reminder.proto.
 const (
-	ItemReminder    ReminderSourceKind = "work_item"
+	ItemReminder ReminderSourceKind = "work_item"
+	PageReminder ReminderSourceKind = "page"
+	// CommentReminder is about a comment on a work item or a page.
 	CommentReminder ReminderSourceKind = "comment"
 )
 
@@ -30,11 +32,12 @@ type Reminder struct {
 	// DueAt is the moment that the two meant when they were chosen. It stays whatever happens to
 	// the preferences of the user.
 	DueAt time.Time
-	// SourceKind is empty for a reminder that stands alone. ItemID and CommentID name the source as
+	// SourceKind is empty for a reminder that stands alone. Subject and CommentID name the source as
 	// long as it exists.
-	SourceKind        ReminderSourceKind
-	ItemID, CommentID string
-	CreatedAt         time.Time
+	SourceKind ReminderSourceKind
+	Subject
+	CommentID string
+	CreatedAt time.Time
 	// DeliveredAt is nil until the reminder is in the inbox.
 	DeliveredAt *time.Time
 }
@@ -50,15 +53,16 @@ type ReminderPosition struct {
 // ShownReminder is a reminder with what its owner may see of the source now.
 type ShownReminder struct {
 	Reminder
-	// Item is empty when the source is out of reach, and Thread and Excerpt unless it is a
-	// comment.
+	// Item and Page are empty when the source is out of reach, and otherwise one of them, and Thread and
+	// Excerpt unless it is a comment.
 	Item              ItemReference
+	Page              NamedReference
 	ThreadID, Excerpt string
 }
 
 // Reachable reports whether the owner may view the source now. Otherwise tell them only of what
 // kind it is.
-func (r ShownReminder) Reachable() bool { return r.Item.ID != "" }
+func (r ShownReminder) Reachable() bool { return r.Item.ID != "" || r.Page.ID != "" }
 
 // ReminderComment is what a reminder shows of its comment.
 type ReminderComment struct {
@@ -82,10 +86,13 @@ type reminderReader interface {
 // showReminders returns the reminders of the actor with their sources, as far as the actor may
 // view these now.
 func showReminders(ctx context.Context, r InboxSnapshot, actor Actor, workspaceID string, reminders []Reminder) ([]ShownReminder, error) {
-	var itemIDs, commentIDs []string
+	var itemIDs, pageIDs, commentIDs []string
 	for _, m := range reminders {
 		if m.ItemID != "" {
 			itemIDs = append(itemIDs, m.ItemID)
+		}
+		if m.PageID != "" {
+			pageIDs = append(pageIDs, m.PageID)
 		}
 		if m.CommentID != "" {
 			commentIDs = append(commentIDs, m.CommentID)
@@ -95,10 +102,14 @@ func showReminders(ctx context.Context, r InboxSnapshot, actor Actor, workspaceI
 	for i, m := range reminders {
 		shown[i].Reminder = m
 	}
-	if len(itemIDs) == 0 {
+	if len(itemIDs)+len(pageIDs) == 0 {
 		return shown, nil
 	}
 	items, err := r.ItemReferences(ctx, actor, workspaceID, itemIDs)
+	if err != nil {
+		return nil, err
+	}
+	pages, err := visiblePages(ctx, r, actor, workspaceID, pageIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -111,8 +122,13 @@ func showReminders(ctx context.Context, r InboxSnapshot, actor Actor, workspaceI
 	for i := range shown {
 		texts[i] = &InboxNotification{}
 		m := &shown[i]
-		at := slices.IndexFunc(items, func(item ItemReference) bool { return item.ID == m.ItemID })
-		if at < 0 {
+		var item ItemReference
+		var page NamedReference
+		if at := slices.IndexFunc(items, func(i ItemReference) bool { return i.ID == m.ItemID }); at >= 0 {
+			item = items[at]
+		} else if at := slices.IndexFunc(pages, func(p Page) bool { return p.ID == m.PageID }); at >= 0 {
+			page = NamedReference{ID: pages[at].ID, Name: pages[at].Title}
+		} else {
 			continue
 		}
 		if m.SourceKind == CommentReminder {
@@ -121,9 +137,9 @@ func showReminders(ctx context.Context, r InboxSnapshot, actor Actor, workspaceI
 				continue
 			}
 			m.ThreadID = comments[said].ThreadID
-			texts[i].Item, texts[i].Text = items[at], comments[said].Body
+			texts[i].Item, texts[i].Page, texts[i].CommentID, texts[i].Text = item, page, m.CommentID, comments[said].Body
 		}
-		m.Item = items[at]
+		m.Item, m.Page = item, page
 	}
 	if err := excerptAll(ctx, r, workspaceID, texts); err != nil {
 		return nil, err

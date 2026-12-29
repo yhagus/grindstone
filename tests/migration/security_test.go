@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -27,6 +28,14 @@ const (
 	wrongLogin    = `{"email":"admin@example.test","password":"wrong-password"}`
 	badRefresh    = `{"refreshToken":"not-a-real-token"}`
 )
+
+// requireExposed checks that a page of the trusted origin can read the headers that the web application needs.
+func requireExposed(t *testing.T, res *http.Response) {
+	t.Helper()
+	if got := res.Header.Values("Access-Control-Expose-Headers"); res.Header.Get("Access-Control-Allow-Origin") != trustedOrigin || !slices.Equal(got, []string{"Content-Disposition, Retry-After"}) {
+		t.Errorf("the answer exposes %q to %q, want Content-Disposition and Retry-After to %s", got, res.Header.Get("Access-Control-Allow-Origin"), trustedOrigin)
+	}
+}
 
 // send issues one HTTP request with header name/value pairs and returns the
 // response with its body already read.
@@ -113,11 +122,15 @@ func testSecurity(t *testing.T, redis tc.Container) {
 
 		res, body := send(t, "POST", base+"/api/v1/auth/login", adminLogin, "Origin", hostileOrigin, "Sec-Fetch-Site", "cross-site")
 		expect(t, res, body, 403, "AUTH_FORBIDDEN")
+		if got := res.Header.Get("Access-Control-Expose-Headers"); got != "" {
+			t.Errorf("an untrusted origin may read the headers %q", got)
+		}
 		res, body = send(t, "POST", base+"/api/v1/auth/login", adminLogin, "Origin", trustedOrigin, "Sec-Fetch-Site", "cross-site")
 		expect(t, res, body, 200, "")
 		if res.Header.Get("Access-Control-Allow-Origin") != trustedOrigin || len(res.Cookies()) != 1 || res.Cookies()[0].Name != "refresh_token" {
 			t.Errorf("trusted login lacks CORS or cookie: %v", res.Header)
 		}
+		requireExposed(t, res)
 		var login struct{ AccessToken string }
 		if err := json.Unmarshal(body, &login); err != nil {
 			t.Fatal(err)

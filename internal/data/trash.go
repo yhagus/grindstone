@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"grindstone/internal/biz"
 )
@@ -40,26 +39,36 @@ func (row trashedResource) entity() biz.TrashedResource {
 // them. findTrashed completes them.
 func trashedResources(db *gorm.DB, workspaceID string) *gorm.DB {
 	return db.Table("deletions").
-		Select("deletions.*, projects.name AS project_name, COALESCE(item.title, project_nodes.name, projects.name) AS name, item.key, project_nodes.parent_id, users.name AS deleted_by_name").
+		Select("deletions.*, projects.name AS project_name, COALESCE(item.title, pages.title, project_nodes.name, projects.name) AS name, item.key, project_nodes.parent_id, users.name AS deleted_by_name").
 		Joins("JOIN projects ON projects.id = deletions.project_id").
 		Joins("LEFT JOIN project_nodes ON project_nodes.id = deletions.resource_id").
 		Joins("LEFT JOIN (?) AS item ON item.id = deletions.resource_id", keyedWorkItems(db)).
+		Joins("LEFT JOIN pages ON pages.id = deletions.resource_id").
 		Joins("LEFT JOIN users ON users.id = deletions.deleted_by").
 		Where("deletions.workspace_id = ?", workspaceID)
 }
 
 // findTrashed returns the deletions that query selects from trashedResources, with the work
-// items of each that has some of its own.
+// items or the page of each that has some of its own.
 func findTrashed(db, query *gorm.DB) ([]biz.TrashedResource, error) {
 	var rows []trashedResource
 	if err := query.Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 	resources, index, ids := make([]biz.TrashedResource, len(rows)), map[string]int{}, []string{}
+	var pageIDs []string
 	for i, row := range rows {
 		resources[i] = row.entity()
 		if resources[i].Kind == biz.TrashedWorkItem {
 			index[resources[i].ID], ids = i, append(ids, resources[i].ID)
+		}
+		if resources[i].Kind == biz.TrashedPage {
+			pageIDs = append(pageIDs, resources[i].ResourceID)
+		}
+	}
+	if len(pageIDs) > 0 {
+		if err := addTrashedPages(db, resources, pageIDs); err != nil {
+			return nil, err
 		}
 	}
 	if len(ids) == 0 {
@@ -74,6 +83,26 @@ func findTrashed(db, query *gorm.DB) ([]biz.TrashedResource, error) {
 		r.Items = append(r.Items, biz.TrashedItem{ListTrashed: i.ListTrashed, Resource: i.resource()})
 	}
 	return resources, nil
+}
+
+// addTrashedPages completes the resources that are the pages with ids, all of one workspace.
+func addTrashedPages(db *gorm.DB, resources []biz.TrashedResource, ids []string) error {
+	pages, err := findPages(db, storedPages(db, resources[0].WorkspaceID).
+		Where("pages.id = ANY(?::uuid[]) OR pages.id IN (SELECT parent_id FROM pages WHERE id = ANY(?::uuid[]))", anyOf(ids), anyOf(ids)))
+	if err != nil {
+		return err
+	}
+	byID := make(map[string]*biz.Page, len(pages))
+	for i := range pages {
+		byID[pages[i].ID] = &pages[i]
+	}
+	for i := range resources {
+		if r := &resources[i]; r.Kind == biz.TrashedPage {
+			r.Page = byID[r.ResourceID]
+			r.PageAbove = byID[r.Page.ParentID]
+		}
+	}
+	return nil
 }
 
 // placedWorkItem is what decides about access to a work item, without what it shows.
@@ -168,8 +197,11 @@ func (w workspaceWriter) DeletionWorkspace(ctx context.Context, id string) (stri
 }
 
 func (w workspaceWriter) LockWorkspaceForCleanup(ctx context.Context, id string) error {
-	recordOf(w.tx).noteWorkspace(id)
-	return w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Take(&workspace{}).Error
+	found, err := lockWorkspace(w.tx.WithContext(ctx), id)
+	if err == nil && !found {
+		return gorm.ErrRecordNotFound
+	}
+	return err
 }
 
 func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id string) ([]string, error) {
@@ -178,6 +210,7 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 			SELECT id FROM projects WHERE workspace_id = @workspace AND id = @id
 			UNION SELECT project_id FROM project_nodes WHERE workspace_id = @workspace AND id = @id
 			UNION SELECT project_id FROM deletions WHERE workspace_id = @workspace AND id = @id
+			UNION SELECT project_id FROM pages WHERE workspace_id = @workspace AND id = @id
 			UNION SELECT id FROM projects WHERE workspace_id = @workspace AND workflow_id = @id
 			UNION SELECT project_id FROM project_nodes WHERE workspace_id = @workspace AND workflow_id = @id
 		), items AS (
@@ -191,6 +224,8 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 			UNION SELECT deleted_by FROM deletions WHERE project_id IN (SELECT id FROM project)
 			UNION SELECT user_id FROM user_roles WHERE scope_id IN (
 				SELECT id FROM project UNION SELECT id FROM project_nodes WHERE project_id IN (SELECT id FROM project))
+			UNION SELECT owner_id FROM pages WHERE workspace_id = @workspace AND project_id IN (SELECT id FROM project)
+			UNION SELECT user_id FROM page_people WHERE page_id IN (SELECT id FROM pages WHERE workspace_id = @workspace AND project_id IN (SELECT id FROM project))
 			UNION SELECT created_by FROM items
 			UNION SELECT user_id FROM work_item_assignees WHERE item_id IN (SELECT id FROM items)
 			UNION SELECT user_id FROM work_item_field_values WHERE item_id IN (SELECT id FROM items)
@@ -205,21 +240,32 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				JOIN custom_fields ON custom_fields.id = field_activations.field_id AND custom_fields.type IN ('user', 'users')
 				CROSS JOIN jsonb_array_elements_text(CASE jsonb_typeof(default_value) WHEN 'array' THEN default_value ELSE jsonb_build_array(default_value) END) AS entry(id)
 				WHERE field_activations.project_id IN (SELECT id FROM project) AND default_value IS NOT NULL
-			-- Only a purge touches the history, the comments, the subscriptions, the reminders, the notifications and the views that are there.
+			-- Only a purge touches the history, the comments, the subscriptions, the reminders, the notifications, the edits and files of pages and their templates, the visits and the views that are there.
 			UNION SELECT actor_id FROM work_item_activities WHERE item_id IN (SELECT id FROM items)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.user_id FROM (
-					SELECT unnest(ARRAY[author_id, resolved_by]) AS user_id, item_id FROM work_item_comments WHERE workspace_id = @workspace
-					UNION ALL SELECT comment_reactions.user_id, item_id FROM comment_reactions JOIN work_item_comments ON work_item_comments.id = comment_id WHERE workspace_id = @workspace
-					UNION ALL SELECT unnest(ARRAY[assignee_id, assigned_by]), item_id FROM comment_assignments WHERE workspace_id = @workspace
+					SELECT unnest(ARRAY[author_id, resolved_by]) AS user_id, COALESCE(item_id, page_id) AS subject_id FROM work_item_comments WHERE workspace_id = @workspace
+					UNION ALL SELECT comment_reactions.user_id, COALESCE(item_id, page_id) FROM comment_reactions JOIN work_item_comments ON work_item_comments.id = comment_id WHERE workspace_id = @workspace
+					UNION ALL SELECT unnest(ARRAY[assignee_id, assigned_by]), COALESCE(item_id, page_id) FROM comment_assignments WHERE workspace_id = @workspace
 				) AS concerned
-				WHERE concerned.item_id IN (SELECT id FROM items) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+				WHERE concerned.subject_id IN (SELECT id FROM items UNION ALL SELECT id FROM pages WHERE project_id IN (SELECT id FROM project)) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.user_id FROM (
-					SELECT user_id, item_id FROM work_item_subscriptions WHERE workspace_id = @workspace
-					UNION ALL SELECT user_id, item_id FROM reminders WHERE workspace_id = @workspace
-					UNION ALL SELECT unnest(ARRAY[user_id, actor_id]), item_id FROM notifications WHERE workspace_id = @workspace
+					SELECT user_id, item_id AS subject_id FROM work_item_subscriptions WHERE workspace_id = @workspace
+					UNION ALL SELECT user_id, page_id FROM page_subscriptions WHERE workspace_id = @workspace
+					UNION ALL SELECT user_id, COALESCE(item_id, page_id) FROM reminders WHERE workspace_id = @workspace
+					UNION ALL SELECT unnest(ARRAY[user_id, actor_id]), COALESCE(item_id, page_id) FROM notifications WHERE workspace_id = @workspace
 				) AS concerned
-				WHERE concerned.item_id IN (SELECT id FROM items) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+				WHERE concerned.subject_id IN (SELECT id FROM items UNION ALL SELECT id FROM pages WHERE project_id IN (SELECT id FROM project)) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+			UNION SELECT concerned.user_id FROM (
+					SELECT user_id, page_id FROM page_clients
+					UNION ALL SELECT created_by, page_id FROM page_attachments WHERE workspace_id = @workspace
+				) AS concerned
+				WHERE concerned.page_id IN (SELECT id FROM pages WHERE project_id IN (SELECT id FROM project)) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+			UNION SELECT created_by FROM page_template_attachments WHERE template_id IN (
+					SELECT id FROM page_templates WHERE workspace_id = @workspace AND project_id IN (SELECT id FROM project))
+				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+			UNION SELECT user_id FROM page_visits WHERE workspace_id = @workspace AND page_id IN (SELECT id FROM pages WHERE project_id IN (SELECT id FROM project))
+				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.id FROM (
 					SELECT owner_id AS id, project_id, node_id FROM saved_views WHERE workspace_id = @workspace
 					UNION ALL SELECT user_id, project_id, node_id FROM saved_view_orders WHERE workspace_id = @workspace
@@ -312,7 +358,11 @@ func (w workspaceWriter) Trash(ctx context.Context, d biz.Deletion) error {
 	if err := tx.Exec("UPDATE work_items SET deletion_id = ? WHERE project_id = ? AND list_id = ANY(?::uuid[]) AND deletion_id IS NULL", d.ID, d.ProjectID, anyOf(nodes)).Error; err != nil {
 		return err
 	}
-	return tx.Exec("UPDATE access_scopes SET trashed = true WHERE workspace_id = ? AND id = ANY(?::uuid[])", d.WorkspaceID, anyOf(append(nodes, d.ResourceID))).Error
+	scopes := anyOf(append(nodes, d.ResourceID))
+	if err := tx.Exec("UPDATE pages SET deletion_id = ? WHERE workspace_id = ? AND scope_id = ANY(?::uuid[]) AND deletion_id IS NULL", d.ID, d.WorkspaceID, scopes).Error; err != nil {
+		return err
+	}
+	return tx.Exec("UPDATE access_scopes SET trashed = true WHERE workspace_id = ? AND id = ANY(?::uuid[])", d.WorkspaceID, scopes).Error
 }
 
 func (w workspaceWriter) Untrash(ctx context.Context, d biz.Deletion) error {
@@ -334,6 +384,9 @@ func (w workspaceWriter) Untrash(ctx context.Context, d biz.Deletion) error {
 	if err := tx.Model(&workItem{}).Where("deletion_id = ?", d.ID).UpdateColumn("deletion_id", nil).Error; err != nil {
 		return err
 	}
+	if err := tx.Table("pages").Where("deletion_id = ?", d.ID).UpdateColumn("deletion_id", nil).Error; err != nil {
+		return err
+	}
 	return tx.Where("id = ?", d.ID).Delete(&deletion{}).Error
 }
 
@@ -342,6 +395,9 @@ func (w workspaceWriter) EndParents(ctx context.Context, d biz.Deletion, actorID
 	tx := w.tx.WithContext(ctx)
 	if d.Kind == biz.TrashedWorkItem {
 		return endParents(tx, "parent.deletion_id = @deletion AND child.deletion_id IS DISTINCT FROM @deletion", map[string]any{"deletion": d.ID}, d.WorkspaceID, actorID, at)
+	}
+	if d.Kind == biz.TrashedPage {
+		return nil, nil
 	}
 	nodes, err := contents(tx, d, true)
 	if err != nil {
@@ -372,7 +428,8 @@ func endParents(tx *gorm.DB, condition string, args map[string]any, workspaceID,
 	return recorded, err
 }
 
-// Purge deletes in the order in which the records refer to each other. The lists take
+// Purge deletes in the order in which the records refer to each other. The pages of the scopes go
+// before their deletions. The lists take
 // their work items with them, and the scopes the project, the assignments and what
 // invitations confer there. The keys of the work items stay, and so do the identifiers of a
 // project that gave one.
@@ -394,11 +451,18 @@ func (w workspaceWriter) Purge(ctx context.Context, d biz.Deletion) error {
 		}
 		return tx.Where("id = ?", d.ID).Delete(&deletion{}).Error
 	}
+	if d.Kind == biz.TrashedPage {
+		return purgePage(tx, d)
+	}
 	nodes, err := contents(tx, d, true)
 	if err != nil {
 		return err
 	}
-	resources := anyOf(append(nodes, d.ResourceID))
+	var pages []string
+	if err := tx.Raw("DELETE FROM pages WHERE workspace_id = ? AND scope_id = ANY(?::uuid[]) RETURNING id", d.WorkspaceID, anyOf(append(nodes, d.ResourceID))).Scan(&pages).Error; err != nil {
+		return err
+	}
+	resources := anyOf(append(append(nodes, d.ResourceID), pages...))
 	if err := tx.Exec("DELETE FROM project_nodes WHERE id = ANY(?::uuid[])", resources).Error; err != nil {
 		return err
 	}

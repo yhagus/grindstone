@@ -6,6 +6,7 @@ import {
   ArrowUp,
   Building2,
   CornerDownLeft,
+  FilePlus,
   Keyboard,
   LogOut,
   NotebookPen,
@@ -21,6 +22,7 @@ import type { components } from "~/generated/api";
 import { commandMessages } from "~/messages/commands";
 import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
+import { pageMessages } from "~/messages/pages";
 import { preferenceMessages } from "~/messages/preferences";
 import { reminderMessages } from "~/messages/reminders";
 import { treeMessages } from "~/messages/tree";
@@ -68,6 +70,7 @@ export function useCommands(identity: DashboardIdentity): Commands {
   const { showDialog } = useFrameDialogs();
   const hasSidebar = useHasSidebar();
   const treeTexts = useMessages(treeMessages);
+  const pageTexts = useMessages(pageMessages);
   const { reload: reloadTree } = useWorkspaceTree();
   const { links: treeLinks } = useTreeLinks();
   const { nameEntry } = useTreeNames();
@@ -78,6 +81,7 @@ export function useCommands(identity: DashboardIdentity): Commands {
   const itemTexts = useMessages(workItemMessages);
   const creationTexts = useMessages(workItemCreationMessages);
   const { canCreate, openCreation } = useWorkItemCreation();
+  const { canCreatePage, openPageCreation } = usePageCreation();
   const reminderTexts = useMessages(reminderMessages);
   const { openReminder } = useReminderForm();
 
@@ -169,6 +173,14 @@ export function useCommands(identity: DashboardIdentity): Commands {
       run: () => openCreation(),
     },
     {
+      id: "create-page",
+      label: pageTexts.value.create.title,
+      icon: FilePlus,
+      scope: "workspace",
+      isAvailable: canCreatePage.value,
+      run: openPageCreation,
+    },
+    {
       id: "work-item-drafts",
       label: creationTexts.value.drafts.show,
       icon: NotebookPen,
@@ -216,7 +228,7 @@ export function useCommands(identity: DashboardIdentity): Commands {
     { id: "sign-out", label: dashboards.value.signOut, icon: LogOut, run: signOut },
   ]);
 
-  /** What the user can do with the project, folder or list of the open page. */
+  /** What the user can do with the project, folder, list or page that is open. */
   const entryActions = computed<Command[]>(() => {
     const entry = openEntry.value;
     if (!entry) return [];

@@ -41,7 +41,7 @@ export function usePlacePermissions(
     { id, kind }: TreeEntry,
     userId: string,
   ): Promise<readonly HeldPermission[] | undefined> {
-    if (kind === "list") return [];
+    if (kind === "list" || kind === "page") return [];
     const params = {
       path: { workspaceId, userId },
       query: { resourceKind: kind, resourceId: id },

@@ -26,7 +26,7 @@ const messages = useMessages(commentMessages);
 const itemTexts = useMessages(workItemMessages);
 const { describeApiError } = useApiErrorMessages();
 const { formatDateTime } = useDates();
-const { discussion, drafts, linkedId, openAttachment, perform, readItem } = useDiscussionContext();
+const { discussion, drafts, linkedId, openAttachment, perform, subject } = useDiscussionContext();
 const { canCreate, openCreation } = useWorkItemCreation();
 const reminderTexts = useMessages(reminderMessages);
 const { openReminder } = useReminderForm();
@@ -194,12 +194,13 @@ function completeAssignment(isDone: boolean): Promise<void> {
 }
 
 function convert(): void {
-  openCreation({ source: { itemId: readItem().id, commentId: props.comment.id } });
+  openCreation({ source: { ...subject.place, commentId: props.comment.id } });
 }
 
 function remind(): void {
   const { comment } = props;
-  openReminder({ source: { kind: "comment", isAvailable: true, item: readItem(), comment } });
+  const source = subject.readReminderSource();
+  openReminder({ source: { kind: "comment", isAvailable: true, ...source, comment } });
 }
 
 async function handleAssigningClosed(): Promise<void> {

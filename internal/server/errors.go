@@ -46,6 +46,14 @@ var fieldFailures = []struct {
 	{biz.SharedMyWork, "visibility", "A view in My Work is personal"},
 	{biz.MisplacedGroupLimit, "groupLimit", "Name groupBy, and neither group nor cursor"},
 	{biz.UnknownParent, "parentId", "Name a folder of the project that you can open"},
+	{biz.UnknownPagePlace, "parentId", "Name a project, folder or page that you can open"},
+	{biz.UnknownPageTemplate, "templateId", "Name a template of the workspace or of the project of the page"},
+	{biz.UnknownTemplatePage, "pageId", "Name a page that you can open"},
+	{biz.OversizedPageTemplate, "templateId", "The template has more content than a page can hold"},
+	{biz.UnreadableTemplateContent, "content", "Send a document that the editor of pages can show"},
+	{biz.OversizedTemplateContent, "content", "A page cannot hold that much"},
+	{biz.AmbiguousTemplateContent, "content", "Send a page or a content, not both"},
+	{biz.InvalidPagePeople, "people", "Name each member of the workspace once, and only for a restricted page"},
 	{biz.AmbiguousCategory, "isStarted", "Set at most one of the flags"},
 	{biz.AmbiguousCategory, "isCompleted", "Set at most one of the flags"},
 	{biz.AmbiguousCategory, "isCancelled", "Set at most one of the flags"},
@@ -87,10 +95,12 @@ var fieldFailures = []struct {
 	{biz.InvalidModuleLink, "url", "Name an http or https address"},
 	{biz.InvalidDueDate, "dueDate", "Write a date as YYYY-MM-DD, not before the start"},
 	{biz.InvalidReviewLink, "reviewLink", "Name an http or https address"},
-	{biz.CommentAssigneeIneligible, "userId", "Name a member who can see the work item"},
-	{biz.UnknownThread, "threadId", "Name the comment that started a thread of the work item"},
+	{biz.CommentAssigneeIneligible, "userId", "Name a member who can see what the comment is about"},
+	{biz.UnknownThread, "threadId", "Name the comment that started a thread here"},
+	{biz.UnknownPassage, "passage", "Select text that is stored on the page"},
+	{biz.PassageLimit, "passage", "Too many discussions or work items are about selected text of this page"},
 	{biz.InvalidReminderTime, "localTime", "Name a date and time that is yet to come"},
-	{biz.UnknownReminderSource, "source", "Name a work item that you can view, or a comment of it"},
+	{biz.UnknownReminderSource, "source", "Name a work item or a page that you can view, or a comment of it"},
 	{biz.UnknownCursor, "cursor", "Name the nextCursor of a page"},
 	{biz.InvalidInverseName, "inverseName", "Name the other direction of a directional kind differently, and leave it out for another one"},
 	{biz.UnknownRelationshipKind, "kindId", "Name a kind of relationship of the workspace"},
@@ -265,7 +275,7 @@ func describe(err error) problem {
 		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed,
 		biz.WorkspaceSuccessorIneligible, biz.RoleChanged, biz.RoleInUse, biz.AssignmentsChanged,
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
-		biz.TreeChanged, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
+		biz.TreeChanged, biz.PageChanged, biz.PageOwnerExcluded, biz.HiddenSubPages, biz.PageTemplateChanged, biz.PageVersionNamed, biz.PageVersionUnusable, biz.PageExportTooLarge, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
 		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
@@ -280,7 +290,7 @@ func describe(err error) problem {
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"
-	case biz.Unavailable:
+	case biz.Unavailable, biz.PageExportBusy:
 		p.Status, p.Message = 503, "Service unavailable"
 	default:
 		p.Status, p.Code, p.Message = 500, "INTERNAL_ERROR", "Internal server error"
@@ -388,9 +398,15 @@ func respond(ctx context.Context, err error) problem {
 	return p
 }
 
+// retryExportAfter is how many seconds a client waits after PAGE_EXPORT_BUSY. Most exports take less.
+const retryExportAfter = "5"
+
 func encodeError(w http.ResponseWriter, r *http.Request, err error) {
 	p := respond(r.Context(), err)
 	w.Header().Set("Content-Type", "application/json")
+	if p.Code == string(biz.PageExportBusy) {
+		w.Header().Set("Retry-After", retryExportAfter)
+	}
 	w.WriteHeader(p.Status)
 	_ = json.NewEncoder(w).Encode(p) // the status is sent; the client went away
 }

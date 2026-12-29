@@ -51,6 +51,7 @@ async function restoreToFormerPlace(): Promise<void> {
     const isAboutPlace =
       isRefusal(failure, "RESTORE_PARENT_UNAVAILABLE") ||
       isRefusal(failure, "AUTH_FORBIDDEN") ||
+      isRefusal(failure, "PAGE_OWNER_EXCLUDED") ||
       // The user no longer reaches the former place.
       rejectedFields(failure).includes("parentId");
     // A project and a work item have no other place.

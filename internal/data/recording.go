@@ -107,19 +107,26 @@ type record struct {
 	// what decided about access to those for which that can have changed.
 	items  []string
 	before map[string]biz.ItemAccess
+	// pages are the IDs of the changed pages in the order of their change, and pagesBefore what
+	// decided about access to those for which that can have changed.
+	pages       []string
+	pagesBefore map[string]biz.PageAccess
 	// views are the scopes of the places whose shared views changed.
 	views []string
-	// discussions are the IDs of the work items whose comments changed.
-	discussions []string
+	// discussions are the work items and pages whose comments changed.
+	discussions []biz.Subject
 	// inboxes are the IDs of the users whose notifications changed.
 	inboxes []string
 	// subscriptions are those that began or ended.
 	subscriptions []biz.SubscriptionChange
 
+	// documents holds the latest revision of the pages on which the transaction wrote.
+	documents map[string]int64
+
 	// sessionIDs are the sessions that the transaction names, if it does.
 	sessionIDs []string
 
-	wroteItems, wroteComments, wroteSessions, wide, anySession bool
+	wroteItems, wrotePages, wroteComments, wroteSessions, wide, anySession bool
 }
 
 // tableEffect says what a write to a table means for live connections.
@@ -132,7 +139,9 @@ const (
 	noEffect
 	// itemEffect is for parts of a work item. Its writer names the work item in the record.
 	itemEffect
-	// commentEffect is for the discussion of a work item. Its writer names the work item with
+	// pageEffect is for parts of a page. Its writer names the page in the record.
+	pageEffect
+	// commentEffect is for the discussion of a work item or a page. Its writer names that with
 	// noteDiscussion.
 	commentEffect
 	// sessionEffect is for sessions. A new row ends none. Its writer can name the changed ones
@@ -149,15 +158,27 @@ var tableEffects = map[string]tableEffect{
 	"installation_settings": noEffect, "invitations": noEffect, "workspace_invitations": noEffect, "workspace_invitation_roles": noEffect,
 	"user_preferences": noEffect, "workspace_navigations": noEffect, "work_item_displays": noEffect,
 	// noteSubscriptions and noteInboxes describe these.
-	"work_item_subscriptions": noEffect, "notifications": noEffect, "reminders": noEffect,
+	"work_item_subscriptions": noEffect, "page_subscriptions": noEffect, "notifications": noEffect, "reminders": noEffect,
 	"notification_settings": noEffect, "notification_choices": noEffect, "push_subscriptions": noEffect,
 	"work_item_drafts": noEffect, "work_item_templates": noEffect,
-	// The work items and places in the Trash change as well.
+	// The work items, pages and places in the Trash change as well.
 	"deletions": noEffect, "work_item_activities": noEffect,
 	// noteSharedView describes these.
 	"saved_views": noEffect, "saved_view_orders": noEffect,
 	// Nobody sees a file before its confirmation, and CompleteFile describes that.
-	"stored_files": noEffect, "work_item_attachments": noEffect,
+	"stored_files": noEffect, "work_item_attachments": noEffect, "page_attachments": noEffect,
+	"page_templates": noEffect, "page_template_attachments": noEffect,
+
+	// Only the reader has these.
+	"page_visits": noEffect,
+
+	"pages": pageEffect, "page_people": pageEffect,
+	// noteDocument describes what is on a page. The rest nobody sees.
+	// The writers of versions name the page in the record.
+	"page_versions": noEffect, "page_replacements": noEffect, "page_late_updates": noEffect,
+	"page_documents": noEffect, "page_updates": noEffect, "page_clients": noEffect, "page_texts": noEffect, "page_mentions": noEffect,
+	// It comes with a comment or a work item, and later only follows its text.
+	"page_passages": noEffect,
 
 	"work_items": itemEffect, "work_item_assignees": itemEffect, "work_item_labels": itemEffect, "work_item_keys": itemEffect,
 	"work_item_field_values": itemEffect, "work_item_links": itemEffect, "work_item_estimates": itemEffect,
@@ -193,6 +214,8 @@ func (r *record) read(statement string) {
 			r.wide = true
 		case itemEffect:
 			r.wroteItems = true
+		case pageEffect:
+			r.wrotePages = true
 		case commentEffect:
 			r.wroteComments = true
 		case sessionEffect:
@@ -213,13 +236,20 @@ func onlyInserts(statement, keyword string) bool {
 
 // change returns the record as connections learn of it.
 func (r *record) change() biz.LiveChange {
-	c := biz.LiveChange{Sessions: biz.SessionChange{IDs: r.sessionIDs}}
+	c := biz.LiveChange{Sessions: biz.SessionChange{IDs: r.sessionIDs}, Documents: r.documents}
 	if r.anySession || r.wroteSessions && len(r.sessionIDs) == 0 {
 		c.Sessions = biz.SessionChange{All: true}
 	}
-	in := biz.WorkspaceChange{Wide: r.wide || r.wroteItems && len(r.items) == 0 || r.wroteComments && len(r.discussions) == 0 || len(r.items) > biz.MaxLiveItems}
+	in := biz.WorkspaceChange{Wide: r.wide || r.wroteItems && len(r.items) == 0 || r.wrotePages && len(r.pages) == 0 || r.wroteComments && len(r.discussions) == 0 || len(r.items) > biz.MaxLiveItems || len(r.pages) > biz.MaxLiveItems}
 	if !in.Wide {
-		in.Views, in.Discussions, in.Inboxes = r.views, r.discussions, r.inboxes
+		in.Views, in.Inboxes = r.views, r.inboxes
+		for _, on := range r.discussions {
+			if on.PageID != "" {
+				in.PageDiscussions = append(in.PageDiscussions, on.PageID)
+			} else {
+				in.Discussions = append(in.Discussions, on.ItemID)
+			}
+		}
 		for _, id := range r.items {
 			i := biz.ItemChange{ID: id}
 			if before, differs := r.before[id]; differs {
@@ -227,14 +257,21 @@ func (r *record) change() biz.LiveChange {
 			}
 			in.Items = append(in.Items, i)
 		}
+		for _, id := range r.pages {
+			p := biz.PageChange{ID: id}
+			if before, differs := r.pagesBefore[id]; differs {
+				p.Before = &before
+			}
+			in.Pages = append(in.Pages, p)
+		}
 		for _, s := range r.subscriptions {
-			// The subscriber learns of a changed work item anyway.
-			if !slices.Contains(r.items, s.ItemID) {
+			// The subscriber learns of a changed work item or page anyway.
+			if !slices.Contains(r.items, s.ItemID) && !slices.Contains(r.pages, s.PageID) {
 				in.Subscriptions = append(in.Subscriptions, s)
 			}
 		}
 	}
-	if !in.Wide && len(in.Items)+len(in.Views)+len(in.Discussions)+len(in.Inboxes)+len(in.Subscriptions) == 0 {
+	if !in.Wide && len(in.Items)+len(in.Pages)+len(in.Views)+len(in.Discussions)+len(in.PageDiscussions)+len(in.Inboxes)+len(in.Subscriptions) == 0 {
 		return c
 	}
 	if len(r.workspaces) == 0 {
@@ -284,10 +321,32 @@ func (r *record) noteItems(ids ...string) {
 	}
 }
 
-// noteDiscussion names the work item whose comments the transaction changes.
-func (r *record) noteDiscussion(itemID string) {
-	if !slices.Contains(r.discussions, itemID) {
-		r.discussions = append(r.discussions, itemID)
+// notePages is noteItems for pages. When a change can also decide who may view them, call
+// notePagesBefore before it instead.
+func (r *record) notePages(ids ...string) {
+	if len(r.pages) > biz.MaxLiveItems {
+		return // Already too many to name.
+	}
+	for _, id := range ids {
+		if !slices.Contains(r.pages, id) {
+			r.pages = append(r.pages, id)
+		}
+	}
+}
+
+// noteDocument names the page on which the transaction writes, with the revision that this makes. Whoever
+// has the page open gets the update itself, and nobody else learns of it.
+func (r *record) noteDocument(pageID string, revision int64) {
+	if r.documents == nil {
+		r.documents = map[string]int64{}
+	}
+	r.documents[pageID] = revision
+}
+
+// noteDiscussion names the work item or page whose comments the transaction changes.
+func (r *record) noteDiscussion(on biz.Subject) {
+	if !slices.Contains(r.discussions, on) {
+		r.discussions = append(r.discussions, on)
 	}
 }
 
@@ -300,11 +359,11 @@ func (r *record) noteInboxes(userIDs ...string) {
 	}
 }
 
-// noteSubscriptions names the users who began to follow the work item in the transaction, or
+// noteSubscriptions names the users who began to follow the subject in the transaction, or
 // stopped.
-func (r *record) noteSubscriptions(itemID string, userIDs ...string) {
+func (r *record) noteSubscriptions(on biz.Subject, userIDs ...string) {
 	for _, id := range userIDs {
-		r.subscriptions = append(r.subscriptions, biz.SubscriptionChange{ItemID: itemID, UserID: id})
+		r.subscriptions = append(r.subscriptions, biz.SubscriptionChange{ItemID: on.ItemID, PageID: on.PageID, UserID: id})
 	}
 }
 

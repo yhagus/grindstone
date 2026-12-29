@@ -16,7 +16,8 @@ type reminder struct {
 	TimeZone                string
 	DueAt                   time.Time
 	Source                  *string
-	ItemID, CommentID       *string
+	ItemID, PageID          *string
+	CommentID               *string
 	CreatedAt               time.Time
 	DeliveredAt             *time.Time
 }
@@ -24,12 +25,12 @@ type reminder struct {
 func newReminder(r biz.Reminder) (reminder, error) {
 	local, err := time.Parse(biz.LocalTimeLayout, r.LocalTime)
 	return reminder{ID: r.ID, WorkspaceID: r.WorkspaceID, UserID: r.UserID, Note: r.Note, LocalTime: local, TimeZone: r.TimeZone, DueAt: r.DueAt,
-		Source: nullable(string(r.SourceKind)), ItemID: nullable(r.ItemID), CommentID: nullable(r.CommentID), CreatedAt: r.CreatedAt}, err
+		Source: nullable(string(r.SourceKind)), ItemID: nullable(r.ItemID), PageID: nullable(r.PageID), CommentID: nullable(r.CommentID), CreatedAt: r.CreatedAt}, err
 }
 
 func (row reminder) entity() biz.Reminder {
 	return biz.Reminder{ID: row.ID, WorkspaceID: row.WorkspaceID, UserID: row.UserID, Note: row.Note, LocalTime: row.LocalTime.Format(biz.LocalTimeLayout), TimeZone: row.TimeZone,
-		DueAt: row.DueAt, SourceKind: biz.ReminderSourceKind(valueOf(row.Source)), ItemID: valueOf(row.ItemID), CommentID: valueOf(row.CommentID),
+		DueAt: row.DueAt, SourceKind: biz.ReminderSourceKind(valueOf(row.Source)), Subject: biz.Subject{ItemID: valueOf(row.ItemID), PageID: valueOf(row.PageID)}, CommentID: valueOf(row.CommentID),
 		CreatedAt: row.CreatedAt, DeliveredAt: row.DeliveredAt}
 }
 
@@ -119,7 +120,7 @@ func (w workspaceWriter) UpdateReminder(ctx context.Context, r biz.Reminder) err
 		return err
 	}
 	return w.ownReminder(ctx, r).UpdateColumns(map[string]any{"note": row.Note, "local_time": row.LocalTime, "time_zone": row.TimeZone, "due_at": row.DueAt,
-		"source": row.Source, "item_id": row.ItemID, "comment_id": row.CommentID}).Error
+		"source": row.Source, "item_id": row.ItemID, "page_id": row.PageID, "comment_id": row.CommentID}).Error
 }
 
 func (w workspaceWriter) DeleteReminder(ctx context.Context, r biz.Reminder) error {

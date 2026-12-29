@@ -1,0 +1,206 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/page.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// PageVersionService keeps earlier states of pages that people can compare and restore. A page
+// that the caller may not view, and its versions, are unknown to every operation.
+service PageVersionService {
+  rpc ListPageVersions(ListPageVersionsRequest) returns (ListPageVersionsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/versions"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // CreatePageVersion names what is on the page now.
+  rpc CreatePageVersion(CreatePageVersionRequest) returns (PageVersionView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/versions" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetPageVersion(GetPageVersionRequest) returns (PageVersionContentView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/versions/{version_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdatePageVersion(UpdatePageVersionRequest) returns (PageVersionView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/versions/{version_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeletePageVersion(DeletePageVersionRequest) returns (DeletePageVersionResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/versions/{version_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // RestorePageVersion makes the content of a version current, as one more change of the page.
+  rpc RestorePageVersion(RestorePageVersionRequest) returns (PageVersionView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/versions/{version_id}/restore" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ComparePageVersions(ComparePageVersionsRequest) returns (PageComparison) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comparison"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetPageVersionSettings(GetPageVersionSettingsRequest) returns (PageVersionSettings) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/page-version-settings"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdatePageVersionSettings(UpdatePageVersionSettingsRequest) returns (PageVersionSettings) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/page-version-settings" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// PageVersionView is a version of a page without its content.
+message PageVersionView {
+  // Author is somebody who wrote on the page.
+  message Author {
+    string id = 1;
+    string name = 2;
+  }
+  // RestoredVersion is the version that was restored.
+  message RestoredVersion {
+    // Absent once that version is gone.
+    optional string id = 1;
+    google.protobuf.Timestamp created_at = 2;
+  }
+  string id = 1;
+  // That of the page when it had this content. A recovered version was never on the page and has the
+  // revision with which the last edit in it arrived.
+  int32 revision = 2;
+  // How the version came about: automatic, named, restored or recovered. A recovered one holds what
+  // people wrote in a block without knowing that a restoration had replaced it. It gathers their
+  // edits, so its content can still grow.
+  string kind = 3;
+  // Absent without one.
+  optional string name = 4;
+  // Who changed the page since the version before, or wrote what was recovered, by name. Deleted
+  // accounts are left out.
+  repeated Author authors = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // When the cleanup removes it, by the current retention. Absent for the latest version and for
+  // one with a name.
+  optional google.protobuf.Timestamp expires_at = 7;
+  // Only for the kind restored.
+  optional RestoredVersion restored_from = 8;
+}
+
+// PageVersionContentView is a version with what was on the page.
+message PageVersionContentView {
+  PageVersionView version = 1;
+  // As that of PageContentView.
+  google.protobuf.Struct content = 2;
+  string text = 3;
+  // What the content refers to, as far as the caller may know it now.
+  repeated PageReference references = 4;
+}
+
+// PageComparison says what changed on a page between two of its states.
+message PageComparison {
+  PageVersionView from = 1;
+  // Absent for the comparison with what is on the page now.
+  optional PageVersionView to = 2;
+  // That of the page for the later state.
+  int32 to_revision = 3;
+  // The blocks at the top of both states, in their order.
+  repeated PageBlockChange blocks = 4;
+  // Whether the states differ so much that some blocks count as removed and added although
+  // parts of them are the same.
+  bool simplified = 5;
+  // What either state refers to, each once, as far as the caller may know it now.
+  repeated PageReference references = 6;
+}
+
+// PageBlockChange is a block of a comparison.
+message PageBlockChange {
+  // unchanged, added, removed or changed.
+  string change = 1;
+  // The block as the editor reads it, the earlier one when it is removed. That of a changed
+  // block has no content: children or text have it.
+  google.protobuf.Struct node = 2;
+  // The earlier type and attributes of a changed block, unless these are the same.
+  optional google.protobuf.Struct former = 3;
+  // What a changed block holds, when that is blocks.
+  repeated PageBlockChange children = 4;
+  // What a changed block holds, when that is text.
+  repeated PageTextChange text = 5;
+}
+
+// PageTextChange is a piece of the text of a changed block.
+message PageTextChange {
+  // unchanged, added, removed or changed, which is the same text in another format.
+  string change = 1;
+  // A text or another node in a line, as the editor reads it.
+  google.protobuf.Struct node = 2;
+  // The node with its earlier format. Only for changed.
+  optional google.protobuf.Struct former = 3;
+}
+
+message PageVersionSettings { int32 retention_days = 1; }
+
+message ListPageVersionsRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  optional int32 page = 3 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListPageVersionsResponse {
+  // The latest first.
+  repeated PageVersionView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message CreatePageVersionRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+}
+message GetPageVersionRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string version_id = 3;
+}
+message UpdatePageVersionRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string version_id = 3;
+  // Empty to remove the name.
+  optional string name = 4 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.max_len = 200
+  ];
+}
+message DeletePageVersionRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string version_id = 3;
+}
+message DeletePageVersionResponse {}
+message RestorePageVersionRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string version_id = 3;
+  // The revision of the page that the caller decided on. Without it the version replaces
+  // whatever is there.
+  optional int32 revision = 4 [(buf.validate.field).int32.gte = 0];
+}
+message ComparePageVersionsRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  // The ID of the earlier version.
+  string from = 3 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+  // The ID of the later version. Without it the page as it is now.
+  optional string to = 4 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+}
+message GetPageVersionSettingsRequest { string workspace_id = 1; }
+message UpdatePageVersionSettingsRequest {
+  string workspace_id = 1;
+  optional int32 retention_days = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).int32 = {gte: 1 lte: 3650}
+  ];
+}

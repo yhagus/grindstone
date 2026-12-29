@@ -49,7 +49,7 @@ func reminderTarget(in *v1.ReminderTarget) *biz.ReminderTarget {
 	if in == nil {
 		return nil
 	}
-	return &biz.ReminderTarget{ItemID: in.GetItemId(), CommentID: in.GetCommentId()}
+	return &biz.ReminderTarget{Subject: biz.Subject{ItemID: in.GetItemId(), PageID: in.GetPageId()}, CommentID: in.GetCommentId()}
 }
 
 func reminderReply(r biz.ShownReminder, err error) (*v1.Reminder, error) {
@@ -68,7 +68,11 @@ func reminderView(r biz.ShownReminder) *v1.Reminder {
 	if !r.Reachable() {
 		return view
 	}
-	view.Source.Item = &v1.Reminder_Source_Item{Id: r.Item.ID, Key: r.Item.Key, Title: r.Item.Title}
+	if r.Page.ID != "" {
+		view.Source.Page = &v1.Reminder_Source_RemindedPage{Id: r.Page.ID, Title: r.Page.Name}
+	} else {
+		view.Source.Item = &v1.Reminder_Source_Item{Id: r.Item.ID, Key: r.Item.Key, Title: r.Item.Title}
+	}
 	if r.SourceKind == biz.CommentReminder {
 		view.Source.Comment = &v1.Reminder_Source_Comment{Id: r.CommentID, ThreadId: r.ThreadID, Excerpt: r.Excerpt}
 	}

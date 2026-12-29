@@ -24,34 +24,39 @@ func (row storedFile) entity() biz.StoredFile {
 		CreatedAt: row.CreatedAt, ExpiresAt: row.ExpiresAt, CompletedAt: row.CompletedAt, ObjectKey: valueOf(row.ObjectKey)}
 }
 
-type workItemAttachment struct {
-	ID, WorkspaceID, ItemID, FileID, Name string
-	CreatedBy                             *string
-	CreatedAt                             time.Time
+// attachmentTable holds the attachments of one kind of owner.
+type attachmentTable struct{ name, owner string }
+
+// attachmentTables holds every table that says what has a file. unusedFiles keeps the files in them, so
+// a new kind of owner needs an entry here before it gets its first file, and one in tableEffects.
+var attachmentTables = map[biz.AttachmentOwnerKind]attachmentTable{
+	biz.ItemAttachment:     {"work_item_attachments", "item_id"},
+	biz.PageAttachment:     {"page_attachments", "page_id"},
+	biz.TemplateAttachment: {"page_template_attachments", "template_id"},
 }
 
 // currentAttachment is an attachment with its file and the name of its creator.
 type currentAttachment struct {
-	Attachment  workItemAttachment `gorm:"embedded"`
-	File        storedFile         `gorm:"embedded;embeddedPrefix:stored_"`
-	CreatorName *string
+	ID, Name               string
+	CreatedBy, CreatorName *string
+	File                   storedFile `gorm:"embedded;embeddedPrefix:stored_"`
 }
 
-func (row currentAttachment) entity() biz.Attachment {
-	return biz.Attachment{ID: row.Attachment.ID, ItemID: row.Attachment.ItemID, Name: row.Attachment.Name, File: row.File.entity(),
-		CreatedBy: biz.NamedReference{ID: valueOf(row.Attachment.CreatedBy), Name: valueOf(row.CreatorName)}}
+func (row currentAttachment) entity(owner biz.AttachmentOwner) biz.Attachment {
+	return biz.Attachment{ID: row.ID, Owner: owner, Name: row.Name, File: row.File.entity(),
+		CreatedBy: biz.NamedReference{ID: valueOf(row.CreatedBy), Name: valueOf(row.CreatorName)}}
 }
 
-// attachmentsOf selects the attachments of a work item as "attachment" with their files as "file".
-func attachmentsOf(db *gorm.DB, workspaceID, itemID string) *gorm.DB {
-	return db.Table("work_item_attachments AS attachment").
-		Select(`attachment.id, attachment.workspace_id, attachment.item_id, attachment.name, attachment.created_by, attachment.created_at,
-			attachment.file_id, users.name AS creator_name, file.id AS stored_id, file.workspace_id AS stored_workspace_id, file.size_bytes AS stored_size_bytes,
+// attachmentsOf selects the attachments of the owner as "attachment" with their files as "file".
+func attachmentsOf(db *gorm.DB, workspaceID string, owner biz.AttachmentOwner) *gorm.DB {
+	table := attachmentTables[owner.Kind]
+	return db.Table(table.name+" AS attachment").
+		Select(`attachment.id, attachment.name, attachment.created_by, users.name AS creator_name, file.id AS stored_id, file.workspace_id AS stored_workspace_id, file.size_bytes AS stored_size_bytes,
 			file.content_type AS stored_content_type, file.created_at AS stored_created_at, file.expires_at AS stored_expires_at,
 			file.completed_at AS stored_completed_at, file.object_key AS stored_object_key`).
 		Joins("JOIN stored_files AS file ON file.id = attachment.file_id").
 		Joins("LEFT JOIN users ON users.id = attachment.created_by").
-		Where("attachment.workspace_id = ? AND attachment.item_id = ?", workspaceID, itemID)
+		Where("attachment.workspace_id = ? AND attachment."+table.owner+" = ?", workspaceID, owner.ID)
 }
 
 // occupying keeps the files that take room at the moment at. table names stored_files.
@@ -59,32 +64,42 @@ func occupying(db *gorm.DB, table string, at time.Time) *gorm.DB {
 	return db.Where("("+table+".completed_at IS NOT NULL OR "+table+".expires_at > ?)", at)
 }
 
-// Attachments implements biz.WorkItemSnapshot.
-func (s *Store) Attachments(ctx context.Context, workspaceID, itemID string) ([]biz.Attachment, error) {
+// WithAttachmentSnapshot implements biz.AttachmentRepo.
+func (s *Store) WithAttachmentSnapshot(ctx context.Context, fn func(biz.AttachmentSnapshot) error) error {
+	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
+}
+
+// WithAttachmentTransaction runs fn in a transaction covering the files of a workspace.
+func (s *Store) WithAttachmentTransaction(ctx context.Context, fn func(biz.AttachmentWriter) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
+}
+
+// Attachments implements biz.AttachmentSnapshot.
+func (s *Store) Attachments(ctx context.Context, workspaceID string, owner biz.AttachmentOwner) ([]biz.Attachment, error) {
 	var rows []currentAttachment
-	err := attachmentsOf(s.db.WithContext(ctx), workspaceID, itemID).Where("file.completed_at IS NOT NULL").
+	err := attachmentsOf(s.db.WithContext(ctx), workspaceID, owner).Where("file.completed_at IS NOT NULL").
 		Order("file.completed_at DESC, attachment.id DESC").Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
 	attachments := make([]biz.Attachment, len(rows))
 	for i, row := range rows {
-		attachments[i] = row.entity()
+		attachments[i] = row.entity(owner)
 	}
 	return attachments, nil
 }
 
-// Attachment implements biz.WorkItemSnapshot.
-func (s *Store) Attachment(ctx context.Context, workspaceID, itemID, id string) (biz.Attachment, error) {
+// Attachment implements biz.AttachmentSnapshot.
+func (s *Store) Attachment(ctx context.Context, workspaceID string, owner biz.AttachmentOwner, id string) (biz.Attachment, error) {
 	var row currentAttachment
-	err := attachmentsOf(s.db.WithContext(ctx), workspaceID, itemID).Where("attachment.id = ?", id).Take(&row).Error
+	err := attachmentsOf(s.db.WithContext(ctx), workspaceID, owner).Where("attachment.id = ?", id).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return biz.Attachment{}, biz.NotFound
 	}
-	return row.entity(), err
+	return row.entity(owner), err
 }
 
-// UsedStorage implements biz.WorkItemSnapshot.
+// UsedStorage implements biz.AttachmentSnapshot.
 func (s *Store) UsedStorage(ctx context.Context, workspaceID string, at time.Time) (int64, error) {
 	var used int64
 	err := occupying(s.db.WithContext(ctx).Model(&storedFile{}), "stored_files", at).Where("workspace_id = ?", workspaceID).
@@ -92,22 +107,30 @@ func (s *Store) UsedStorage(ctx context.Context, workspaceID string, at time.Tim
 	return used, err
 }
 
-func (w workspaceWriter) Attachments(ctx context.Context, workspaceID, itemID string) ([]biz.Attachment, error) {
-	return (&Store{db: w.tx}).Attachments(ctx, workspaceID, itemID)
+func (w workspaceWriter) Attachments(ctx context.Context, workspaceID string, owner biz.AttachmentOwner) ([]biz.Attachment, error) {
+	return (&Store{db: w.tx}).Attachments(ctx, workspaceID, owner)
 }
 
-func (w workspaceWriter) Attachment(ctx context.Context, workspaceID, itemID, id string) (biz.Attachment, error) {
-	return (&Store{db: w.tx}).Attachment(ctx, workspaceID, itemID, id)
+func (w workspaceWriter) Attachment(ctx context.Context, workspaceID string, owner biz.AttachmentOwner, id string) (biz.Attachment, error) {
+	return (&Store{db: w.tx}).Attachment(ctx, workspaceID, owner, id)
 }
 
 func (w workspaceWriter) UsedStorage(ctx context.Context, workspaceID string, at time.Time) (int64, error) {
 	return (&Store{db: w.tx}).UsedStorage(ctx, workspaceID, at)
 }
 
-func (w workspaceWriter) CountAttachments(ctx context.Context, workspaceID, itemID string, at time.Time) (int, error) {
-	var count int64
-	err := occupying(attachmentsOf(w.tx.WithContext(ctx), workspaceID, itemID), "file", at).Count(&count).Error
-	return int(count), err
+func (w workspaceWriter) CountAttachments(ctx context.Context, workspaceID string, owner biz.AttachmentOwner, at time.Time) (map[string]int, error) {
+	var rows []struct {
+		CreatedBy *string
+		Files     int
+	}
+	err := occupying(attachmentsOf(w.tx.WithContext(ctx), workspaceID, owner), "file", at).
+		Select("attachment.created_by, count(*) AS files").Group("attachment.created_by").Scan(&rows).Error
+	added := make(map[string]int, len(rows))
+	for _, row := range rows {
+		added[valueOf(row.CreatedBy)] = row.Files
+	}
+	return added, err
 }
 
 func (w workspaceWriter) InsertAttachment(ctx context.Context, a biz.Attachment) error {
@@ -117,8 +140,14 @@ func (w workspaceWriter) InsertAttachment(ctx context.Context, a biz.Attachment)
 	if err := tx.Create(&file).Error; err != nil {
 		return err
 	}
-	return tx.Create(&workItemAttachment{ID: a.ID, WorkspaceID: f.WorkspaceID, ItemID: a.ItemID, FileID: f.ID, Name: a.Name,
-		CreatedBy: nullable(a.CreatedBy.ID), CreatedAt: f.CreatedAt}).Error
+	return attachFile(tx, a, f.CreatedAt)
+}
+
+// attachFile gives the stored file of a to its owner.
+func attachFile(tx *gorm.DB, a biz.Attachment, at time.Time) error {
+	table := attachmentTables[a.Owner.Kind]
+	return tx.Table(table.name).Create(map[string]any{"id": a.ID, "workspace_id": a.File.WorkspaceID, table.owner: a.Owner.ID, "file_id": a.File.ID,
+		"name": a.Name, "created_by": nullable(a.CreatedBy.ID), "created_at": at}).Error
 }
 
 func (w workspaceWriter) CompleteFile(ctx context.Context, f biz.StoredFile) error {
@@ -131,16 +160,44 @@ func (w workspaceWriter) CompleteFile(ctx context.Context, f biz.StoredFile) err
 	if stored.RowsAffected == 0 {
 		return biz.NotFound
 	}
-	// The file appears in the work items that have it.
-	var items []string
-	if err := tx.Model(&workItemAttachment{}).Where("workspace_id = ? AND file_id = ?", f.WorkspaceID, f.ID).Pluck("item_id", &items).Error; err != nil {
+	// The file appears in the work items and pages that have it.
+	having := func(kind biz.AttachmentOwnerKind) (ids []string, err error) {
+		table := attachmentTables[kind]
+		err = tx.Table(table.name).Where("workspace_id = ? AND file_id = ?", f.WorkspaceID, f.ID).Pluck(table.owner, &ids).Error
+		return ids, err
+	}
+	items, err := having(biz.ItemAttachment)
+	if err != nil {
+		return err
+	}
+	pages, err := having(biz.PageAttachment)
+	if err != nil {
 		return err
 	}
 	recordOf(tx).noteItems(items...)
+	recordOf(tx).notePages(pages...)
 	return nil
 }
 
 func (w workspaceWriter) ExpireFile(ctx context.Context, workspaceID, id string, at time.Time) error {
 	return w.tx.WithContext(ctx).Model(&storedFile{}).Where("workspace_id = ? AND id = ? AND completed_at IS NULL AND expires_at > ?", workspaceID, id, at).
 		Update("expires_at", at).Error
+}
+
+// ShareFiles implements the sharing of files between pages and templates. The foreign key keeps the
+// cleanup from taking a file meanwhile.
+func (w workspaceWriter) ShareFiles(ctx context.Context, attachments []biz.Attachment) error {
+	now := time.Now().UTC()
+	for _, a := range attachments {
+		if err := attachFile(w.tx.WithContext(ctx), a, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// KeepAttachments implements biz.PageTemplateWriter.
+func (w workspaceWriter) KeepAttachments(ctx context.Context, workspaceID string, owner biz.AttachmentOwner, ids []string) error {
+	table := attachmentTables[owner.Kind]
+	return w.tx.WithContext(ctx).Exec("DELETE FROM "+table.name+" WHERE workspace_id = ? AND "+table.owner+" = ? AND id <> ALL(?::uuid[])", workspaceID, owner.ID, anyOf(ids)).Error
 }

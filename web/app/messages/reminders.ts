@@ -54,8 +54,11 @@ export const reminderMessages = defineMessages({
     about: {
       nothing: "Reminder",
       workItem: (item: string) => `Reminder about ${item}`,
+      page: (title: string) => `Reminder about the page ${title}`,
       comment: (item: string) => `Reminder about a comment on ${item}`,
+      commentOnPage: (title: string) => `Reminder about a comment on the page ${title}`,
       unavailableWorkItem: "Reminder about a work item that is not available to you",
+      unavailablePage: "Reminder about a page that is not available to you",
       unavailableComment: "Reminder about a comment that is not available to you",
     },
   },
@@ -113,8 +116,11 @@ export const reminderMessages = defineMessages({
     about: {
       nothing: "Pengingat",
       workItem: (item: string) => `Pengingat tentang ${item}`,
+      page: (title: string) => `Pengingat tentang halaman ${title}`,
       comment: (item: string) => `Pengingat tentang komentar di ${item}`,
+      commentOnPage: (title: string) => `Pengingat tentang komentar di halaman ${title}`,
       unavailableWorkItem: "Pengingat tentang item kerja yang tidak tersedia untuk Anda",
+      unavailablePage: "Pengingat tentang halaman yang tidak tersedia untuk Anda",
       unavailableComment: "Pengingat tentang komentar yang tidak tersedia untuk Anda",
     },
   },

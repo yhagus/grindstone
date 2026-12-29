@@ -95,3 +95,42 @@ export function usePagedReading<State>({
     extend,
   };
 }
+
+interface CursorPage {
+  items: readonly unknown[];
+  /** Missing on the last page. */
+  nextCursor?: string;
+}
+
+interface ReadingAgain<Page> {
+  /** How many entries are shown now. */
+  count: number;
+  /** How many appear at once, and the most that the API puts into one answer. */
+  atOnce: number;
+  most: number;
+  loadPage: (query: { limit: number; cursor?: string }) => Promise<Page>;
+  noteRequests: NoteRequests;
+}
+
+/**
+ * Reads a list from its start until at least as much is there as before, for the `read` of `usePagedReading()`.
+ * Whatever else an answer has is that of the first page.
+ */
+export async function readAsMuchAgain<Page extends CursorPage>({
+  count,
+  atOnce,
+  most,
+  loadPage,
+  noteRequests,
+}: ReadingAgain<Page>): Promise<Page> {
+  noteRequests(1);
+  const first = await loadPage({ limit: Math.min(most, Math.max(atOnce, count)) });
+  let { items, nextCursor } = first;
+  while (nextCursor && items.length < count) {
+    noteRequests(1);
+    const page = await loadPage({ limit: atOnce, cursor: nextCursor });
+    items = [...items, ...page.items];
+    nextCursor = page.nextCursor;
+  }
+  return { ...first, items, nextCursor };
+}

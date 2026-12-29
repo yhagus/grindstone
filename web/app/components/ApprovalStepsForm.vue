@@ -41,13 +41,13 @@ const {
   `workspace:${props.workspaceId}:work-item:${props.itemId}:approval-reviewers`,
   useApprovalCalls(props.workspaceId, props.itemId).loadReviewers,
 );
-const offer = computed(
-  () =>
-    reviewers.value && {
-      ...reviewers.value,
-      people: reviewers.value.people.filter(({ id }) => id !== props.requesterId),
-    },
-);
+const offer = computed((): ApprovalOffer | undefined => {
+  if (!reviewers.value) return undefined;
+  const { people, roles } = reviewers.value;
+  const others = people.filter(({ id }) => id !== props.requesterId);
+  // The API offers only roles that one of the people holds, so without others the requester holds them all.
+  return { people: others, roles: others.length > 0 ? roles : [] };
+});
 
 const steps = shallowRef(props.start);
 /** The steps as the user last tried to send them, and what is wrong with those. */
@@ -90,6 +90,13 @@ async function handleSubmit(event: Event): Promise<void> {
   if (form instanceof HTMLFormElement) focusFirstInvalidField(form);
 }
 
+const frame = useTemplateRef("frame");
+// The button that opened the form is gone, and the focus with it.
+onMounted(() => {
+  const control = frame.value?.querySelector<HTMLElement>("select, input, [role='checkbox']");
+  (control ?? frame.value)?.focus();
+});
+
 function close(): void {
   if (!isSubmitting.value) emit("closed");
 }
@@ -97,7 +104,14 @@ function close(): void {
 
 <template>
   <!-- The form says itself what is wrong, so the browser's own messages are turned off. -->
-  <form class="max-w-2xl space-y-4 rounded-md border p-3" novalidate @submit.prevent="handleSubmit">
+  <form
+    ref="frame"
+    tabindex="-1"
+    :aria-label="submitLabel"
+    class="max-w-2xl space-y-4 rounded-md border p-3 outline-none focus-visible:ring-2"
+    novalidate
+    @submit.prevent="handleSubmit"
+  >
     <slot />
     <template v-if="policy">
       <p class="text-muted-foreground">

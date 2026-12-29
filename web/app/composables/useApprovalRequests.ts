@@ -44,23 +44,14 @@ export function useApprovalRequests(
     shown: ApprovalList | undefined,
     noteRequests: NoteRequests,
   ): Promise<ApprovalList> {
-    const count = shown?.items.length ?? 0;
-    const limit = Math.min(MOST_REQUESTS, Math.max(REQUESTS_AT_ONCE, count));
-    noteRequests(1);
-    const first = await calls.loadRequests({ limit });
-    let { items, nextCursor } = first;
-    while (nextCursor && items.length < count) {
-      noteRequests(1);
-      const page = await calls.loadRequests({ limit: REQUESTS_AT_ONCE, cursor: nextCursor });
-      items = [...items, ...page.items];
-      nextCursor = page.nextCursor;
-    }
-    return {
-      items,
-      nextCursor,
-      canRequest: first.canRequest,
-      ...(await readLinked(items, noteRequests)),
-    };
+    const page = await readAsMuchAgain({
+      count: shown?.items.length ?? 0,
+      atOnce: REQUESTS_AT_ONCE,
+      most: MOST_REQUESTS,
+      loadPage: calls.loadRequests,
+      noteRequests,
+    });
+    return { ...page, ...(await readLinked(page.items, noteRequests)) };
   }
 
   async function readLinked(

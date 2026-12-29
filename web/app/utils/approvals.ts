@@ -1,16 +1,16 @@
 import {
   CircleCheck,
   CircleDashed,
-  CircleHelp,
   CircleMinus,
   CircleX,
   Clock,
   Undo2,
   UserRoundCheck,
 } from "@lucide/vue";
-import type { Component } from "vue";
 
 import type { components } from "../generated/api";
+import { STATE_COLORS } from "./stateLooks";
+import type { StateLook } from "./stateLooks";
 import { isSame } from "./storedValue";
 import type { TransitionEnds } from "./transitions";
 
@@ -55,37 +55,23 @@ export const MOST_APPROVAL_STEPS = 10;
 export const MOST_REASON_CHARACTERS = 2000;
 const MOST_APPROVALS = 100;
 
-/** How a state looks, beside its text. */
-export interface ApprovalLook {
-  icon: Component;
-  colors: string;
-}
-
-const NEUTRAL = "bg-secondary text-foreground";
-const IN_PROGRESS = "bg-theme-subtle text-theme-text";
-const POSITIVE = "bg-success-subtle text-success";
-const NEGATIVE = "bg-danger-subtle text-destructive";
-
-export const SUBMISSION_LOOKS: Record<ApprovalSubmission["state"], ApprovalLook> = {
-  pending: { icon: Clock, colors: IN_PROGRESS },
-  approved: { icon: CircleCheck, colors: POSITIVE },
-  rejected: { icon: CircleX, colors: NEGATIVE },
-  withdrawn: { icon: Undo2, colors: NEUTRAL },
-  invalidated: { icon: CircleMinus, colors: NEGATIVE },
+export const SUBMISSION_LOOKS: Record<ApprovalSubmission["state"], StateLook> = {
+  pending: { icon: Clock, colors: STATE_COLORS.active },
+  approved: { icon: CircleCheck, colors: STATE_COLORS.positive },
+  rejected: { icon: CircleX, colors: STATE_COLORS.negative },
+  withdrawn: { icon: Undo2, colors: STATE_COLORS.neutral },
+  invalidated: { icon: CircleMinus, colors: STATE_COLORS.negative },
 };
 
-export const STEP_LOOKS: Record<ApprovalStep["state"], ApprovalLook> = {
-  waiting: { icon: CircleDashed, colors: NEUTRAL },
+export const STEP_LOOKS: Record<ApprovalStep["state"], StateLook> = {
+  waiting: { icon: CircleDashed, colors: STATE_COLORS.neutral },
   open: SUBMISSION_LOOKS.pending,
   approved: SUBMISSION_LOOKS.approved,
   rejected: SUBMISSION_LOOKS.rejected,
-  closed: { icon: CircleMinus, colors: NEUTRAL },
+  closed: { icon: CircleMinus, colors: STATE_COLORS.neutral },
 };
 
-export const YOUR_TURN_LOOK: ApprovalLook = { icon: UserRoundCheck, colors: IN_PROGRESS };
-
-/** The API can be newer than this build. */
-export const UNKNOWN_APPROVAL_LOOK: ApprovalLook = { icon: CircleHelp, colors: NEUTRAL };
+export const YOUR_TURN_LOOK: StateLook = { icon: UserRoundCheck, colors: STATE_COLORS.active };
 
 /** The step that the reviewers decide about now. -1 once the submission is over. */
 export function findOpenStep(submission: ApprovalSubmission): number {

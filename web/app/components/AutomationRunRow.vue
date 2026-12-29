@@ -28,7 +28,7 @@ const outcome = computed(() => describeOutcome(props.run));
       >
         {{ title }}
       </NuxtLink>
-      <AutomationMark
+      <StateMark
         :icon="outcome.icon"
         :text="outcome.label"
         :colors="outcome.colors"

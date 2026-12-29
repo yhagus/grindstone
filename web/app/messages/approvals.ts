@@ -52,6 +52,8 @@ export interface ApprovalMessages {
     decisions: string;
     noDecisions: string;
     decided: Record<"approved" | "rejected", (person: string) => string>;
+    /** Stands for what a later version of the API knows. */
+    decidedOtherwise: (person: string) => string;
     reason: string;
   };
   /** What ended an approval, or used it up. */
@@ -245,6 +247,7 @@ export const approvalMessages = defineMessages<ApprovalMessages>({
         approved: (person) => `${person} approved`,
         rejected: (person) => `${person} rejected`,
       },
+      decidedOtherwise: (person) => `${person} made another decision`,
       reason: "Reason",
     },
     ending: {
@@ -460,6 +463,7 @@ export const approvalMessages = defineMessages<ApprovalMessages>({
         approved: (person) => `${person} menyetujui`,
         rejected: (person) => `${person} menolak`,
       },
+      decidedOtherwise: (person) => `${person} membuat keputusan lain`,
       reason: "Alasan",
     },
     ending: {
@@ -494,7 +498,7 @@ export const approvalMessages = defineMessages<ApprovalMessages>({
       deletedPerson: "Akun yang sudah dihapus",
       threshold: "Persetujuan yang diperlukan",
       thresholdHint:
-        "Sebanyak ini orang yang berbeda harus menyetujui sebelum langkah berikutnya dibuka.",
+        "Jumlah orang berbeda yang harus menyetujui sebelum langkah berikutnya dibuka.",
       add: "Tambah langkah",
       remove: "Hapus",
       removeNamed: (step) => `Hapus ${step}`,
@@ -527,7 +531,7 @@ export const approvalMessages = defineMessages<ApprovalMessages>({
         "Ada orang terpilih yang akunnya dihapus, dinonaktifkan, atau tidak lagi berada di ruang kerja. Pilih orang lain.",
       roleUnavailable: "Salah satu peran ini sudah dihapus. Pilih yang lain.",
       thresholdOutOfReach:
-        "Tanpa peran, satu langkah memerlukan setidaknya sebanyak orang dengan jumlah persetujuan. Turunkan angkanya, atau pilih lebih banyak peninjau.",
+        "Tanpa peran, jumlah orang dalam satu langkah harus paling sedikit sama dengan jumlah persetujuan. Turunkan angkanya, atau pilih lebih banyak peninjau.",
     },
     create: {
       open: "Minta persetujuan",
@@ -536,7 +540,7 @@ export const approvalMessages = defineMessages<ApprovalMessages>({
       chooseTarget: "Pilih status tujuan item kerja ini.",
       targetGone: "Alur kerja tidak lagi menuju status ini. Pilih yang lain.",
       alreadyOpen:
-        "Persetujuan untuk perpindahan ini sedang ditinjau. Tunggu hasilnya, atau tarik dahulu.",
+        "Persetujuan untuk transisi ini sedang ditinjau. Tunggu hasilnya, atau tarik dahulu.",
       noTransitions: (status) =>
         `Alur kerja tidak menuju ke mana pun dari ${status}, jadi tidak ada yang perlu disetujui.`,
       loading: "Memuat alur kerja",
@@ -586,7 +590,7 @@ export const approvalMessages = defineMessages<ApprovalMessages>({
       changed:
         "Tidak ada yang dicatat, karena permintaan ini sudah berubah sementara itu. Sekarang Anda melihat keadaan terbarunya.",
       alreadyOpen:
-        "Tidak ada yang dikirim, karena persetujuan untuk perpindahan ini sedang ditinjau. Sekarang Anda melihatnya di daftar.",
+        "Tidak ada yang dikirim, karena persetujuan untuk transisi ini sedang ditinjau. Sekarang Anda melihatnya di daftar.",
       stepNotOpen:
         "Tidak ada yang dicatat, karena langkah sebelumnya belum selesai. Anda dapat memutuskan setelah langkah ini dibuka.",
       alreadyDecided:

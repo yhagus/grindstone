@@ -52,6 +52,8 @@ export interface ApprovalMessages {
     decisions: string;
     noDecisions: string;
     decided: Record<"approved" | "rejected", (person: string) => string>;
+    /** Stands for what a later version of the API knows. */
+    decidedOtherwise: (person: string) => string;
     reason: string;
   };
   /** What ended an approval, or used it up. */
@@ -245,6 +247,7 @@ export const approvalMessages = defineMessages<ApprovalMessages>({
         approved: (person) => `${person} approved`,
         rejected: (person) => `${person} rejected`,
       },
+      decidedOtherwise: (person) => `${person} made another decision`,
       reason: "Reason",
     },
     ending: {
@@ -460,6 +463,7 @@ export const approvalMessages = defineMessages<ApprovalMessages>({
         approved: (person) => `${person} menyetujui`,
         rejected: (person) => `${person} menolak`,
       },
+      decidedOtherwise: (person) => `${person} membuat keputusan lain`,
       reason: "Alasan",
     },
     ending: {

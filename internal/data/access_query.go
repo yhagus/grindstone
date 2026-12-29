@@ -106,12 +106,25 @@ func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAc
 	if a.Where != "" {
 		where = " AND (" + a.Where + ")"
 	}
-	return tx.Raw(`WITH RECURSIVE scopes AS (
-			`+scopes+`
+	return tx.Raw(`WITH RECURSIVE `+scopedRights(scopes, strings.Join(rights, ", "))+`
+		SELECT `+strings.Join(columns, ", ")+`
+		FROM `+a.Table+` AS record
+		JOIN rights ON rights.scope_id = record.scope_id
+		CROSS JOIN LATERAL (SELECT `+a.metConditions()+` AS conditions) AS met
+		WHERE record.workspace_id = @workspace AND rights.view && met.conditions`+where, args)
+}
+
+// scopedRights returns the parts of a WITH RECURSIVE clause that end with rights: what the actor
+// holds at each of scopes, a query, where any assignment reaches them. columns are aggregates over
+// role_permissions beside scope_id. It decides as biz.AccessState.DecideOn does and needs @user,
+// @identity and @workspace.
+func scopedRights(scopes, columns string) string {
+	return `scopes AS (
+			` + scopes + `
 		), held AS (
 			SELECT scope_id, role_id FROM user_roles
 			JOIN scopes ON scopes.id = user_roles.scope_id
-			WHERE workspace_id = @workspace AND user_id = @user AND identity_type = 'staff' AND `+eligibleActor+`
+			WHERE workspace_id = @workspace AND user_id = @user AND identity_type = 'staff' AND ` + eligibleActor + `
 		), decided AS (
 			SELECT scope_id, scope_id AS by_scope_id FROM held
 			UNION
@@ -119,15 +132,10 @@ func VisibleRecords(tx *gorm.DB, actor biz.Actor, workspaceID string, a RecordAc
 			JOIN decided ON below.parent_id = decided.scope_id
 			WHERE NOT below.restricted AND NOT EXISTS (SELECT FROM held WHERE held.scope_id = below.id)
 		), rights AS (
-			SELECT decided.scope_id, `+strings.Join(rights, ", ")+`
+			SELECT decided.scope_id, ` + columns + `
 			FROM decided
 			JOIN held ON held.scope_id = decided.by_scope_id
 			JOIN role_permissions ON role_permissions.role_id = held.role_id
 			GROUP BY decided.scope_id
-		)
-		SELECT `+strings.Join(columns, ", ")+`
-		FROM `+a.Table+` AS record
-		JOIN rights ON rights.scope_id = record.scope_id
-		CROSS JOIN LATERAL (SELECT `+a.metConditions()+` AS conditions) AS met
-		WHERE record.workspace_id = @workspace AND rights.view && met.conditions`+where, args)
+		)`
 }

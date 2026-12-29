@@ -311,6 +311,12 @@ openapiOptions:
           delete, and fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when they may not view or not delete one of the sub-items. An
           archived work item and an archived project permit it.
         responses: *trashed
+    - method: api.workspace.v1.TrashService.DeletePage
+      option:
+        description: >-
+          Moves the page to the Trash with everything below it, also what the caller may not view. What was in the Trash before
+          stays a deletion of its own. Needs page.delete on the page.
+        responses: *trashed
     - method: api.workspace.v1.TrashService.ListTrash
       option:
         description: >-
@@ -1317,11 +1323,65 @@ openapiOptions:
           409 ROLE_CHANGED when a role grants a transition under other conditions than expected, and with 400
           VALIDATION_FAILED on a role that is not one of the workspace, a transition that is not one of the workflow and
           conditions that give a role more than 1000 grants.
+    - method: api.workspace.v1.PageService.ListPages
+      option:
+        description: >-
+          Finds the pages that the caller may view by a part of their title, in the order of the titles, wherever they are. The
+          total counts no others. Answers 404 NOT_FOUND to anyone who is not a member.
+    - method: api.workspace.v1.PageService.CreatePage
+      option:
+        description: >-
+          Creates a page that the caller owns, last among those with the same parent, which is a project, a folder or another
+          page. Needs page.view and page.create there. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open
+          the parent, and with 409 PROJECT_ARCHIVED in an archived project.
+        responses:
+          "201": {description: The page was created., schema: {jsonSchema: {ref: .api.workspace.v1.PageView}}}
+    - method: api.workspace.v1.PageService.GetPage
+      option:
+        description: >-
+          Shows a page at its permanent address, with its present ancestors. Answers 404 NOT_FOUND for a page that the caller may
+          not view, like an unknown one.
+    - method: api.workspace.v1.PageService.UpdatePage
+      option:
+        description: >-
+          Changes the given fields. Needs page.edit. Fails with 409 PAGE_CHANGED when the page changed after the edit started, and
+          with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageService.MovePage
+      option:
+        description: >-
+          Moves a page with everything below it to a place in the same workspace, also in another project. It keeps its ID, its
+          visibility and the people selected for it. While it inherits, it follows the audience at the new place. Needs page.edit, page.view and
+          page.create at another parent, and page.share when it inherits from another page than before. Then nobody can get more
+          than the caller holds, or it fails with 403 DELEGATION_EXCEEDED. Fails with 400 VALIDATION_FAILED on parentId unless
+          the caller can open the parent, with 409 MOVE_INTO_DESCENDANT when that is the page itself or below it, with 409
+          PAGE_CHANGED when the page changed after the move started or beforeId is no page there that the caller may view, and
+          with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageService.GetPageSharing
+      option: {description: "Shows who can open the page. Needs page.share."}
+    - method: api.workspace.v1.PageService.SharePage
+      option:
+        description: >-
+          Chooses who can open the page, and with it every page below that inherits. An inherited page follows the page above it, and
+          the roles when none above chose its audience. A private one is for its owner, who alone can make it private. A
+          restricted one is for its owner and the people selected, whatever roles they or others have. Needs page.share. Somebody
+          else than the owner who restricts the page without selecting themselves keeps what they hold. Fails with 400
+          VALIDATION_FAILED on people unless each is a member with an enabled Staff identity, is named once and the page gets
+          restricted, with 403 DELEGATION_EXCEEDED when anybody would get more than the caller holds, with 409 PAGE_CHANGED
+          when the page changed after the edit started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageService.ListRecentPages
+      option: {description: "Lists the pages that the caller opened, the latest first. Nobody else sees them, and those that the caller may not view now are left out."}
+    - method: api.workspace.v1.PageService.VisitPage
+      option:
+        description: Remembers for the caller alone that they opened the page now. Answers 404 NOT_FOUND for a page that they may not view.
+        responses:
+          "204": {description: It is the latest one.}
     - method: api.workspace.v1.TreeService.GetTree
       option:
         description: >-
           Shows the projects, folders and lists of a workspace that the caller may see, archived projects included.
           A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place.
+          The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the
+          caller may not view is left out, or has pathOnly when it leads to one that they may.
           Answers 404 NOT_FOUND to anyone who is not a member.
     - method: api.workspace.v1.TreeService.ListProjectLists
       option:
@@ -2060,12 +2120,39 @@ openapiOptions:
         jsonSchema: {required: [id, kind, projectId, parentId, name, icon, permissions, ancestors, createdAt, updatedAt]}
     - message: api.workspace.v1.NodeView.Ancestor
       option: {jsonSchema: {required: [id, kind, pathOnly]}}
+    - message: api.workspace.v1.PageOwner
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.PageView
+      option:
+        jsonSchema: {required: [id, projectId, parentKind, parentId, title, icon, visibility, permissions, ancestors, createdAt, updatedAt]}
+    - message: api.workspace.v1.PageView.Ancestor
+      option: {jsonSchema: {required: [id, kind, pathOnly]}}
+    - message: api.workspace.v1.PageSharing
+      option: {jsonSchema: {required: [visibility, people, updatedAt]}}
+    - message: api.workspace.v1.PageSharing.Person
+      option: {jsonSchema: {required: [id, name, email, permissions]}}
+    - message: api.workspace.v1.RecentPage
+      option: {jsonSchema: {required: [page, openedAt]}}
+    - message: api.workspace.v1.ListPagesResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.CreatePageRequest
+      option: {jsonSchema: {required: [title, parentKind, parentId]}}
+    - message: api.workspace.v1.UpdatePageRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.MovePageRequest
+      option: {jsonSchema: {required: [updatedAt, parentKind, parentId]}}
+    - message: api.workspace.v1.SharePageRequest
+      option: {jsonSchema: {required: [updatedAt, visibility]}}
+    - message: api.workspace.v1.SharePageRequest.Person
+      option: {jsonSchema: {required: [id]}}
     - message: api.workspace.v1.Tree
-      option: {jsonSchema: {required: [projects, nodes]}}
+      option: {jsonSchema: {required: [projects, nodes, pages]}}
     - message: api.workspace.v1.Tree.Project
       option: {jsonSchema: {required: [id, pathOnly, permissions, features]}}
     - message: api.workspace.v1.Tree.Node
       option: {jsonSchema: {required: [id, kind, projectId, parentId, pathOnly, permissions]}}
+    - message: api.workspace.v1.Tree.Page
+      option: {jsonSchema: {required: [id, projectId, parentKind, parentId, pathOnly, permissions]}}
     - message: api.workspace.v1.ListProjectListsResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.CreateFolderRequest
@@ -2155,6 +2242,7 @@ openapiOptions:
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, page.view, page.create,
+          page.comment, page.edit, page.share, page.delete,
           comment.create, comment.moderate, attachment.create, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
@@ -2412,6 +2500,38 @@ openapiOptions:
       option: {description: "list for a workflow of its own, project for the default of its project, none without either.", enum: [list, project, none]}
     - field: api.workspace.v1.UpdateProjectRequest.features
       option: {description: "Every feature once, in the new order. One that is not available yet can be set in advance."}
+    - field: api.workspace.v1.PageView.permissions
+      option: &pagePermission {enum: [page.view, page.create, page.comment, page.edit, page.share, page.delete]}
+    - field: api.workspace.v1.Tree.Page.permissions
+      option: *pagePermission
+    - field: api.workspace.v1.PageSharing.Person.permissions
+      option: &selectedPagePermission {enum: [page.view, page.comment, page.edit, page.share, page.delete]}
+    - field: api.workspace.v1.SharePageRequest.Person.permissions
+      option: *selectedPagePermission
+    - field: api.workspace.v1.PageView.parent_kind
+      option: &pagePlace {enum: [project, folder, page]}
+    - field: api.workspace.v1.Tree.Page.parent_kind
+      option: *pagePlace
+    - field: api.workspace.v1.CreatePageRequest.parent_kind
+      option: *pagePlace
+    - field: api.workspace.v1.MovePageRequest.parent_kind
+      option: *pagePlace
+    - field: api.workspace.v1.PageView.Ancestor.kind
+      option: *pagePlace
+    - field: api.workspace.v1.PageView.visibility
+      option: &pageVisibility {enum: [inherited, private, restricted]}
+    - field: api.workspace.v1.Tree.Page.visibility
+      option: *pageVisibility
+    - field: api.workspace.v1.PageSharing.visibility
+      option: *pageVisibility
+    - field: api.workspace.v1.SharePageRequest.visibility
+      option: *pageVisibility
+    - field: api.workspace.v1.CreatePageRequest.visibility
+      option: {enum: [inherited, private], description: Defaults to inherited.}
+    - field: api.workspace.v1.PageSharing.inherited_from
+      option: {format: uuid, description: The page above whose audience this one follows. Absent when it chose its own and when the roles decide.}
+    - field: api.workspace.v1.SharePageRequest.people
+      option: {description: "Those selected for a restricted page from now on, at most 200 and each once."}
     - field: api.workspace.v1.NodeView.permissions
       option: *workspacePermission
     - field: api.workspace.v1.Tree.Project.permissions
@@ -2423,9 +2543,9 @@ openapiOptions:
     - field: api.workspace.v1.Tree.Node.kind
       option: *nodeKind
     - field: api.workspace.v1.TrashItem.kind
-      option: {enum: [project, folder, list, work_item]}
+      option: {enum: [project, folder, list, work_item, page]}
     - field: api.workspace.v1.TrashItem.name
-      option: {description: The title of a work item.}
+      option: {description: The title of a work item or page.}
     - field: api.workspace.v1.NodeView.Ancestor.kind
       option: {enum: [project, folder]}
     - field: api.workspace.v1.WorkspaceRoleView.preset
@@ -2496,9 +2616,9 @@ openapiOptions:
     - field: api.workspace.v1.UpdateNavigationRequest.favorites
       option: *favorites
     - field: api.workspace.v1.Favorite.type
-      option: {enum: [destination, project, folder, list]}
+      option: {enum: [destination, project, folder, list, page]}
     - field: api.workspace.v1.Navigation.expanded_branches
-      option: {format: uuid, description: &expandedBranches "The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."}
+      option: {format: uuid, description: &expandedBranches "The IDs of the projects, folders and pages that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller."}
     - field: api.workspace.v1.UpdateNavigationRequest.expanded_branches
       option: {description: *expandedBranches}
     - field: api.workspace.v1.BranchIds.values
@@ -3026,6 +3146,30 @@ openapiOptions:
       option: *defaultAssignee
     - field: api.workspace.v1.UpdateProjectRequest.updated_at
       option: {description: The updatedAt of the project that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.CreatePageRequest.title
+      option: *name
+    - field: api.workspace.v1.CreatePageRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.UpdatePageRequest.title
+      option: *name
+    - field: api.workspace.v1.UpdatePageRequest.icon
+      option: *projectIcon
+    - field: api.workspace.v1.UpdatePageRequest.updated_at
+      option: {description: The updatedAt of the page that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.MovePageRequest.updated_at
+      option: {description: The updatedAt of the page that the move started from. Send it exactly as received.}
+    - field: api.workspace.v1.SharePageRequest.updated_at
+      option: {description: The updatedAt of the page that the change started from. Send it exactly as received.}
+    - field: api.workspace.v1.MovePageRequest.before_id
+      option: {description: The ID of the page at the destination that this one goes before. Absent for the last place., format: uuid}
+    - field: api.workspace.v1.ListPagesRequest.query
+      option: {description: Text anywhere in the title. Every page without it.}
+    - field: api.workspace.v1.ListPagesRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListPagesRequest.limit
+      option: {description: Pages per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ListRecentPagesRequest.limit
+      option: {description: How many at most from 1 to 50. Defaults to 20.}
     - field: api.workspace.v1.CreateFolderRequest.name
       option: *name
     - field: api.workspace.v1.CreateListRequest.name
@@ -4495,6 +4639,64 @@ openapiOptions:
     - field: api.workspace.v1.Tree.Project.id
       option: *uuid
     - field: api.workspace.v1.Tree.Node.id
+      option: *uuid
+    - field: api.workspace.v1.PageView.id
+      option: *uuid
+    - field: api.workspace.v1.PageView.project_id
+      option: *uuid
+    - field: api.workspace.v1.PageView.parent_id
+      option: *uuid
+    - field: api.workspace.v1.PageView.Ancestor.id
+      option: *uuid
+    - field: api.workspace.v1.PageOwner.id
+      option: *uuid
+    - field: api.workspace.v1.PageSharing.Person.id
+      option: *uuid
+    - field: api.workspace.v1.Tree.Page.id
+      option: *uuid
+    - field: api.workspace.v1.Tree.Page.project_id
+      option: *uuid
+    - field: api.workspace.v1.Tree.Page.parent_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageRequest.parent_id
+      option: *uuid
+    - field: api.workspace.v1.MovePageRequest.parent_id
+      option: *uuid
+    - field: api.workspace.v1.SharePageRequest.Person.id
+      option: *uuid
+    - field: api.workspace.v1.ListPagesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListRecentPagesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.MovePageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.MovePageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageSharingRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageSharingRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.SharePageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.SharePageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.VisitPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.VisitPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageRequest.page_id
       option: *uuid
     - field: api.workspace.v1.ArchiveProjectRequest.workspace_id
       option: *uuid

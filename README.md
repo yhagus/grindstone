@@ -541,8 +541,8 @@ navigation of their own in each workspace, which ends with the membership.
 | `sidebarWidth` | `316` | 200 to 480 CSS pixels |
 | `collapsed` | `false` | |
 | `collapsedGroups`, `hiddenSections`, `sectionOrder` | `[]` | Up to 100 different names each, which the web application chooses: up to 64 letters, digits, `.`, `_`, `:` and `-` |
-| `favorites` | `[]` | Up to 50 different `{"type": "destination", "id": "home"}`, in the order of the member. The other types are `project`, `folder` and `list`, with a UUID as the ID |
-| `expandedBranches` | `[]` | The IDs of up to 500 different projects and folders that are open in the sidebar |
+| `favorites` | `[]` | Up to 50 different `{"type": "destination", "id": "home"}`, in the order of the member. The other types are `project`, `folder`, `list` and `page`, with a UUID as the ID |
+| `expandedBranches` | `[]` | The IDs of up to 500 different projects, folders and pages that are open in the sidebar |
 
 - A list replaces the former one, and `[]` clears it.
 - The destinations are `home`, `inbox`, `my-work`, `projects`, `members`, `access` and `trash` for every member, `roles` for
@@ -550,7 +550,7 @@ navigation of their own in each workspace, which ends with the membership.
   [read the workflows](#workflows), `work-item-settings` for whoever holds `work_item.configure`,
   `custom-fields` for whoever holds `field.manage`,
   and `settings` for whoever holds `workspace.update` in the whole workspace. Being the owner is not enough for `settings`.
-- A project, folder or list can be a favorite of whoever can open it. A list follows the
+- A project, folder, list or page can be a favorite of whoever can open it. A list follows the
   folder or project it is in, also after a move.
 - Answers leave out favorites that the caller may not open now. They stay saved and
   return with the access. Saving one answers 400 `VALIDATION_FAILED` on
@@ -663,7 +663,7 @@ A project arranges its lists in folders of any depth. The paths follow
 
 | Operation | Permission | Does |
 | --- | --- | --- |
-| `GET …/tree` | Member | Shows every project, folder and list that the caller finds, with the number of lists in each |
+| `GET …/tree` | Member | Shows every project, folder and list that the caller finds, with the number of lists in each, and their [pages](#pages) |
 | `GET …/projects/{projectId}/lists` | Reaching the project | Lists the lists that the caller sees at any depth, in the order of the tree |
 | `POST …/projects/{projectId}/folders` with `{"name": "Design", "parentId": "<folder ID>"}` | `folder.create` at the parent | Creates a folder, last among its neighbors. Without `parentId` it is at the root |
 | `GET …/folders/{folderId}` | Reaching it | Shows a folder with its ancestors |
@@ -691,17 +691,64 @@ A project arranges its lists in folders of any depth. The paths follow
   also for a `beforeId` that the caller does not see at the destination. A move
   changes `updatedAt` of what moved, not of its neighbors.
 
+#### Pages
+
+A page lies directly in a project or folder, or below another page, at any depth. Its ID never changes, so a link keeps working after a
+move. The paths follow `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/pages?query=plan` | Member | Finds pages by a part of their title, in the order of the titles, for inputs that ask for one |
+| `POST …/pages` with `{"title": "Plan", "parentKind": "folder", "parentId": "<ID>"}` | `page.view` and `page.create` at the parent | Creates a page that the caller owns, last among its neighbors. `parentKind` is `project`, `folder` or `page`. With `"visibility": "private"` nobody else ever sees it |
+| `GET …/pages/{pageId}` | `page.view` | Shows a page with its ancestors and with what the caller may do in `permissions` |
+| `PATCH …/pages/{pageId}` with `{"updatedAt": "<updatedAt>", "title": "Plan"}` | `page.edit` | Changes the given fields |
+| `POST …/pages/{pageId}/move` with `{"updatedAt": "<updatedAt>", "parentKind": "page", "parentId": "<ID>", "beforeId": "<ID>"}` | `page.edit` on it, `page.view` and `page.create` at another parent | Moves it with everything below, also to another project. Without `beforeId` it becomes the last |
+| `GET …/pages/{pageId}/sharing` | `page.share` | Shows who can open it |
+| `PUT …/pages/{pageId}/sharing` with `{"updatedAt": "<updatedAt>", "visibility": "restricted", "people": [{"id": "<user ID>", "permissions": ["page.edit"]}]}` | `page.share` | Chooses who can open it |
+| `DELETE …/pages/{pageId}` | `page.delete` | Moves it to the [Trash](#trash) with everything below |
+| `GET …/recent-pages`, `PUT …/recent-pages/{pageId}` | Member, `page.view` | Lists the pages that the caller opened, the latest first, and remembers one. Nobody else sees them |
+
+| `visibility` | Who can open the page |
+| --- | --- |
+| `inherited` | Whoever can open the page above it, when that or one further up is private or restricted. Otherwise whoever holds `page.view` in the folder or project |
+| `private` | The owner alone. No role helps, nor does being the owner of the workspace |
+| `restricted` | The owner and the members in `people`, whatever roles they or others hold |
+
+- `page.view`, `page.create`, `page.comment`, `page.edit`, `page.share` and `page.delete` are separate, in a role as well as for a person
+  selected in `people`. Everybody selected may view the page, and whoever may edit it may also add pages below. The owner may do everything with
+  a page that they can open. There is no permission and no visibility to publish a page.
+- A page that the caller may not view answers 404 `NOT_FOUND`, like an unknown one. A page that they may view without the permission they
+  need answers 403 `AUTH_FORBIDDEN`.
+- The nearest page that is private or restricted decides alone, for itself and everything below that inherits, whoever wrote it. A page below
+  can choose another audience, also a wider one. Its readers see a hidden page above as a path: `pathOnly` is true, without a title.
+- A person selected needs no role where the page lies. The project and the folders above are paths for them then. They have to be a member with
+  an enabled `staff` identity, and the end of the membership ends the selection.
+- A move keeps the `visibility` of the page and the people selected for it. A page that inherits follows what is above it at the new place. When
+  this begins, ends or changes a private or restricted audience, the move needs `page.share` as well.
+- Nobody hands out more than they hold on the page: 403 `DELEGATION_EXCEEDED`. This also counts what members get back from their roles when a page
+  inherits again. Only the owner can make a page private. Somebody else who restricts it and is not in `people` keeps what they hold.
+- A parent that the caller cannot open answers 400 `VALIDATION_FAILED` on `parentId`, and the page itself or one below it 409
+  `MOVE_INTO_DESCENDANT`. Pages have an order of their own beside folders and lists, which `beforeId` cannot name.
+- `updatedAt` says what an edit, move or share started from. The conflict is 409 `PAGE_CHANGED`, also for a `beforeId` that the caller does
+  not see at the destination. A change leaves `updatedAt` of the pages around and below alone.
+- The audit trail names a page by its ID only, because its readers may not know the title.
+
+`RequirePage` in `internal/biz/page.go` says what somebody may do on a page now, by the rules of `DecideOnPage`. Everything that shows or changes a page, or
+something that belongs to one, asks there. A list, count or search starts at `VisiblePages` in `internal/data/page.go`, which repeats these
+rules in SQL. `settleBranch` there keeps the project, the scope and the audience of a branch up to date.
+
 #### Trash
 
-A deletion moves a project, folder or list to the Trash with everything in it, and a work item with its sub-items. It can be restored until the
+A deletion moves a project, folder or list to the Trash with everything in it, a work item with its sub-items, and a [page](#pages) with the pages below. It can be restored until the
 retention of the workspace is over or somebody purges it. The paths follow `/api/v1/workspaces/{workspaceId}`.
 
 | Operation | Permission | Does |
 | --- | --- | --- |
 | `DELETE …/projects/{projectId}`, `…/folders/{folderId}`, `…/lists/{listId}` | `project.delete`, `folder.delete` or `list.delete` there | Moves it to the Trash |
 | `DELETE …/work-items/{itemId}` | `work_item.delete` on it and each sub-item | Moves it to the Trash |
+| `DELETE …/pages/{pageId}` | `page.delete` on it | Moves it to the Trash |
 | `GET …/trash` | Member | Lists the deletions that the caller may restore or purge, the latest first |
-| `POST …/trash/{deletionId}/restore` with `{"parentId": "<folder ID>"}` | That of the deletion, and `folder.create` or `list.create` at the parent, or `work_item.create` at the list | Brings it back. Without `parentId` it returns to its former place |
+| `POST …/trash/{deletionId}/restore` with `{"parentId": "<folder ID>"}` | That of the deletion, and `folder.create`, `list.create` or `page.create` at the parent, or `work_item.create` at the list | Brings it back. Without `parentId` it returns to its former place |
 | `DELETE …/trash/{deletionId}` | `trash.purge` there | Removes it for good |
 | `GET …/trash-settings` | Member | Shows for how many days the workspace keeps deletions, 30 at first |
 | `PATCH …/trash-settings` with `{"retentionDays": 14}` | `trash.purge` in the whole workspace | Changes that, 1 to 3650 days, also for what is in the Trash already |
@@ -723,11 +770,13 @@ retention of the workspace is over or somebody purges it. The paths follow `/api
   The history of each gets an entry `deleted` or `restored`. One that went with its list gets none.
 - A work item returns to its own list. While that is in the Trash, or the list of a sub-item that comes along, the restore
   answers 409 `RESTORE_PARENT_UNAVAILABLE`.
+- A page is listed for whoever may view it, by its audience as it is now. Its `parentId` can be a folder or another page of the same project. A
+  restore that changes a private or restricted audience needs `page.share`, like a [move](#pages). A purge needs `trash.purge` in the folder or project.
 - A purge of a work item leaves alone what was deleted separately. When a purged list held only a part of a deletion, the rest
   stays in the Trash with deletions of its own, as old as the former one.
 
-A query on projects starts at `currentProjects` and one on folders and lists at `projectNodes`, in
-`internal/data`. Both leave the Trash out, and so do `ActorAccess`, `ActorWorkspaceAccess` and
+A query on projects starts at `currentProjects`, one on folders and lists at `projectNodes` and one on pages at `currentPages`, in
+`internal/data`. All leave the Trash out, and so do `ActorAccess`, `ActorWorkspaceAccess` and
 `VisibleRecords`. `actorAccess` below them does so only when its condition says it.
 
 #### Status categories
@@ -1243,10 +1292,11 @@ reads those through the operations above, which apply its rights. Every message 
 | The server sends | When |
 | --- | --- |
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
+| `{"type":"pages","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | [Pages](#pages) changed: their title, their place or what the viewer may do there. The viewer may view those in `changed`, and no longer those in `removed`. A page shows the titles of those above it, so read it again when one of its ancestors is in `changed` |
 | `{"type":"comments","workspaceId":"…","changed":["<ID>"]}` | The [discussion](#comments) of these work items changed, and with it their history, but nothing else about them. The viewer may view each |
 | `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
-| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items did at once, those that show them included, or messages were lost |
+| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items or pages did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
@@ -2031,7 +2081,7 @@ because no mail leaves the installation.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, status category, work item type, priority, estimation scale, cycle, module, work item template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, shared saved view, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -2040,7 +2090,7 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+project as `project_id`, the others as `folder_id` and `list_id`, of pages, such as `page.share` with a `page_id` and without the title, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
 `status_category.update` with a `category_id`, of work item types, priorities and labels, such as
 `work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of saved views, such as `saved_view.update` with a `view_id`, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup

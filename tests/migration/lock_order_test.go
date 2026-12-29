@@ -287,6 +287,41 @@ func testLockOrder(t *testing.T) {
 			}
 			s.requireTree(t, s.owner)
 		})
+		// Both change every page that the user owns below another one, and who was selected for it.
+		t.Run("the end of an account and a change of its pages", func(t *testing.T) {
+			s := a.newTeam(t, fmt.Sprintf("writing-host-%d", round))
+			p, _ := s.project(t, s.owner, "BOOK", "", 201, "")
+			other, _ := s.project(t, s.owner, "SHELF", "", 201, "")
+			for _, deletionFirst := range []bool{false, true} {
+				for name, change := range map[string]func(top wikiPage) (method, path, body string){
+					"move": func(top wikiPage) (method, path, body string) {
+						return "POST", "pages/" + top.ID + "/move", `{"updatedAt":"` + written(top.UpdatedAt) + `",` + inProject(other) + `}`
+					},
+					"share": func(top wikiPage) (method, path, body string) {
+						return "PUT", "pages/" + top.ID + "/sharing", `{"updatedAt":"` + written(top.UpdatedAt) + `","visibility":"inherited"}`
+					},
+				} {
+					id, author := s.member(t, fmt.Sprintf("writer-%s-%t-%d", name, deletionFirst, round))
+					top := s.newPage(t, s.owner, "Top", inProject(p))
+					s.share(t, s.owner, top, "restricted", []string{selecting(id, "page.edit")}, 200, "")
+					top = s.open(t, s.owner, top, 200, "")
+					var last wikiPage
+					for range 5 {
+						last = s.newPage(t, author, "Below", inPage(top))
+					}
+					method, path, body := change(top)
+					end, changing := request("DELETE", "users/"+id, "", a.token, 204), request(method, s.path(path), body, s.owner, 200)
+					if deletionFirst {
+						meet(t, "pages", last.ID, end, changing)
+					} else {
+						meet(t, "pages", last.ID, changing, end)
+					}
+					if got := s.open(t, s.owner, last, 200, ""); got.Owner != nil {
+						t.Errorf("%s: the page belongs to %+v, want nobody", name, got.Owner)
+					}
+				}
+			}
+		})
 		// The user is the author of what changes, and leads the project.
 		t.Run("the end of an account and a change of its work", func(t *testing.T) {
 			s := a.newTeam(t, fmt.Sprintf("changing-host-%d", round))

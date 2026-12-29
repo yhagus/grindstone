@@ -838,11 +838,54 @@ The nodes have the names and attributes of Tiptap 3.35.3 where it has them. A cl
 - `text` has `@…` for a mention, `…` for a page or work item and the `alt` of an image or video.
 
 Files of a page follow the rules of the [attachments](#attachments) of a work item, under `…/pages/{pageId}/attachments`. Seeing them needs
-`page.view`. Adding one needs `page.edit`, and `attachment.create` as well while the roles decide about the page. The audience of a private or restricted
-page replaces the roles, so there `page.edit` is enough. A file that is removed from the text stays with the page until its purge, because an
+`page.view`. Adding one needs `page.edit` or, for the [discussion](#discussions-of-pages), `page.comment`, and `attachment.create` as well while the roles decide
+about the page. The audience of a private or restricted page replaces the roles, so there the first is enough. A file that is removed from the text stays with the page until its purge, because an
 undo or an earlier version can bring it back.
 
 `resolvePageReferences` in `internal/biz/page_references.go` is the only way from an ID on a page to a name.
+
+#### Discussions of pages
+
+A page has the [discussion](#comments) of a work item, with [follow-ups](#follow-up-of-a-comment), under `/api/v1/workspaces/{workspaceId}/pages/{pageId}`: the same
+operations, bodies, replies and conflicts, from `GET …/comment-threads` to `POST …/comments/{commentId}/work-items`. These differ:
+
+- Everything needs `page.view`. Taking part, reacting and assigning need `page.comment`, where a work item asks for `comment.create`.
+- Moderating means to change or delete what others wrote, to pin, and to resolve the threads of others. While the roles decide about the page it needs `comment.moderate` there, and
+  on a private or restricted page `page.delete`. The owner of the page always may.
+- A page has no history, and its discussion leaves `updatedAt` alone. Only 409 `PROJECT_ARCHIVED` closes it.
+- A work item from a comment names a `sourcePage` with `id`, `title` and `comment` instead of a `sourceComment`, for whoever may view the page now.
+
+**Selected text.** `POST …/comments` with `"passage": {"start": "<Base64>", "end": "<Base64>"}` starts a thread about a selection. Each end is a position in the Yjs document of the
+page: the bytes of `Y.encodeRelativePosition`, in standard Base64. With y-prosemirror that is
+`Y.encodeRelativePosition(absolutePositionToRelativePosition(selection.from, fragment, mapping))`, and the same for `selection.to`. Create it only once the text is
+[saved](#writing-on-pages): 400 `VALIDATION_FAILED` on `passage` tells that the stored page has no text between the two.
+
+| Of `passage` in a thread | Meaning |
+| --- | --- |
+| `quote` | The first 1000 characters of what was selected. It stays whatever becomes of the page |
+| `place` | Where the text is now. Absent once it is gone |
+| `place.revision`, `place.from`, `place.to` | Positions in the `content` of that revision, as ProseMirror counts them |
+| `place.start`, `place.end` | The same as relative positions, for an open editor. They follow the text without another request |
+| `place.text` | The first 1000 characters of the passage as it is now |
+
+- A passage follows its text through edits before, inside and after it, by everybody and after a restart. Text beside it stays outside. When a part is deleted, the rest is the passage.
+- Yjs loses a position when an editor writes a block anew, which it does to split a paragraph, and when an earlier version comes back. Then the passage is
+  where its words stand with the same 32 characters before or after them. The [upkeep](#upkeep-of-pages) keeps these up to date and ties the passage to its new block. When the
+  words are gone, or stand in several such places, there is no `place`, until they come back.
+- `GET …/pages/{pageId}/passages/{passageId}` answers one passage alone. That of a thread has the ID of its first comment.
+- `POST …/pages/{pageId}/work-items` creates a work item from a selection, with the body of a [conversion](#follow-up-of-a-comment) and the `passage`. It needs `page.view` and what the
+  creation needs in the list, and leaves the page as it is. The `conversionKey` works as for a comment. The work item names the `sourcePage` with `id`, `title` and `passage`,
+  which has an `id` and the `quote`, for whoever may view the page now. The description gets nothing by itself, so that nobody copies the text for other readers by accident.
+
+**News.** `PUT …/pages/{pageId}/subscription` makes the caller follow a page, `DELETE` ends that, and `GET` tells `isFollowing`. All need `page.view`. Whoever creates a page, comments on it, is assigned
+to a comment or is mentioned there follows it already, unless they stopped. Followers hear of comments and resolved threads, and not of edits. The [inbox](#inbox) names the `page` instead of
+an `item`. The settings for the project of the page count.
+
+A mention in the text of a page tells the person once, although each keystroke is saved. The upkeep compares the mentions with those of its last round, and records a `page.mentioned` event for whoever the
+page mentions more often than before. So moving or splitting a block brings no news, and a second mention does. Removing a mention and writing it again after a round counts as a new one. The author is
+whoever wrote the node. A mention from a template or an earlier version has none. Whoever cannot open the page at that moment never hears of it.
+
+`internal/biz/subject.go` says what a work item and a page have in common here, and both share one use case, `CommentUsecase`. Their comments share the table `work_item_comments`.
 
 #### Page templates
 
@@ -1465,6 +1508,7 @@ reads those through the operations above, which apply its rights. Every message 
 | `{"type":"work_items","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | Work items changed. The viewer may view those in `changed`, and no longer those in `removed`, which moved, lost an assignee, or are in the Trash or purged |
 | `{"type":"pages","workspaceId":"…","changed":["<ID>"],"removed":["<ID>"]}` | [Pages](#pages) changed: their title, their place or what the viewer may do there. The viewer may view those in `changed`, and no longer those in `removed`. A page shows the titles of those above it, so read it again when one of its ancestors is in `changed` |
 | `{"type":"comments","workspaceId":"…","changed":["<ID>"]}` | The [discussion](#comments) of these work items changed, and with it their history, but nothing else about them. The viewer may view each |
+| `{"type":"page_comments","workspaceId":"…","changed":["<ID>"]}` | The same for the [discussion](#discussions-of-pages) of these pages |
 | `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
 | `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items or pages did at once, those that show them included, or messages were lost |
@@ -1472,7 +1516,7 @@ reads those through the operations above, which apply its rights. Every message 
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
   one, and one message can stand for several changes. After a reconnect, read everything again.
-- Whoever begins to [follow](#following-a-work-item) a work item or stops gets it in `changed`, in all of their connections. Nobody else does.
+- Whoever begins to [follow](#following-a-work-item) a work item or a page or stops gets it in `changed`, in all of their connections. Nobody else does.
 - Work items that get an estimate, or go into or out of a cycle or module, are in `changed`. A cycle that starts, closes or hands
   its work on is a `refresh`, because it changes what others count.
 - A work item is in `changed` as well when it shows another one that got a new title or key, went to the Trash or came back:
@@ -1650,8 +1694,8 @@ The paths follow `/api/v1/workspaces/{workspaceId}/work-items/{itemId}`.
 
 The description of a work item and the body of a comment are Markdown, and HTML in them is text. Two kinds of links have a meaning of their own:
 
-- `[@Ada](mention:<user ID>)` mentions somebody who can view the work item: a member with an enabled Staff identity whose roles reach it.
-- `[notes.txt](attachment:<attachment ID>)` refers to a completed file of the same work item.
+- `[@Ada](mention:<user ID>)` mentions somebody who can view the work item or page: a member with an enabled Staff identity.
+- `[notes.txt](attachment:<attachment ID>)` refers to a completed file of the same work item or page.
 
 A new reference that leads nowhere answers 400 `VALIDATION_FAILED` on `description` or `body`, whether or not what it names exists elsewhere. One in
 code, between backticks or in a fence, is only text, and one that the text had already may stay. An indented line is no code. A draft or template keeps any text, and the creation of the work item
@@ -1663,7 +1707,7 @@ other reference: the label in the text is only what its author wrote.
 
 #### Comments
 
-The discussion of a work item consists of threads: a comment with its replies, one level deep. The paths follow
+The discussion of a work item consists of threads: a comment with its replies, one level deep. [Pages](#discussions-of-pages) have the same. The paths follow
 `/api/v1/workspaces/{workspaceId}/work-items/{workItemId}`. Everything needs `work_item.view` there as well.
 
 | Operation | Permission | Does |
@@ -1736,10 +1780,10 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | --- | --- |
 | `assigned_item` | Whoever is newly assigned to a work item |
 | `assigned_comment` | Whoever a comment is newly assigned to |
-| `mention` | Whoever a comment or description newly mentions |
-| `reply` | Those who wrote in the thread and follow the work item |
+| `mention` | Whoever a comment, a description or the text of a page newly mentions |
+| `reply` | Those who wrote in the thread and follow the work item or page |
 | `status` | Those who follow a work item that got another status |
-| `subscribed` | Those who follow a work item, for any other change, comment or resolved thread |
+| `subscribed` | Those who follow a work item, for any other change, comment or resolved thread, and those who follow a page for the last two |
 | `reminder` | Whoever set a [reminder](#reminders) for themselves |
 | `due` | Whoever is assigned to an open work item, when its due date [comes near](#approaching-due-dates) |
 
@@ -1755,17 +1799,17 @@ One event gives one person at most one notification, of the most specific kind t
 
 - The views are `all`, `unread`, `mentions`, `replies`, `assigned_comments`, `assigned_work_items`, `reminders`, `snoozed` and `archived`. Only the last two hold what is
   set aside. A snooze ends by itself, and the notification comes back as the newest one.
-- An entry has the notifications of the view about one thread, or the others about one work item, or one reminder: `count` of them, `unreadCount` and the latest 5. `groupKeys`
+- An entry has the notifications of the view about one thread, or the others about one work item or page, or one reminder: `count` of them, `unreadCount` and the latest 5. `groupKeys`
   concern the ones in `view`, so name `archived` to bring an entry back.
 - `asOf` is the moment up to which a list and its further pages reach. Send it as `until`, and what arrived later stays as it is.
 - A change ignores what the caller does not find, and answers the new counts. Work items, assignments and discussions stay as they are, and so does everybody else's inbox.
 - A notification stores only what it is about. The key, title, names and `excerpt` are those of now, and the change names only fields that the caller may view.
   Without access to the source the notification is in no list and no count, except a [reminder](#reminders), which stays without its source. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
-  work item or the membership.
+  work item or page, or the membership. A mention without a `comment` is in the text of the `page`.
 - The access counts at the delivery as well: whoever has none then gets nothing, also not later.
 - Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. The [notification settings](#notification-settings)
   of the recipient decide there where it goes.
-- Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `comments` and `refresh`, which can change what an entry shows or whether it is there.
+- Clients read the inbox again after an `inbox` [message](#live-updates), and after `work_items`, `pages`, `comments`, `page_comments` and `refresh`, which can change what an entry shows or whether it is there.
 
 #### Reminders
 
@@ -1778,7 +1822,7 @@ A member can remind themselves of something in a workspace. Workers put the remi
 | `PATCH …/reminders/{reminderId}` | Changes the given members. `"source": {}` ends the link |
 | `DELETE …/reminders/{reminderId}` | Cancels one |
 
-- `note` is plain text of up to 1,000 characters. It and `source` are optional. A source is a work item that the caller may view, or a comment of it with both IDs.
+- `note` is plain text of up to 1,000 characters. It and `source` are optional. A source is a work item or a page that the caller may view, with `itemId` or `pageId`, or a comment of it with both IDs.
   Any other one answers 400 `VALIDATION_FAILED` on `source`, whether it exists or not.
 - `localTime` counts in `timeZone`, and `remindAt` is the moment that the two mean. It has to be yet to come. Of a time that a clock change repeats the first one counts.
   One that it skips counts as much later as the clock moves: when it goes from 02:00 to 03:00, 02:30 becomes 03:30, while `localTime` stays 02:30.
@@ -1788,13 +1832,13 @@ A member can remind themselves of something in a workspace. Workers put the remi
 - The access to the source counts at the creation and at every read, so also when the reminder arrives. While the caller has none, or it is in the [Trash](#trash) or deleted, `source`
   has only its `kind` and `"isAvailable": false`, without an ID, key, title or excerpt. The reminder still arrives and counts, and its owner keeps the note and the time,
   because these are their own words. The rest returns with the access.
-- In the inbox a notification of the kind `reminder` holds the `reminder`, and has no `item`, `comment` or `excerpt` of its own. Each one is an entry by itself.
+- In the inbox a notification of the kind `reminder` holds the `reminder`, and has no `item`, `page`, `comment` or `excerpt` of its own. Each one is an entry by itself.
 - Once a reminder arrived, a change or cancellation answers 409 `REMINDER_DELIVERED`. Snooze or archive its notification instead.
 - Reminders end with the membership. While the Staff identity of their owner is disabled they wait, and arrive once it is enabled.
 
 Every `REMINDER_DISPATCH_INTERVAL` each worker looks in PostgreSQL for reminders that are due. It locks the workspace, looks again, and stores the notification and the end of the
 reminder in one transaction. So a reminder arrives once with any number of workers and after a crash, one that was due during a downtime arrives late, and one that was changed or
-cancelled before never arrives at the former time. A page will be a third kind of source: `ReminderSourceKind` in `internal/biz/reminder.go` names the places to extend.
+cancelled before never arrives at the former time. For another kind of source `ReminderSourceKind` in `internal/biz/reminder.go` names the places to extend.
 
 #### Notification settings
 
@@ -2741,7 +2785,7 @@ deletion and never expires. `jobs_total` counts the tasks as `trash_purge`.
 ### Upkeep of pages
 
 Every `PAGE_UPKEEP_INTERVAL` a worker looks in PostgreSQL for [pages](#writing-on-pages) with new edits and hands their IDs to Redis. The task
-brings the text for searches up to date. Once a page has `PAGE_COMPACT_AFTER` edits, it also joins them into a snapshot, after it checked
+brings the text for searches up to date, tells whom the page newly [mentions](#discussions-of-pages), and notes where the passages of threads and work items are. Once a page has `PAGE_COMPACT_AFTER` edits, it also joins them into a snapshot, after it checked
 that the snapshot has the same content. People can write meanwhile. A repeated task does no harm, and a lost one is replaced in the next round.
 Joining drops deleted text for good, and `revision` stays. `jobs_total` counts the tasks as `page_upkeep`.
 

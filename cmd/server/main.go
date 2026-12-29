@@ -167,7 +167,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Pages: pages, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Pages: pages, PageVersions: &service.PageVersionService{Versions: biz.PageVersionUsecase{Repo: store, Contents: contents, Audit: audit}}, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		presence := data.NewPresence(cache, logger)
@@ -253,7 +253,11 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	upkeep := &biz.PageUpkeep{Repo: store, Contents: contents, CompactAfter: int(cfg.PageCompactAfter), Logger: logger, Jobs: jobs}
 	keeper := &biz.PageKeeper{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.PageUpkeepIntervalSeconds) * time.Second}
-	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge, SettlePage: upkeep.Settle}, []server.Dispatcher{dispatcher, cleaner, reminders, notifications, keeper}
+	policy := biz.PageVersionPolicy{After: time.Duration(cfg.PageVersionAfterSeconds) * time.Second, AfterEdits: int(cfg.PageVersionAfterEdits)}
+	versions := &biz.PageVersionKeeper{Repo: store, Contents: contents, Policy: policy, Logger: logger, Jobs: jobs}
+	versioner := &biz.PageVersionDispatcher{Repo: store, Queue: queue, Policy: policy, Logger: logger,
+		Interval: time.Duration(cfg.PageVersionIntervalSeconds) * time.Second}
+	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge, SettlePage: upkeep.Settle, KeepVersions: versions.Keep}, []server.Dispatcher{dispatcher, cleaner, reminders, notifications, keeper, versioner}
 	if cfg.ValidateStorage() == nil {
 		files := &biz.FileCleanup{Repo: store, Files: storage.New(cfg), Logger: logger, Jobs: jobs,
 			OrphanAge: orphanAge(cfg)}

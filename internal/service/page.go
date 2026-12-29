@@ -49,12 +49,21 @@ func (s *PageService) GetPageContent(ctx context.Context, in *v1.GetPageContentR
 	if err != nil {
 		return nil, err
 	}
-	encoded, err := json.Marshal(found.Content)
+	content, err := pageNodeView(found.Content)
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.PageContentView{Revision: int32(found.Revision), Content: &structpb.Struct{}, Text: found.Content.PlainText()}
-	return out, protojson.Unmarshal(encoded, out.Content)
+	return &v1.PageContentView{Revision: int32(found.Revision), Content: content, Text: found.Content.PlainText()}, nil
+}
+
+// pageNodeView returns the node in the JSON form of the editor.
+func pageNodeView(n biz.PageNode) (*structpb.Struct, error) {
+	encoded, err := json.Marshal(n)
+	if err != nil {
+		return nil, err
+	}
+	view := &structpb.Struct{}
+	return view, protojson.Unmarshal(encoded, view)
 }
 
 func (s *PageService) UpdatePage(ctx context.Context, in *v1.UpdatePageRequest) (*v1.PageView, error) {

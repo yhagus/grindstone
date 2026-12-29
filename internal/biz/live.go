@@ -176,7 +176,7 @@ const (
 	// LiveComments names work items whose discussion to read again. Nothing else about them
 	// changed.
 	LiveComments LiveEventKind = "comments"
-	// LivePages names pages to read again, whose content, place or rights changed for the viewer.
+	// LivePages names pages to read again, whose title, place, versions or rights changed for the viewer.
 	LivePages LiveEventKind = "pages"
 	// LiveInbox says that the notifications or the reminders of the viewer changed. Nobody else gets it.
 	LiveInbox LiveEventKind = "inbox"

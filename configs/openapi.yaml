@@ -1348,6 +1348,54 @@ openapiOptions:
           Reads what is on a page, with every edit that an editor was told is stored. Needs page.view. Answers 404 NOT_FOUND for a
           page that the caller may not view, like an unknown one. Edits go through the WebSocket at the same address with /live
           in place of /content, which README.md describes.
+    - method: api.workspace.v1.PageVersionService.ListPageVersions
+      option:
+        description: >-
+          Lists the versions of a page, the latest first. Needs page.view, like everything that reads versions. Answers 404
+          NOT_FOUND for a page that the caller may not view, like an unknown one. A version has a name, repeats an earlier one, or
+          was made by the application some time after an edit. authors wrote on the page since the version before.
+    - method: api.workspace.v1.PageVersionService.CreatePageVersion
+      option:
+        description: >-
+          Names what is on the page now, with every edit that an editor was told is stored. The latest version gets the name when it
+          holds the same, and a new one otherwise. A repeated request changes nothing. Needs page.edit. Fails with 409
+          PAGE_VERSION_NAMED when the latest version holds the same under another name, and with 409 PROJECT_ARCHIVED.
+        responses:
+          "201": {description: The version has the name., schema: {jsonSchema: {ref: .api.workspace.v1.PageVersionView}}}
+    - method: api.workspace.v1.PageVersionService.GetPageVersion
+      option: {description: Shows a version with what was on the page. Needs page.view.}
+    - method: api.workspace.v1.PageVersionService.UpdatePageVersion
+      option:
+        description: >-
+          Gives a version another name, or takes it away with an empty one. Its retention begins then, unless it is the latest.
+          Needs page.edit. Fails with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageVersionService.DeletePageVersion
+      option:
+        description: Removes a version for good. The page and its other versions stay as they are. Needs page.delete. Fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "204": {description: It is gone.}
+    - method: api.workspace.v1.PageVersionService.RestorePageVersion
+      option:
+        description: >-
+          Makes the content of a version current, as one more change that everybody who has the page open receives. Answers with the
+          new version that holds it. What was on the page before stays as the version before that. A page that has the
+          content already stays as it is, so a repeated request answers as the first one did. Needs page.edit. Fails with 409
+          PAGE_CHANGED when the page has another revision than the given one, with 409 PAGE_VERSION_UNUSABLE when a page cannot
+          hold the content any more, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageVersionService.ComparePageVersions
+      option:
+        description: >-
+          Says block by block what changed from one version to another, or to the page as it is now, and word by word within
+          a changed text. Tables, lists and other nested blocks are compared inside. Needs page.view. Very long pages that
+          differ much get a simplified answer.
+    - method: api.workspace.v1.PageVersionService.GetPageVersionSettings
+      option: {description: "How many days the workspace keeps page versions without a name. Answers 404 NOT_FOUND to anyone who is not a member."}
+    - method: api.workspace.v1.PageVersionService.UpdatePageVersionSettings
+      option:
+        description: >-
+          Changes how many days the workspace keeps page versions without a name, after a later one replaced them as the
+          latest. It counts for existing versions too. The latest version and those with a name stay. Needs workspace.update
+          in the whole workspace.
     - method: api.workspace.v1.PageService.UpdatePage
       option:
         description: >-
@@ -2131,6 +2179,30 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.PageContentView
       option: {jsonSchema: {required: [revision, content, text]}}
+    - message: api.workspace.v1.PageVersionView
+      option: {jsonSchema: {required: [id, revision, kind, authors, createdAt]}}
+    - message: api.workspace.v1.PageVersionView.Author
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.PageVersionView.Source
+      option: {jsonSchema: {required: [createdAt]}}
+    - message: api.workspace.v1.PageVersionContentView
+      option: {jsonSchema: {required: [version, content, text]}}
+    - message: api.workspace.v1.PageComparison
+      option: {jsonSchema: {required: [from, toRevision, blocks, simplified]}}
+    - message: api.workspace.v1.PageBlockChange
+      option: {jsonSchema: {required: [change, node, children, text]}}
+    - message: api.workspace.v1.PageTextChange
+      option: {jsonSchema: {required: [change, node]}}
+    - message: api.workspace.v1.PageVersionSettings
+      option: {jsonSchema: {required: [retentionDays]}}
+    - message: api.workspace.v1.ListPageVersionsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.CreatePageVersionRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.UpdatePageVersionRequest
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.UpdatePageVersionSettingsRequest
+      option: {jsonSchema: {required: [retentionDays]}}
     - message: api.workspace.v1.PageView
       option:
         jsonSchema: {required: [id, projectId, parentKind, parentId, title, icon, visibility, permissions, ancestors, createdAt, updatedAt]}
@@ -2511,6 +2583,14 @@ openapiOptions:
       option: {description: "Every feature once, in the new order. One that is not available yet can be set in advance."}
     - field: api.workspace.v1.PageContentView.content
       option: {description: 'The document as the editor reads it: type is "doc" and content holds the blocks.'}
+    - field: api.workspace.v1.PageVersionView.kind
+      option: {enum: [automatic, named, restored]}
+    - field: api.workspace.v1.PageVersionContentView.content
+      option: {description: "The document as PageContentView has it."}
+    - field: api.workspace.v1.PageBlockChange.change
+      option: &pageChange {enum: [unchanged, added, removed, changed]}
+    - field: api.workspace.v1.PageTextChange.change
+      option: *pageChange
     - field: api.workspace.v1.PageView.permissions
       option: &pagePermission {enum: [page.view, page.create, page.comment, page.edit, page.share, page.delete]}
     - field: api.workspace.v1.Tree.Page.permissions
@@ -3173,6 +3253,22 @@ openapiOptions:
       option: {description: The updatedAt of the page that the change started from. Send it exactly as received.}
     - field: api.workspace.v1.MovePageRequest.before_id
       option: {description: The ID of the page at the destination that this one goes before. Absent for the last place., format: uuid}
+    - field: api.workspace.v1.CreatePageVersionRequest.name
+      option: *name
+    - field: api.workspace.v1.UpdatePageVersionRequest.name
+      option: {maxLength: 200, description: Empty to remove the name.}
+    - field: api.workspace.v1.RestorePageVersionRequest.revision
+      option: {minimum: 0, description: The revision of the page that the caller decided on. Without it the version replaces whatever is there.}
+    - field: api.workspace.v1.UpdatePageVersionSettingsRequest.retention_days
+      option: {minimum: 1, maximum: 3650, description: Days of 24 hours.}
+    - field: api.workspace.v1.ListPageVersionsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListPageVersionsRequest.limit
+      option: {description: Versions per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.ComparePageVersionsRequest.from
+      option: {format: uuid, description: The ID of the earlier version.}
+    - field: api.workspace.v1.ComparePageVersionsRequest.to
+      option: {format: uuid, description: The ID of the later version. Without it the page as it is now.}
     - field: api.workspace.v1.ListPagesRequest.query
       option: {description: Text anywhere in the title. Every page without it.}
     - field: api.workspace.v1.ListPagesRequest.page
@@ -4708,6 +4804,52 @@ openapiOptions:
     - field: api.workspace.v1.VisitPageRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.VisitPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.PageVersionView.id
+      option: *uuid
+    - field: api.workspace.v1.PageVersionView.Author.id
+      option: *uuid
+    - field: api.workspace.v1.PageVersionView.Source.id
+      option: *uuid
+    - field: api.workspace.v1.ListPageVersionsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPageVersionsRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageVersionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreatePageVersionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageVersionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageVersionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageVersionRequest.version_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageVersionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageVersionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageVersionRequest.version_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageVersionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageVersionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.DeletePageVersionRequest.version_id
+      option: *uuid
+    - field: api.workspace.v1.RestorePageVersionRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RestorePageVersionRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.RestorePageVersionRequest.version_id
+      option: *uuid
+    - field: api.workspace.v1.ComparePageVersionsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ComparePageVersionsRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.GetPageVersionSettingsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdatePageVersionSettingsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.DeletePageRequest.workspace_id
       option: *uuid

@@ -422,7 +422,9 @@ func testPageVersionRetention(t *testing.T, a identityAdmin) {
 	if got := s.versions(t, s.page, "").Items[1].ExpiresAt; got == nil || time.Until(*got).Round(time.Minute) != 10*time.Minute {
 		t.Errorf("the version expires at %v, want in 10 minutes", got)
 	}
+	viewer := watch(t, a.base, s.member, s.w.ID)
 	startServer(t, append([]string{"PAGE_VERSION_INTERVAL=1s"}, generousLimits...)...)
+	viewer.expectPages(t, s.team, []wikiPage{s.page}, nil)
 	support.Poll(t, liveLimit, "the cleanup", func() bool { return s.versions(t, s.page, "").Total < 5 })
 	want := []string{`restored "" 5 by versions-retention: A`, `automatic "" 4 by versions-retention: AC`, `automatic "" 2 by versions-retention: AB`, `named "A" 1 by versions-retention: A`}
 	s.requireVersions(t, s.page, want...)

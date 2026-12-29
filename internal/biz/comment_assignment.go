@@ -22,7 +22,7 @@ type CommentAssignment struct {
 // assignmentWriter changes the assignments of comments.
 type assignmentWriter interface {
 	// SaveCommentAssignment stores a as the only assignment of c, and makes the assignee follow the
-	// work item unless they stopped before.
+	// work item or page unless they stopped before.
 	SaveCommentAssignment(ctx context.Context, c Comment, a CommentAssignment) error
 	// CompleteCommentAssignment stores since when the assignment of c is done, nil for an open one.
 	CompleteCommentAssignment(ctx context.Context, c Comment, at *time.Time) error
@@ -33,20 +33,20 @@ type assignmentWriter interface {
 // followsUp reports whether the actor may complete the assignment of c and create work items
 // from c: whoever may comment, and the assignee also without that.
 func (d discussion) followsUp(c Comment) bool {
-	return d.creates() || c.Assignment != nil && c.Assignment.Assignee.ID == d.actor.UserID
+	return d.creates || c.Assignment != nil && c.Assignment.Assignee.ID == d.actor.UserID
 }
 
 // Assign makes the user with assigneeID the one who follows up the comment with id, instead of
 // whoever it was before. Repeating it changes nothing, also a completed assignment. It needs
 // CreateComment. It returns CommentAssigneeIneligible for anybody but a member with an
-// enabled Staff identity who may view the work item, without telling why.
-func (uc CommentUsecase) Assign(ctx context.Context, actor Actor, workspaceID, itemID, id, assigneeID string) (ReachedComment, error) {
+// enabled Staff identity who may view the subject, without telling why.
+func (uc CommentUsecase) Assign(ctx context.Context, actor Actor, workspaceID string, on Subject, id, assigneeID string) (ReachedComment, error) {
 	assigneeID = strings.ToLower(assigneeID)
-	return uc.changeAssignment(ctx, actor, workspaceID, itemID, id, named(assigneeID), func(w WorkItemWriter, d discussion, c Comment) error {
-		if err := d.require(ctx, w, d.creates()); err != nil {
+	return uc.changeAssignment(ctx, actor, workspaceID, on, id, named(assigneeID), func(w WorkItemWriter, d discussion, c Comment) error {
+		if err := d.require(ctx, w, d.creates); err != nil {
 			return err
 		}
-		eligible, err := mentionable(ctx, w, d.item, []string{assigneeID})
+		eligible, err := mentionable(ctx, w, d.about, []string{assigneeID})
 		if err != nil {
 			return err
 		}
@@ -65,29 +65,29 @@ func (uc CommentUsecase) Assign(ctx context.Context, actor Actor, workspaceID, i
 		if err := uc.announce(ctx, w, CommentAssignedEvent, event); err != nil {
 			return err
 		}
-		return uc.Items.recordItemActivity(ctx, w, CommentAssigned, d.item, actor, nil)
+		return uc.tellHistory(ctx, w, CommentAssigned, d)
 	})
 }
 
 // Unassign ends the assignment of the comment with id. Without one it changes nothing. It needs
 // CreateComment.
-func (uc CommentUsecase) Unassign(ctx context.Context, actor Actor, workspaceID, itemID, id string) (ReachedComment, error) {
-	return uc.changeAssignment(ctx, actor, workspaceID, itemID, id, nil, func(w WorkItemWriter, d discussion, c Comment) error {
-		if err := d.require(ctx, w, d.creates()); err != nil || c.Assignment == nil {
+func (uc CommentUsecase) Unassign(ctx context.Context, actor Actor, workspaceID string, on Subject, id string) (ReachedComment, error) {
+	return uc.changeAssignment(ctx, actor, workspaceID, on, id, nil, func(w WorkItemWriter, d discussion, c Comment) error {
+		if err := d.require(ctx, w, d.creates); err != nil || c.Assignment == nil {
 			return err
 		}
 		if err := w.DeleteCommentAssignment(ctx, c); err != nil {
 			return err
 		}
-		return uc.Items.recordItemActivity(ctx, w, CommentUnassigned, d.item, actor, nil)
+		return uc.tellHistory(ctx, w, CommentUnassigned, d)
 	})
 }
 
 // CompleteAssignment marks the assignment of the comment with id as done, or as open again.
 // Repeating either changes nothing. It needs CreateComment or to be the assignee, and returns
 // NotFound for a comment that nobody is assigned to.
-func (uc CommentUsecase) CompleteAssignment(ctx context.Context, actor Actor, workspaceID, itemID, id string, completed bool) (ReachedComment, error) {
-	return uc.changeAssignment(ctx, actor, workspaceID, itemID, id, nil, func(w WorkItemWriter, d discussion, c Comment) error {
+func (uc CommentUsecase) CompleteAssignment(ctx context.Context, actor Actor, workspaceID string, on Subject, id string, completed bool) (ReachedComment, error) {
+	return uc.changeAssignment(ctx, actor, workspaceID, on, id, nil, func(w WorkItemWriter, d discussion, c Comment) error {
 		if err := d.require(ctx, w, d.followsUp(c)); err != nil {
 			return err
 		}
@@ -105,14 +105,14 @@ func (uc CommentUsecase) CompleteAssignment(ctx context.Context, actor Actor, wo
 		if err := w.CompleteCommentAssignment(ctx, c, at); err != nil {
 			return err
 		}
-		return uc.Items.recordItemActivity(ctx, w, kind, d.item, actor, nil)
+		return uc.tellHistory(ctx, w, kind, d)
 	})
 }
 
 // changeAssignment has change work on the comment with id, with the actor and the other users
 // locked, and returns the comment as it is then.
-func (uc CommentUsecase) changeAssignment(ctx context.Context, actor Actor, workspaceID, itemID, id string, others []string, change func(w WorkItemWriter, d discussion, c Comment) error) (saved ReachedComment, err error) {
-	err = uc.change(ctx, actor, newCommentAttempt(AuditCommentAssign, workspaceID, itemID, id), itemID, others, func(w WorkItemWriter, d discussion) error {
+func (uc CommentUsecase) changeAssignment(ctx context.Context, actor Actor, workspaceID string, on Subject, id string, others []string, change func(w WorkItemWriter, d discussion, c Comment) error) (saved ReachedComment, err error) {
+	err = uc.change(ctx, actor, newCommentAttempt(AuditCommentAssign, workspaceID, on, id), on, others, func(w WorkItemWriter, d discussion) error {
 		c, err := d.comment(ctx, w, id, false)
 		if err != nil {
 			return err
@@ -133,7 +133,7 @@ func (uc CommentUsecase) changeAssignment(ctx context.Context, actor Actor, work
 func (n Notifier) commentAssigned(ctx context.Context, eventID string, about CommentEvent) error {
 	var c Comment
 	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) (err error) {
-		c, err = r.Comment(ctx, about.WorkspaceID, about.ItemID, about.CommentID)
+		c, err = r.Comment(ctx, about.WorkspaceID, about.subject(), about.CommentID)
 		return err
 	})
 	if err != nil || c.Assignment == nil || c.Assignment.Assignee.ID != about.AssigneeID || c.Assignment.CompletedAt != nil {
@@ -143,10 +143,12 @@ func (n Notifier) commentAssigned(ctx context.Context, eventID string, about Com
 }
 
 // SourceComment is the comment from which a work item was created. The comment may be deleted
-// while its place in the thread is there.
+// while its place in the thread is there. It is on the work item Item or the page Page, and the
+// other one is empty.
 type SourceComment struct {
 	ID, ThreadID string
 	Item         ItemReference
+	Page         NamedReference
 }
 
 // ConvertedItem is a work item that was created from a comment.
@@ -158,7 +160,7 @@ type conversionReader interface {
 	// first. It does not ask whether anybody may view them.
 	ConvertedItems(ctx context.Context, commentIDs []string) ([]ConvertedItem, error)
 	// CommentSource returns the comment from which the work item with id was created, or nil. Of its
-	// work item it only tells the ID.
+	// work item or page it only tells the ID.
 	CommentSource(ctx context.Context, workspaceID, id string) (*SourceComment, error)
 }
 
@@ -182,7 +184,7 @@ func (d discussion) convertedItems(ctx context.Context, r discussionReader, comm
 	for n, c := range converted {
 		ids[n] = c.ItemID
 	}
-	visible, err := r.ItemReferences(ctx, d.actor, d.item.WorkspaceID, canonicalIDs(ids))
+	visible, err := r.ItemReferences(ctx, d.actor, d.about.within(), canonicalIDs(ids))
 	if err != nil {
 		return nil, err
 	}
@@ -196,11 +198,19 @@ func (d discussion) convertedItems(ctx context.Context, r discussionReader, comm
 }
 
 // sourceComment returns the comment from which i was created, or nil without one or when the
-// actor may not view its work item now.
+// actor may not view its work item or page now.
 func (i ReachedWorkItem) sourceComment(ctx context.Context, r itemDetailReader, actor Actor) (*SourceComment, error) {
 	source, err := r.CommentSource(ctx, i.WorkspaceID, i.ID)
 	if err != nil || source == nil {
 		return nil, err
+	}
+	if source.Page.ID != "" {
+		pages, err := visiblePages(ctx, r, actor, i.WorkspaceID, []string{source.Page.ID})
+		if err != nil || len(pages) == 0 {
+			return nil, err
+		}
+		source.Page.Name = pages[0].Title
+		return source, nil
 	}
 	visible, err := r.ItemReferences(ctx, actor, i.WorkspaceID, []string{source.Item.ID})
 	if err != nil || len(visible) == 0 {
@@ -221,10 +231,10 @@ func (i ReachedWorkItem) sourceComment(ctx context.Context, r itemDetailReader, 
 // comment and CreateComment, or to be the assignee, besides what the creation needs. It leaves
 // the assignment, the thread and every notification as they are, and changes nothing at all
 // when it fails.
-func (uc CommentUsecase) Convert(ctx context.Context, actor Actor, workspaceID, itemID, id, key string, n NewWorkItem) (converted ReachedWorkItem, err error) {
+func (uc CommentUsecase) Convert(ctx context.Context, actor Actor, workspaceID string, on Subject, id, key string, n NewWorkItem) (converted ReachedWorkItem, err error) {
 	n, key = n.canonicalized(), strings.ToLower(key)
 	n.losesReferences = true
-	attempt := newCommentAttempt(AuditCommentConvert, workspaceID, itemID, id)
+	attempt := newCommentAttempt(AuditCommentConvert, workspaceID, on, id)
 	attempt.Details["list_id"] = n.ListID
 	defer func() { uc.Items.auditRefusal(ctx, attempt.AuditEvent, err) }()
 	if err := requireBounded(n.CustomFields); err != nil {
@@ -235,7 +245,7 @@ func (uc CommentUsecase) Convert(ctx context.Context, actor Actor, workspaceID, 
 		if err != nil {
 			return err
 		}
-		d, err := openDiscussion(ctx, w, actor, workspace.ID, itemID)
+		d, err := uc.open(ctx, w, actor, workspace.ID, on)
 		if err != nil {
 			return err
 		}
@@ -265,7 +275,7 @@ func (uc CommentUsecase) Convert(ctx context.Context, actor Actor, workspaceID, 
 		if err := w.InsertConversion(ctx, c, key, created.ID); err != nil {
 			return err
 		}
-		if err := uc.Items.recordItemActivity(ctx, w, CommentConverted, d.item, actor, nil); err != nil {
+		if err := uc.tellHistory(ctx, w, CommentConverted, d); err != nil {
 			return err
 		}
 		converted, err = created.detailed(ctx, w, actor)

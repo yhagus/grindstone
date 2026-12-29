@@ -201,16 +201,26 @@ func (s *Store) CompactPage(ctx context.Context, pageID string, former int64, sn
 }
 
 // SettlePage implements biz.PageUpkeepRepo.
-func (s *Store) SettlePage(ctx context.Context, pageID string, revision int64, text string) error {
+func (s *Store) SettlePage(ctx context.Context, page biz.SettledPage, follow func(biz.PageSettler, string) error) error {
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// The document comes first, as everywhere. A later update keeps it unsettled.
-		if err := tx.Exec("UPDATE page_documents SET unsettled = false WHERE page_id = ? AND revision = ?", pageID, revision).Error; err != nil {
+		// The document comes first, as everywhere, and its lock keeps other workers away.
+		var workspaces []string
+		if err := tx.Raw("SELECT workspace_id FROM page_documents WHERE page_id = ? FOR UPDATE", page.ID).Scan(&workspaces).Error; err != nil || len(workspaces) == 0 {
 			return err
 		}
-		return tx.Exec(`INSERT INTO page_texts (page_id, workspace_id, revision, text)
-			SELECT page_id, workspace_id, CAST(? AS bigint), CAST(? AS text) FROM page_documents WHERE page_id = ?
+		// A later update keeps it unsettled.
+		if err := tx.Exec("UPDATE page_documents SET unsettled = false WHERE page_id = ? AND revision = ?", page.ID, page.Revision).Error; err != nil {
+			return err
+		}
+		// Whoever is mentioned on a page that is settled for the first time does not know of it yet.
+		settled := tx.Exec(`INSERT INTO page_texts (page_id, workspace_id, revision, text, mentions_known)
+			SELECT page_id, workspace_id, CAST(? AS bigint), CAST(? AS text), true FROM page_documents WHERE page_id = ?
 			ON CONFLICT (page_id) DO UPDATE SET revision = excluded.revision, text = excluded.text WHERE page_texts.revision < excluded.revision`,
-			revision, text, pageID).Error
+			page.Revision, page.Text, page.ID)
+		if settled.Error != nil || settled.RowsAffected == 0 {
+			return settled.Error
+		}
+		return follow(workspaceWriter{tx}, workspaces[0])
 	})
 	if errors.Is(err, gorm.ErrForeignKeyViolated) {
 		return nil // The page was purged meanwhile.

@@ -297,7 +297,11 @@ func (w workspaceWriter) InsertPage(ctx context.Context, p biz.Page) error {
 		row.AudienceID = &p.Audience.PageID
 	}
 	recordOf(w.tx).notePages(p.ID)
-	return w.tx.WithContext(ctx).Create(&row).Error
+	tx := w.tx.WithContext(ctx)
+	if err := tx.Create(&row).Error; err != nil {
+		return err
+	}
+	return follow(tx, p.WorkspaceID, biz.Subject{PageID: p.ID}, p.OwnerID)
 }
 
 // UpdatePage implements biz.PageWriter.

@@ -1,0 +1,324 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/comment.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// PageCommentService holds the discussions of the pages of a workspace, as CommentService does those of
+// its work items, and what else leads from the text of a page to work and to news.
+service PageCommentService {
+  rpc ListPageCommentThreads(ListPageCommentThreadsRequest) returns (ListCommentThreadsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comment-threads"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // GetPageCommentThread shows the thread of any comment, with the replies around it.
+  rpc GetPageCommentThread(GetPageCommentThreadRequest) returns (CommentThread) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/thread"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListPageCommentReplies(ListPageCommentRepliesRequest) returns (CommentReplies) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/replies"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // CreatePageComment starts a thread or replies in one.
+  rpc CreatePageComment(CreatePageCommentRequest) returns (CommentView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdatePageComment(UpdatePageCommentRequest) returns (CommentView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeletePageComment(DeletePageCommentRequest) returns (DeletePageCommentResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc AddPageCommentReaction(AddPageCommentReactionRequest) returns (CommentView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/reactions/{reaction}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc RemovePageCommentReaction(RemovePageCommentReactionRequest) returns (CommentView) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/reactions/{reaction}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc PinPageCommentThread(PinPageCommentThreadRequest) returns (CommentThread) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/pin"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UnpinPageCommentThread(UnpinPageCommentThreadRequest) returns (CommentThread) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/pin"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ResolvePageCommentThread(ResolvePageCommentThreadRequest) returns (CommentThread) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/resolution"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ReopenPageCommentThread(ReopenPageCommentThreadRequest) returns (CommentThread) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/resolution"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // AssignPageComment asks one person to follow a comment up, instead of whoever was asked before.
+  rpc AssignPageComment(AssignPageCommentRequest) returns (CommentView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/assignment" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UnassignPageComment(UnassignPageCommentRequest) returns (CommentView) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/assignment"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // CompletePageCommentAssignment says that the follow-up is done, whatever becomes of the thread.
+  rpc CompletePageCommentAssignment(CompletePageCommentAssignmentRequest) returns (CommentView) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/assignment/completion"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ReopenPageCommentAssignment(ReopenPageCommentAssignmentRequest) returns (CommentView) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/assignment/completion"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ConvertPageComment creates a work item from a comment, once for each conversion key.
+  rpc ConvertPageComment(ConvertPageCommentRequest) returns (WorkItemView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/comments/{comment_id}/work-items" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // CreatePageWorkItem creates a work item from a selected text of the page, once for each conversion key.
+  rpc CreatePageWorkItem(CreatePageWorkItemRequest) returns (WorkItemView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/work-items" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // GetPagePassage tells where the text is to which a thread or a work item refers.
+  rpc GetPagePassage(GetPagePassageRequest) returns (PagePassage) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/passages/{passage_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetPageSubscription(GetPageSubscriptionRequest) returns (PageSubscription) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/subscription"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc FollowPage(FollowPageRequest) returns (PageSubscription) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/subscription"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UnfollowPage(UnfollowPageRequest) returns (PageSubscription) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/subscription"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// PageSelection is a selected text of a page between two positions, each as Y.encodeRelativePosition
+// writes it for the document of the page.
+message PageSelection {
+  bytes start = 1 [(buf.validate.field).bytes = {min_len: 1 max_len: 100}];
+  bytes end = 2 [(buf.validate.field).bytes = {min_len: 1 max_len: 100}];
+}
+// PageSubscription is whether the caller follows a page.
+message PageSubscription { bool is_following = 1; }
+
+message ListPageCommentThreadsRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  // next_cursor of the page before.
+  optional string cursor = 3 [(buf.validate.field).string.max_len = 500];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message GetPageCommentThreadRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+}
+message ListPageCommentRepliesRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  // The comment that started the thread.
+  string comment_id = 3;
+  // previous_cursor or next_cursor of other replies. Without it the oldest ones.
+  optional string cursor = 4 [(buf.validate.field).string.max_len = 500];
+  optional int32 limit = 5 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message CreatePageCommentRequest {
+  option (buf.validate.message).cel = {
+    id: "page_comment.passage"
+    message: "name no passage in a reply"
+    expression: "!has(this.passage) || !has(this.thread_id)"
+  };
+  string workspace_id = 1;
+  string page_id = 2;
+  string body = 3 [(buf.validate.field).string = {min_len: 1 max_len: 20000 pattern: "^[^\\x00]*$"}];
+  // The comment that started the thread to reply in. Absent for a new thread.
+  optional string thread_id = 4 [(buf.validate.field).string.uuid = true];
+  // The text of the page that a new thread is about. Absent for the whole page.
+  optional PageSelection passage = 5;
+}
+message UpdatePageCommentRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+  // updated_at of the CommentView that the edit started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+  string body = 5 [(buf.validate.field).string = {min_len: 1 max_len: 20000 pattern: "^[^\\x00]*$"}];
+}
+message DeletePageCommentRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+}
+message DeletePageCommentResponse {}
+message AddPageCommentReactionRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+  string reaction = 4 [(buf.validate.field).string = {in: ["thumbs_up", "thumbs_down", "smile", "celebrate", "confused", "heart", "rocket", "eyes"]}];
+}
+message RemovePageCommentReactionRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+  string reaction = 4 [(buf.validate.field).string = {in: ["thumbs_up", "thumbs_down", "smile", "celebrate", "confused", "heart", "rocket", "eyes"]}];
+}
+message PinPageCommentThreadRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+}
+message UnpinPageCommentThreadRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+}
+message ResolvePageCommentThreadRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+}
+message ReopenPageCommentThreadRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+}
+message AssignPageCommentRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+  // Somebody who may view the page.
+  string user_id = 4 [(buf.validate.field).string.uuid = true];
+}
+message UnassignPageCommentRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+}
+message CompletePageCommentAssignmentRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+}
+message ReopenPageCommentAssignmentRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+}
+// ConvertPageCommentRequest describes the work item as CreateWorkItemRequest does.
+message ConvertPageCommentRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  string comment_id = 3;
+  // Made by the client for one conversion. A repeated request with it answers the work item of the
+  // first one, whatever else it says.
+  string conversion_key = 4 [(buf.validate.field).string.uuid = true];
+  string list_id = 5 [(buf.validate.field).string.uuid = true];
+  string title = 6 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  optional string status_id = 7 [(buf.validate.field).string.uuid = true];
+  optional string type_id = 8 [(buf.validate.field).string.uuid = true];
+  // Empty for none. Without it the least urgent one.
+  optional string priority_id = 9 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item
+  // becomes its label.
+  optional string description = 10 [(buf.validate.field).string.max_len = 50000];
+  WorkItemLabelIds label_ids = 11;
+  // Empty for nobody. Without it the default assignee of the project.
+  WorkItemAssigneeIds assignees = 12;
+  // One of assignees. Empty for none.
+  optional string primary_assignee_id = 13 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // YYYY-MM-DD. Empty for none.
+  optional string start_date = 14 [(buf.validate.field).string.max_len = 10];
+  // YYYY-MM-DD, not before start_date. Empty for none.
+  optional string due_date = 15 [(buf.validate.field).string.max_len = 10];
+  // An http or https URL. Empty for none.
+  optional string review_link = 16 [(buf.validate.field).string.max_len = 2048];
+  // Values by the key of a custom field. Null and an empty list are none.
+  map<string, google.protobuf.Value> custom_fields = 17 [(buf.validate.field).map = {
+    max_pairs: 200
+    keys: {
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    }
+  }];
+  // A work item of the same project, in any list. Empty for none.
+  optional string parent_id = 18 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // A value of the scale of the project. Empty for none.
+  optional string estimate_id = 19 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+}
+// CreatePageWorkItemRequest describes the work item as CreateWorkItemRequest does.
+message CreatePageWorkItemRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  PageSelection passage = 3 [(buf.validate.field).required = true];
+  // Made by the client for one creation. A repeated request with it answers the work item of the
+  // first one, whatever else it says.
+  string conversion_key = 4 [(buf.validate.field).string.uuid = true];
+  string list_id = 5 [(buf.validate.field).string.uuid = true];
+  string title = 6 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  optional string status_id = 7 [(buf.validate.field).string.uuid = true];
+  optional string type_id = 8 [(buf.validate.field).string.uuid = true];
+  // Empty for none. Without it the least urgent one.
+  optional string priority_id = 9 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // Markdown. Empty for none. A reference that leads nowhere at the new work item
+  // becomes its label.
+  optional string description = 10 [(buf.validate.field).string.max_len = 50000];
+  WorkItemLabelIds label_ids = 11;
+  // Empty for nobody. Without it the default assignee of the project.
+  WorkItemAssigneeIds assignees = 12;
+  // One of assignees. Empty for none.
+  optional string primary_assignee_id = 13 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // YYYY-MM-DD. Empty for none.
+  optional string start_date = 14 [(buf.validate.field).string.max_len = 10];
+  // YYYY-MM-DD, not before start_date. Empty for none.
+  optional string due_date = 15 [(buf.validate.field).string.max_len = 10];
+  // An http or https URL. Empty for none.
+  optional string review_link = 16 [(buf.validate.field).string.max_len = 2048];
+  // Values by the key of a custom field. Null and an empty list are none.
+  map<string, google.protobuf.Value> custom_fields = 17 [(buf.validate.field).map = {
+    max_pairs: 200
+    keys: {
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    }
+  }];
+  // A work item of the same project, in any list. Empty for none.
+  optional string parent_id = 18 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+  // A value of the scale of the project. Empty for none.
+  optional string estimate_id = 19 [(buf.validate.field).string.pattern = "^([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})?$"];
+}
+message GetPagePassageRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  // The ID of a passage. That of a thread is the ID of its first comment.
+  string passage_id = 3;
+}
+message GetPageSubscriptionRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+}
+message FollowPageRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+}
+message UnfollowPageRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+}

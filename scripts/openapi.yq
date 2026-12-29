@@ -108,6 +108,8 @@
 | .definitions.v1WorkItemView.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.WorkItemServiceCreateWorkItemBody.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.CommentServiceConvertCommentBody.properties.customFields.additionalProperties = {"x-nullable": true}
+| .definitions.PageCommentServiceConvertPageCommentBody.properties.customFields.additionalProperties = {"x-nullable": true}
+| .definitions.PageCommentServiceCreatePageWorkItemBody.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.WorkItemServiceUpdateWorkItemBody.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.v1WorkItemChanges.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.v1SavedWorkItemValues.properties.customFields.additionalProperties = {"x-nullable": true}

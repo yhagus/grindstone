@@ -272,7 +272,12 @@ func workItemReply(i biz.ReachedWorkItem, err error) (*v1.WorkItemView, error) {
 	}
 	view := workItemView(i)
 	view.IsFollowing = new(i.Following())
-	if source := i.Source(); source != nil {
+	switch source, passage := i.Source(), i.SourcePassage(); {
+	case passage != nil:
+		view.SourcePage = &v1.WorkItemView_SourcePage{Id: passage.Page.ID, Title: passage.Page.Name, Passage: &v1.WorkItemView_SourcePage_Passage{Id: passage.ID, Quote: passage.Quote}}
+	case source != nil && source.Page.ID != "":
+		view.SourcePage = &v1.WorkItemView_SourcePage{Id: source.Page.ID, Title: source.Page.Name, Comment: &v1.WorkItemView_SourcePage_Comment{Id: source.ID, ThreadId: source.ThreadID}}
+	case source != nil:
 		view.SourceComment = &v1.WorkItemView_SourceComment{Id: source.ID, ThreadId: source.ThreadID, ItemId: source.Item.ID, ItemKey: source.Item.Key, ItemTitle: source.Item.Title}
 	}
 	if view.CustomFields, err = customFieldViews(i); err != nil {

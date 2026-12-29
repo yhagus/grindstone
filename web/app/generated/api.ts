@@ -1723,6 +1723,47 @@ export interface paths {
         patch: operations["RecurringWorkItemService_UpdateRecurringWorkItem"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListRecurringWorkItemOccurrences shows what became of the dates on which a schedule was due.
+         * @description Shows what became of the dates on which a schedule was due, the latest first. Each has its own work item, or a failure that says why there is none. Send nextCursor as cursor for the next page. A work item that the caller may not view is left out, and hasHiddenFields replaces such fields. Needs recurring_work_item.manage at the list. Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this schedule.
+         */
+        get: operations["RecurringWorkItemService_ListRecurringWorkItemOccurrences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/occurrences/{occurrenceId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * RetryRecurringWorkItemOccurrence tries once more to create the work item of a failed
+         *     occurrence, as the schedule is now.
+         * @description Tries again to create the work item of a failed occurrence, with the list, the values and the responsible person that the schedule has now. Answers with the occurrence, which can have failed again. One that has its work item stays as it is, so nobody can create a second one. Needs recurring_work_item.manage at the list, and changes neither the schedule nor who is responsible. Fails with 409 RECURRING_WORK_ITEM_PAUSED while the schedule is paused, and with 409 RECURRING_WORK_ITEM_CHANGED when somebody changes it at the same time.
+         */
+        post: operations["RecurringWorkItemService_RetryRecurringWorkItemOccurrence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/recurring-work-items/{scheduleId}/pause": {
         parameters: {
             query?: never;
@@ -4092,6 +4133,25 @@ export interface components {
             id: string;
             name: string;
         };
+        RecurringWorkItemOccurrenceFailure: {
+            /**
+             * @description RESPONSIBLE_DELETED and RESPONSIBLE_NOT_MEMBER are about the responsible person, whose account is gone, or who left the workspace or has no Staff identity. PERMISSION_LOST says that they may no longer manage schedules in the list or create this work item there. LIST_UNAVAILABLE is a list in the Trash. VALUES_REFUSED is about the values of the schedule, of which fields names those that are not possible or missing.
+             * @enum {string}
+             */
+            reason: "RESPONSIBLE_DELETED" | "RESPONSIBLE_NOT_MEMBER" | "PERMISSION_LOST" | "LIST_UNAVAILABLE" | "PROJECT_ARCHIVED" | "LIST_WITHOUT_WORKFLOW" | "VALUES_REFUSED";
+            /** @description The fields that VALUES_REFUSED is about and that the caller may view. */
+            fields: components["schemas"]["RecurringWorkItemOccurrenceRefusedField"][];
+            /** @description Whether there are fields that the caller may not view, or that the responsible person may not. */
+            hasHiddenFields: boolean;
+        };
+        RecurringWorkItemOccurrenceRefusedField: {
+            /** @description The key of a field of the work item, such as labels, or of a custom field. */
+            key: string;
+            /** @description The name of a custom field. Absent for any other field and for a deleted one. */
+            name?: string;
+            /** @description Whether the field is required and has no value. Otherwise its value is not possible. */
+            isMissing: boolean;
+        };
         RecurringWorkItemServiceCreateRecurringWorkItemBody: {
             /** Format: uuid */
             listId: string;
@@ -5076,6 +5136,25 @@ export interface components {
             itemKey: string;
             itemTitle: string;
         };
+        /**
+         * @description SourceSchedule is the recurring work item for one date of which a work item was created. The
+         *     name and the date are those of that time.
+         */
+        WorkItemViewSourceSchedule: {
+            /**
+             * Format: uuid
+             * @description Absent when the schedule is deleted, and for a caller who does not manage it.
+             */
+            id?: string;
+            /** @description The name that the schedule had then. Whoever may view the work item sees it. */
+            name: string;
+            /** @description The date and time for which the work item was created, as the clocks in the time zone of the schedule showed it, such as 2040-03-14T09:30. */
+            localTime: string;
+            /** @description How far these clocks were from UTC then, such as +02:00. */
+            utcOffset: string;
+            /** Format: date-time */
+            at: string;
+        };
         WorkItemViewTransitions: components["schemas"]["v1WorkItemViewTransition"][];
         /** @description WorkedDay is a day by the clocks of the time zone. */
         WorkedTimeWorkedDay: {
@@ -6028,6 +6107,12 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        v1ListRecurringWorkItemOccurrencesResponse: {
+            /** @description The latest date first. */
+            items: components["schemas"]["v1RecurringWorkItemOccurrence"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
+        };
         /** @description By name. */
         v1ListRecurringWorkItemsResponse: components["schemas"]["v1RecurringWorkItemView"][];
         v1ListRemindersResponse: {
@@ -6612,6 +6697,30 @@ export interface components {
             utcOffset: string;
             /** Format: date-time */
             at: string;
+        };
+        /** @description RecurringWorkItemOccurrence is what became of one date of a schedule. */
+        v1RecurringWorkItemOccurrence: {
+            /** Format: uuid */
+            id: string;
+            scheduled: components["schemas"]["v1RecurringDate"];
+            /**
+             * @description created or failed.
+             * @enum {string}
+             */
+            state: "created" | "failed";
+            item?: components["schemas"]["v1RecurringWorkItemOccurrenceItem"];
+            failure?: components["schemas"]["RecurringWorkItemOccurrenceFailure"];
+            /**
+             * Format: date-time
+             * @description When the schedule last tried to create the work item.
+             */
+            attemptedAt: string;
+        };
+        v1RecurringWorkItemOccurrenceItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
         };
         v1RecurringWorkItemPreview: {
             /** @description The next ones from now, up to 10. */
@@ -7421,10 +7530,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one.
+             * @description transitioned is a change with a transition, and status_replaced one of the status that came with a change of the workflow. linked and unlinked are about a relationship, and attached is a completed file. moved is another list, with everything that changed on the way. archived, unarchived, deleted and restored have no changes, and each work item that came along has an entry of its own. commented, comment_deleted, thread_resolved and thread_reopened are about the discussion and have no changes either. Nor do comment_assigned, comment_unassigned, comment_assignment_completed and comment_assignment_reopened, about the assignment of a comment, and comment_converted, about a work item created from one. created_by_schedule is the creation of a work item by a recurring one, with the access of the actor.
              * @enum {string}
              */
-            kind: "created" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "attached" | "parent_changed" | "moved" | "archived" | "unarchived" | "deleted" | "restored" | "commented" | "comment_deleted" | "thread_resolved" | "thread_reopened" | "comment_assigned" | "comment_unassigned" | "comment_assignment_completed" | "comment_assignment_reopened" | "comment_converted";
+            kind: "created" | "created_by_schedule" | "updated" | "transitioned" | "status_replaced" | "linked" | "unlinked" | "attached" | "parent_changed" | "moved" | "archived" | "unarchived" | "deleted" | "restored" | "commented" | "comment_deleted" | "thread_resolved" | "thread_reopened" | "comment_assigned" | "comment_unassigned" | "comment_assignment_completed" | "comment_assignment_reopened" | "comment_converted";
             actor: components["schemas"]["WorkItemActivityActor"];
             /** Format: date-time */
             at: string;
@@ -7744,6 +7853,7 @@ export interface components {
             /** @description Whether the caller follows the work item. Absent in a list of work items. */
             isFollowing?: boolean;
             sourceComment?: components["schemas"]["WorkItemViewSourceComment"];
+            sourceSchedule?: components["schemas"]["WorkItemViewSourceSchedule"];
         };
         v1WorkItemViewCycles: components["schemas"]["WorkItemViewCycle"][];
         v1WorkItemViewModules: components["schemas"]["WorkItemViewModule"][];
@@ -7967,7 +8077,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "TIME_ENTRY_CHANGED" | "TIME_TRACKING_DISABLED" | "TIMER_ALREADY_OPEN" | "TIMER_ALREADY_RUNNING" | "TIMER_NOT_RUNNING" | "TIMER_NOT_PAUSED" | "TIMER_NOT_STOPPED" | "RECURRING_WORK_ITEM_CHANGED" | "TIMESHEET_TOO_LARGE" | "TIMESHEET_EXPORT_LIMIT" | "TIMESHEET_EXPORT_NOT_READY" | "TIMESHEET_EXPORT_OUTDATED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "TIME_ENTRY_CHANGED" | "TIME_TRACKING_DISABLED" | "TIMER_ALREADY_OPEN" | "TIMER_ALREADY_RUNNING" | "TIMER_NOT_RUNNING" | "TIMER_NOT_PAUSED" | "TIMER_NOT_STOPPED" | "RECURRING_WORK_ITEM_CHANGED" | "RECURRING_WORK_ITEM_PAUSED" | "TIMESHEET_TOO_LARGE" | "TIMESHEET_EXPORT_LIMIT" | "TIMESHEET_EXPORT_NOT_READY" | "TIMESHEET_EXPORT_OUTDATED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -12875,6 +12985,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1RecurringWorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RecurringWorkItemService_ListRecurringWorkItemOccurrences: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description Occurrences per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListRecurringWorkItemOccurrencesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RecurringWorkItemService_RetryRecurringWorkItemOccurrence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scheduleId: string;
+                occurrenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RecurringWorkItemOccurrence"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

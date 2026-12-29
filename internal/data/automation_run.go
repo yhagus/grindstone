@@ -55,20 +55,23 @@ func (row automationRun) entity() biz.AutomationRun {
 
 // automationSource are the sourceColumns, all nil for what no rule did.
 type automationSource struct {
-	RuleID, RuleName, IdentityID, InitiatorID, InitiatorName *string
+	RuleID, RuleName, IdentityID, SourceScopeID, InitiatorID, InitiatorName *string
 }
 
 func (row automationSource) of(runID *string) biz.AutomationSource {
-	return biz.AutomationSource{RunID: valueOf(runID), RuleID: valueOf(row.RuleID), RuleName: valueOf(row.RuleName), IdentityID: valueOf(row.IdentityID),
+	return biz.AutomationSource{RunID: valueOf(runID), RuleID: valueOf(row.RuleID), RuleName: valueOf(row.RuleName), IdentityID: valueOf(row.IdentityID), ScopeID: valueOf(row.SourceScopeID),
 		Initiator: biz.NamedReference{ID: valueOf(row.InitiatorID), Name: valueOf(row.InitiatorName)}}
 }
 
 // sourceColumns are those of an automationSource, for a statement with sourceJoins.
-const sourceColumns = "source_run.rule_id, source_run.rule_name, source_run.identity_id, source_run.initiator_id, initiator.name AS initiator_name"
+const sourceColumns = "source_run.rule_id, source_run.rule_name, source_run.identity_id, source_run.initiator_id, initiator.name AS initiator_name, " +
+	"CASE source_run.place_kind WHEN 'workspace' THEN source_run.place_id WHEN 'project' THEN source_project.id WHEN 'folder' THEN source_node.id ELSE COALESCE(source_node.parent_id, source_node.project_id) END AS source_scope_id"
 
 // sourceJoins returns the joins for sourceColumns. table has the automation_run_id.
 func sourceJoins(table string) string {
-	return "LEFT JOIN automation_runs AS source_run ON source_run.id = " + table + ".automation_run_id LEFT JOIN users AS initiator ON initiator.id = source_run.initiator_id"
+	return "LEFT JOIN automation_runs AS source_run ON source_run.id = " + table + ".automation_run_id LEFT JOIN users AS initiator ON initiator.id = source_run.initiator_id " +
+		"LEFT JOIN projects AS source_project ON source_project.id = source_run.place_id AND source_project.deletion_id IS NULL " +
+		"LEFT JOIN project_nodes AS source_node ON source_node.id = source_run.place_id AND source_node.deletion_id IS NULL"
 }
 
 // WithRunTransaction implements biz.RunRepo.

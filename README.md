@@ -1318,7 +1318,9 @@ A rule that is disabled or leaves out the place gets no such event: its run is s
 - What a rule does can start other rules. One that ran since the change by a person does not run again, no more than 10 follow one another, and one change by a person causes up to 100 runs.
 - Everything that a rule does goes through the same checks as the change of a person, under the grants of the rule at that moment. The history names `{"kind": "automation"}` with the identity and the name of
   the rule as the `actor`, a comment has no `author` and a notification no `actor`. All three have `automation` with `ruleId`, `ruleName`, `identityId`, `runId` and the `initiator`, who made the change that
-  began it. This is there for everybody who may view the entry, keeps the name of that time and stays when the rule is deleted. Without the `initiator` their account is deleted.
+  began it. This is there for everybody who may view the entry, keeps the name of that time and stays when the rule is deleted. Without the `initiator` their account is deleted. Only who can open the place of
+  the rule learns which one it was. For everybody else, and for all once the place is gone or in the Trash, `automation` has `isHidden` without `ruleId`, `ruleName` and `identityId`, the `actor` has neither `id` nor
+  `name`, and a mail or push message says "An automation".
 - Only who holds `comment.moderate` can edit or delete the comment of a rule, and resolve its thread.
 - `notify` puts a notification of the kind `automation` into the [inbox](#inbox) of each of the people who may view the work item, also of the initiator. It cannot be muted. Followers and new assignees hear of the
   other actions as of any change.

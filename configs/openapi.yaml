@@ -2200,7 +2200,7 @@ openapiOptions:
     - message: api.workspace.v1.WorkItemActivity
       option: {jsonSchema: {required: [id, kind, actor, at, changes]}}
     - message: api.workspace.v1.AutomationSource
-      option: {jsonSchema: {required: [identityId, ruleId, ruleName, runId]}}
+      option: {jsonSchema: {required: [runId, isHidden]}}
     - message: api.workspace.v1.WorkItemActivity.Actor
       option: {jsonSchema: {required: [kind]}}
     - message: api.workspace.v1.WorkItemActivity.FieldChange

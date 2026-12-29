@@ -15445,7 +15445,7 @@
         "id": {
           "type": "string",
           "format": "uuid",
-          "description": "Absent, like the name, once the account is deleted. A rule keeps both."
+          "description": "Absent, like the name, once the account is deleted, and for a rule that is hidden from the caller.\nOtherwise a rule keeps both."
         },
         "name": {
           "type": "string"
@@ -17713,7 +17713,8 @@
       "properties": {
         "identityId": {
           "type": "string",
-          "format": "uuid"
+          "format": "uuid",
+          "description": "Absent, like the ID and the name of the rule, while it is hidden."
         },
         "ruleId": {
           "type": "string",
@@ -17731,14 +17732,16 @@
         "initiator": {
           "$ref": "#/definitions/v1WorkItemViewPerson",
           "description": "Who caused the rule to run, by a change of their own that can have started other rules before. Absent once the account is deleted."
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Whether the caller cannot open the place of the rule, or that is gone or in the Trash. Then they\nlearn only that some rule did it."
         }
       },
       "description": "AutomationSource says which automation rule did something, and who caused that. It stays when\nthe rule is deleted.",
       "required": [
-        "identityId",
-        "ruleId",
-        "ruleName",
-        "runId"
+        "runId",
+        "isHidden"
       ]
     },
     "v1BranchIds": {
@@ -24782,6 +24785,8 @@
             "APPROVAL_OPEN",
             "APPROVAL_STEP_NOT_OPEN",
             "APPROVAL_ALREADY_DECIDED",
+            "APPROVAL_OUT_OF_REACH",
+            "APPROVAL_ALREADY_MET",
             "RELATIONSHIP_KIND_CHANGED",
             "RELATIONSHIP_KIND_NAME_TAKEN",
             "RELATIONSHIP_KIND_IN_USE",

@@ -3264,15 +3264,19 @@ func (x *WorkItemActivity) GetAutomation() *AutomationSource {
 // AutomationSource says which automation rule did something, and who caused that. It stays when
 // the rule is deleted.
 type AutomationSource struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	IdentityId string                 `protobuf:"bytes,1,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
-	RuleId     string                 `protobuf:"bytes,2,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Absent, like the ID and the name of the rule, while it is hidden.
+	IdentityId *string `protobuf:"bytes,1,opt,name=identity_id,json=identityId,proto3,oneof" json:"identity_id,omitempty"`
+	RuleId     *string `protobuf:"bytes,2,opt,name=rule_id,json=ruleId,proto3,oneof" json:"rule_id,omitempty"`
 	// The name of the rule at that time.
-	RuleName string `protobuf:"bytes,3,opt,name=rule_name,json=ruleName,proto3" json:"rule_name,omitempty"`
+	RuleName *string `protobuf:"bytes,3,opt,name=rule_name,json=ruleName,proto3,oneof" json:"rule_name,omitempty"`
 	// The one execution of the rule to which this belongs.
 	RunId string `protobuf:"bytes,4,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// Absent once the account is deleted.
-	Initiator     *WorkItemView_Person `protobuf:"bytes,5,opt,name=initiator,proto3,oneof" json:"initiator,omitempty"`
+	Initiator *WorkItemView_Person `protobuf:"bytes,5,opt,name=initiator,proto3,oneof" json:"initiator,omitempty"`
+	// Whether the caller cannot open the place of the rule, or that is gone or in the Trash. Then they
+	// learn only that some rule did it.
+	IsHidden      bool `protobuf:"varint,6,opt,name=is_hidden,json=isHidden,proto3" json:"is_hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3308,22 +3312,22 @@ func (*AutomationSource) Descriptor() ([]byte, []int) {
 }
 
 func (x *AutomationSource) GetIdentityId() string {
-	if x != nil {
-		return x.IdentityId
+	if x != nil && x.IdentityId != nil {
+		return *x.IdentityId
 	}
 	return ""
 }
 
 func (x *AutomationSource) GetRuleId() string {
-	if x != nil {
-		return x.RuleId
+	if x != nil && x.RuleId != nil {
+		return *x.RuleId
 	}
 	return ""
 }
 
 func (x *AutomationSource) GetRuleName() string {
-	if x != nil {
-		return x.RuleName
+	if x != nil && x.RuleName != nil {
+		return *x.RuleName
 	}
 	return ""
 }
@@ -3340,6 +3344,13 @@ func (x *AutomationSource) GetInitiator() *WorkItemView_Person {
 		return x.Initiator
 	}
 	return nil
+}
+
+func (x *AutomationSource) GetIsHidden() bool {
+	if x != nil {
+		return x.IsHidden
+	}
+	return false
 }
 
 type ListWorkItemActivitiesResponse struct {
@@ -4796,7 +4807,8 @@ func (x *UpdateWorkItemsRequest_Item) GetExpectedStatusId() string {
 type WorkItemActivity_Actor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
-	// Absent, like the name, once the account is deleted. A rule keeps both.
+	// Absent, like the name, once the account is deleted, and for a rule that is hidden from the caller.
+	// Otherwise a rule keeps both.
 	Id            *string `protobuf:"bytes,2,opt,name=id,proto3,oneof" json:"id,omitempty"`
 	Name          *string `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -5523,14 +5535,20 @@ const file_api_workspace_v1_work_item_proto_rawDesc = "" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12.\n" +
 	"\x06before\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x06before\x12,\n" +
 	"\x05after\x18\x03 \x01(\v2\x16.google.protobuf.ValueR\x05afterB\r\n" +
-	"\v_automation\"\xd8\x01\n" +
-	"\x10AutomationSource\x12\x1f\n" +
-	"\videntity_id\x18\x01 \x01(\tR\n" +
-	"identityId\x12\x17\n" +
-	"\arule_id\x18\x02 \x01(\tR\x06ruleId\x12\x1b\n" +
-	"\trule_name\x18\x03 \x01(\tR\bruleName\x12\x15\n" +
+	"\v_automation\"\xae\x02\n" +
+	"\x10AutomationSource\x12$\n" +
+	"\videntity_id\x18\x01 \x01(\tH\x00R\n" +
+	"identityId\x88\x01\x01\x12\x1c\n" +
+	"\arule_id\x18\x02 \x01(\tH\x01R\x06ruleId\x88\x01\x01\x12 \n" +
+	"\trule_name\x18\x03 \x01(\tH\x02R\bruleName\x88\x01\x01\x12\x15\n" +
 	"\x06run_id\x18\x04 \x01(\tR\x05runId\x12H\n" +
-	"\tinitiator\x18\x05 \x01(\v2%.api.workspace.v1.WorkItemView.PersonH\x00R\tinitiator\x88\x01\x01B\f\n" +
+	"\tinitiator\x18\x05 \x01(\v2%.api.workspace.v1.WorkItemView.PersonH\x03R\tinitiator\x88\x01\x01\x12\x1b\n" +
+	"\tis_hidden\x18\x06 \x01(\bR\bisHiddenB\x0e\n" +
+	"\f_identity_idB\n" +
+	"\n" +
+	"\b_rule_idB\f\n" +
+	"\n" +
+	"_rule_nameB\f\n" +
 	"\n" +
 	"_initiator\"\x90\x01\n" +
 	"\x1eListWorkItemActivitiesResponse\x128\n" +

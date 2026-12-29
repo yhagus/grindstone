@@ -732,7 +732,8 @@ message WorkItemActivity {
   // Actor is who made a change: a user, or the automation identity of a rule.
   message Actor {
     string kind = 1;
-    // Absent, like the name, once the account is deleted. A rule keeps both.
+    // Absent, like the name, once the account is deleted, and for a rule that is hidden from the caller.
+    // Otherwise a rule keeps both.
     optional string id = 2;
     optional string name = 3;
   }
@@ -753,14 +754,18 @@ message WorkItemActivity {
 // AutomationSource says which automation rule did something, and who caused that. It stays when
 // the rule is deleted.
 message AutomationSource {
-  string identity_id = 1;
-  string rule_id = 2;
+  // Absent, like the ID and the name of the rule, while it is hidden.
+  optional string identity_id = 1;
+  optional string rule_id = 2;
   // The name of the rule at that time.
-  string rule_name = 3;
+  optional string rule_name = 3;
   // The one execution of the rule to which this belongs.
   string run_id = 4;
   // Absent once the account is deleted.
   optional WorkItemView.Person initiator = 5;
+  // Whether the caller cannot open the place of the rule, or that is gone or in the Trash. Then they
+  // learn only that some rule did it.
+  bool is_hidden = 6;
 }
 message ListWorkItemActivitiesResponse {
   // The newest first. What the caller may not view now is left out.

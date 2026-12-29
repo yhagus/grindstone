@@ -217,6 +217,24 @@ const (
 	ParallelCyclesInUse Failure = "PARALLEL_CYCLES_IN_USE"
 	// CommentChanged rejects an edit that started from an earlier text of the comment.
 	CommentChanged Failure = "COMMENT_CHANGED"
+	// TimeEntryChanged rejects a change that started from an earlier state of the time entry.
+	TimeEntryChanged Failure = "TIME_ENTRY_CHANGED"
+	// TimeTrackingDisabled stops new time and resumed timers in a project that does not track
+	// time.
+	TimeTrackingDisabled Failure = "TIME_TRACKING_DISABLED"
+	// TimerAlreadyOpen stops a second running or paused timer of a person on one work item.
+	TimerAlreadyOpen Failure = "TIMER_ALREADY_OPEN"
+	// TimerAlreadyRunning stops a timer while another one of the person runs in the workspace.
+	TimerAlreadyRunning Failure = "TIMER_ALREADY_RUNNING"
+	// TimerNotRunning stops a pause of anything but a running timer.
+	TimerNotRunning Failure = "TIMER_NOT_RUNNING"
+	// TimerNotPaused stops resuming anything but a paused timer.
+	TimerNotPaused Failure = "TIMER_NOT_PAUSED"
+	// TimerNotStopped stops a correction of the times of an open timer.
+	TimerNotStopped Failure = "TIMER_NOT_STOPPED"
+	// InvalidTimeSpans rejects times of work that do not end after their start, overlap or lie
+	// in the future.
+	InvalidTimeSpans Failure = "INVALID_TIME_SPANS"
 	// InvalidReminderTime rejects a local time that does not exist in the calendar or whose
 	// moment is over.
 	InvalidReminderTime Failure = "INVALID_REMINDER_TIME"

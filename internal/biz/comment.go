@@ -189,7 +189,8 @@ func repliesAfter(comments []Comment) string {
 	return writePlaceCursor(commentCursor{Of: last.ThreadID, At: last.CreatedAt, ID: last.ID})
 }
 
-// discussion is a work item that the actor may view, for what they do with its comments.
+// discussion is a work item that the actor may view, for what they do with its comments or, as a
+// part of timedItem, with the time spent on it.
 type discussion struct {
 	item   WorkItem
 	actor  Actor

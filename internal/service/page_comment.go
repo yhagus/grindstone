@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
 	v1 "grindstone/api/workspace/v1"
 	"grindstone/internal/biz"
 )
@@ -93,16 +96,26 @@ func (s *PageCommentService) ReopenPageCommentAssignment(ctx context.Context, in
 }
 
 func (s *PageCommentService) ConvertPageComment(ctx context.Context, in *v1.ConvertPageCommentRequest) (*v1.WorkItemView, error) {
-	planned := plannedItem(&v1.ConvertCommentRequest{ListId: in.ListId, Title: in.Title, StatusId: in.StatusId, TypeId: in.TypeId, PriorityId: in.PriorityId, Description: in.Description,
-		LabelIds: in.LabelIds, Assignees: in.Assignees, PrimaryAssigneeId: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink,
-		CustomFields: in.CustomFields, ParentId: in.ParentId, EstimateId: in.EstimateId})
+	planned := plannedItem(asConversion(in))
 	return workItemReply(s.Comments.Convert(ctx, CurrentActor(ctx), in.WorkspaceId, onPage(in.PageId), in.CommentId, in.ConversionKey, planned))
 }
 
+// asConversion returns what a request about a page says of a new work item as one about a comment of a work item.
+// Their fields have the same names and types, so a new one in all of them needs nothing here.
+func asConversion(in proto.Message) *v1.ConvertCommentRequest {
+	out := &v1.ConvertCommentRequest{}
+	to := out.ProtoReflect()
+	in.ProtoReflect().Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
+		if same := to.Descriptor().Fields().ByName(field.Name()); same != nil {
+			to.Set(same, value)
+		}
+		return true
+	})
+	return out
+}
+
 func (s *PageCommentService) CreatePageWorkItem(ctx context.Context, in *v1.CreatePageWorkItemRequest) (*v1.WorkItemView, error) {
-	planned := plannedItem(&v1.ConvertCommentRequest{ListId: in.ListId, Title: in.Title, StatusId: in.StatusId, TypeId: in.TypeId, PriorityId: in.PriorityId, Description: in.Description,
-		LabelIds: in.LabelIds, Assignees: in.Assignees, PrimaryAssigneeId: in.PrimaryAssigneeId, StartDate: in.StartDate, DueDate: in.DueDate, ReviewLink: in.ReviewLink,
-		CustomFields: in.CustomFields, ParentId: in.ParentId, EstimateId: in.EstimateId})
+	planned := plannedItem(asConversion(in))
 	return workItemReply(s.FollowUps.CreateItem(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId, in.ConversionKey, selected(in.Passage), planned))
 }
 

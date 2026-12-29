@@ -104,6 +104,12 @@ export const projectMessages = defineMessages({
       enabled: "Enabled",
       useFeature: (feature: string) => `Enabled: ${feature}`,
       arrivesLater: "Arrives later",
+      timeTracking: "Time tracking",
+      timeTrackingDetail:
+        "People can record the time that they spend on the work items of this project, with a timer or by hand.",
+      trackTime: "Track time in this project",
+      endingTimeTracking:
+        "Once you save, timers that run in this project pause and nobody can record new time. What is recorded stays, and can still be corrected.",
       submit: "Save changes",
       submitting: "Saving changes",
       discard: "Discard changes",
@@ -235,6 +241,12 @@ export const projectMessages = defineMessages({
       enabled: "Aktif",
       useFeature: (feature: string) => `Aktif: ${feature}`,
       arrivesLater: "Hadir nanti",
+      timeTracking: "Pencatatan waktu",
+      timeTrackingDetail:
+        "Orang dapat mencatat waktu yang mereka habiskan untuk item kerja di proyek ini, dengan pengatur waktu atau secara manual.",
+      trackTime: "Catat waktu di proyek ini",
+      endingTimeTracking:
+        "Setelah disimpan, pengatur waktu yang berjalan di proyek ini dijeda dan tidak ada yang dapat mencatat waktu baru. Waktu yang sudah tercatat tetap ada dan masih dapat dikoreksi.",
       submit: "Simpan perubahan",
       submitting: "Menyimpan perubahan",
       discard: "Buang perubahan",

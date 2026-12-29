@@ -224,6 +224,11 @@ func (d *drawing) rectangle(x, y, width, height float64, c tint) {
 	d.pdf.Rect(x, y, width, height, "F")
 }
 
+// gapAfter returns the room below pieces. Below a heading it leads to what follows, like the heading.
+func gapAfter(pieces []piece, height float64) piece {
+	return piece{height: height, leads: len(pieces) > 0 && pieces[len(pieces)-1].leads}
+}
+
 // blocks returns blocks with a gap between two.
 func (d *drawing) blocks(nodes []biz.PageNode, in room) ([]piece, error) {
 	var out []piece
@@ -236,7 +241,7 @@ func (d *drawing) blocks(nodes []biz.PageNode, in room) ([]piece, error) {
 			continue
 		}
 		if len(out) > 0 {
-			out = append(out, piece{height: blockGap})
+			out = append(out, gapAfter(out, blockGap))
 		}
 		out = append(out, pieces...)
 	}
@@ -338,7 +343,7 @@ func (d *drawing) list(n biz.PageNode, in room) ([]piece, error) {
 			sign = "☐"
 		}
 		if i > 0 {
-			out = append(out, piece{height: blockGap / 3})
+			out = append(out, gapAfter(out, blockGap/3))
 		}
 		signs := d.shown(sign+" ", d.styleOf(run{}, bodySize))
 		dx := 6.0

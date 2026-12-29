@@ -41,9 +41,15 @@ export interface OpenWorkItem {
   progress: ComputedRef<"idle" | "saving" | "saved">;
   /**
    * `commit` saves what somebody is still editing, and `isEdited` tells whether anything is left. Both count
-   * until the calling component is gone.
+   * until the calling component is gone, and so does `listFields`, which names the edited fields.
    */
-  registerEdit(commit: () => Promise<void>, isEdited: Readonly<Ref<boolean>>): void;
+  registerEdit(
+    commit: () => Promise<void>,
+    isEdited: Readonly<Ref<boolean>>,
+    listFields?: () => readonly WorkItemFieldKey[],
+  ): void;
+  /** The fields with an edit that is not saved, which `move()` saves first. */
+  editedFields: ComputedRef<readonly WorkItemFieldKey[]>;
   /** Saves every edit that can be saved, and waits for that. Never throws. */
   finishSaving(): Promise<void>;
   /** `focus` leads to the controls of `fields`. It counts until the calling component is gone. */
@@ -51,9 +57,12 @@ export interface OpenWorkItem {
   /** Leads to the controls of the field with `key`. `undefined` while the user cannot edit it here. */
   findControls(key: WorkItemFieldKey): (() => void) | undefined;
   /** The same for a section that edits no field. The section itself knows whether the user can edit it. */
-  registerSectionControls(name: WorkItemSectionName, focus: () => void): void;
-  findSectionControls(name: WorkItemSectionName): (() => void) | undefined;
+  registerSectionControls(name: WorkItemSectionName, focus: FocusSection): void;
+  findSectionControls(name: WorkItemSectionName): FocusSection | undefined;
 }
+
+/** Moves the focus into the section. `toStatusId` is the status that an approval is for. */
+export type FocusSection = (toStatusId?: string) => void;
 
 /** Moves the focus to the controls of the field, wherever they are. */
 export type FocusField = (field: keyof WorkItemValues) => void;
@@ -245,8 +254,9 @@ export function useOpenWorkItem(
   const hasUnsavedEdits = computed(() =>
     [...registeredEdits.values()].some((isEdited) => isEdited.value),
   );
+  const editedFieldLists = shallowReactive(new Set<() => readonly WorkItemFieldKey[]>());
   const controls = shallowReactive(new Map<WorkItemFieldKey, () => void>());
-  const sectionControls = shallowReactive(new Map<WorkItemSectionName, () => void>());
+  const sectionControls = shallowReactive(new Map<WorkItemSectionName, FocusSection>());
 
   if (readKnown) useReadOnReturn(reload);
   else followLiveUpdates();
@@ -371,10 +381,15 @@ export function useOpenWorkItem(
       if (pendingChanges.value > 0) return "saving";
       return wasSaved.value && !hasUnsavedEdits.value ? "saved" : "idle";
     }),
-    registerEdit(commit, isEdited) {
+    registerEdit(commit, isEdited, listFields) {
       registeredEdits.set(commit, isEdited);
-      onScopeDispose(() => registeredEdits.delete(commit));
+      if (listFields) editedFieldLists.add(listFields);
+      onScopeDispose(() => {
+        registeredEdits.delete(commit);
+        if (listFields) editedFieldLists.delete(listFields);
+      });
     },
+    editedFields: computed(() => [...editedFieldLists].flatMap((listFields) => listFields())),
     finishSaving,
     registerControls(fields, focus) {
       const own = fields.map((field) => [toWorkItemFieldKey(field), () => focus(field)] as const);

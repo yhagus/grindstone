@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CircleCheck, CircleX, TriangleAlert } from "@lucide/vue";
 
+import { transitionCheckMessages } from "~/messages/transitionChecks";
 import { transitionRequirementMessages } from "~/messages/transitionRequirements";
 
 /** Explains the decision about a transition: its outcome and everything that led to it. */
@@ -9,6 +10,8 @@ const props = defineProps<{
   check: TransitionCheck;
   /** Whether the user accepted unfinished sub-items for this decision. */
   isConfirmed: boolean;
+  /** The stored work item whose approval counted, and the status that it was checked for. */
+  approvalOf?: { itemKey: string; toStatusId: string };
 }>();
 
 const OUTCOME_ICONS = {
@@ -18,6 +21,13 @@ const OUTCOME_ICONS = {
 } as const satisfies Record<TransitionCheck["outcome"], unknown>;
 
 const messages = useMessages(transitionRequirementMessages);
+const checkTexts = useMessages(transitionCheckMessages);
+/** Without a stored work item, there is no approval to say anything about. */
+const requirements = computed(() =>
+  props.approvalOf
+    ? props.check.requirements
+    : props.check.requirements.map((requirement) => ({ ...requirement, approvalState: undefined })),
+);
 const requirementsTitleId = useId();
 const unfinishedTitleId = useId();
 const heading = useTemplateRef("heading");
@@ -56,9 +66,19 @@ defineExpose({ focus: () => heading.value?.focus() });
         <h4 :id="requirementsTitleId" class="font-medium">{{ messages.outcome.requirements }}</h4>
         <TransitionRequirementList
           v-if="check.requirements.length > 0"
+          v-slot="{ requirement }"
           :workspace-id="workspaceId"
-          :requirements="check.requirements"
-        />
+          :requirements="requirements"
+        >
+          <template v-if="requirement.kind === 'approval'">
+            <RequiredApprovalLink
+              v-if="approvalOf"
+              v-bind="approvalOf"
+              :state="requirement.approvalState"
+            />
+            <p v-else class="basis-full text-muted-foreground">{{ checkTexts.approval.none }}</p>
+          </template>
+        </TransitionRequirementList>
         <p v-else>{{ messages.none }}</p>
       </section>
     </template>

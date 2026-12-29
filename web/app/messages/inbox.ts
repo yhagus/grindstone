@@ -60,6 +60,13 @@ export const inboxMessages = defineMessages({
       readAll: "Everything here is marked as read.",
     },
     lost: "Some entries are no longer available.",
+    /** Before an entry leaves the view with something that the user typed into it. */
+    inputLoss: {
+      question: "Give up what you typed?",
+      detail:
+        "The entry leaves this view, and the reason that you typed there is not sent. It is lost then.",
+      submit: "Give it up",
+    },
     noneLeft: "What you chose is no longer in this view, so nothing was snoozed.",
     arrived: "The inbox has new entries.",
     snooze: {
@@ -99,6 +106,8 @@ export const inboxMessages = defineMessages({
         `${actor} gave the last approval of your request: ${from} → ${to}`,
       approval_rejected: (actor: string, from: string, to: string) =>
         `${actor} rejected your request for approval: ${from} → ${to}`,
+      approval_invalidated: (actor: string, from: string, to: string) =>
+        `${actor} made an approval invalid that you were part of: ${from} → ${to}`,
     },
     following: {
       follow: "Follow",
@@ -165,6 +174,12 @@ export const inboxMessages = defineMessages({
       readAll: "Semua di sini ditandai sudah dibaca.",
     },
     lost: "Beberapa entri tidak lagi tersedia.",
+    inputLoss: {
+      question: "Buang yang sudah Anda ketik?",
+      detail:
+        "Entri ini keluar dari tampilan ini, dan alasan yang Anda ketik di sana belum dikirim. Alasan itu akan hilang.",
+      submit: "Buang",
+    },
     noneLeft: "Yang Anda pilih tidak ada lagi di tampilan ini, jadi tidak ada yang ditunda.",
     arrived: "Ada entri baru di kotak masuk.",
     snooze: {
@@ -202,6 +217,8 @@ export const inboxMessages = defineMessages({
         `${actor} memberikan persetujuan terakhir untuk permintaan Anda: ${from} → ${to}`,
       approval_rejected: (actor: string, from: string, to: string) =>
         `${actor} menolak permintaan persetujuan Anda: ${from} → ${to}`,
+      approval_invalidated: (actor: string, from: string, to: string) =>
+        `${actor} membuat persetujuan yang melibatkan Anda tidak berlaku lagi: ${from} → ${to}`,
     },
     following: {
       follow: "Ikuti",

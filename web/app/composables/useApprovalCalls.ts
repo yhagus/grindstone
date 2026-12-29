@@ -16,12 +16,13 @@ export interface ApprovalCalls {
   ): Promise<components["schemas"]["v1ListApprovalSubmissionsResponse"]>;
   /** Everybody whom the user can name as a reviewer now. */
   loadReviewers(): Promise<ApprovalOffer>;
+  /** Without `steps` for a transition that brings its own, here and for another submission. */
   create(request: NewApprovalRequest): Promise<ApprovalRequest>;
   /** `submission` is the latest one that the user saw, here and below. */
   resubmit(
     requestId: string,
     submission: number,
-    steps: ApprovalStepDefinition[],
+    steps?: ApprovalStepDefinition[],
   ): Promise<ApprovalRequest>;
   decide(requestId: string, turn: ApprovalTurn, verdict: ApprovalVerdict): Promise<ApprovalRequest>;
   withdraw(requestId: string, submission: number): Promise<ApprovalRequest>;

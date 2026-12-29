@@ -2,6 +2,7 @@
 import { Plus } from "@lucide/vue";
 
 import { approvalMessages } from "~/messages/approvals";
+import type { ApprovalMessages } from "~/messages/approvals";
 
 /**
  * Edits the steps of an approval: who reviews in each, how many of them have to approve, and in which order the
@@ -14,6 +15,11 @@ const props = defineProps<{
   known?: KnownReviewers;
   refused: readonly ApprovalStepDraft[];
   problems: readonly ApprovalStepProblem[];
+  /** Replaces what a refusal means about a work item, where the steps are not about a certain one. */
+  explanations?: Pick<
+    ApprovalMessages["edit"],
+    "personUnavailable" | "roleUnavailable" | "thresholdOutOfReach"
+  >;
 }>();
 const steps = defineModel<readonly ApprovalStepDraft[]>({ required: true });
 
@@ -37,7 +43,7 @@ function listPeople({ userIds }: ApprovalStepDraft): Record<string, string> {
   const { people } = props.offer;
   const lost = userIds.filter((id) => !people.some((person) => person.id === id));
   return Object.fromEntries([
-    ...lost.map((id) => [id, nameLost(id, props.known?.people, messages.value.edit.unknownPerson)]),
+    ...lost.map((id) => [id, nameLostPerson(id)]),
     ...people.map(({ id, name, email }) => [id, `${name} (${email})`]),
   ]);
 }
@@ -47,7 +53,7 @@ function listRoles({ roleIds }: ApprovalStepDraft): Record<string, string> {
   const { roleWithPeople } = messages.value.edit;
   const lost = roleIds.filter((id) => !roles.some((role) => role.id === id));
   return Object.fromEntries([
-    ...lost.map((id) => [id, nameLost(id, props.known?.roles, messages.value.step.deletedRole)]),
+    ...lost.map((id) => [id, nameLostRole(id)]),
     ...roles.map(({ id, name, peopleCount }) => [
       id,
       peopleCount === undefined ? name : roleWithPeople(name, peopleCount),
@@ -55,13 +61,18 @@ function listRoles({ roleIds }: ApprovalStepDraft): Record<string, string> {
   ]);
 }
 
-function nameLost(
-  id: string,
-  known: readonly { id: string; name?: string }[] | undefined,
-  unnamed: string,
-): string {
-  const name = known?.find((each) => each.id === id && each.name !== undefined)?.name;
-  return name === undefined ? unnamed : messages.value.edit.noLongerOffered(name);
+function nameLostPerson(id: string): string {
+  const { unknownPerson, deletedPerson, noLongerOffered } = messages.value.edit;
+  const person = props.known?.people.find((each) => each.id === id);
+  if (!person) return unknownPerson;
+  return person.name === undefined ? deletedPerson : noLongerOffered(person.name);
+}
+
+function nameLostRole(id: string): string {
+  const name = props.known?.roles.find((each) => each.id === id)?.name;
+  return name === undefined
+    ? messages.value.step.deletedRole
+    : messages.value.edit.noLongerOffered(name);
 }
 
 function explain(
@@ -73,7 +84,10 @@ function explain(
     .filter((problem) => index >= 0 && problem.index === index)
     .map(({ part }) => part);
   const { noReviewers, personUnavailable, roleUnavailable, thresholdInvalid, thresholdOutOfReach } =
-    messages.value.edit;
+    {
+      ...messages.value.edit,
+      ...props.explanations,
+    };
   const thresholdProblem = isApprovalThreshold(step.threshold)
     ? thresholdOutOfReach
     : thresholdInvalid;

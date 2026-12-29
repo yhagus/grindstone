@@ -167,17 +167,17 @@ func policyView(p *biz.ApprovalPolicy) *v1.ApprovalPolicyView {
 	}
 	view := &v1.ApprovalPolicyView{}
 	for _, step := range p.Steps {
-		shown := &v1.ApprovalPolicyView_Step{Threshold: int32(step.Threshold)}
+		shown := &v1.ApprovalPolicyView_PolicyStep{Threshold: int32(step.Threshold)}
 		for _, reviewer := range step.Reviewers {
-			shown.Reviewers = append(shown.Reviewers, &v1.ApprovalPolicyView_Step_Reviewer{Id: reviewer.ID, Name: optional(reviewer.Name)})
+			shown.Reviewers = append(shown.Reviewers, &v1.ApprovalPolicyView_PolicyStep_NamedReviewer{Id: reviewer.ID, Name: optional(reviewer.Name)})
 		}
 		for _, role := range step.Roles {
-			shown.Roles = append(shown.Roles, &v1.ApprovalPolicyView_Step_Role{Id: role.ID, Name: optional(role.Name), IsHidden: slices.Contains(step.HiddenRoleIDs, role.ID)})
+			shown.Roles = append(shown.Roles, &v1.ApprovalPolicyView_PolicyStep_ReviewingRole{Id: role.ID, Name: optional(role.Name), IsHidden: slices.Contains(step.HiddenRoleIDs, role.ID)})
 		}
 		view.Steps = append(view.Steps, shown)
 	}
 	for _, f := range p.Material {
-		view.MaterialFields = append(view.MaterialFields, &v1.ApprovalPolicyView_MaterialField{Kind: string(f.Kind), Key: optional(f.Key), Name: optional(f.Name), IsHidden: f.Hidden})
+		view.MaterialFields = append(view.MaterialFields, &v1.ApprovalPolicyView_VisibleField{Kind: string(f.Kind), Key: optional(f.Key), Name: optional(f.Name), IsHidden: f.Hidden})
 	}
 	return view
 }

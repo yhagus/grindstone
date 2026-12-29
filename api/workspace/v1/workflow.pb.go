@@ -1518,9 +1518,9 @@ func (x *ApprovalPolicy) GetMaterialFields() []*ApprovalPolicy_MaterialField {
 
 // ApprovalPolicyView is an ApprovalPolicy as the caller may read it.
 type ApprovalPolicyView struct {
-	state          protoimpl.MessageState              `protogen:"open.v1"`
-	Steps          []*ApprovalPolicyView_Step          `protobuf:"bytes,1,rep,name=steps,proto3" json:"steps,omitempty"`
-	MaterialFields []*ApprovalPolicyView_MaterialField `protobuf:"bytes,2,rep,name=material_fields,json=materialFields,proto3" json:"material_fields,omitempty"`
+	state          protoimpl.MessageState             `protogen:"open.v1"`
+	Steps          []*ApprovalPolicyView_PolicyStep   `protobuf:"bytes,1,rep,name=steps,proto3" json:"steps,omitempty"`
+	MaterialFields []*ApprovalPolicyView_VisibleField `protobuf:"bytes,2,rep,name=material_fields,json=materialFields,proto3" json:"material_fields,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1555,14 +1555,14 @@ func (*ApprovalPolicyView) Descriptor() ([]byte, []int) {
 	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{22}
 }
 
-func (x *ApprovalPolicyView) GetSteps() []*ApprovalPolicyView_Step {
+func (x *ApprovalPolicyView) GetSteps() []*ApprovalPolicyView_PolicyStep {
 	if x != nil {
 		return x.Steps
 	}
 	return nil
 }
 
-func (x *ApprovalPolicyView) GetMaterialFields() []*ApprovalPolicyView_MaterialField {
+func (x *ApprovalPolicyView) GetMaterialFields() []*ApprovalPolicyView_VisibleField {
 	if x != nil {
 		return x.MaterialFields
 	}
@@ -2681,29 +2681,29 @@ func (x *ApprovalPolicy_MaterialField) GetKey() string {
 	return ""
 }
 
-type ApprovalPolicyView_Step struct {
-	state         protoimpl.MessageState              `protogen:"open.v1"`
-	Threshold     int32                               `protobuf:"varint,1,opt,name=threshold,proto3" json:"threshold,omitempty"`
-	Reviewers     []*ApprovalPolicyView_Step_Reviewer `protobuf:"bytes,2,rep,name=reviewers,proto3" json:"reviewers,omitempty"`
-	Roles         []*ApprovalPolicyView_Step_Role     `protobuf:"bytes,3,rep,name=roles,proto3" json:"roles,omitempty"`
+type ApprovalPolicyView_PolicyStep struct {
+	state         protoimpl.MessageState                         `protogen:"open.v1"`
+	Threshold     int32                                          `protobuf:"varint,1,opt,name=threshold,proto3" json:"threshold,omitempty"`
+	Reviewers     []*ApprovalPolicyView_PolicyStep_NamedReviewer `protobuf:"bytes,2,rep,name=reviewers,proto3" json:"reviewers,omitempty"`
+	Roles         []*ApprovalPolicyView_PolicyStep_ReviewingRole `protobuf:"bytes,3,rep,name=roles,proto3" json:"roles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ApprovalPolicyView_Step) Reset() {
-	*x = ApprovalPolicyView_Step{}
+func (x *ApprovalPolicyView_PolicyStep) Reset() {
+	*x = ApprovalPolicyView_PolicyStep{}
 	mi := &file_api_workspace_v1_workflow_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ApprovalPolicyView_Step) String() string {
+func (x *ApprovalPolicyView_PolicyStep) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ApprovalPolicyView_Step) ProtoMessage() {}
+func (*ApprovalPolicyView_PolicyStep) ProtoMessage() {}
 
-func (x *ApprovalPolicyView_Step) ProtoReflect() protoreflect.Message {
+func (x *ApprovalPolicyView_PolicyStep) ProtoReflect() protoreflect.Message {
 	mi := &file_api_workspace_v1_workflow_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2715,33 +2715,33 @@ func (x *ApprovalPolicyView_Step) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ApprovalPolicyView_Step.ProtoReflect.Descriptor instead.
-func (*ApprovalPolicyView_Step) Descriptor() ([]byte, []int) {
+// Deprecated: Use ApprovalPolicyView_PolicyStep.ProtoReflect.Descriptor instead.
+func (*ApprovalPolicyView_PolicyStep) Descriptor() ([]byte, []int) {
 	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{22, 0}
 }
 
-func (x *ApprovalPolicyView_Step) GetThreshold() int32 {
+func (x *ApprovalPolicyView_PolicyStep) GetThreshold() int32 {
 	if x != nil {
 		return x.Threshold
 	}
 	return 0
 }
 
-func (x *ApprovalPolicyView_Step) GetReviewers() []*ApprovalPolicyView_Step_Reviewer {
+func (x *ApprovalPolicyView_PolicyStep) GetReviewers() []*ApprovalPolicyView_PolicyStep_NamedReviewer {
 	if x != nil {
 		return x.Reviewers
 	}
 	return nil
 }
 
-func (x *ApprovalPolicyView_Step) GetRoles() []*ApprovalPolicyView_Step_Role {
+func (x *ApprovalPolicyView_PolicyStep) GetRoles() []*ApprovalPolicyView_PolicyStep_ReviewingRole {
 	if x != nil {
 		return x.Roles
 	}
 	return nil
 }
 
-type ApprovalPolicyView_MaterialField struct {
+type ApprovalPolicyView_VisibleField struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// field for a hidden one, whatever it is.
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
@@ -2755,20 +2755,20 @@ type ApprovalPolicyView_MaterialField struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ApprovalPolicyView_MaterialField) Reset() {
-	*x = ApprovalPolicyView_MaterialField{}
+func (x *ApprovalPolicyView_VisibleField) Reset() {
+	*x = ApprovalPolicyView_VisibleField{}
 	mi := &file_api_workspace_v1_workflow_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ApprovalPolicyView_MaterialField) String() string {
+func (x *ApprovalPolicyView_VisibleField) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ApprovalPolicyView_MaterialField) ProtoMessage() {}
+func (*ApprovalPolicyView_VisibleField) ProtoMessage() {}
 
-func (x *ApprovalPolicyView_MaterialField) ProtoReflect() protoreflect.Message {
+func (x *ApprovalPolicyView_VisibleField) ProtoReflect() protoreflect.Message {
 	mi := &file_api_workspace_v1_workflow_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2780,40 +2780,40 @@ func (x *ApprovalPolicyView_MaterialField) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ApprovalPolicyView_MaterialField.ProtoReflect.Descriptor instead.
-func (*ApprovalPolicyView_MaterialField) Descriptor() ([]byte, []int) {
+// Deprecated: Use ApprovalPolicyView_VisibleField.ProtoReflect.Descriptor instead.
+func (*ApprovalPolicyView_VisibleField) Descriptor() ([]byte, []int) {
 	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{22, 1}
 }
 
-func (x *ApprovalPolicyView_MaterialField) GetKind() string {
+func (x *ApprovalPolicyView_VisibleField) GetKind() string {
 	if x != nil {
 		return x.Kind
 	}
 	return ""
 }
 
-func (x *ApprovalPolicyView_MaterialField) GetKey() string {
+func (x *ApprovalPolicyView_VisibleField) GetKey() string {
 	if x != nil && x.Key != nil {
 		return *x.Key
 	}
 	return ""
 }
 
-func (x *ApprovalPolicyView_MaterialField) GetName() string {
+func (x *ApprovalPolicyView_VisibleField) GetName() string {
 	if x != nil && x.Name != nil {
 		return *x.Name
 	}
 	return ""
 }
 
-func (x *ApprovalPolicyView_MaterialField) GetIsHidden() bool {
+func (x *ApprovalPolicyView_VisibleField) GetIsHidden() bool {
 	if x != nil {
 		return x.IsHidden
 	}
 	return false
 }
 
-type ApprovalPolicyView_Step_Reviewer struct {
+type ApprovalPolicyView_PolicyStep_NamedReviewer struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Absent once the account is deleted.
@@ -2822,20 +2822,20 @@ type ApprovalPolicyView_Step_Reviewer struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ApprovalPolicyView_Step_Reviewer) Reset() {
-	*x = ApprovalPolicyView_Step_Reviewer{}
+func (x *ApprovalPolicyView_PolicyStep_NamedReviewer) Reset() {
+	*x = ApprovalPolicyView_PolicyStep_NamedReviewer{}
 	mi := &file_api_workspace_v1_workflow_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ApprovalPolicyView_Step_Reviewer) String() string {
+func (x *ApprovalPolicyView_PolicyStep_NamedReviewer) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ApprovalPolicyView_Step_Reviewer) ProtoMessage() {}
+func (*ApprovalPolicyView_PolicyStep_NamedReviewer) ProtoMessage() {}
 
-func (x *ApprovalPolicyView_Step_Reviewer) ProtoReflect() protoreflect.Message {
+func (x *ApprovalPolicyView_PolicyStep_NamedReviewer) ProtoReflect() protoreflect.Message {
 	mi := &file_api_workspace_v1_workflow_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2847,26 +2847,26 @@ func (x *ApprovalPolicyView_Step_Reviewer) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ApprovalPolicyView_Step_Reviewer.ProtoReflect.Descriptor instead.
-func (*ApprovalPolicyView_Step_Reviewer) Descriptor() ([]byte, []int) {
+// Deprecated: Use ApprovalPolicyView_PolicyStep_NamedReviewer.ProtoReflect.Descriptor instead.
+func (*ApprovalPolicyView_PolicyStep_NamedReviewer) Descriptor() ([]byte, []int) {
 	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{22, 0, 0}
 }
 
-func (x *ApprovalPolicyView_Step_Reviewer) GetId() string {
+func (x *ApprovalPolicyView_PolicyStep_NamedReviewer) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *ApprovalPolicyView_Step_Reviewer) GetName() string {
+func (x *ApprovalPolicyView_PolicyStep_NamedReviewer) GetName() string {
 	if x != nil && x.Name != nil {
 		return *x.Name
 	}
 	return ""
 }
 
-type ApprovalPolicyView_Step_Role struct {
+type ApprovalPolicyView_PolicyStep_ReviewingRole struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Absent when it is hidden, and once the role is deleted.
@@ -2877,20 +2877,20 @@ type ApprovalPolicyView_Step_Role struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ApprovalPolicyView_Step_Role) Reset() {
-	*x = ApprovalPolicyView_Step_Role{}
+func (x *ApprovalPolicyView_PolicyStep_ReviewingRole) Reset() {
+	*x = ApprovalPolicyView_PolicyStep_ReviewingRole{}
 	mi := &file_api_workspace_v1_workflow_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ApprovalPolicyView_Step_Role) String() string {
+func (x *ApprovalPolicyView_PolicyStep_ReviewingRole) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ApprovalPolicyView_Step_Role) ProtoMessage() {}
+func (*ApprovalPolicyView_PolicyStep_ReviewingRole) ProtoMessage() {}
 
-func (x *ApprovalPolicyView_Step_Role) ProtoReflect() protoreflect.Message {
+func (x *ApprovalPolicyView_PolicyStep_ReviewingRole) ProtoReflect() protoreflect.Message {
 	mi := &file_api_workspace_v1_workflow_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2902,26 +2902,26 @@ func (x *ApprovalPolicyView_Step_Role) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ApprovalPolicyView_Step_Role.ProtoReflect.Descriptor instead.
-func (*ApprovalPolicyView_Step_Role) Descriptor() ([]byte, []int) {
+// Deprecated: Use ApprovalPolicyView_PolicyStep_ReviewingRole.ProtoReflect.Descriptor instead.
+func (*ApprovalPolicyView_PolicyStep_ReviewingRole) Descriptor() ([]byte, []int) {
 	return file_api_workspace_v1_workflow_proto_rawDescGZIP(), []int{22, 0, 1}
 }
 
-func (x *ApprovalPolicyView_Step_Role) GetId() string {
+func (x *ApprovalPolicyView_PolicyStep_ReviewingRole) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *ApprovalPolicyView_Step_Role) GetName() string {
+func (x *ApprovalPolicyView_PolicyStep_ReviewingRole) GetName() string {
 	if x != nil && x.Name != nil {
 		return *x.Name
 	}
 	return ""
 }
 
-func (x *ApprovalPolicyView_Step_Role) GetIsHidden() bool {
+func (x *ApprovalPolicyView_PolicyStep_ReviewingRole) GetIsHidden() bool {
 	if x != nil {
 		return x.IsHidden
 	}
@@ -3555,24 +3555,25 @@ const file_api_workspace_v1_workflow_proto_rawDesc = "" +
 	"\x16material_fields.unique\x12\x14Name each field once\x1a\x1bthis.map(f, f.key).unique()\x92\x01\x02\x102R\x0ematerialFields\x1aQ\n" +
 	"\rMaterialField\x12.\n" +
 	"\x04kind\x18\x01 \x01(\tB\x1a\xbaH\x17r\x15R\x05fieldR\fcustom_fieldR\x04kind\x12\x10\n" +
-	"\x03key\x18\x02 \x01(\tR\x03key\"\x8a\x05\n" +
-	"\x12ApprovalPolicyView\x12?\n" +
-	"\x05steps\x18\x01 \x03(\v2).api.workspace.v1.ApprovalPolicyView.StepR\x05steps\x12[\n" +
-	"\x0fmaterial_fields\x18\x02 \x03(\v22.api.workspace.v1.ApprovalPolicyView.MaterialFieldR\x0ematerialFields\x1a\xd1\x02\n" +
-	"\x04Step\x12\x1c\n" +
-	"\tthreshold\x18\x01 \x01(\x05R\tthreshold\x12P\n" +
-	"\treviewers\x18\x02 \x03(\v22.api.workspace.v1.ApprovalPolicyView.Step.ReviewerR\treviewers\x12D\n" +
-	"\x05roles\x18\x03 \x03(\v2..api.workspace.v1.ApprovalPolicyView.Step.RoleR\x05roles\x1a<\n" +
-	"\bReviewer\x12\x0e\n" +
+	"\x03key\x18\x02 \x01(\tR\x03key\"\xbc\x05\n" +
+	"\x12ApprovalPolicyView\x12E\n" +
+	"\x05steps\x18\x01 \x03(\v2/.api.workspace.v1.ApprovalPolicyView.PolicyStepR\x05steps\x12Z\n" +
+	"\x0fmaterial_fields\x18\x02 \x03(\v21.api.workspace.v1.ApprovalPolicyView.VisibleFieldR\x0ematerialFields\x1a\xff\x02\n" +
+	"\n" +
+	"PolicyStep\x12\x1c\n" +
+	"\tthreshold\x18\x01 \x01(\x05R\tthreshold\x12[\n" +
+	"\treviewers\x18\x02 \x03(\v2=.api.workspace.v1.ApprovalPolicyView.PolicyStep.NamedReviewerR\treviewers\x12S\n" +
+	"\x05roles\x18\x03 \x03(\v2=.api.workspace.v1.ApprovalPolicyView.PolicyStep.ReviewingRoleR\x05roles\x1aA\n" +
+	"\rNamedReviewer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01B\a\n" +
-	"\x05_name\x1aU\n" +
-	"\x04Role\x12\x0e\n" +
+	"\x05_name\x1a^\n" +
+	"\rReviewingRole\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x1b\n" +
 	"\tis_hidden\x18\x03 \x01(\bR\bisHiddenB\a\n" +
-	"\x05_name\x1a\x81\x01\n" +
-	"\rMaterialField\x12\x12\n" +
+	"\x05_name\x1a\x80\x01\n" +
+	"\fVisibleField\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x15\n" +
 	"\x03key\x18\x02 \x01(\tH\x00R\x03key\x88\x01\x01\x12\x17\n" +
 	"\x04name\x18\x03 \x01(\tH\x01R\x04name\x88\x01\x01\x12\x1b\n" +
@@ -3723,60 +3724,60 @@ func file_api_workspace_v1_workflow_proto_rawDescGZIP() []byte {
 
 var file_api_workspace_v1_workflow_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
 var file_api_workspace_v1_workflow_proto_goTypes = []any{
-	(*TransitionRequirementView)(nil),            // 0: api.workspace.v1.TransitionRequirementView
-	(*WorkflowView)(nil),                         // 1: api.workspace.v1.WorkflowView
-	(*ListWorkflowsRequest)(nil),                 // 2: api.workspace.v1.ListWorkflowsRequest
-	(*ListWorkflowsResponse)(nil),                // 3: api.workspace.v1.ListWorkflowsResponse
-	(*CreateWorkflowRequest)(nil),                // 4: api.workspace.v1.CreateWorkflowRequest
-	(*GetWorkflowRequest)(nil),                   // 5: api.workspace.v1.GetWorkflowRequest
-	(*UpdateWorkflowRequest)(nil),                // 6: api.workspace.v1.UpdateWorkflowRequest
-	(*DeleteWorkflowRequest)(nil),                // 7: api.workspace.v1.DeleteWorkflowRequest
-	(*DeleteWorkflowResponse)(nil),               // 8: api.workspace.v1.DeleteWorkflowResponse
-	(*AddWorkflowStatusRequest)(nil),             // 9: api.workspace.v1.AddWorkflowStatusRequest
-	(*UpdateWorkflowStatusRequest)(nil),          // 10: api.workspace.v1.UpdateWorkflowStatusRequest
-	(*WorkflowStatusIds)(nil),                    // 11: api.workspace.v1.WorkflowStatusIds
-	(*ArrangeWorkflowStatusesRequest)(nil),       // 12: api.workspace.v1.ArrangeWorkflowStatusesRequest
-	(*WorkflowImpact)(nil),                       // 13: api.workspace.v1.WorkflowImpact
-	(*StatusReplacements)(nil),                   // 14: api.workspace.v1.StatusReplacements
-	(*StatusReplacement)(nil),                    // 15: api.workspace.v1.StatusReplacement
-	(*PreviewStatusRetirementRequest)(nil),       // 16: api.workspace.v1.PreviewStatusRetirementRequest
-	(*RetireStatusesRequest)(nil),                // 17: api.workspace.v1.RetireStatusesRequest
-	(*AddWorkflowTransitionRequest)(nil),         // 18: api.workspace.v1.AddWorkflowTransitionRequest
-	(*DeleteWorkflowTransitionRequest)(nil),      // 19: api.workspace.v1.DeleteWorkflowTransitionRequest
-	(*DeleteWorkflowTransitionResponse)(nil),     // 20: api.workspace.v1.DeleteWorkflowTransitionResponse
-	(*ApprovalPolicy)(nil),                       // 21: api.workspace.v1.ApprovalPolicy
-	(*ApprovalPolicyView)(nil),                   // 22: api.workspace.v1.ApprovalPolicyView
-	(*TransitionRequirement)(nil),                // 23: api.workspace.v1.TransitionRequirement
-	(*TransitionRequirements)(nil),               // 24: api.workspace.v1.TransitionRequirements
-	(*UpdateTransitionRequirementsRequest)(nil),  // 25: api.workspace.v1.UpdateTransitionRequirementsRequest
-	(*CheckTransitionRequest)(nil),               // 26: api.workspace.v1.CheckTransitionRequest
-	(*TransitionCheckView)(nil),                  // 27: api.workspace.v1.TransitionCheckView
-	(*TransitionGrantsView)(nil),                 // 28: api.workspace.v1.TransitionGrantsView
-	(*GetTransitionGrantsRequest)(nil),           // 29: api.workspace.v1.GetTransitionGrantsRequest
-	(*GrantConditions)(nil),                      // 30: api.workspace.v1.GrantConditions
-	(*UpdateTransitionGrantsRequest)(nil),        // 31: api.workspace.v1.UpdateTransitionGrantsRequest
-	(*WorkflowView_Status)(nil),                  // 32: api.workspace.v1.WorkflowView.Status
-	(*WorkflowView_Transition)(nil),              // 33: api.workspace.v1.WorkflowView.Transition
-	(*CreateWorkflowRequest_Status)(nil),         // 34: api.workspace.v1.CreateWorkflowRequest.Status
-	(*WorkflowImpact_Place)(nil),                 // 35: api.workspace.v1.WorkflowImpact.Place
-	(*WorkflowImpact_Status)(nil),                // 36: api.workspace.v1.WorkflowImpact.Status
-	(*WorkflowImpact_Transition)(nil),            // 37: api.workspace.v1.WorkflowImpact.Transition
-	(*RetireStatusesRequest_Status)(nil),         // 38: api.workspace.v1.RetireStatusesRequest.Status
-	(*ApprovalPolicy_MaterialField)(nil),         // 39: api.workspace.v1.ApprovalPolicy.MaterialField
-	(*ApprovalPolicyView_Step)(nil),              // 40: api.workspace.v1.ApprovalPolicyView.Step
-	(*ApprovalPolicyView_MaterialField)(nil),     // 41: api.workspace.v1.ApprovalPolicyView.MaterialField
-	(*ApprovalPolicyView_Step_Reviewer)(nil),     // 42: api.workspace.v1.ApprovalPolicyView.Step.Reviewer
-	(*ApprovalPolicyView_Step_Role)(nil),         // 43: api.workspace.v1.ApprovalPolicyView.Step.Role
-	(*CheckTransitionRequest_SubItem)(nil),       // 44: api.workspace.v1.CheckTransitionRequest.SubItem
-	(*CheckTransitionRequest_Item)(nil),          // 45: api.workspace.v1.CheckTransitionRequest.Item
-	nil,                                          // 46: api.workspace.v1.CheckTransitionRequest.Item.FieldsEntry
-	nil,                                          // 47: api.workspace.v1.CheckTransitionRequest.Item.CustomFieldsEntry
-	(*TransitionCheckView_Requirement)(nil),      // 48: api.workspace.v1.TransitionCheckView.Requirement
-	(*TransitionGrantsView_Role)(nil),            // 49: api.workspace.v1.TransitionGrantsView.Role
-	(*TransitionGrantsView_Grant)(nil),           // 50: api.workspace.v1.TransitionGrantsView.Grant
-	(*UpdateTransitionGrantsRequest_Change)(nil), // 51: api.workspace.v1.UpdateTransitionGrantsRequest.Change
-	(*timestamppb.Timestamp)(nil),                // 52: google.protobuf.Timestamp
-	(*ApprovalStepDefinition)(nil),               // 53: api.workspace.v1.ApprovalStepDefinition
+	(*TransitionRequirementView)(nil),                   // 0: api.workspace.v1.TransitionRequirementView
+	(*WorkflowView)(nil),                                // 1: api.workspace.v1.WorkflowView
+	(*ListWorkflowsRequest)(nil),                        // 2: api.workspace.v1.ListWorkflowsRequest
+	(*ListWorkflowsResponse)(nil),                       // 3: api.workspace.v1.ListWorkflowsResponse
+	(*CreateWorkflowRequest)(nil),                       // 4: api.workspace.v1.CreateWorkflowRequest
+	(*GetWorkflowRequest)(nil),                          // 5: api.workspace.v1.GetWorkflowRequest
+	(*UpdateWorkflowRequest)(nil),                       // 6: api.workspace.v1.UpdateWorkflowRequest
+	(*DeleteWorkflowRequest)(nil),                       // 7: api.workspace.v1.DeleteWorkflowRequest
+	(*DeleteWorkflowResponse)(nil),                      // 8: api.workspace.v1.DeleteWorkflowResponse
+	(*AddWorkflowStatusRequest)(nil),                    // 9: api.workspace.v1.AddWorkflowStatusRequest
+	(*UpdateWorkflowStatusRequest)(nil),                 // 10: api.workspace.v1.UpdateWorkflowStatusRequest
+	(*WorkflowStatusIds)(nil),                           // 11: api.workspace.v1.WorkflowStatusIds
+	(*ArrangeWorkflowStatusesRequest)(nil),              // 12: api.workspace.v1.ArrangeWorkflowStatusesRequest
+	(*WorkflowImpact)(nil),                              // 13: api.workspace.v1.WorkflowImpact
+	(*StatusReplacements)(nil),                          // 14: api.workspace.v1.StatusReplacements
+	(*StatusReplacement)(nil),                           // 15: api.workspace.v1.StatusReplacement
+	(*PreviewStatusRetirementRequest)(nil),              // 16: api.workspace.v1.PreviewStatusRetirementRequest
+	(*RetireStatusesRequest)(nil),                       // 17: api.workspace.v1.RetireStatusesRequest
+	(*AddWorkflowTransitionRequest)(nil),                // 18: api.workspace.v1.AddWorkflowTransitionRequest
+	(*DeleteWorkflowTransitionRequest)(nil),             // 19: api.workspace.v1.DeleteWorkflowTransitionRequest
+	(*DeleteWorkflowTransitionResponse)(nil),            // 20: api.workspace.v1.DeleteWorkflowTransitionResponse
+	(*ApprovalPolicy)(nil),                              // 21: api.workspace.v1.ApprovalPolicy
+	(*ApprovalPolicyView)(nil),                          // 22: api.workspace.v1.ApprovalPolicyView
+	(*TransitionRequirement)(nil),                       // 23: api.workspace.v1.TransitionRequirement
+	(*TransitionRequirements)(nil),                      // 24: api.workspace.v1.TransitionRequirements
+	(*UpdateTransitionRequirementsRequest)(nil),         // 25: api.workspace.v1.UpdateTransitionRequirementsRequest
+	(*CheckTransitionRequest)(nil),                      // 26: api.workspace.v1.CheckTransitionRequest
+	(*TransitionCheckView)(nil),                         // 27: api.workspace.v1.TransitionCheckView
+	(*TransitionGrantsView)(nil),                        // 28: api.workspace.v1.TransitionGrantsView
+	(*GetTransitionGrantsRequest)(nil),                  // 29: api.workspace.v1.GetTransitionGrantsRequest
+	(*GrantConditions)(nil),                             // 30: api.workspace.v1.GrantConditions
+	(*UpdateTransitionGrantsRequest)(nil),               // 31: api.workspace.v1.UpdateTransitionGrantsRequest
+	(*WorkflowView_Status)(nil),                         // 32: api.workspace.v1.WorkflowView.Status
+	(*WorkflowView_Transition)(nil),                     // 33: api.workspace.v1.WorkflowView.Transition
+	(*CreateWorkflowRequest_Status)(nil),                // 34: api.workspace.v1.CreateWorkflowRequest.Status
+	(*WorkflowImpact_Place)(nil),                        // 35: api.workspace.v1.WorkflowImpact.Place
+	(*WorkflowImpact_Status)(nil),                       // 36: api.workspace.v1.WorkflowImpact.Status
+	(*WorkflowImpact_Transition)(nil),                   // 37: api.workspace.v1.WorkflowImpact.Transition
+	(*RetireStatusesRequest_Status)(nil),                // 38: api.workspace.v1.RetireStatusesRequest.Status
+	(*ApprovalPolicy_MaterialField)(nil),                // 39: api.workspace.v1.ApprovalPolicy.MaterialField
+	(*ApprovalPolicyView_PolicyStep)(nil),               // 40: api.workspace.v1.ApprovalPolicyView.PolicyStep
+	(*ApprovalPolicyView_VisibleField)(nil),             // 41: api.workspace.v1.ApprovalPolicyView.VisibleField
+	(*ApprovalPolicyView_PolicyStep_NamedReviewer)(nil), // 42: api.workspace.v1.ApprovalPolicyView.PolicyStep.NamedReviewer
+	(*ApprovalPolicyView_PolicyStep_ReviewingRole)(nil), // 43: api.workspace.v1.ApprovalPolicyView.PolicyStep.ReviewingRole
+	(*CheckTransitionRequest_SubItem)(nil),              // 44: api.workspace.v1.CheckTransitionRequest.SubItem
+	(*CheckTransitionRequest_Item)(nil),                 // 45: api.workspace.v1.CheckTransitionRequest.Item
+	nil,                                                 // 46: api.workspace.v1.CheckTransitionRequest.Item.FieldsEntry
+	nil,                                                 // 47: api.workspace.v1.CheckTransitionRequest.Item.CustomFieldsEntry
+	(*TransitionCheckView_Requirement)(nil),             // 48: api.workspace.v1.TransitionCheckView.Requirement
+	(*TransitionGrantsView_Role)(nil),                   // 49: api.workspace.v1.TransitionGrantsView.Role
+	(*TransitionGrantsView_Grant)(nil),                  // 50: api.workspace.v1.TransitionGrantsView.Grant
+	(*UpdateTransitionGrantsRequest_Change)(nil),        // 51: api.workspace.v1.UpdateTransitionGrantsRequest.Change
+	(*timestamppb.Timestamp)(nil),                       // 52: google.protobuf.Timestamp
+	(*ApprovalStepDefinition)(nil),                      // 53: api.workspace.v1.ApprovalStepDefinition
 }
 var file_api_workspace_v1_workflow_proto_depIdxs = []int32{
 	22, // 0: api.workspace.v1.TransitionRequirementView.approval:type_name -> api.workspace.v1.ApprovalPolicyView
@@ -3802,8 +3803,8 @@ var file_api_workspace_v1_workflow_proto_depIdxs = []int32{
 	52, // 20: api.workspace.v1.AddWorkflowTransitionRequest.updated_at:type_name -> google.protobuf.Timestamp
 	53, // 21: api.workspace.v1.ApprovalPolicy.steps:type_name -> api.workspace.v1.ApprovalStepDefinition
 	39, // 22: api.workspace.v1.ApprovalPolicy.material_fields:type_name -> api.workspace.v1.ApprovalPolicy.MaterialField
-	40, // 23: api.workspace.v1.ApprovalPolicyView.steps:type_name -> api.workspace.v1.ApprovalPolicyView.Step
-	41, // 24: api.workspace.v1.ApprovalPolicyView.material_fields:type_name -> api.workspace.v1.ApprovalPolicyView.MaterialField
+	40, // 23: api.workspace.v1.ApprovalPolicyView.steps:type_name -> api.workspace.v1.ApprovalPolicyView.PolicyStep
+	41, // 24: api.workspace.v1.ApprovalPolicyView.material_fields:type_name -> api.workspace.v1.ApprovalPolicyView.VisibleField
 	21, // 25: api.workspace.v1.TransitionRequirement.approval:type_name -> api.workspace.v1.ApprovalPolicy
 	23, // 26: api.workspace.v1.TransitionRequirements.values:type_name -> api.workspace.v1.TransitionRequirement
 	52, // 27: api.workspace.v1.UpdateTransitionRequirementsRequest.updated_at:type_name -> google.protobuf.Timestamp
@@ -3814,8 +3815,8 @@ var file_api_workspace_v1_workflow_proto_depIdxs = []int32{
 	50, // 32: api.workspace.v1.TransitionGrantsView.grants:type_name -> api.workspace.v1.TransitionGrantsView.Grant
 	51, // 33: api.workspace.v1.UpdateTransitionGrantsRequest.changes:type_name -> api.workspace.v1.UpdateTransitionGrantsRequest.Change
 	0,  // 34: api.workspace.v1.WorkflowView.Transition.requirements:type_name -> api.workspace.v1.TransitionRequirementView
-	42, // 35: api.workspace.v1.ApprovalPolicyView.Step.reviewers:type_name -> api.workspace.v1.ApprovalPolicyView.Step.Reviewer
-	43, // 36: api.workspace.v1.ApprovalPolicyView.Step.roles:type_name -> api.workspace.v1.ApprovalPolicyView.Step.Role
+	42, // 35: api.workspace.v1.ApprovalPolicyView.PolicyStep.reviewers:type_name -> api.workspace.v1.ApprovalPolicyView.PolicyStep.NamedReviewer
+	43, // 36: api.workspace.v1.ApprovalPolicyView.PolicyStep.roles:type_name -> api.workspace.v1.ApprovalPolicyView.PolicyStep.ReviewingRole
 	46, // 37: api.workspace.v1.CheckTransitionRequest.Item.fields:type_name -> api.workspace.v1.CheckTransitionRequest.Item.FieldsEntry
 	47, // 38: api.workspace.v1.CheckTransitionRequest.Item.custom_fields:type_name -> api.workspace.v1.CheckTransitionRequest.Item.CustomFieldsEntry
 	44, // 39: api.workspace.v1.CheckTransitionRequest.Item.children:type_name -> api.workspace.v1.CheckTransitionRequest.SubItem

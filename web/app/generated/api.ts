@@ -3418,6 +3418,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description MaterialField is a field whose change ends the approval. */
+        ApprovalPolicyMaterialField: {
+            /** @enum {string} */
+            kind: "field" | "custom_field";
+            /** @description For field one of title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date and review_link. For custom_field the key of a custom field of the workspace. Cycles, modules, the parent, relationships, files and the place of the work item cannot be material. */
+            key: string;
+        };
+        ApprovalPolicyViewPolicyStep: {
+            /** Format: int32 */
+            threshold: number;
+            reviewers: components["schemas"]["PolicyStepNamedReviewer"][];
+            roles: components["schemas"]["PolicyStepReviewingRole"][];
+        };
+        ApprovalPolicyViewVisibleField: {
+            /**
+             * @description field for a hidden one, whatever it is.
+             * @enum {string}
+             */
+            kind: "field" | "custom_field";
+            /** @description Absent for a hidden one. */
+            key?: string;
+            /** @description Of a custom field. */
+            name?: string;
+            /** @description Whether the caller may not view the field. */
+            isHidden: boolean;
+        };
         ApprovalServiceCreateApprovalRequestBody: {
             /**
              * Format: uuid
@@ -3472,17 +3498,33 @@ export interface components {
              */
             reason: "material_change" | "policy_change" | "transition_gone";
             /** @description The material fields that changed, as far as the caller may view them. */
-            fields: components["schemas"]["ApprovalSubmissionInvalidationField"][];
+            fields: components["schemas"]["InvalidationMaterialChange"][];
             /**
              * Format: int32
              * @description How many more changed.
              */
             hiddenFieldCount: number;
         };
-        ApprovalSubmissionInvalidationField: {
-            key: string;
-            /** @description Of a custom field that is still there. */
+        ApprovalSubmissionStep: {
+            /** Format: int32 */
+            threshold: number;
+            /**
+             * @description A waiting step opens when the one before is approved, and a closed one got no result because the submission ended before.
+             * @enum {string}
+             */
+            state: "waiting" | "open" | "approved" | "rejected" | "closed";
+            reviewers: components["schemas"]["StepReviewer"][];
+            roles: components["schemas"]["ApprovalSubmissionStepRole"][];
+            /** @description The first one first. */
+            decisions: components["schemas"]["StepDecision"][];
+        };
+        ApprovalSubmissionStepRole: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent when it is hidden, and once the role is deleted. */
             name?: string;
+            /** @description Set for a caller who may neither request approvals here nor read the roles, and does not hold it. */
+            isHidden: boolean;
         };
         AttachmentServiceCreateAttachmentBody: {
             /** @description Without control characters. */
@@ -3893,6 +3935,19 @@ export interface components {
             revision: string;
             fields: components["schemas"]["v1FieldActivations"];
         };
+        FieldConfigurationField: {
+            field: components["schemas"]["v1CustomFieldView"];
+            /**
+             * @description Whether the project or the list itself decides about the field.
+             * @enum {string}
+             */
+            source: "project" | "list";
+            isEnabled: boolean;
+            /** @description Whether a work item needs a value. */
+            isRequired: boolean;
+            /** @description null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items. */
+            defaultValue: unknown;
+        };
         GetDiagnosticsResponseFiles: {
             /** Format: int64 */
             files: number;
@@ -3957,6 +4012,11 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
+        };
+        InvalidationMaterialChange: {
+            key: string;
+            /** @description Of a custom field that is still there. */
+            name?: string;
         };
         /**
          * @description Estimates count only the work items whose estimate the caller may view, and none that is
@@ -4167,6 +4227,20 @@ export interface components {
             digestHour?: number;
             /** @description The IANA time zone of the device. It counts while the preferences leave the time zone to the device. */
             timeZone?: string;
+        };
+        PolicyStepNamedReviewer: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent once the account is deleted. */
+            name?: string;
+        };
+        PolicyStepReviewingRole: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent when it is hidden, and once the role is deleted. */
+            name?: string;
+            /** @description As in ApprovalSubmission. */
+            isHidden: boolean;
         };
         /** @description Proposed is an assignment as ReplaceScopeAssignment would make it. */
         PreviewAssignmentRequestProposed: {
@@ -4541,6 +4615,14 @@ export interface components {
             reason?: string;
             /** Format: date-time */
             decidedAt: string;
+        };
+        StepReviewer: {
+            /** Format: uuid */
+            id: string;
+            /** @description Absent once the account is deleted. */
+            name?: string;
+            /** @description Whether they may view the work item and decide now. */
+            isEligible: boolean;
         };
         /** @description Requirement is a TransitionRequirementView with whether the item meets it. */
         TransitionCheckViewRequirement: {
@@ -5320,52 +5402,12 @@ export interface components {
         v1ApprovalPolicy: {
             /** @description Those of every request for the transition, in the order in which they open. */
             steps: components["schemas"]["v1ApprovalStepDefinition"][];
-            materialFields?: components["schemas"]["v1ApprovalPolicyMaterialField"][];
-        };
-        /** @description MaterialField is a field whose change ends the approval. */
-        v1ApprovalPolicyMaterialField: {
-            /** @enum {string} */
-            kind: "field" | "custom_field";
-            /** @description For field one of title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date and review_link. For custom_field the key of a custom field of the workspace. Cycles, modules, the parent, relationships, files and the place of the work item cannot be material. */
-            key: string;
+            materialFields?: components["schemas"]["ApprovalPolicyMaterialField"][];
         };
         /** @description ApprovalPolicyView is an ApprovalPolicy as the caller may read it. */
         v1ApprovalPolicyView: {
-            steps: components["schemas"]["v1ApprovalPolicyViewStep"][];
-            materialFields: components["schemas"]["v1ApprovalPolicyViewMaterialField"][];
-        };
-        v1ApprovalPolicyViewMaterialField: {
-            /**
-             * @description field for a hidden one, whatever it is.
-             * @enum {string}
-             */
-            kind: "field" | "custom_field";
-            /** @description Absent for a hidden one. */
-            key?: string;
-            /** @description Of a custom field. */
-            name?: string;
-            /** @description Whether the caller may not view the field. */
-            isHidden: boolean;
-        };
-        v1ApprovalPolicyViewStep: {
-            /** Format: int32 */
-            threshold: number;
-            reviewers: components["schemas"]["v1ApprovalPolicyViewStepReviewer"][];
-            roles: components["schemas"]["v1ApprovalPolicyViewStepRole"][];
-        };
-        v1ApprovalPolicyViewStepReviewer: {
-            /** Format: uuid */
-            id: string;
-            /** @description Absent once the account is deleted. */
-            name?: string;
-        };
-        v1ApprovalPolicyViewStepRole: {
-            /** Format: uuid */
-            id: string;
-            /** @description Absent when it is hidden, and once the role is deleted. */
-            name?: string;
-            /** @description As in ApprovalSubmission. */
-            isHidden: boolean;
+            steps: components["schemas"]["ApprovalPolicyViewPolicyStep"][];
+            materialFields: components["schemas"]["ApprovalPolicyViewVisibleField"][];
         };
         v1ApprovalRequestView: {
             /** Format: uuid */
@@ -5419,7 +5461,7 @@ export interface components {
              */
             closedAt?: string;
             /** @description In the order in which they open. */
-            steps: components["schemas"]["v1ApprovalSubmissionStep"][];
+            steps: components["schemas"]["ApprovalSubmissionStep"][];
             /** @description Whether the transition required the approval at the submission. Otherwise it gates nothing. */
             isRequired: boolean;
             /**
@@ -5428,35 +5470,6 @@ export interface components {
              */
             usedAt?: string;
             invalidation?: components["schemas"]["ApprovalSubmissionInvalidation"];
-        };
-        v1ApprovalSubmissionStep: {
-            /** Format: int32 */
-            threshold: number;
-            /**
-             * @description A waiting step opens when the one before is approved, and a closed one got no result because the submission ended before.
-             * @enum {string}
-             */
-            state: "waiting" | "open" | "approved" | "rejected" | "closed";
-            reviewers: components["schemas"]["v1ApprovalSubmissionStepReviewer"][];
-            roles: components["schemas"]["v1ApprovalSubmissionStepRole"][];
-            /** @description The first one first. */
-            decisions: components["schemas"]["StepDecision"][];
-        };
-        v1ApprovalSubmissionStepReviewer: {
-            /** Format: uuid */
-            id: string;
-            /** @description Absent once the account is deleted. */
-            name?: string;
-            /** @description Whether they may view the work item and decide now. */
-            isEligible: boolean;
-        };
-        v1ApprovalSubmissionStepRole: {
-            /** Format: uuid */
-            id: string;
-            /** @description Absent when it is hidden, and once the role is deleted. */
-            name?: string;
-            /** @description Set for a caller who may neither request approvals here nor read the roles, and does not hold it. */
-            isHidden: boolean;
         };
         v1AssignedRoleIds: string[];
         /** @description AttachmentDownload says where to get the bytes of a completed file. */
@@ -6150,20 +6163,7 @@ export interface components {
             /** @description Differs after every change of the configuration, also of what the caller may not know. */
             revision: string;
             /** @description In their order. In a list those of the project come first. */
-            fields: components["schemas"]["v1FieldConfigurationField"][];
-        };
-        v1FieldConfigurationField: {
-            field: components["schemas"]["v1CustomFieldView"];
-            /**
-             * @description Whether the project or the list itself decides about the field.
-             * @enum {string}
-             */
-            source: "project" | "list";
-            isEnabled: boolean;
-            /** @description Whether a work item needs a value. */
-            isRequired: boolean;
-            /** @description null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items. */
-            defaultValue: unknown;
+            fields: components["schemas"]["FieldConfigurationField"][];
         };
         v1ForgotPasswordRequest: {
             /** Format: email */
@@ -7723,7 +7723,7 @@ export interface components {
             /** @description By name. */
             labels: components["schemas"]["v1LabelView"][];
             /** @description The enabled custom fields of the list, as far as the caller may know. */
-            fields: components["schemas"]["v1FieldConfigurationField"][];
+            fields: components["schemas"]["FieldConfigurationField"][];
             /** @description The keys of the fields that the caller may set, as grants of work_item.edit_field name them: title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date, review_link and those of custom fields. estimate is missing while the project does not estimate. */
             editableFields: string[];
             defaultAssignee?: components["schemas"]["v1WorkItemViewPerson"];

@@ -110,7 +110,7 @@ func submissionView(s biz.ReachedSubmission) *v1.ApprovalSubmission {
 	if ended := s.Invalidation; ended != nil {
 		view.Invalidation = &v1.ApprovalSubmission_Invalidation{Reason: string(ended.Reason), HiddenFieldCount: int32(ended.Hidden)}
 		for _, f := range ended.Fields {
-			view.Invalidation.Fields = append(view.Invalidation.Fields, &v1.ApprovalSubmission_Invalidation_Field{Key: f.Key, Name: optional(f.Name)})
+			view.Invalidation.Fields = append(view.Invalidation.Fields, &v1.ApprovalSubmission_Invalidation_MaterialChange{Key: f.Key, Name: optional(f.Name)})
 		}
 	}
 	for _, step := range s.Steps {

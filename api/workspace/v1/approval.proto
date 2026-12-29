@@ -79,14 +79,14 @@ message ApprovalStepDefinition {
 message ApprovalSubmission {
   // Invalidation is what ended a submission or an approval without its reviewers.
   message Invalidation {
-    message Field {
+    message MaterialChange {
       string key = 1;
       // Of a custom field that is still there.
       optional string name = 2;
     }
     string reason = 1;
     // The material fields that changed, as far as the caller may view them.
-    repeated Field fields = 2;
+    repeated MaterialChange fields = 2;
     // How many more changed.
     int32 hidden_field_count = 3;
   }

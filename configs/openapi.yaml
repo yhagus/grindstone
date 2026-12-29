@@ -2085,7 +2085,7 @@ openapiOptions:
       option: {jsonSchema: {required: [number, state, submittedAt, steps, isRequired]}}
     - message: api.workspace.v1.ApprovalSubmission.Invalidation
       option: {jsonSchema: {required: [reason, fields, hiddenFieldCount]}}
-    - message: api.workspace.v1.ApprovalSubmission.Invalidation.Field
+    - message: api.workspace.v1.ApprovalSubmission.Invalidation.MaterialChange
       option: {jsonSchema: {required: [key]}}
     - message: api.workspace.v1.ApprovalPolicy
       option: {jsonSchema: {required: [steps]}}
@@ -2093,13 +2093,13 @@ openapiOptions:
       option: {jsonSchema: {required: [kind, key]}}
     - message: api.workspace.v1.ApprovalPolicyView
       option: {jsonSchema: {required: [steps, materialFields]}}
-    - message: api.workspace.v1.ApprovalPolicyView.Step
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep
       option: {jsonSchema: {required: [threshold, reviewers, roles]}}
-    - message: api.workspace.v1.ApprovalPolicyView.Step.Reviewer
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep.NamedReviewer
       option: {jsonSchema: {required: [id]}}
-    - message: api.workspace.v1.ApprovalPolicyView.Step.Role
+    - message: api.workspace.v1.ApprovalPolicyView.PolicyStep.ReviewingRole
       option: {jsonSchema: {required: [id, isHidden]}}
-    - message: api.workspace.v1.ApprovalPolicyView.MaterialField
+    - message: api.workspace.v1.ApprovalPolicyView.VisibleField
       option: {jsonSchema: {required: [kind, isHidden]}}
     - message: api.workspace.v1.ApprovalSubmission.Step
       option: {jsonSchema: {required: [threshold, state, reviewers, roles, decisions]}}
@@ -2463,7 +2463,7 @@ openapiOptions:
         description: >-
           For field one of title, description, type, priority, estimate, labels, assignees, primary_assignee, start_date, due_date and review_link. For custom_field the key of a custom field of the
           workspace. Cycles, modules, the parent, relationships, files and the place of the work item cannot be material.
-    - field: api.workspace.v1.ApprovalPolicyView.MaterialField.kind
+    - field: api.workspace.v1.ApprovalPolicyView.VisibleField.kind
       option: {enum: [field, custom_field]}
     - field: api.workspace.v1.TransitionCheckView.Requirement.approval_state
       option:
@@ -4684,9 +4684,9 @@ openapiOptions:
       option: {enum: [pending, done, failed, skipped]}
     - field: api.workspace.v1.AutomationRunDetails.Attempt.outcome
       option: {description: "finished ended the run. error and interrupted, which is the regular end of a worker, are followed by another attempt while there is one left, and so is lost, whose worker was killed.", enum: [running, finished, error, interrupted, lost]}
-    - field: api.workspace.v1.ApprovalPolicyView.Step.Reviewer.id
+    - field: api.workspace.v1.ApprovalPolicyView.PolicyStep.NamedReviewer.id
       option: *uuid
-    - field: api.workspace.v1.ApprovalPolicyView.Step.Role.id
+    - field: api.workspace.v1.ApprovalPolicyView.PolicyStep.ReviewingRole.id
       option: *uuid
     - field: api.workspace.v1.CheckTransitionRequest.item_id
       option: *uuid

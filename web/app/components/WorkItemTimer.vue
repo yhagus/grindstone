@@ -92,6 +92,17 @@ async function handleDiscard(): Promise<void> {
     () => timer.value !== undefined,
   );
 }
+
+/** The button goes with the input. */
+async function handleDiscardInput(): Promise<void> {
+  await props.outcome.runForButton(
+    async () => {
+      discardInput();
+      return { kind: "inputDiscarded" };
+    },
+    () => false,
+  );
+}
 </script>
 
 <template>
@@ -155,7 +166,7 @@ async function handleDiscard(): Promise<void> {
       variant="outline"
       size="sm"
       class="touch-target"
-      @click="discardInput"
+      @click="handleDiscardInput"
     >
       {{ messages.form.discard }}
     </Button>

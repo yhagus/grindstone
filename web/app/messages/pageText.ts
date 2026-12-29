@@ -4,7 +4,7 @@ export const pageTextMessages = defineMessages({
     title: "Text",
     /** The name of the text field. */
     field: "Text of the page",
-    placeholder: "Write here",
+    placeholder: "Write here, or type / for blocks",
     empty: "This page has no text yet.",
     loading: "Loading the text",
     statuses: {
@@ -60,7 +60,7 @@ export const pageTextMessages = defineMessages({
   id: {
     title: "Teks",
     field: "Teks halaman",
-    placeholder: "Tulis di sini",
+    placeholder: "Tulis di sini, atau ketik / untuk blok",
     empty: "Halaman ini belum memiliki teks.",
     loading: "Memuat teks",
     statuses: {

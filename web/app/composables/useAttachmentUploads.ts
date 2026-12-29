@@ -14,14 +14,14 @@ interface AttachmentUploads {
 }
 
 /**
- * Sends files for the open work item, straight to the object storage, a few at a time. `onAttached` gets
- * each file that is attached. Whatever is not attached when the
- * calling component goes is cancelled, so ask the user before that.
+ * Sends files for a work item or page, straight to the object storage, a few at a time. `reloadOwner` reads that
+ * again after a file is attached or refused. `onAttached` gets each file that is attached, with what the user
+ * chose for it. Whatever is not attached when the calling component goes is cancelled, so ask the user before that.
  */
 export function useAttachmentUploads(
-  attachments: WorkItemAttachments,
-  openItem: OpenWorkItem,
-  onAttached: (file: RichTextName) => void,
+  attachments: OwnerAttachments,
+  reloadOwner: () => Promise<unknown>,
+  onAttached: (attached: RichTextName, file: File) => void,
 ): AttachmentUploads {
   const uploads = shallowRef<readonly OngoingUpload[]>([]);
   let lastId = 0;
@@ -52,10 +52,10 @@ export function useAttachmentUploads(
   function settleAttached(upload: OngoingUpload): void {
     if (!isTracked(upload)) return;
     // An attachment keeps the ID of its reservation.
-    onAttached({ id: findReservation(upload) ?? "", name: upload.file.name });
+    onAttached({ id: findReservation(upload) ?? "", name: upload.file.name }, upload.file);
     remove(upload);
-    // The history has another entry. Unsaved edits stay on top of what this loads.
-    void openItem.reload();
+    // The history of a work item has another entry. Unsaved edits stay on top of what this loads.
+    void reloadOwner();
   }
 
   // A later answer can tell what became of an upload.
@@ -97,7 +97,7 @@ export function useAttachmentUploads(
       if (signal.aborted) return;
       noteFailure(upload, error);
       // The page shows something that is no longer so, such as the room or the rights of the user.
-      if (isVerdict(error)) void openItem.reload();
+      if (isVerdict(error)) void reloadOwner();
     } finally {
       startWaiting();
     }

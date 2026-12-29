@@ -13,6 +13,10 @@ interface Dates {
   formatDate(timestamp: string): string;
   /** The day and the time of a timestamp of the API, such as "31 Dec 2026, 18:05". */
   formatDateTime(timestamp: string): string;
+  /** What clocks show, such as "2026-12-31T18:05", without a move to another time zone: "Thursday, 31 Dec 2026, 18:05". */
+  formatLocalDateTime(localTime: string): string;
+  /** A time of any day, such as "18:05". */
+  formatTimeOfDay(timeOfDay: string): string;
   /** From one timestamp to another. The second has a day of its own only when that is another one. */
   formatDateTimeRange(from: string, to: string): string;
 }
@@ -40,14 +44,28 @@ export function useDates(): Dates {
   const formatWeekday = (day: string, style: "short" | "long"): string =>
     formatCivilDay(day, locale.value, { weekday: style });
 
+  const formatWeekdayDate = (day: string): string =>
+    `${formatWeekday(day, "long")}, ${formatCalendarDate(day)}`;
+
+  /** The clock of a local time, which is written as if it were UTC to keep it as it is. */
+  function formatLocalClock(localTime: string): string {
+    const { timeFormat } = preferences.value;
+    return formatTime(new Date(`${localTime}Z`), locale.value, timeFormat, "UTC");
+  }
+
   return {
     formatCalendarDate,
-    formatWeekdayDate: (day) => `${formatWeekday(day, "long")}, ${formatCalendarDate(day)}`,
+    formatWeekdayDate,
     formatWeekday,
     formatMonth: (day) => formatCivilDay(day, locale.value, { month: "long", year: "numeric" }),
     formatShortMonth: (day) => formatCivilDay(day, locale.value, { month: "short" }),
     formatDate,
     formatDateTime,
+    formatLocalDateTime(localTime) {
+      const day = localTime.slice(0, "2026-12-31".length);
+      return `${formatWeekdayDate(day)}, ${formatLocalClock(localTime)}`;
+    },
+    formatTimeOfDay: (timeOfDay) => formatLocalClock(`2026-12-31T${timeOfDay}`),
     formatDateTimeRange(from, to) {
       const isOneDay = formatDate(from) === formatDate(to);
       return `${formatDateTime(from)} – ${isOneDay ? formatClock(to) : formatDateTime(to)}`;

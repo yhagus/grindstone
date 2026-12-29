@@ -15,12 +15,6 @@ type AutomationService struct {
 	Rules biz.AutomationUsecase
 }
 
-// defaultMatches is how many work items a preview returns without a limit.
-const defaultMatches = 20
-
-// defaultRuns is how many runs a page has without a limit.
-const defaultRuns = 20
-
 func (s *AutomationService) ListAutomationRules(ctx context.Context, in *v1.ListAutomationRulesRequest) (*v1.ListAutomationRulesResponse, error) {
 	rules, err := s.Rules.Rules(ctx, CurrentActor(ctx), in.WorkspaceId, automationPlace(in))
 	if err != nil {
@@ -73,11 +67,11 @@ func (s *AutomationService) PreviewAutomationRule(ctx context.Context, in *v1.Pr
 	if in.Filter != nil {
 		draft.Filter = new(workItemExpression(in.Filter))
 	}
-	return automationMatchesReply(s.Rules.PreviewDraft(ctx, CurrentActor(ctx), in.WorkspaceId, draft, matchLimit(in.Limit)))
+	return automationMatchesReply(s.Rules.PreviewDraft(ctx, CurrentActor(ctx), in.WorkspaceId, draft, int(in.GetLimit())))
 }
 
 func (s *AutomationService) ListAutomationMatches(ctx context.Context, in *v1.ListAutomationMatchesRequest) (*v1.AutomationMatches, error) {
-	return automationMatchesReply(s.Rules.PreviewRule(ctx, CurrentActor(ctx), in.WorkspaceId, in.RuleId, matchLimit(in.Limit)))
+	return automationMatchesReply(s.Rules.PreviewRule(ctx, CurrentActor(ctx), in.WorkspaceId, in.RuleId, int(in.GetLimit())))
 }
 
 func (s *AutomationService) PreviewAutomationEvent(ctx context.Context, in *v1.PreviewAutomationEventRequest) (*v1.PreviewAutomationEventResponse, error) {
@@ -94,11 +88,11 @@ func (s *AutomationService) PreviewAutomationEvent(ctx context.Context, in *v1.P
 }
 
 func (s *AutomationService) ListAutomationRuleRuns(ctx context.Context, in *v1.ListAutomationRuleRunsRequest) (*v1.AutomationRunPage, error) {
-	return automationRunPage(s.Rules.RuleRuns(ctx, CurrentActor(ctx), in.WorkspaceId, in.RuleId, in.GetCursor(), runLimit(in.Limit)))
+	return automationRunPage(s.Rules.RuleRuns(ctx, CurrentActor(ctx), in.WorkspaceId, in.RuleId, in.GetCursor(), int(in.GetLimit())))
 }
 
 func (s *AutomationService) ListWorkItemAutomationRuns(ctx context.Context, in *v1.ListWorkItemAutomationRunsRequest) (*v1.AutomationRunPage, error) {
-	return automationRunPage(s.Rules.ItemRuns(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.GetCursor(), runLimit(in.Limit)))
+	return automationRunPage(s.Rules.ItemRuns(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.GetCursor(), int(in.GetLimit())))
 }
 
 func (s *AutomationService) GetAutomationRun(ctx context.Context, in *v1.GetAutomationRunRequest) (*v1.AutomationRunDetails, error) {
@@ -157,20 +151,6 @@ func automationRunView(r biz.ReachedRun) *v1.AutomationRun {
 	out.IdentityId, out.Trigger = &r.IdentityID, ruleDefinitionView(r.Rule.Definition).Trigger
 	out.Rule.Name, out.Rule.UpdatedAt = &r.Rule.Name, timestamppb.New(r.Rule.UpdatedAt)
 	return out
-}
-
-func runLimit(limit *int32) int {
-	if limit == nil {
-		return defaultRuns
-	}
-	return int(*limit)
-}
-
-func matchLimit(limit *int32) int {
-	if limit == nil {
-		return defaultMatches
-	}
-	return int(*limit)
 }
 
 // automationPlace returns the place that a message names.

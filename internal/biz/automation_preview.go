@@ -218,8 +218,7 @@ func (uc AutomationUsecase) PreviewEvent(ctx context.Context, actor Actor, works
 		if !decision.viewsAutomations() {
 			return Forbidden
 		}
-		place := RulePlace{Kind: ListPlace, ID: item.ListID, ScopeID: item.ScopeID}
-		rules, reached, err := rulesReaching(ctx, r, state, actor.UserID, workspace, place)
+		rules, reached, err := rulesReaching(ctx, r, state, actor.UserID, workspace, item.rulePlace())
 		if err != nil {
 			return err
 		}

@@ -61,7 +61,7 @@ const (
 	ApprovalRejected  ActivityKind = "approval_rejected"
 	ApprovalWithdrawn ActivityKind = "approval_withdrawn"
 	// ApprovalInvalidated is the end of a submission or an approval by a change of the work item or of the
-	// transition. Its actor made that change.
+	// transition. Its actor made that change, and is empty when an account ended.
 	ApprovalInvalidated ActivityKind = "approval_invalidated"
 )
 
@@ -259,6 +259,13 @@ func (uc WorkItemUsecase) Activities(ctx context.Context, actor Actor, workspace
 			return err
 		}
 		if err := hideActivityPlaces(ctx, r, actor, workspace.ID, page); err != nil {
+			return err
+		}
+		sources := make([]*AutomationSource, len(page))
+		for n := range page {
+			sources[n] = &page[n].Automation
+		}
+		if err := hideRules(ctx, r, actor, workspace.ID, sources...); err != nil {
 			return err
 		}
 		return hideActivitySets(ctx, r, actor, i, page)
@@ -502,5 +509,5 @@ func recordActivities(ctx context.Context, w activityRecorder, outbox *Outbox, w
 	if len(changed) == 0 {
 		return nil
 	}
-	return reviewApprovals(ctx, w, outbox, workspaceID, actor, canonicalIDs(changed))
+	return reviewApprovals(ctx, w, outbox, workspaceID, actor, StandingQuery{ItemIDs: canonicalIDs(changed)})
 }

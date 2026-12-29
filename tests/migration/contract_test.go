@@ -385,7 +385,7 @@ var (
 	attachmentView = object(map[string]shape{
 		"id": id, "name": text, "contentType": text, "sizeBytes": integer, "createdBy?": *object(map[string]shape{"id": id, "name": text}), "createdAt": instant,
 	})
-	automationSourceView = *object(map[string]shape{"identityId": id, "ruleId": id, "ruleName": text, "runId": id, "initiator?": *object(map[string]shape{"id": id, "name": text})})
+	automationSourceView = *object(map[string]shape{"identityId?": id, "ruleId?": id, "ruleName?": text, "runId": id, "isHidden": boolean, "initiator?": *object(map[string]shape{"id": id, "name": text})})
 	textMentions         = arrayOf(*object(map[string]shape{"userId": id, "name": text}))
 	textAttachments      = arrayOf(*object(map[string]shape{"attachmentId": id, "name": text}))
 	reaction             = oneOf("thumbs_up", "thumbs_down", "smile", "celebrate", "confused", "heart", "rocket", "eyes")
@@ -598,7 +598,7 @@ var (
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
 			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
-			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED", "AUTOMATION_RULE_CHANGED", "APPROVAL_CHANGED", "APPROVAL_OPEN", "APPROVAL_STEP_NOT_OPEN", "APPROVAL_ALREADY_DECIDED",
+			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED", "AUTOMATION_RULE_CHANGED", "APPROVAL_CHANGED", "APPROVAL_OPEN", "APPROVAL_STEP_NOT_OPEN", "APPROVAL_ALREADY_DECIDED", "APPROVAL_OUT_OF_REACH", "APPROVAL_ALREADY_MET",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
@@ -2315,6 +2315,22 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "ApprovalService_CreateApprovalRequest", named)
 	c.ok(t, "ApprovalService_ListApprovalRequests", request{token: owner, params: toldID, query: "?limit=1"})
 	c.fail(t, "ApprovalService_ListApprovalRequests", request{token: owner, params: toldID, query: "?cursor=" + unknown}, 400, "VALIDATION_FAILED", "cursor")
+	// The transition requires more reviewers than there are, and then the former owner alone.
+	reviewRole := field(t, panel.(map[string]any)["roles"].([]any)[0], "id")
+	asksAgain := request{token: guestToken, params: toldID, body: `{"fromStatusId":"` + field(t, told, "statusId") + `","toStatusId":"` + reviewed + `"}`}
+	requires := func(step string) {
+		current, _ := c.ok(t, "WorkflowService_GetWorkflow", request{token: guestToken, params: workingID})
+		edges := current.(map[string]any)["transitions"].([]any)
+		edge := edges[slices.IndexFunc(edges, func(e any) bool { return field(t, e, "toStatusId") == reviewed })]
+		c.ok(t, "WorkflowService_UpdateTransitionRequirements", request{token: guestToken, params: append(slices.Clone(workingID), field(t, edge, "id")),
+			body: changing(current, `"requirements":[{"kind":"approval","approval":{"steps":[{`+step+`}],"materialFields":[]}}]`)})
+	}
+	requires(`"threshold":20,"roleIds":["` + reviewRole + `"]`)
+	c.fail(t, "ApprovalService_CreateApprovalRequest", asksAgain, 409, "APPROVAL_OUT_OF_REACH")
+	requires(`"threshold":1,"userIds":["` + assigneeID + `"]`)
+	required, _ := c.ok(t, "ApprovalService_CreateApprovalRequest", asksAgain)
+	c.ok(t, "ApprovalService_DecideApprovalRequest", request{token: owner, params: append(slices.Clone(toldID), field(t, required, "id")), body: `{"submission":1,"step":0,"decision":"approved"}`})
+	c.fail(t, "ApprovalService_CreateApprovalRequest", asksAgain, 409, "APPROVAL_ALREADY_MET")
 	var inboxed any
 	support.Poll(t, 30*time.Second, "the notifications of the former owner", func() bool {
 		inboxed, _ = c.ok(t, "InboxService_ListInboxEntries", request{token: owner, params: workspaceID, query: "?limit=1"})

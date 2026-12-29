@@ -3,7 +3,6 @@ package data
 import (
 	"context"
 	"encoding/json"
-	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -85,13 +84,19 @@ func (s *Store) WithAutomationTransaction(ctx context.Context, fn func(biz.Autom
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
 }
 
-// AutomationRulesAt implements biz.AutomationSnapshot.
-func (s *Store) AutomationRulesAt(ctx context.Context, workspaceID string, placeIDs []string) ([]biz.AutomationRule, error) {
+// AutomationRules implements biz.AutomationSnapshot.
+func (s *Store) AutomationRules(ctx context.Context, workspaceID string, q biz.RuleQuery) ([]biz.AutomationRule, error) {
 	db := s.db.WithContext(ctx)
 	query := selectPlace(db.Table("automation_rules AS rule").Joins("JOIN automation_identities AS placed ON placed.id = rule.identity_id"), "rule.*, placed.name AS name").
 		Where("rule.workspace_id = ?", workspaceID).Order("rule.id")
-	if placeIDs != nil {
-		query = query.Where("COALESCE(placed.node_id, placed.project_id, placed.workspace_id) = ANY(?::uuid[])", anyOf(placeIDs))
+	if q.IDs != nil {
+		query = query.Where("rule.id = ANY(?::uuid[])", anyOf(q.IDs))
+	}
+	if q.PlaceIDs != nil {
+		query = query.Where("COALESCE(placed.node_id, placed.project_id, placed.workspace_id) = ANY(?::uuid[])", anyOf(q.PlaceIDs))
+	}
+	if q.Triggers != nil {
+		query = query.Where("rule.definition->'trigger'->>'kind' IN ?", q.Triggers)
 	}
 	var rows []struct {
 		Rule  automationRule `gorm:"embedded"`
@@ -102,9 +107,12 @@ func (s *Store) AutomationRulesAt(ctx context.Context, workspaceID string, place
 		return nil, err
 	}
 	rules, ids, identityIDs := make([]biz.AutomationRule, len(rows)), make([]string, len(rows)), make([]string, len(rows))
+	// at has the position of each rule by its ID and by that of its identity.
+	at := make(map[string]int, 2*len(rows))
 	for i, row := range rows {
 		r := row.Rule
 		ids[i], identityIDs[i] = r.ID, r.IdentityID
+		at[r.ID], at[r.IdentityID] = i, i
 		rules[i] = biz.AutomationRule{ID: r.ID, WorkspaceID: r.WorkspaceID, IdentityID: r.IdentityID, Name: row.Name, Place: row.Place.entity(), Enabled: r.Enabled,
 			Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	}
@@ -113,7 +121,7 @@ func (s *Store) AutomationRulesAt(ctx context.Context, workspaceID string, place
 		return nil, err
 	}
 	for _, g := range grants {
-		i := slices.Index(identityIDs, g.IdentityID)
+		i := at[g.IdentityID]
 		rules[i].Grants = append(rules[i].Grants, biz.Grant{Permission: g.Permission, Condition: g.Condition, Target: g.Target})
 	}
 	var exclusions []struct {
@@ -123,7 +131,7 @@ func (s *Store) AutomationRulesAt(ctx context.Context, workspaceID string, place
 	err := selectPlace(db.Table("automation_exclusions AS placed"), "placed.rule_id").Where("placed.rule_id = ANY(?::uuid[])", anyOf(ids)).
 		Order("place_name, place_id").Scan(&exclusions).Error
 	for _, e := range exclusions {
-		i := slices.Index(ids, e.RuleID)
+		i := at[e.RuleID]
 		rules[i].Exclusions = append(rules[i].Exclusions, e.Place.entity())
 	}
 	return rules, err
@@ -205,8 +213,8 @@ func (s *Store) ItemsMatchingForAll(ctx context.Context, actors []biz.Actor, wor
 	return items, int(total), err
 }
 
-func (w workspaceWriter) AutomationRulesAt(ctx context.Context, workspaceID string, placeIDs []string) ([]biz.AutomationRule, error) {
-	return (&Store{db: w.tx}).AutomationRulesAt(ctx, workspaceID, placeIDs)
+func (w workspaceWriter) AutomationRules(ctx context.Context, workspaceID string, q biz.RuleQuery) ([]biz.AutomationRule, error) {
+	return (&Store{db: w.tx}).AutomationRules(ctx, workspaceID, q)
 }
 
 func (w workspaceWriter) RuleReferences(ctx context.Context, workspaceID string, ids []string) (map[biz.RuleReference]string, error) {

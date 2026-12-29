@@ -301,7 +301,7 @@ func (a affectedWork) rules(ctx context.Context, r automationReader, access Acce
 	if len(lost) == 0 {
 		return nil, nil
 	}
-	rules, err := r.AutomationRulesAt(ctx, a.workspaceID, nil)
+	rules, err := r.AutomationRules(ctx, a.workspaceID, RuleQuery{})
 	if err != nil {
 		return nil, err
 	}

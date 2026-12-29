@@ -85,7 +85,7 @@ type MembershipRepo interface {
 // MembershipWriter changes members and invitations inside one transaction.
 type MembershipWriter interface {
 	workspaceLocker
-	approvalKeeper
+	ReferenceKeeper
 	workspaceAccessReader
 	memberChecker
 	roleAssigner
@@ -370,5 +370,5 @@ func (uc MembershipUsecase) endMembership(ctx context.Context, w MembershipWrite
 	if err := w.RemoveMember(ctx, workspace.ID, memberID); err != nil {
 		return err
 	}
-	return reviewApprovals(ctx, w, uc.Outbox, workspace.ID, actor, nil)
+	return reviewPeople(ctx, w, uc.Outbox, workspace.ID, actor)
 }

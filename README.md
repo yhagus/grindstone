@@ -1242,13 +1242,13 @@ project, a folder or a list, and applies there and to everything below. A worker
 | `GET …/automation-rules/{ruleId}` | `automation.view` or `automation.manage` at its place | Shows a rule |
 | `PATCH …/automation-rules/{ruleId}` with `{"updatedAt": "<updatedAt>", "enabled": true}` | `automation.manage` at its place, and the grants described below | Changes the given fields. `definition` and `grants` replace the whole former ones |
 | `DELETE …/automation-rules/{ruleId}` | `automation.manage` at its place | Deletes the rule |
-| `PUT …/automation-rules/{ruleId}/exclusions` with `{"folderId": "<folder ID>"}`, `DELETE …/automation-rules/{ruleId}/exclusions?folderId=<folder ID>` | `automation.manage` at the branch, or at the place of the rule | Keeps the rule away from a branch, or lets it back |
+| `PUT …/automation-rules/{ruleId}/exclusions` with `{"folderId": "<folder ID>"}`, `DELETE …/automation-rules/{ruleId}/exclusions?folderId=<folder ID>` | `automation.manage` at the branch, or at the place of the rule. `DELETE` also needs every grant of the rule at the branch | Keeps the rule away from a branch, or lets it back |
 | `POST …/automation-rules/preview` with `projectId`, `filter`, `grants` and `exclusions` | `automation.manage` at the place | Finds the work items of a rule that nobody saved |
 | `GET …/automation-rules/{ruleId}/matches?limit=20` | `automation.view` or `automation.manage` at its place | Finds the work items of a saved rule |
 | `POST …/work-items/{itemId}/automation-preview` with `{"event": {"kind": "status.entered", "toStatusId": "<status ID>"}}` | `automation.view` or `automation.manage` at the list, and a view of the work item | Tells what each rule there would do about the event |
 
 - The place is at most one of `projectId`, `folderId` and `listId`, and the workspace without them. It never changes, but a folder or list that moves takes its
-  rules along. The presets Owner and Admin hold both permissions.
+  rules along. A move stays in its project, so these rules reach the same work items as before. The rules above the new place apply there as the roles do. The presets Owner and Admin hold both permissions.
 - `definition` is for example:
 
 ```json
@@ -1284,8 +1284,8 @@ project, a folder or a list, and applies there and to everything below. A worker
 | `set_due_date` with `days` after the event | `work_item.edit_field` for `due_date` and `work_item.view_field` for `start_date` |
 
 - Nobody can delegate more than they hold. A grant that is new to a rule needs the same grant of the caller, at the place and wherever the rule reaches below it. Another
-  `definition` needs all that the rule holds afterwards, so nobody can borrow the grants of a rule. Otherwise it answers 403 `DELEGATION_EXCEEDED`. Taking grants away, disabling and
-  deleting a rule need only `automation.manage`.
+  `definition` needs all that the rule holds afterwards, so nobody can borrow the grants of a rule. The same goes for enabling a rule, and for letting it back into a branch, where the
+  caller needs them. Otherwise it answers 403 `DELEGATION_EXCEEDED`. Taking grants away, disabling, excluding and deleting a rule need only `automation.manage`.
 - Whatever a rule names has to be there and visible to the caller: fields, statuses, people, projects, lists and everything else with an ID. 400 `VALIDATION_FAILED` names everything that is
   wrong at its position, such as `definition.trigger.toStatusId`, `definition.filter.all.0.condition.operands.0`, `definition.actions.1` or `grants`. What is hidden, of another workspace or
   unknown gets the same answer.
@@ -1318,7 +1318,9 @@ A rule that is disabled or leaves out the place gets no such event: its run is s
 - What a rule does can start other rules. One that ran since the change by a person does not run again, no more than 10 follow one another, and one change by a person causes up to 100 runs.
 - Everything that a rule does goes through the same checks as the change of a person, under the grants of the rule at that moment. The history names `{"kind": "automation"}` with the identity and the name of
   the rule as the `actor`, a comment has no `author` and a notification no `actor`. All three have `automation` with `ruleId`, `ruleName`, `identityId`, `runId` and the `initiator`, who made the change that
-  began it. This is there for everybody who may view the entry, keeps the name of that time and stays when the rule is deleted. Without the `initiator` their account is deleted.
+  began it. This is there for everybody who may view the entry, keeps the name of that time and stays when the rule is deleted. Without the `initiator` their account is deleted. Only who can open the place of
+  the rule learns which one it was. For everybody else, and for all once the place is gone or in the Trash, `automation` has `isHidden` without `ruleId`, `ruleName` and `identityId`, the `actor` has neither `id` nor
+  `name`, and a mail or push message says "An automation".
 - Only who holds `comment.moderate` can edit or delete the comment of a rule, and resolve its thread.
 - `notify` puts a notification of the kind `automation` into the [inbox](#inbox) of each of the people who may view the work item, also of the initiator. It cannot be muted. Followers and new assignees hear of the
   other actions as of any change.
@@ -1360,6 +1362,7 @@ A rule that is disabled or leaves out the place gets no such event: its run is s
 - A rule from a place where the caller may not see any is hidden in the runs of a work item, with its outcome. In a `chain` such a rule is hidden as well.
 - Who may view a work item but no automation gets 403, and knows of a run what `automation` in the history says.
 - The runs stay when the rule is deleted, with `isDeleted`, for whoever has the permission at its former place. Once that place is gone too, the rule is hidden from everybody. A run goes with its work item.
+  Nothing else ends it: the history has no retention, and a disabled rule adds a skipped run with a copy of its definition for each event that it waits for. So `automation_runs` grows with the work.
 
 #### Live updates
 
@@ -1694,15 +1697,18 @@ Whoever holds `workflow.manage` lets a transition require an approval with the [
 - Only an approved request for this very transition, with its present steps and material fields, meets the requirement. It replaces neither the grant nor another requirement, and counts alike for a form, the board, a change of several work items and the
   API. An [automation rule](#automation-runs) takes no transition.
 - A change of a material field ends every pending or approved submission about the work item in the same transaction, whoever makes it: an edit, a change of several, a rule, a [move](#moves) that loses a value, a deleted label,
-  another estimation scale for the project, or an assignee who leaves the workspace. The submission becomes `invalidated` and keeps its decisions. `invalidation` has the `reason` `material_change`, the changed `fields` that the
+  another estimation scale for the project, an assignee who leaves the workspace or whose account is deleted, or the [purge](#trash) of a work item that a custom field named. While a work item is in the Trash its reviews wait. When it comes
+  back, those end whose material fields changed meanwhile. The submission becomes `invalidated` and keeps its decisions. `invalidation` has the `reason` `material_change`, the changed `fields` that the
   caller may view, and the `hiddenFieldCount` of the others. Another name of a label, a type or a person is no change of the work item, and neither is a comment. Going back to the former value does not bring the approval back.
-- `RequireTransition` compares the values once more with those that the reviewers saw, after the other changes of the same request. So a request that changes a material field and takes the transition is refused and changes nothing. The same
-  comparison covers the two ways to lose a value that nobody announces: a deleted account and a purged work item that a custom field named.
+- `RequireTransition` compares the values once more with those that the reviewers saw, after the other changes of the same request. So a request that changes a material field and takes the transition is refused and changes nothing. Every
+  change of a request compares them as well. If a submission should have ended before, it ends then for good, although the change is refused.
 - Taking the transition uses the approval up, which `usedAt` tells. Coming back to the status needs a new one. An approval that is not used yet stays while the work item takes another transition and returns, as long as no material field changes. While the work item has
   it, another request answers 409 `APPROVAL_ALREADY_MET`.
 - Other steps or material fields, and the first or last requirement of an approval, end all pending requests and unused approvals for the transition, with the `reason` `policy_change`. A change of only the other requirements, or of the order of
   reviewers and fields, leaves them. A finished request that gated nothing stays as it is and never meets a later requirement. A transition that is deleted and drawn again is another one.
 - A change of a workflow and a move into a list with another one replace a status without a transition, so they ask for no approval, as for no other requirement. They only end what was under review.
+  This is a limit of what a requirement can enforce: whoever may move a work item into a list with another workflow and back again can map it to the status behind the transition, without the approval and without the grant of the transition. The status has to
+  [count in reports](#workflows) as the former one does, unless they hold `workflow.manage` in the whole workspace. The history tells of both moves, and [ADR 0007](docs/adr/0007-reuse-workflows-and-configure-status-categories.md) explains the choice.
 - The answers explain an unmet approval with `approvalState`: `missing` without a request, after a withdrawal and once it was used, `pending`, `rejected` or `invalidated`. A transition check knows `met` as well, for the work item in
   `itemId`, which the caller has to see. It judges the stored work item and not the values that it is sent. Whoever may move a work item without seeing it learns no `approvalState`.
 - Whoever may read the workflow sees the steps with the names of the people. A role shows its name as in a request, and a material field that the caller may not view is `{"kind": "field", "isHidden": true}`. Whoever holds `workflow.manage` sees everything.

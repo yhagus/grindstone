@@ -217,6 +217,14 @@ func (d discussion) reached(ctx context.Context, r discussionReader, comments []
 	if len(comments) == 0 {
 		return nil, nil
 	}
+	comments = slices.Clone(comments)
+	sources := make([]*AutomationSource, len(comments))
+	for n := range comments {
+		sources[n] = &comments[n].Automation
+	}
+	if err := hideRules(ctx, r, d.actor, d.item.WorkspaceID, sources...); err != nil {
+		return nil, err
+	}
 	ids, refs := make([]string, len(comments)), make([]textReferences, len(comments))
 	var all textReferences
 	for n, c := range comments {
@@ -335,6 +343,7 @@ type discussionReader interface {
 	commentReader
 	textReferenceReader
 	itemReferenceReader
+	navigationReader
 }
 
 // Kinds of outbox events about comments. The payload of each is a CommentEvent. None of them

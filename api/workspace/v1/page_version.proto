@@ -67,13 +67,17 @@ message PageVersionView {
     google.protobuf.Timestamp created_at = 2;
   }
   string id = 1;
-  // That of the page when it had this content.
+  // That of the page when it had this content. A recovered version was never on the page and has the
+  // revision with which the last edit in it arrived.
   int32 revision = 2;
-  // How the version came about: automatic, named or restored.
+  // How the version came about: automatic, named, restored or recovered. A recovered one holds what
+  // people wrote in a block without knowing that a restoration had replaced it. It gathers their
+  // edits, so its content can still grow.
   string kind = 3;
   // Absent without one.
   optional string name = 4;
-  // Who changed the page since the version before, by name. Deleted accounts are left out.
+  // Who changed the page since the version before, or wrote what was recovered, by name. Deleted
+  // accounts are left out.
   repeated Author authors = 5;
   google.protobuf.Timestamp created_at = 6;
   // When the cleanup removes it, by the current retention. Absent for the latest version and for

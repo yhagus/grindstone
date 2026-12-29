@@ -3,10 +3,13 @@ import {
   ArchiveRestore,
   ArrowDown,
   ArrowUp,
+  Download,
   FilePlus,
   FolderInput,
   FolderPlus,
+  History,
   ListPlus,
+  LayoutTemplate,
   Lock,
   LockOpen,
   Pencil,
@@ -20,6 +23,9 @@ import {
 import type { Component } from "vue";
 
 import { navigationMessages } from "~/messages/navigation";
+import { pageExportMessages } from "~/messages/pageExport";
+import { pageTemplateMessages } from "~/messages/pageTemplates";
+import { pageVersionMessages } from "~/messages/pageVersions";
 import { treeMessages } from "~/messages/tree";
 
 export interface TreeAction {
@@ -49,6 +55,11 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
 } {
   const messages = useMessages(treeMessages);
   const navigation = useMessages(navigationMessages);
+  const templates = useMessages(pageTemplateMessages);
+  const versions = useMessages(pageVersionMessages);
+  const workspace = useOpenWorkspace();
+  const exportTexts = useMessages(pageExportMessages);
+  const listTemplatePlaces = usePageTemplatePlaces();
   const { tree } = useWorkspaceTree();
   const { openTreeDialog } = useTreeDialog();
   const { moveByOne } = useTreeMoves();
@@ -127,6 +138,24 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           run: () => openTreeDialog("choose-workflow", entryId),
         },
         {
+          id: "versions",
+          label: versions.value.title,
+          icon: History,
+          group: "edit",
+          isFrequent: true,
+          isOffered: kind === "page" && workspace.value !== undefined,
+          run: () => workspace.value && navigateTo(toVersionsPath(workspace.value.slug, entryId)),
+        },
+        {
+          id: "save-template",
+          label: templates.value.save.action,
+          icon: LayoutTemplate,
+          group: "edit",
+          opensDialog: true,
+          isOffered: kind === "page" && listTemplatePlaces(entry).length > 0,
+          run: () => openTreeDialog("save-template", entryId),
+        },
+        {
           id: "move",
           label: actions.move,
           icon: FolderInput,
@@ -187,6 +216,15 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           group: "personal",
           isOffered: true,
           run: () => toggleFavorite(entryId),
+        },
+        {
+          id: "export",
+          label: exportTexts.value.action,
+          icon: Download,
+          group: "personal",
+          opensDialog: true,
+          isOffered: kind === "page",
+          run: () => openTreeDialog("export", entryId),
         },
         {
           id: "archive",

@@ -19,19 +19,24 @@ const (
 	NamedPageVersion PageVersionKind = "named"
 	// RestoredPageVersion repeats an earlier one, with a name or without.
 	RestoredPageVersion PageVersionKind = "restored"
+	// RecoveredPageVersion holds what people wrote where a restoration had removed the block, see PageRecovery.
+	RecoveredPageVersion PageVersionKind = "recovered"
 )
 
 // PageVersion is an earlier state of a page, or the present one, which people can compare and restore.
 // It holds the content itself, so nothing that happens to the document changes it.
 type PageVersion struct {
 	ID string
-	// Revision is that of the page when it had the content.
-	Revision int64
+	// Revision is that of the page when it had the content. A recovered version was never on the page. It
+	// has the revision with which the last edit in it arrived.
+	Revision  int64
+	Recovered bool
 	// Name is empty for a version without one, which the cleanup removes at ExpiresAt. That is nil
 	// while the version is the latest.
 	Name      string
 	ExpiresAt *time.Time
-	// Authors wrote on the page since the version before, by name. Deleted accounts are left out.
+	// Authors wrote on the page since the version before, by name, or what was recovered. Deleted
+	// accounts are left out.
 	Authors   []PageVersionAuthor
 	CreatedAt time.Time
 	// RestoredFrom is nil unless the version repeats another.
@@ -41,6 +46,8 @@ type PageVersion struct {
 // Kind returns how v came about.
 func (v PageVersion) Kind() PageVersionKind {
 	switch {
+	case v.Recovered:
+		return RecoveredPageVersion
 	case v.RestoredFrom != nil:
 		return RestoredPageVersion
 	case v.Name != "":
@@ -86,7 +93,8 @@ type PageVersionReader interface {
 type PageVersionKeeperWriter interface {
 	PageUpdateReader
 	PageVersionReader
-	// LatestPageVersion returns the ID of the latest version of the page, empty without one.
+	// LatestPageVersion returns the ID of the latest version of the page, empty without one. That is never a
+	// recovered one.
 	LatestPageVersion(ctx context.Context, pageID string) (id string, err error)
 	// AddPageVersion stores v as the latest version of the page. The retention of the one before begins.
 	AddPageVersion(ctx context.Context, pageID string, v NewPageVersion) error

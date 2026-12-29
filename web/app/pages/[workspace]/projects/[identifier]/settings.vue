@@ -94,6 +94,11 @@ async function retry(): Promise<void> {
         :workspace="workspace"
         :project="{ id: project.id, settings: workItemSettings }"
       />
+      <PageTemplateSettings
+        :key="`page-templates:${project.id}`"
+        :workspace-id="workspace.id"
+        :project-id="project.id"
+      />
       <FieldSettings
         :key="project.id"
         :workspace-id="workspace.id"

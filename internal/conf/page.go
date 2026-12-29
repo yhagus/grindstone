@@ -2,6 +2,7 @@ package conf
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"time"
 )
@@ -26,7 +27,10 @@ func loadPages(cfg *Config, lookup func(string) string) error {
 		return errors.New("PAGE_UPKEEP_INTERVAL must be a whole-second duration from 1s to 1h")
 	}
 	cfg.PageUpkeepIntervalSeconds = interval
-	return loadPageVersions(cfg, lookup)
+	if err := loadPageVersions(cfg, lookup); err != nil {
+		return err
+	}
+	return loadPageExports(cfg, lookup)
 }
 
 func loadPageVersions(cfg *Config, lookup func(string) string) error {
@@ -45,5 +49,35 @@ func loadPageVersions(cfg *Config, lookup func(string) string) error {
 		return errors.New("PAGE_VERSION_INTERVAL must be a whole-second duration from 1s to 1h")
 	}
 	cfg.PageVersionIntervalSeconds = interval
+	return nil
+}
+
+// loadPageExports reads the limits of exported pages into cfg.
+func loadPageExports(cfg *Config, lookup func(string) string) error {
+	limit := func(key string, most int64) (int64, error) {
+		n, err := strconv.ParseInt(lookup(key), 10, 64)
+		if err != nil || n < 1 || n > most {
+			return 0, fmt.Errorf("%s must be a whole number from 1 to %d", key, most)
+		}
+		return n, nil
+	}
+	concurrency, err := limit("PAGE_EXPORT_CONCURRENCY", 100)
+	if err != nil {
+		return err
+	}
+	size, err := limit("PAGE_EXPORT_MAX_MB", 500)
+	if err != nil {
+		return err
+	}
+	images, err := limit("PAGE_EXPORT_IMAGES_MB", 500)
+	if err != nil {
+		return err
+	}
+	pixels, err := limit("PAGE_EXPORT_IMAGE_MEGAPIXELS", 200)
+	if err != nil {
+		return err
+	}
+	cfg.PageExportConcurrency, cfg.PageExportMaxBytes = int32(concurrency), size*megabyte
+	cfg.PageExportMaxImageBytes, cfg.PageExportMaxImagePixels = images*megabyte, pixels*1_000_000
 	return nil
 }

@@ -209,6 +209,9 @@ func linkAddress(value any) bool {
 	return scheme == nil || slices.Contains(linkSchemes, strings.ToLower(scheme[1]))
 }
 
+// SafeLink reports whether an address has a scheme that a page may link to, or none.
+func SafeLink(address string) bool { return linkAddress(address) }
+
 // Validate returns an error that wraps ErrInvalidPageContent unless n is a whole document that
 // the editor can show. The error never repeats what somebody wrote.
 func (n PageNode) Validate() error {

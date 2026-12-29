@@ -25,6 +25,7 @@ const (
 	PageService_UpdatePage_FullMethodName         = "/api.workspace.v1.PageService/UpdatePage"
 	PageService_GetPageContent_FullMethodName     = "/api.workspace.v1.PageService/GetPageContent"
 	PageService_ListPageReferences_FullMethodName = "/api.workspace.v1.PageService/ListPageReferences"
+	PageService_ExportPage_FullMethodName         = "/api.workspace.v1.PageService/ExportPage"
 	PageService_MovePage_FullMethodName           = "/api.workspace.v1.PageService/MovePage"
 	PageService_GetPageSharing_FullMethodName     = "/api.workspace.v1.PageService/GetPageSharing"
 	PageService_SharePage_FullMethodName          = "/api.workspace.v1.PageService/SharePage"
@@ -47,6 +48,8 @@ type PageServiceClient interface {
 	GetPageContent(ctx context.Context, in *GetPageContentRequest, opts ...grpc.CallOption) (*PageContentView, error)
 	// ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
 	ListPageReferences(ctx context.Context, in *ListPageReferencesRequest, opts ...grpc.CallOption) (*PageReferences, error)
+	// ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.
+	ExportPage(ctx context.Context, in *ExportPageRequest, opts ...grpc.CallOption) (*ExportPageResponse, error)
 	MovePage(ctx context.Context, in *MovePageRequest, opts ...grpc.CallOption) (*PageView, error)
 	GetPageSharing(ctx context.Context, in *GetPageSharingRequest, opts ...grpc.CallOption) (*PageSharing, error)
 	SharePage(ctx context.Context, in *SharePageRequest, opts ...grpc.CallOption) (*PageSharing, error)
@@ -123,6 +126,16 @@ func (c *pageServiceClient) ListPageReferences(ctx context.Context, in *ListPage
 	return out, nil
 }
 
+func (c *pageServiceClient) ExportPage(ctx context.Context, in *ExportPageRequest, opts ...grpc.CallOption) (*ExportPageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExportPageResponse)
+	err := c.cc.Invoke(ctx, PageService_ExportPage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *pageServiceClient) MovePage(ctx context.Context, in *MovePageRequest, opts ...grpc.CallOption) (*PageView, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PageView)
@@ -188,6 +201,8 @@ type PageServiceServer interface {
 	GetPageContent(context.Context, *GetPageContentRequest) (*PageContentView, error)
 	// ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
 	ListPageReferences(context.Context, *ListPageReferencesRequest) (*PageReferences, error)
+	// ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.
+	ExportPage(context.Context, *ExportPageRequest) (*ExportPageResponse, error)
 	MovePage(context.Context, *MovePageRequest) (*PageView, error)
 	GetPageSharing(context.Context, *GetPageSharingRequest) (*PageSharing, error)
 	SharePage(context.Context, *SharePageRequest) (*PageSharing, error)
@@ -221,6 +236,9 @@ func (UnimplementedPageServiceServer) GetPageContent(context.Context, *GetPageCo
 }
 func (UnimplementedPageServiceServer) ListPageReferences(context.Context, *ListPageReferencesRequest) (*PageReferences, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPageReferences not implemented")
+}
+func (UnimplementedPageServiceServer) ExportPage(context.Context, *ExportPageRequest) (*ExportPageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ExportPage not implemented")
 }
 func (UnimplementedPageServiceServer) MovePage(context.Context, *MovePageRequest) (*PageView, error) {
 	return nil, status.Error(codes.Unimplemented, "method MovePage not implemented")
@@ -366,6 +384,24 @@ func _PageService_ListPageReferences_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PageService_ExportPage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExportPageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PageServiceServer).ExportPage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PageService_ExportPage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PageServiceServer).ExportPage(ctx, req.(*ExportPageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _PageService_MovePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(MovePageRequest)
 	if err := dec(in); err != nil {
@@ -486,6 +522,10 @@ var PageService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPageReferences",
 			Handler:    _PageService_ListPageReferences_Handler,
+		},
+		{
+			MethodName: "ExportPage",
+			Handler:    _PageService_ExportPage_Handler,
 		},
 		{
 			MethodName: "MovePage",

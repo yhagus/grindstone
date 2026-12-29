@@ -760,7 +760,9 @@ y-websocket with Yjs updates in format V1, and the authentication and acknowledg
 1. The client sends its access token within 5 seconds and before anything else. The token belongs there only, never in the address.
 2. The server answers with the scope. It asks an editor for what it lacks with step 1.
 3. The client sends its own step 1 and its awareness state, and gets step 2 with what it lacks.
-4. An editor answers the step 1 of the server with step 2, and only then sends updates.
+4. An editor answers the step 1 of the server with step 2, and only then sends updates. It computes that before it applies anything that the server
+   sent later, such as its step 2: a Yjs document forgets the text in a block that is gone, and the server could no longer
+   [recover](#page-versions) it.
 5. The server answers each step 2 and update of the client with one status, in the order in which they came.
 
 **Saved or not.** An edit counts as unsaved until its status 1, which means that PostgreSQL has committed it. When a connection ends, treat edits
@@ -783,7 +785,8 @@ last step 1. The document of the client keeps what was refused.
 - An awareness state keeps its `cursor` only. The server adds `user` with the `id`, `name` and `color` of the session, so nobody can pose as another.
   There are no profile pictures. Raise the clock of the own state after a reconnect, or the others ignore it. Readers take part too.
 - A client ID belongs for good to whoever wrote under it first on a page. Yjs would take the edits of a second one for repeats and drop them.
-- `biz.pageNodes` and `biz.pageMarks` list the nodes, marks and attributes that a page can have. An extension of the editor needs an entry there first.
+- `biz.pageNodes` and `biz.pageMarks` list the nodes, marks and attributes that a page can have. An extension of the editor needs an entry there first,
+  and one in `kinds` of the [page editor tests](#page-editor-tests).
 - Join the keystrokes of about 50 ms into one update. Each is a transaction.
 
 | Close code | Meaning | What a client does |
@@ -804,7 +807,8 @@ committed. Other replicas learn from `live:changes` that a page has a new revisi
 pages with the database, for lost announcements and expired sessions. `live:presence` carries participants, which nothing stores.
 
 `biz.PageContents` is how the rest of the application gets at the content. `Read` returns it at one revision. `Write` makes another content current as one
-more change, which open editors receive. It leaves the blocks at the top alone that stay the same. `internal/document` is the only
+more change, which open editors receive. It leaves the blocks at the top alone that stay the same. When it removes others, it keeps the document from before
+in `page_replacements`, with which `internal/biz/page_recovery.go` brings back what somebody still writes there. `internal/document` is the only
 package that knows the Yjs library.
 
 #### What a page can hold
@@ -887,6 +891,39 @@ whoever wrote the node. A mention from a template or an earlier version has none
 
 `internal/biz/subject.go` says what a work item and a page have in common here, and both share one use case, `CommentUsecase`. Their comments share the table `work_item_comments`.
 
+#### Exports of pages
+
+`GET …/pages/{pageId}/export?format=markdown` or `format=pdf` downloads the page for whoever holds `page.view`. The reply is the file itself, with a
+name from the title in `Content-Disposition`. It has every edit that an editor was told is stored. Nothing is stored for it, so there is no link that
+could outlive the access.
+
+- References are resolved for the caller at that moment, as in `/references`. Whatever they may not see is only `(not available)`: no name, key,
+  ID or alternative text.
+- Pages, work items and files lead to the application, which asks for a sign-in and checks the access again. A file leads to the address of its page,
+  because a signed link to its bytes would expire after 60 seconds.
+- The words that a file adds are English or Indonesian, as the caller chose in the preferences, or else in `Accept-Language`.
+
+| On the page | Markdown (GitHub Flavored) | PDF |
+| --- | --- | --- |
+| Table | One line for each row, with `<br>` between the lines in a cell. A merged cell has its text in the first place that it covers, the others are empty | Merged cells as on the page. With more columns than fit, the cells go below each other |
+| Callout | An alert, such as `> [!WARNING]` | A colored box with its kind |
+| Collapsible section | A bold title and a quote | A bold title and its content, always open |
+| Diagram | Its source as `mermaid` code, with a line that says so | Its source as code, with a line that says so |
+| Image | Its name | The image. AVIF, a broken image and one beyond the limits are named with the reason |
+| Video, file | Its name | Its name |
+| Underline | Left out, for Markdown has none | Shown |
+
+Text is escaped, so nothing on a page becomes other Markdown, HTML or a link. Where Markdown cannot express bold or italic text, as in the middle of
+some words, the format goes and the text stays.
+
+The PDF embeds [DejaVu](https://dejavu-fonts.github.io), whose license is in `internal/export/LICENSE-DejaVu`. It has Latin, Greek, Cyrillic,
+Armenian, Georgian and many symbols. A character of another script, such as Chinese, Arabic, Hebrew or an emoji, stands there as its Unicode code, for
+example `[U+4E2D]`, and the file begins with a line that says so. Markdown has every character as written.
+
+`PAGE_EXPORT_TOO_LARGE` (409) refuses a file above `PAGE_EXPORT_MAX_MB`, or one that takes longer than `REQUEST_TIMEOUT`. `PAGE_EXPORT_BUSY` (503, with
+`Retry-After`) refuses one while the server writes `PAGE_EXPORT_CONCURRENCY` others. A new node of the editor needs a case in `block` of both
+`internal/export/markdown.go` and `internal/export/pdf.go`, and in `flat` of the former for cells.
+
 #### Page templates
 
 A template is what new pages can start with, in the whole workspace or in one project. The paths follow
@@ -926,15 +963,22 @@ updates changes it. The paths follow `/api/v1/workspaces/{workspaceId}`. What a 
 | `GET …/page-version-settings` | membership | Shows how many days versions without a name stay |
 | `PATCH …/page-version-settings` with `{"retentionDays": 30}` | `workspace.update` in the whole workspace | Changes that, 1 to 3650 days, also for versions that exist |
 
-- `kind` is `automatic`, `named` or `restored`. `restoredFrom` names the version that a restored one repeats. `authors` wrote since the version
-  before. `revision` is that of the page when it had the content.
+- `kind` is `automatic`, `named`, `restored` or `recovered`. `restoredFrom` names the version that a restored one repeats. `authors` wrote since the
+  version before. `revision` is that of the page when it had the content.
 - **Automatic versions.** A worker makes one `PAGE_VERSION_AFTER` after the first edit that no version has, or after `PAGE_VERSION_AFTER_EDITS` edits. A
   page with the content of its latest version gets none.
 - **Naming.** When the latest version holds what is on the page, that one gets the name, so a repeated request changes nothing. If it has another name
   already, the answer is 409 `PAGE_VERSION_NAMED`: rename it instead.
 - **Restoring.** The former content becomes one more change of the page, which open editors receive. What was there before stays as the version before,
-  with every edit that was stored until then. Blocks that are the same in both stay as they are, with the cursors and edits in them. What
-  somebody types at the same moment into a block that is replaced disappears, as after any deletion at the same time.
+  with every edit that was stored until then. Blocks that are the same in both stay as they are, with the cursors and edits in them.
+- **Late edits.** Somebody who does not know of a restoration yet, or is offline, can still write in a block that it replaced. The page does not
+  show that. It goes into a version of the kind `recovered`: the page as it was before the restoration, with these edits. One such version gathers the
+  late edits of everybody after one restoration, so its content and `revision` can still change. `authors` are those who wrote them. Once
+  somebody names or restores it, it stays as it is, and later edits get another one with everything gathered so far, also after
+  somebody deleted it. It is never the latest version. Its
+  retention counts from the last edit in it.
+- A late edit is only recovered within the retention after the restoration. A block that a person deletes takes simultaneous edits with it, as always
+  in Yjs. A character that a late author typed and deleted again in a later message can still be in the recovered version.
 - `revision` is optional and says what the caller decided on. When the page has another one, the answer is 409 `PAGE_CHANGED`. A page that has the content
   already stays as it is, so a repeated request gets the version that the first one made.
 - 409 `PAGE_VERSION_UNUSABLE` means that a page cannot hold the content any more, for example after `PAGE_MAX_SIZE_KB` was lowered.
@@ -2259,6 +2303,10 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `PAGE_VERSION_AFTER` | `10m` | How long after an edit an automatic [version](#page-versions) of the page follows, 1s–24h |
 | `PAGE_VERSION_AFTER_EDITS` | `2000` | How many edits lead to one before, 1–1000000 |
 | `PAGE_VERSION_INTERVAL` | `1m` | How often pages that need a version or have expired ones are looked for, 1s–1h |
+| `PAGE_EXPORT_CONCURRENCY` | `2` | How many [exports of pages](#exports-of-pages) a server writes at once, 1–100 |
+| `PAGE_EXPORT_MAX_MB` | `50` | What one exported file can hold, 1–500. It is held in memory |
+| `PAGE_EXPORT_IMAGES_MB` | `50` | What the images for one export can hold together, 1–500 |
+| `PAGE_EXPORT_IMAGE_MEGAPIXELS` | `25` | How large an image can be to appear in a PDF, 1–200. Each million pixels takes up to 8 MB of memory |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |
@@ -2614,7 +2662,7 @@ production image need neither and leave `web/` out. Among the root Make
 targets, `generate`, `generate-check`, `tests-check`, `web-check` and
 `web-build` use them, and therefore `check` and `ci`. So do `test`,
 `test-feature`, `test-race` and `cover`, which run the
-[browser tests](#browser-tests). In local development, `dev` and `dev-web`
+[browser tests](#browser-tests) and the [page editor tests](#page-editor-tests). In local development, `dev` and `dev-web`
 use them too. In Docker development, the web container has its own.
 
 The application starts with these pages:
@@ -2721,6 +2769,23 @@ cannot fail, such as `expect(name).toBe(name)`, with the rule in
 `scripts/web-tests-plugin.mjs`. [Reviewing tests](#reviewing-tests) applies
 to these specs too.
 
+### Page editor tests
+
+`tests/editor` shows that the editor of the web application and the API understand each other when people
+[write on pages](#writing-on-pages). It starts the built server with PostgreSQL and Redis, and a Node.js process for each tab.
+`tests/editor/client.mjs` loads `web/app/utils/pageSession.ts` and `pageExtensions.ts` there as they are, with a Tiptap editor. It needs
+Docker, Node.js, pnpm and the web dependencies, but no Chromium, and prints what to run when one is missing. One area alone:
+
+```sh
+go test -count=1 -v -run '^TestEditor$/^access$' ./tests/editor
+```
+
+[jsdom](https://github.com/jsdom/jsdom) in Node.js stands in for the browser. It has no layout, no input methods and no clipboard, and the script imitates
+what the Vue components and `web/app/utils/session.ts` add. So these tests say nothing about how a page looks, about the toolbar,
+cursors, focus or a screen reader, or about any browser. That remains for the [browser tests](#browser-tests).
+
+Each node, mark and attribute of the editor needs an entry in `kinds` in `tests/editor/content_test.go`. The suite fails for one without.
+
 ### Verification
 
 `make check` covers both applications: it includes `make web-check`, which
@@ -2793,7 +2858,7 @@ Joining drops deleted text for good, and `revision` stays. `jobs_total` counts t
 
 Every `PAGE_VERSION_INTERVAL` a worker looks in PostgreSQL for pages that need an automatic [version](#page-versions) or have expired ones, and hands their IDs to
 Redis. The task locks the document of the page, looks again and does both in one transaction. Workers that take the same page therefore make one
-version, and a lost task is replaced in the next round. It never changes what is on the page. The log names a page whose versions expired.
+version, and a lost task is replaced in the next round. The rows of `page_replacements` go after the same retention. It never changes what is on the page. The log names a page whose versions expired.
 `jobs_total` counts the tasks as `page_versions`.
 
 ### Cleanup of the object storage

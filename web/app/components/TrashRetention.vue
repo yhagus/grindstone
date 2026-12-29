@@ -13,8 +13,10 @@ const { can } = useWorkspacePermissions(() => props.workspace);
 const { data: settings, error, refresh } = useTrashSettings(props.workspace.id);
 useReadOnReturn(() => refresh());
 
-function handleSaved(saved: components["schemas"]["v1TrashSettings"]): void {
-  settings.value = saved;
+const { changeRetention } = useTrashRequests(props.workspace.id);
+
+async function save(retentionDays: number): Promise<void> {
+  settings.value = await changeRetention(retentionDays);
   emit("changed");
 }
 </script>
@@ -28,11 +30,11 @@ function handleSaved(saved: components["schemas"]["v1TrashSettings"]): void {
     </p>
     <template v-else>
       <p class="text-sm">{{ messages.retention.current(settings.retentionDays) }}</p>
-      <TrashRetentionForm
+      <RetentionForm
         v-if="can('trash.purge')"
-        :workspace-id="workspace.id"
         :retention-days="settings.retentionDays"
-        @saved="handleSaved"
+        :texts="messages.retention"
+        :save="save"
       />
       <p v-else class="text-sm text-muted-foreground">{{ messages.retention.notPermitted }}</p>
     </template>

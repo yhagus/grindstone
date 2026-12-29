@@ -848,6 +848,39 @@ undo or an earlier version can bring it back.
 
 `resolvePageReferences` in `internal/biz/page_references.go` is the only way from an ID on a page to a name.
 
+#### Exports of pages
+
+`GET …/pages/{pageId}/export?format=markdown` or `format=pdf` downloads the page for whoever holds `page.view`. The reply is the file itself, with a
+name from the title in `Content-Disposition`. It has every edit that an editor was told is stored. Nothing is stored for it, so there is no link that
+could outlive the access.
+
+- References are resolved for the caller at that moment, as in `/references`. Whatever they may not see is only `(not available)`: no name, key,
+  ID or alternative text.
+- Pages, work items and files lead to the application, which asks for a sign-in and checks the access again. A file leads to the address of its page,
+  because a signed link to its bytes would expire after 60 seconds.
+- The words that a file adds are English or Indonesian, as the caller chose in the preferences, or else in `Accept-Language`.
+
+| On the page | Markdown (GitHub Flavored) | PDF |
+| --- | --- | --- |
+| Table | One line for each row, with `<br>` between the lines in a cell. A merged cell has its text in the first place that it covers, the others are empty | Merged cells as on the page. With more columns than fit, the cells go below each other |
+| Callout | An alert, such as `> [!WARNING]` | A colored box with its kind |
+| Collapsible section | A bold title and a quote | A bold title and its content, always open |
+| Diagram | Its source as `mermaid` code, with a line that says so | Its source as code, with a line that says so |
+| Image | Its name | The image. AVIF, a broken image and one beyond the limits are named with the reason |
+| Video, file | Its name | Its name |
+| Underline | Left out, for Markdown has none | Shown |
+
+Text is escaped, so nothing on a page becomes other Markdown, HTML or a link. Where Markdown cannot express bold or italic text, as in the middle of
+some words, the format goes and the text stays.
+
+The PDF embeds [DejaVu](https://dejavu-fonts.github.io), whose license is in `internal/export/LICENSE-DejaVu`. It has Latin, Greek, Cyrillic,
+Armenian, Georgian and many symbols. A character of another script, such as Chinese, Arabic, Hebrew or an emoji, stands there as its Unicode code, for
+example `[U+4E2D]`, and the file begins with a line that says so. Markdown has every character as written.
+
+`PAGE_EXPORT_TOO_LARGE` (409) refuses a file above `PAGE_EXPORT_MAX_MB`, or one that takes longer than `REQUEST_TIMEOUT`. `PAGE_EXPORT_BUSY` (503, with
+`Retry-After`) refuses one while the server writes `PAGE_EXPORT_CONCURRENCY` others. A new node of the editor needs a case in `block` of both
+`internal/export/markdown.go` and `internal/export/pdf.go`, and in `flat` of the former for cells.
+
 #### Page templates
 
 A template is what new pages can start with, in the whole workspace or in one project. The paths follow
@@ -2226,6 +2259,10 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `PAGE_VERSION_AFTER` | `10m` | How long after an edit an automatic [version](#page-versions) of the page follows, 1s–24h |
 | `PAGE_VERSION_AFTER_EDITS` | `2000` | How many edits lead to one before, 1–1000000 |
 | `PAGE_VERSION_INTERVAL` | `1m` | How often pages that need a version or have expired ones are looked for, 1s–1h |
+| `PAGE_EXPORT_CONCURRENCY` | `2` | How many [exports of pages](#exports-of-pages) a server writes at once, 1–100 |
+| `PAGE_EXPORT_MAX_MB` | `50` | What one exported file can hold, 1–500. It is held in memory |
+| `PAGE_EXPORT_IMAGES_MB` | `50` | What the images for one export can hold together, 1–500 |
+| `PAGE_EXPORT_IMAGE_MEGAPIXELS` | `25` | How large an image can be to appear in a PDF, 1–200. Each million pixels takes up to 8 MB of memory |
 | `MAIL_MODE` | `smtp` | `smtp` delivers through `SMTP_ADDR`; `local` runs [without a mail server](#without-a-mail-server) |
 | `SMTP_ADDR` | `127.0.0.1:1025` | SMTP host:port, required in `smtp` mode; the default is the local Mailpit |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | empty | SMTP credentials, set together; keep the password in the environment |

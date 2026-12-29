@@ -3,6 +3,7 @@ import {
   ArchiveRestore,
   ArrowDown,
   ArrowUp,
+  Download,
   FilePlus,
   FolderInput,
   FolderPlus,
@@ -22,6 +23,7 @@ import {
 import type { Component } from "vue";
 
 import { navigationMessages } from "~/messages/navigation";
+import { pageExportMessages } from "~/messages/pageExport";
 import { pageTemplateMessages } from "~/messages/pageTemplates";
 import { pageVersionMessages } from "~/messages/pageVersions";
 import { treeMessages } from "~/messages/tree";
@@ -56,6 +58,7 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
   const templates = useMessages(pageTemplateMessages);
   const versions = useMessages(pageVersionMessages);
   const workspace = useOpenWorkspace();
+  const exportTexts = useMessages(pageExportMessages);
   const listTemplatePlaces = usePageTemplatePlaces();
   const { tree } = useWorkspaceTree();
   const { openTreeDialog } = useTreeDialog();
@@ -213,6 +216,15 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           group: "personal",
           isOffered: true,
           run: () => toggleFavorite(entryId),
+        },
+        {
+          id: "export",
+          label: exportTexts.value.action,
+          icon: Download,
+          group: "personal",
+          opensDialog: true,
+          isOffered: kind === "page",
+          run: () => openTreeDialog("export", entryId),
         },
         {
           id: "archive",

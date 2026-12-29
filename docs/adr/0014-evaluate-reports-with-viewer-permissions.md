@@ -33,6 +33,8 @@ Users can arrange and resize widgets on personal, shared workspace and project d
 
 Export requires permission. The [queue/scheduler](0002-run-three-application-containers.md#deployment-boundary) prepares large exports and stores the files in RustFS. Keep export history and make download expiration configurable.
 
+A page is the exception. Whoever may view it downloads it directly from the API, within limits for its size and time. Nothing is stored, so there is no history and no link that could outlive the access.
+
 | Resource | Formats |
 | --- | --- |
 | Work items | CSV, XLSX, JSON |

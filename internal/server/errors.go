@@ -273,7 +273,7 @@ func describe(err error) problem {
 		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed,
 		biz.WorkspaceSuccessorIneligible, biz.RoleChanged, biz.RoleInUse, biz.AssignmentsChanged,
 		biz.PermissionUnavailable, biz.ProjectIdentifierTaken, biz.ProjectChanged, biz.ProjectArchived,
-		biz.TreeChanged, biz.PageChanged, biz.PageTemplateChanged, biz.PageVersionNamed, biz.PageVersionUnusable, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
+		biz.TreeChanged, biz.PageChanged, biz.PageTemplateChanged, biz.PageVersionNamed, biz.PageVersionUnusable, biz.PageExportTooLarge, biz.MoveIntoDescendant, biz.MoveOutsideProject, biz.RestoreParentUnavailable,
 		biz.StatusCategoryChanged, biz.StatusCategoryNameTaken, biz.StatusCategoryInUse,
 		biz.WorkItemTypeChanged, biz.WorkItemTypeNameTaken, biz.WorkItemTypeInUse, biz.PriorityInUse, biz.PriorityChanged, biz.PriorityNameTaken,
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
@@ -288,7 +288,7 @@ func describe(err error) problem {
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"
-	case biz.Unavailable:
+	case biz.Unavailable, biz.PageExportBusy:
 		p.Status, p.Message = 503, "Service unavailable"
 	default:
 		p.Status, p.Code, p.Message = 500, "INTERNAL_ERROR", "Internal server error"
@@ -396,9 +396,15 @@ func respond(ctx context.Context, err error) problem {
 	return p
 }
 
+// retryExportAfter is how many seconds a client waits after PAGE_EXPORT_BUSY. Most exports take less.
+const retryExportAfter = "5"
+
 func encodeError(w http.ResponseWriter, r *http.Request, err error) {
 	p := respond(r.Context(), err)
 	w.Header().Set("Content-Type", "application/json")
+	if p.Code == string(biz.PageExportBusy) {
+		w.Header().Set("Retry-After", retryExportAfter)
+	}
 	w.WriteHeader(p.Status)
 	_ = json.NewEncoder(w).Encode(p) // the status is sent; the client went away
 }

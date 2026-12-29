@@ -95,6 +95,8 @@ type PageContentSnapshot interface {
 	PageUpdateReader
 	// LiveSessions is that of LiveRepo.
 	LiveSessions(ctx context.Context, sessions []LiveSession) ([]LiveSession, error)
+	// Preferences returns what the user chose, or the defaults.
+	Preferences(ctx context.Context, userID string) (Preferences, error)
 	// PageClients returns to whom those of the client IDs belong that somebody claimed on the
 	// page. The user is empty for the application and for a deleted account.
 	PageClients(ctx context.Context, pageID string, clients []uint64) (map[uint64]string, error)

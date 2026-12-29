@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 
 type automationRun struct {
 	ID, WorkspaceID, ItemID, RuleID, RuleName string
+	PlaceKind, PlaceID                        *string
 	RuleRevision                              time.Time
 	IdentityID                                string
 	Definition                                biz.RuleDefinition `gorm:"serializer:json"`
@@ -36,6 +38,19 @@ type automationRunAction struct {
 	State      biz.RunState
 	Reason     string
 	FinishedAt time.Time
+	Attempt    int
+}
+
+// entity returns the run without its results.
+func (row automationRun) entity() biz.AutomationRun {
+	run := biz.AutomationRun{ID: row.ID, WorkspaceID: row.WorkspaceID, ItemID: row.ItemID, RuleID: row.RuleID, RuleName: row.RuleName,
+		Place: biz.RulePlace{Kind: biz.PlaceKind(valueOf(row.PlaceKind)), ID: valueOf(row.PlaceID)}, RuleRevision: row.RuleRevision, IdentityID: row.IdentityID,
+		Definition: row.Definition, ActivityID: row.ActivityID, HappenedAt: row.HappenedAt, InitiatorID: valueOf(row.InitiatorID), OriginID: row.OriginID,
+		State: row.State, Reason: row.Reason, ItemRevision: row.ItemRevision, FinishedAt: row.FinishedAt}
+	if ids := strings.Trim(row.Chain, "{}"); ids != "" {
+		run.Chain = strings.Split(ids, ",")
+	}
+	return run
 }
 
 // automationSource are the sourceColumns, all nil for what no rule did.
@@ -79,8 +94,19 @@ func (s *Store) BeginAttempt(ctx context.Context, runID string) (int, error) {
 
 // EndAttempt implements biz.RunRepo.
 func (s *Store) EndAttempt(ctx context.Context, runID string, number int, code string) error {
-	return s.db.WithContext(ctx).Table("automation_run_attempts").Where("run_id = ? AND number = ?", runID, number).
-		UpdateColumns(map[string]any{"finished_at": gorm.Expr("clock_timestamp()"), "error": code}).Error
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		err := tx.Table("automation_run_attempts").Where("run_id = ? AND number = ?", runID, number).
+			UpdateColumns(map[string]any{"finished_at": gorm.Expr("clock_timestamp()"), "error": code}).Error
+		if err != nil {
+			return err
+		}
+		var row automationRun
+		if err := tx.Select("workspace_id", "item_id").Where("id = ?", runID).Take(&row).Error; err != nil {
+			return err
+		}
+		noteRun(tx, row.entity())
+		return nil
+	})
 }
 
 func (w workspaceWriter) AutomationRun(ctx context.Context, workspaceID, id string) (biz.AutomationRun, error) {
@@ -93,51 +119,163 @@ func (w workspaceWriter) AutomationRun(ctx context.Context, workspaceID, id stri
 	if err != nil {
 		return biz.AutomationRun{}, err
 	}
+	run := row.entity()
+	run.Results, err = runResults(tx, id)
+	return run, err
+}
+
+// runResults returns the results of the first actions of the run, in their order.
+func runResults(db *gorm.DB, runID string) ([]biz.ActionResult, error) {
 	var actions []automationRunAction
-	if err := tx.Where("run_id = ?", id).Order("position").Find(&actions).Error; err != nil {
-		return biz.AutomationRun{}, err
+	if err := db.Where("run_id = ?", runID).Order("position").Find(&actions).Error; err != nil {
+		return nil, err
 	}
-	run := biz.AutomationRun{ID: row.ID, WorkspaceID: row.WorkspaceID, ItemID: row.ItemID, RuleID: row.RuleID, RuleName: row.RuleName, RuleRevision: row.RuleRevision, IdentityID: row.IdentityID,
-		Definition: row.Definition, ActivityID: row.ActivityID, HappenedAt: row.HappenedAt, InitiatorID: valueOf(row.InitiatorID), OriginID: row.OriginID,
-		State: row.State, Reason: row.Reason, ItemRevision: row.ItemRevision}
-	if ids := strings.Trim(row.Chain, "{}"); ids != "" {
-		run.Chain = strings.Split(ids, ",")
+	results := make([]biz.ActionResult, len(actions))
+	for i, a := range actions {
+		results[i] = biz.ActionResult{State: a.State, Failure: a.Reason, FinishedAt: a.FinishedAt, Attempt: a.Attempt}
 	}
-	for _, a := range actions {
-		run.Results = append(run.Results, biz.ActionResult{State: a.State, Failure: a.Reason, FinishedAt: a.FinishedAt})
-	}
-	return run, nil
+	return results, nil
 }
 
 func (w workspaceWriter) CountRuns(ctx context.Context, originID string) (int, error) {
 	var count int64
-	err := w.tx.WithContext(ctx).Model(&automationRun{}).Where("origin_id = ? AND reason NOT IN ?", originID, []biz.RunReason{biz.LoopStopped, biz.ChainStopped}).Count(&count).Error
+	err := w.tx.WithContext(ctx).Model(&automationRun{}).Where("origin_id = ? AND reason NOT IN ?", originID, []biz.RunReason{biz.LoopStopped, biz.ChainStopped, biz.RuleSwitchedOff, biz.BranchExcluded}).Count(&count).Error
 	return int(count), err
 }
 
 func (w workspaceWriter) InsertRuns(ctx context.Context, runs []biz.AutomationRun) error {
 	rows, now := make([]automationRun, len(runs)), time.Now().UTC()
 	for i, r := range runs {
-		rows[i] = automationRun{ID: r.ID, WorkspaceID: r.WorkspaceID, ItemID: r.ItemID, RuleID: r.RuleID, RuleName: r.RuleName, RuleRevision: r.RuleRevision, IdentityID: r.IdentityID,
+		rows[i] = automationRun{ID: r.ID, WorkspaceID: r.WorkspaceID, ItemID: r.ItemID, RuleID: r.RuleID, RuleName: r.RuleName, PlaceKind: nullable(string(r.Place.Kind)), PlaceID: nullable(r.Place.ID), RuleRevision: r.RuleRevision, IdentityID: r.IdentityID,
 			Definition: r.Definition, ActivityID: r.ActivityID, HappenedAt: r.HappenedAt, InitiatorID: nullable(r.InitiatorID), OriginID: r.OriginID, Chain: anyOf(r.Chain),
 			State: r.State, Reason: r.Reason, CreatedAt: now}
 		if r.State != biz.RunPending {
 			rows[i].FinishedAt = &now
 		}
+		noteRun(w.tx, r)
 	}
 	return w.tx.WithContext(ctx).CreateInBatches(&rows, 1000).Error
 }
 
 func (w workspaceWriter) SaveActionResult(ctx context.Context, r biz.AutomationRun, result biz.ActionResult) error {
 	tx := w.tx.WithContext(ctx)
-	row := automationRunAction{RunID: r.ID, Position: len(r.Results), State: result.State, Reason: result.Failure, FinishedAt: result.FinishedAt}
+	row := automationRunAction{RunID: r.ID, Position: len(r.Results), State: result.State, Reason: result.Failure, FinishedAt: result.FinishedAt, Attempt: result.Attempt}
 	if err := tx.Create(&row).Error; err != nil {
 		return err
 	}
+	noteRun(tx, r)
 	return tx.Model(&automationRun{}).Where("id = ?", r.ID).UpdateColumn("item_revision", r.ItemRevision).Error
 }
 
 func (w workspaceWriter) FinishRun(ctx context.Context, r biz.AutomationRun) error {
+	noteRun(w.tx, r)
 	return w.tx.WithContext(ctx).Model(&automationRun{}).Where("id = ?", r.ID).
 		UpdateColumns(map[string]any{"state": r.State, "reason": r.Reason, "finished_at": time.Now().UTC()}).Error
+}
+
+// AutomationRuns implements biz.AutomationSnapshot.
+func (s *Store) AutomationRuns(ctx context.Context, actor biz.Actor, workspaceID string, q biz.RunQuery) ([]biz.RecordedRun, error) {
+	db := s.db.WithContext(ctx)
+	column, id := "id", q.RunID
+	switch {
+	case q.RuleID != "":
+		column, id = "rule_id", q.RuleID
+	case q.ItemID != "":
+		column, id = "item_id", q.ItemID
+	}
+	chosen := func() *gorm.DB {
+		return db.Table("automation_runs AS run").Where("run.workspace_id = ? AND run."+column+" = ?", workspaceID, id)
+	}
+	const field = "run.definition->'trigger'->>'field'"
+	var fields []string
+	if err := chosen().Where(field+" IS NOT NULL").Distinct().Pluck(field, &fields).Error; err != nil {
+		return nil, err
+	}
+	access := workItemAccess
+	access.Where = "record.id IN (SELECT item_id FROM automation_runs WHERE workspace_id = @workspace AND " + column + " = @chosen)"
+	access.Args = map[string]any{"chosen": id}
+	access.ViewField = biz.ViewWorkItemField
+	access.Fields, access.Targets = map[string]string{}, map[string]string{}
+	triggered := fragment{sql: field + " IS NULL"}
+	for i, key := range fields {
+		triggered.sql += " OR " + field + " = ?"
+		triggered.args = append(triggered.args, key)
+		if biz.ShownItemField(key) {
+			continue
+		}
+		// It is NULL on a work item where the actor may not view the field.
+		name := fmt.Sprintf("views_%d", i)
+		access.Fields[name], access.Targets[name] = "true", key
+		triggered.sql += " AND item." + name
+	}
+	query := chosen().Joins("JOIN (?) AS item ON item.id = run.item_id", VisibleRecords(db, actor, workspaceID, access)).Where("("+triggered.sql+")", triggered.args...)
+	if q.After != "" {
+		var last []automationRun
+		if err := chosen().Select("run.id", "run.created_at").Where("run.id = ?", q.After).Scan(&last).Error; err != nil {
+			return nil, err
+		}
+		if len(last) == 0 {
+			return nil, biz.UnknownCursor
+		}
+		query = query.Where("(run.created_at, run.id) < (?, ?::uuid)", last[0].CreatedAt, last[0].ID)
+	}
+	var rows []struct {
+		Run           automationRun `gorm:"embedded"`
+		InitiatorName *string
+		RuleDeleted   bool
+	}
+	err := query.Select("run.*, initiator.name AS initiator_name, NOT EXISTS (SELECT FROM automation_rules WHERE id = run.rule_id) AS rule_deleted").
+		Joins("LEFT JOIN users AS initiator ON initiator.id = run.initiator_id").Order("run.created_at DESC, run.id DESC").Limit(q.Limit).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	runs := make([]biz.RecordedRun, len(rows))
+	for i, row := range rows {
+		run := row.Run.entity()
+		runs[i] = biz.RecordedRun{AutomationRun: run, Initiator: biz.NamedReference{ID: run.InitiatorID, Name: valueOf(row.InitiatorName)}, RuleDeleted: row.RuleDeleted}
+	}
+	return runs, nil
+}
+
+// RunProgress implements biz.AutomationSnapshot.
+func (s *Store) RunProgress(ctx context.Context, runID string) ([]biz.ActionResult, []biz.RunAttempt, error) {
+	db := s.db.WithContext(ctx)
+	results, err := runResults(db, runID)
+	if err != nil {
+		return nil, nil, err
+	}
+	var attempts []biz.RunAttempt
+	err = db.Table("automation_run_attempts").Select("number, started_at, finished_at, error AS code").Where("run_id = ?", runID).Order("number").Scan(&attempts).Error
+	return results, attempts, err
+}
+
+// RunCauses implements biz.AutomationSnapshot.
+func (s *Store) RunCauses(ctx context.Context, runID string) ([]biz.AutomationRun, error) {
+	var rows []automationRun
+	err := s.db.WithContext(ctx).Raw(`WITH RECURSIVE cause AS (
+			SELECT id, activity_id, 0 AS steps FROM automation_runs WHERE id = ?
+			UNION ALL
+			SELECT run.id, run.activity_id, cause.steps + 1 FROM cause
+			JOIN work_item_activities AS event ON event.id = cause.activity_id
+			JOIN automation_runs AS run ON run.id = event.automation_run_id
+		)
+		SELECT run.* FROM cause JOIN automation_runs AS run ON run.id = cause.id WHERE cause.steps > 0 ORDER BY cause.steps DESC`, runID).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	causes := make([]biz.AutomationRun, len(rows))
+	for i, row := range rows {
+		causes[i] = row.entity()
+	}
+	return causes, nil
+}
+
+// RunPlace implements biz.AutomationSnapshot.
+func (s *Store) RunPlace(ctx context.Context, workspaceID, ruleID string) (biz.RulePlace, error) {
+	var row automationRun
+	err := s.db.WithContext(ctx).Where("workspace_id = ? AND rule_id = ?", workspaceID, ruleID).Order("created_at DESC").Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return biz.RulePlace{}, biz.NotFound
+	}
+	return row.entity().Place, err
 }

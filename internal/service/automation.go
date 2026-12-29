@@ -18,6 +18,9 @@ type AutomationService struct {
 // defaultMatches is how many work items a preview returns without a limit.
 const defaultMatches = 20
 
+// defaultRuns is how many runs a page has without a limit.
+const defaultRuns = 20
+
 func (s *AutomationService) ListAutomationRules(ctx context.Context, in *v1.ListAutomationRulesRequest) (*v1.ListAutomationRulesResponse, error) {
 	rules, err := s.Rules.Rules(ctx, CurrentActor(ctx), in.WorkspaceId, automationPlace(in))
 	if err != nil {
@@ -88,6 +91,79 @@ func (s *AutomationService) PreviewAutomationEvent(ctx context.Context, in *v1.P
 		out.Items = append(out.Items, &v1.PreviewAutomationEventResponse_Outcome{Rule: automationRuleView(r.ReachedRule), Outcome: string(r.Outcome)})
 	}
 	return out, nil
+}
+
+func (s *AutomationService) ListAutomationRuleRuns(ctx context.Context, in *v1.ListAutomationRuleRunsRequest) (*v1.AutomationRunPage, error) {
+	return automationRunPage(s.Rules.RuleRuns(ctx, CurrentActor(ctx), in.WorkspaceId, in.RuleId, in.GetCursor(), runLimit(in.Limit)))
+}
+
+func (s *AutomationService) ListWorkItemAutomationRuns(ctx context.Context, in *v1.ListWorkItemAutomationRunsRequest) (*v1.AutomationRunPage, error) {
+	return automationRunPage(s.Rules.ItemRuns(ctx, CurrentActor(ctx), in.WorkspaceId, in.ItemId, in.GetCursor(), runLimit(in.Limit)))
+}
+
+func (s *AutomationService) GetAutomationRun(ctx context.Context, in *v1.GetAutomationRunRequest) (*v1.AutomationRunDetails, error) {
+	run, err := s.Rules.Run(ctx, CurrentActor(ctx), in.WorkspaceId, in.RunId)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.AutomationRunDetails{Run: automationRunView(run.ReachedRun), Withheld: queryParts(run.Rule.Withheld)}
+	if !run.Rule.Hidden {
+		out.Definition = ruleDefinitionView(run.Rule.Definition)
+	}
+	for _, c := range run.Chain {
+		out.Chain = append(out.Chain, &v1.AutomationRunDetails_Cause{IsHidden: c.Hidden, RunId: optional(c.RunID), RuleId: optional(c.RuleID), RuleName: optional(c.RuleName)})
+	}
+	for _, a := range run.Actions {
+		view := &v1.AutomationRunDetails_Action{IsHidden: a.Hidden, State: optional(string(a.State)), Reason: optional(a.Failure)}
+		if a.Attempt > 0 {
+			view.Attempt, view.FinishedAt = new(int32(a.Attempt)), timestamppb.New(a.FinishedAt)
+		}
+		out.Actions = append(out.Actions, view)
+	}
+	for _, a := range run.Attempts {
+		view := &v1.AutomationRunDetails_Attempt{Number: int32(a.Number), StartedAt: timestamppb.New(a.StartedAt), Outcome: string(a.Outcome), FinishedAt: optionalTime(a.FinishedAt)}
+		if a.StoppedAt != nil {
+			view.StoppedAtAction = new(int32(*a.StoppedAt))
+		}
+		out.Attempts = append(out.Attempts, view)
+	}
+	return out, nil
+}
+
+func automationRunPage(runs []biz.ReachedRun, more bool, err error) (*v1.AutomationRunPage, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.AutomationRunPage{}
+	for _, r := range runs {
+		out.Items = append(out.Items, automationRunView(r))
+	}
+	if more {
+		out.NextCursor = &runs[len(runs)-1].ID
+	}
+	return out, nil
+}
+
+// automationRunView shows the rule as r.Rule has it, because r names it to nobody in particular.
+func automationRunView(r biz.ReachedRun) *v1.AutomationRun {
+	out := &v1.AutomationRun{Id: r.ID, Rule: &v1.AutomationRun_Rule{Id: r.RuleID, IsHidden: r.Rule.Hidden, IsDeleted: r.RuleDeleted}, WorkItem: &v1.AutomationMatches_Item{Id: r.Item.ID, Key: r.Item.Key, Title: r.Item.Title},
+		ActivityId: r.ActivityID, HappenedAt: timestamppb.New(r.HappenedAt), Initiator: knownPerson(r.Initiator), State: string(r.State), Reason: optional(string(r.Reason)), FinishedAt: optionalTime(r.FinishedAt)}
+	if r.Rule.Place.Kind != "" {
+		out.Rule.Place = automationPlaceView(r.Rule.Place)
+	}
+	if r.Rule.Hidden {
+		return out
+	}
+	out.IdentityId, out.Trigger = &r.IdentityID, ruleDefinitionView(r.Rule.Definition).Trigger
+	out.Rule.Name, out.Rule.UpdatedAt = &r.Rule.Name, timestamppb.New(r.Rule.UpdatedAt)
+	return out
+}
+
+func runLimit(limit *int32) int {
+	if limit == nil {
+		return defaultRuns
+	}
+	return int(*limit)
 }
 
 func matchLimit(limit *int32) int {

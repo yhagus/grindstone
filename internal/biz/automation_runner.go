@@ -45,6 +45,14 @@ func (u AutomationRunner) Handlers() map[string]OutboxHandler {
 	return map[string]OutboxHandler{AutomationRunEvent: u.handle}
 }
 
+// GiveUps returns what ends the runs that no attempt could finish.
+func (u AutomationRunner) GiveUps() map[string]OutboxHandler {
+	return map[string]OutboxHandler{AutomationRunEvent: handlerOf(func(ctx context.Context, _ string, about RunEvent) error { return u.giveUp(ctx, about) })}
+}
+
+// attemptInterrupted is the code of an attempt that the end of its worker cut short.
+const attemptInterrupted = "interrupted"
+
 // recordTimeout bounds what is stored about an attempt after its context ended.
 const recordTimeout = 5 * time.Second
 
@@ -54,18 +62,14 @@ func (u AutomationRunner) handle(ctx context.Context, e OutboxEvent) error {
 		if err != nil {
 			return err
 		}
-		failed := u.run(ctx, about)
-		interrupted := errors.Is(ctx.Err(), context.Canceled)
+		failed := u.run(ctx, about, number)
 		record, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 		defer cancel()
 		code := ""
 		switch {
 		case failed == nil:
-		case interrupted:
-			code = "interrupted"
-		case e.Attempt >= MaxDeliveryAttempts:
-			code = "error"
-			failed = errors.Join(failed, u.giveUp(record, about))
+		case errors.Is(ctx.Err(), context.Canceled):
+			code = attemptInterrupted
 		default:
 			code = "error"
 		}
@@ -73,12 +77,12 @@ func (u AutomationRunner) handle(ctx context.Context, e OutboxEvent) error {
 	})(ctx, e)
 }
 
-// run takes the actions that are left, one after the other.
-func (u AutomationRunner) run(ctx context.Context, about RunEvent) error {
+// run takes the actions that are left, one after the other, in the attempt with that number.
+func (u AutomationRunner) run(ctx context.Context, about RunEvent, attempt int) error {
 	for {
 		finished := false
 		err := u.Repo.WithRunTransaction(ctx, func(w RunWriter) (err error) {
-			finished, err = u.step(ctx, w, about)
+			finished, err = u.step(ctx, w, about, attempt)
 			return err
 		})
 		if err != nil || finished {
@@ -101,7 +105,7 @@ func (u AutomationRunner) giveUp(ctx context.Context, about RunEvent) error {
 
 // step takes the next action of the run, or skips what is left when the rule no longer applies. It
 // reports whether the run is finished.
-func (u AutomationRunner) step(ctx context.Context, w RunWriter, about RunEvent) (finished bool, err error) {
+func (u AutomationRunner) step(ctx context.Context, w RunWriter, about RunEvent, attempt int) (finished bool, err error) {
 	run, err := w.AutomationRun(ctx, about.WorkspaceID, about.RunID)
 	if err != nil || run.State != RunPending {
 		return true, err
@@ -140,7 +144,7 @@ func (u AutomationRunner) step(ctx context.Context, w RunWriter, about RunEvent)
 		}
 		result = ActionResult{State: RunFailed, Failure: refusalCode(err)}
 	}
-	result.FinishedAt = time.Now().UTC()
+	result.FinishedAt, result.Attempt = time.Now().UTC(), attempt
 	if err := w.SaveActionResult(ctx, run, result); err != nil {
 		return false, err
 	}

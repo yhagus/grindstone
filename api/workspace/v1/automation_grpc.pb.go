@@ -19,16 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AutomationService_ListAutomationRules_FullMethodName       = "/api.workspace.v1.AutomationService/ListAutomationRules"
-	AutomationService_CreateAutomationRule_FullMethodName      = "/api.workspace.v1.AutomationService/CreateAutomationRule"
-	AutomationService_PreviewAutomationRule_FullMethodName     = "/api.workspace.v1.AutomationService/PreviewAutomationRule"
-	AutomationService_GetAutomationRule_FullMethodName         = "/api.workspace.v1.AutomationService/GetAutomationRule"
-	AutomationService_UpdateAutomationRule_FullMethodName      = "/api.workspace.v1.AutomationService/UpdateAutomationRule"
-	AutomationService_DeleteAutomationRule_FullMethodName      = "/api.workspace.v1.AutomationService/DeleteAutomationRule"
-	AutomationService_ListAutomationMatches_FullMethodName     = "/api.workspace.v1.AutomationService/ListAutomationMatches"
-	AutomationService_ExcludeFromAutomationRule_FullMethodName = "/api.workspace.v1.AutomationService/ExcludeFromAutomationRule"
-	AutomationService_IncludeInAutomationRule_FullMethodName   = "/api.workspace.v1.AutomationService/IncludeInAutomationRule"
-	AutomationService_PreviewAutomationEvent_FullMethodName    = "/api.workspace.v1.AutomationService/PreviewAutomationEvent"
+	AutomationService_ListAutomationRules_FullMethodName        = "/api.workspace.v1.AutomationService/ListAutomationRules"
+	AutomationService_CreateAutomationRule_FullMethodName       = "/api.workspace.v1.AutomationService/CreateAutomationRule"
+	AutomationService_PreviewAutomationRule_FullMethodName      = "/api.workspace.v1.AutomationService/PreviewAutomationRule"
+	AutomationService_GetAutomationRule_FullMethodName          = "/api.workspace.v1.AutomationService/GetAutomationRule"
+	AutomationService_UpdateAutomationRule_FullMethodName       = "/api.workspace.v1.AutomationService/UpdateAutomationRule"
+	AutomationService_DeleteAutomationRule_FullMethodName       = "/api.workspace.v1.AutomationService/DeleteAutomationRule"
+	AutomationService_ListAutomationMatches_FullMethodName      = "/api.workspace.v1.AutomationService/ListAutomationMatches"
+	AutomationService_ExcludeFromAutomationRule_FullMethodName  = "/api.workspace.v1.AutomationService/ExcludeFromAutomationRule"
+	AutomationService_IncludeInAutomationRule_FullMethodName    = "/api.workspace.v1.AutomationService/IncludeInAutomationRule"
+	AutomationService_PreviewAutomationEvent_FullMethodName     = "/api.workspace.v1.AutomationService/PreviewAutomationEvent"
+	AutomationService_ListAutomationRuleRuns_FullMethodName     = "/api.workspace.v1.AutomationService/ListAutomationRuleRuns"
+	AutomationService_ListWorkItemAutomationRuns_FullMethodName = "/api.workspace.v1.AutomationService/ListWorkItemAutomationRuns"
+	AutomationService_GetAutomationRun_FullMethodName           = "/api.workspace.v1.AutomationService/GetAutomationRun"
 )
 
 // AutomationServiceClient is the client API for AutomationService service.
@@ -54,6 +57,12 @@ type AutomationServiceClient interface {
 	IncludeInAutomationRule(ctx context.Context, in *IncludeInAutomationRuleRequest, opts ...grpc.CallOption) (*AutomationRule, error)
 	// PreviewAutomationEvent tells what each rule would do about an event of one work item.
 	PreviewAutomationEvent(ctx context.Context, in *PreviewAutomationEventRequest, opts ...grpc.CallOption) (*PreviewAutomationEventResponse, error)
+	// ListAutomationRuleRuns shows what became of the events that a rule waited for.
+	ListAutomationRuleRuns(ctx context.Context, in *ListAutomationRuleRunsRequest, opts ...grpc.CallOption) (*AutomationRunPage, error)
+	// ListWorkItemAutomationRuns shows what every rule did, or did not do, about a work item.
+	ListWorkItemAutomationRuns(ctx context.Context, in *ListWorkItemAutomationRunsRequest, opts ...grpc.CallOption) (*AutomationRunPage, error)
+	// GetAutomationRun returns one run in full, to which an AutomationSource leads.
+	GetAutomationRun(ctx context.Context, in *GetAutomationRunRequest, opts ...grpc.CallOption) (*AutomationRunDetails, error)
 }
 
 type automationServiceClient struct {
@@ -164,6 +173,36 @@ func (c *automationServiceClient) PreviewAutomationEvent(ctx context.Context, in
 	return out, nil
 }
 
+func (c *automationServiceClient) ListAutomationRuleRuns(ctx context.Context, in *ListAutomationRuleRunsRequest, opts ...grpc.CallOption) (*AutomationRunPage, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AutomationRunPage)
+	err := c.cc.Invoke(ctx, AutomationService_ListAutomationRuleRuns_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *automationServiceClient) ListWorkItemAutomationRuns(ctx context.Context, in *ListWorkItemAutomationRunsRequest, opts ...grpc.CallOption) (*AutomationRunPage, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AutomationRunPage)
+	err := c.cc.Invoke(ctx, AutomationService_ListWorkItemAutomationRuns_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *automationServiceClient) GetAutomationRun(ctx context.Context, in *GetAutomationRunRequest, opts ...grpc.CallOption) (*AutomationRunDetails, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AutomationRunDetails)
+	err := c.cc.Invoke(ctx, AutomationService_GetAutomationRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AutomationServiceServer is the server API for AutomationService service.
 // All implementations must embed UnimplementedAutomationServiceServer
 // for forward compatibility.
@@ -187,6 +226,12 @@ type AutomationServiceServer interface {
 	IncludeInAutomationRule(context.Context, *IncludeInAutomationRuleRequest) (*AutomationRule, error)
 	// PreviewAutomationEvent tells what each rule would do about an event of one work item.
 	PreviewAutomationEvent(context.Context, *PreviewAutomationEventRequest) (*PreviewAutomationEventResponse, error)
+	// ListAutomationRuleRuns shows what became of the events that a rule waited for.
+	ListAutomationRuleRuns(context.Context, *ListAutomationRuleRunsRequest) (*AutomationRunPage, error)
+	// ListWorkItemAutomationRuns shows what every rule did, or did not do, about a work item.
+	ListWorkItemAutomationRuns(context.Context, *ListWorkItemAutomationRunsRequest) (*AutomationRunPage, error)
+	// GetAutomationRun returns one run in full, to which an AutomationSource leads.
+	GetAutomationRun(context.Context, *GetAutomationRunRequest) (*AutomationRunDetails, error)
 	mustEmbedUnimplementedAutomationServiceServer()
 }
 
@@ -226,6 +271,15 @@ func (UnimplementedAutomationServiceServer) IncludeInAutomationRule(context.Cont
 }
 func (UnimplementedAutomationServiceServer) PreviewAutomationEvent(context.Context, *PreviewAutomationEventRequest) (*PreviewAutomationEventResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PreviewAutomationEvent not implemented")
+}
+func (UnimplementedAutomationServiceServer) ListAutomationRuleRuns(context.Context, *ListAutomationRuleRunsRequest) (*AutomationRunPage, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAutomationRuleRuns not implemented")
+}
+func (UnimplementedAutomationServiceServer) ListWorkItemAutomationRuns(context.Context, *ListWorkItemAutomationRunsRequest) (*AutomationRunPage, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListWorkItemAutomationRuns not implemented")
+}
+func (UnimplementedAutomationServiceServer) GetAutomationRun(context.Context, *GetAutomationRunRequest) (*AutomationRunDetails, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAutomationRun not implemented")
 }
 func (UnimplementedAutomationServiceServer) mustEmbedUnimplementedAutomationServiceServer() {}
 func (UnimplementedAutomationServiceServer) testEmbeddedByValue()                           {}
@@ -428,6 +482,60 @@ func _AutomationService_PreviewAutomationEvent_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AutomationService_ListAutomationRuleRuns_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAutomationRuleRunsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AutomationServiceServer).ListAutomationRuleRuns(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AutomationService_ListAutomationRuleRuns_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AutomationServiceServer).ListAutomationRuleRuns(ctx, req.(*ListAutomationRuleRunsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AutomationService_ListWorkItemAutomationRuns_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListWorkItemAutomationRunsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AutomationServiceServer).ListWorkItemAutomationRuns(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AutomationService_ListWorkItemAutomationRuns_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AutomationServiceServer).ListWorkItemAutomationRuns(ctx, req.(*ListWorkItemAutomationRunsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AutomationService_GetAutomationRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAutomationRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AutomationServiceServer).GetAutomationRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AutomationService_GetAutomationRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AutomationServiceServer).GetAutomationRun(ctx, req.(*GetAutomationRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AutomationService_ServiceDesc is the grpc.ServiceDesc for AutomationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -474,6 +582,18 @@ var AutomationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PreviewAutomationEvent",
 			Handler:    _AutomationService_PreviewAutomationEvent_Handler,
+		},
+		{
+			MethodName: "ListAutomationRuleRuns",
+			Handler:    _AutomationService_ListAutomationRuleRuns_Handler,
+		},
+		{
+			MethodName: "ListWorkItemAutomationRuns",
+			Handler:    _AutomationService_ListWorkItemAutomationRuns_Handler,
+		},
+		{
+			MethodName: "GetAutomationRun",
+			Handler:    _AutomationService_GetAutomationRun_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

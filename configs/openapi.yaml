@@ -1237,6 +1237,22 @@ openapiOptions:
         description: >-
           Tells for each rule that applies where a work item is what it would do about an event, judging the filter by the work item as it is now. It changes nothing and leaves no trace.
           Needs automation.view or automation.manage at the list and a view of the work item. Fails with 400 VALIDATION_FAILED on event unless it has what its kind needs.
+    - method: api.workspace.v1.AutomationService.ListAutomationRuleRuns
+      option:
+        description: >-
+          Shows the runs of a rule, the newest first, also once the rule is deleted. Send nextCursor as cursor for the next page. Needs automation.view or automation.manage at the place of the
+          rule. A run about a work item that the caller may not view now is left out, and so is one that another value of a field started which they may not view there.
+          Fails with 400 VALIDATION_FAILED on cursor unless it belongs to this history.
+    - method: api.workspace.v1.AutomationService.ListWorkItemAutomationRuns
+      option:
+        description: >-
+          Shows the runs of every rule about a work item, the newest first. Needs automation.view or automation.manage at its list and a view of the work item. A rule from a place where the caller may
+          not see any is hidden. Everything else is as for the runs of a rule.
+    - method: api.workspace.v1.AutomationService.GetAutomationRun
+      option:
+        description: >-
+          Returns a run in full: the rule as it was, what led to it, the result of every action and every attempt. Needs automation.view or automation.manage at the place of the rule or at the
+          work item. Answers 404 NOT_FOUND for a run that the histories leave out.
     - method: api.workspace.v1.WorkItemTemplateService.ListWorkItemTemplates
       option:
         description: >-
@@ -2000,6 +2016,20 @@ openapiOptions:
       option: {jsonSchema: {required: [event]}}
     - message: api.workspace.v1.PreviewAutomationEventResponse.Outcome
       option: {jsonSchema: {required: [rule, outcome]}}
+    - message: api.workspace.v1.AutomationRun
+      option: {jsonSchema: {required: [id, rule, workItem, activityId, happenedAt, state]}}
+    - message: api.workspace.v1.AutomationRun.Rule
+      option: {jsonSchema: {required: [id, isHidden, isDeleted]}}
+    - message: api.workspace.v1.AutomationRunDetails
+      option: {jsonSchema: {required: [run, withheld, chain, actions, attempts]}}
+    - message: api.workspace.v1.AutomationRunDetails.Action
+      option: {jsonSchema: {required: [isHidden]}}
+    - message: api.workspace.v1.AutomationRunDetails.Attempt
+      option: {jsonSchema: {required: [number, startedAt, outcome]}}
+    - message: api.workspace.v1.AutomationRunDetails.Cause
+      option: {jsonSchema: {required: [isHidden]}}
+    - message: api.workspace.v1.AutomationRunPage
+      option: {jsonSchema: {required: [items]}}
     - message: api.workspace.v1.WorkItemTemplateView
       option: {jsonSchema: {required: [id, projectId, name, description, values, updatedAt]}}
     - message: api.workspace.v1.CreateWorkItemTemplateRequest
@@ -4487,6 +4517,52 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.PreviewAutomationEventResponse.Outcome.outcome
       option: {enum: [matched, disabled, excluded, broken, other_event, conditions_not_met, withheld]}
+    - field: api.workspace.v1.AutomationRun.id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.Rule.id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.identity_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.activity_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRunDetails.Cause.run_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRunDetails.Cause.rule_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRunPage.next_cursor
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRuleRunsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRuleRunsRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.ListAutomationRuleRunsRequest.cursor
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemAutomationRunsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemAutomationRunsRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemAutomationRunsRequest.cursor
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRunRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetAutomationRunRequest.run_id
+      option: *uuid
+    - field: api.workspace.v1.AutomationRun.state
+      option:
+        description: >-
+          failed has an action that was refused, or gave up after the last attempt. skipped did not take every action, for its reason. withheld is one whose outcome would tell the caller about a field that they
+          may not view on the work item.
+        enum: [pending, done, failed, skipped, withheld]
+    - field: api.workspace.v1.AutomationRun.reason
+      option:
+        description: >-
+          Absent unless the run was skipped or gave up. rule_disabled and excluded can also be from the moment of the event, and loop and chain_limit always are: loop is a rule that ran in the chain
+          before, and chain_limit a chain that got too long or spread too far. attempts_exhausted is an error that lasted through every attempt.
+        enum: [rule_deleted, rule_disabled, rule_changed, rule_broken, missing_grant, excluded, out_of_place, work_item_unavailable, conditions_not_met, loop, chain_limit, attempts_exhausted]
+    - field: api.workspace.v1.AutomationRunDetails.Action.state
+      option: {enum: [pending, done, failed, skipped]}
+    - field: api.workspace.v1.AutomationRunDetails.Attempt.outcome
+      option: {description: "finished ended the run. error and interrupted, which is the regular end of a worker, are followed by another attempt while there is one left, and so is lost, whose worker was killed.", enum: [running, finished, error, interrupted, lost]}
     - field: api.workspace.v1.WorkItemTemplateView.id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemTemplatesRequest.workspace_id

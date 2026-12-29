@@ -468,9 +468,9 @@ func (p templatePlace) settings(ctx context.Context, r workItemSettingsReader) (
 	return settings, err
 }
 
-// RefusedTemplateValues is what is wrong with the values of a template: a Failure,
-// RefusedValues or several of them joined.
+// RefusedTemplateValues is what is wrong with the values of a template or a RecurringWorkItem: a
+// Failure, RefusedValues or several of them joined.
 type RefusedTemplateValues struct{ Err error }
 
-func (e RefusedTemplateValues) Error() string { return "template: " + e.Err.Error() }
+func (e RefusedTemplateValues) Error() string { return "saved values: " + e.Err.Error() }
 func (e RefusedTemplateValues) Unwrap() error { return e.Err }

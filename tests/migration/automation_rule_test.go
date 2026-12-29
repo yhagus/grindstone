@@ -647,6 +647,9 @@ func testRuleAuthority(t *testing.T, a identityAdmin) {
 	s.rule(t, local, "Local", ofPlace("project", s.project.ID)+`,"enabled":true,`+members, 201, "")
 	s.requireRules(t, local, "projectId="+s.project.ID, "hidden of workspace rules-rights", "Local of project RIGHTS")
 	s.requireForeseen(t, local, item.ID, onCreation, "hidden: withheld", "Local: matched")
+	// A rule names statuses, so who manages one may read the workflows.
+	apiHTTP(t, s.base, "GET", s.path("workflows"), "", local, 200, "")
+	apiHTTP(t, s.base, "GET", s.path("workflows"), "", viewer, 403, "AUTH_FORBIDDEN")
 	if got := s.readRule(t, s.owner, r.ID, 200, ""); !reflect.DeepEqual(got, r) {
 		t.Errorf("the rule is %+v, want %+v as before", got, r)
 	}

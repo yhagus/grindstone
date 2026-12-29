@@ -9,7 +9,7 @@ const messages = useMessages(timesheetMessages);
 const { can, isLoaded } = useWorkspacePermissions(() => props.workspace);
 const { tree } = useWorkspaceTree();
 const period = useTimesheetPeriod();
-const { query } = period;
+const { query, detail } = period;
 
 useHead({ title: () => messages.value.title });
 
@@ -33,6 +33,7 @@ const seesOnlyOwn = computed(
       v-if="query"
       :workspace="workspace"
       :query="query"
+      :detail="detail"
       :sees-only-own="seesOnlyOwn"
     />
     <p v-else class="text-muted-foreground">{{ messages.period.nothing }}</p>

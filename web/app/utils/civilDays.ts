@@ -12,7 +12,7 @@ export interface DaySpan {
 }
 
 const DAY_MS = 86_400_000;
-const DAYS_OF_WEEK = 7;
+export const DAYS_OF_WEEK = 7;
 /** As `Date` numbers the days of a week. */
 const WEEKDAY_NUMBERS: Record<Preferences["firstWeekday"], number> = {
   sunday: 0,

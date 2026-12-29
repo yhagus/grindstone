@@ -19,14 +19,17 @@ interface TimesheetPeriod {
   /** Shows the period before or after this one. */
   step(step: -1 | 1): Promise<void>;
   filter(name: TimesheetFilter, id: string): Promise<void>;
+  /** What the table has columns for when the period is long. It stays for when the next one is. */
+  detail: ComputedRef<TimesheetDetail>;
+  showDetail(detail: TimesheetDetail): Promise<void>;
 }
 
 const MINUTE_MS = 60_000;
 
 /**
  * Which time a timesheet is about. All of it is in the address: `?period=` names a preset, which moves on with the
- * days, `?from=` and `?to=` name the days of a free period, and `?project=` and `?person=` are filters. Days and
- * weeks are those of the preferences of the user, as the API counts them.
+ * days, `?from=` and `?to=` name the days of a free period, `?project=` and `?person=` are filters, and
+ * `?show=days` gives a long period its days. Days and weeks are those of the preferences of the user, as the API counts them.
  */
 export function useTimesheetPeriod(): TimesheetPeriod {
   const route = useRoute();
@@ -52,6 +55,11 @@ export function useTimesheetPeriod(): TimesheetPeriod {
       : findPresetSpan(choice.value, today.value, preferences.value.firstWeekday),
   );
   const filters = computed(() => ({ project: readText("project"), person: readText("person") }));
+
+  const detail = computed<TimesheetDetail>(() => {
+    const named = readText("show");
+    return TIMESHEET_DETAILS.find((each) => each === named) ?? DEFAULT_TIMESHEET_DETAIL;
+  });
 
   async function change(texts: Record<string, string | undefined>): Promise<void> {
     await router.replace({ query: { ...route.query, ...texts } });
@@ -87,5 +95,7 @@ export function useTimesheetPeriod(): TimesheetPeriod {
       await (preset ? choose(preset) : showDays(next));
     },
     filter: (name, id) => change({ [name]: id || undefined }),
+    detail,
+    showDetail: (shown) => change({ show: shown === DEFAULT_TIMESHEET_DETAIL ? undefined : shown }),
   };
 }

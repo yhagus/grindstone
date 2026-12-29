@@ -1,5 +1,6 @@
 import type { components } from "../generated/api";
 import { rejectedFields } from "./api";
+import { DAYS_OF_WEEK } from "./civilDays";
 import { rebaseContent } from "./edits";
 import { listCreatableLists } from "./subItems";
 import { readSavedValues, toSavedValues } from "./workItems";
@@ -59,12 +60,13 @@ const WEEKDAY_EXAMPLES: Record<Weekday, string> = {
 /** Every month has this many days. A later day of the month is not in each. */
 const SHORTEST_MONTH = 28;
 export const LONGEST_MONTH = 31;
-const MOST_UNITS = 365;
+/** The most days, weeks or months between two dates of a custom pattern. */
+export const LONGEST_INTERVAL = 365;
 
 /** The inputs of every pattern. What the chosen one does not use stays for when the user goes back. */
 export interface RecurrenceContent {
   pattern: RecurrencePattern;
-  weekdays: readonly string[];
+  weekdays: readonly Weekday[];
   /** The numbers are texts, as their inputs have them. */
   day: string;
   quarterMonth: string;
@@ -101,8 +103,6 @@ export type RecurringWorkItemField =
   | "startDate"
   | "endDate"
   | "timeOfDay";
-
-const DAYS_OF_WEEK = 7;
 
 /** The weekday of a day such as "2026-12-31". */
 export function readWeekday(day: string): Weekday {
@@ -181,7 +181,7 @@ export function readRecurringWorkItemContent(
     recurrence: {
       pattern: recurrence.pattern,
       // The API sends an empty list for a pattern without weekdays.
-      weekdays: recurrence.weekdays?.length ? recurrence.weekdays : start.weekdays,
+      weekdays: recurrence.weekdays?.length ? sortWeekdays(recurrence.weekdays) : start.weekdays,
       day: String(recurrence.day ?? start.day),
       quarterMonth: String(recurrence.quarterMonth ?? start.quarterMonth),
       interval: String(recurrence.interval ?? start.interval),
@@ -212,7 +212,7 @@ export function toRecurrence(content: RecurrenceContent): Recurrence {
 /** Zero for what is no possible interval, which the API then refuses beside its field. */
 function readInterval(text: string): number {
   const interval = Number(text);
-  const isPossible = Number.isInteger(interval) && interval >= 1 && interval <= MOST_UNITS;
+  const isPossible = Number.isInteger(interval) && interval >= 1 && interval <= LONGEST_INTERVAL;
   return isPossible ? interval : 0;
 }
 
@@ -283,6 +283,11 @@ export function findScheduleObstacle(
   // Somebody may have added the list since the tree was loaded. The API then decides.
   if (place?.id !== list.id) return undefined;
   return place.permissions.includes("work_item.create") ? undefined : "creation";
+}
+
+/** Whether the user can edit the schedule. That is also how it gets out of a list in the Trash. */
+export function canEditSchedule(obstacle: ScheduleObstacle | undefined): boolean {
+  return !obstacle || obstacle === "trashed";
 }
 
 /** The page of the schedules, below which each has its own. */

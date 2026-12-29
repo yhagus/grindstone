@@ -179,6 +179,7 @@ onMounted(() => form.value?.querySelector("input")?.focus());
         :period="period"
         :number="index + 1"
         :time-zone="timeZone"
+        :stored="storedSpans"
         :error="
           wasTried && arePeriodsSent && !spans[index] ? messages.form.periodIncomplete : undefined
         "
@@ -203,9 +204,11 @@ onMounted(() => form.value?.querySelector("input")?.focus());
       </AlertDescription>
     </Alert>
     <div class="flex flex-wrap gap-2">
+      <!-- Several of these forms can be open at once, so none has a primary button. -->
       <Button
         v-if="!blocked"
         type="submit"
+        variant="outline"
         size="sm"
         class="touch-target aria-disabled:opacity-50"
         :aria-disabled="isSubmitting || !isEdited"

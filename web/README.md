@@ -331,6 +331,7 @@ To edit and create them:
 - `<WorkItemStatusProperty>` offers only the `transitions` of the user. `move()` of the open work item first saves what somebody is still editing, and never sends a status together with a field. After `TRANSITION_REQUIREMENTS_UNMET` it lists what is missing and leads there: each `<WorkItemProperty>` registers its controls, and `findControls(key)` finds them while they are on the page.
 - `<WorkItemRelationships>` shows and changes the links to other work items, with `useWorkItemRelationships()`. A link gives both work items another `updatedAt`. Send such a change with `changeBeside()` of the open work item, which waits for the changes before it and loads the current state, so that no field reports a conflict. `findSectionControls(name)` leads to a section that edits no field.
 - `<WorkItemAttachments>` lists the complete files and sends new ones, with `useWorkItemAttachments()` for the requests and `useAttachmentUploads()` for what is on its way. The bytes go straight to the object storage with `sendFile()`, never through `$api`. A signed address stays in the function that uses it: keep it out of state, attributes, messages and the console. A failed upload keeps its reservation, so that another attempt never attaches the file twice. `startDownload()` lets the browser save a file without leaving the page.
+- `<WorkItemTime>` shows the recorded time, as [Time on work items](#time-on-work-items) explains.
 - `<WorkItemDiscussion>` shows the comments, as [Discussions](#discussions) explains.
 - `<WorkItemParent>` and `<WorkItemSubItems>` show and change the hierarchy, with `useSubItems()` for the page of sub-items and how many of the visible ones are finished, which says nothing about the hidden ones, and `useParentChange()` for each change, sent with `changeBeside()`. `useWorkItemRights()` says what to offer there and for archiving and deleting, also to somebody whose roles count only for work items that they created or that are assigned to them. `usePlacePermissions()` asks for those roles, once for each project or folder. `useSectionOutcome()` says what came of a change in a section.
 - `<WorkItemMove>` moves the open work item, or those chosen in a list, to another list. `useWorkItemMove()` loads the preview, keeps the decisions of the user and sends both. After a refusal it loads the preview again and asks for a new confirmation. Like every task of `<WorkItemTaskDialog>`, it takes a `WorkItemSource`: it saves the edits of the open work item first, and does not start while any input there is left.
@@ -341,6 +342,16 @@ To edit and create them:
 - `/atlas/work-items/drafts` lists the drafts of the user, with `useWorkItemDrafts()`.
 - `useAssignablePeople()` has the people who could be assigned in a list, `useWorkItemChoices()` what an existing work item can be, and `useWorkItemFieldErrors()` the text beside each refused field.
 - `<WorkItemHistory>` shows the history, with the names of the time of each change.
+
+### Time on work items
+
+A project tracks time once its settings say so. The [README of the API](../README.md#time-on-work-items) has the rules and rights.
+
+- `useOpenTimers(workspaceId)` holds the running and paused timers of the user and changes them. Everyone in the workspace shares them. `<OpenTimersMenu>` in the top bar loads them with `followOpenTimers()` and is absent without any. A work item on the full screen covers the bar, so `<WorkItemTimer>` also names the timer that runs elsewhere.
+- `useWorkItemTime()` holds the entries of one work item with their totals. `<WorkItemTime>` lists them, without the open timer of the user, which `<WorkItemTimer>` shows. Offer only what the `can…` flags of an entry allow.
+- The API alone measures time. `noteReading()` marks each answer with a moment of `performance.now()`, and `<TimerClock>` adds only what passed since then. Never compare a timestamp of the API with the clock of the device. After the device slept or its clock was set, `useClockJump()` reads again.
+- `<TimeEntryForm>` records time and corrects it. `app/utils/timeEntries.ts` keeps the end and the duration of a period in line, in the time zone that the form began with. A time that the user did not change goes back exactly as it came. The input stays after every refusal, also when the entry is gone or the project stopped tracking.
+- `useTimeEntryRefusals()` explains each refusal.
 
 ### Formatted text
 

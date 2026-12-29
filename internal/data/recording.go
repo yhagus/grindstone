@@ -120,6 +120,9 @@ type record struct {
 	// subscriptions are those that began or ended.
 	subscriptions []biz.SubscriptionChange
 
+	// documents holds the latest revision of the pages on which the transaction wrote.
+	documents map[string]int64
+
 	// sessionIDs are the sessions that the transaction names, if it does.
 	sessionIDs []string
 
@@ -169,6 +172,8 @@ var tableEffects = map[string]tableEffect{
 	"page_visits": noEffect,
 
 	"pages": pageEffect, "page_people": pageEffect,
+	// noteDocument describes what is on a page. The rest nobody sees.
+	"page_documents": noEffect, "page_updates": noEffect, "page_clients": noEffect, "page_texts": noEffect,
 
 	"work_items": itemEffect, "work_item_assignees": itemEffect, "work_item_labels": itemEffect, "work_item_keys": itemEffect,
 	"work_item_field_values": itemEffect, "work_item_links": itemEffect, "work_item_estimates": itemEffect,
@@ -226,7 +231,7 @@ func onlyInserts(statement, keyword string) bool {
 
 // change returns the record as connections learn of it.
 func (r *record) change() biz.LiveChange {
-	c := biz.LiveChange{Sessions: biz.SessionChange{IDs: r.sessionIDs}}
+	c := biz.LiveChange{Sessions: biz.SessionChange{IDs: r.sessionIDs}, Documents: r.documents}
 	if r.anySession || r.wroteSessions && len(r.sessionIDs) == 0 {
 		c.Sessions = biz.SessionChange{All: true}
 	}
@@ -315,6 +320,15 @@ func (r *record) notePages(ids ...string) {
 			r.pages = append(r.pages, id)
 		}
 	}
+}
+
+// noteDocument names the page on which the transaction writes, with the revision that this makes. Whoever
+// has the page open gets the update itself, and nobody else learns of it.
+func (r *record) noteDocument(pageID string, revision int64) {
+	if r.documents == nil {
+		r.documents = map[string]int64{}
+	}
+	r.documents[pageID] = revision
 }
 
 // noteDiscussion names the work item whose comments the transaction changes.

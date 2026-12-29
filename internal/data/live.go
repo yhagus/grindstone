@@ -161,12 +161,26 @@ type LiveFeed struct {
 // Run calls receive for each change until ctx ends. It calls connected each time it begins to
 // listen, because what was announced before that is lost.
 func (f LiveFeed) Run(ctx context.Context, connected func(), receive func(biz.LiveChange)) {
+	f.Redis.follow(ctx, f.Logger, liveChannel, connected, func(payload []byte) {
+		var change biz.LiveChange
+		if err := json.Unmarshal(payload, &change); err != nil {
+			// Another version can say something that this one does not understand.
+			f.Logger.WarnContext(ctx, "unreadable live change", "error", err)
+			change = biz.LiveChange{Everything: true, Sessions: biz.SessionChange{All: true}}
+		}
+		receive(change)
+	})
+}
+
+// follow calls receive for each message in the channel until ctx ends, and connected each time it
+// begins to listen.
+func (r *Redis) follow(ctx context.Context, logger *slog.Logger, channel string, connected func(), receive func(payload []byte)) {
 	for ctx.Err() == nil {
-		err := f.listen(ctx, connected, receive)
+		err := r.listen(ctx, channel, connected, receive)
 		if ctx.Err() != nil {
 			return
 		}
-		f.Logger.WarnContext(ctx, "live changes interrupted", "error", err)
+		logger.WarnContext(ctx, "live changes interrupted", "channel", channel, "error", err)
 		select {
 		case <-ctx.Done():
 		case <-time.After(liveRetryDelay):
@@ -176,8 +190,8 @@ func (f LiveFeed) Run(ctx context.Context, connected func(), receive func(biz.Li
 
 // listen returns when the connection is lost. The client could connect again by itself, but
 // would not tell that messages are missing.
-func (f LiveFeed) listen(ctx context.Context, connected func(), receive func(biz.LiveChange)) error {
-	subscription := f.Redis.client.Subscribe(ctx, liveChannel)
+func (r *Redis) listen(ctx context.Context, channel string, connected func(), receive func(payload []byte)) error {
+	subscription := r.client.Subscribe(ctx, channel)
 	defer subscription.Close()
 	defer context.AfterFunc(ctx, func() { subscription.Close() })()
 	asked := false
@@ -198,13 +212,7 @@ func (f LiveFeed) listen(ctx context.Context, connected func(), receive func(biz
 		case *redis.Subscription:
 			connected()
 		case *redis.Message:
-			var change biz.LiveChange
-			if err := json.Unmarshal([]byte(message.Payload), &change); err != nil {
-				// Another version can say something that this one does not understand.
-				f.Logger.WarnContext(ctx, "unreadable live change", "error", err)
-				change = biz.LiveChange{Everything: true, Sessions: biz.SessionChange{All: true}}
-			}
-			receive(change)
+			receive([]byte(message.Payload))
 		}
 	}
 }

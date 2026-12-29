@@ -19,6 +19,7 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationPageServiceCreatePage = "/api.workspace.v1.PageService/CreatePage"
 const OperationPageServiceGetPage = "/api.workspace.v1.PageService/GetPage"
+const OperationPageServiceGetPageContent = "/api.workspace.v1.PageService/GetPageContent"
 const OperationPageServiceGetPageSharing = "/api.workspace.v1.PageService/GetPageSharing"
 const OperationPageServiceListPages = "/api.workspace.v1.PageService/ListPages"
 const OperationPageServiceListRecentPages = "/api.workspace.v1.PageService/ListRecentPages"
@@ -30,6 +31,8 @@ const OperationPageServiceVisitPage = "/api.workspace.v1.PageService/VisitPage"
 type PageServiceHTTPServer interface {
 	CreatePage(context.Context, *CreatePageRequest) (*PageView, error)
 	GetPage(context.Context, *GetPageRequest) (*PageView, error)
+	// GetPageContent GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
+	GetPageContent(context.Context, *GetPageContentRequest) (*PageContentView, error)
 	GetPageSharing(context.Context, *GetPageSharingRequest) (*PageSharing, error)
 	ListPages(context.Context, *ListPagesRequest) (*ListPagesResponse, error)
 	ListRecentPages(context.Context, *ListRecentPagesRequest) (*ListRecentPagesResponse, error)
@@ -46,6 +49,7 @@ func RegisterPageServiceHTTPServer(s *http.Server, srv PageServiceHTTPServer) {
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/pages", _PageService_CreatePage0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}", _PageService_GetPage0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/pages/{page_id}", _PageService_UpdatePage0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/content", _PageService_GetPageContent0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/move", _PageService_MovePage0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing", _PageService_GetPageSharing0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing", _PageService_SharePage0_HTTP_Handler(srv))
@@ -137,6 +141,28 @@ func _PageService_UpdatePage0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx h
 			return err
 		}
 		reply := out.(*PageView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _PageService_GetPageContent0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetPageContentRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationPageServiceGetPageContent)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetPageContent(ctx, req.(*GetPageContentRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*PageContentView)
 		return ctx.Result(200, reply)
 	}
 }
@@ -254,6 +280,8 @@ func _PageService_VisitPage0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx ht
 type PageServiceHTTPClient interface {
 	CreatePage(ctx context.Context, req *CreatePageRequest, opts ...http.CallOption) (rsp *PageView, err error)
 	GetPage(ctx context.Context, req *GetPageRequest, opts ...http.CallOption) (rsp *PageView, err error)
+	// GetPageContent GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
+	GetPageContent(ctx context.Context, req *GetPageContentRequest, opts ...http.CallOption) (rsp *PageContentView, err error)
 	GetPageSharing(ctx context.Context, req *GetPageSharingRequest, opts ...http.CallOption) (rsp *PageSharing, err error)
 	ListPages(ctx context.Context, req *ListPagesRequest, opts ...http.CallOption) (rsp *ListPagesResponse, err error)
 	ListRecentPages(ctx context.Context, req *ListRecentPagesRequest, opts ...http.CallOption) (rsp *ListRecentPagesResponse, err error)
@@ -296,6 +324,23 @@ func (c *PageServiceHTTPClientImpl) GetPage(ctx context.Context, in *GetPageRequ
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationPageServiceGetPage),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetPageContent GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
+func (c *PageServiceHTTPClientImpl) GetPageContent(ctx context.Context, in *GetPageContentRequest, opts ...http.CallOption) (*PageContentView, error) {
+	var out PageContentView
+	pattern := "/api/v1/workspaces/{workspace_id}/pages/{page_id}/content"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationPageServiceGetPageContent),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

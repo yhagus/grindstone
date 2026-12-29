@@ -2,7 +2,10 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "grindstone/api/workspace/v1"
@@ -12,7 +15,8 @@ import (
 // PageService serves the pages of a workspace.
 type PageService struct {
 	v1.UnimplementedPageServiceServer
-	Pages biz.PageUsecase
+	Pages    biz.PageUsecase
+	Contents biz.PageContentUsecase
 }
 
 func (s *PageService) ListPages(ctx context.Context, in *v1.ListPagesRequest) (*v1.ListPagesResponse, error) {
@@ -38,6 +42,19 @@ func (s *PageService) CreatePage(ctx context.Context, in *v1.CreatePageRequest) 
 
 func (s *PageService) GetPage(ctx context.Context, in *v1.GetPageRequest) (*v1.PageView, error) {
 	return pageReply(s.Pages.Page(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId))
+}
+
+func (s *PageService) GetPageContent(ctx context.Context, in *v1.GetPageContentRequest) (*v1.PageContentView, error) {
+	found, err := s.Contents.Content(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId)
+	if err != nil {
+		return nil, err
+	}
+	encoded, err := json.Marshal(found.Content)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.PageContentView{Revision: int32(found.Revision), Content: &structpb.Struct{}, Text: found.Content.PlainText()}
+	return out, protojson.Unmarshal(encoded, out.Content)
 }
 
 func (s *PageService) UpdatePage(ctx context.Context, in *v1.UpdatePageRequest) (*v1.PageView, error) {

@@ -18,8 +18,9 @@ import (
 
 // Service serves the operations of FixtureService.
 type Service struct {
-	Store  *data.Store
-	Outbox *biz.Outbox
+	Store    *data.Store
+	Outbox   *biz.Outbox
+	Contents biz.PageContents
 }
 
 // GetItem returns the item to those who may view it.

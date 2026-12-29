@@ -6,6 +6,7 @@
 {{- else if eq .Kind "status"}}{{with .Actor}}{{.}} mengubah status{{else}}Status berubah{{end}}{{if .StatusAfter}} dari {{.StatusBefore}} menjadi {{.StatusAfter}}{{end}}
 {{- else if eq .Kind "automation"}}{{with .Actor}}{{.}} memberi tahu Anda tentang item kerja ini{{else}}Anda diberi tahu tentang item kerja ini{{end}}
 {{- else if eq .Kind "approval_requested"}}{{with .Actor}}{{.}} meminta tinjauan Anda{{else}}Tinjauan Anda diminta{{end}}
+{{- else if eq .Kind "approval_invalidated"}}{{with .Actor}}{{.}} membuat persetujuan yang melibatkan Anda tidak berlaku lagi{{else}}Persetujuan yang melibatkan Anda tidak berlaku lagi{{end}}
 {{- else if eq .Change "approval_granted"}}{{with .Actor}}{{.}} memberikan persetujuan terakhir{{else}}Permintaan Anda disetujui{{end}}
 {{- else if eq .Change "approval_rejected"}}{{with .Actor}}{{.}} menolak permintaan persetujuan Anda{{else}}Permintaan persetujuan Anda ditolak{{end}}
 {{- else if eq .Kind "due"}}Jatuh tempo pada {{.Due}}

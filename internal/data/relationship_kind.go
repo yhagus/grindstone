@@ -76,7 +76,7 @@ func (w workspaceWriter) IsRelationshipKindUsed(ctx context.Context, k biz.Relat
 		if used {
 			break
 		}
-		if used, err = w.isRequired(ctx, k.WorkspaceID, biz.RequiredRelationship, key); err != nil {
+		if used, err = w.isRequired(ctx, k.WorkspaceID, map[string]any{"kind": biz.RequiredRelationship, "key": key}); err != nil {
 			return false, err
 		}
 	}
@@ -88,9 +88,9 @@ func (w workspaceWriter) DeleteRelationshipKind(ctx context.Context, k biz.Relat
 }
 
 // isRequired reports whether a transition of any workflow of the workspace has a
-// requirement of that kind with the key.
-func (w workspaceWriter) isRequired(ctx context.Context, workspaceID string, kind biz.RequirementKind, key string) (bool, error) {
-	requirement, err := json.Marshal([]map[string]string{{"kind": string(kind), "key": key}})
+// requirement with those members of a requirementDocument.
+func (w workspaceWriter) isRequired(ctx context.Context, workspaceID string, members map[string]any) (bool, error) {
+	requirement, err := json.Marshal([]any{members})
 	if err != nil {
 		return false, err
 	}

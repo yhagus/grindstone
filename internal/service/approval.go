@@ -105,7 +105,14 @@ func approvalView(r biz.ReachedApproval) *v1.ApprovalRequestView {
 }
 
 func submissionView(s biz.ReachedSubmission) *v1.ApprovalSubmission {
-	view := &v1.ApprovalSubmission{Number: int32(s.Number), State: string(s.State), SubmittedBy: knownPerson(s.SubmittedBy), SubmittedAt: timestamppb.New(s.SubmittedAt), ClosedAt: optionalTime(s.ClosedAt)}
+	view := &v1.ApprovalSubmission{Number: int32(s.Number), State: string(s.State), SubmittedBy: knownPerson(s.SubmittedBy), SubmittedAt: timestamppb.New(s.SubmittedAt), ClosedAt: optionalTime(s.ClosedAt),
+		IsRequired: s.Policy != "", UsedAt: optionalTime(s.UsedAt)}
+	if ended := s.Invalidation; ended != nil {
+		view.Invalidation = &v1.ApprovalSubmission_Invalidation{Reason: string(ended.Reason), HiddenFieldCount: int32(ended.Hidden)}
+		for _, f := range ended.Fields {
+			view.Invalidation.Fields = append(view.Invalidation.Fields, &v1.ApprovalSubmission_Invalidation_Field{Key: f.Key, Name: optional(f.Name)})
+		}
+	}
 	for _, step := range s.Steps {
 		shown := &v1.ApprovalSubmission_Step{Threshold: int32(step.Threshold), State: string(step.State)}
 		for _, reviewer := range step.Reviewers {

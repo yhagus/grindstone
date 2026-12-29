@@ -49,7 +49,7 @@ type Notification struct {
 	DueDate *string `protobuf:"bytes,13,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
 	// Absent unless an automation rule did it.
 	Automation *AutomationSource `protobuf:"bytes,14,opt,name=automation,proto3,oneof" json:"automation,omitempty"`
-	// Absent unless the kind is approval_requested or approval_decided.
+	// Absent unless the kind is approval_requested, approval_decided or approval_invalidated.
 	Approval      *Notification_Approval `protobuf:"bytes,15,opt,name=approval,proto3,oneof" json:"approval,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

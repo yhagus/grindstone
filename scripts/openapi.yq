@@ -49,9 +49,10 @@
             "description": "The unmet requirement. Present only for TRANSITION_REQUIREMENTS_UNMET.",
             "properties": {
               "id": {"type": "string", "format": "uuid", "description": "Absent when the policy of the workflow asks for finished sub-items and no requirement does."},
-              "kind": {"type": "string", "enum": ["field", "custom_field", "relationship", "review_link", "children_finished"], "description": "A field that the caller may not view has the kind field, whatever it is."},
+              "kind": {"type": "string", "enum": ["field", "custom_field", "relationship", "review_link", "children_finished", "approval"], "description": "A field that the caller may not view has the kind field, whatever it is."},
               "key": {"type": "string", "description": "The field or the kind of relationship. Absent for the kinds without one and for a hidden field."},
               "name": {"type": "string", "description": "Of a custom field. Absent for a hidden one."},
+              "approvalState": {"type": "string", "enum": ["missing", "pending", "rejected", "invalidated"], "description": "How far the approval is. Only for the kind approval, and absent for a caller who may not view the work item."},
               "isHidden": {"type": "boolean", "description": "Whether the caller may not view the field."}
             },
             "required": ["kind", "isHidden"]

@@ -48,11 +48,13 @@ type knownItem struct {
 }
 
 type unmetRequirement struct {
-	ID       string `json:"id,omitempty"`
-	Kind     string `json:"kind"`
-	Key      string `json:"key,omitempty"`
-	Name     string `json:"name,omitempty"`
-	IsHidden bool   `json:"isHidden"`
+	ID   string `json:"id,omitempty"`
+	Kind string `json:"kind"`
+	Key  string `json:"key,omitempty"`
+	Name string `json:"name,omitempty"`
+	// ApprovalState is only set for the kind approval.
+	ApprovalState string `json:"approvalState,omitempty"`
+	IsHidden      bool   `json:"isHidden"`
 }
 
 func comparePaths(a, b string) int {

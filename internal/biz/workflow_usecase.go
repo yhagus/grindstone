@@ -268,7 +268,9 @@ func (uc WorkflowUsecase) AddTransition(ctx context.Context, actor Actor, worksp
 // is as for AddStatus. SetRequirements returns WorkflowChanged as Update does, NotFound
 // for an edge of another workflow, and a RefusedEntry for the first one whose key
 // or name does not fit its kind, or whose custom field or kind of relationship the
-// workspace does not have. A custom field gives its requirement the name.
+// workspace does not have. A custom field gives its requirement the name. An entry for an approval is also
+// refused for what ApprovalPolicy.defined says. With another approval than before, all pending requests
+// and approvals for the edge end.
 func (uc WorkflowUsecase) SetRequirements(ctx context.Context, actor Actor, workspaceID, id, transitionID string, from time.Time, requirements []Requirement) (Workflow, error) {
 	transitionID = strings.ToLower(transitionID)
 	named := make([]string, len(requirements))
@@ -280,8 +282,13 @@ func (uc WorkflowUsecase) SetRequirements(ctx context.Context, actor Actor, work
 		}
 		named[i] = r.String()
 	}
+	details := map[string]any{"transition_id": transitionID, "requirements": named}
+	asked := Transition{Requirements: requirements}.approval()
+	if asked != nil {
+		details["approval"] = asked.details()
+	}
 	return uc.change(ctx, actor, workspaceID, id, workflowChange{
-		from: &from, action: AuditWorkflowTransitionRequire, details: map[string]any{"transition_id": transitionID, "requirements": named},
+		from: &from, action: AuditWorkflowTransitionRequire, details: details,
 		apply: func(w WorkflowWriter, wf *Workflow) error {
 			edge, found := wf.transitionByID(transitionID)
 			if !found {
@@ -301,16 +308,36 @@ func (uc WorkflowUsecase) SetRequirements(ctx context.Context, actor Actor, work
 				if r, err = r.defined(fields, kinds, before); err != nil {
 					return RefusedEntry{RequirementEntry, i, err}
 				}
+				if r.Approval != nil {
+					if r.Approval, err = r.Approval.defined(ctx, w, wf.WorkspaceID, fields); err != nil {
+						return RefusedEntry{RequirementEntry, i, err}
+					}
+				}
 				if edge.Requirements[i], err = newRequirement(r); err != nil {
 					return err
 				}
 			}
-			return w.SetRequirements(ctx, wf.WorkspaceID, edge)
+			if err := w.SetRequirements(ctx, wf.WorkspaceID, edge); err != nil {
+				return err
+			}
+			policy, err := edge.approvalDigest()
+			if err != nil {
+				return err
+			}
+			return dropApprovals(ctx, w, uc.Outbox, wf.WorkspaceID, actor, StandingQuery{Transitions: []Transition{edge}}, PolicyChange, &policy)
 		},
 	})
 }
 
-// DeleteTransition removes the edge with transitionID and its grants in every role.
+// dropTransitions ends the approvals for transitions that are about to go.
+func (uc WorkflowUsecase) dropTransitions(ctx context.Context, w WorkflowWriter, actor Actor, workspaceID string, gone []Transition) error {
+	if len(gone) == 0 {
+		return nil
+	}
+	return dropApprovals(ctx, w, uc.Outbox, workspaceID, actor, StandingQuery{Transitions: gone}, TransitionGone, nil)
+}
+
+// DeleteTransition removes the edge with transitionID, its grants in every role and its approvals.
 // Taking away needs no right over the roles. It returns NotFound for an edge of
 // another workflow.
 func (uc WorkflowUsecase) DeleteTransition(ctx context.Context, actor Actor, workspaceID, id, transitionID string) error {
@@ -329,6 +356,9 @@ func (uc WorkflowUsecase) DeleteTransition(ctx context.Context, actor Actor, wor
 				return err
 			}
 			details["grants"] = roleGrantDetails(revoked)
+			if err := uc.dropTransitions(ctx, w, actor, wf.WorkspaceID, []Transition{edge}); err != nil {
+				return err
+			}
 			return w.DeleteTransition(ctx, wf.WorkspaceID, edge.ID)
 		},
 	})
@@ -400,6 +430,9 @@ func (uc WorkflowUsecase) Retire(ctx context.Context, actor Actor, workspaceID, 
 				return err
 			}
 			details["grants"] = roleGrantDetails(revoked)
+			if err := uc.dropTransitions(ctx, w, actor, wf.WorkspaceID, affected.workflow.Transitions); err != nil {
+				return err
+			}
 			wf.Statuses = affected.statuses
 			return w.DeleteStatuses(ctx, wf.WorkspaceID, statusIDs)
 		},
@@ -431,6 +464,9 @@ func (uc WorkflowUsecase) Delete(ctx context.Context, actor Actor, workspaceID, 
 			return err
 		}
 		event.Details["grants"] = roleGrantDetails(revoked)
+		if err := uc.dropTransitions(ctx, w, actor, workspaceID, wf.Transitions); err != nil {
+			return err
+		}
 		return w.DeleteWorkflow(ctx, workspaceID, id)
 	})
 }

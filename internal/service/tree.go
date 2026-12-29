@@ -27,6 +27,9 @@ func (s *TreeService) GetTree(ctx context.Context, in *v1.GetTreeRequest) (*v1.T
 	for _, n := range tree.Nodes {
 		out.Nodes = append(out.Nodes, treeNode(n))
 	}
+	for _, p := range tree.Pages {
+		out.Pages = append(out.Pages, treePage(p))
+	}
 	return out, nil
 }
 
@@ -152,5 +155,16 @@ func treeNode(n biz.TreeNode) *v1.Tree_Node {
 	} else {
 		out.WorkflowId = &n.WorkflowID
 	}
+	return out
+}
+
+func treePage(p biz.TreePage) *v1.Tree_Page {
+	inside := p.Place()
+	out := &v1.Tree_Page{Id: p.ID, ProjectId: p.ProjectID, ParentKind: string(inside.Kind), ParentId: inside.ID, PathOnly: p.PathOnly}
+	if p.PathOnly {
+		return out
+	}
+	visibility := string(p.Visibility)
+	out.Title, out.Icon, out.Visibility, out.UpdatedAt, out.Permissions = &p.Title, &p.Icon, &visibility, timestamppb.New(p.UpdatedAt), p.Rights
 	return out
 }

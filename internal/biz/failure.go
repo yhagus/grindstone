@@ -122,6 +122,15 @@ const (
 	// UnknownParent rejects a parent that is no folder the actor reaches in the
 	// workspace. It does not say why.
 	UnknownParent Failure = "UNKNOWN_PARENT"
+	// PageChanged rejects a change that started from an earlier state of the page, and a
+	// place before a page that the actor does not see there.
+	PageChanged Failure = "PAGE_CHANGED"
+	// UnknownPagePlace rejects a place for a page that is no project, folder or page which
+	// the actor can open. It does not say why.
+	UnknownPagePlace Failure = "UNKNOWN_PAGE_PLACE"
+	// InvalidPagePeople rejects people for a page that is not restricted, a person named
+	// twice, and anybody but a member with an enabled Staff identity.
+	InvalidPagePeople Failure = "INVALID_PAGE_PEOPLE"
 	// ProjectLeadIneligible rejects a lead who is not a member with an enabled
 	// Staff identity or who does not reach the project. It does not say which.
 	ProjectLeadIneligible Failure = "PROJECT_LEAD_INELIGIBLE"

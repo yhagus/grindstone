@@ -111,6 +111,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("notification settings", testNotificationSettings)
 	t.Run("browser push", testBrowserPush)
 	t.Run("my work", testMyWork)
+	t.Run("pages", testPages)
 	t.Run("sub-items", testSubItems)
 	t.Run("work item moves", testWorkItemMoves)
 	t.Run("archived work items", testArchivedWorkItems)

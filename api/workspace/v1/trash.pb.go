@@ -561,6 +561,94 @@ func (*DeleteWorkItemResponse) Descriptor() ([]byte, []int) {
 	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{9}
 }
 
+type DeletePageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeletePageRequest) Reset() {
+	*x = DeletePageRequest{}
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeletePageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeletePageRequest) ProtoMessage() {}
+
+func (x *DeletePageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeletePageRequest.ProtoReflect.Descriptor instead.
+func (*DeletePageRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *DeletePageRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *DeletePageRequest) GetPageId() string {
+	if x != nil {
+		return x.PageId
+	}
+	return ""
+}
+
+type DeletePageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeletePageResponse) Reset() {
+	*x = DeletePageResponse{}
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeletePageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeletePageResponse) ProtoMessage() {}
+
+func (x *DeletePageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeletePageResponse.ProtoReflect.Descriptor instead.
+func (*DeletePageResponse) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{11}
+}
+
 type ListTrashRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -572,7 +660,7 @@ type ListTrashRequest struct {
 
 func (x *ListTrashRequest) Reset() {
 	*x = ListTrashRequest{}
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -584,7 +672,7 @@ func (x *ListTrashRequest) String() string {
 func (*ListTrashRequest) ProtoMessage() {}
 
 func (x *ListTrashRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[10]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -597,7 +685,7 @@ func (x *ListTrashRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTrashRequest.ProtoReflect.Descriptor instead.
 func (*ListTrashRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{10}
+	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListTrashRequest) GetWorkspaceId() string {
@@ -633,7 +721,7 @@ type ListTrashResponse struct {
 
 func (x *ListTrashResponse) Reset() {
 	*x = ListTrashResponse{}
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[11]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -645,7 +733,7 @@ func (x *ListTrashResponse) String() string {
 func (*ListTrashResponse) ProtoMessage() {}
 
 func (x *ListTrashResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[11]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -658,7 +746,7 @@ func (x *ListTrashResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTrashResponse.ProtoReflect.Descriptor instead.
 func (*ListTrashResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{11}
+	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListTrashResponse) GetItems() []*TrashItem {
@@ -694,7 +782,8 @@ type RestoreDeletionRequest struct {
 	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	DeletionId  string                 `protobuf:"bytes,2,opt,name=deletion_id,json=deletionId,proto3" json:"deletion_id,omitempty"`
 	// Another folder of the same project, or empty for its root. Without it a folder
-	// or list returns to where it was. A project and a work item take none.
+	// or list returns to where it was. For a page it can be another page as well. A project
+	// and a work item take none.
 	ParentId      *string `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -702,7 +791,7 @@ type RestoreDeletionRequest struct {
 
 func (x *RestoreDeletionRequest) Reset() {
 	*x = RestoreDeletionRequest{}
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[12]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -714,7 +803,7 @@ func (x *RestoreDeletionRequest) String() string {
 func (*RestoreDeletionRequest) ProtoMessage() {}
 
 func (x *RestoreDeletionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[12]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -727,7 +816,7 @@ func (x *RestoreDeletionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreDeletionRequest.ProtoReflect.Descriptor instead.
 func (*RestoreDeletionRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{12}
+	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RestoreDeletionRequest) GetWorkspaceId() string {
@@ -759,7 +848,7 @@ type RestoreDeletionResponse struct {
 
 func (x *RestoreDeletionResponse) Reset() {
 	*x = RestoreDeletionResponse{}
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[13]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -771,7 +860,7 @@ func (x *RestoreDeletionResponse) String() string {
 func (*RestoreDeletionResponse) ProtoMessage() {}
 
 func (x *RestoreDeletionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[13]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -784,7 +873,7 @@ func (x *RestoreDeletionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreDeletionResponse.ProtoReflect.Descriptor instead.
 func (*RestoreDeletionResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{13}
+	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{15}
 }
 
 type PurgeDeletionRequest struct {
@@ -797,7 +886,7 @@ type PurgeDeletionRequest struct {
 
 func (x *PurgeDeletionRequest) Reset() {
 	*x = PurgeDeletionRequest{}
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -809,7 +898,7 @@ func (x *PurgeDeletionRequest) String() string {
 func (*PurgeDeletionRequest) ProtoMessage() {}
 
 func (x *PurgeDeletionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[14]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -822,7 +911,7 @@ func (x *PurgeDeletionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeDeletionRequest.ProtoReflect.Descriptor instead.
 func (*PurgeDeletionRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{14}
+	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PurgeDeletionRequest) GetWorkspaceId() string {
@@ -847,7 +936,7 @@ type PurgeDeletionResponse struct {
 
 func (x *PurgeDeletionResponse) Reset() {
 	*x = PurgeDeletionResponse{}
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[15]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -859,7 +948,7 @@ func (x *PurgeDeletionResponse) String() string {
 func (*PurgeDeletionResponse) ProtoMessage() {}
 
 func (x *PurgeDeletionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[15]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -872,7 +961,7 @@ func (x *PurgeDeletionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeDeletionResponse.ProtoReflect.Descriptor instead.
 func (*PurgeDeletionResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{15}
+	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{17}
 }
 
 type GetTrashSettingsRequest struct {
@@ -884,7 +973,7 @@ type GetTrashSettingsRequest struct {
 
 func (x *GetTrashSettingsRequest) Reset() {
 	*x = GetTrashSettingsRequest{}
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[16]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -896,7 +985,7 @@ func (x *GetTrashSettingsRequest) String() string {
 func (*GetTrashSettingsRequest) ProtoMessage() {}
 
 func (x *GetTrashSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[16]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -909,7 +998,7 @@ func (x *GetTrashSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTrashSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetTrashSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{16}
+	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetTrashSettingsRequest) GetWorkspaceId() string {
@@ -929,7 +1018,7 @@ type UpdateTrashSettingsRequest struct {
 
 func (x *UpdateTrashSettingsRequest) Reset() {
 	*x = UpdateTrashSettingsRequest{}
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[17]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -941,7 +1030,7 @@ func (x *UpdateTrashSettingsRequest) String() string {
 func (*UpdateTrashSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateTrashSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[17]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -954,7 +1043,7 @@ func (x *UpdateTrashSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTrashSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTrashSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{17}
+	return file_api_workspace_v1_trash_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UpdateTrashSettingsRequest) GetWorkspaceId() string {
@@ -981,7 +1070,7 @@ type TrashItem_User struct {
 
 func (x *TrashItem_User) Reset() {
 	*x = TrashItem_User{}
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[18]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -993,7 +1082,7 @@ func (x *TrashItem_User) String() string {
 func (*TrashItem_User) ProtoMessage() {}
 
 func (x *TrashItem_User) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_trash_proto_msgTypes[18]
+	mi := &file_api_workspace_v1_trash_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1071,7 +1160,11 @@ const file_api_workspace_v1_trash_proto_rawDesc = "" +
 	"\x15DeleteWorkItemRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\aitem_id\x18\x02 \x01(\tR\x06itemId\"\x18\n" +
-	"\x16DeleteWorkItemResponse\"\x90\x01\n" +
+	"\x16DeleteWorkItemResponse\"O\n" +
+	"\x11DeletePageRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\apage_id\x18\x02 \x01(\tR\x06pageId\"\x14\n" +
+	"\x12DeletePageResponse\"\x90\x01\n" +
 	"\x10ListTrashRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12 \n" +
 	"\x04page\x18\x02 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01H\x00R\x04page\x88\x01\x01\x12$\n" +
@@ -1102,13 +1195,15 @@ const file_api_workspace_v1_trash_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x129\n" +
 	"\x0eretention_days\x18\x02 \x01(\x05B\r\xbaH\n" +
 	"\xc8\x01\x01\x1a\x05\x18\xc2\x1c(\x01H\x00R\rretentionDays\x88\x01\x01B\x11\n" +
-	"\x0f_retention_days2\xde\v\n" +
+	"\x0f_retention_days2\xf9\f\n" +
 	"\fTrashService\x12\xa7\x01\n" +
 	"\rDeleteProject\x12&.api.workspace.v1.DeleteProjectRequest\x1a'.api.workspace.v1.DeleteProjectResponse\"E\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x029*7/api/v1/workspaces/{workspace_id}/projects/{project_id}\x12\xa2\x01\n" +
 	"\fDeleteFolder\x12%.api.workspace.v1.DeleteFolderRequest\x1a&.api.workspace.v1.DeleteFolderResponse\"C\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x027*5/api/v1/workspaces/{workspace_id}/folders/{folder_id}\x12\x98\x01\n" +
 	"\n" +
 	"DeleteList\x12#.api.workspace.v1.DeleteListRequest\x1a$.api.workspace.v1.DeleteListResponse\"?\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x023*1/api/v1/workspaces/{workspace_id}/lists/{list_id}\x12\xa9\x01\n" +
-	"\x0eDeleteWorkItem\x12'.api.workspace.v1.DeleteWorkItemRequest\x1a(.api.workspace.v1.DeleteWorkItemResponse\"D\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x028*6/api/v1/workspaces/{workspace_id}/work-items/{item_id}\x12\x8b\x01\n" +
+	"\x0eDeleteWorkItem\x12'.api.workspace.v1.DeleteWorkItemRequest\x1a(.api.workspace.v1.DeleteWorkItemResponse\"D\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x028*6/api/v1/workspaces/{workspace_id}/work-items/{item_id}\x12\x98\x01\n" +
+	"\n" +
+	"DeletePage\x12#.api.workspace.v1.DeletePageRequest\x1a$.api.workspace.v1.DeletePageResponse\"?\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x023*1/api/v1/workspaces/{workspace_id}/pages/{page_id}\x12\x8b\x01\n" +
 	"\tListTrash\x12\".api.workspace.v1.ListTrashRequest\x1a#.api.workspace.v1.ListTrashResponse\"5\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02)\x12'/api/v1/workspaces/{workspace_id}/trash\x12\xb6\x01\n" +
 	"\x0fRestoreDeletion\x12(.api.workspace.v1.RestoreDeletionRequest\x1a).api.workspace.v1.RestoreDeletionResponse\"N\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02B:\x01*\"=/api/v1/workspaces/{workspace_id}/trash/{deletion_id}/restore\x12\xa5\x01\n" +
 	"\rPurgeDeletion\x12&.api.workspace.v1.PurgeDeletionRequest\x1a'.api.workspace.v1.PurgeDeletionResponse\"C\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x027*5/api/v1/workspaces/{workspace_id}/trash/{deletion_id}\x12\x9e\x01\n" +
@@ -1127,7 +1222,7 @@ func file_api_workspace_v1_trash_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_trash_proto_rawDescData
 }
 
-var file_api_workspace_v1_trash_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_api_workspace_v1_trash_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_api_workspace_v1_trash_proto_goTypes = []any{
 	(*TrashItem)(nil),                  // 0: api.workspace.v1.TrashItem
 	(*TrashSettings)(nil),              // 1: api.workspace.v1.TrashSettings
@@ -1139,42 +1234,46 @@ var file_api_workspace_v1_trash_proto_goTypes = []any{
 	(*DeleteListResponse)(nil),         // 7: api.workspace.v1.DeleteListResponse
 	(*DeleteWorkItemRequest)(nil),      // 8: api.workspace.v1.DeleteWorkItemRequest
 	(*DeleteWorkItemResponse)(nil),     // 9: api.workspace.v1.DeleteWorkItemResponse
-	(*ListTrashRequest)(nil),           // 10: api.workspace.v1.ListTrashRequest
-	(*ListTrashResponse)(nil),          // 11: api.workspace.v1.ListTrashResponse
-	(*RestoreDeletionRequest)(nil),     // 12: api.workspace.v1.RestoreDeletionRequest
-	(*RestoreDeletionResponse)(nil),    // 13: api.workspace.v1.RestoreDeletionResponse
-	(*PurgeDeletionRequest)(nil),       // 14: api.workspace.v1.PurgeDeletionRequest
-	(*PurgeDeletionResponse)(nil),      // 15: api.workspace.v1.PurgeDeletionResponse
-	(*GetTrashSettingsRequest)(nil),    // 16: api.workspace.v1.GetTrashSettingsRequest
-	(*UpdateTrashSettingsRequest)(nil), // 17: api.workspace.v1.UpdateTrashSettingsRequest
-	(*TrashItem_User)(nil),             // 18: api.workspace.v1.TrashItem.User
-	(*timestamppb.Timestamp)(nil),      // 19: google.protobuf.Timestamp
+	(*DeletePageRequest)(nil),          // 10: api.workspace.v1.DeletePageRequest
+	(*DeletePageResponse)(nil),         // 11: api.workspace.v1.DeletePageResponse
+	(*ListTrashRequest)(nil),           // 12: api.workspace.v1.ListTrashRequest
+	(*ListTrashResponse)(nil),          // 13: api.workspace.v1.ListTrashResponse
+	(*RestoreDeletionRequest)(nil),     // 14: api.workspace.v1.RestoreDeletionRequest
+	(*RestoreDeletionResponse)(nil),    // 15: api.workspace.v1.RestoreDeletionResponse
+	(*PurgeDeletionRequest)(nil),       // 16: api.workspace.v1.PurgeDeletionRequest
+	(*PurgeDeletionResponse)(nil),      // 17: api.workspace.v1.PurgeDeletionResponse
+	(*GetTrashSettingsRequest)(nil),    // 18: api.workspace.v1.GetTrashSettingsRequest
+	(*UpdateTrashSettingsRequest)(nil), // 19: api.workspace.v1.UpdateTrashSettingsRequest
+	(*TrashItem_User)(nil),             // 20: api.workspace.v1.TrashItem.User
+	(*timestamppb.Timestamp)(nil),      // 21: google.protobuf.Timestamp
 }
 var file_api_workspace_v1_trash_proto_depIdxs = []int32{
-	19, // 0: api.workspace.v1.TrashItem.deleted_at:type_name -> google.protobuf.Timestamp
-	18, // 1: api.workspace.v1.TrashItem.deleted_by:type_name -> api.workspace.v1.TrashItem.User
-	19, // 2: api.workspace.v1.TrashItem.purge_at:type_name -> google.protobuf.Timestamp
+	21, // 0: api.workspace.v1.TrashItem.deleted_at:type_name -> google.protobuf.Timestamp
+	20, // 1: api.workspace.v1.TrashItem.deleted_by:type_name -> api.workspace.v1.TrashItem.User
+	21, // 2: api.workspace.v1.TrashItem.purge_at:type_name -> google.protobuf.Timestamp
 	0,  // 3: api.workspace.v1.ListTrashResponse.items:type_name -> api.workspace.v1.TrashItem
 	2,  // 4: api.workspace.v1.TrashService.DeleteProject:input_type -> api.workspace.v1.DeleteProjectRequest
 	4,  // 5: api.workspace.v1.TrashService.DeleteFolder:input_type -> api.workspace.v1.DeleteFolderRequest
 	6,  // 6: api.workspace.v1.TrashService.DeleteList:input_type -> api.workspace.v1.DeleteListRequest
 	8,  // 7: api.workspace.v1.TrashService.DeleteWorkItem:input_type -> api.workspace.v1.DeleteWorkItemRequest
-	10, // 8: api.workspace.v1.TrashService.ListTrash:input_type -> api.workspace.v1.ListTrashRequest
-	12, // 9: api.workspace.v1.TrashService.RestoreDeletion:input_type -> api.workspace.v1.RestoreDeletionRequest
-	14, // 10: api.workspace.v1.TrashService.PurgeDeletion:input_type -> api.workspace.v1.PurgeDeletionRequest
-	16, // 11: api.workspace.v1.TrashService.GetTrashSettings:input_type -> api.workspace.v1.GetTrashSettingsRequest
-	17, // 12: api.workspace.v1.TrashService.UpdateTrashSettings:input_type -> api.workspace.v1.UpdateTrashSettingsRequest
-	3,  // 13: api.workspace.v1.TrashService.DeleteProject:output_type -> api.workspace.v1.DeleteProjectResponse
-	5,  // 14: api.workspace.v1.TrashService.DeleteFolder:output_type -> api.workspace.v1.DeleteFolderResponse
-	7,  // 15: api.workspace.v1.TrashService.DeleteList:output_type -> api.workspace.v1.DeleteListResponse
-	9,  // 16: api.workspace.v1.TrashService.DeleteWorkItem:output_type -> api.workspace.v1.DeleteWorkItemResponse
-	11, // 17: api.workspace.v1.TrashService.ListTrash:output_type -> api.workspace.v1.ListTrashResponse
-	13, // 18: api.workspace.v1.TrashService.RestoreDeletion:output_type -> api.workspace.v1.RestoreDeletionResponse
-	15, // 19: api.workspace.v1.TrashService.PurgeDeletion:output_type -> api.workspace.v1.PurgeDeletionResponse
-	1,  // 20: api.workspace.v1.TrashService.GetTrashSettings:output_type -> api.workspace.v1.TrashSettings
-	1,  // 21: api.workspace.v1.TrashService.UpdateTrashSettings:output_type -> api.workspace.v1.TrashSettings
-	13, // [13:22] is the sub-list for method output_type
-	4,  // [4:13] is the sub-list for method input_type
+	10, // 8: api.workspace.v1.TrashService.DeletePage:input_type -> api.workspace.v1.DeletePageRequest
+	12, // 9: api.workspace.v1.TrashService.ListTrash:input_type -> api.workspace.v1.ListTrashRequest
+	14, // 10: api.workspace.v1.TrashService.RestoreDeletion:input_type -> api.workspace.v1.RestoreDeletionRequest
+	16, // 11: api.workspace.v1.TrashService.PurgeDeletion:input_type -> api.workspace.v1.PurgeDeletionRequest
+	18, // 12: api.workspace.v1.TrashService.GetTrashSettings:input_type -> api.workspace.v1.GetTrashSettingsRequest
+	19, // 13: api.workspace.v1.TrashService.UpdateTrashSettings:input_type -> api.workspace.v1.UpdateTrashSettingsRequest
+	3,  // 14: api.workspace.v1.TrashService.DeleteProject:output_type -> api.workspace.v1.DeleteProjectResponse
+	5,  // 15: api.workspace.v1.TrashService.DeleteFolder:output_type -> api.workspace.v1.DeleteFolderResponse
+	7,  // 16: api.workspace.v1.TrashService.DeleteList:output_type -> api.workspace.v1.DeleteListResponse
+	9,  // 17: api.workspace.v1.TrashService.DeleteWorkItem:output_type -> api.workspace.v1.DeleteWorkItemResponse
+	11, // 18: api.workspace.v1.TrashService.DeletePage:output_type -> api.workspace.v1.DeletePageResponse
+	13, // 19: api.workspace.v1.TrashService.ListTrash:output_type -> api.workspace.v1.ListTrashResponse
+	15, // 20: api.workspace.v1.TrashService.RestoreDeletion:output_type -> api.workspace.v1.RestoreDeletionResponse
+	17, // 21: api.workspace.v1.TrashService.PurgeDeletion:output_type -> api.workspace.v1.PurgeDeletionResponse
+	1,  // 22: api.workspace.v1.TrashService.GetTrashSettings:output_type -> api.workspace.v1.TrashSettings
+	1,  // 23: api.workspace.v1.TrashService.UpdateTrashSettings:output_type -> api.workspace.v1.TrashSettings
+	14, // [14:24] is the sub-list for method output_type
+	4,  // [4:14] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -1186,16 +1285,16 @@ func file_api_workspace_v1_trash_proto_init() {
 		return
 	}
 	file_api_workspace_v1_trash_proto_msgTypes[0].OneofWrappers = []any{}
-	file_api_workspace_v1_trash_proto_msgTypes[10].OneofWrappers = []any{}
 	file_api_workspace_v1_trash_proto_msgTypes[12].OneofWrappers = []any{}
-	file_api_workspace_v1_trash_proto_msgTypes[17].OneofWrappers = []any{}
+	file_api_workspace_v1_trash_proto_msgTypes[14].OneofWrappers = []any{}
+	file_api_workspace_v1_trash_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_trash_proto_rawDesc), len(file_api_workspace_v1_trash_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

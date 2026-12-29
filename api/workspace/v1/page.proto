@@ -1,0 +1,196 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// PageService arranges the pages of a workspace and says who can open each. A page
+// that the caller may not view is unknown to every operation.
+service PageService {
+  rpc ListPages(ListPagesRequest) returns (ListPagesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreatePage(CreatePageRequest) returns (PageView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetPage(GetPageRequest) returns (PageView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdatePage(UpdatePageRequest) returns (PageView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/pages/{page_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc MovePage(MovePageRequest) returns (PageView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/move" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetPageSharing(GetPageSharingRequest) returns (PageSharing) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc SharePage(SharePageRequest) returns (PageSharing) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListRecentPages(ListRecentPagesRequest) returns (ListRecentPagesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/recent-pages"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // VisitPage remembers for the caller alone that they opened the page.
+  rpc VisitPage(VisitPageRequest) returns (VisitPageResponse) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/recent-pages/{page_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// PageOwner is the member who created a page.
+message PageOwner {
+  string id = 1;
+  string name = 2;
+}
+
+// PageView is a page as the caller may see it.
+message PageView {
+  // Ancestor is the project, a folder or a page that contains the page.
+  message Ancestor {
+    string id = 1;
+    string kind = 2;
+    // Whether the caller may know no more than its place.
+    bool path_only = 3;
+    // The title of a page. Absent for a path.
+    optional string name = 4;
+    // Absent for anything but a project that is no path.
+    optional string identifier = 5;
+  }
+  string id = 1;
+  string project_id = 2;
+  // What directly contains the page.
+  string parent_kind = 3;
+  string parent_id = 4;
+  string title = 5;
+  // Empty for the default icon.
+  string icon = 6;
+  string visibility = 7;
+  // Absent once the account is deleted.
+  optional PageOwner owner = 8;
+  // What the caller may do with the page.
+  repeated string permissions = 9;
+  // From the project down to the parent.
+  repeated Ancestor ancestors = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// PageSharing says who can open a page.
+message PageSharing {
+  // Person is somebody selected for a restricted page.
+  message Person {
+    string id = 1;
+    string name = 2;
+    string email = 3;
+    repeated string permissions = 4;
+  }
+  string visibility = 1;
+  // The page above whose audience this one follows. Absent when it chose its own and when
+  // the roles decide.
+  optional string inherited_from = 2;
+  // Absent once the account is deleted.
+  optional PageOwner owner = 3;
+  // By name.
+  repeated Person people = 4;
+  // That of the page.
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+// RecentPage is a page with the time when the caller last opened it.
+message RecentPage {
+  PageView page = 1;
+  google.protobuf.Timestamp opened_at = 2;
+}
+
+message ListPagesRequest {
+  string workspace_id = 1;
+  // Text anywhere in the title.
+  optional string query = 2 [(buf.validate.field).string.max_len = 200];
+  optional int32 page = 3 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListPagesResponse {
+  repeated PageView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message CreatePageRequest {
+  string workspace_id = 1;
+  string title = 2 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string icon = 3 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+  string parent_kind = 4 [(buf.validate.field).string = {in: ["project", "folder", "page"]}];
+  string parent_id = 5 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+  // Inherited unless the page is private from the start.
+  optional string visibility = 6 [(buf.validate.field).string = {in: ["inherited", "private"]}];
+}
+message GetPageRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+}
+message UpdatePageRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  // updated_at of the page that the edit started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  optional string title = 4 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
+  optional string icon = 5 [(buf.validate.field).string.pattern = "^[a-z0-9-]{0,64}$"];
+}
+message MovePageRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+  // updated_at of the page that the move started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  string parent_kind = 4 [(buf.validate.field).string = {in: ["project", "folder", "page"]}];
+  string parent_id = 5 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+  // The page that follows this one at the destination. Without it the page is last.
+  optional string before_id = 6 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+}
+message GetPageSharingRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+}
+message SharePageRequest {
+  // Person is a member to select for a restricted page.
+  message Person {
+    string id = 1 [(buf.validate.field).string.pattern = "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"];
+    // Everybody selected may view the page, whether it is named or not.
+    repeated string permissions = 2 [(buf.validate.field).repeated = {
+      unique: true
+      items: {
+        string: {in: ["page.view", "page.comment", "page.edit", "page.share", "page.delete"]}
+      }
+    }];
+  }
+  string workspace_id = 1;
+  string page_id = 2;
+  // updated_at of the page that the change started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  string visibility = 4 [(buf.validate.field).string = {in: ["inherited", "private", "restricted"]}];
+  // The only people selected from now on. The owner needs no entry.
+  repeated Person people = 5 [(buf.validate.field).repeated.max_items = 200];
+}
+message ListRecentPagesRequest {
+  string workspace_id = 1;
+  optional int32 limit = 2 [(buf.validate.field).int32 = {gte: 1 lte: 50}];
+}
+message ListRecentPagesResponse { repeated RecentPage items = 1; }
+message VisitPageRequest {
+  string workspace_id = 1;
+  string page_id = 2;
+}
+message VisitPageResponse {}

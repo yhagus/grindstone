@@ -1,0 +1,179 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// TimeEntryService records the time that people spend on the work items of a workspace, by hand
+// or with a timer. The server alone measures a timer.
+service TimeEntryService {
+  rpc ListTimeEntries(ListTimeEntriesRequest) returns (ListTimeEntriesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/time-entries"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // ListOpenTimers lists the running and paused timers of the caller in the whole workspace.
+  rpc ListOpenTimers(ListOpenTimersRequest) returns (ListOpenTimersResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/timers"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateTimeEntry(CreateTimeEntryRequest) returns (TimeEntryView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/time-entries" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc StartTimer(StartTimerRequest) returns (TimeEntryView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/timers" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc PauseTimer(PauseTimerRequest) returns (TimeEntryView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/time-entries/{entry_id}/pause" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ResumeTimer(ResumeTimerRequest) returns (TimeEntryView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/time-entries/{entry_id}/resume" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  // StopTimer records the time. Stopping again changes nothing.
+  rpc StopTimer(StopTimerRequest) returns (TimeEntryView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/time-entries/{entry_id}/stop" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateTimeEntry(UpdateTimeEntryRequest) returns (TimeEntryView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/time-entries/{entry_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteTimeEntry(DeleteTimeEntryRequest) returns (DeleteTimeEntryResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/time-entries/{entry_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// TimeEntryView is work of one person on one work item.
+message TimeEntryView {
+  message Interval {
+    google.protobuf.Timestamp started_at = 1;
+    // Absent while the timer runs.
+    optional google.protobuf.Timestamp ended_at = 2;
+  }
+  string id = 1;
+  // Whose time it is. Absent once the account is deleted.
+  optional WorkItemView.Person person = 2;
+  // Empty only for a timer that nobody described.
+  string description = 3;
+  // manual or timer.
+  string source = 4;
+  // running, paused or recorded.
+  string state = 5;
+  // When the person worked, the earliest first and without the pauses.
+  repeated Interval intervals = 6;
+  // The sum of the intervals, for a running timer up to this reply.
+  int32 elapsed_seconds = 7;
+  // Whether the caller may correct the entry and delete it.
+  bool can_edit = 8;
+  bool can_pause = 9;
+  bool can_resume = 10;
+  bool can_stop = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+// OpenTimer is a running or paused timer of the caller with its work item.
+message OpenTimer {
+  message Item {
+    string id = 1;
+    string key = 2;
+    string title = 3;
+  }
+  Item item = 1;
+  TimeEntryView entry = 2;
+}
+
+message ListTimeEntriesRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  // next_cursor of the page before.
+  optional string cursor = 3 [(buf.validate.field).string.max_len = 500];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListTimeEntriesResponse {
+  // Those that the caller may view, the newest first.
+  repeated TimeEntryView items = 1;
+  // Absent on the last page.
+  optional string next_cursor = 2;
+  // What is recorded in all entries that the caller may view, on every page.
+  int32 recorded_seconds = 3;
+  // What the caller recorded.
+  int32 own_recorded_seconds = 4;
+  // Whether the project tracks time.
+  bool is_tracking = 5;
+  // Whether the caller may record time on the work item now.
+  bool can_track = 6;
+}
+message ListOpenTimersRequest {
+  string workspace_id = 1;
+}
+message ListOpenTimersResponse {
+  repeated OpenTimer items = 1;
+}
+// TimeSpan is a time in which somebody worked, in whole seconds.
+message TimeSpan {
+  google.protobuf.Timestamp started_at = 1 [(buf.validate.field).required = true];
+  google.protobuf.Timestamp ended_at = 2 [(buf.validate.field).required = true];
+}
+// TimeSpans replace all intervals of an entry.
+message TimeSpans {
+  repeated TimeSpan values = 1 [(buf.validate.field).repeated = {min_items: 1 max_items: 100}];
+}
+message CreateTimeEntryRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string description = 3 [(buf.validate.field).string = {min_len: 1 max_len: 1000 pattern: "^[^\\x00]*$"}];
+  repeated TimeSpan intervals = 4 [(buf.validate.field).repeated = {min_items: 1 max_items: 100}];
+}
+message StartTimerRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  optional string description = 3 [(buf.validate.field).string = {max_len: 1000 pattern: "^[^\\x00]*$"}];
+}
+message PauseTimerRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string entry_id = 3;
+  // updated_at of the TimeEntryView that the change started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+}
+message ResumeTimerRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string entry_id = 3;
+  // updated_at of the TimeEntryView that the change started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+}
+message StopTimerRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string entry_id = 3;
+  // updated_at of the TimeEntryView that the change started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+  // Absent for the present one.
+  optional string description = 5 [(buf.validate.field).string = {min_len: 1 max_len: 1000 pattern: "^[^\\x00]*$"}];
+}
+message UpdateTimeEntryRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string entry_id = 3;
+  // updated_at of the TimeEntryView that the correction started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+  optional string description = 5 [(buf.validate.field).string = {min_len: 1 max_len: 1000 pattern: "^[^\\x00]*$"}];
+  TimeSpans intervals = 6;
+}
+message DeleteTimeEntryRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  string entry_id = 3;
+}
+message DeleteTimeEntryResponse {}

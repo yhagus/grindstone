@@ -39,6 +39,9 @@ const (
 	CreatePage            = "page.create"
 	CreateComment         = "comment.create"
 	ModerateComments      = "comment.moderate"
+	TrackTime             = "time_entry.create"
+	ViewOthersTime        = "time_entry.view_others"
+	EditOthersTime        = "time_entry.edit_others"
 	CreateAttachment      = "attachment.create"
 	ViewWorkItem          = "work_item.view"
 	CreateWorkItem        = "work_item.create"
@@ -197,6 +200,9 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: CreatePage, Conditions: always, Target: NoTarget, On: scopes},
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: ModerateComments, Conditions: always, Target: NoTarget, On: items, Available: true},
+		{Name: TrackTime, Conditions: always, Target: NoTarget, On: items, Available: true},
+		{Name: ViewOthersTime, Conditions: always, Target: NoTarget, On: items, Available: true},
+		{Name: EditOthersTime, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: CreateAttachment, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItemField, Conditions: conditional, Target: OptionalTarget, On: items, Available: true},

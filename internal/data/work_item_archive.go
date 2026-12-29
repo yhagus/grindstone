@@ -23,11 +23,15 @@ func (w workspaceWriter) BranchItems(ctx context.Context, workspaceID string, id
 }
 
 func (w workspaceWriter) SetArchived(ctx context.Context, workspaceID string, ids []string, archived bool, actorID string, at time.Time) ([]biz.RecordedActivity, error) {
+	tx := w.tx.WithContext(ctx)
 	kind, change := biz.ItemUnarchived, "archived_at = NULL"
 	if archived {
 		kind, change = biz.ItemArchived, "archived_at = CAST(@at AS timestamptz)"
+		if err := pauseTimers(tx, onItems, map[string]any{"ids": anyOf(ids)}); err != nil {
+			return nil, err
+		}
 	}
-	return markWorkItems(w.tx.WithContext(ctx), kind, change, "id = ANY(CAST(@ids AS uuid[]))", map[string]any{"ids": anyOf(ids)}, workspaceID, actorID, at)
+	return markWorkItems(tx, kind, change, "id = ANY(CAST(@ids AS uuid[]))", map[string]any{"ids": anyOf(ids)}, workspaceID, actorID, at)
 }
 
 // markWorkItems makes the change, written as SQL, to the work items for which the condition

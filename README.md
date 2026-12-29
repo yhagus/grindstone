@@ -644,6 +644,7 @@ project means. The paths below follow `/api/v1/workspaces/{workspaceId}`.
   so it answers 403 `DELEGATION_EXCEEDED` when somebody would receive more than the
   caller holds there. Only permissions that mean something in a project or its folders
   count, so `workspace.manage_roles` does not keep an Admin from opening what they closed.
+- `timeTracking` lets people [record time](#time-on-work-items) in the project. A new project does not.
 - `leadId` and `defaultAssigneeId` name members with an enabled `staff` identity who reach
   the project, or are empty. Anybody else answers 400 `VALIDATION_FAILED`. They give no
   authority. They are checked when they change and when the visibility does.
@@ -1252,6 +1253,7 @@ reads those through the operations above, which apply its rights. Every message 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
   one, and one message can stand for several changes. After a reconnect, read everything again.
 - Whoever begins to [follow](#following-a-work-item) a work item or stops gets it in `changed`, in all of their connections. Nobody else does.
+- The same goes for whoever has [time](#time-on-work-items) on a work item that changes. Others with a right to it learn of it when they read again.
 - Work items that get an estimate, or go into or out of a cycle or module, are in `changed`. A cycle that starts, closes or hands
   its work on is a `refresh`, because it changes what others count.
 - A work item is in `changed` as well when it shows another one that got a new title or key, went to the Trash or came back:
@@ -1497,6 +1499,39 @@ A comment, also a reply, can ask one person to follow up. A comment can become w
   other side now. A deleted comment keeps the link while its place in the thread is there.
 - The history of the source gets `comment_assigned`, `comment_unassigned`, `comment_assignment_completed`, `comment_assignment_reopened` and
   `comment_converted`. They name neither the comment, the assignee nor the new work item.
+
+#### Time on work items
+
+People record the time that they spend on a work item, by hand or with a timer, in projects whose `timeTracking` is on. The paths follow
+`/api/v1/workspaces/{workspaceId}`, and everything needs `work_item.view` on the work item.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/work-items/{workItemId}/time-entries?limit=20&cursor=<nextCursor>` | `time_entry.view_others` for more than one's own | Lists the entries, the newest first, with what is recorded in all of them |
+| `GET …/timers` | | Lists the running and paused timers of the caller in the workspace, the running one first |
+| `POST …/work-items/{workItemId}/time-entries` with `{"description": "Call", "intervals": [{"startedAt": "2027-03-01T09:00:00Z", "endedAt": "2027-03-01T09:30:00Z"}]}` | `time_entry.create` | Records time that has passed |
+| `POST …/work-items/{workItemId}/timers` with `{"description": "Review"}` | `time_entry.create` | Starts a timer. The description can wait |
+| `POST …/time-entries/{entryId}/pause` with `{"updatedAt": "<updatedAt>"}` | Being its person | Pauses the timer |
+| `POST …/time-entries/{entryId}/resume` with `{"updatedAt": "<updatedAt>"}` | The same, and `time_entry.create` | Runs it again |
+| `POST …/time-entries/{entryId}/stop` with `{"updatedAt": "<updatedAt>", "description": "Review"}` | Being its person, or both rights for the time of others | Records the time |
+| `PATCH …/time-entries/{entryId}` with `{"updatedAt": "<updatedAt>", "description": "Long call", "intervals": […]}` | `time_entry.create` for one's own, or both rights for the time of others | Corrects the given fields. `intervals` replaces all of them |
+| `DELETE …/time-entries/{entryId}` | The same | Deletes the entry or the open timer |
+
+- The paths with an entry continue `…/work-items/{workItemId}`.
+- The rights for the time of others are `time_entry.view_others` and `time_entry.edit_others`. Without the first, an entry of somebody else answers 404 `NOT_FOUND`, and no number tells that
+  there is one: `recordedSeconds` adds up only what the caller may view. The presets Owner and Admin hold both, and Member holds `time_entry.create`.
+- An entry is `running`, `paused` or `recorded`, and only the last counts in totals. Its `intervals` leave the pauses out. The server measures a timer in whole seconds by the clock of
+  the database. `elapsedSeconds` is as of the reply, so a client that counts on from there shows the time and never decides it.
+- A person has at most one open timer on a work item, or gets 409 `TIMER_ALREADY_OPEN`, and one that runs in a workspace, or gets 409 `TIMER_ALREADY_RUNNING`.
+- Stopping a recorded entry again answers 200 with the entry as it is, whatever the request says. Every other change of a former state answers 409 `TIME_ENTRY_CHANGED`, except a deletion. What the
+  state does not allow answers `TIMER_NOT_RUNNING`, `TIMER_NOT_PAUSED` or `TIMER_NOT_STOPPED`, which stands for new intervals of an open timer. None changes anything.
+- The intervals of an entry end after their start, do not overlap and are over. Anything else answers 400 `VALIDATION_FAILED` on `intervals`.
+- While a project does not track time, new time and `resume` answer 409 `TIME_TRACKING_DISABLED`. What is there can still be read, stopped, corrected and deleted.
+- A running timer pauses when its project stops tracking or is archived, when its work item is archived, goes to the Trash or moves to a project that does not track time, and when its
+  person leaves the workspace or loses the account. A new timer also pauses one on a work item that its person may no longer view.
+- Time follows its work item when that moves, and goes when it is purged. The entries of a deleted account stay without a `person`.
+- The history and `updatedAt` of the work item tell nothing about time, because their readers may not view it. The [audit trail](#audit-records) records refused changes, and
+  those of the time of somebody else.
 
 #### Following a work item
 

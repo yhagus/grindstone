@@ -158,6 +158,11 @@ export function listEntries(tree: WorkspaceTree, projects = tree.projects): Tree
   return projects.flatMap((project) => listBranch(tree, project));
 }
 
+/** The pages that the user can open, in the order of the tree. */
+export function listOpenPages(tree: WorkspaceTree): TreeEntry[] {
+  return listEntries(tree).filter(({ kind, isPathOnly }) => kind === "page" && !isPathOnly);
+}
+
 function readProject(project: AnsweredProject): ProjectEntry {
   const { id, permissions, pathOnly, name, icon = "", updatedAt, identifier, archivedAt } = project;
   const place = { id, kind: "project", projectId: id, permissions } as const;

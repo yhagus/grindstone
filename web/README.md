@@ -667,6 +667,23 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 - `useRichTextLinks()`, `<RichTextLinkForm>` and `<RichTextToolbar>` serve this editor and `<RichTextEditor>`.
 - Keep a single copy of Yjs in the build. `dedupe` in `nuxt.config.ts` does that.
 
+#### The blocks of a page
+
+`app/utils/pageNodes.ts` has the tables, task lists, sections, callouts, diagrams, files and references of a page, with the Markdown to type for them. `<PageTextEditor>` draws them.
+
+- To add a block, add its node there, what draws it to `VIEWS` in `app/utils/pageNodeViews.ts`, its line to the menu in `usePageBlocks()` and its controls to `<PageBlockControls>`. A pasted attribute has to be one that the API accepts, so each `parseHTML` checks its value. A width, a name or an address from elsewhere is left out.
+- A reference or file holds only its ID. `usePageReferences()` asks the API what this reader may know of it, again after each message of the live connection that can change that, and once a new reference is saved. Until then, a node shows the name that the user just chose. Never write a name into the document.
+- Every component that draws a node gets the names, files and rights from `usePageResources()`. It stands outside the tree of components, so `useId()` gives the same ID in each.
+- `usePageAttachments()` and `useWorkItemAttachments()` share `useAttachments()` and the uploads. `usePageFiles()` puts a file into the text once it is attached. It keeps the place as a position that moves with the edits of others.
+- A link to a file ends after 60 seconds. `useFileLink()` gets another one when the browser cannot load the present one any more, and `<PageMedium>` goes on with a video where it stopped. Files are loaded from the storage, so a content security policy in front of the application has to allow its address in `img-src` and `media-src`, and `data:` in `img-src` for the diagrams. `nginx.conf.template` sets no policy.
+- Mermaid and the highlighter are loaded with the first diagram or the first code block with a language. A diagram is shown as an `<img>` with a data address, where nothing in it can run, load anything or change the page. It cannot choose its theme, because it has to be readable in both.
+- `<PageBlockControls>` shows what the user can do with the block at the cursor. Tab moves between the cells of a table, so `Alt+F10` leads from the text to these buttons and Escape back.
+- Whether a section is open is stored in the page, so it is so for everybody. Somebody who may only read opens it for themselves.
+
+#### Page templates
+
+`usePageTemplates()` is the [catalog](#catalogs) of a project or the workspace, which `<PageTemplateSettings>` shows at `/atlas/settings/page-templates` and in the settings of the project. A further page of the workspace settings needs a line in `screens` of `settings.vue`. The text of a template always comes from a page, as a copy. `<PageTemplateForm>` makes one from the open page, wherever `usePageTemplatePlaces()` finds the right to it. `<PageCreateForm>` offers the templates of the chosen place, from `useOfferedPageTemplates()`.
+
 ### Trash
 
 `/atlas/trash` lists what was deleted in the workspace, as far as the user may restore it or delete it for good. `useTrashRequests()` reads and changes it.

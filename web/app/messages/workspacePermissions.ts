@@ -48,6 +48,8 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       "cycle.manage": "Manage cycles",
       "module.manage": "Manage modules",
       "workflow.manage": "Manage workflows",
+      "automation.view": "See automation rules",
+      "automation.manage": "Manage automation rules",
       "trash.purge": "Delete permanently from the Trash",
     },
     groups: {
@@ -64,6 +66,7 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       cycle: "Cycles",
       module: "Modules",
       workflow: "Workflows",
+      automation: "Automation",
       trash: "Trash",
     },
     conditions: {
@@ -110,6 +113,8 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       "cycle.manage": "Mengelola siklus",
       "module.manage": "Mengelola modul",
       "workflow.manage": "Mengelola alur kerja",
+      "automation.view": "Melihat aturan otomatisasi",
+      "automation.manage": "Mengelola aturan otomatisasi",
       "trash.purge": "Menghapus permanen dari Sampah",
     },
     groups: {
@@ -126,6 +131,7 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       cycle: "Siklus",
       module: "Modul",
       workflow: "Alur kerja",
+      automation: "Otomatisasi",
       trash: "Sampah",
     },
     conditions: {

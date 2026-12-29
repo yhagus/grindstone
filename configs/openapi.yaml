@@ -4391,6 +4391,8 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.AutomationAction.kind
       option: {enum: [assign, comment, notify, set_due_date]}
+    - field: api.workspace.v1.AutomationAction.user_ids
+      option: *uuid
     - field: api.workspace.v1.AutomationAction.days
       option: {description: "How many days after the event the work item is due, in the time zone of the rule."}
     - field: api.workspace.v1.AutomationBranch.project_id

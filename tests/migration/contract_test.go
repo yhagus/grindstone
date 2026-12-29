@@ -472,6 +472,19 @@ var (
 			"timeline?": *object(map[string]shape{"scale?": oneOf("week", "month", "quarter")}),
 		}),
 	})
+	automationPlace = object(map[string]shape{"kind": oneOf("workspace", "project", "folder", "list"), "id?": id, "name?": text})
+	automationEvent = object(map[string]shape{"kind": oneOf("work_item.created", "status.entered", "field.changed"), "fromStatusId?": id, "toStatusId?": id, "field?": text})
+	// A reply leaves out what the caller may not view, and a request the time zone.
+	automationDefinition = object(map[string]shape{"trigger?": *automationEvent, "filter?": *workItemExpression, "timeZone?": text,
+		"actions": arrayOf(*object(map[string]shape{"kind": oneOf("assign", "comment", "notify", "set_due_date"), "userIds?": arrayOf(id), "text?": text, "days?": integer}))})
+	automationBranch   = object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id})
+	automationRuleView = object(map[string]shape{
+		"id": id, "isHidden": boolean, "name": text, "place": *automationPlace, "enabled": boolean, "isExcluded": boolean, "definition?": *automationDefinition,
+		"withheld": arrayOf(text), "grants": workspaceGrants, "exclusions": arrayOf(*automationPlace), "hiddenExclusions": integer, "problems": arrayOf(text), "canEdit": boolean, "updatedAt?": instant,
+	})
+	automationMatches = object(map[string]shape{
+		"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "total": integer, "withheld": arrayOf(text), "problems": arrayOf(text),
+	})
 	replacedChoice = func(kind string) shape {
 		return arrayOf(*object(map[string]shape{kind: id, "name": text, "items": integer, "replacementIds": arrayOf(id)}))
 	}
@@ -513,10 +526,11 @@ var (
 	})
 	workflowImpact = object(map[string]shape{
 		"impactRevision": text, "hiddenProjects": integer, "hiddenLists": integer,
-		"projects":    arrayOf(*object(map[string]shape{"id": id, "name": text})),
-		"lists":       arrayOf(*object(map[string]shape{"id": id, "name": text})),
-		"statuses":    arrayOf(*object(map[string]shape{"statusId": id, "name": text, "items": integer, "replacementIds": arrayOf(id)})),
-		"transitions": arrayOf(*object(map[string]shape{"id": id, "fromStatusId": id, "toStatusId": id, "roles": arrayOf(text)})),
+		"projects":        arrayOf(*object(map[string]shape{"id": id, "name": text})),
+		"lists":           arrayOf(*object(map[string]shape{"id": id, "name": text})),
+		"statuses":        arrayOf(*object(map[string]shape{"statusId": id, "name": text, "items": integer, "replacementIds": arrayOf(id)})),
+		"transitions":     arrayOf(*object(map[string]shape{"id": id, "fromStatusId": id, "toStatusId": id, "roles": arrayOf(text)})),
+		"automationRules": arrayOf(*object(map[string]shape{"id": id, "name": text})), "hiddenAutomationRules": integer,
 	})
 	statusReplacements = arrayOf(*object(map[string]shape{"statusId": id, "replacementId": id}))
 	workflowPage       = object(map[string]shape{
@@ -931,6 +945,24 @@ var operations = map[string]operation{
 	"SavedViewService_DuplicateSavedView": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/duplicate", status: 201, reply: savedViewView,
 		request: object(map[string]shape{"name?": text})},
 	"SavedViewService_DeleteSavedView": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}", status: 204},
+	"AutomationService_ListAutomationRules": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/automation-rules", status: 200, reply: new(arrayOf(*automationRuleView)),
+		query: map[string]shape{"projectId": id, "folderId": id, "listId": id}},
+	"AutomationService_CreateAutomationRule": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/automation-rules", status: 201, reply: automationRuleView,
+		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "name": text, "enabled?": boolean, "definition": *automationDefinition, "grants": workspaceGrants, "exclusions?": arrayOf(*automationBranch)})},
+	"AutomationService_PreviewAutomationRule": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/automation-rules/preview", status: 200, reply: automationMatches,
+		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "filter?": *workItemExpression, "timeZone?": text, "grants": workspaceGrants, "exclusions?": arrayOf(*automationBranch), "limit?": integer})},
+	"AutomationService_GetAutomationRule": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}", status: 200, reply: automationRuleView},
+	"AutomationService_UpdateAutomationRule": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}", status: 200, reply: automationRuleView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "enabled?": boolean, "definition?": *automationDefinition, "grants?": workspaceGrants})},
+	"AutomationService_DeleteAutomationRule": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}", status: 204},
+	"AutomationService_ListAutomationMatches": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/matches", status: 200, reply: automationMatches,
+		query: map[string]shape{"limit": integer}},
+	"AutomationService_ExcludeFromAutomationRule": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/exclusions", status: 200, reply: automationRuleView, request: automationBranch},
+	"AutomationService_IncludeInAutomationRule": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/exclusions", status: 200, reply: automationRuleView,
+		query: map[string]shape{"projectId": id, "folderId": id, "listId": id}},
+	"AutomationService_PreviewAutomationEvent": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/automation-preview", status: 200,
+		reply:   new(arrayOf(*object(map[string]shape{"rule": *automationRuleView, "outcome": oneOf("matched", "disabled", "excluded", "broken", "other_event", "conditions_not_met", "withheld")}))),
+		request: object(map[string]shape{"event": *automationEvent})},
 	"WorkItemTemplateService_ListWorkItemTemplates": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-templates", status: 200, reply: new(arrayOf(*workItemTemplateView)),
 		query: map[string]shape{"listId": id}},
 	"WorkItemTemplateService_CreateWorkItemTemplate": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-templates", status: 201, reply: workItemTemplateView,
@@ -1848,6 +1880,36 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "SavedViewService_DeleteSavedView", request{token: owner, params: viewID}, 404, "NOT_FOUND")
 	c.fail(t, "SavedViewService_DuplicateSavedView", request{token: owner, params: viewID}, 404, "NOT_FOUND")
 	c.fail(t, "SavedViewService_GetSavedView", request{token: owner, params: viewID}, 404, "NOT_FOUND")
+
+	// Automation rules, with every kind of trigger and action.
+	const automationGrants = `"grants":[{"permission":"work_item.view","condition":"ALL","target":""},{"permission":"work_item.view_field","condition":"ALL","target":""},{"permission":"work_item.edit_field","condition":"ALL","target":""},{"permission":"comment.create","condition":"ALL","target":""}]`
+	automating := func(place, trigger string) string {
+		return `{` + place + `"name":"Handoff","enabled":true,"definition":{"trigger":` + trigger + `,"filter":{"any":[{"condition":{"field":"title","operator":"contains","operands":[{"text":"s"}]}}]},"timeZone":"Asia/Jakarta",
+			"actions":[{"kind":"assign","userIds":["` + assigneeID + `"]},{"kind":"comment","text":"Ready"},{"kind":"notify","userIds":["` + assigneeID + `"]},{"kind":"set_due_date","days":1}]},` + automationGrants + `,"exclusions":[{"listId":"` + itemListID[1] + `"}]}`
+	}
+	handoff, _ := c.ok(t, "AutomationService_CreateAutomationRule", request{token: owner, params: workspaceID, body: automating("", `{"kind":"field.changed","field":"priority"}`)})
+	c.fail(t, "AutomationService_CreateAutomationRule", request{token: owner, params: workspaceID, body: automating(`"listId":"`+itemListID[1]+`",`, `{"kind":"status.entered","fromStatusId":"`+assigneeID+`","toStatusId":"`+unknown+`"}`)},
+		400, "VALIDATION_FAILED", "definition.trigger.fromStatusId", "definition.trigger.toStatusId", "exclusions.0")
+	handoffID := []string{workspaceID[0], field(t, handoff, "id")}
+	c.ok(t, "AutomationService_ListAutomationRules", request{token: owner, params: workspaceID, query: "?listId=" + itemListID[1]})
+	c.fail(t, "AutomationService_ListAutomationRules", request{token: owner, params: workspaceID, query: "?listId=" + unknown}, 404, "NOT_FOUND")
+	c.ok(t, "AutomationService_GetAutomationRule", request{token: owner, params: handoffID})
+	c.ok(t, "AutomationService_ListAutomationMatches", request{token: owner, params: handoffID, query: "?limit=5"})
+	c.fail(t, "AutomationService_ListAutomationMatches", request{token: owner, params: handoffID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
+	c.ok(t, "AutomationService_PreviewAutomationRule", request{token: owner, params: workspaceID, body: `{"projectId":"` + itemProjectID[1] + `","timeZone":"UTC","limit":5,"exclusions":[],"filter":{"condition":{"field":"title","operator":"contains","operands":[{"text":"s"}]}},` + automationGrants + `}`})
+	c.fail(t, "AutomationService_PreviewAutomationRule", request{token: owner, params: workspaceID, body: `{"grants":[]}`}, 400, "VALIDATION_FAILED", "grants")
+	c.ok(t, "AutomationService_PreviewAutomationEvent", request{token: owner, params: itemID, body: `{"event":{"kind":"work_item.created"}}`})
+	c.fail(t, "AutomationService_PreviewAutomationEvent", request{token: owner, params: itemID, body: `{"event":{"kind":"status.entered"}}`}, 400, "VALIDATION_FAILED", "event")
+	c.ok(t, "AutomationService_IncludeInAutomationRule", request{token: owner, params: handoffID, query: "?listId=" + itemListID[1]})
+	handoff, _ = c.ok(t, "AutomationService_ExcludeFromAutomationRule", request{token: owner, params: handoffID, body: `{"listId":"` + itemListID[1] + `"}`})
+	c.fail(t, "AutomationService_ExcludeFromAutomationRule", request{token: owner, params: handoffID, body: `{}`}, 400, "VALIDATION_FAILED", "folderId", "listId", "projectId")
+	revisingRule := request{token: owner, params: handoffID, body: changing(handoff, `"name":"Off","enabled":false,`+automationGrants)}
+	c.ok(t, "AutomationService_UpdateAutomationRule", revisingRule)
+	c.fail(t, "AutomationService_UpdateAutomationRule", revisingRule, 409, "AUTOMATION_RULE_CHANGED")
+	c.ok(t, "AutomationService_DeleteAutomationRule", request{token: owner, params: handoffID})
+	c.fail(t, "AutomationService_DeleteAutomationRule", request{token: owner, params: handoffID}, 404, "NOT_FOUND")
+	c.fail(t, "AutomationService_IncludeInAutomationRule", request{token: owner, params: handoffID, query: "?listId=" + itemListID[1]}, 404, "NOT_FOUND")
+	c.fail(t, "AutomationService_GetAutomationRule", request{token: owner, params: handoffID}, 404, "NOT_FOUND")
 
 	// Relationships between them.
 	linkable, _ := c.ok(t, "WorkItemService_CreateWorkItem", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","title":"Second"}`})

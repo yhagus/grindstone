@@ -812,7 +812,8 @@ pages with the database, for lost announcements and expired sessions. `live:pres
 `biz.PageContents` is how the rest of the application gets at the content. `Read` returns it at one revision. `Write` makes another content current as one
 more change, which open editors receive. It leaves the blocks at the top alone that stay the same. When it removes others, it keeps the document from before
 in `page_replacements`, with which `internal/biz/page_recovery.go` brings back what somebody still writes there. `internal/document` is the only
-package that knows the Yjs library.
+package that knows the Yjs library, `github.com/Deln0r/ygo`. Run `make -C prototypes/collaboration compare` before you upgrade it. This edits 1,000
+random pages in Yjs and fails when the library, set up as `internal/document` does, shows another content. It takes about a minute and needs Node.js and pnpm.
 
 #### What a page can hold
 

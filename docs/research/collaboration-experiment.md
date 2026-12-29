@@ -1,6 +1,6 @@
 # Collaborative editing through Go
 
-[Result](#result) · [Reproduce](#reproduce) · [Scenarios](#observed-results) · [Wire format](#wire-format) · [Persistence](#persistence) · [Library](#go-library-for-yjs) · [Limits](#limits-and-open-risks) · [Integrated design](#recommendation-for-the-integrated-design)
+[Result](#result) · [Reproduce](#reproduce) · [Scenarios](#observed-results) · [Wire format](#wire-format) · [Persistence](#persistence) · [Library](#go-library-for-yjs) · [Random documents](#random-documents) · [Limits](#limits-and-open-risks) · [Integrated design](#recommendation-for-the-integrated-design)
 
 Experiment for [ticket #81](https://github.com/yhagus/grindstone/issues/81), stories 6 to 10, 18 and 19 of
 [Spec 13](../reviews/spec-13.md), run on 29 December 2026. The code is in
@@ -31,7 +31,7 @@ has opened it, so typing, cursors, participants and the status display are unver
 
 ```sh
 make -C prototypes/collaboration test     # all scenarios, about a minute
-make -C prototypes/collaboration compare  # the two libraries, about half a minute
+make -C prototypes/collaboration compare  # the two libraries, about a minute
 make -C prototypes/collaboration run      # the server, for trying it
 ```
 
@@ -139,6 +139,43 @@ releases, which is also true in part of the alternative. Keep it behind one pack
 run the comparison before each upgrade. The same tests pass with reearth/ygo, so it is a
 working replacement. I could not read issues or contributor counts on GitHub from this environment;
 the dates come from the Go module proxy.
+
+## Random documents
+
+Added on 29 December 2026, after an earlier prototype had seen reearth/ygo drop a mark in one of 8,000 random documents.
+**Set up as the server now does it, Deln0r/ygo showed the same as Yjs in all 30,000 documents.** With its defaults it lost or
+kept a wrong mark in 189 of them, and so did Yjs itself.
+
+In each document two to four people edit at once, in Yjs 13.6.33 through the binding of Tiptap: text beyond ASCII, headings, lists, tables,
+attributes, overlapping marks, splits, joins, moves and undo. They get each other's updates late, in any order, some twice and some joined.
+Go then applies the 477,148 updates twice: in any order, and in an order in which a server could receive them. Compared are the
+content, the state vector, the deleted parts, the document rebuilt from the changes that a server stores, and the state of one
+side read by the other.
+
+| Documents that differ, of 30,000 | Order of the server | Any order |
+| --- | --- | --- |
+| Deln0r/ygo without the cleanup of formats | **0** | **0** |
+| Deln0r/ygo | 189 | 73 |
+| reearth/ygo without the cleanup of formats | 0 | 17, which wait for one more update |
+| reearth/ygo | 189 | 104 |
+| Yjs without the cleanup of formats | 0 | 0 |
+| Yjs | 189 | 73 |
+
+- **The cause is Yjs, not the library.** After a change of somebody else Yjs deletes format markers that look useless. Two copies that have
+  received different updates by then can each delete the marker that the other keeps, and the text loses its mark. Deln0r/ygo does
+  exactly what Yjs does after the same order, down to the deleted parts. reearth/ygo differed from Yjs in 48 documents.
+- **The server must not clean up.** Editors do it and send what they deleted. The server's own deletions went to everybody except the author of the edit,
+  so that author even saw another page than the rest until the next connection.
+- **How it is turned off.** Deln0r/ygo has no option. It cleans up after a transaction that is not local, and asks after the handlers of
+  `OnAfterTransaction` ran, so `internal/document` marks the transaction as local there. This relies on an order that the library documents
+  but does not promise. The scenario `overlapping_formats` in `tests/migration` and the random comparison fail if it changes.
+- **What remains.** Two editors can still remove each other's markers, as in any use of Yjs. Everybody then sees the same page, with a mark less.
+- **Waiting updates.** In 17 documents Yjs had everything and still waited for one more update, after joined updates with gaps. Deln0r/ygo does the
+  same. The server refuses an update with a gap, so this cannot happen there.
+
+`TestRandomDocuments` in `prototypes/collaboration/compare` repeats this with 1,000 documents in under a minute. Run it before each upgrade
+of the library, with `make -C prototypes/collaboration compare`. If a later version breaks the setting, reearth/ygo has
+an option for it, `WithFormatCleanup(false)`, and would replace the library behind `internal/document`.
 
 ## Limits and open risks
 

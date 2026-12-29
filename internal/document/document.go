@@ -20,7 +20,17 @@ const field = "default"
 type document struct{ doc *ygo.Doc }
 
 // Open returns an empty document.
-func Open() biz.PageDocument { return &document{doc: ygo.NewDoc()} }
+func Open() biz.PageDocument { return open() }
+
+func open() *document {
+	doc := ygo.NewDoc()
+	// After a change of somebody else Yjs removes formats that look useless, and which ones those are
+	// depends on what has arrived. Each editor does so and sends what it removed. A server that also did
+	// could remove what an editor keeps, and a passage would lose its format. The library has no option
+	// for that. It asks after these handlers whether the change is local, as after an edit made here.
+	doc.OnAfterTransaction(func(txn *ygo.TransactionMut) { txn.Local = true })
+	return &document{doc: doc}
+}
 
 // Load implements biz.PageDocument.
 func (d *document) Load(update []byte) error {
@@ -59,8 +69,8 @@ func (d *document) Apply(update []byte) (edit biz.PageEdit, err error) {
 	return edit, err
 }
 
-// record runs change and returns what it added, and which part of it each replica wrote. One change can
-// cause several updates, because the library removes formats that became useless in a transaction of its own.
+// record runs change and returns what it added, and which part of it each replica wrote. The library can
+// report one change in several updates.
 func (d *document) record(change func() error) (edit biz.PageEdit, written ygo.UpdateMeta, err error) {
 	var updates [][]byte
 	stop := d.doc.OnUpdate(func(update []byte, _ any) { updates = append(updates, slices.Clone(update)) })

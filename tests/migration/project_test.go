@@ -438,7 +438,7 @@ func testPrivateProjects(t *testing.T, a identityAdmin) {
 	}
 	b, _ := apiHTTP(t, a.base, "GET", s.path("projects/"+open.ID), "", member, 200, "")
 	if got := decoded[project](t, b).Permissions; !slices.Equal(got, []string{"folder.view", "folder.create", "folder.update", "list.create", "list.update",
-		"page.view", "page.create", "comment.create", "attachment.create", "work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
+		"page.view", "page.create", "comment.create", "time_entry.create", "attachment.create", "work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive"}) {
 		t.Errorf("a Member may %v, want what the preset grants", got)
 	}

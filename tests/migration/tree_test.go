@@ -238,7 +238,7 @@ func testTreePermissions(t *testing.T, a identityAdmin) {
 	requireAudit(t, a, seen, "folder.create", "success "+s.w.ID+` {"name": "Design", "folder_id": "`+f.ID+`", "parent_id": "", "project_id": "`+p.ID+`"}`)
 	requireAudit(t, a, seen, "list.create", "success "+s.w.ID+` {"name": "Sketches", "list_id": "`+l.ID+`", "parent_id": "`+f.ID+`", "project_id": "`+p.ID+`"}`)
 	_, guest := s.member(t, "tree-permitting-guest", s.roles(t)["Guest"])
-	const may = `["folder.view","page.view","comment.create","work_item.view","work_item.view_field"]`
+	const may = `["folder.view","page.view","page.comment","comment.create","work_item.view","work_item.view_field"]`
 	b, _ = apiHTTP(t, a.base, "GET", s.path("projects/"+p.ID+"/lists"), "", guest, 200, "")
 	general := decoded[pageOf[node]](t, b).Items[0]
 	b, _ = apiHTTP(t, a.base, "GET", s.path("tree"), "", guest, 200, "")
@@ -247,7 +247,7 @@ func testTreePermissions(t *testing.T, a identityAdmin) {
 			{"key":"modules","enabled":true,"available":true},{"key":"views","enabled":true,"available":false},{"key":"analytics","enabled":true,"available":false}]}],
 		"nodes":[{"id":"` + general.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"","pathOnly":false,"name":"General","icon":"","updatedAt":"` + written(general.UpdatedAt) + `","permissions":` + may + `,"workflowId":""},
 		{"id":"` + f.ID + `","kind":"folder","projectId":"` + p.ID + `","parentId":"","pathOnly":false,"name":"Design","icon":"palette","restricted":false,"updatedAt":"` + written(f.UpdatedAt) + `","permissions":` + may + `,"listCount":1},
-		{"id":"` + l.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"` + f.ID + `","pathOnly":false,"name":"Sketches","icon":"","updatedAt":"` + written(l.UpdatedAt) + `","permissions":` + may + `,"workflowId":""}]}`
+		{"id":"` + l.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"` + f.ID + `","pathOnly":false,"name":"Sketches","icon":"","updatedAt":"` + written(l.UpdatedAt) + `","permissions":` + may + `,"workflowId":""}],"pages":[]}`
 	if !sameJSON(t, b, want) {
 		t.Errorf("the tree is %s, want %s", b, want)
 	}
@@ -278,7 +278,7 @@ func testTreePermissions(t *testing.T, a identityAdmin) {
 	}
 	_, blind := s.member(t, "tree-permitting-blind")
 	b, _ = apiHTTP(t, a.base, "GET", s.path("tree"), "", blind, 200, "")
-	if !sameJSON(t, b, `{"projects":[],"nodes":[]}`) {
+	if !sameJSON(t, b, `{"projects":[],"nodes":[],"pages":[]}`) {
 		t.Errorf("a member without roles finds %s, want nothing", b)
 	}
 	a.create(t, "tree-permitting-stranger")

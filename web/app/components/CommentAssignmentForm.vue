@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import { commentMessages } from "~/messages/comments";
 
-/** Chooses who has to follow the comment up, among the people who can see the work item. */
+/** Chooses who has to follow the comment up, among the people who can see the work item or page. */
 const props = defineProps<{ comment: WorkItemComment }>();
 const emit = defineEmits<{ closed: [] }>();
 
 const messages = useMessages(commentMessages);
 const { describeApiError } = useApiErrorMessages();
-const { workspaceId, readItem, discussion, perform } = useDiscussionContext();
-const { people, failure, reload, nameOptions } = useAssignablePeople(
-  workspaceId,
-  () => readItem().listId,
-);
+const { subject, discussion, perform } = useDiscussionContext();
+const { people, failure, reload, nameOptions } = usePeopleForComment(subject.readMentionPlace);
+const isAccessLost = computed(() => subject.kind === "page" && isAccessRefused(failure.value));
 const form = useTemplateRef("form");
 
 const assignee = props.comment.assignment?.assignee;
@@ -49,7 +47,9 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
 const isPersonRefused = computed(() => rejectedFields(error.value).includes("userId"));
 const personProblem = computed(() => {
   if (isPersonMissing.value) return messages.value.followUp.personMissing;
-  return isPersonRefused.value ? messages.value.followUp.personRefused : undefined;
+  if (!isPersonRefused.value) return undefined;
+  const { personRefused, personRefusedOnPage } = messages.value.followUp;
+  return subject.kind === "page" ? personRefusedOnPage : personRefused;
 });
 const problem = computed(() => {
   if (!error.value || isPersonRefused.value) return undefined;
@@ -72,7 +72,10 @@ function cancel(): void {
     @submit.prevent="submit"
     @keydown.esc.stop.prevent="cancel"
   >
-    <LoadFailure v-if="failure" :error="failure" @retry="reload" />
+    <p v-if="isAccessLost" role="alert" class="text-destructive">
+      {{ messages.followUp.accessLost }}
+    </p>
+    <LoadFailure v-else-if="failure" :error="failure" @retry="reload" />
     <p v-else-if="!people" role="status" class="text-muted-foreground">
       {{ messages.followUp.loadingPeople }}
     </p>

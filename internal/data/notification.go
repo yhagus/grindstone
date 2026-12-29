@@ -19,9 +19,10 @@ func (s *Store) WithNotificationSnapshot(ctx context.Context, fn func(biz.Notifi
 }
 
 // Followers implements biz.NotificationReader.
-func (s *Store) Followers(ctx context.Context, itemID string) ([]string, error) {
+func (s *Store) Followers(ctx context.Context, on biz.Subject) ([]string, error) {
 	var ids []string
-	err := s.db.WithContext(ctx).Table("work_item_subscriptions").Where("item_id = ? AND is_following", itemID).Order("user_id").Pluck("user_id", &ids).Error
+	table, column := subscriptions(on)
+	err := s.db.WithContext(ctx).Table(table).Where(column+" = ? AND is_following", on.SubjectID()).Order("user_id").Pluck("user_id", &ids).Error
 	return ids, err
 }
 
@@ -33,8 +34,8 @@ func (s *Store) ThreadAuthors(ctx context.Context, threadID string) ([]string, e
 }
 
 // FollowMentioned implements biz.NotificationRepo.
-func (s *Store) FollowMentioned(ctx context.Context, workspaceID, itemID string, userIDs []string) error {
-	return follow(s.db.WithContext(ctx), workspaceID, itemID, userIDs...)
+func (s *Store) FollowMentioned(ctx context.Context, workspaceID string, on biz.Subject, userIDs []string) error {
+	return follow(s.db.WithContext(ctx), workspaceID, on, userIDs...)
 }
 
 // lockInboxes returns those of the users who are members of the workspace. Until tx ends, their
@@ -74,9 +75,9 @@ func (s *Store) InsertNotifications(ctx context.Context, workspaceID string, not
 			}
 			about := n.Source
 			// The clock is read after the wait for the lock.
-			created := tx.Exec(`INSERT INTO notifications(id, workspace_id, user_id, kind, event_key, group_key, item_id, comment_id, activity_id, reminder_id, change, fields, due_date, email, actor_id, automation_run_id, approval_id, approval_submission, approval_step, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?::date, ?, (SELECT id FROM users WHERE id = ?), ?, ?, NULLIF(?, 0), ?, clock_timestamp())
-				ON CONFLICT (user_id, event_key) DO NOTHING`, n.ID, workspaceID, n.UserID, n.Kind, n.EventKey, n.GroupKey, nullable(about.ItemID), nullable(about.CommentID),
+			created := tx.Exec(`INSERT INTO notifications(id, workspace_id, user_id, kind, event_key, group_key, item_id, page_id, comment_id, activity_id, reminder_id, change, fields, due_date, email, actor_id, automation_run_id, approval_id, approval_submission, approval_step, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?::date, ?, (SELECT id FROM users WHERE id = ?), ?, ?, NULLIF(?, 0), ?, clock_timestamp())
+				ON CONFLICT (user_id, event_key) DO NOTHING`, n.ID, workspaceID, n.UserID, n.Kind, n.EventKey, n.GroupKey, nullable(about.ItemID), nullable(about.PageID), nullable(about.CommentID),
 				nullable(about.ActivityID), nullable(about.ReminderID), nullable(string(about.Change)), anyOf(n.Fields), nullable(about.DueDate), n.Email, nullable(about.ActorID), nullable(about.RunID), nullable(about.ApprovalID), about.Submission, about.Step)
 			if created.Error != nil {
 				return created.Error
@@ -107,13 +108,15 @@ func (s *Store) PlacedItems(ctx context.Context, ids []string) (map[string]biz.P
 
 // AttachedFiles implements biz.InboxSnapshot.
 func (s *Store) AttachedFiles(ctx context.Context, workspaceID string, ids []string) (map[string][]biz.NamedReference, error) {
-	var rows []struct{ ItemID, ID, Name string }
-	err := s.db.WithContext(ctx).Table("work_item_attachments AS attachment").Select("attachment.item_id, attachment.id, attachment.name").
-		Joins("JOIN stored_files AS file ON file.id = attachment.file_id AND file.completed_at IS NOT NULL").
-		Where("attachment.workspace_id = ? AND attachment.id = ANY(?::uuid[])", workspaceID, anyOf(ids)).Scan(&rows).Error
+	var rows []struct{ OwnerID, ID, Name string }
+	err := s.db.WithContext(ctx).Raw(`SELECT attachment.owner_id, attachment.id, attachment.name FROM (
+			SELECT id, workspace_id, file_id, name, item_id AS owner_id FROM work_item_attachments
+			UNION ALL SELECT id, workspace_id, file_id, name, page_id FROM page_attachments
+		) AS attachment JOIN stored_files AS file ON file.id = attachment.file_id AND file.completed_at IS NOT NULL
+		WHERE attachment.workspace_id = ? AND attachment.id = ANY(?::uuid[])`, workspaceID, anyOf(ids)).Scan(&rows).Error
 	files := map[string][]biz.NamedReference{}
 	for _, row := range rows {
-		files[row.ItemID] = append(files[row.ItemID], biz.NamedReference{ID: row.ID, Name: row.Name})
+		files[row.OwnerID] = append(files[row.OwnerID], biz.NamedReference{ID: row.ID, Name: row.Name})
 	}
 	return files, err
 }
@@ -180,11 +183,15 @@ func reachedNotifications(db *gorm.DB, actor biz.Actor, workspaceID string) (*go
 		LEFT JOIN (?) AS item ON item.id = notification.item_id
 		CROSS JOIN LATERAL (SELECT ?::text[] || ARRAY[`+strings.Join(viewed, ", ")+`]::text[] AS fields) AS seen
 		WHERE notification.workspace_id = ? AND notification.user_id = ?
+			AND (notification.page_id IS NULL OR notification.page_id IN (?))
 			AND (notification.item_id IS NULL OR item.id IS NOT NULL AND (notification.fields = '{}' OR notification.fields && array_remove(seen.fields, NULL)))
 			AND (notification.comment_id IS NULL OR EXISTS (SELECT FROM work_item_comments WHERE id = notification.comment_id AND deleted_at IS NULL))
 			AND (notification.due_date IS NULL OR EXISTS (SELECT FROM work_items WHERE id = notification.item_id AND due_date = notification.due_date))`,
-		VisibleRecords(db, actor, workspaceID, access), anyOf(shown), workspaceID, actor.UserID), nil
+		VisibleRecords(db, actor, workspaceID, access), anyOf(shown), workspaceID, actor.UserID, VisiblePages(db, actor, workspaceID)), nil
 }
+
+// excerptSource is how much of the text of a page is read for an excerpt, which can be mostly spaces.
+const excerptSource = 1000
 
 // inboxRow is a notification within its entry.
 type inboxRow struct {
@@ -193,6 +200,7 @@ type inboxRow struct {
 	AutomationRunID       *string
 	Source                automationSource `gorm:"embedded"`
 	ItemID, Key, Title    *string
+	PageID, PageTitle     *string
 	ProjectID, DueOn      *string
 	CommentID, ThreadID   *string
 	ReminderID            *string
@@ -216,7 +224,7 @@ type inboxRow struct {
 func (row inboxRow) entity() biz.InboxNotification {
 	n := biz.InboxNotification{ID: row.ID, Kind: biz.NotificationKind(row.Kind), Actor: biz.NamedReference{ID: valueOf(row.ActorID), Name: valueOf(row.ActorName)}, Automation: row.Source.of(row.AutomationRunID),
 		ReminderID: valueOf(row.ReminderID),
-		Item:       biz.ItemReference{ID: valueOf(row.ItemID), Key: valueOf(row.Key), Title: valueOf(row.Title)}, CommentID: valueOf(row.CommentID), ThreadID: valueOf(row.ThreadID),
+		Item:       biz.ItemReference{ID: valueOf(row.ItemID), Key: valueOf(row.Key), Title: valueOf(row.Title)}, Page: biz.NamedReference{ID: valueOf(row.PageID), Name: valueOf(row.PageTitle)}, CommentID: valueOf(row.CommentID), ThreadID: valueOf(row.ThreadID),
 		ProjectID: valueOf(row.ProjectID), DueDate: valueOf(row.DueOn),
 		Change: biz.ActivityKind(valueOf(row.Change)), StatusBefore: valueOf(row.StatusBefore), StatusAfter: valueOf(row.StatusAfter), Text: valueOf(row.Text),
 		SnoozedUntil: row.AsleepUntil, IsRead: row.ReadAt != nil, IsArchived: row.ArchivedAt != nil, CreatedAt: row.CreatedAt}
@@ -254,8 +262,8 @@ func (s *Store) InboxEntries(ctx context.Context, actor biz.Actor, workspaceID s
 	}
 	var rows []inboxRow
 	err = db.Raw(`WITH numbered AS (?), heads AS (?)
-		SELECT numbered.*, CASE WHEN numbered.snoozed_until > CURRENT_TIMESTAMP THEN numbered.snoozed_until END AS asleep_until, actor.name AS actor_name, `+sourceColumns+`, item.key, item.title, described.project_id, to_char(numbered.due_date, 'YYYY-MM-DD') AS due_on, COALESCE(comment.root_id, comment.id) AS thread_id,
-			CASE WHEN comment.id IS NOT NULL THEN comment.body WHEN numbered.kind = @mention THEN described.description END AS text,
+		SELECT numbered.*, CASE WHEN numbered.snoozed_until > CURRENT_TIMESTAMP THEN numbered.snoozed_until END AS asleep_until, actor.name AS actor_name, `+sourceColumns+`, item.key, item.title, page.title AS page_title, COALESCE(described.project_id, page.project_id) AS project_id, to_char(numbered.due_date, 'YYYY-MM-DD') AS due_on, COALESCE(comment.root_id, comment.id) AS thread_id,
+			CASE WHEN comment.id IS NOT NULL THEN comment.body WHEN numbered.kind = @mention AND numbered.page_id IS NOT NULL THEN left(written.text, @excerpt) WHEN numbered.kind = @mention THEN described.description END AS text,
 			status.before ->> 'name' AS status_before, status.after ->> 'name' AS status_after,
 			submission.state AS submission_state, request.from_status_name, request.to_status_name
 		FROM heads JOIN numbered ON numbered.group_key = heads.group_key AND numbered.place <= @latest
@@ -263,6 +271,8 @@ func (s *Store) InboxEntries(ctx context.Context, actor biz.Actor, workspaceID s
 		`+sourceJoins("numbered")+`
 		LEFT JOIN (?) AS item ON item.id = numbered.item_id
 		LEFT JOIN work_items AS described ON described.id = numbered.item_id
+		LEFT JOIN pages AS page ON page.id = numbered.page_id
+		LEFT JOIN page_texts AS written ON written.page_id = numbered.page_id
 		LEFT JOIN work_item_comments AS comment ON comment.id = numbered.comment_id
 		LEFT JOIN approval_requests AS request ON request.id = numbered.approval_id
 		LEFT JOIN approval_submissions AS submission ON submission.request_id = numbered.approval_id AND submission.number = numbered.approval_submission
@@ -271,7 +281,7 @@ func (s *Store) InboxEntries(ctx context.Context, actor biz.Actor, workspaceID s
 			WHERE numbered.kind = @status AND entry.id = numbered.activity_id AND told.field = @field
 		) AS status ON true
 		ORDER BY heads.surfaced_at DESC, heads.id DESC, numbered.place`, numbered, heads.Order("surfaced_at DESC, id DESC").Limit(page.Limit), keyedWorkItems(db),
-		map[string]any{"mention": biz.MentionNotification, "status": biz.StatusNotification, "field": biz.StatusItemField, "latest": page.Latest}).Scan(&rows).Error
+		map[string]any{"mention": biz.MentionNotification, "status": biz.StatusNotification, "field": biz.StatusItemField, "latest": page.Latest, "excerpt": excerptSource}).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}

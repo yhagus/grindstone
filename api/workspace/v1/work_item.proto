@@ -150,6 +150,23 @@ message WorkItemView {
     string item_key = 4;
     string item_title = 5;
   }
+  // SourcePage is a page with the comment or the text from which the work item was created.
+  message SourcePage {
+    message Comment {
+      string id = 1;
+      string thread_id = 2;
+    }
+    message Passage {
+      string id = 1;
+      // The text that was selected.
+      string quote = 2;
+    }
+    string id = 1;
+    string title = 2;
+    // Exactly one of the two is there.
+    optional Comment comment = 3;
+    optional Passage passage = 4;
+  }
 
   string id = 1;
   optional string key = 2;
@@ -209,6 +226,9 @@ message WorkItemView {
   // The comment from which the work item was created. Absent for any other one, when the caller may
   // not view the work item with the comment, and in a list of work items.
   optional SourceComment source_comment = 31;
+  // The page from which the work item was created. Absent for any other one, when the caller may not
+  // view the page, and in a list of work items.
+  optional SourcePage source_page = 32;
 }
 // WorkItemSubscription is whether the caller follows a work item.
 message WorkItemSubscription { bool is_following = 1; }

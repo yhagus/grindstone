@@ -91,6 +91,30 @@ message Config {
   // Pause between two searches for files that nobody needs.
   int32 storage_cleanup_interval_seconds = 70;
 
+  // Pages. Numbered from 90 to leave room for other settings.
+  // What the document of one page can hold.
+  int32 page_max_bytes = 90;
+  // How many messages one connection to a page may send.
+  Limit page_messages = 91;
+  // How many updates a page gathers before a worker joins them.
+  int32 page_compact_after = 92;
+  // Pause between two searches for pages with new updates.
+  int32 page_upkeep_interval_seconds = 93;
+  // How long after an edit an automatic version of the page follows.
+  int32 page_version_after_seconds = 94;
+  // How many edits lead to one before.
+  int32 page_version_after_edits = 95;
+  // Pause between two searches for pages that need a version or have expired ones.
+  int32 page_version_interval_seconds = 96;
+  // How many exports of pages one server writes at the same time.
+  int32 page_export_concurrency = 97;
+  // What one exported file can hold.
+  int64 page_export_max_bytes = 98;
+  // What the images for one exported file can hold together.
+  int64 page_export_max_image_bytes = 99;
+  // How many pixels one image can have.
+  int64 page_export_max_image_pixels = 100;
+
   // Browser push. Numbered from 80 to leave room for other settings.
   string vapid_private_key = 80; // In hex. Empty disables browser push.
   string vapid_subject = 81; // The https or mailto URL at which push services reach the operator.

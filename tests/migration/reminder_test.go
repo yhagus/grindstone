@@ -41,6 +41,7 @@ type reminder struct {
 		Kind        string
 		IsAvailable bool
 		Item        *struct{ ID, Key, Title string }
+		Page        *struct{ ID, Title string }
 		Comment     *struct{ ID, ThreadID, Excerpt string }
 	}
 }
@@ -57,6 +58,9 @@ func (r reminder) String() string {
 	}
 	if r.Source.Item != nil {
 		text += " " + r.Source.Item.Key + " " + r.Source.Item.Title
+	}
+	if r.Source.Page != nil {
+		text += " " + r.Source.Page.Title
 	}
 	if r.Source.Comment != nil {
 		text += fmt.Sprintf(" %q", r.Source.Comment.Excerpt)

@@ -24,6 +24,7 @@ const (
 	FixtureService_ChangeItem_FullMethodName    = "/cmd.server.internal.resourcefixture.FixtureService/ChangeItem"
 	FixtureService_QueueChange_FullMethodName   = "/cmd.server.internal.resourcefixture.FixtureService/QueueChange"
 	FixtureService_DeleteItem_FullMethodName    = "/cmd.server.internal.resourcefixture.FixtureService/DeleteItem"
+	FixtureService_WritePage_FullMethodName     = "/cmd.server.internal.resourcefixture.FixtureService/WritePage"
 	FixtureService_GetNavigation_FullMethodName = "/cmd.server.internal.resourcefixture.FixtureService/GetNavigation"
 )
 
@@ -44,6 +45,8 @@ type FixtureServiceClient interface {
 	QueueChange(ctx context.Context, in *ChangeItemRequest, opts ...grpc.CallOption) (*QueueChangeResponse, error)
 	// DeleteItem declares no access, so nobody may call it.
 	DeleteItem(ctx context.Context, in *DeleteItemRequest, opts ...grpc.CallOption) (*DeleteItemResponse, error)
+	// WritePage replaces what is on a page, as a template or a restored version does.
+	WritePage(ctx context.Context, in *WritePageRequest, opts ...grpc.CallOption) (*WritePageResponse, error)
 	GetNavigation(ctx context.Context, in *GetNavigationRequest, opts ...grpc.CallOption) (*GetNavigationResponse, error)
 }
 
@@ -105,6 +108,16 @@ func (c *fixtureServiceClient) DeleteItem(ctx context.Context, in *DeleteItemReq
 	return out, nil
 }
 
+func (c *fixtureServiceClient) WritePage(ctx context.Context, in *WritePageRequest, opts ...grpc.CallOption) (*WritePageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WritePageResponse)
+	err := c.cc.Invoke(ctx, FixtureService_WritePage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *fixtureServiceClient) GetNavigation(ctx context.Context, in *GetNavigationRequest, opts ...grpc.CallOption) (*GetNavigationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetNavigationResponse)
@@ -132,6 +145,8 @@ type FixtureServiceServer interface {
 	QueueChange(context.Context, *ChangeItemRequest) (*QueueChangeResponse, error)
 	// DeleteItem declares no access, so nobody may call it.
 	DeleteItem(context.Context, *DeleteItemRequest) (*DeleteItemResponse, error)
+	// WritePage replaces what is on a page, as a template or a restored version does.
+	WritePage(context.Context, *WritePageRequest) (*WritePageResponse, error)
 	GetNavigation(context.Context, *GetNavigationRequest) (*GetNavigationResponse, error)
 	mustEmbedUnimplementedFixtureServiceServer()
 }
@@ -157,6 +172,9 @@ func (UnimplementedFixtureServiceServer) QueueChange(context.Context, *ChangeIte
 }
 func (UnimplementedFixtureServiceServer) DeleteItem(context.Context, *DeleteItemRequest) (*DeleteItemResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteItem not implemented")
+}
+func (UnimplementedFixtureServiceServer) WritePage(context.Context, *WritePageRequest) (*WritePageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WritePage not implemented")
 }
 func (UnimplementedFixtureServiceServer) GetNavigation(context.Context, *GetNavigationRequest) (*GetNavigationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetNavigation not implemented")
@@ -272,6 +290,24 @@ func _FixtureService_DeleteItem_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FixtureService_WritePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WritePageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FixtureServiceServer).WritePage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FixtureService_WritePage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FixtureServiceServer).WritePage(ctx, req.(*WritePageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _FixtureService_GetNavigation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetNavigationRequest)
 	if err := dec(in); err != nil {
@@ -316,6 +352,10 @@ var FixtureService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteItem",
 			Handler:    _FixtureService_DeleteItem_Handler,
+		},
+		{
+			MethodName: "WritePage",
+			Handler:    _FixtureService_WritePage_Handler,
 		},
 		{
 			MethodName: "GetNavigation",

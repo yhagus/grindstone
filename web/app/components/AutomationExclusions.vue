@@ -33,7 +33,7 @@ const isAdding = ref(false);
 const addingError = shallowRef<unknown>();
 
 /** What is below the place, without what is left out already together with something above it. */
-const offered = computed<readonly TreeEntry[]>(() => {
+const offered = computed(() => {
   const { value: current } = tree;
   if (!current) return [];
   const { kind, id } = props.place;
@@ -46,7 +46,12 @@ const offered = computed<readonly TreeEntry[]>(() => {
       const isBelow = kind === "workspace" || (id !== undefined && way.includes(id));
       return isBelow && ![entry.id, ...way].some((each) => excludedIds.has(each));
     })
-    .filter((entry) => !entry.isPathOnly);
+    .flatMap((entry) =>
+      // No rule is about a page.
+      entry.isPathOnly || entry.kind === "page"
+        ? []
+        : [{ kind: entry.kind, id: entry.id, name: entry.name }],
+    );
 });
 const options = computed<Record<string, string>>(() => ({
   "": messages.value.exclusions.chooseFirst,
@@ -55,11 +60,11 @@ const options = computed<Record<string, string>>(() => ({
 
 async function add(): Promise<void> {
   const entry = offered.value.find(({ id }) => id === chosenId.value);
-  if (!entry || entry.isPathOnly || isAdding.value) return;
+  if (!entry || isAdding.value) return;
   isAdding.value = true;
   addingError.value = undefined;
   try {
-    await props.exclude({ kind: entry.kind, id: entry.id, name: entry.name });
+    await props.exclude(entry);
     chosenId.value = "";
     await nextTick();
     // With the last place on offer, or the last one possible, the button that had the focus is gone.

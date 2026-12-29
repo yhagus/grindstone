@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 )
@@ -305,19 +304,10 @@ func (uc WorkItemUsecase) AssignableMembers(ctx context.Context, actor Actor, wo
 		if _, err := requireReached(ctx, r, actor, workspace.ID, place.ScopeID); err != nil {
 			return err
 		}
-		state, err := r.WorkspaceAccess(ctx, workspace.ID)
-		if err != nil {
-			return err
-		}
-		members, err := r.StaffMembers(ctx, workspace.ID, query)
-		if err != nil {
-			return err
-		}
-		members = slices.DeleteFunc(members, func(m Member) bool { return !state.assignable(m.UserID, place.ScopeID) })
-		total = len(members)
-		start := min(offset, total)
-		page = members[start:min(start+limit, total)]
-		return nil
+		page, total, err = findStaff(ctx, r, workspace.ID, query, offset, limit, func(state AccessState, userID string) bool {
+			return state.assignable(userID, place.ScopeID)
+		})
+		return err
 	})
 	if err != nil {
 		return nil, 0, err

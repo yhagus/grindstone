@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { Bell, BellOff } from "@lucide/vue";
-
 import { inboxMessages } from "~/messages/inbox";
 
 /** Lets the user get the updates of the open work item in their inbox, or no longer. */
@@ -8,7 +6,6 @@ const props = defineProps<{ workspaceId: string; openItem: OpenWorkItem; item: W
 
 const { $api } = useNuxtApp();
 const messages = useMessages(inboxMessages);
-const { describeApiError } = useApiErrorMessages();
 const params = computed(() => ({
   path: { workspaceId: props.workspaceId, itemId: props.item.id },
 }));
@@ -49,53 +46,26 @@ useLiveComments(
   () => (isFollowing.value ? 0 : 1),
 );
 
-const isRunning = ref(false);
-const outcome = ref("");
-const failure = shallowRef<unknown>();
-
-async function toggle(): Promise<void> {
-  if (isRunning.value) return;
-  isRunning.value = true;
-  failure.value = undefined;
-  outcome.value = "";
+async function follow(isWanted: boolean): Promise<void> {
   const address = "/api/v1/workspaces/{workspaceId}/work-items/{itemId}/subscription";
   const options = { params: params.value };
-  try {
-    // The work item says it too, so an answer about that from before must not count either.
-    await props.openItem.changeBeside(async () => {
-      const answer = await unwrap(
-        isFollowing.value ? $api.DELETE(address, options) : $api.PUT(address, options),
-      );
-      changes += 1;
-      isFollowing.value = answer.isFollowing;
-    });
-    const { started, stopped } = messages.value.following;
-    outcome.value = isFollowing.value ? started : stopped;
-  } catch (error) {
-    failure.value = error;
-  } finally {
-    isRunning.value = false;
-  }
+  // The work item says it too, so an answer about that from before must not count either.
+  await props.openItem.changeBeside(async () => {
+    const answer = await unwrap(
+      isWanted ? $api.PUT(address, options) : $api.DELETE(address, options),
+    );
+    changes += 1;
+    isFollowing.value = answer.isFollowing;
+  });
 }
 </script>
 
 <template>
-  <div v-if="isFollowing !== undefined" class="space-y-3">
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      class="touch-target aria-disabled:opacity-50"
-      :aria-disabled="isRunning"
-      @click="toggle"
-    >
-      <BellOff v-if="isFollowing" aria-hidden="true" />
-      <Bell v-else aria-hidden="true" />
-      {{ isFollowing ? messages.following.unfollow : messages.following.follow }}
-    </Button>
-    <p role="status" class="sr-only">{{ outcome }}</p>
-    <p v-if="failure" role="alert" class="text-sm text-destructive">
-      {{ describeApiError(failure) }}
-    </p>
-  </div>
+  <FollowButton
+    v-if="isFollowing !== undefined"
+    :is-following="isFollowing"
+    :started="messages.following.started"
+    :stopped="messages.following.stopped"
+    :follow="follow"
+  />
 </template>

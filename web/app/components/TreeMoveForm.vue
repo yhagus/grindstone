@@ -4,7 +4,8 @@ import { CircleAlert } from "@lucide/vue";
 import { treeMessages } from "~/messages/tree";
 
 /**
- * Moves a folder or list without dragging. The choices always follow the tree, so whatever is gone from it
+ * Moves a folder, list or page without dragging. A page can go to many places, so those are searched. The
+ * choices always follow the tree, so whatever is gone from it
  * can no longer be chosen.
  */
 const props = defineProps<{ tree: WorkspaceTree; node: ReachedNode }>();
@@ -43,10 +44,9 @@ const positionNames = computed<Record<string, string>>(() => {
   return {
     ...(isHere ? { [KEEP]: keep } : {}),
     ...Object.fromEntries(
-      before.map(({ id, kind, name }) => [
-        id,
-        kind === "folder" ? beforeTexts.folder(name) : beforeTexts.list(name),
-      ]),
+      before.flatMap(({ id, kind, name }) =>
+        kind === "project" ? [] : [[id, beforeTexts[kind](name)]],
+      ),
     ),
     ...(hasEnd ? { [END]: end } : {}),
   };
@@ -76,6 +76,7 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
 const { destination: destinationError, problem } = useTreeErrors(
   error,
   () => messages.value.move.changedMeanwhile,
+  () => true,
 );
 </script>
 
@@ -85,7 +86,16 @@ const { destination: destinationError, problem } = useTreeErrors(
       <CircleAlert aria-hidden="true" />
       <AlertDescription>{{ problem }}</AlertDescription>
     </Alert>
+    <PagePlacePicker
+      v-if="node.kind === 'page'"
+      v-model="destinationId"
+      :tree="tree"
+      :label="messages.move.destination"
+      :places="destinations"
+      :error="destinationError"
+    />
     <SelectField
+      v-else
       v-model="destinationId"
       :name="messages.move.destination"
       :options="destinationNames"

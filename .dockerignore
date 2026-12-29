@@ -11,3 +11,4 @@ web/
 
 .codegraph/
 *.DS_Store*
+prototypes/

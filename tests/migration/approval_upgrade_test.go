@@ -9,7 +9,7 @@ import (
 // TestApprovalUpgrade takes a workspace with choices and an inbox from before approvals through the
 // migration, its rollback with a review and the migration again.
 func TestApprovalUpgrade(t *testing.T) {
-	const migration = "00033_approvals.sql"
+	const migration = "00038_approvals.sql"
 	state := startUpgrade(t, "admin@example.test", adminPassword)
 	migrate := olderMigrations(t, migration)
 	rollBack := migrateAll(t, migration)

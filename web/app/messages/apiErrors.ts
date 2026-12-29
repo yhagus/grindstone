@@ -21,6 +21,10 @@ export const apiErrorMessages = defineMessages({
       "Nothing was changed, because a work item that this is about is archived. It has to be brought back from the archive first.",
     hiddenSubItems:
       "Nothing was changed. Sub-items belong to this that you may not view, or that you lack the permission for. Ask somebody who has access to all of them.",
+    hiddenSubpages:
+      "Nothing was changed. Below this page are others that you may not view, or that you may not delete. Ask somebody who has access to all of them.",
+    pageOwnerExcluded:
+      "Nothing was changed. At this place, the owner of the page, or of one that goes along, could no longer open it. Choose another place, or ask the owner to do it.",
     notFound: "This no longer exists. Reload the page to see what is there now.",
     unexpected: "Something went wrong on the server. Try again later.",
     invalidEmail: "Enter a valid email address, such as name@example.com.",
@@ -47,6 +51,10 @@ export const apiErrorMessages = defineMessages({
       "Tidak ada yang diubah, karena item kerja yang terkait dengan ini diarsipkan. Item itu harus dikembalikan dari arsip dahulu.",
     hiddenSubItems:
       "Tidak ada yang diubah. Ada subitem yang ikut serta, tetapi tidak dapat Anda lihat atau Anda tidak memiliki izinnya. Minta bantuan orang yang memiliki akses ke semuanya.",
+    hiddenSubpages:
+      "Tidak ada yang diubah. Di bawah halaman ini ada halaman lain yang tidak dapat Anda lihat atau tidak boleh Anda hapus. Minta bantuan orang yang memiliki akses ke semuanya.",
+    pageOwnerExcluded:
+      "Tidak ada yang diubah. Di tempat ini, pemilik halaman itu, atau pemilik halaman yang ikut serta, tidak lagi dapat membukanya. Pilih tempat lain, atau minta pemiliknya melakukannya.",
     notFound: "Data ini sudah tidak ada. Muat ulang halaman untuk melihat keadaan terbaru.",
     unexpected: "Terjadi kesalahan pada server. Coba lagi nanti.",
     invalidEmail: "Masukkan alamat email yang valid, misalnya nama@example.com.",

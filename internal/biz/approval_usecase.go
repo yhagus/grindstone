@@ -27,16 +27,62 @@ type ApprovalUsecase struct {
 	Items WorkItemUsecase
 }
 
+// reviewedItem is a work item that the actor may view, for what they do with its approval requests.
+type reviewedItem struct {
+	item   WorkItem
+	actor  Actor
+	rights Decision
+	// changeable is false while the work item or its project is archived.
+	changeable bool
+}
+
+// openReviewedItem returns the work item with itemID, or NotFound unless the actor may view it.
+func openReviewedItem(ctx context.Context, r discussionPlaceReader, actor Actor, workspaceID, itemID string) (reviewedItem, error) {
+	i, err := r.WorkItem(ctx, workspaceID, strings.ToLower(itemID))
+	if err != nil {
+		return reviewedItem{}, err
+	}
+	reached, err := reachWorkItem(ctx, r, actor, i)
+	if err != nil {
+		return reviewedItem{}, err
+	}
+	d := reviewedItem{item: i, actor: actor, rights: reached.rights}
+	err = requireChangeable(ctx, r, i)
+	if errors.Is(err, ProjectArchived) || errors.Is(err, WorkItemArchived) {
+		return d, nil
+	}
+	d.changeable = err == nil
+	return d, err
+}
+
+// require returns Forbidden unless the change is permitted, and then ProjectArchived or
+// WorkItemArchived.
+func (d reviewedItem) require(ctx context.Context, r ProjectReader, permitted bool) error {
+	if !permitted {
+		return Forbidden
+	}
+	return requireChangeable(ctx, r, d.item)
+}
+
 // read opens the work item in a snapshot, for a member of the workspace.
-func (uc ApprovalUsecase) read(ctx context.Context, actor Actor, workspaceID, itemID string, take func(r WorkItemSnapshot, d discussion) error) error {
-	// A review needs the same of the work item as a discussion.
-	return CommentUsecase(uc).read(ctx, actor, workspaceID, itemID, take)
+func (uc ApprovalUsecase) read(ctx context.Context, actor Actor, workspaceID, itemID string, take func(r WorkItemSnapshot, d reviewedItem) error) error {
+	return uc.Items.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		d, err := openReviewedItem(ctx, r, actor, workspace.ID, itemID)
+		if err != nil {
+			return err
+		}
+		return take(r, d)
+	})
 }
 
 // change opens the work item for a change of its requests, and records a refused one with action. First it
 // ends the approvals of the work item that hold no longer although nothing ended them. That stays when
 // make refuses the change, which it has to do before it writes anything.
-func (uc ApprovalUsecase) change(ctx context.Context, actor Actor, action AuditAction, workspaceID, itemID, requestID string, make func(w WorkItemWriter, d discussion) error) error {
+func (uc ApprovalUsecase) change(ctx context.Context, actor Actor, action AuditAction, workspaceID, itemID, requestID string, make func(w WorkItemWriter, d reviewedItem) error) error {
 	details := map[string]any{"item_id": strings.ToLower(itemID)}
 	if requestID != "" {
 		details["request_id"] = strings.ToLower(requestID)
@@ -47,7 +93,7 @@ func (uc ApprovalUsecase) change(ctx context.Context, actor Actor, action AuditA
 		if err != nil {
 			return err
 		}
-		d, err := openDiscussion(ctx, w, actor, workspace.ID, itemID)
+		d, err := openReviewedItem(ctx, w, actor, workspace.ID, itemID)
 		if err != nil {
 			return err
 		}
@@ -69,10 +115,10 @@ func (uc ApprovalUsecase) change(ctx context.Context, actor Actor, action AuditA
 	return err
 }
 
-func (d discussion) requestsApprovals() bool { return d.rights.Allows(RequestApproval) }
+func (d reviewedItem) requestsApprovals() bool { return d.rights.Allows(RequestApproval) }
 
 // approvalRequest returns the request with id of the work item, or NotFound.
-func (d discussion) approvalRequest(ctx context.Context, r approvalReader, id string) (ApprovalRequest, error) {
+func (d reviewedItem) approvalRequest(ctx context.Context, r approvalReader, id string) (ApprovalRequest, error) {
 	found, err := r.ApprovalRequests(ctx, d.item.WorkspaceID, ApprovalQuery{IDs: []string{strings.ToLower(id)}})
 	if err != nil {
 		return ApprovalRequest{}, err
@@ -92,7 +138,7 @@ type approvalDetailReader interface {
 
 // approvalViewer shows the requests of one work item to one user.
 type approvalViewer struct {
-	discussion
+	reviewedItem
 	panel approvalPanel
 	// readsRoles is set when the user may know every role of the workspace.
 	readsRoles bool
@@ -100,7 +146,7 @@ type approvalViewer struct {
 	fields []CustomField
 }
 
-func (d discussion) approvalViewer(ctx context.Context, r approvalDetailReader) (approvalViewer, error) {
+func (d reviewedItem) approvalViewer(ctx context.Context, r approvalDetailReader) (approvalViewer, error) {
 	state, err := r.ActorWorkspaceAccess(ctx, d.actor, d.item.WorkspaceID)
 	if err != nil {
 		return approvalViewer{}, err
@@ -121,7 +167,7 @@ func (v approvalViewer) reached(r ApprovalRequest) ReachedApproval {
 }
 
 // withdraws reports whether the actor may withdraw r, whatever its state.
-func (d discussion) withdraws(r ApprovalRequest) bool {
+func (d reviewedItem) withdraws(r ApprovalRequest) bool {
 	return d.requestsApprovals() || r.askedBy(d.actor.UserID)
 }
 
@@ -173,7 +219,7 @@ func (v approvalViewer) invalidation(i *ApprovalInvalidation) *ReachedInvalidati
 }
 
 // approvalView returns the request with id as it is now.
-func (d discussion) approvalView(ctx context.Context, r interface {
+func (d reviewedItem) approvalView(ctx context.Context, r interface {
 	approvalReader
 	approvalDetailReader
 }, id string) (ReachedApproval, error) {
@@ -200,7 +246,7 @@ type ApprovalRequests struct {
 // Requests returns limit requests of the work item, the newest first, after the one with the ID after, or
 // from the newest one when that is empty. It returns UnknownCursor when after is no request of it.
 func (uc ApprovalUsecase) Requests(ctx context.Context, actor Actor, workspaceID, itemID, after string, limit int) (page ApprovalRequests, err error) {
-	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d discussion) error {
+	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d reviewedItem) error {
 		found, err := r.ApprovalRequests(ctx, d.item.WorkspaceID, ApprovalQuery{ItemID: d.item.ID, After: strings.ToLower(after), Limit: limit + 1})
 		if err != nil {
 			return err
@@ -229,7 +275,7 @@ func (uc ApprovalUsecase) Requests(ctx context.Context, actor Actor, workspaceID
 
 // Request returns the request with id of the work item.
 func (uc ApprovalUsecase) Request(ctx context.Context, actor Actor, workspaceID, itemID, id string) (found ReachedApproval, err error) {
-	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d discussion) error {
+	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d reviewedItem) error {
 		found, err = d.approvalView(ctx, r, id)
 		return err
 	})
@@ -239,7 +285,7 @@ func (uc ApprovalUsecase) Request(ctx context.Context, actor Actor, workspaceID,
 // Submissions returns limit submissions of the request with id with numbers below before, or the latest
 // ones when that is 0, the latest first, and whether there are more.
 func (uc ApprovalUsecase) Submissions(ctx context.Context, actor Actor, workspaceID, itemID, id string, before, limit int) (page []ReachedSubmission, more bool, err error) {
-	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d discussion) error {
+	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d reviewedItem) error {
 		request, err := d.approvalRequest(ctx, r, id)
 		if err != nil {
 			return err
@@ -277,7 +323,7 @@ type ApprovalReviewers struct {
 // Reviewers returns the roles that the actor can choose and limit of the people after offset. query is a
 // part of their name or address in any case. It needs RequestApproval.
 func (uc ApprovalUsecase) Reviewers(ctx context.Context, actor Actor, workspaceID, itemID, query string, offset, limit int) (offered ApprovalReviewers, err error) {
-	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d discussion) error {
+	err = uc.read(ctx, actor, workspaceID, itemID, func(r WorkItemSnapshot, d reviewedItem) error {
 		if !d.requestsApprovals() {
 			return Forbidden
 		}
@@ -312,7 +358,7 @@ type NewApproval struct {
 // met, ApprovalAlreadyMet, and ApprovalOpen while another request for the transition is pending.
 func (uc ApprovalUsecase) Create(ctx context.Context, actor Actor, workspaceID, itemID string, n NewApproval) (saved ReachedApproval, err error) {
 	n.FromStatusID, n.ToStatusID = strings.ToLower(n.FromStatusID), strings.ToLower(n.ToStatusID)
-	err = uc.change(ctx, actor, AuditApprovalRequest, workspaceID, itemID, "", func(w WorkItemWriter, d discussion) error {
+	err = uc.change(ctx, actor, AuditApprovalRequest, workspaceID, itemID, "", func(w WorkItemWriter, d reviewedItem) error {
 		if err := d.require(ctx, w, d.requestsApprovals()); err != nil {
 			return err
 		}
@@ -342,7 +388,7 @@ func (uc ApprovalUsecase) Create(ctx context.Context, actor Actor, workspaceID, 
 // newSubmission returns a pending submission of r by the actor, to which the caller gives the number and
 // the time. Its steps are those of the transition when that requires an approval, and otherwise steps or,
 // without any, the former ones.
-func (d discussion) newSubmission(ctx context.Context, w WorkItemWriter, r ApprovalRequest, steps []ApprovalStep) (ApprovalSubmission, error) {
+func (d reviewedItem) newSubmission(ctx context.Context, w WorkItemWriter, r ApprovalRequest, steps []ApprovalStep) (ApprovalSubmission, error) {
 	edge, err := w.TransitionBetween(ctx, r.WorkspaceID, r.From.ID, r.To.ID)
 	if errors.Is(err, NotFound) {
 		return ApprovalSubmission{}, UnavailableTransition
@@ -400,7 +446,7 @@ func (d discussion) newSubmission(ctx context.Context, w WorkItemWriter, r Appro
 }
 
 // submitted tells the history and the first reviewers about the latest submission of r, and returns r.
-func (uc ApprovalUsecase) submitted(ctx context.Context, w WorkItemWriter, d discussion, r ApprovalRequest) (ReachedApproval, error) {
+func (uc ApprovalUsecase) submitted(ctx context.Context, w WorkItemWriter, d reviewedItem, r ApprovalRequest) (ReachedApproval, error) {
 	if err := uc.Items.recordItemActivity(ctx, w, ApprovalRequested, d.item, d.actor, nil); err != nil {
 		return ReachedApproval{}, err
 	}
@@ -428,7 +474,7 @@ func (uc ApprovalUsecase) announce(ctx context.Context, w OutboxWriter, kind str
 // transition requires its own. It fails as Create
 // does, and nobody decides who requested or submitted it.
 func (uc ApprovalUsecase) Resubmit(ctx context.Context, actor Actor, workspaceID, itemID, id string, submission int, steps []ApprovalStep) (saved ReachedApproval, err error) {
-	err = uc.change(ctx, actor, AuditApprovalResubmit, workspaceID, itemID, id, func(w WorkItemWriter, d discussion) error {
+	err = uc.change(ctx, actor, AuditApprovalResubmit, workspaceID, itemID, id, func(w WorkItemWriter, d reviewedItem) error {
 		r, err := d.approvalRequest(ctx, w, id)
 		if err != nil {
 			return err
@@ -458,7 +504,7 @@ func (uc ApprovalUsecase) Resubmit(ctx context.Context, actor Actor, workspaceID
 // Withdraw ends the pending submission with that number without a result. It needs RequestApproval, or
 // to be who asked.
 func (uc ApprovalUsecase) Withdraw(ctx context.Context, actor Actor, workspaceID, itemID, id string, submission int) (saved ReachedApproval, err error) {
-	err = uc.change(ctx, actor, AuditApprovalWithdraw, workspaceID, itemID, id, func(w WorkItemWriter, d discussion) error {
+	err = uc.change(ctx, actor, AuditApprovalWithdraw, workspaceID, itemID, id, func(w WorkItemWriter, d reviewedItem) error {
 		r, err := d.approvalRequest(ctx, w, id)
 		if err != nil {
 			return err
@@ -501,7 +547,7 @@ func (uc ApprovalUsecase) Decide(ctx context.Context, actor Actor, workspaceID, 
 	if (n.Outcome == Reject) != (n.Reason != "") {
 		return ReachedApproval{}, MisplacedReason
 	}
-	err = uc.change(ctx, actor, AuditApprovalDecide, workspaceID, itemID, id, func(w WorkItemWriter, d discussion) error {
+	err = uc.change(ctx, actor, AuditApprovalDecide, workspaceID, itemID, id, func(w WorkItemWriter, d reviewedItem) error {
 		r, err := d.approvalRequest(ctx, w, id)
 		if err != nil {
 			return err
@@ -523,7 +569,7 @@ func (uc ApprovalUsecase) Decide(ctx context.Context, actor Actor, workspaceID, 
 }
 
 // requireDecision returns nil when the actor can make the decision about r now.
-func (d discussion) requireDecision(ctx context.Context, w WorkItemWriter, r ApprovalRequest, n NewDecision) error {
+func (d reviewedItem) requireDecision(ctx context.Context, w WorkItemWriter, r ApprovalRequest, n NewDecision) error {
 	latest := r.Latest
 	if n.Submission != latest.Number {
 		return ApprovalChanged
@@ -554,7 +600,7 @@ func (d discussion) requireDecision(ctx context.Context, w WorkItemWriter, r App
 
 // decided follows up the last decision of r, which was about the step: it closes the submission or opens
 // the next step.
-func (uc ApprovalUsecase) decided(ctx context.Context, w WorkItemWriter, d discussion, r ApprovalRequest, step int) error {
+func (uc ApprovalUsecase) decided(ctx context.Context, w WorkItemWriter, d reviewedItem, r ApprovalRequest, step int) error {
 	event, change := r.event(), ActivityKind("")
 	switch r.Latest.State {
 	case SubmissionPending:

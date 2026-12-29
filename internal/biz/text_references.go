@@ -15,7 +15,7 @@ import (
 )
 
 // The schemes of the links by which a Markdown text refers to a user and to an attachment of
-// its work item, as in [@Ada](mention:<user ID>).
+// its work item or page, as in [@Ada](mention:<user ID>).
 const (
 	mentionScheme    = "mention:"
 	attachmentScheme = "attachment:"
@@ -215,34 +215,35 @@ type textReferenceReader interface {
 	// StaffNames returns those of the users with ids who are members of the workspace with an
 	// enabled Staff identity, by name.
 	StaffNames(ctx context.Context, workspaceID string, ids []string) ([]NamedReference, error)
-	// Attachments returns the complete files of the work item, the newest first.
-	Attachments(ctx context.Context, workspaceID, itemID string) ([]Attachment, error)
+	// Attachments is that of attachmentReader.
+	Attachments(ctx context.Context, workspaceID string, owner AttachmentOwner) ([]Attachment, error)
 }
 
-// mentionable returns those of the users with ids, by name, who can view i.
-func mentionable(ctx context.Context, r textReferenceReader, i WorkItem, ids []string) ([]NamedReference, error) {
+// mentionable returns those of the users with ids, by name, who can view in.
+func mentionable(ctx context.Context, r textReferenceReader, in placeOfTexts, ids []string) ([]NamedReference, error) {
 	ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool { _, valid := canonicalID(id); return !valid })
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	people, err := r.StaffNames(ctx, i.WorkspaceID, ids)
+	people, err := r.StaffNames(ctx, in.within(), ids)
 	if err != nil || len(people) == 0 {
 		return nil, err
 	}
-	state, err := r.WorkspaceAccess(ctx, i.WorkspaceID)
+	state, err := r.WorkspaceAccess(ctx, in.within())
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(people, func(p NamedReference) bool { return !state.DecideOn(p.ID, i.resource()).Allows(ViewWorkItem) }), nil
+	return slices.DeleteFunc(people, func(p NamedReference) bool { return !in.viewableBy(state, p.ID) }), nil
 }
 
-// attachedAmong returns the complete files of i with ids. A work item that is not stored yet has
+// attachedAmong returns the complete files of in with ids. A work item that is not stored yet has
 // none.
-func attachedAmong(ctx context.Context, r textReferenceReader, i WorkItem, ids []string) ([]NamedReference, error) {
-	if len(ids) == 0 || i.ID == "" {
+func attachedAmong(ctx context.Context, r textReferenceReader, in placeOfTexts, ids []string) ([]NamedReference, error) {
+	owner := in.attachmentOwner()
+	if len(ids) == 0 || owner.ID == "" {
 		return nil, nil
 	}
-	files, err := r.Attachments(ctx, i.WorkspaceID, i.ID)
+	files, err := r.Attachments(ctx, in.within(), owner)
 	if err != nil {
 		return nil, err
 	}
@@ -258,13 +259,13 @@ func attachedAmong(ctx context.Context, r textReferenceReader, i WorkItem, ids [
 // resolvedReferences are the references that lead somewhere now, with present names.
 type resolvedReferences struct{ mentions, attachments []NamedReference }
 
-// resolve returns what of refs leads to somebody who can view i and to a complete file of i.
-func (refs textReferences) resolve(ctx context.Context, r textReferenceReader, i WorkItem) (resolvedReferences, error) {
-	mentions, err := mentionable(ctx, r, i, refs.mentions)
+// resolve returns what of refs leads to somebody who can view in and to a complete file of it.
+func (refs textReferences) resolve(ctx context.Context, r textReferenceReader, in placeOfTexts) (resolvedReferences, error) {
+	mentions, err := mentionable(ctx, r, in, refs.mentions)
 	if err != nil {
 		return resolvedReferences{}, err
 	}
-	attachments, err := attachedAmong(ctx, r, i, refs.attachments)
+	attachments, err := attachedAmong(ctx, r, in, refs.attachments)
 	return resolvedReferences{mentions, attachments}, err
 }
 
@@ -289,8 +290,8 @@ func (e RefusedReferences) Unwrap() error { return UnavailableReference }
 
 // require returns RefusedReferences about field unless all of refs lead somewhere, as resolve
 // tells.
-func (refs textReferences) require(ctx context.Context, r textReferenceReader, i WorkItem, field string) error {
-	found, err := refs.resolve(ctx, r, i)
+func (refs textReferences) require(ctx context.Context, r textReferenceReader, in placeOfTexts, field string) error {
+	found, err := refs.resolve(ctx, r, in)
 	if err != nil {
 		return err
 	}

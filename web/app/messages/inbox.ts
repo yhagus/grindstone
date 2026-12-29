@@ -91,6 +91,9 @@ export const inboxMessages = defineMessages({
       assigned_comment: (actor: string) => `${actor} assigned a comment to you`,
       mentionInComment: (actor: string) => `${actor} mentioned you in a comment`,
       mentionInDescription: (actor: string) => `${actor} mentioned you in the description`,
+      mentionOnPage: (actor: string) => `${actor} mentioned you on this page`,
+      /** Without anybody who is known to have done it. */
+      mentioned: "You are mentioned on this page",
       reply: (actor: string) => `${actor} replied in a thread`,
       status: (actor: string, before: string, after: string) =>
         `${actor} changed the status from ${before} to ${after}`,
@@ -115,6 +118,9 @@ export const inboxMessages = defineMessages({
       started: "You get the updates of this work item in your inbox.",
       stopped:
         "You no longer get the updates of this work item. Assignments and mentions still arrive.",
+      startedPage: "You get the news of the discussion of this page in your inbox.",
+      stoppedPage:
+        "You no longer get the news of the discussion of this page. Assignments and mentions still arrive.",
     },
   },
   id: {
@@ -203,6 +209,8 @@ export const inboxMessages = defineMessages({
       assigned_comment: (actor: string) => `${actor} menugaskan komentar kepada Anda`,
       mentionInComment: (actor: string) => `${actor} menyebut Anda dalam komentar`,
       mentionInDescription: (actor: string) => `${actor} menyebut Anda dalam deskripsi`,
+      mentionOnPage: (actor: string) => `${actor} menyebut Anda di halaman ini`,
+      mentioned: "Anda disebut di halaman ini",
       reply: (actor: string) => `${actor} membalas di sebuah utas`,
       status: (actor: string, before: string, after: string) =>
         `${actor} mengubah status dari ${before} menjadi ${after}`,
@@ -226,6 +234,9 @@ export const inboxMessages = defineMessages({
       started: "Pembaruan item kerja ini masuk ke kotak masuk Anda.",
       stopped:
         "Anda tidak lagi menerima pembaruan item kerja ini. Penugasan dan sebutan tetap masuk.",
+      startedPage: "Kabar diskusi halaman ini masuk ke kotak masuk Anda.",
+      stoppedPage:
+        "Anda tidak lagi menerima kabar diskusi halaman ini. Penugasan dan sebutan tetap masuk.",
     },
   },
 });

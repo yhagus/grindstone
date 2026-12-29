@@ -27,11 +27,13 @@ export const trashMessages = defineMessages({
       submit: "Restore",
       title: (name: string) => `Restore ${name} to another place`,
       parentUnavailable:
-        "It was not restored, because the folder that it was in is in the Trash too or gone. Choose another place in the project.",
+        "It was not restored, because what it was in is in the Trash too or gone. Choose another place in the project.",
       parentClosed:
-        "It was not restored, because the folder that it was in is closed to you now or gone. Choose another place in the project.",
+        "It was not restored, because what it was in is closed to you now or gone. Choose another place in the project.",
       parentForbidden:
         "It was not restored, because you may not put it back where it was. Choose another place in the project.",
+      sharingNeeded:
+        "When other people could open the page there than before, only somebody who may share it can restore it there.",
       place: "Restore to",
       placeUnavailable: "This place is gone or closed to you now. Choose another one.",
       placeForbidden: "You may not restore it to this place. Choose another one.",
@@ -48,13 +50,15 @@ export const trashMessages = defineMessages({
       submit: "Delete for good",
       question: {
         project: (name: string) =>
-          `Delete the project ${name} for good? All its folders and lists go with it, also those that were deleted earlier and those that you cannot see. Nothing can bring them back.`,
+          `Delete the project ${name} for good? All its folders, lists and pages go with it, also those that were deleted earlier and those that you cannot see. Nothing can bring them back.`,
         folder: (name: string) =>
           `Delete the folder ${name} for good? Everything in it goes with it, also what was deleted there earlier and what you cannot see. Nothing can bring it back.`,
         list: (name: string) =>
           `Delete the list ${name} for good? Everything in it goes with it. Nothing can bring it back.`,
         work_item: (name: string) =>
           `Delete ${name} for good? The sub-items that went to the Trash with it go too, with their values and history. Nothing can bring them back. Sub-items that were deleted separately stay in the Trash.`,
+        page: (name: string) =>
+          `Delete the page ${name} for good? All pages below it go with it, also those that you cannot see. Nothing can bring them back.`,
       },
     },
     retention: {
@@ -103,11 +107,13 @@ export const trashMessages = defineMessages({
       submit: "Pulihkan",
       title: (name: string) => `Pulihkan ${name} ke tempat lain`,
       parentUnavailable:
-        "Ini belum dipulihkan, karena folder yang memuatnya juga ada di Sampah atau sudah tidak ada. Pilih tempat lain di proyeknya.",
+        "Ini belum dipulihkan, karena tempat asalnya juga ada di Sampah atau sudah tidak ada. Pilih tempat lain di proyeknya.",
       parentClosed:
-        "Ini belum dipulihkan, karena folder yang memuatnya sekarang tertutup bagi Anda atau sudah tidak ada. Pilih tempat lain di proyeknya.",
+        "Ini belum dipulihkan, karena tempat asalnya sekarang tertutup bagi Anda atau sudah tidak ada. Pilih tempat lain di proyeknya.",
       parentForbidden:
         "Ini belum dipulihkan, karena Anda tidak boleh mengembalikannya ke tempat semula. Pilih tempat lain di proyeknya.",
+      sharingNeeded:
+        "Jika orang yang dapat membuka halaman itu di sana berbeda dari sebelumnya, hanya orang yang boleh membagikannya yang dapat memulihkannya ke sana.",
       place: "Pulihkan ke",
       placeUnavailable:
         "Tempat ini sekarang sudah tidak ada atau tertutup bagi Anda. Pilih tempat lain.",
@@ -125,13 +131,15 @@ export const trashMessages = defineMessages({
       submit: "Hapus permanen",
       question: {
         project: (name: string) =>
-          `Hapus proyek ${name} secara permanen? Semua folder dan daftarnya ikut terhapus, juga yang sudah dihapus sebelumnya dan yang tidak dapat Anda lihat. Tidak ada cara untuk mengembalikannya.`,
+          `Hapus proyek ${name} secara permanen? Semua folder, daftar, dan halamannya ikut terhapus, juga yang sudah dihapus sebelumnya dan yang tidak dapat Anda lihat. Tidak ada cara untuk mengembalikannya.`,
         folder: (name: string) =>
           `Hapus folder ${name} secara permanen? Semua isinya ikut terhapus, juga yang sudah dihapus sebelumnya dan yang tidak dapat Anda lihat. Tidak ada cara untuk mengembalikannya.`,
         list: (name: string) =>
           `Hapus daftar ${name} secara permanen? Semua isinya ikut terhapus. Tidak ada cara untuk mengembalikannya.`,
         work_item: (name: string) =>
           `Hapus ${name} secara permanen? Subitem yang masuk ke Sampah bersamanya ikut terhapus, beserta nilai dan riwayatnya. Tidak ada cara untuk mengembalikannya. Subitem yang dihapus secara terpisah tetap ada di Sampah.`,
+        page: (name: string) =>
+          `Hapus halaman ${name} secara permanen? Semua halaman di bawahnya ikut terhapus, juga yang tidak dapat Anda lihat. Tidak ada cara untuk mengembalikannya.`,
       },
     },
     retention: {

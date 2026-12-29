@@ -9,7 +9,7 @@ import (
 // TestApprovalEnforcementUpgrade takes reviews from before transitions could require them through the
 // migration, and its rollback with a required one, an invalidated one and one that is used up.
 func TestApprovalEnforcementUpgrade(t *testing.T) {
-	const migration = "00034_approval_enforcement.sql"
+	const migration = "00039_approval_enforcement.sql"
 	startUpgrade(t, "admin@example.test", adminPassword)
 	migrate := olderMigrations(t, migration)
 	rollBack := migrateAll(t, migration)

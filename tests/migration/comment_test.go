@@ -45,6 +45,7 @@ type commentThread struct {
 	IsPinned, CanPin, CanResolve bool
 	ResolvedAt                   *time.Time
 	ResolvedBy                   *person
+	Passage                      *passage
 }
 
 type commentThreads struct {
@@ -98,7 +99,16 @@ func testComments(t *testing.T) {
 	t.Run("live", func(t *testing.T) { testLiveComments(t, a) })
 }
 
-func (s team) commentPath(itemID, rest string) string { return s.path("work-items/" + itemID + rest) }
+// onPage names a page for the helpers of discussions, which otherwise take the ID of a work item.
+func onPage(p wikiPage) string { return "pages/" + p.ID }
+
+// commentPath returns a path below the work item with the ID, or below the page that onPage names.
+func (s team) commentPath(subject, rest string) string {
+	if !strings.HasPrefix(subject, "pages/") {
+		subject = "work-items/" + subject
+	}
+	return s.path(subject + rest)
+}
 
 // say asks for a comment of the owner of token, in the thread with threadID unless that is empty.
 func (s team) say(t *testing.T, token, itemID, threadID, body string, status int, code string) (comment, []byte) {

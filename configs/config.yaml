@@ -21,6 +21,22 @@ OUTBOX_DISPATCH_INTERVAL: 1s
 TRASH_CLEANUP_INTERVAL: 1h
 REMINDER_DISPATCH_INTERVAL: 1s
 NOTIFICATION_INTERVAL: 1m
+# What the document of one page can hold, with its formatting.
+PAGE_MAX_SIZE_KB: 2048
+# Messages of one connection to a page: edits and moves of the cursor.
+PAGE_MESSAGE_LIMIT: 600/10s
+PAGE_COMPACT_AFTER: 500
+PAGE_UPKEEP_INTERVAL: 2s
+# An automatic version of a page follows an edit after this time, or before after so many edits.
+PAGE_VERSION_AFTER: 10m
+PAGE_VERSION_AFTER_EDITS: 2000
+PAGE_VERSION_INTERVAL: 1m
+# Exports of pages: how many a server writes at once, the size of one file, and the
+# images for it: their bytes together and the pixels of each.
+PAGE_EXPORT_CONCURRENCY: 2
+PAGE_EXPORT_MAX_MB: 50
+PAGE_EXPORT_IMAGES_MB: 50
+PAGE_EXPORT_IMAGE_MEGAPIXELS: 25
 # local runs without a mail server: no mail is sent, registration is
 # closed and administrators invite new users.
 MAIL_MODE: smtp

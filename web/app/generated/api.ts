@@ -1244,6 +1244,679 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/page-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists templates by name. With a parentKind and a parentId those of the workspace and of its project, for whoever may create pages there. Fails as the creation of a page there does. Without them those that the caller manages, with workspace.update in the workspace or project.update in a project. */
+        get: operations["PageTemplateService_ListPageTemplates"];
+        put?: never;
+        /** @description Adds a template for the pages of a project, which needs project.update there, or of the workspace, which needs workspace.update. With a pageId it gets a copy of what is on that page now, with files of its own, and otherwise it is empty. Whoever may create a page then can read the copy, also when they may not view that page. Fails with 400 VALIDATION_FAILED on pageId unless the caller can open the page, and on name for the 101st template of the project or workspace, and with 409 PROJECT_ARCHIVED. */
+        post: operations["PageTemplateService_CreatePageTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes the template. Pages from it stay. Fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["PageTemplateService_DeletePageTemplate"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. A pageId replaces the content with a copy of what is on that page now, and content with another document, which can use the files that the template has. Pages from the template stay as they are. Fails with 400 VALIDATION_FAILED on pageId unless the caller can open the page, on content for one that the editor cannot show, for one that is larger than PAGE_MAX_SIZE_KB and for one beside a pageId, with 409 PAGE_TEMPLATE_CHANGED when the template changed after the edit started, and with 409 PROJECT_ARCHIVED. */
+        patch: operations["PageTemplateService_UpdatePageTemplate"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}/attachments/{attachmentId}/download-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Answers with a link for the bytes of a file to which the template refers, as that of a page does. Give the parentKind and parentId of the page to create, or neither for a template that the caller manages. */
+        post: operations["PageTemplateService_CreatePageTemplateDownloadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/page-templates/{templateId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reads what pages from the template start with, and names what that refers to as the references of a page do. Give the parentKind and parentId of the page to create, or neither to read a template that the caller manages. Answers 404 NOT_FOUND for a template that the list for the same parent lacks. */
+        get: operations["PageTemplateService_GetPageTemplateContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/page-version-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How many days the workspace keeps page versions without a name. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["PageVersionService_GetPageVersionSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes how many days the workspace keeps page versions without a name, after a later one replaced them as the latest. It counts for existing versions too. The latest version and those with a name stay. Needs workspace.update in the whole workspace. */
+        patch: operations["PageVersionService_UpdatePageVersionSettings"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Finds the pages that the caller may view by a part of their title or of the text on them, in the order of the titles, wherever they are. The text is a few seconds behind what people write. The total counts no others. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["PageService_ListPages"];
+        put?: never;
+        /** @description Creates a page that the caller owns, last among those with the same parent, which is a project, a folder or another page. Needs page.view and page.create there. With a templateId the page starts with a copy of the template and files of its own, and later changes of one do not reach the other. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, on templateId unless the template belongs to the workspace or to the project of the page, and with 409 PROJECT_ARCHIVED in an archived project. */
+        post: operations["PageService_CreatePage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows a page at its permanent address, with its present ancestors. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one. */
+        get: operations["PageService_GetPage"];
+        put?: never;
+        post?: never;
+        /**
+         * DeletePage takes the pages below along that are not in the Trash yet.
+         * @description Moves the page to the Trash with everything below it. What was in the Trash before stays a deletion of its own. Needs page.delete on the page, and fails with 409 PAGE_HIDDEN_SUB_PAGES when the caller may not view or not delete one of the pages below.
+         */
+        delete: operations["TrashService_DeletePage"];
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. Needs page.edit. Fails with 409 PAGE_CHANGED when the page changed after the edit started, and with 409 PROJECT_ARCHIVED. */
+        patch: operations["PageService_UpdatePage"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the completed files of a page, the newest first. Needs page.view. limits tell what the next upload has to respect, and are absent unless canAdd is true and the installation has object storage. Answers 404 NOT_FOUND for a page that the caller may not view. */
+        get: operations["PageAttachmentService_ListPageAttachments"];
+        put?: never;
+        /** @description Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and then confirm the attachment. Nobody sees it before that. Needs page.edit or page.comment, and attachment.create too unless the audience of a private or restricted page decides. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file that the limits rule out, with 409 ATTACHMENT_LIMIT when the page has 200 files or, without page.edit, 100 from people who may not edit it now, with 409 ATTACHMENT_QUOTA_EXCEEDED when the workspace has no room, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage. */
+        post: operations["PageAttachmentService_CreatePageAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Ends an upload of the caller that is not complete, frees its room at once and removes what was sent. A repeated call changes nothing. Needs page.view alone. Answers 404 NOT_FOUND for the upload of somebody else or for another page, and for one that ended and was cleaned up. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503 SERVICE_UNAVAILABLE without object storage. */
+        delete: operations["PageAttachmentService_CancelPageUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Completes an upload after checking what arrived. A second confirmation answers with the same file and changes nothing. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another page. Fails with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409 ATTACHMENT_MISMATCH for another size or type, which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE when the object storage does not answer. */
+        post: operations["PageAttachmentService_ConfirmPageAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/download-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Answers with a link for the bytes of a completed file, under its name. The link takes requests for 60 seconds at most, and a transfer that started by then may finish. Needs page.view now. Answers 404 NOT_FOUND for a file that is not complete or belongs to another page, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not answer and when it lacks the bytes. */
+        post: operations["PageAttachmentService_CreatePageDownloadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/attachments/{attachmentId}/upload-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Answers with another link for an upload of the caller that is not complete, to try a transfer again. The reservation still ends at expiresAt. Needs what the reservation needs, and answers 404 NOT_FOUND for the upload of somebody else or for another page. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409 ATTACHMENT_EXPIRED after the end of the reservation, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage. */
+        post: operations["PageAttachmentService_RenewPageUploadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comment-threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the discussion of a page: the pinned threads first, and otherwise the newest first, each with its 5 latest replies. A thread about a selected text has a passage, which tells where that text is now. Needs page.view. canComment and the other rights take into account that nothing changes while the project is archived. Answers 404 NOT_FOUND for a page that the caller may not view. */
+        get: operations["PageCommentService_ListPageCommentThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * CreatePageComment starts a thread or replies in one.
+         * @description Starts a thread, or replies in the one of threadId. passage makes a new thread be about a selected text, which it follows while the page changes. Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on body when it mentions somebody who cannot view the page or refers to something else than a completed file of it, on threadId for something else than the start of a thread there, on passage when the stored page has no text between the two positions or 500 threads are about a text of the page, and with 409 PROJECT_ARCHIVED.
+         */
+        post: operations["PageCommentService_CreatePageComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a comment with its text and reactions. The replies in its thread stay below an empty comment with isDeleted, which goes with the last of them. Needs what an edit needs. Fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["PageCommentService_DeletePageComment"];
+        options?: never;
+        head?: never;
+        /** @description Gives a comment another body. Needs page.comment for one's own comment, and for any other comment.moderate in the folder or project, page.delete on a private or restricted page, or to own the page. References that the body had already may stay. Fails with 409 COMMENT_CHANGED when the body changed after the edit started, and otherwise as the creation does. */
+        patch: operations["PageCommentService_UpdatePageComment"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * AssignPageComment asks one person to follow a comment up, instead of whoever was asked before.
+         * @description Asks one person to follow the comment up, instead of whoever was asked before, and tells them in their inbox. They follow the page then, unless they stopped. Repeating it changes nothing. Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on userId for anybody but a member with an enabled Staff identity who may view the page, without telling why, and with 409 PROJECT_ARCHIVED.
+         */
+        put: operations["PageCommentService_AssignPageComment"];
+        post?: never;
+        /** @description Ends the assignment of a comment. Without one it changes nothing. Needs page.view and page.comment. Fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["PageCommentService_UnassignPageComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/assignment/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * CompletePageCommentAssignment says that the follow-up is done, whatever becomes of the thread.
+         * @description Marks the assignment of a comment as done. The thread and the notification stay as they are. Repeating it changes nothing. Needs page.view, and page.comment or to be the assignee. Answers 404 NOT_FOUND for a comment without an assignment. Fails with 409 PROJECT_ARCHIVED.
+         */
+        put: operations["PageCommentService_CompletePageCommentAssignment"];
+        post?: never;
+        /** @description Opens a completed assignment again. Repeating it changes nothing. Needs what completing needs, and fails like that. */
+        delete: operations["PageCommentService_ReopenPageCommentAssignment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Puts a thread before those that are not pinned. Repeating it changes nothing. Needs comment.moderate in the folder or project, page.delete on a private or restricted page, or to own the page. Answers 404 NOT_FOUND for a reply and a deleted comment. Fails with 409 PROJECT_ARCHIVED. */
+        put: operations["PageCommentService_PinPageCommentThread"];
+        post?: never;
+        /** @description Puts a pinned thread back among the others. Repeating it changes nothing. Needs what pinning needs, and fails like that. */
+        delete: operations["PageCommentService_UnpinPageCommentThread"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/reactions/{reaction}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Adds a reaction of the caller to a comment. Repeating it changes nothing. Needs page.view and page.comment. Fails with 409 PROJECT_ARCHIVED. */
+        put: operations["PageCommentService_AddPageCommentReaction"];
+        post?: never;
+        /** @description Takes a reaction of the caller away. Repeating it changes nothing. Needs what adding it needs, and fails like that. */
+        delete: operations["PageCommentService_RemovePageCommentReaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists replies of a thread, the oldest first. previousCursor of a page leads to the ones before it, and nextCursor to the ones after it. Needs page.view. Answers 404 NOT_FOUND for a comment that did not start a thread. */
+        get: operations["PageCommentService_ListPageCommentReplies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Marks a thread as resolved. Repeating it changes nothing. The thread still takes replies. Needs page.comment for a thread that the caller started, and for any other comment.moderate in the folder or project, page.delete on a private or restricted page, or to own the page. Fails with 409 PROJECT_ARCHIVED. */
+        put: operations["PageCommentService_ResolvePageCommentThread"];
+        post?: never;
+        /** @description Opens a resolved thread again. Repeating it changes nothing. Needs what resolving needs, and fails like that. */
+        delete: operations["PageCommentService_ReopenPageCommentThread"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/thread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetPageCommentThread shows the thread of any comment, with the replies around it.
+         * @description Shows the thread of a comment: with up to 10 replies on each side of the comment when it is a reply, and with the latest replies when it started the thread. Needs page.view.
+         */
+        get: operations["PageCommentService_GetPageCommentThread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comments/{commentId}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ConvertPageComment creates a work item from a comment, once for each conversion key.
+         * @description Creates a work item from a comment and links the two. Needs page.view, page.comment there or to be the assignee, and everything that the creation of a work item needs in the list, whose checks and failures apply. Without a description the new work item gets the body of the comment, which needs work_item.edit_field for the description. A reference that leads nowhere at the new work item, such as one to a file, becomes its label. Repeating the request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Another key creates another work item. The assignment, the thread and the notifications stay as they are, and a failure changes nothing. Fails with 409 PROJECT_ARCHIVED for the page as well.
+         */
+        post: operations["PageCommentService_ConvertPageComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Says block by block what changed from one version to another, or to the page as it is now, and word by word within a changed text. Tables, lists and other nested blocks are compared inside. references names what either state refers to, as far as the caller may see it now. Needs page.view. Very long pages that differ much get a simplified answer. */
+        get: operations["PageVersionService_ComparePageVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
+         * @description Reads what is on a page, with every edit that an editor was told is stored. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one. Edits go through the WebSocket at the same address with /live in place of /content, which README.md describes.
+         */
+        get: operations["PageService_GetPageContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ExportPage writes the present content of the page into a file. Over HTTP the reply is the file itself.
+         * @description Downloads the page as a file, with every edit that an editor was told is stored. The reply is the file and not JSON. Its name follows the title and is in Content-Disposition. What the page refers to is named as far as the caller may know it now, and everything else is only "(not available)". The words that the file adds are in the language that the caller chose, or in that of Accept-Language. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, 409 PAGE_EXPORT_TOO_LARGE for a file beyond the limits of the installation, and 503 PAGE_EXPORT_BUSY while others are being written: try again after the seconds in Retry-After.
+         */
+        get: operations["PageService_ExportPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/mentionable-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListMentionableMembers finds the members who can view the page now, whom its text and its comments can name.
+         * @description Lists the members whom the text and the comments of the page can mention, and to whom a comment there can be assigned, by name: those with an enabled Staff identity who can view the page now. Needs page.comment or page.edit. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one.
+         */
+        get: operations["PageService_ListMentionableMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Moves a page with everything below it to a place in the same workspace, also in another project. It keeps its ID, its visibility and the people selected for it. While it inherits, it follows the audience at the new place. Needs page.edit, page.view and page.create at another parent, and page.share when others can view it there, or not all who could. Then nobody can get more than the caller holds, or it fails with 403 DELEGATION_EXCEEDED, and with 409 PAGE_OWNER_EXCLUDED when somebody else could not view a page of theirs any more, this one or one below. Fails with 400 VALIDATION_FAILED on parentId unless the caller can open the parent, with 409 MOVE_INTO_DESCENDANT when that is the page itself or below it, with 409 PAGE_CHANGED when the page changed after the move started or beforeId is no page there that the caller may view, and with 409 PROJECT_ARCHIVED. */
+        post: operations["PageService_MovePage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/passages/{passageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GetPagePassage tells where the text is to which a thread or a work item refers.
+         * @description Tells where a text of the page is now, to which a thread or a work item refers. Needs page.view. Answers 404 NOT_FOUND for the ID of a thread about the whole page.
+         */
+        get: operations["PageCommentService_GetPagePassage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
+         * @description Names what the page refers to: the people mentioned, pages, work items, and the files of images, videos and file blocks, each once in the order of the content. The content itself holds only their IDs. available tells whether the caller may see it now. A person is available while they can open the page. For everything else there is no name, also when nothing has the ID. A reference gives nobody access. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view.
+         */
+        get: operations["PageService_ListPageReferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows who can open the page. Needs page.share. */
+        get: operations["PageService_GetPageSharing"];
+        /** @description Chooses who can open the page, and with it every page below that inherits. An inherited page follows the page above it, and the roles when none above chose its audience. A private one is for its owner, who alone can make it private. A restricted one is for its owner and the people selected, whatever roles they or others have. Needs page.share. Somebody else than the owner who restricts the page without selecting themselves keeps what they hold. Fails with 400 VALIDATION_FAILED on people unless each is a member with an enabled Staff identity, is named once and the page gets restricted, with 403 DELEGATION_EXCEEDED when anybody would get more than the caller holds, with 409 PAGE_CHANGED when the page changed after the edit started, and with 409 PROJECT_ARCHIVED. */
+        put: operations["PageService_SharePage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Tells whether the caller follows the page. Needs page.view. */
+        get: operations["PageCommentService_GetPageSubscription"];
+        /** @description Gives the caller the news of the discussion of a page in their inbox. Whoever creates the page, comments on it, is assigned to a comment or is mentioned there follows it already, unless they stopped. Repeating it changes nothing. Needs page.view. */
+        put: operations["PageCommentService_FollowPage"];
+        post?: never;
+        /** @description Ends the news and replies of a page for the caller, until they follow it again. Assignments and mentions still arrive. Repeating it changes nothing. Needs page.view. */
+        delete: operations["PageCommentService_UnfollowPage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the versions of a page, the latest first. Needs page.view, like everything that reads versions. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one. A version has a name, repeats an earlier one, or was made by the application some time after an edit. authors wrote on the page since the version before. */
+        get: operations["PageVersionService_ListPageVersions"];
+        put?: never;
+        /**
+         * CreatePageVersion names what is on the page now.
+         * @description Names what is on the page now, with every edit that an editor was told is stored. The latest version gets the name when it holds the same, and a new one otherwise. A repeated request changes nothing. Needs page.edit. Fails with 409 PAGE_VERSION_NAMED when the latest version holds the same under another name, and with 409 PROJECT_ARCHIVED.
+         */
+        post: operations["PageVersionService_CreatePageVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows a version with what was on the page. references names what that refers to, as far as the caller may see it now. A file that the page no longer shows is still there. Needs page.view. */
+        get: operations["PageVersionService_GetPageVersion"];
+        put?: never;
+        post?: never;
+        /** @description Removes a version for good. The page and its other versions stay as they are. Needs page.delete. Fails with 409 PROJECT_ARCHIVED. */
+        delete: operations["PageVersionService_DeletePageVersion"];
+        options?: never;
+        head?: never;
+        /** @description Gives a version another name, or takes it away with an empty one. Its retention begins then, unless it is the latest. Needs page.edit. Fails with 409 PROJECT_ARCHIVED. */
+        patch: operations["PageVersionService_UpdatePageVersion"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/versions/{versionId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * RestorePageVersion makes the content of a version current, as one more change of the page.
+         * @description Makes the content of a version current, as one more change that everybody who has the page open receives. Answers with the new version that holds it. What was on the page before stays as the version before that. A page that has the content already stays as it is, so a repeated request answers as the first one did. Needs page.edit. Fails with 409 PAGE_CHANGED when the page has another revision than the given one, with 409 PAGE_VERSION_UNUSABLE when a page cannot hold the content any more, and with 409 PROJECT_ARCHIVED.
+         */
+        post: operations["PageVersionService_RestorePageVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * CreatePageWorkItem creates a work item from a selected text of the page, once for each conversion key.
+         * @description Creates a work item from a selected text of the page, which leads back from the work item to the page while the reader may view that. Needs page.view and everything that the creation of a work item needs in the list, whose checks and failures apply. The page and its text stay as they are. A reference in the description that leads nowhere at the new work item becomes its label. Repeating the request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Fails with 400 VALIDATION_FAILED on passage when the stored page has no text between the two positions or 500 work items came from a text of the page.
+         */
+        post: operations["PageCommentService_CreatePageWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/permissions": {
         parameters: {
             query?: never;
@@ -1807,6 +2480,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/recent-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the pages that the caller opened, the latest first. Nobody else sees them, and those that the caller may not view now are left out. */
+        get: operations["PageService_ListRecentPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/recent-pages/{pageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * VisitPage remembers for the caller alone that they opened the page.
+         * @description Remembers for the caller alone that they opened the page now. Answers 404 NOT_FOUND for a page that they may not view.
+         */
+        put: operations["PageService_VisitPage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/relationship-kinds": {
         parameters: {
             query?: never;
@@ -1856,7 +2566,7 @@ export interface paths {
          */
         get: operations["ReminderService_ListReminders"];
         put?: never;
-        /** @description Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that it repeats the first counts. source names a work item that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with 400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source. */
+        /** @description Reminds the caller at a local time of a time zone, in their inbox. A time that a clock change skips counts as much later as the clock moves, and of one that it repeats the first counts. source names a work item or a page that the caller may view, or a comment of it. Neither changes, and nobody learns of the reminder. Fails with 400 VALIDATION_FAILED on localTime when the date does not exist or the moment is over, on timeZone and on source. */
         post: operations["ReminderService_CreateReminder"];
         delete?: never;
         options?: never;
@@ -2104,7 +2814,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see. A work item returns to its list with the sub-items that went with it, and needs work_item.delete on each and work_item.create at their lists. It fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller lacks one of these, or the view, on a sub-item, and with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash. */
+        /** @description Brings back everything that one deletion took, with its IDs, order and roles, and nothing that was deleted separately. A folder or list returns to its former place, or becomes the last in parentId. Needs the permission to delete it there, and to create it at the parent. Fails with 409 RESTORE_PARENT_UNAVAILABLE when the parent is in the Trash, so that the caller can name another one, with 409 PROJECT_ARCHIVED in an archived project, and with 400 VALIDATION_FAILED on parentId unless that is a folder of the same project that the caller may see. A work item returns to its list with the sub-items that went with it, and needs work_item.delete on each and work_item.create at their lists. It fails with 409 WORK_ITEM_HIDDEN_SUB_ITEMS when the caller lacks one of these, or the view, on a sub-item, and with 409 RESTORE_PARENT_UNAVAILABLE while the list of one of them is in the Trash. A page can return to a folder or another page of its project. That needs page.share when others can view it there, or not all who could, and fails with 409 PAGE_OWNER_EXCLUDED as a move does. */
         post: operations["TrashService_RestoreDeletion"];
         delete?: never;
         options?: never;
@@ -2119,7 +2829,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. Answers 404 NOT_FOUND to anyone who is not a member. */
+        /** @description Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the caller may not view is left out, or has pathOnly when it leads to one that they may. Answers 404 NOT_FOUND to anyone who is not a member. */
         get: operations["TreeService_GetTree"];
         put?: never;
         post?: never;
@@ -3746,7 +4456,7 @@ export interface components {
             estimateId?: string;
         };
         CommentServiceCreateCommentBody: {
-            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text. */
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text. */
             body: string;
             /**
              * Format: uuid
@@ -3760,7 +4470,7 @@ export interface components {
              * @description The updatedAt of the comment that the edit started from. Send it exactly as received.
              */
             updatedAt: string;
-            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text. */
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text. */
             body: string;
         };
         CommentViewConvertedItem: {
@@ -3900,7 +4610,7 @@ export interface components {
         };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -4160,19 +4870,6 @@ export interface components {
             favorites?: components["schemas"]["v1Favorites"];
             expandedBranches?: components["schemas"]["v1BranchIds"];
         };
-        /** @description Ancestor is the project or a folder that contains the node. */
-        NodeViewAncestor: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            kind: "project" | "folder";
-            /** @description Whether the caller may know no more than its place. */
-            pathOnly: boolean;
-            /** @description Absent for a path. */
-            name?: string;
-            /** @description Absent for a path and for a folder. */
-            identifier?: string;
-        };
         /** @description Approval is the approval request that the notification is about, as it is now. */
         NotificationApproval: {
             /** Format: uuid */
@@ -4197,6 +4894,11 @@ export interface components {
             toStatus: string;
             /** @description Whether the caller can decide in the step now. */
             canDecide: boolean;
+        };
+        NotificationNotifiedPage: {
+            /** Format: uuid */
+            id: string;
+            title: string;
         };
         /** @description Channels are those that the installation offers besides the inbox. */
         NotificationSettingsChannels: {
@@ -4227,6 +4929,276 @@ export interface components {
             digestHour?: number;
             /** @description The IANA time zone of the device. It counts while the preferences leave the time zone to the device. */
             timeZone?: string;
+        };
+        PageAttachmentServiceCreatePageAttachmentBody: {
+            /** @description Without control characters. */
+            name: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        PageCommentServiceAssignPageCommentBody: {
+            /**
+             * Format: uuid
+             * @description Somebody who may view the page.
+             */
+            userId: string;
+        };
+        /** @description ConvertPageCommentRequest describes the work item as CreateWorkItemRequest does. */
+        PageCommentServiceConvertPageCommentBody: {
+            /**
+             * Format: uuid
+             * @description Made by the client for one creation. A repeated request with it answers the work item of the first one, whatever else it says.
+             */
+            conversionKey: string;
+            /** Format: uuid */
+            listId: string;
+            title: string;
+            /** Format: uuid */
+            statusId?: string;
+            /** Format: uuid */
+            typeId?: string;
+            /** @description Empty for none. Without it the least urgent one. */
+            priorityId?: string;
+            /** @description Markdown. Without it the body of the comment. A reference that leads nowhere at the new work item becomes its label. */
+            description?: string;
+            labelIds?: components["schemas"]["v1WorkItemLabelIds"];
+            assignees?: components["schemas"]["v1WorkItemAssigneeIds"];
+            /** @description One of assignees. Empty for none. */
+            primaryAssigneeId?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD, not before start_date. Empty for none. */
+            dueDate?: string;
+            /** @description An http or https URL. Empty for none. */
+            reviewLink?: string;
+            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none. */
+            customFields?: {
+                [key: string]: unknown;
+            };
+            /** @description A work item of the same project, in any list. Empty for none. */
+            parentId?: string;
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
+        };
+        PageCommentServiceCreatePageCommentBody: {
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text. */
+            body: string;
+            /**
+             * Format: uuid
+             * @description The comment that started the thread to reply in. Absent for a new thread.
+             */
+            threadId?: string;
+            passage?: components["schemas"]["v1PageSelection"];
+        };
+        /** @description CreatePageWorkItemRequest describes the work item as CreateWorkItemRequest does. */
+        PageCommentServiceCreatePageWorkItemBody: {
+            passage: components["schemas"]["v1PageSelection"];
+            /**
+             * Format: uuid
+             * @description Made by the client for one creation. A repeated request with it answers the work item of the first one, whatever else it says.
+             */
+            conversionKey: string;
+            /** Format: uuid */
+            listId: string;
+            title: string;
+            /** Format: uuid */
+            statusId?: string;
+            /** Format: uuid */
+            typeId?: string;
+            /** @description Empty for none. Without it the least urgent one. */
+            priorityId?: string;
+            /** @description Markdown. A reference that leads nowhere at the new work item becomes its label. */
+            description?: string;
+            labelIds?: components["schemas"]["v1WorkItemLabelIds"];
+            assignees?: components["schemas"]["v1WorkItemAssigneeIds"];
+            /** @description One of assignees. Empty for none. */
+            primaryAssigneeId?: string;
+            /** @description YYYY-MM-DD. Empty for none. */
+            startDate?: string;
+            /** @description YYYY-MM-DD, not before start_date. Empty for none. */
+            dueDate?: string;
+            /** @description An http or https URL. Empty for none. */
+            reviewLink?: string;
+            /** @description Values by the key of the custom field, in the form of defaultValue in a field configuration. null and an empty array are none. */
+            customFields?: {
+                [key: string]: unknown;
+            };
+            /** @description A work item of the same project, in any list. Empty for none. */
+            parentId?: string;
+            /** @description A value of the scale of the project. Empty for none. */
+            estimateId?: string;
+        };
+        PageCommentServiceUpdatePageCommentBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the comment that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text. */
+            body: string;
+        };
+        /** @description Whereabouts tell where the passage is in the content of the page at one revision. */
+        PagePassageWhereabouts: {
+            /**
+             * Format: int32
+             * @description The revision of the content to which from and to belong.
+             */
+            revision: number;
+            /**
+             * Format: int32
+             * @description The position before the passage in the document of the editor, where the first block begins at 0.
+             */
+            from: number;
+            /**
+             * Format: int32
+             * @description The position after the passage.
+             */
+            to: number;
+            /**
+             * Format: byte
+             * @description The position before the passage for an open editor, as Y.encodeRelativePosition writes it, in Base64.
+             */
+            start: string;
+            /**
+             * Format: byte
+             * @description The position after the passage, like start.
+             */
+            end: string;
+            /** @description The first 1000 characters of the passage as it is now. */
+            text: string;
+        };
+        PageServiceCreatePageBody: {
+            title: string;
+            /** @description The name of an icon. Empty for the default one. */
+            icon?: string;
+            /** @enum {string} */
+            parentKind: "project" | "folder" | "page";
+            /** Format: uuid */
+            parentId: string;
+            /**
+             * @description Defaults to inherited.
+             * @enum {string}
+             */
+            visibility?: "inherited" | "private";
+            /**
+             * Format: uuid
+             * @description The template whose content the page starts with. Without it the page is empty.
+             */
+            templateId?: string;
+        };
+        PageServiceMovePageBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the page that the move started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @enum {string} */
+            parentKind: "project" | "folder" | "page";
+            /** Format: uuid */
+            parentId: string;
+            /**
+             * Format: uuid
+             * @description The ID of the page at the destination that this one goes before. Absent for the last place.
+             */
+            beforeId?: string;
+        };
+        PageServiceSharePageBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the page that the change started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @enum {string} */
+            visibility: "inherited" | "private" | "restricted";
+            /** @description Those selected for a restricted page from now on, at most 200 and each once. */
+            people?: components["schemas"]["v1SharePageRequestPerson"][];
+        };
+        PageServiceUpdatePageBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the page that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            title?: string;
+            /** @description The name of an icon. Empty for the default one. */
+            icon?: string;
+        };
+        PageTemplateServiceCreatePageTemplateBody: {
+            /** @description The project whose pages can start with it. Empty for every page of the workspace. It never changes. */
+            projectId?: string;
+            name: string;
+            description?: string;
+            /**
+             * Format: uuid
+             * @description The page whose content the template copies. Without it the template is empty.
+             */
+            pageId?: string;
+        };
+        PageTemplateServiceCreatePageTemplateDownloadLinkBody: {
+            /**
+             * @description Where a page is to start. Without it the template has to be one that the caller manages.
+             * @enum {string}
+             */
+            parentKind?: "project" | "folder" | "page";
+            /** Format: uuid */
+            parentId?: string;
+        };
+        /** @description UpdatePageTemplateRequest changes the fields that are present. */
+        PageTemplateServiceUpdatePageTemplateBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the template that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            description?: string;
+            /**
+             * Format: uuid
+             * @description The page whose present content replaces that of the template.
+             */
+            pageId?: string;
+            /** @description Replaces the content, in the JSON form of the editor. Name no page_id with it. Files that it no longer names leave the template. */
+            content?: {
+                [key: string]: unknown;
+            };
+        };
+        PageVersionServiceCreatePageVersionBody: {
+            name: string;
+        };
+        PageVersionServiceRestorePageVersionBody: {
+            /**
+             * Format: int32
+             * @description The revision of the page that the caller decided on. Without it the version replaces whatever is there.
+             */
+            revision?: number;
+        };
+        PageVersionServiceUpdatePageVersionBody: {
+            /** @description Empty to remove the name. */
+            name: string;
+        };
+        PageVersionServiceUpdatePageVersionSettingsBody: {
+            /**
+             * Format: int32
+             * @description Days of 24 hours.
+             */
+            retentionDays: number;
+        };
+        /** @description Author is somebody who wrote on the page. */
+        PageVersionViewAuthor: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        /** @description RestoredVersion is the version that was restored. */
+        PageVersionViewRestoredVersion: {
+            /**
+             * Format: uuid
+             * @description Absent once that version is gone.
+             */
+            id?: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         PolicyStepNamedReviewer: {
             /** Format: uuid */
@@ -4454,11 +5426,12 @@ export interface components {
         /** @description Source is what the reminder is about, as the caller may see it now. */
         ReminderSource: {
             /** @enum {string} */
-            kind: "work_item" | "comment";
-            /** @description False while the caller cannot reach it: without access, in the Trash or deleted. Then item and comment are absent. */
+            kind: "work_item" | "page" | "comment";
+            /** @description False while the caller cannot reach it: without access, in the Trash or deleted. Then item, page and comment are absent. */
             isAvailable: boolean;
             item?: components["schemas"]["ReminderSourceItem"];
             comment?: components["schemas"]["ReminderSourceComment"];
+            page?: components["schemas"]["SourceRemindedPage"];
         };
         ReminderSourceComment: {
             /** Format: uuid */
@@ -4582,6 +5555,17 @@ export interface components {
             layout?: "list" | "board" | "calendar" | "spreadsheet" | "gantt" | "timeline";
             definition?: components["schemas"]["v1SavedViewDefinition"];
         };
+        SourcePagePassage: {
+            /** Format: uuid */
+            id: string;
+            /** @description The text that was selected. */
+            quote: string;
+        };
+        SourceRemindedPage: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
         StatusCategoryServiceArrangeStatusCategoriesBody: {
             ids: components["schemas"]["v1StatusCategoryIds"];
             expectedIds: components["schemas"]["v1StatusCategoryIds"];
@@ -4653,7 +5637,8 @@ export interface components {
         TrashServiceRestoreDeletionBody: {
             /**
              * @description Another folder of the same project, or empty for its root. Without it a folder
-             *     or list returns to where it was. A project and a work item take none.
+             *     or list returns to where it was. For a page it can be another page as well. A project
+             *     and a work item take none.
              */
             parentId?: string;
         };
@@ -4676,7 +5661,7 @@ export interface components {
             restricted?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth. Absent for a list.
@@ -4684,6 +5669,28 @@ export interface components {
             listCount?: number;
             /** @description The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder and a path. */
             workflowId?: string;
+        };
+        TreePage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /**
+             * @description What directly contains the page, as in PageView.
+             * @enum {string}
+             */
+            parentKind: "project" | "folder" | "page";
+            /** Format: uuid */
+            parentId: string;
+            pathOnly: boolean;
+            title?: string;
+            icon?: string;
+            /** @enum {string} */
+            visibility?: "inherited" | "private" | "restricted";
+            /** Format: date-time */
+            updatedAt?: string;
+            /** @description What the caller may do with the page. Empty for a path. */
+            permissions: ("page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete")[];
         };
         TreeProject: {
             /** Format: uuid */
@@ -4699,7 +5706,7 @@ export interface components {
             archivedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth.
@@ -5217,6 +6224,20 @@ export interface components {
             itemId: string;
             itemKey: string;
             itemTitle: string;
+        };
+        /** @description SourcePage is a page with the comment or the text from which the work item was created. */
+        WorkItemViewSourcePage: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            comment?: components["schemas"]["WorkItemViewSourcePageComment"];
+            passage?: components["schemas"]["SourcePagePassage"];
+        };
+        WorkItemViewSourcePageComment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            threadId: string;
         };
         WorkItemViewTransitions: components["schemas"]["v1WorkItemViewTransition"][];
         WorkflowServiceAddWorkflowStatusBody: {
@@ -5798,9 +6819,10 @@ export interface components {
             canPin: boolean;
             /** @description Whether the caller may resolve and reopen the thread. */
             canResolve: boolean;
+            passage?: components["schemas"]["v1PagePassage"];
         };
         /**
-         * @description CommentView is one comment. A deleted one, which only stays while it has replies, has an
+         * @description CommentView is one comment on a work item or a page. A deleted one, which only stays while it has replies, has an
          *     empty body and neither an author nor reactions.
          */
         v1CommentView: {
@@ -5812,11 +6834,11 @@ export interface components {
              */
             threadId: string;
             author?: components["schemas"]["v1WorkItemViewPerson"];
-            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item. HTML in it is text. */
+            /** @description Markdown, up to 20000 characters. The link [@Name](mention:<user ID>) mentions somebody, and [name](attachment:<attachment ID>) refers to a completed file of the work item or page. HTML in it is text. */
             body: string;
-            /** @description Those whom the body mentions and who may view the work item now, by their present names. Show no name for any other mention in the body. */
+            /** @description Those whom the body mentions and who may view the work item or page now, by their present names. Show no name for any other mention in the body. */
             mentions: components["schemas"]["v1TextMention"][];
-            /** @description The files of the work item to which the body refers. */
+            /** @description The files of the work item or page to which the body refers. */
             attachments: components["schemas"]["v1TextAttachment"][];
             /** @description Those that somebody chose, in a fixed order. */
             reactions: components["schemas"]["CommentViewReaction"][];
@@ -6123,7 +7145,7 @@ export interface components {
         /** @description EventDelivery is how the caller hears of one group of events. */
         v1EventDelivery: {
             /**
-             * @description assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review, their results and their end by a later change. followed_items is any other change of a work item that the caller follows.
+             * @description assignments are those of work items and comments, and due_dates tell assignees the day before the due date. approvals are requests for a review, their results and their end by a later change. followed_items is any other change of a work item, or news of the discussion of a page, that the caller follows.
              * @enum {string}
              */
             event: "assignments" | "mentions" | "replies" | "status_changes" | "due_dates" | "approvals" | "followed_items";
@@ -6144,7 +7166,7 @@ export interface components {
          */
         v1Favorite: {
             /** @enum {string} */
-            type: "destination" | "project" | "folder" | "list";
+            type: "destination" | "project" | "folder" | "list" | "page";
             /** @description The name of a destination, and the UUID of anything else. */
             id: string;
         };
@@ -6230,7 +7252,7 @@ export interface components {
         };
         /**
          * @description InboxEntry is the notifications of a view that belong together: those about one thread, or
-         *     the others about one work item. An approval request and a reminder have an entry of their own.
+         *     the others about one work item or page. An approval request and a reminder have an entry of their own.
          */
         v1InboxEntry: {
             /** @description Names the entry for a change of all of it. It stays the same. */
@@ -6383,7 +7405,7 @@ export interface components {
             items: components["schemas"]["v1CommentThread"][];
             /** @description Absent on the last page. */
             nextCursor?: string;
-            /** @description Whether the caller may comment on the work item now. */
+            /** @description Whether the caller may comment on the work item or page now. */
             canComment: boolean;
         };
         v1ListCycleItemsResponse: {
@@ -6444,6 +7466,16 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        v1ListMentionableMembersResponse: {
+            /** @description By name. */
+            items: components["schemas"]["v1MentionableMember"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListModuleItemsResponse: {
             /** @description The newest first. */
             items: components["schemas"]["v1WorkItemView"][];
@@ -6455,6 +7487,27 @@ export interface components {
             limit: number;
         };
         v1ListMySessionsResponse: components["schemas"]["v1SessionView"][];
+        /** @description By name. */
+        v1ListPageTemplatesResponse: components["schemas"]["v1PageTemplateView"][];
+        v1ListPageVersionsResponse: {
+            /** @description The latest first. */
+            items: components["schemas"]["v1PageVersionView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListPagesResponse: {
+            items: components["schemas"]["v1PageView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read")[];
         v1ListProjectListsResponse: {
             items: components["schemas"]["v1NodeView"][];
@@ -6483,6 +7536,7 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        v1ListRecentPagesResponse: components["schemas"]["v1RecentPage"][];
         v1ListRemindersResponse: {
             items: components["schemas"]["v1Reminder"][];
             /** @description Absent on the last page. */
@@ -6657,6 +7711,13 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        /** @description MentionableMember is a member who can view a page. */
+        v1MentionableMember: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+        };
         /** @description ModuleLink leads to something about a module. */
         v1ModuleLink: {
             title: string;
@@ -6762,7 +7823,7 @@ export interface components {
             sectionOrder: string[];
             /** @description What the caller pinned, in their order. Destinations are home, work-items, projects, members and access, roles for whoever may read the roles of the workspace, workflows for whoever may read its workflows, and settings with workspace.update in the whole workspace. A project, folder or list has its UUID as the ID and needs the access that opens it. */
             favorites: components["schemas"]["v1Favorite"][];
-            /** @description The IDs of the projects and folders that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller. */
+            /** @description The IDs of the projects, folders and pages that the caller left open, up to 500. Nothing checks whether they exist or are open to the caller. */
             expandedBranches: string[];
         };
         v1NavigationNames: string[];
@@ -6785,9 +7846,9 @@ export interface components {
              * @description What the caller may do there without a condition. For a list, in the folder
              *     or project it is in.
              */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /** @description From the project down to the parent. */
-            ancestors: components["schemas"]["NodeViewAncestor"][];
+            ancestors: components["schemas"]["v1NodeViewAncestor"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -6795,12 +7856,25 @@ export interface components {
             /** @description The ID of the workflow of a list. Empty while it uses the default of its project. Absent for a folder. */
             workflowId?: string;
         };
+        /** @description Ancestor is the project or a folder that contains the node. */
+        v1NodeViewAncestor: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "project" | "folder";
+            /** @description Whether the caller may know no more than its place. */
+            pathOnly: boolean;
+            /** @description Absent for a path. */
+            name?: string;
+            /** @description Absent for a path and for a folder. */
+            identifier?: string;
+        };
         /** @description Notification tells one recipient about one event. */
         v1Notification: {
             /** Format: uuid */
             id: string;
             /**
-             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and subscribed any other change of a work item that they follow. An event that is several of these for one person arrives as the first.
+             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first.
              * @enum {string}
              */
             kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder" | "automation" | "approval_requested" | "approval_decided" | "approval_invalidated";
@@ -6808,7 +7882,7 @@ export interface components {
             item?: components["schemas"]["v1NotificationItem"];
             comment?: components["schemas"]["v1NotificationComment"];
             change?: components["schemas"]["v1NotificationChange"];
-            /** @description Up to 200 characters of the comment, or of the description that mentions the caller, as it is now and without formatting. Empty for any other notification. */
+            /** @description Up to 200 characters of the comment, or of the description or page that mentions the caller, as it is now and without formatting. Empty for any other notification. */
             excerpt: string;
             isRead: boolean;
             isArchived: boolean;
@@ -6822,6 +7896,7 @@ export interface components {
             reminder?: components["schemas"]["v1Reminder"];
             /** @description The date as YYYY-MM-DD that a notification of the kind due is about. The notification goes when the work item gets another one. */
             dueDate?: string;
+            page?: components["schemas"]["NotificationNotifiedPage"];
             automation?: components["schemas"]["v1AutomationSource"];
             approval?: components["schemas"]["NotificationApproval"];
         };
@@ -6864,6 +7939,281 @@ export interface components {
             digestHour: number;
             /** @description The time zone in which the hours are: that of the preferences, else the latest one of the device, else UTC. */
             timeZone: string;
+        };
+        /** @description PageBlockChange is a block of a comparison. */
+        v1PageBlockChange: {
+            /**
+             * @description unchanged, added, removed or changed.
+             * @enum {string}
+             */
+            change: "unchanged" | "added" | "removed" | "changed";
+            /**
+             * @description The block as the editor reads it, the earlier one when it is removed. That of a changed
+             *     block has no content: children or text have it.
+             */
+            node: {
+                [key: string]: unknown;
+            };
+            /** @description The earlier type and attributes of a changed block, unless these are the same. */
+            former?: {
+                [key: string]: unknown;
+            };
+            /** @description What a changed block holds, when that is blocks. */
+            children: components["schemas"]["v1PageBlockChange"][];
+            /** @description What a changed block holds, when that is text. */
+            text: components["schemas"]["v1PageTextChange"][];
+        };
+        /** @description PageComparison says what changed on a page between two of its states. */
+        v1PageComparison: {
+            from: components["schemas"]["v1PageVersionView"];
+            to?: components["schemas"]["v1PageVersionView"];
+            /**
+             * Format: int32
+             * @description That of the page for the later state.
+             */
+            toRevision: number;
+            /** @description The blocks at the top of both states, in their order. */
+            blocks: components["schemas"]["v1PageBlockChange"][];
+            /**
+             * @description Whether the states differ so much that some blocks count as removed and added although
+             *     parts of them are the same.
+             */
+            simplified: boolean;
+            /** @description What either state refers to, each once, as far as the caller may know it now. */
+            references: components["schemas"]["v1PageReference"][];
+        };
+        /** @description PageContentView is what is on a page at one revision. */
+        v1PageContentView: {
+            /**
+             * Format: int32
+             * @description Every stored edit adds one. A page that nobody wrote on has 0.
+             */
+            revision: number;
+            /** @description The document as the editor reads it: type is "doc" and content holds the blocks. */
+            content: {
+                [key: string]: unknown;
+            };
+            /** @description The text alone, with one line for each block. */
+            text: string;
+        };
+        /** @description PageOwner is the member who created a page. */
+        v1PageOwner: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        /** @description PagePassage is a piece of the text of a page to which a thread or a work item refers. */
+        v1PagePassage: {
+            /** Format: uuid */
+            id: string;
+            /** @description The first 1000 characters of what somebody selected, as plain text. A mention in it is @… and another reference …. It stays when the page changes. */
+            quote: string;
+            place?: components["schemas"]["PagePassageWhereabouts"];
+        };
+        /** @description PageReference is something to which the nodes of a content refer by its ID. */
+        v1PageReference: {
+            /**
+             * @description user for a mention, page, work_item, or attachment for an image, a video and a file.
+             * @enum {string}
+             */
+            kind: "user" | "page" | "work_item" | "attachment";
+            /** Format: uuid */
+            id: string;
+            /** @description Whether the caller may see it now. Otherwise nothing but the ID is there, which is also so for an ID that nothing has. */
+            available: boolean;
+            /** @description The present name or title. Absent unless it is available. */
+            name?: string;
+            /** @description The present key of a work item. Absent for anything else. */
+            key?: string;
+            /** @description The media type and size of a file. Absent for anything else. */
+            contentType?: string;
+            /**
+             * Format: int64
+             * @description A whole number, like AttachmentView.size_bytes.
+             */
+            sizeBytes?: number;
+        };
+        /** @description PageReferences are what a page refers to at one revision, each once. */
+        v1PageReferences: {
+            /** Format: int32 */
+            revision: number;
+            items: components["schemas"]["v1PageReference"][];
+        };
+        /**
+         * @description PageSelection is a selected text of a page between two positions, each as Y.encodeRelativePosition
+         *     writes it for the document of the page.
+         */
+        v1PageSelection: {
+            /**
+             * Format: byte
+             * @description One end of the selection in the Yjs document of the page: the bytes of Y.encodeRelativePosition in Base64. The two can come in either order, but the server has to have stored the text.
+             */
+            start: string;
+            /**
+             * Format: byte
+             * @description The other end, like start.
+             */
+            end: string;
+        };
+        /** @description PageSharing says who can open a page. */
+        v1PageSharing: {
+            /** @enum {string} */
+            visibility: "inherited" | "private" | "restricted";
+            /**
+             * Format: uuid
+             * @description The page above whose audience this one follows. Absent when it chose its own and when the roles decide.
+             */
+            inheritedFrom?: string;
+            owner?: components["schemas"]["v1PageOwner"];
+            /** @description By name. */
+            people: components["schemas"]["v1PageSharingPerson"][];
+            /**
+             * Format: date-time
+             * @description That of the page.
+             */
+            updatedAt: string;
+        };
+        /** @description Person is somebody selected for a restricted page. */
+        v1PageSharingPerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            permissions: ("page.view" | "page.comment" | "page.edit" | "page.share" | "page.delete")[];
+        };
+        /** @description PageSubscription is whether the caller follows a page. */
+        v1PageSubscription: {
+            isFollowing: boolean;
+        };
+        /** @description PageTemplateContentView is what pages from a template start with. */
+        v1PageTemplateContentView: {
+            /**
+             * Format: date-time
+             * @description That of the template.
+             */
+            updatedAt: string;
+            /** @description The document as the editor reads it: type is "doc" and content holds the blocks. */
+            content: {
+                [key: string]: unknown;
+            };
+            /** @description What the content refers to, as far as the caller may know it now. The files are those of the template. */
+            references: components["schemas"]["v1PageReference"][];
+        };
+        v1PageTemplateView: {
+            /** Format: uuid */
+            id: string;
+            /** @description Empty for a template of the whole workspace. */
+            projectId: string;
+            name: string;
+            description: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description PageTextChange is a piece of the text of a changed block. */
+        v1PageTextChange: {
+            /**
+             * @description unchanged, added, removed or changed, which is the same text in another format.
+             * @enum {string}
+             */
+            change: "unchanged" | "added" | "removed" | "changed";
+            /** @description A text or another node in a line, as the editor reads it. */
+            node: {
+                [key: string]: unknown;
+            };
+            /** @description The node with its earlier format. Only for changed. */
+            former?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description PageVersionContentView is a version with what was on the page. */
+        v1PageVersionContentView: {
+            version: components["schemas"]["v1PageVersionView"];
+            /** @description The document as PageContentView has it. */
+            content: {
+                [key: string]: unknown;
+            };
+            text: string;
+            /** @description What the content refers to, as far as the caller may know it now. */
+            references: components["schemas"]["v1PageReference"][];
+        };
+        v1PageVersionSettings: {
+            /** Format: int32 */
+            retentionDays: number;
+        };
+        /** @description PageVersionView is a version of a page without its content. */
+        v1PageVersionView: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description That of the page when it had this content. A recovered version was never on the page and has the
+             *     revision with which the last edit in it arrived.
+             */
+            revision: number;
+            /**
+             * @description How the version came about: automatic, named, restored or recovered. A recovered one holds what
+             *     people wrote in a block without knowing that a restoration had replaced it. It gathers their
+             *     edits, so its content can still grow.
+             * @enum {string}
+             */
+            kind: "automatic" | "named" | "restored" | "recovered";
+            /** @description Absent without one. */
+            name?: string;
+            /**
+             * @description Who changed the page since the version before, or wrote what was recovered, by name. Deleted
+             *     accounts are left out.
+             */
+            authors: components["schemas"]["PageVersionViewAuthor"][];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the cleanup removes it, by the current retention. Absent for the latest version and for
+             *     one with a name.
+             */
+            expiresAt?: string;
+            restoredFrom?: components["schemas"]["PageVersionViewRestoredVersion"];
+        };
+        /** @description PageView is a page as the caller may see it. */
+        v1PageView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /**
+             * @description What directly contains the page.
+             * @enum {string}
+             */
+            parentKind: "project" | "folder" | "page";
+            /** Format: uuid */
+            parentId: string;
+            title: string;
+            /** @description Empty for the default icon. */
+            icon: string;
+            /** @enum {string} */
+            visibility: "inherited" | "private" | "restricted";
+            owner?: components["schemas"]["v1PageOwner"];
+            /** @description What the caller may do with the page. */
+            permissions: ("page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete")[];
+            /** @description From the project down to the parent. */
+            ancestors: components["schemas"]["v1PageViewAncestor"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description Ancestor is the project, a folder or a page that contains the page. */
+        v1PageViewAncestor: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "project" | "folder" | "page";
+            /** @description Whether the caller may know no more than its place. */
+            pathOnly: boolean;
+            /** @description The title of a page. Absent for a path. */
+            name?: string;
+            /** @description Absent for anything but a project that is no path. */
+            identifier?: string;
         };
         v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read")[];
         v1Preferences: {
@@ -6933,7 +8283,7 @@ export interface components {
             /** @description In the order of the project. */
             features: components["schemas"]["ProjectViewFeature"][];
             /** @description What the caller may do in the project without a condition. */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: date-time
              * @description Absent unless the project is archived.
@@ -6996,6 +8346,12 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        /** @description RecentPage is a page with the time when the caller last opened it. */
+        v1RecentPage: {
+            page: components["schemas"]["v1PageView"];
+            /** Format: date-time */
+            openedAt: string;
         };
         v1RefreshRequest: {
             refreshToken?: string;
@@ -7104,9 +8460,11 @@ export interface components {
             itemId?: string;
             /**
              * Format: uuid
-             * @description A comment of the work item.
+             * @description A comment on the work item or page.
              */
             commentId?: string;
+            /** Format: uuid */
+            pageId?: string;
         };
         v1ResendVerificationRequest: {
             /** Format: email */
@@ -7290,6 +8648,13 @@ export interface components {
              */
             activeIdentity: "" | "administrator" | "staff";
         };
+        /** @description Person is a member to select for a restricted page. */
+        v1SharePageRequestPerson: {
+            /** Format: uuid */
+            id: string;
+            /** @description Everybody selected may view the page, whether it is named or not. */
+            permissions?: ("page.view" | "page.comment" | "page.edit" | "page.share" | "page.delete")[];
+        };
         v1StatusCategories: components["schemas"]["v1StatusCategoryView"][];
         v1StatusCategoryIds: string[];
         v1StatusCategoryView: {
@@ -7442,10 +8807,10 @@ export interface components {
              * @description What was deleted.
              * @enum {string}
              */
-            kind: "project" | "folder" | "list" | "work_item";
+            kind: "project" | "folder" | "list" | "work_item" | "page";
             /** Format: uuid */
             resourceId: string;
-            /** @description The title of a work item. */
+            /** @description The title of a work item or page. */
             name: string;
             /** Format: uuid */
             projectId: string;
@@ -7475,7 +8840,7 @@ export interface components {
             retentionDays: number;
         };
         /**
-         * @description Tree holds what the caller finds in a workspace. A project or folder that only
+         * @description Tree holds what the caller finds in a workspace. A project, folder or page that only
          *     leads to something they may see is a path, without the optional fields.
          */
         v1Tree: {
@@ -7483,6 +8848,8 @@ export interface components {
             projects: components["schemas"]["TreeProject"][];
             /** @description Each below its parent, and those with the same parent in their order. */
             nodes: components["schemas"]["TreeNode"][];
+            /** @description Each below what contains it, and those with the same parent in their order. */
+            pages: components["schemas"]["TreePage"][];
         };
         v1UpdateAdmissionSettingsRequest: {
             /** @enum {string} */
@@ -7959,6 +9326,7 @@ export interface components {
             /** @description Whether the caller follows the work item. Absent in a list of work items. */
             isFollowing?: boolean;
             sourceComment?: components["schemas"]["WorkItemViewSourceComment"];
+            sourcePage?: components["schemas"]["WorkItemViewSourcePage"];
         };
         v1WorkItemViewCycles: components["schemas"]["WorkItemViewCycle"][];
         v1WorkItemViewModules: components["schemas"]["WorkItemViewModule"][];
@@ -8100,7 +9468,7 @@ export interface components {
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -8144,7 +9512,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -8190,7 +9558,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "AUTOMATION_RULE_CHANGED" | "APPROVAL_CHANGED" | "APPROVAL_OPEN" | "APPROVAL_STEP_NOT_OPEN" | "APPROVAL_ALREADY_DECIDED" | "APPROVAL_OUT_OF_REACH" | "APPROVAL_ALREADY_MET" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "PAGE_CHANGED" | "PAGE_OWNER_EXCLUDED" | "PAGE_HIDDEN_SUB_PAGES" | "PAGE_TEMPLATE_CHANGED" | "PAGE_VERSION_NAMED" | "PAGE_VERSION_UNUSABLE" | "PAGE_EXPORT_TOO_LARGE" | "PAGE_EXPORT_BUSY" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "AUTOMATION_RULE_CHANGED" | "APPROVAL_CHANGED" | "APPROVAL_OPEN" | "APPROVAL_STEP_NOT_OPEN" | "APPROVAL_ALREADY_DECIDED" | "APPROVAL_OUT_OF_REACH" | "APPROVAL_ALREADY_MET" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -11662,6 +13030,1891 @@ export interface operations {
             };
         };
     };
+    PageTemplateService_ListPageTemplates: {
+        parameters: {
+            query?: {
+                /** @description Where a page is to start. Without it the answer holds those that the caller manages. */
+                parentKind?: "project" | "folder" | "page";
+                parentId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListPageTemplatesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageTemplateService_CreatePageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTemplateServiceCreatePageTemplateBody"];
+            };
+        };
+        responses: {
+            /** @description The template was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageTemplateView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageTemplateService_DeletePageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageTemplateService_UpdatePageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTemplateServiceUpdatePageTemplateBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageTemplateView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageTemplateService_CreatePageTemplateDownloadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                templateId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PageTemplateServiceCreatePageTemplateDownloadLinkBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AttachmentDownload"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageTemplateService_GetPageTemplateContent: {
+        parameters: {
+            query?: {
+                /** @description Where a page is to start. Without it the template has to be one that the caller manages. */
+                parentKind?: "project" | "folder" | "page";
+                parentId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageTemplateContentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_GetPageVersionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_UpdatePageVersionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageVersionServiceUpdatePageVersionSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_ListPages: {
+        parameters: {
+            query?: {
+                /** @description Text anywhere in the title. Every page without it. */
+                query?: string;
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Pages per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListPagesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_CreatePage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageServiceCreatePageBody"];
+            };
+        };
+        responses: {
+            /** @description The page was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_GetPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TrashService_DeletePage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is in the Trash. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_UpdatePage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageServiceUpdatePageBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageAttachmentService_ListPageAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Attachments"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageAttachmentService_CreatePageAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageAttachmentServiceCreatePageAttachmentBody"];
+            };
+        };
+        responses: {
+            /** @description The room was reserved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AttachmentUpload"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageAttachmentService_CancelPageUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageAttachmentService_ConfirmPageAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AttachmentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageAttachmentService_CreatePageDownloadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AttachmentDownload"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageAttachmentService_RenewPageUploadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AttachmentUpload"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_ListPageCommentThreads: {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the page before. */
+                cursor?: string;
+                /** @description Threads per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListCommentThreadsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_CreatePageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageCommentServiceCreatePageCommentBody"];
+            };
+        };
+        responses: {
+            /** @description The comment was written. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_DeletePageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_UpdatePageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageCommentServiceUpdatePageCommentBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_AssignPageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageCommentServiceAssignPageCommentBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_UnassignPageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_CompletePageCommentAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_ReopenPageCommentAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_PinPageCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_UnpinPageCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_AddPageCommentReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+                reaction: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_RemovePageCommentReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+                reaction: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_ListPageCommentReplies: {
+        parameters: {
+            query?: {
+                /** @description previous_cursor or next_cursor of other replies. Without it the oldest ones. */
+                cursor?: string;
+                /** @description Replies per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                /** @description The comment that started the thread. */
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentReplies"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_ResolvePageCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_ReopenPageCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_GetPageCommentThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CommentThread"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_ConvertPageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageCommentServiceConvertPageCommentBody"];
+            };
+        };
+        responses: {
+            /** @description The work item was created, by this request or by an earlier one with the key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_ComparePageVersions: {
+        parameters: {
+            query?: {
+                /** @description The ID of the earlier version. */
+                from?: string;
+                /** @description The ID of the later version. Without it the page as it is now. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageComparison"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_GetPageContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageContentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_ExportPage: {
+        parameters: {
+            query: {
+                format: "markdown" | "pdf";
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown; charset=utf-8": string;
+                    "application/pdf": string;
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown; charset=utf-8": components["schemas"]["ErrorResponse"];
+                    "application/pdf": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_ListMentionableMembers: {
+        parameters: {
+            query?: {
+                /** @description A part of the name or the email address, in any case. */
+                query?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListMentionableMembersResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_MovePage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageServiceMovePageBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_GetPagePassage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                /** @description The ID of a passage. That of a thread is the ID of its first comment. */
+                passageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PagePassage"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_ListPageReferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageReferences"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_GetPageSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageSharing"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_SharePage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageServiceSharePageBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageSharing"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_GetPageSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageSubscription"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_FollowPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageSubscription"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_UnfollowPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageSubscription"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_ListPageVersions: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Versions per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListPageVersionsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_CreatePageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageVersionServiceCreatePageVersionBody"];
+            };
+        };
+        responses: {
+            /** @description The version has the name. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_GetPageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionContentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_DeletePageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_UpdatePageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageVersionServiceUpdatePageVersionBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageVersionService_RestorePageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PageVersionServiceRestorePageVersionBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageVersionView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageCommentService_CreatePageWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageCommentServiceCreatePageWorkItemBody"];
+            };
+        };
+        responses: {
+            /** @description The work item was created, by this request or by an earlier one with the key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1WorkItemView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkspaceRoleService_ListWorkspacePermissions: {
         parameters: {
             query?: never;
@@ -13283,6 +16536,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["v1WorkflowImpact"];
                 };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_ListRecentPages: {
+        parameters: {
+            query?: {
+                /** @description How many at most from 1 to 50. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListRecentPagesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_VisitPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is the latest one. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

@@ -19,6 +19,7 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationTrashServiceDeleteFolder = "/api.workspace.v1.TrashService/DeleteFolder"
 const OperationTrashServiceDeleteList = "/api.workspace.v1.TrashService/DeleteList"
+const OperationTrashServiceDeletePage = "/api.workspace.v1.TrashService/DeletePage"
 const OperationTrashServiceDeleteProject = "/api.workspace.v1.TrashService/DeleteProject"
 const OperationTrashServiceDeleteWorkItem = "/api.workspace.v1.TrashService/DeleteWorkItem"
 const OperationTrashServiceGetTrashSettings = "/api.workspace.v1.TrashService/GetTrashSettings"
@@ -30,6 +31,8 @@ const OperationTrashServiceUpdateTrashSettings = "/api.workspace.v1.TrashService
 type TrashServiceHTTPServer interface {
 	DeleteFolder(context.Context, *DeleteFolderRequest) (*DeleteFolderResponse, error)
 	DeleteList(context.Context, *DeleteListRequest) (*DeleteListResponse, error)
+	// DeletePage DeletePage takes the pages below along that are not in the Trash yet.
+	DeletePage(context.Context, *DeletePageRequest) (*DeletePageResponse, error)
 	DeleteProject(context.Context, *DeleteProjectRequest) (*DeleteProjectResponse, error)
 	// DeleteWorkItem DeleteWorkItem takes the sub-items along that are not in the Trash yet.
 	DeleteWorkItem(context.Context, *DeleteWorkItemRequest) (*DeleteWorkItemResponse, error)
@@ -46,6 +49,7 @@ func RegisterTrashServiceHTTPServer(s *http.Server, srv TrashServiceHTTPServer) 
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/folders/{folder_id}", _TrashService_DeleteFolder0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/lists/{list_id}", _TrashService_DeleteList0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}", _TrashService_DeleteWorkItem0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/pages/{page_id}", _TrashService_DeletePage0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/trash", _TrashService_ListTrash0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/trash/{deletion_id}/restore", _TrashService_RestoreDeletion0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/trash/{deletion_id}", _TrashService_PurgeDeletion0_HTTP_Handler(srv))
@@ -137,6 +141,28 @@ func _TrashService_DeleteWorkItem0_HTTP_Handler(srv TrashServiceHTTPServer) func
 			return err
 		}
 		reply := out.(*DeleteWorkItemResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _TrashService_DeletePage0_HTTP_Handler(srv TrashServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in DeletePageRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationTrashServiceDeletePage)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.DeletePage(ctx, req.(*DeletePageRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*DeletePageResponse)
 		return ctx.Result(200, reply)
 	}
 }
@@ -254,6 +280,8 @@ func _TrashService_UpdateTrashSettings0_HTTP_Handler(srv TrashServiceHTTPServer)
 type TrashServiceHTTPClient interface {
 	DeleteFolder(ctx context.Context, req *DeleteFolderRequest, opts ...http.CallOption) (rsp *DeleteFolderResponse, err error)
 	DeleteList(ctx context.Context, req *DeleteListRequest, opts ...http.CallOption) (rsp *DeleteListResponse, err error)
+	// DeletePage DeletePage takes the pages below along that are not in the Trash yet.
+	DeletePage(ctx context.Context, req *DeletePageRequest, opts ...http.CallOption) (rsp *DeletePageResponse, err error)
 	DeleteProject(ctx context.Context, req *DeleteProjectRequest, opts ...http.CallOption) (rsp *DeleteProjectResponse, err error)
 	// DeleteWorkItem DeleteWorkItem takes the sub-items along that are not in the Trash yet.
 	DeleteWorkItem(ctx context.Context, req *DeleteWorkItemRequest, opts ...http.CallOption) (rsp *DeleteWorkItemResponse, err error)
@@ -295,6 +323,23 @@ func (c *TrashServiceHTTPClientImpl) DeleteList(ctx context.Context, in *DeleteL
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationTrashServiceDeleteList),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// DeletePage DeletePage takes the pages below along that are not in the Trash yet.
+func (c *TrashServiceHTTPClientImpl) DeletePage(ctx context.Context, in *DeletePageRequest, opts ...http.CallOption) (*DeletePageResponse, error) {
+	var out DeletePageResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/pages/{page_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationTrashServiceDeletePage),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)

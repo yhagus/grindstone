@@ -17,6 +17,10 @@ type Services struct {
 	WorkspaceRoles     *service.WorkspaceRoleService
 	Projects           *service.ProjectService
 	Trees              *service.TreeService
+	Pages              *service.PageService
+	PageAttachments    *service.PageAttachmentService
+	PageTemplates      *service.PageTemplateService
+	PageVersions       *service.PageVersionService
 	Trash              *service.TrashService
 	StatusCategories   *service.StatusCategoryService
 	WorkItemTypes      *service.WorkItemTypeService
@@ -24,6 +28,7 @@ type Services struct {
 	Relationships      *service.RelationshipService
 	Attachments        *service.AttachmentService
 	Comments           *service.CommentService
+	PageComments       *service.PageCommentService
 	Inbox              *service.InboxService
 	Reminders          *service.ReminderService
 	Notifications      *service.NotificationSettingsService

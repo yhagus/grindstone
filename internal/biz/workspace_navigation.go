@@ -34,6 +34,7 @@ const (
 	FavoriteProject     FavoriteType = "project"
 	FavoriteFolder                   = FavoriteType(FolderNode)
 	FavoriteList                     = FavoriteType(ListNode)
+	FavoritePage                     = FavoriteType(PageResource)
 )
 
 // Favorite points to something a member pinned. Stored ones may point to what
@@ -60,6 +61,8 @@ type favoriteAccess struct {
 	// nodes are the folders and lists that the favorites name, by ID, as far as
 	// the workspace has them.
 	nodes map[string]Node
+	// pages are likewise the pages.
+	pages map[string]Page
 }
 
 // openTo reports whether the member may open what f points to. It is the only
@@ -91,6 +94,9 @@ func (f Favorite) openTo(member favoriteAccess) bool {
 	case FavoriteFolder, FavoriteList:
 		n, found := member.nodes[f.ID]
 		return found && FavoriteType(n.Kind) == f.Type && state.Decide(userID, n.ScopeID()).Reaches()
+	case FavoritePage:
+		p, found := member.pages[f.ID]
+		return found && state.DecideOnPage(userID, p.PageAccess).Allows(ViewPage)
 	}
 	return false
 }
@@ -102,13 +108,25 @@ func (n WorkspaceNavigation) visibleTo(ctx context.Context, r favoriteReader, ac
 	if err != nil {
 		return WorkspaceNavigation{}, err
 	}
-	var ids []string
+	var ids, pageIDs []string
 	for _, f := range n.Favorites {
-		if f.Type == FavoriteFolder || f.Type == FavoriteList {
+		switch f.Type {
+		case FavoriteFolder, FavoriteList:
 			ids = append(ids, f.ID)
+		case FavoritePage:
+			pageIDs = append(pageIDs, f.ID)
 		}
 	}
-	member := favoriteAccess{userID: actor.UserID, state: state, nodes: map[string]Node{}}
+	member := favoriteAccess{userID: actor.UserID, state: state, nodes: map[string]Node{}, pages: map[string]Page{}}
+	if len(pageIDs) > 0 {
+		pages, err := r.PagesByID(ctx, workspaceID, pageIDs)
+		if err != nil {
+			return WorkspaceNavigation{}, err
+		}
+		for _, p := range pages {
+			member.pages[p.ID] = p
+		}
+	}
 	if len(ids) > 0 {
 		nodes, err := r.NodesByID(ctx, workspaceID, ids)
 		if err != nil {
@@ -165,6 +183,8 @@ type favoriteReader interface {
 	// order. It leaves out an ID that the workspace does not have, also one that is
 	// no UUID.
 	NodesByID(ctx context.Context, workspaceID string, ids []string) ([]Node, error)
+	// PagesByID is NodesByID for pages.
+	PagesByID(ctx context.Context, workspaceID string, ids []string) ([]Page, error)
 }
 
 // NavigationSnapshot reads the navigation of a member and what decides access to

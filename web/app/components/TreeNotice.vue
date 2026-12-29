@@ -22,7 +22,11 @@ const {
   name: nameProblem,
   destination: destinationProblem,
   problem: otherProblem,
-} = useTreeErrors(error, () => messages.value.notice.changedMeanwhile);
+} = useTreeErrors(
+  error,
+  () => messages.value.notice.changedMeanwhile,
+  () => problem.value?.kind === "not-moved",
+);
 const explanation = computed(
   () => nameProblem.value ?? destinationProblem.value ?? otherProblem.value,
 );

@@ -1241,7 +1241,7 @@ export interface paths {
         /** @description Lists the completed files of a page, the newest first. Needs page.view. limits tell what the next upload has to respect, and are absent unless canAdd is true and the installation has object storage. Answers 404 NOT_FOUND for a page that the caller may not view. */
         get: operations["PageAttachmentService_ListPageAttachments"];
         put?: never;
-        /** @description Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and then confirm the attachment. Nobody sees it before that. Needs page.edit, and attachment.create too unless the audience of a private or restricted page decides. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file that the limits rule out, with 409 ATTACHMENT_LIMIT when the page has 200 files, with 409 ATTACHMENT_QUOTA_EXCEEDED when the workspace has no room, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage. */
+        /** @description Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and then confirm the attachment. Nobody sees it before that. Needs page.edit or page.comment, and attachment.create too unless the audience of a private or restricted page decides. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file that the limits rule out, with 409 ATTACHMENT_LIMIT when the page has 200 files or, without page.edit, 100 from people who may not edit it now, with 409 ATTACHMENT_QUOTA_EXCEEDED when the workspace has no room, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage. */
         post: operations["PageAttachmentService_CreatePageAttachment"];
         delete?: never;
         options?: never;
@@ -1345,7 +1345,7 @@ export interface paths {
         put?: never;
         /**
          * CreatePageComment starts a thread or replies in one.
-         * @description Starts a thread, or replies in the one of threadId. passage makes a new thread be about a selected text, which it follows while the page changes. Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on body when it mentions somebody who cannot view the page or refers to something else than a completed file of it, on threadId for something else than the start of a thread there, on passage when the stored page has no text between the two positions, and with 409 PROJECT_ARCHIVED.
+         * @description Starts a thread, or replies in the one of threadId. passage makes a new thread be about a selected text, which it follows while the page changes. Needs page.view and page.comment. Fails with 400 VALIDATION_FAILED on body when it mentions somebody who cannot view the page or refers to something else than a completed file of it, on threadId for something else than the start of a thread there, on passage when the stored page has no text between the two positions or 500 threads are about a text of the page, and with 409 PROJECT_ARCHIVED.
          */
         post: operations["PageCommentService_CreatePageComment"];
         delete?: never;
@@ -1767,7 +1767,7 @@ export interface paths {
         put?: never;
         /**
          * CreatePageWorkItem creates a work item from a selected text of the page, once for each conversion key.
-         * @description Creates a work item from a selected text of the page, which leads back from the work item to the page while the reader may view that. Needs page.view and everything that the creation of a work item needs in the list, whose checks and failures apply. The page and its text stay as they are. A reference in the description that leads nowhere at the new work item becomes its label. Repeating the request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Fails with 400 VALIDATION_FAILED on passage when the stored page has no text between the two positions.
+         * @description Creates a work item from a selected text of the page, which leads back from the work item to the page while the reader may view that. Needs page.view and everything that the creation of a work item needs in the list, whose checks and failures apply. The page and its text stay as they are. A reference in the description that leads nowhere at the new work item becomes its label. Repeating the request with its conversionKey, also at the same time, creates nothing and answers the first work item, or 404 NOT_FOUND once the caller may not view that. Fails with 400 VALIDATION_FAILED on passage when the stored page has no text between the two positions or 500 work items came from a text of the page.
          */
         post: operations["PageCommentService_CreatePageWorkItem"];
         delete?: never;

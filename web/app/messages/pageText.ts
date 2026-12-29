@@ -9,6 +9,9 @@ export const pageTextMessages = defineMessages({
     loading: "Loading the text",
     statuses: {
       opening: "Loading",
+      offline: "Not loaded: offline",
+      unreachable: "Not loaded: no connection",
+      tooMany: "Not loaded: too many pages open",
       saved: "Saved",
       saving: "Saving",
       viewing: "Read only",
@@ -23,6 +26,11 @@ export const pageTextMessages = defineMessages({
     /** Read out when the user gets the right to edit. */
     editable: "You can edit this page now.",
     details: {
+      offline: "This device is offline. The text loads as soon as there is a connection.",
+      unreachable:
+        "The server cannot be reached at the moment. The application keeps trying by itself.",
+      tooMany:
+        "You have too many pages open, in other tabs or on other devices. Close some of them, then try again. The application also tries again by itself after a minute or two.",
       reconnecting: "There is no connection. Changes of others may be missing.",
       unsavedOffline:
         "There is no connection. You can go on writing. Keep this tab open: your edits are saved once the connection is back.",
@@ -37,6 +45,11 @@ export const pageTextMessages = defineMessages({
       EDIT_TOO_LARGE:
         "Your last edits are too large to save at once. Delete something, or copy the text and load the page again.",
     },
+    /** The API did not understand this application before it sent any text. */
+    notOpened:
+      "The text could not be opened. Try again. If that does not help, reload the application.",
+    retry: "Try again",
+    retrying: "Trying again",
     copy: "Copy text",
     copied: "The text is copied.",
     notCopied: "The text could not be copied. Select it on the page and copy it there.",
@@ -44,7 +57,6 @@ export const pageTextMessages = defineMessages({
     unavailable: {
       title: "You can no longer open this text",
       detail: "The page was deleted, or its owner changed who can open it.",
-      retry: "Try again",
     },
     outdated: {
       title: "This page needs a newer version of the application",
@@ -56,6 +68,8 @@ export const pageTextMessages = defineMessages({
     /** Behind the pictures of the others, who have no room there. */
     more: (count: number) => `+${count}`,
     leave: "Your last edits are not saved yet. They are lost when you leave the page.",
+    leaveFiles:
+      "A file is still on its way to the text. It is not added when you leave the page now.",
   },
   id: {
     title: "Teks",
@@ -65,6 +79,9 @@ export const pageTextMessages = defineMessages({
     loading: "Memuat teks",
     statuses: {
       opening: "Memuat",
+      offline: "Belum dimuat: luring",
+      unreachable: "Belum dimuat: tidak ada koneksi",
+      tooMany: "Belum dimuat: terlalu banyak halaman terbuka",
       saved: "Tersimpan",
       saving: "Menyimpan",
       viewing: "Hanya baca",
@@ -78,6 +95,11 @@ export const pageTextMessages = defineMessages({
     },
     editable: "Anda sekarang dapat mengubah halaman ini.",
     details: {
+      offline: "Perangkat ini sedang luring. Teks dimuat segera setelah ada koneksi.",
+      unreachable:
+        "Server tidak dapat dihubungi saat ini. Aplikasi terus mencoba dengan sendirinya.",
+      tooMany:
+        "Terlalu banyak halaman yang Anda buka, di tab lain atau di perangkat lain. Tutup beberapa, lalu coba lagi. Aplikasi juga mencoba lagi dengan sendirinya setelah satu atau dua menit.",
       reconnecting: "Tidak ada koneksi. Perubahan dari orang lain mungkin belum terlihat.",
       unsavedOffline:
         "Tidak ada koneksi. Anda dapat terus menulis. Biarkan tab ini terbuka: perubahan Anda disimpan setelah koneksi kembali.",
@@ -92,6 +114,9 @@ export const pageTextMessages = defineMessages({
       EDIT_TOO_LARGE:
         "Perubahan terakhir Anda terlalu besar untuk disimpan sekaligus. Hapus sebagian, atau salin teksnya dan muat ulang halaman.",
     },
+    notOpened: "Teks tidak dapat dibuka. Coba lagi. Jika tidak membantu, muat ulang aplikasi.",
+    retry: "Coba lagi",
+    retrying: "Mencoba lagi",
     copy: "Salin teks",
     copied: "Teks sudah disalin.",
     notCopied: "Teks tidak dapat disalin. Pilih teksnya di halaman, lalu salin di sana.",
@@ -99,7 +124,6 @@ export const pageTextMessages = defineMessages({
     unavailable: {
       title: "Anda tidak dapat lagi membuka teks ini",
       detail: "Halaman dihapus, atau pemiliknya mengubah siapa yang dapat membukanya.",
-      retry: "Coba lagi",
     },
     outdated: {
       title: "Halaman ini memerlukan versi aplikasi yang lebih baru",
@@ -110,5 +134,7 @@ export const pageTextMessages = defineMessages({
     participants: (count: number) => `${count} orang lain ada di sini`,
     more: (count: number) => `+${count}`,
     leave: "Perubahan terakhir Anda belum disimpan dan akan hilang jika Anda meninggalkan halaman.",
+    leaveFiles:
+      "Sebuah berkas masih dalam perjalanan ke teks. Berkas itu tidak ditambahkan jika Anda meninggalkan halaman sekarang.",
   },
 });

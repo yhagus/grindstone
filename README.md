@@ -793,7 +793,7 @@ last step 1. The document of the client keeps what was refused.
 
 | Close code | Meaning | What a client does |
 | --- | --- | --- |
-| 4400 | A message has no meaning, or an update cannot be read | Nothing: this is a mistake in the client |
+| 4400 | A message has no meaning, or an update cannot be read or has new content of more than 100 Yjs client IDs | Nothing: this is a mistake in the client |
 | 4401 | No valid access token in time, it expired, or it belongs to another session or identity | Refresh the token and connect again |
 | 4403 | The session ended, changed its identity, or lost the account | Connect again only with a token issued afterwards |
 | 4404 | The user may not view the page, it is in the Trash, or there is none | Close the page |
@@ -845,7 +845,9 @@ The nodes have the names and attributes of Tiptap 3.35.3 where it has them. A cl
 
 Files of a page follow the rules of the [attachments](#attachments) of a work item, under `…/pages/{pageId}/attachments`. Seeing them needs
 `page.view`. Adding one needs `page.edit` or, for the [discussion](#discussions-of-pages), `page.comment`, and `attachment.create` as well while the roles decide
-about the page. The audience of a private or restricted page replaces the roles, so there the first is enough. A file that is removed from the text stays with the page until its purge, because an
+about the page. The audience of a private or restricted page replaces the roles, so there the first is enough. A page has up to
+200 files. Those of people who may not edit it now can be at most 100 of them, all together, so there is always room for whoever writes the page. Beyond either limit adding
+fails with 409 `ATTACHMENT_LIMIT`. A file that is removed from the text stays with the page until its purge, because an
 undo or an earlier version can bring it back.
 
 `resolvePageReferences` in `internal/biz/page_references.go` is the only way from an ID on a page to a name.
@@ -876,8 +878,11 @@ page: the bytes of `Y.encodeRelativePosition`, in standard Base64. With y-prosem
 
 - A passage follows its text through edits before, inside and after it, by everybody and after a restart. Text beside it stays outside. When a part is deleted, the rest is the passage.
 - Yjs loses a position when an editor writes a block anew, which it does to split a paragraph, and when an earlier version comes back. Then the passage is
-  where its words stand with the same 32 characters before or after them. The [upkeep](#upkeep-of-pages) keeps these up to date and ties the passage to its new block. When the
+  where its words stand with the same 32 characters before or after them, and with the same nearest word on the other side. Spaces and the ends of blocks do not count. Where the page
+  began or ended beside the passage, that proves nothing. The [upkeep](#upkeep-of-pages) keeps these up to date and ties the passage to its new block. When the
   words are gone, or stand in several such places, there is no `place`, until they come back.
+- Up to 500 threads of a page can be about a text of it, and up to 500 work items can come from one. Beyond that a selection fails with 400 `VALIDATION_FAILED` on `passage`, and a
+  thread without a passage still works. Deleting a thread or purging a work item makes room.
 - `GET …/pages/{pageId}/passages/{passageId}` answers one passage alone. That of a thread has the ID of its first comment.
 - `POST …/pages/{pageId}/work-items` creates a work item from a selection, with the body of a [conversion](#follow-up-of-a-comment) and the `passage`. It needs `page.view` and what the
   creation needs in the list, and leaves the page as it is. The `conversionKey` works as for a comment. The work item names the `sourcePage` with `id`, `title` and `passage`,
@@ -2856,7 +2861,7 @@ deletion and never expires. `jobs_total` counts the tasks as `trash_purge`.
 
 Every `PAGE_UPKEEP_INTERVAL` a worker looks in PostgreSQL for [pages](#writing-on-pages) with new edits and hands their IDs to Redis. The task
 brings the text for searches up to date, tells whom the page newly [mentions](#discussions-of-pages), and notes where the passages of threads and work items are. Once a page has `PAGE_COMPACT_AFTER` edits, it also joins them into a snapshot, after it checked
-that the snapshot has the same content. People can write meanwhile. A repeated task does no harm, and a lost one is replaced in the next round.
+that the snapshot has the same content. People can write meanwhile. The passages come last and lock nothing on the page, so a failure there keeps neither the search nor the mentions. A repeated task does no harm, and a lost one is replaced in the next round.
 Joining drops deleted text for good, and `revision` stays. `jobs_total` counts the tasks as `page_upkeep`.
 
 ### Upkeep of page versions

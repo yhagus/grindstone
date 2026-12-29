@@ -98,8 +98,11 @@ func testWorkFromSelection(t *testing.T, a identityAdmin) {
 	}
 
 	// A view of the page and the right to create work are enough. The page stays as it is.
-	b, _ := apiHTTP(t, s.base, "POST", path, body(firstKey, place.ID), reader, 201, "")
+	b, _ := apiHTTP(t, s.base, "POST", path, strings.Replace(body(firstKey, place.ID), "{", `{"description":"Soon","reviewLink":"https://acme.internal/parts","dueDate":"2030-01-02",`, 1), reader, 201, "")
 	made := decoded[workItem](t, b)
+	if made.Description == nil || *made.Description != "Soon" || made.DueDate == nil || *made.DueDate != "2030-01-02" || made.ReviewLink == nil || *made.ReviewLink != "https://acme.internal/parts" {
+		t.Errorf("created %+v, want the description, the link and the date of the request", made)
+	}
 	b, _ = apiHTTP(t, s.base, "POST", path, body(firstKey, s.list.ID), reader, 201, "")
 	if again := decoded[workItem](t, b); made.Key != "INTO-1" || made.Title != "Order parts" || again.ID != made.ID {
 		t.Errorf("created %+v and then %+v, want INTO-1 twice", made, again)
@@ -127,6 +130,21 @@ func testWorkFromSelection(t *testing.T, a identityAdmin) {
 	requireFields(t, b, "passage")
 	if got := s.foundItems(t, s.owner, ""); len(got) != 1 {
 		t.Errorf("there are %d work items, want only the first", len(got))
+	}
+	// Whoever loses the page sees the work item without its source, and repeats nothing with the key.
+	s.share(t, s.owner, s.page, "private", nil, 200, "")
+	if got := s.pageSource(t, reader, made.ID); got != nil {
+		t.Errorf("once the page is private the source is %+v, want none", got)
+	}
+	apiHTTP(t, s.base, "GET", where, "", reader, 404, "NOT_FOUND")
+	apiHTTP(t, s.base, "POST", path, body(firstKey, place.ID), reader, 404, "NOT_FOUND")
+	if got := s.pageSource(t, s.owner, made.ID); got == nil || got.Passage == nil || got.Passage.Quote != "the *new* parts" {
+		t.Errorf("the owner of the page sees the source %+v, want the selected text", got)
+	}
+	s.share(t, s.owner, s.page, "inherited", nil, 200, "")
+	b, _ = apiHTTP(t, s.base, "POST", path, body(firstKey, place.ID), reader, 201, "")
+	if again := decoded[workItem](t, b); again.ID != made.ID {
+		t.Errorf("with the page back, the key leads to %+v, want the first work item", again)
 	}
 	// A purged work item leaves its key used.
 	s.purge(t, s.owner, s.discard(t, s.owner, "work_item", made.ID), 204, "")

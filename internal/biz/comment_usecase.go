@@ -306,7 +306,7 @@ type NewComment struct {
 }
 
 // Create writes a comment. It needs CreateComment, and tells the history of a work item. It
-// returns UnknownThread, also for a reply, RefusedReferences about the body, and UnknownPassage.
+// returns UnknownThread, also for a reply, RefusedReferences about the body, PassageLimit and UnknownPassage.
 func (uc CommentUsecase) Create(ctx context.Context, actor Actor, workspaceID string, on Subject, n NewComment) (saved ReachedComment, err error) {
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -361,6 +361,9 @@ func (uc CommentUsecase) Create(ctx context.Context, actor Actor, workspaceID st
 // anchor makes the thread that c starts be about the selected text of the page. The lock of the workspace is
 // held, so nobody writes on the page meanwhile.
 func (d discussion) anchor(ctx context.Context, w WorkItemWriter, c Comment, selection PageAnchor) error {
+	if err := requireRoomForPassage(ctx, w, c.PageID, true); err != nil {
+		return err
+	}
 	page, err := d.contents.openText(ctx, w, c.PageID)
 	if err != nil {
 		return err

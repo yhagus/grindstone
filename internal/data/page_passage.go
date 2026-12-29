@@ -106,18 +106,33 @@ func (w workspaceWriter) InsertPassage(ctx context.Context, p biz.PagePassage) e
 	return w.tx.WithContext(ctx).Create(&row).Error
 }
 
-// PagePassages implements biz.PageSettler.
-func (w workspaceWriter) PagePassages(ctx context.Context, pageID string) ([]biz.PagePassage, error) {
-	return findPassages(w.tx.WithContext(ctx).Where("page_id = ?", pageID))
+func (w workspaceWriter) CountPassages(ctx context.Context, pageID string, ofThreads bool) (int, error) {
+	having := "item_id IS NOT NULL"
+	if ofThreads {
+		having = "comment_id IS NOT NULL"
+	}
+	var count int64
+	err := w.tx.WithContext(ctx).Model(&pagePassage{}).Where("page_id = ?", pageID).Where(having).Count(&count).Error
+	return int(count), err
 }
 
-// UpdatePassageTrace implements biz.PageSettler.
-func (w workspaceWriter) UpdatePassageTrace(ctx context.Context, p biz.PagePassage) error {
-	row, err := newPagePassage(p)
+// FollowedPassages implements biz.PageUpkeepRepo.
+func (s *Store) FollowedPassages(ctx context.Context, pageID string) ([]biz.PagePassage, error) {
+	return findPassages(s.db.WithContext(ctx).Where("page_id = ? AND num_nonnulls(comment_id, item_id) = 1", pageID))
+}
+
+// UpdatePassageTrace implements biz.PageUpkeepRepo. It locks one row at a time, so it cannot block a purge.
+func (s *Store) UpdatePassageTrace(ctx context.Context, id string, former, next biz.PassageTrace) error {
+	was, err := newPagePassage(biz.PagePassage{PassageTrace: former})
 	if err != nil {
 		return err
 	}
-	return w.tx.WithContext(ctx).Model(&pagePassage{}).Where("id = ?", p.ID).
+	row, err := newPagePassage(biz.PagePassage{PassageTrace: next})
+	if err != nil {
+		return err
+	}
+	return s.db.WithContext(ctx).Model(&pagePassage{}).
+		Where("id = ? AND anchors = ?::jsonb AND text = ? AND text_before = ? AND text_after = ?", id, was.Anchors, was.Text, was.TextBefore, was.TextAfter).
 		UpdateColumns(map[string]any{"anchors": row.Anchors, "text": row.Text, "text_before": row.TextBefore, "text_after": row.TextAfter}).Error
 }
 

@@ -1,7 +1,9 @@
 package document
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 
 	"github.com/Deln0r/ygo"
 
@@ -27,53 +29,82 @@ type slot struct {
 	from, to int
 }
 
-// slots returns everything in the document in its order, parents first.
-func (d *document) slots() []slot {
-	var found []slot
-	var walk func(p parent, at, depth int) int
-	walk = func(p parent, at, depth int) int {
-		if depth > maxDepth {
-			return at
-		}
-		p.Range(func(index uint64, child any) bool {
-			s := slot{parent: p, index: index, from: at, to: at}
-			own := len(found)
-			found = append(found, s)
-			switch child := child.(type) {
-			case *ygo.XmlText:
-				s.text, s.to = child, at+int(child.Length())
-			case *ygo.XmlElement:
-				s.element, s.to = child, at+1
-				if !biz.IsPageLeaf(child.NodeName()) {
-					s.to = walk(child, at+1, depth+1) + 1
-				}
-			}
-			found[own], at = s, s.to
-			return true
-		})
+// holdsNothing reports whether the slot is an element in which nothing can stand.
+func (s slot) holdsNothing() bool { return s.element != nil && biz.IsPageLeaf(s.element.NodeName()) }
+
+// layout is everything in a document at one moment, for finding many positions.
+type layout struct {
+	root *ygo.Branch
+	// slots are in the order of the document, parents first.
+	slots []slot
+	// pieces are the texts and the elements that hold nothing, as indexes of slots. None overlaps another.
+	pieces []int
+	// at finds a text or an element in slots, and children what is directly in the root or in an element.
+	at       map[*ygo.Branch]int
+	children map[*ygo.Branch][]int
+}
+
+// layout returns that of the present content. It is made once and kept until the content changes.
+func (d *document) layout() *layout {
+	if d.laidOut != nil {
+		return d.laidOut
+	}
+	root := ygo.NewXmlFragment(d.doc, field)
+	l := &layout{root: root.Branch(), at: map[*ygo.Branch]int{}, children: map[*ygo.Branch][]int{}}
+	l.add(root, 0, 1)
+	d.laidOut = l
+	return l
+}
+
+// add takes in what is inside p, whose content begins at the position from, and returns where that ends.
+func (l *layout) add(p parent, from, depth int) (to int) {
+	at := from
+	if depth > maxDepth {
 		return at
 	}
-	walk(ygo.NewXmlFragment(d.doc, field), 0, 1)
-	return found
+	p.Range(func(index uint64, child any) bool {
+		s := slot{parent: p, index: index, from: at, to: at}
+		own := len(l.slots)
+		l.slots = append(l.slots, s)
+		l.children[p.Branch()] = append(l.children[p.Branch()], own)
+		switch child := child.(type) {
+		case *ygo.XmlText:
+			s.text, s.to = child, at+int(child.Length())
+			l.at[child.Branch()] = own
+			l.pieces = append(l.pieces, own)
+		case *ygo.XmlElement:
+			s.element, s.to = child, at+1
+			l.at[child.Branch()] = own
+			if s.holdsNothing() {
+				l.pieces = append(l.pieces, own)
+			} else {
+				s.to = l.add(child, at+1, depth+1) + 1
+			}
+		}
+		l.slots[own], at = s, s.to
+		return true
+	})
+	return at
 }
 
 // Anchors implements biz.PageDocument.
 func (d *document) Anchors(from, to int) ([]biz.PageAnchor, error) {
 	var anchors []biz.PageAnchor
-	for _, s := range d.slots() {
+	l := d.layout()
+	begins, _ := slices.BinarySearchFunc(l.pieces, from, func(piece, from int) int { return cmp.Compare(l.slots[piece].to, from) })
+	for _, piece := range l.pieces[begins:] {
+		s := l.slots[piece]
+		if s.from >= to {
+			break
+		}
 		begin, end := max(from, s.from), min(to, s.to)
 		if begin >= end {
 			continue
 		}
-		var in ygo.SharedType
-		var first, last uint64
-		switch {
-		case s.text != nil:
+		var in ygo.SharedType = s.parent
+		first, last := s.index, s.index+1
+		if s.text != nil {
 			in, first, last = s.text, uint64(begin-s.from), uint64(end-s.from)
-		case s.element != nil && biz.IsPageLeaf(s.element.NodeName()):
-			in, first, last = s.parent, s.index, s.index+1
-		default:
-			continue
 		}
 		// Each end sticks to what is inside, so text beside the passage stays outside.
 		start, err := encodedPosition(in, first, toNext)
@@ -104,10 +135,9 @@ func encodedPosition(in ygo.SharedType, index uint64, side int64) ([]byte, error
 // Spans implements biz.PageDocument.
 func (d *document) Spans(anchors []biz.PageAnchor) []biz.PageSpan {
 	var spans []biz.PageSpan
-	slots := d.slots()
 	for _, a := range anchors {
-		from, begins := d.position(slots, a.Start)
-		to, ends := d.position(slots, a.End)
+		from, begins := d.position(a.Start)
+		to, ends := d.position(a.End)
 		if begins && ends {
 			spans = append(spans, biz.PageSpan{From: from, To: to})
 		}
@@ -117,7 +147,7 @@ func (d *document) Spans(anchors []biz.PageAnchor) []biz.PageSpan {
 
 // position returns where the editor counts an encoded relative position now. It reports false for
 // one whose block is gone, that the document does not know, and that is none at all.
-func (d *document) position(slots []slot, encoded []byte) (at int, found bool) {
+func (d *document) position(encoded []byte) (at int, found bool) {
 	// The bytes can come from outside, see Apply.
 	defer func() {
 		if recover() != nil {
@@ -133,25 +163,31 @@ func (d *document) position(slots []slot, encoded []byte) (at int, found bool) {
 	if !exists {
 		return 0, false
 	}
-	root := ygo.NewXmlFragment(d.doc, field)
-	at, found = 0, absolute.Branch == root.Branch()
-	for _, s := range slots {
-		switch {
-		case s.text != nil && s.text.Branch() == absolute.Branch:
-			return s.from + int(absolute.Index), true
-		case s.element != nil && s.element.Branch() == absolute.Branch:
-			at, found = s.from+1, true
-		case s.parent.Branch() == absolute.Branch && s.index < absolute.Index:
-			at = s.to
+	l := d.layout()
+	at = 0
+	if absolute.Branch != l.root {
+		own, exists := l.at[absolute.Branch]
+		if !exists {
+			return 0, false
 		}
+		if l.slots[own].text != nil {
+			return l.slots[own].from + int(absolute.Index), true
+		}
+		at = l.slots[own].from + 1
 	}
-	return at, found
+	// The position is after the last child before it.
+	children := l.children[absolute.Branch]
+	after, _ := slices.BinarySearchFunc(children, absolute.Index, func(child int, index uint64) int { return cmp.Compare(l.slots[child].index, index) })
+	if after > 0 {
+		at = l.slots[children[after-1]].to
+	}
+	return at, true
 }
 
 // Mentions implements biz.PageDocument.
 func (d *document) Mentions() []biz.PageMention {
 	var mentions []biz.PageMention
-	for _, s := range d.slots() {
+	for _, s := range d.layout().slots {
 		if s.element == nil {
 			continue
 		}

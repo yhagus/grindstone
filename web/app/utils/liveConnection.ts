@@ -5,6 +5,8 @@ export type LiveMessage =
   | { type: "work_items"; changed: readonly string[]; removed: readonly string[] }
   /** The discussions of these work items changed, and nothing else about them. */
   | { type: "comments"; changed: readonly string[] }
+  /** A run of an automation rule about these work items began or went on. */
+  | { type: "automation_runs"; changed: readonly string[] }
   /** A shared saved view changed. */
   | { type: "views" }
   /** The notifications of the user changed there, in any tab or by a worker. */
@@ -354,6 +356,7 @@ function readMessage(data: unknown): ReceivedMessage | undefined {
         removed: readNames(removed) ?? [],
       };
     case "comments":
+    case "automation_runs":
       return { type, workspaceId, changed: readNames(changed) ?? [] };
     case "views":
     case "inbox":

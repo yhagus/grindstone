@@ -43,6 +43,22 @@ export const workItemCreationMessages = defineMessages({
         forbidden:
           "Nothing was created, because you may no longer create work items from this comment. What you entered stays here, so you can still copy it.",
       },
+      /** The same about a passage of a page. */
+      passage: {
+        title: "Create a work item from the selected text",
+        detail:
+          "The new work item links to the page, for whoever may open that. The title starts with the selected text, and everybody who can see the work item reads it, so change it if it should stay on the page.",
+        loading: "Loading the page",
+        unavailable: {
+          gone: "The page was deleted, or you can no longer open it.",
+          forbidden: "You may no longer create work items from this page.",
+        },
+        refused: {
+          gone: "Nothing was created. The selected text is no longer on the page, or you can no longer open the page, so its text is no longer in this form. What you entered yourself stays here, so you can still copy it.",
+          forbidden:
+            "Nothing was created, because you may no longer create work items from this page. What you entered stays here, so you can still copy it.",
+        },
+      },
     },
     resume: { title: "Continue a draft", loading: "Loading the draft" },
     draft: {
@@ -124,6 +140,21 @@ export const workItemCreationMessages = defineMessages({
         gone: "Belum ada yang dibuat. Komentar ini sudah dihapus, atau Anda tidak lagi dapat melihatnya, jadi teksnya tidak ada lagi di formulir ini. Isian Anda sendiri tetap di sini, jadi masih dapat disalin.",
         forbidden:
           "Belum ada yang dibuat, karena Anda tidak lagi dapat membuat item kerja dari komentar ini. Isian Anda tetap di sini, jadi masih dapat disalin.",
+      },
+      passage: {
+        title: "Buat item kerja dari teks yang dipilih",
+        detail:
+          "Item kerja baru bertaut ke halaman ini, bagi siapa pun yang dapat membukanya. Judulnya diawali teks yang dipilih dan terbaca oleh semua yang dapat melihat item kerja itu, jadi ubahlah jika teks itu harus tetap di halaman.",
+        loading: "Memuat halaman",
+        unavailable: {
+          gone: "Halaman ini sudah dihapus, atau Anda tidak lagi dapat membukanya.",
+          forbidden: "Anda tidak lagi dapat membuat item kerja dari halaman ini.",
+        },
+        refused: {
+          gone: "Belum ada yang dibuat. Teks yang dipilih tidak ada lagi di halaman, atau Anda tidak lagi dapat membuka halamannya, jadi teksnya tidak ada lagi di formulir ini. Isian Anda sendiri tetap di sini, jadi masih dapat disalin.",
+          forbidden:
+            "Belum ada yang dibuat, karena Anda tidak lagi dapat membuat item kerja dari halaman ini. Isian Anda tetap di sini, jadi masih dapat disalin.",
+        },
       },
     },
     resume: { title: "Lanjutkan draf", loading: "Memuat draf" },

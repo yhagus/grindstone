@@ -42,12 +42,18 @@ const {
   reload: reloadTemplates,
 } = useOfferedTemplates(props.workspace.id, () => list.value?.id);
 
-/** The comment can go before anybody sends the form, so this stands above it and says why it cannot be sent. */
+/** What to say about where the work item comes from. */
+const conversionTexts = computed(() => {
+  const { conversion } = messages.value;
+  const source = session.value?.conversion?.source;
+  return source && isPassageSource(source) ? { ...conversion, ...conversion.passage } : conversion;
+});
+/** The comment or passage can go before anybody sends the form, so this stands above it and says why it cannot be sent. */
 const isSourceGone = computed(() => session.value?.conversionRefusal === "gone");
-/** What the API says about the comment counts more than what the form can tell from its refusal. */
+/** What the API says about the source counts more than what the form can tell from its refusal. */
 const refusalText = computed(() => {
   if (isSourceGone.value) return "";
-  return session.value?.conversionRefusal && messages.value.conversion.refused.forbidden;
+  return session.value?.conversionRefusal && conversionTexts.value.refused.forbidden;
 });
 const formerKeys = computed(() => session.value?.formerKeys?.join(", ") ?? "");
 
@@ -188,7 +194,7 @@ function isExplainedByNotice(refusal: unknown): boolean {
 
     <Alert v-if="isSourceGone" variant="destructive">
       <CircleAlert aria-hidden="true" />
-      <AlertDescription>{{ messages.conversion.refused.gone }}</AlertDescription>
+      <AlertDescription>{{ conversionTexts.refused.gone }}</AlertDescription>
     </Alert>
     <p v-if="formerKeys" class="text-sm wrap-anywhere">
       {{ messages.conversion.former(formerKeys) }}

@@ -8,10 +8,12 @@ import { Editor, EditorContent } from "@tiptap/vue-3";
 import type { Transaction } from "yjs";
 
 import { pageContentMessages } from "~/messages/pageContent";
+import { pagePassageMessages } from "~/messages/pagePassages";
 import { pageTextMessages } from "~/messages/pageText";
 import { hasUnknownContent, listPageExtensions, PAGE_FIELD } from "~/utils/pageExtensions";
 import { PageHighlighting } from "~/utils/pageHighlighting";
 import { listDrawnPageExtensions } from "~/utils/pageNodeViews";
+import { PagePassageMarks } from "~/utils/pagePassageMarks";
 import type { PageDocument } from "~/utils/pageSession";
 
 /**
@@ -23,6 +25,8 @@ const props = defineProps<{
   document: PageDocument;
   canEdit: boolean;
   isSaved: boolean;
+  /** Waits a moment for edits that are on their way. */
+  finishSaving: () => Promise<void>;
   workspaceId: string;
   workspaceSlug: string;
   pageId: string;
@@ -32,6 +36,8 @@ const emit = defineEmits<{ outdated: [] }>();
 
 const messages = useMessages(pageTextMessages);
 const contentTexts = useMessages(pageContentMessages);
+const passageTexts = useMessages(pagePassageMessages);
+const { canComment } = usePagePassages();
 const frame = useTemplateRef<HTMLElement>("frame");
 const pickerList = useTemplateRef("pickerList");
 const helpId = useId();
@@ -47,6 +53,14 @@ const {
 } = usePagePicker(() => editor, frame);
 const activeOptionId = ref<string>();
 
+/** What to say about the keys for the text. */
+const help = computed(() => {
+  const { readerHelp, editorHelp } = passageTexts.value;
+  if (!props.canEdit) return canComment.value ? readerHelp(nameCommentKey()) : "";
+  const { help: blockHelp } = contentTexts.value;
+  return canComment.value ? `${blockHelp} ${editorHelp(nameCommentKey())}` : blockHelp;
+});
+
 const editor: Editor = new Editor({
   extensions: [
     ...listDrawnPageExtensions(
@@ -57,6 +71,7 @@ const editor: Editor = new Editor({
       describeNode,
     ),
     PageHighlighting,
+    PagePassageMarks,
     pickerExtension,
     // Tab moves between the cells of a table, so it does not always lead out of the text.
     Extension.create({
@@ -81,6 +96,7 @@ const editor: Editor = new Editor({
   },
   onBlur: closePicker,
 });
+usePassageTracking(editor, untilSaved);
 const { linkForm, toggleLinkForm, closeLinkForm, applyLink, removeLink } = useRichTextLinks(editor);
 
 const referenceKeys = shallowRef<ReadonlySet<string>>(listReferenceKeys(editor.state.doc));
@@ -104,6 +120,14 @@ providePageResources({
   requestLink: (id) => attachments.requestLink(id),
   download: (id) => attachments.download(id),
 });
+
+async function untilSaved(): Promise<boolean> {
+  if (props.isSaved) return true;
+  await props.finishSaving();
+  // The outcome comes with the next update of the props.
+  await nextTick();
+  return props.isSaved;
+}
 
 /** What a reference is called now, in a text that the user copies. */
 function describeNode(node: Node): string {
@@ -133,7 +157,7 @@ function describeField(): Record<string, string> {
     "aria-multiline": "true",
     "aria-label": messages.value.field,
     "aria-readonly": String(!props.canEdit),
-    ...(props.canEdit ? { "aria-describedby": helpId } : {}),
+    ...(help.value ? { "aria-describedby": helpId } : {}),
     ...(activeOptionId.value ? { "aria-activedescendant": activeOptionId.value } : {}),
     ...(props.canEdit ? { "aria-placeholder": messages.value.placeholder } : { tabindex: "0" }),
     // The name of a cursor in the first line has room above it.
@@ -146,7 +170,7 @@ watch(
   (canEdit) => editor.setEditable(canEdit, false),
 );
 // The editor asks for its attributes again only when something changes in it.
-watch([messages, activeOptionId], () => {
+watch([messages, activeOptionId, help], () => {
   if (!editor.isDestroyed) editor.view.updateState(editor.view.state);
 });
 
@@ -340,7 +364,7 @@ defineExpose({ copyText });
         class="max-md:sticky max-md:top-(--bar-height) max-md:z-5"
       />
     </div>
-    <p :id="helpId" class="sr-only">{{ contentTexts.help }}</p>
+    <p :id="helpId" class="sr-only">{{ help }}</p>
     <input
       ref="fileInput"
       type="file"
@@ -375,6 +399,14 @@ defineExpose({ copyText });
       </p>
       <EditorContent :editor="editor" />
     </div>
+    <PagePassageMenu
+      :editor="editor"
+      :frame="frame"
+      :page-id="pageId"
+      :can-edit="canEdit"
+      :is-covered="picker !== undefined"
+      :until-saved="untilSaved"
+    />
     <div v-if="picker" class="absolute z-20 max-w-full" :style="pickerPosition">
       <RichTextPeoplePicker
         v-if="picker.kind === 'people'"

@@ -5,6 +5,8 @@ export type LiveMessage =
   | { type: "work_items"; changed: readonly string[]; removed: readonly string[] }
   /** The discussions of these work items changed, and nothing else about them. */
   | { type: "comments"; changed: readonly string[] }
+  /** The same about pages. */
+  | { type: "page_comments"; changed: readonly string[] }
   /**
    * Pages changed: their title, place or what the user may do there. The user may view those in `changed`, and
    * no longer those in `removed`.
@@ -360,6 +362,7 @@ function readMessage(data: unknown): ReceivedMessage | undefined {
         removed: readNames(removed) ?? [],
       };
     case "comments":
+    case "page_comments":
       return { type, workspaceId, changed: readNames(changed) ?? [] };
     case "views":
     case "inbox":

@@ -276,6 +276,10 @@ export function useOpenWorkItem(
         if (!hasAsked) return;
         isAnythingChanged ||= message.type === "refresh" || !message.isFirst;
         reading.request();
+      } else if (message.type === "pages") {
+        // It shows the title of the page that it came from.
+        const pageId = item.value?.sourcePage?.id;
+        if (pageId && [...message.changed, ...message.removed].includes(pageId)) reading.request();
       } else if (message.type === "work_items") {
         const { value: open } = item;
         const id = open?.id ?? lostId;

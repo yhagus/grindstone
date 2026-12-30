@@ -28,7 +28,10 @@ function describeProblem(view: SavedView, position: string): string {
   const { part, field, isValue } = problem;
   if (!field) return problems.gone[part];
   if (isValue) return problems.value(field.name);
-  return problems[isPublicField(field) ? "noColumn" : "private"][part](field.name);
+  // The members see the field of the groups in any case, so readers would too if it could be public.
+  const { withheld } = splitPublicColumns(view, fields.value ?? []);
+  if (part === "groupBy" || withheld.includes(field)) return problems.private[part](field.name);
+  return problems.noColumn[part](field.name);
 }
 
 /** Which rights the user lacks. The API says only that they may not publish it. */

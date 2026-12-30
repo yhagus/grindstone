@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { workItemMessages } from "~/messages/workItems";
 
-/** The comment or page that the work item came from, as far as the user may see it now. */
+/** The comment, page or intake request that the work item came from, as far as the user may see it now. */
 const props = defineProps<{ workspaceSlug: string; item: WorkItem }>();
 
 const messages = useMessages(workItemMessages);
 const toItemLink = useWorkItemLink(props.workspaceSlug);
 
 const origin = computed(() => {
-  const { sourceComment, sourcePage } = props.item;
-  const { fromComment, fromPageComment, fromPage } = messages.value.details;
+  const { sourceComment, sourcePage, sourceRequest } = props.item;
+  const { fromComment, fromPageComment, fromPage, fromRequest } = messages.value.details;
   if (sourceComment) {
     const { id, itemKey: key, itemTitle: title } = sourceComment;
     return { label: fromComment, name: nameWorkItem({ key, title }), to: toItemLink(key, id) };
+  }
+  if (sourceRequest) {
+    const to = toIntakeRequestPath(props.workspaceSlug, sourceRequest);
+    return { label: fromRequest, name: sourceRequest.title, to };
   }
   if (!sourcePage) return undefined;
   const { id, title, comment, passage } = sourcePage;

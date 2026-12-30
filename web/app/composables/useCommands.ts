@@ -306,15 +306,17 @@ export function useCommands(identity: DashboardIdentity): Commands {
   /** The intake of each project, which is no place in the tree itself. */
   const intakes = computed<Command[]>(() => {
     const { label, icon } = PROJECT_FEATURES.intake;
-    return treeLinks.value
+    const slug = openWorkspace.value?.slug ?? "";
+    return (tree.value?.projects ?? [])
+      .filter((project) => isShownProject(project, openEntry.value?.projectId))
       .filter(({ id }) => tree.value?.featuresOf(id).some(({ key }) => key === "intake"))
-      .map(({ id, label: project, path }) => ({
-        id: `intake:${id}`,
+      .map((project) => ({
+        id: `intake:${project.id}`,
         label: label[locale.value],
         icon,
-        hint: project,
+        hint: nameEntry(project),
         scope: "workspace",
-        run: () => navigateTo(`${path}${PROJECT_FEATURES.intake.path}`),
+        run: () => navigateTo(toIntakePath(slug, project)),
       }));
   });
 

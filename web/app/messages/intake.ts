@@ -25,7 +25,7 @@ export const intakeMessages = defineMessages({
     deletedPerson: "Deleted user",
     notPermitted:
       "You do not have permission to submit or review requests in this project. Ask somebody who manages its roles for access.",
-    states: { submitted: "Submitted", waiting: "Waiting for files" },
+    states: { waiting: "Waiting for files" },
     unavailable: {
       form: "This form is not available",
       request: "This request is not available",
@@ -209,7 +209,7 @@ export const intakeMessages = defineMessages({
     deletedPerson: "Pengguna yang dihapus",
     notPermitted:
       "Anda tidak memiliki izin untuk mengirim atau meninjau permintaan di proyek ini. Minta akses kepada orang yang mengelola perannya.",
-    states: { submitted: "Terkirim", waiting: "Menunggu berkas" },
+    states: { waiting: "Menunggu berkas" },
     unavailable: {
       form: "Formulir ini tidak tersedia",
       request: "Permintaan ini tidak tersedia",

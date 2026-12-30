@@ -68,7 +68,7 @@ export const workspaceMessages = defineMessages({
     settings: {
       title: "Settings",
       purpose: (workspace: string) =>
-        `What ${workspace} is called, where it is found and what its pages can start with.`,
+        `What ${workspace} is called, where it is found, what its pages can start with and how it reviews requests.`,
       navigation: "Pages of the settings",
       notPermitted: "You do not have permission to change the settings of this workspace.",
       general: "General",
@@ -149,7 +149,7 @@ export const workspaceMessages = defineMessages({
     settings: {
       title: "Pengaturan",
       purpose: (workspace: string) =>
-        `Nama ${workspace}, alamat untuk membukanya, dan templat untuk halamannya.`,
+        `Nama ${workspace}, alamat untuk membukanya, templat untuk halamannya, dan peninjauan permintaannya.`,
       navigation: "Halaman pengaturan",
       notPermitted: "Anda tidak memiliki izin untuk mengubah pengaturan ruang kerja ini.",
       general: "Umum",

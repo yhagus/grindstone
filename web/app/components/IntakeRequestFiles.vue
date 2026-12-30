@@ -43,7 +43,6 @@ const {
   isBlocked.value = waitingCount.value > 0;
   if (isBlocked.value) return;
   await props.submit();
-  forgetUnsubmittedRequest(props.request.id);
   emit("submitted");
 });
 const problem = computed(() => {

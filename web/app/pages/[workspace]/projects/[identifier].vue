@@ -14,8 +14,9 @@ import { workItemMessages } from "~/messages/workItems";
  * Finds the project at the address for every page in the directory [identifier], which receives it as the
  * property `project`, beside `workspace`. The address can hold the ID of the project instead of its identifier.
  * Only this way do those who reach just a folder of it find the pages with `isOpenToPart`, which then receive
- * a `PlanningProject`: the API tells these users neither the name nor the identifier. Pages with
- * `isOpenToIntake` serve in the same way those who may use only the intake of the project.
+ * a `PlanningProject`: the API tells these users neither the name nor the identifier. Those who may use only the
+ * intake of the project find the pages with `isOpenToIntake` and nothing else. The author of a request finds
+ * these at the ID, also without any permission left.
  */
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
@@ -27,15 +28,17 @@ const cycleTexts = useMessages(cycleMessages);
 const moduleTexts = useMessages(moduleMessages);
 const automationTexts = useMessages(automationMessages);
 const intakeTexts = useMessages(intakeMessages);
-const { project, isUnavailable, failure, reload } = useProjectAddress(props.workspace.id);
-useProjectAccess(project, isUnavailable, reload);
+const { project: found, isUnavailable, failure, reload } = useProjectAddress(props.workspace.id);
+useProjectAccess(found, isUnavailable, reload);
+/** The project for somebody who finds more of it than its intake. */
+const project = computed(() => (found.value?.isLimited ? undefined : found.value));
 
 const { tree, isLoading: isTreeLoading } = useWorkspaceTree();
 const { nameEntry } = useTreeNames();
 /** The project whose ID is in the address, as the tree knows it. */
 const projectById = computed(() => {
-  if (!isUnavailable.value) return undefined;
-  const id = String(route.params.identifier).toLowerCase();
+  if (!isUnavailable.value && !found.value?.isLimited) return undefined;
+  const id = found.value?.id ?? String(route.params.identifier).toLowerCase();
   return tree.value?.projects.find((entry) => entry.id === id);
 });
 const { project: intakeProject, isLoading: isIntakeLoading } = useIntakeProject(
@@ -46,6 +49,7 @@ const { project: intakeProject, isLoading: isIntakeLoading } = useIntakeProject(
   },
 );
 const partOfProject = computed<PlanningProject | undefined>(() => {
+  if (found.value?.isLimited && route.meta.isOpenToIntake) return found.value;
   if (isUnavailable.value && intakeProject.value) return intakeProject.value;
   const { value: entry } = projectById;
   if (!entry?.isPathOnly || !route.meta.isOpenToPart) return undefined;
@@ -54,11 +58,14 @@ const partOfProject = computed<PlanningProject | undefined>(() => {
 /** Only the tree tells whether the address holds an ID, and only the API whether its intake is open. */
 const isDeciding = computed(() => (!tree.value && isTreeLoading.value) || isIntakeLoading.value);
 
+/** Nothing at the address is for this user, as far as anybody can tell. */
+const isNothingFound = computed(() => {
+  const isClosed = isUnavailable.value || Boolean(found.value?.isLimited);
+  return isClosed && !partOfProject.value && !isDeciding.value;
+});
+
 useHead({
-  title: () =>
-    isUnavailable.value && !partOfProject.value && !isDeciding.value
-      ? messages.value.unavailable.title
-      : undefined,
+  title: () => (isNothingFound.value ? messages.value.unavailable.title : undefined),
 });
 
 /** The pages of the project. `isOffered` only keeps the navigation short: each page explains itself. */
@@ -150,7 +157,7 @@ async function showCurrentAddress(identifier: string): Promise<void> {
 
 watch(
   // Also another spelling of the same address, such as /projects/atl, which changes nothing else.
-  [() => project.value?.identifier, () => route.params.identifier],
+  [() => found.value?.identifier, () => route.params.identifier],
   ([identifier]) => {
     if (identifier) void showCurrentAddress(identifier);
   },
@@ -159,9 +166,7 @@ watch(
 watch(
   projectById,
   (entry) => {
-    if (entry?.isPathOnly === false && entry.kind === "project") {
-      void showCurrentAddress(entry.identifier);
-    }
+    if (entry?.identifier) void showCurrentAddress(entry.identifier);
   },
   { immediate: true },
 );
@@ -189,7 +194,7 @@ watch(
     :page-key="(page) => toPageKey(partOfProject?.id, page)"
   />
 
-  <div v-else-if="isUnavailable && !isDeciding" class="space-y-4">
+  <div v-else-if="isNothingFound" class="space-y-4">
     <h1 class="text-3xl font-semibold tracking-tight">{{ messages.unavailable.title }}</h1>
     <p class="text-lg text-muted-foreground">{{ messages.unavailable.detail }}</p>
     <NuxtLink

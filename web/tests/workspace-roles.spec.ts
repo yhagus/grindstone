@@ -191,7 +191,7 @@ for (const text of ROLE_LANGUAGES) {
         await catalogAnswer
       ).json();
 
-      await expect(page.getByRole("checkbox")).toHaveCount(50);
+      await expect(page.getByRole("checkbox")).toHaveCount(51);
       await expect(page.getByRole("main").getByRole("heading", { level: 3 })).toHaveText([
         ...text.groups,
       ]);
@@ -207,9 +207,9 @@ for (const text of ROLE_LANGUAGES) {
 
       // Every group and permission has this letter, in both languages.
       await page.getByLabel(text.search).fill("e");
-      await expect(page.getByRole("checkbox")).toHaveCount(50);
+      await expect(page.getByRole("checkbox")).toHaveCount(51);
       await page.getByRole("button", { name: text.selectResults }).click();
-      await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(43);
+      await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(44);
       await expect(createPages).not.toBeChecked();
     });
 
@@ -482,7 +482,9 @@ test("drops the controls of a user who takes a permission from their own role", 
   await expect(settings).toBeVisible();
 
   await openRole(page, "Owner", ENGLISH);
+  // Each of the two opens a page of the settings.
   await permissionBox(page, "Change the name and address").uncheck();
+  await permissionBox(page, "Manage intake forms").uncheck();
   await saveRole(page, ENGLISH);
   await expect(settings).toHaveCount(0);
 });

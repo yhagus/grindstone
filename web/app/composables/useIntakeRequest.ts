@@ -9,6 +9,10 @@ interface LoadedIntakeRequest {
   reload(): Promise<void>;
   /** Hands over a request that waited for its files. Repeating this changes nothing. */
   submit(): Promise<void>;
+  /** Gives the request another status. The API refuses it when `updatedAt` is no longer that of the request. */
+  triage(decision: IntakeDecision): Promise<void>;
+  /** Makes a work item of the request, or finds that somebody else did. */
+  accept(values: IntakeAcceptanceValues & { updatedAt: string }): Promise<AcceptedIntake>;
 }
 
 /** One intake request. Everyone who calls this for the same one shares the answer. */
@@ -29,6 +33,14 @@ export function useIntakeRequest(workspaceId: string, requestId: string): Loaded
     reload,
     async submit() {
       await show(await unwrap($api.POST(`${path}/submit`, { params })));
+    },
+    async triage(decision) {
+      await show(await unwrap($api.POST(`${path}/triage`, { params, body: decision })));
+    },
+    async accept(values) {
+      const accepted = await unwrap($api.POST(`${path}/accept`, { params, body: values }));
+      await show(accepted.request);
+      return accepted;
     },
   };
 }

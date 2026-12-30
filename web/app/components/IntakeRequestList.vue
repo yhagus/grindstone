@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { intakeMessages } from "~/messages/intake";
+import { triageMessages } from "~/messages/triage";
 
 /** Pages of submitted intake requests. Another `load` starts at the first page again. */
 const props = defineProps<{
@@ -14,6 +15,7 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(intakeMessages);
+const triageTexts = useMessages(triageMessages);
 const { formatDateTime } = useDates();
 const list = useTemplateRef("list");
 useLiveReload(props.workspace.id, async () => list.value?.checkAgain());
@@ -44,6 +46,12 @@ function describe({ form, submittedBy, destination }: IntakeRequestSummary): str
             {{ item.title }}
           </NuxtLink>
           <p class="wrap-anywhere text-muted-foreground">{{ describe(item) }}</p>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <TriageStatusMark :status="item.status" />
+            <span v-if="item.snoozedUntil" class="text-muted-foreground">
+              {{ triageTexts.filter.snoozedUntil(formatDateTime(item.snoozedUntil)) }}
+            </span>
+          </div>
         </div>
         <time v-if="item.submittedAt" :datetime="item.submittedAt" class="text-muted-foreground">
           {{ formatDateTime(item.submittedAt) }}

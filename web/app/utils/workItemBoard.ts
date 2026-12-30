@@ -1,5 +1,6 @@
 import type { WorkItemPart } from "~/composables/useWorkItemPages";
 
+import { colorLuminance, STATUS_COLORS } from "./colors";
 import { holdsSeveral, listValueIds } from "./customFields";
 import type { CustomFieldValue } from "./customFields";
 import type { QueryField } from "./workItemQueryFields";
@@ -148,4 +149,30 @@ export function placeMovedCards<Group extends WorkItemPart>(
     });
   }
   return placed;
+}
+
+/** The tint of a column and the color of its count, as variables for its style. */
+export function toColumnTone({
+  color,
+  status,
+}: {
+  color?: string;
+  status?: Pick<WorkItem["status"], "effect">;
+}): Record<string, string> {
+  if (!color || status?.effect === "not_started")
+    return { "--status": "var(--muted-foreground)", "--tint": "10%" };
+  // A pale or very dark custom fill cannot also serve as text on its tint.
+  const luminance = colorLuminance(color);
+  const lightCount = luminance <= 0.15 ? color : "var(--foreground)";
+  const darkCount = luminance >= 0.28 ? color : "var(--foreground)";
+  const yellow = color === STATUS_COLORS.yellow;
+  return {
+    "--status": color,
+    "--tint": yellow ? "15%" : "5%",
+    "--count": yellow
+      ? "var(--warning-text)"
+      : color === STATUS_COLORS.green
+        ? "var(--success-text)"
+        : `light-dark(${lightCount}, ${darkCount})`,
+  };
 }

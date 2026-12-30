@@ -4,12 +4,12 @@ export type PublicationState = components["schemas"]["v1PublicationState"];
 export type PublicationEntry = components["schemas"]["v1PublicationEntry"];
 
 /** What members can publish. Each kind has its texts in `publicationMessages` and a page at `/public/<kind>`. */
-export type PublicationKind = "page";
+export type PublicationKind = "page" | "view";
 
 /**
  * Who can read something besides its members. `open` is everybody with the link. The link lets nobody in when it is
  * `switchedOff`, because the installation has public sharing off, or `closed`, because fewer members may open
- * the resource than when it was published.
+ * the resource than when it was published, or a view was changed into one that nobody decided to publish.
  */
 export type PublicationStatus = "unpublished" | "open" | "switchedOff" | "closed";
 

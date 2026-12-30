@@ -266,25 +266,6 @@ function openTitle(value: string, isOpen: boolean): void {
   creationColumn.value = isOpen ? value : undefined;
 }
 
-function columnTone({ status, color }: WorkItemGroup) {
-  if (!color || status?.effect === "not_started")
-    return { "--status": "var(--muted-foreground)", "--tint": "10%" };
-  // A pale or very dark custom fill cannot also serve as text on its tint.
-  const luminance = colorLuminance(color);
-  const lightCount = luminance <= 0.15 ? color : "var(--foreground)";
-  const darkCount = luminance >= 0.28 ? color : "var(--foreground)";
-  const yellow = color === STATUS_COLORS.yellow;
-  return {
-    "--status": color,
-    "--tint": yellow ? "15%" : "5%",
-    "--count": yellow
-      ? "var(--warning-text)"
-      : color === STATUS_COLORS.green
-        ? "var(--success-text)"
-        : `light-dark(${lightCount}, ${darkCount})`,
-  };
-}
-
 defineExpose({
   async reveal(placeKey: string) {
     const end = placeKey.lastIndexOf("/");
@@ -316,7 +297,7 @@ defineExpose({
         :data-over="target === column.value || undefined"
         :aria-labelledby="`${id}-${column.value}`"
         tabindex="-1"
-        :style="[columnTone(column), { marginLeft: `${room}px` }]"
+        :style="[toColumnTone(column), { marginLeft: `${room}px` }]"
         class="flex max-h-[max(20rem,calc(100dvh-var(--bar-height)-10rem))] w-[264px] shrink-0 flex-col rounded-t-2xl rounded-b-lg bg-[color-mix(in_srgb,var(--status)_var(--tint),var(--background))] -outline-offset-2 outline-primary data-[drop=closed]:opacity-60 data-[drop=closed]:data-over:outline-2 data-[drop=closed]:data-over:outline-destructive data-[drop=closed]:data-over:outline-dashed data-[drop=open]:data-over:outline-2"
       >
         <h3 class="flex min-h-10 shrink-0 items-center gap-2 p-2 text-xs font-medium">

@@ -20,6 +20,7 @@ type Services struct {
 	Pages              *service.PageService
 	PublicPages        *service.PublicPageService
 	PublicViews        *service.PublicViewService
+	PublicIntake       *service.PublicIntakeService
 	PageAttachments    *service.PageAttachmentService
 	PageTemplates      *service.PageTemplateService
 	PageVersions       *service.PageVersionService

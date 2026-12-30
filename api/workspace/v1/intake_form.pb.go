@@ -42,9 +42,11 @@ type IntakeFormView struct {
 	// destination is not there.
 	IsOpen bool `protobuf:"varint,7,opt,name=is_open,json=isOpen,proto3" json:"is_open,omitempty"`
 	// Absent unless the form is archived.
-	ArchivedAt    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=archived_at,json=archivedAt,proto3,oneof" json:"archived_at,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	ArchivedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=archived_at,json=archivedAt,proto3,oneof" json:"archived_at,omitempty"`
+	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Who can send requests through the form without an account.
+	Publication   *PublicationState `protobuf:"bytes,11,opt,name=publication,proto3" json:"publication,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -145,6 +147,13 @@ func (x *IntakeFormView) GetCreatedAt() *timestamppb.Timestamp {
 func (x *IntakeFormView) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *IntakeFormView) GetPublication() *PublicationState {
+	if x != nil {
+		return x.Publication
 	}
 	return nil
 }
@@ -978,11 +987,236 @@ func (x *UnarchiveIntakeFormRequest) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+type PublishIntakeFormRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ProjectId     string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	FormId        string                 `protobuf:"bytes,3,opt,name=form_id,json=formId,proto3" json:"form_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishIntakeFormRequest) Reset() {
+	*x = PublishIntakeFormRequest{}
+	mi := &file_api_workspace_v1_intake_form_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishIntakeFormRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishIntakeFormRequest) ProtoMessage() {}
+
+func (x *PublishIntakeFormRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_intake_form_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishIntakeFormRequest.ProtoReflect.Descriptor instead.
+func (*PublishIntakeFormRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_intake_form_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *PublishIntakeFormRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *PublishIntakeFormRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *PublishIntakeFormRequest) GetFormId() string {
+	if x != nil {
+		return x.FormId
+	}
+	return ""
+}
+
+type WithdrawIntakeFormRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ProjectId     string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	FormId        string                 `protobuf:"bytes,3,opt,name=form_id,json=formId,proto3" json:"form_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WithdrawIntakeFormRequest) Reset() {
+	*x = WithdrawIntakeFormRequest{}
+	mi := &file_api_workspace_v1_intake_form_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WithdrawIntakeFormRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WithdrawIntakeFormRequest) ProtoMessage() {}
+
+func (x *WithdrawIntakeFormRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_intake_form_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WithdrawIntakeFormRequest.ProtoReflect.Descriptor instead.
+func (*WithdrawIntakeFormRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_intake_form_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *WithdrawIntakeFormRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *WithdrawIntakeFormRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *WithdrawIntakeFormRequest) GetFormId() string {
+	if x != nil {
+		return x.FormId
+	}
+	return ""
+}
+
+type ListIntakeFormPublicationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ProjectId     string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	FormId        string                 `protobuf:"bytes,3,opt,name=form_id,json=formId,proto3" json:"form_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListIntakeFormPublicationsRequest) Reset() {
+	*x = ListIntakeFormPublicationsRequest{}
+	mi := &file_api_workspace_v1_intake_form_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListIntakeFormPublicationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListIntakeFormPublicationsRequest) ProtoMessage() {}
+
+func (x *ListIntakeFormPublicationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_intake_form_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListIntakeFormPublicationsRequest.ProtoReflect.Descriptor instead.
+func (*ListIntakeFormPublicationsRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_intake_form_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListIntakeFormPublicationsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ListIntakeFormPublicationsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListIntakeFormPublicationsRequest) GetFormId() string {
+	if x != nil {
+		return x.FormId
+	}
+	return ""
+}
+
+type ListIntakeFormPublicationsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The latest first.
+	Items         []*PublicationEntry `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListIntakeFormPublicationsResponse) Reset() {
+	*x = ListIntakeFormPublicationsResponse{}
+	mi := &file_api_workspace_v1_intake_form_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListIntakeFormPublicationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListIntakeFormPublicationsResponse) ProtoMessage() {}
+
+func (x *ListIntakeFormPublicationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_intake_form_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListIntakeFormPublicationsResponse.ProtoReflect.Descriptor instead.
+func (*ListIntakeFormPublicationsResponse) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_intake_form_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListIntakeFormPublicationsResponse) GetItems() []*PublicationEntry {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 var File_api_workspace_v1_intake_form_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_intake_form_proto_rawDesc = "" +
 	"\n" +
-	"\"api/workspace/v1/intake_form.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a#api/workspace/v1/custom_field.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf9\x03\n" +
+	"\"api/workspace/v1/intake_form.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a#api/workspace/v1/custom_field.proto\x1a\"api/workspace/v1/publication.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbf\x04\n" +
 	"\x0eIntakeFormView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -997,7 +1231,8 @@ const file_api_workspace_v1_intake_form_proto_rawDesc = "" +
 	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x0e\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12D\n" +
+	"\vpublication\x18\v \x01(\v2\".api.workspace.v1.PublicationStateR\vpublicationB\x0e\n" +
 	"\f_destinationB\x0e\n" +
 	"\f_archived_at\"C\n" +
 	"\x11IntakeDestination\x12\x13\n" +
@@ -1088,14 +1323,34 @@ const file_api_workspace_v1_intake_form_proto_rawDesc = "" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x17\n" +
 	"\aform_id\x18\x03 \x01(\tR\x06formId\x12A\n" +
 	"\n" +
-	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt2\x9a\t\n" +
+	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\"u\n" +
+	"\x18PublishIntakeFormRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x17\n" +
+	"\aform_id\x18\x03 \x01(\tR\x06formId\"v\n" +
+	"\x19WithdrawIntakeFormRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x17\n" +
+	"\aform_id\x18\x03 \x01(\tR\x06formId\"~\n" +
+	"!ListIntakeFormPublicationsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x17\n" +
+	"\aform_id\x18\x03 \x01(\tR\x06formId\"^\n" +
+	"\"ListIntakeFormPublicationsResponse\x128\n" +
+	"\x05items\x18\x01 \x03(\v2\".api.workspace.v1.PublicationEntryR\x05items2\xa6\x0e\n" +
 	"\x11IntakeFormService\x12\xae\x01\n" +
 	"\x0fListIntakeForms\x12(.api.workspace.v1.ListIntakeFormsRequest\x1a\x1d.api.workspace.v1.IntakeForms\"R\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02F\x12D/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms\x12\xb6\x01\n" +
 	"\x10CreateIntakeForm\x12).api.workspace.v1.CreateIntakeFormRequest\x1a .api.workspace.v1.IntakeFormView\"U\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02I:\x01*\"D/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms\x12\xb7\x01\n" +
 	"\rGetIntakeForm\x12&.api.workspace.v1.GetIntakeFormRequest\x1a .api.workspace.v1.IntakeFormView\"\\\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02P\x12N/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}\x12\xc0\x01\n" +
 	"\x10UpdateIntakeForm\x12).api.workspace.v1.UpdateIntakeFormRequest\x1a .api.workspace.v1.IntakeFormView\"_\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02S:\x01*2N/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}\x12\xca\x01\n" +
 	"\x11ArchiveIntakeForm\x12*.api.workspace.v1.ArchiveIntakeFormRequest\x1a .api.workspace.v1.IntakeFormView\"g\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02[:\x01*\"V/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/archive\x12\xd0\x01\n" +
-	"\x13UnarchiveIntakeForm\x12,.api.workspace.v1.UnarchiveIntakeFormRequest\x1a .api.workspace.v1.IntakeFormView\"i\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02]:\x01*\"X/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/unarchiveB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
+	"\x13UnarchiveIntakeForm\x12,.api.workspace.v1.UnarchiveIntakeFormRequest\x1a .api.workspace.v1.IntakeFormView\"i\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02]:\x01*\"X/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/unarchive\x12\xc7\x01\n" +
+	"\x11PublishIntakeForm\x12*.api.workspace.v1.PublishIntakeFormRequest\x1a .api.workspace.v1.IntakeFormView\"d\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02X\"V/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/publish\x12\xca\x01\n" +
+	"\x12WithdrawIntakeForm\x12+.api.workspace.v1.WithdrawIntakeFormRequest\x1a .api.workspace.v1.IntakeFormView\"e\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02Y\"W/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/withdraw\x12\xf2\x01\n" +
+	"\x1aListIntakeFormPublications\x123.api.workspace.v1.ListIntakeFormPublicationsRequest\x1a4.api.workspace.v1.ListIntakeFormPublicationsResponse\"i\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02]\x12[/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/publicationsB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
 var (
 	file_api_workspace_v1_intake_form_proto_rawDescOnce sync.Once
@@ -1109,59 +1364,73 @@ func file_api_workspace_v1_intake_form_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_intake_form_proto_rawDescData
 }
 
-var file_api_workspace_v1_intake_form_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_api_workspace_v1_intake_form_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_api_workspace_v1_intake_form_proto_goTypes = []any{
-	(*IntakeFormView)(nil),             // 0: api.workspace.v1.IntakeFormView
-	(*IntakeDestination)(nil),          // 1: api.workspace.v1.IntakeDestination
-	(*IntakeQuestionView)(nil),         // 2: api.workspace.v1.IntakeQuestionView
-	(*IntakeForms)(nil),                // 3: api.workspace.v1.IntakeForms
-	(*ListIntakeFormsRequest)(nil),     // 4: api.workspace.v1.ListIntakeFormsRequest
-	(*IntakeQuestion)(nil),             // 5: api.workspace.v1.IntakeQuestion
-	(*IntakeQuestions)(nil),            // 6: api.workspace.v1.IntakeQuestions
-	(*CreateIntakeFormRequest)(nil),    // 7: api.workspace.v1.CreateIntakeFormRequest
-	(*GetIntakeFormRequest)(nil),       // 8: api.workspace.v1.GetIntakeFormRequest
-	(*UpdateIntakeFormRequest)(nil),    // 9: api.workspace.v1.UpdateIntakeFormRequest
-	(*ArchiveIntakeFormRequest)(nil),   // 10: api.workspace.v1.ArchiveIntakeFormRequest
-	(*UnarchiveIntakeFormRequest)(nil), // 11: api.workspace.v1.UnarchiveIntakeFormRequest
-	(*timestamppb.Timestamp)(nil),      // 12: google.protobuf.Timestamp
-	(*CustomFieldView_Config)(nil),     // 13: api.workspace.v1.CustomFieldView.Config
-	(*structpb.Value)(nil),             // 14: google.protobuf.Value
-	(*CustomFieldConfig)(nil),          // 15: api.workspace.v1.CustomFieldConfig
+	(*IntakeFormView)(nil),                     // 0: api.workspace.v1.IntakeFormView
+	(*IntakeDestination)(nil),                  // 1: api.workspace.v1.IntakeDestination
+	(*IntakeQuestionView)(nil),                 // 2: api.workspace.v1.IntakeQuestionView
+	(*IntakeForms)(nil),                        // 3: api.workspace.v1.IntakeForms
+	(*ListIntakeFormsRequest)(nil),             // 4: api.workspace.v1.ListIntakeFormsRequest
+	(*IntakeQuestion)(nil),                     // 5: api.workspace.v1.IntakeQuestion
+	(*IntakeQuestions)(nil),                    // 6: api.workspace.v1.IntakeQuestions
+	(*CreateIntakeFormRequest)(nil),            // 7: api.workspace.v1.CreateIntakeFormRequest
+	(*GetIntakeFormRequest)(nil),               // 8: api.workspace.v1.GetIntakeFormRequest
+	(*UpdateIntakeFormRequest)(nil),            // 9: api.workspace.v1.UpdateIntakeFormRequest
+	(*ArchiveIntakeFormRequest)(nil),           // 10: api.workspace.v1.ArchiveIntakeFormRequest
+	(*UnarchiveIntakeFormRequest)(nil),         // 11: api.workspace.v1.UnarchiveIntakeFormRequest
+	(*PublishIntakeFormRequest)(nil),           // 12: api.workspace.v1.PublishIntakeFormRequest
+	(*WithdrawIntakeFormRequest)(nil),          // 13: api.workspace.v1.WithdrawIntakeFormRequest
+	(*ListIntakeFormPublicationsRequest)(nil),  // 14: api.workspace.v1.ListIntakeFormPublicationsRequest
+	(*ListIntakeFormPublicationsResponse)(nil), // 15: api.workspace.v1.ListIntakeFormPublicationsResponse
+	(*timestamppb.Timestamp)(nil),              // 16: google.protobuf.Timestamp
+	(*PublicationState)(nil),                   // 17: api.workspace.v1.PublicationState
+	(*CustomFieldView_Config)(nil),             // 18: api.workspace.v1.CustomFieldView.Config
+	(*structpb.Value)(nil),                     // 19: google.protobuf.Value
+	(*CustomFieldConfig)(nil),                  // 20: api.workspace.v1.CustomFieldConfig
+	(*PublicationEntry)(nil),                   // 21: api.workspace.v1.PublicationEntry
 }
 var file_api_workspace_v1_intake_form_proto_depIdxs = []int32{
 	1,  // 0: api.workspace.v1.IntakeFormView.destination:type_name -> api.workspace.v1.IntakeDestination
 	2,  // 1: api.workspace.v1.IntakeFormView.questions:type_name -> api.workspace.v1.IntakeQuestionView
-	12, // 2: api.workspace.v1.IntakeFormView.archived_at:type_name -> google.protobuf.Timestamp
-	12, // 3: api.workspace.v1.IntakeFormView.created_at:type_name -> google.protobuf.Timestamp
-	12, // 4: api.workspace.v1.IntakeFormView.updated_at:type_name -> google.protobuf.Timestamp
-	13, // 5: api.workspace.v1.IntakeQuestionView.config:type_name -> api.workspace.v1.CustomFieldView.Config
-	14, // 6: api.workspace.v1.IntakeQuestionView.default_value:type_name -> google.protobuf.Value
-	0,  // 7: api.workspace.v1.IntakeForms.items:type_name -> api.workspace.v1.IntakeFormView
-	15, // 8: api.workspace.v1.IntakeQuestion.config:type_name -> api.workspace.v1.CustomFieldConfig
-	14, // 9: api.workspace.v1.IntakeQuestion.default_value:type_name -> google.protobuf.Value
-	5,  // 10: api.workspace.v1.IntakeQuestions.values:type_name -> api.workspace.v1.IntakeQuestion
-	6,  // 11: api.workspace.v1.CreateIntakeFormRequest.questions:type_name -> api.workspace.v1.IntakeQuestions
-	12, // 12: api.workspace.v1.UpdateIntakeFormRequest.updated_at:type_name -> google.protobuf.Timestamp
-	6,  // 13: api.workspace.v1.UpdateIntakeFormRequest.questions:type_name -> api.workspace.v1.IntakeQuestions
-	12, // 14: api.workspace.v1.ArchiveIntakeFormRequest.updated_at:type_name -> google.protobuf.Timestamp
-	12, // 15: api.workspace.v1.UnarchiveIntakeFormRequest.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 16: api.workspace.v1.IntakeFormService.ListIntakeForms:input_type -> api.workspace.v1.ListIntakeFormsRequest
-	7,  // 17: api.workspace.v1.IntakeFormService.CreateIntakeForm:input_type -> api.workspace.v1.CreateIntakeFormRequest
-	8,  // 18: api.workspace.v1.IntakeFormService.GetIntakeForm:input_type -> api.workspace.v1.GetIntakeFormRequest
-	9,  // 19: api.workspace.v1.IntakeFormService.UpdateIntakeForm:input_type -> api.workspace.v1.UpdateIntakeFormRequest
-	10, // 20: api.workspace.v1.IntakeFormService.ArchiveIntakeForm:input_type -> api.workspace.v1.ArchiveIntakeFormRequest
-	11, // 21: api.workspace.v1.IntakeFormService.UnarchiveIntakeForm:input_type -> api.workspace.v1.UnarchiveIntakeFormRequest
-	3,  // 22: api.workspace.v1.IntakeFormService.ListIntakeForms:output_type -> api.workspace.v1.IntakeForms
-	0,  // 23: api.workspace.v1.IntakeFormService.CreateIntakeForm:output_type -> api.workspace.v1.IntakeFormView
-	0,  // 24: api.workspace.v1.IntakeFormService.GetIntakeForm:output_type -> api.workspace.v1.IntakeFormView
-	0,  // 25: api.workspace.v1.IntakeFormService.UpdateIntakeForm:output_type -> api.workspace.v1.IntakeFormView
-	0,  // 26: api.workspace.v1.IntakeFormService.ArchiveIntakeForm:output_type -> api.workspace.v1.IntakeFormView
-	0,  // 27: api.workspace.v1.IntakeFormService.UnarchiveIntakeForm:output_type -> api.workspace.v1.IntakeFormView
-	22, // [22:28] is the sub-list for method output_type
-	16, // [16:22] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	16, // 2: api.workspace.v1.IntakeFormView.archived_at:type_name -> google.protobuf.Timestamp
+	16, // 3: api.workspace.v1.IntakeFormView.created_at:type_name -> google.protobuf.Timestamp
+	16, // 4: api.workspace.v1.IntakeFormView.updated_at:type_name -> google.protobuf.Timestamp
+	17, // 5: api.workspace.v1.IntakeFormView.publication:type_name -> api.workspace.v1.PublicationState
+	18, // 6: api.workspace.v1.IntakeQuestionView.config:type_name -> api.workspace.v1.CustomFieldView.Config
+	19, // 7: api.workspace.v1.IntakeQuestionView.default_value:type_name -> google.protobuf.Value
+	0,  // 8: api.workspace.v1.IntakeForms.items:type_name -> api.workspace.v1.IntakeFormView
+	20, // 9: api.workspace.v1.IntakeQuestion.config:type_name -> api.workspace.v1.CustomFieldConfig
+	19, // 10: api.workspace.v1.IntakeQuestion.default_value:type_name -> google.protobuf.Value
+	5,  // 11: api.workspace.v1.IntakeQuestions.values:type_name -> api.workspace.v1.IntakeQuestion
+	6,  // 12: api.workspace.v1.CreateIntakeFormRequest.questions:type_name -> api.workspace.v1.IntakeQuestions
+	16, // 13: api.workspace.v1.UpdateIntakeFormRequest.updated_at:type_name -> google.protobuf.Timestamp
+	6,  // 14: api.workspace.v1.UpdateIntakeFormRequest.questions:type_name -> api.workspace.v1.IntakeQuestions
+	16, // 15: api.workspace.v1.ArchiveIntakeFormRequest.updated_at:type_name -> google.protobuf.Timestamp
+	16, // 16: api.workspace.v1.UnarchiveIntakeFormRequest.updated_at:type_name -> google.protobuf.Timestamp
+	21, // 17: api.workspace.v1.ListIntakeFormPublicationsResponse.items:type_name -> api.workspace.v1.PublicationEntry
+	4,  // 18: api.workspace.v1.IntakeFormService.ListIntakeForms:input_type -> api.workspace.v1.ListIntakeFormsRequest
+	7,  // 19: api.workspace.v1.IntakeFormService.CreateIntakeForm:input_type -> api.workspace.v1.CreateIntakeFormRequest
+	8,  // 20: api.workspace.v1.IntakeFormService.GetIntakeForm:input_type -> api.workspace.v1.GetIntakeFormRequest
+	9,  // 21: api.workspace.v1.IntakeFormService.UpdateIntakeForm:input_type -> api.workspace.v1.UpdateIntakeFormRequest
+	10, // 22: api.workspace.v1.IntakeFormService.ArchiveIntakeForm:input_type -> api.workspace.v1.ArchiveIntakeFormRequest
+	11, // 23: api.workspace.v1.IntakeFormService.UnarchiveIntakeForm:input_type -> api.workspace.v1.UnarchiveIntakeFormRequest
+	12, // 24: api.workspace.v1.IntakeFormService.PublishIntakeForm:input_type -> api.workspace.v1.PublishIntakeFormRequest
+	13, // 25: api.workspace.v1.IntakeFormService.WithdrawIntakeForm:input_type -> api.workspace.v1.WithdrawIntakeFormRequest
+	14, // 26: api.workspace.v1.IntakeFormService.ListIntakeFormPublications:input_type -> api.workspace.v1.ListIntakeFormPublicationsRequest
+	3,  // 27: api.workspace.v1.IntakeFormService.ListIntakeForms:output_type -> api.workspace.v1.IntakeForms
+	0,  // 28: api.workspace.v1.IntakeFormService.CreateIntakeForm:output_type -> api.workspace.v1.IntakeFormView
+	0,  // 29: api.workspace.v1.IntakeFormService.GetIntakeForm:output_type -> api.workspace.v1.IntakeFormView
+	0,  // 30: api.workspace.v1.IntakeFormService.UpdateIntakeForm:output_type -> api.workspace.v1.IntakeFormView
+	0,  // 31: api.workspace.v1.IntakeFormService.ArchiveIntakeForm:output_type -> api.workspace.v1.IntakeFormView
+	0,  // 32: api.workspace.v1.IntakeFormService.UnarchiveIntakeForm:output_type -> api.workspace.v1.IntakeFormView
+	0,  // 33: api.workspace.v1.IntakeFormService.PublishIntakeForm:output_type -> api.workspace.v1.IntakeFormView
+	0,  // 34: api.workspace.v1.IntakeFormService.WithdrawIntakeForm:output_type -> api.workspace.v1.IntakeFormView
+	15, // 35: api.workspace.v1.IntakeFormService.ListIntakeFormPublications:output_type -> api.workspace.v1.ListIntakeFormPublicationsResponse
+	27, // [27:36] is the sub-list for method output_type
+	18, // [18:27] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_intake_form_proto_init() }
@@ -1170,6 +1439,7 @@ func file_api_workspace_v1_intake_form_proto_init() {
 		return
 	}
 	file_api_workspace_v1_custom_field_proto_init()
+	file_api_workspace_v1_publication_proto_init()
 	file_api_workspace_v1_intake_form_proto_msgTypes[0].OneofWrappers = []any{}
 	file_api_workspace_v1_intake_form_proto_msgTypes[1].OneofWrappers = []any{}
 	file_api_workspace_v1_intake_form_proto_msgTypes[2].OneofWrappers = []any{}
@@ -1183,7 +1453,7 @@ func file_api_workspace_v1_intake_form_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_intake_form_proto_rawDesc), len(file_api_workspace_v1_intake_form_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

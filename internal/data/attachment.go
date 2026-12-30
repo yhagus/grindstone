@@ -108,6 +108,21 @@ func (s *Store) UsedStorage(ctx context.Context, workspaceID string, at time.Tim
 	return used, err
 }
 
+// AnonymousStorage implements biz.AttachmentSnapshot.
+func (s *Store) AnonymousStorage(ctx context.Context, workspaceID string, at time.Time) (int64, error) {
+	var used int64
+	err := occupying(s.db.WithContext(ctx).Table("intake_requests AS request"), "file", at).
+		Joins("JOIN intake_request_attachments AS attachment ON attachment.request_id = request.id").
+		Joins("JOIN stored_files AS file ON file.id = attachment.file_id").
+		Where("request.workspace_id = ? AND request.is_anonymous", workspaceID).
+		Select("COALESCE(SUM(file.size_bytes), 0)::bigint").Scan(&used).Error
+	return used, err
+}
+
+func (w workspaceWriter) AnonymousStorage(ctx context.Context, workspaceID string, at time.Time) (int64, error) {
+	return (&Store{db: w.tx}).AnonymousStorage(ctx, workspaceID, at)
+}
+
 func (w workspaceWriter) Attachments(ctx context.Context, workspaceID string, owner biz.AttachmentOwner) ([]biz.Attachment, error) {
 	return (&Store{db: w.tx}).Attachments(ctx, workspaceID, owner)
 }

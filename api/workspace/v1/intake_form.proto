@@ -4,6 +4,7 @@ package api.workspace.v1;
 
 import "api/policy/v1/policy.proto";
 import "api/workspace/v1/custom_field.proto";
+import "api/workspace/v1/publication.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/struct.proto";
@@ -37,6 +38,18 @@ service IntakeFormService {
     option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/unarchive" body: "*"};
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc PublishIntakeForm(PublishIntakeFormRequest) returns (IntakeFormView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/publish"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc WithdrawIntakeForm(WithdrawIntakeFormRequest) returns (IntakeFormView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/withdraw"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListIntakeFormPublications(ListIntakeFormPublicationsRequest) returns (ListIntakeFormPublicationsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/publications"};
+    option (api.policy.v1.access) = {staff: true};
+  }
 }
 
 message IntakeFormView {
@@ -57,6 +70,8 @@ message IntakeFormView {
   optional google.protobuf.Timestamp archived_at = 8;
   google.protobuf.Timestamp created_at = 9;
   google.protobuf.Timestamp updated_at = 10;
+  // Who can send requests through the form without an account.
+  PublicationState publication = 11;
 }
 // IntakeDestination is a list for which requests are meant.
 message IntakeDestination {
@@ -154,4 +169,23 @@ message UnarchiveIntakeFormRequest {
   string form_id = 3;
   // updated_at of the IntakeFormView that the change started from.
   google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+}
+message PublishIntakeFormRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string form_id = 3;
+}
+message WithdrawIntakeFormRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string form_id = 3;
+}
+message ListIntakeFormPublicationsRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string form_id = 3;
+}
+message ListIntakeFormPublicationsResponse {
+  // The latest first.
+  repeated PublicationEntry items = 1;
 }

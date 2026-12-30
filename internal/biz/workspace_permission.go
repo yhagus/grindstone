@@ -39,6 +39,7 @@ const (
 	SubmitIntake          = "intake.submit"
 	ManageIntake          = "intake.manage"
 	TriageIntake          = "intake.triage"
+	PublishIntake         = "intake.publish"
 	ViewAutomations       = "automation.view"
 	ManageAutomations     = "automation.manage"
 	ViewPage              = "page.view"
@@ -215,6 +216,7 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: SubmitIntake, Conditions: always, Target: NoTarget, On: projects, Available: true},
 		{Name: ManageIntake, Conditions: always, Target: NoTarget, On: projects, Available: true},
 		{Name: TriageIntake, Conditions: always, Target: NoTarget, On: projects, Available: true},
+		{Name: PublishIntake, Conditions: always, Target: NoTarget, On: projects, Available: true},
 		{Name: ViewAutomations, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: ManageAutomations, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},

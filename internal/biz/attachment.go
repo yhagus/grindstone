@@ -71,6 +71,13 @@ const AttachmentsField = "attachments"
 // takes no more.
 const maxAttachments = 200
 
+// maxPublicFiles is how many files somebody without an account can add to their request.
+const maxPublicFiles = 10
+
+// publicStorageShare is the part of the quota of a workspace that files from people without an account can fill
+// all together, as the divisor. So they never keep a member from adding one.
+const publicStorageShare = 4
+
 // maxDiscussionFiles is how many of the files of a page people can have added who may not edit it now, all
 // together. So whoever may comment cannot take the room of those who write the page.
 const maxDiscussionFiles = maxAttachments / 2
@@ -99,6 +106,8 @@ type attachmentReader interface {
 	// UsedStorage returns the bytes that count for the quota of the workspace: those of
 	// complete files, whoever has them, and of uploads that did not expire at the moment at.
 	UsedStorage(ctx context.Context, workspaceID string, at time.Time) (int64, error)
+	// AnonymousStorage is UsedStorage for the files of anonymous intake requests alone.
+	AnonymousStorage(ctx context.Context, workspaceID string, at time.Time) (int64, error)
 }
 
 // attachmentWriter changes files.
@@ -236,6 +245,11 @@ func (uc AttachmentUsecase) Reserve(ctx context.Context, actor Actor, workspaceI
 	owner.ID, n.Content.Type = strings.ToLower(owner.ID), strings.ToLower(n.Content.Type)
 	event := owner.auditEvent(workspaceID, "")
 	defer func() { uc.Items.auditRefusal(ctx, event, err) }()
+	return uc.reserve(ctx, memberSender(actor, workspaceID, owner), n)
+}
+
+// reserve is Reserve for any sender. The type of the content is in lower case.
+func (uc AttachmentUsecase) reserve(ctx context.Context, sender fileSender, n NewAttachment) (AttachmentUpload, error) {
 	if uc.Files == nil {
 		return AttachmentUpload{}, Unavailable
 	}
@@ -249,11 +263,7 @@ func (uc AttachmentUsecase) Reserve(ctx context.Context, actor Actor, workspaceI
 	}
 	var upload AttachmentUpload
 	err = uc.Repo.WithAttachmentTransaction(ctx, func(w AttachmentWriter) error {
-		workspace, err := LockForChange(ctx, w, actor, workspaceID)
-		if err != nil {
-			return err
-		}
-		place, err := findAttachmentPlace(ctx, w, actor, workspace.ID, owner)
+		place, err := sender.lock(ctx, w)
 		if err != nil {
 			return err
 		}
@@ -265,8 +275,8 @@ func (uc AttachmentUsecase) Reserve(ctx context.Context, actor Actor, workspaceI
 		if err := uc.requireRoomFor(ctx, w, place, n.Content, now); err != nil {
 			return err
 		}
-		a := Attachment{ID: id.String(), Owner: place.AttachmentOwner, Name: n.Name, CreatedBy: NamedReference{ID: actor.UserID},
-			File: StoredFile{ID: fileID.String(), WorkspaceID: workspace.ID, Content: n.Content, CreatedAt: now, ExpiresAt: now.Add(uc.Limits.UploadExpiry)}}
+		a := Attachment{ID: id.String(), Owner: place.AttachmentOwner, Name: n.Name, CreatedBy: NamedReference{ID: sender.actor.UserID},
+			File: StoredFile{ID: fileID.String(), WorkspaceID: place.WorkspaceID, Content: n.Content, CreatedAt: now, ExpiresAt: now.Add(uc.Limits.UploadExpiry)}}
 		if err := w.InsertAttachment(ctx, a); err != nil {
 			return err
 		}
@@ -298,6 +308,13 @@ func (uc AttachmentUsecase) requireRoomFor(ctx context.Context, w AttachmentWrit
 	if err != nil {
 		return err
 	}
+	if place.request.Anonymous {
+		used, err := w.AnonymousStorage(ctx, place.WorkspaceID, now)
+		if err != nil {
+			return err
+		}
+		available = min(available, uc.Limits.WorkspaceQuotaBytes/publicStorageShare-used)
+	}
 	if content.Size > available {
 		return AttachmentQuotaExceeded
 	}
@@ -326,7 +343,7 @@ func (uc AttachmentUsecase) Relink(ctx context.Context, actor Actor, workspaceID
 	if uc.Files == nil {
 		return AttachmentUpload{}, Unavailable
 	}
-	a, err := uc.readUpload(ctx, actor, workspaceID, owner, id)
+	a, err := uc.readUpload(ctx, memberSender(actor, workspaceID, owner), id)
 	if err != nil {
 		return AttachmentUpload{}, err
 	}
@@ -355,11 +372,7 @@ func (uc AttachmentUsecase) Cancel(ctx context.Context, actor Actor, workspaceID
 	}
 	var a Attachment
 	err = uc.Repo.WithAttachmentTransaction(ctx, func(w AttachmentWriter) error {
-		workspace, err := LockForChange(ctx, w, actor, workspaceID)
-		if err != nil {
-			return err
-		}
-		place, err := findAttachmentPlace(ctx, w, actor, workspace.ID, owner)
+		place, err := memberSender(actor, workspaceID, owner).lock(ctx, w)
 		if err != nil {
 			return err
 		}
@@ -369,7 +382,7 @@ func (uc AttachmentUsecase) Cancel(ctx context.Context, actor Actor, workspaceID
 		if a.File.complete() {
 			return AttachmentComplete
 		}
-		return w.ExpireFile(ctx, workspace.ID, a.File.ID, time.Now().UTC().Truncate(time.Microsecond))
+		return w.ExpireFile(ctx, place.WorkspaceID, a.File.ID, time.Now().UTC().Truncate(time.Microsecond))
 	})
 	if err != nil {
 		return err
@@ -471,10 +484,15 @@ func (uc AttachmentUsecase) Confirm(ctx context.Context, actor Actor, workspaceI
 	owner.ID, id = strings.ToLower(owner.ID), strings.ToLower(id)
 	event := owner.auditEvent(workspaceID, id)
 	defer func() { uc.Items.auditRefusal(ctx, event, err) }()
+	return uc.confirm(ctx, memberSender(actor, workspaceID, owner), id)
+}
+
+// confirm is Confirm for any sender. id is in lower case.
+func (uc AttachmentUsecase) confirm(ctx context.Context, sender fileSender, id string) (Attachment, error) {
 	if uc.Files == nil {
 		return Attachment{}, Unavailable
 	}
-	a, err := uc.readUpload(ctx, actor, workspaceID, owner, id)
+	a, err := uc.readUpload(ctx, sender, id)
 	if err != nil {
 		return Attachment{}, err
 	}
@@ -489,19 +507,19 @@ func (uc AttachmentUsecase) Confirm(ctx context.Context, actor Actor, workspaceI
 	if refusal != nil && !errors.Is(refusal, AttachmentNotUploaded) && !errors.Is(refusal, AttachmentMismatch) {
 		return Attachment{}, refusal
 	}
-	settled, err := uc.settle(ctx, actor, workspaceID, a, key, refusal)
+	settled, err := uc.settle(ctx, sender, a, key, refusal)
 	uc.removeLeftovers(ctx, a.File, key, settled, err)
 	return settled, err
 }
 
-// readUpload is findUpload in a snapshot of its own, for a member of the workspace.
-func (uc AttachmentUsecase) readUpload(ctx context.Context, actor Actor, workspaceID string, owner AttachmentOwner, id string) (a Attachment, err error) {
+// readUpload returns the attachment with id as attachmentPlace.findUpload does, from a snapshot of its own.
+func (uc AttachmentUsecase) readUpload(ctx context.Context, sender fileSender, id string) (a Attachment, err error) {
 	err = uc.Repo.WithAttachmentSnapshot(ctx, func(r AttachmentSnapshot) error {
-		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		place, err := sender.find(ctx, r)
 		if err != nil {
 			return err
 		}
-		_, a, err = findUpload(ctx, r, actor, workspace.ID, owner, id)
+		a, err = place.findUpload(ctx, r, sender.actor, id)
 		return err
 	})
 	return a, err
@@ -536,14 +554,13 @@ func (uc AttachmentUsecase) uploadFailure(ctx context.Context, f StoredFile, err
 // settle completes a with the bytes under key, unless another confirmation was faster. It
 // checks the rights again, because they can have ended during the transfer. With a refusal it
 // does not complete the file, and ends the reservation after an AttachmentMismatch.
-func (uc AttachmentUsecase) settle(ctx context.Context, actor Actor, workspaceID string, a Attachment, key string, refusal error) (Attachment, error) {
+func (uc AttachmentUsecase) settle(ctx context.Context, sender fileSender, a Attachment, key string, refusal error) (Attachment, error) {
 	err := uc.Repo.WithAttachmentTransaction(ctx, func(w AttachmentWriter) error {
-		workspace, err := LockForChange(ctx, w, actor, workspaceID)
+		place, err := sender.lock(ctx, w)
 		if err != nil {
 			return err
 		}
-		var place attachmentPlace
-		place, a, err = findUpload(ctx, w, actor, workspace.ID, a.Owner, a.ID)
+		a, err = place.findUpload(ctx, w, sender.actor, a.ID)
 		if err != nil || a.File.complete() {
 			return err
 		}
@@ -553,7 +570,7 @@ func (uc AttachmentUsecase) settle(ctx context.Context, actor Actor, workspaceID
 			return AttachmentExpired
 		}
 		if errors.Is(refusal, AttachmentMismatch) {
-			return w.ExpireFile(ctx, workspace.ID, a.File.ID, now)
+			return w.ExpireFile(ctx, place.WorkspaceID, a.File.ID, now)
 		}
 		if refusal != nil {
 			return refusal
@@ -565,7 +582,7 @@ func (uc AttachmentUsecase) settle(ctx context.Context, actor Actor, workspaceID
 		if place.Kind != ItemAttachment {
 			return nil
 		}
-		return uc.Items.recordItemActivity(ctx, w, ItemAttached, place.item, actor, []FieldChange{{Field: AttachmentsField, After: NamedReference{a.ID, a.Name}}})
+		return uc.Items.recordItemActivity(ctx, w, ItemAttached, place.item, sender.actor, []FieldChange{{Field: AttachmentsField, After: NamedReference{a.ID, a.Name}}})
 	})
 	if err != nil {
 		return Attachment{}, err

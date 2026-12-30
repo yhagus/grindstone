@@ -460,7 +460,7 @@ project means. The paths below follow `/api/v1/workspaces/{workspaceId}`.
 | `GET …/projects?archived=false` | Member | Lists the projects that the caller reaches, by name |
 | `POST …/projects` with `{"name": "Atlas", "identifier": "ATL"}` | `project.create` in the whole workspace, and `membership.assign_roles` there for a private one | Creates a project with the list General |
 | `GET …/projects/{projectId}` | Reaching it | Shows a project |
-| `GET …/project-addresses/{identifier}` | Reaching it | Finds a project by its current or a former identifier, in any case |
+| `GET …/project-addresses/{identifier}` | Reaching it, or a permission for its [intake](#intake) | Finds a project by its current or a former identifier, in any case |
 | `PATCH …/projects/{projectId}` with `{"updatedAt": "<updatedAt>", "name": "Atlas"}` | `project.update` in the project, and `membership.assign_roles` there for `visibility` | Changes the given fields |
 
 - Somebody reaches a project when they may view all folders, pages or work items in it.
@@ -514,7 +514,8 @@ A project arranges its lists in folders of any depth. The paths follow
 - A list has a `workflowId`, which is empty while it uses the default [workflow](#workflows) of its project. A folder
   has none. Creating a list with one needs `list.update` at the parent as well.
 - What only leads to something that the caller reaches is a path: `pathOnly` is true, and
-  the answer gives its ID, kind and place alone. Its own address answers 404 `NOT_FOUND`.
+  the answer gives its ID, kind and place alone. Its own address answers 404 `NOT_FOUND`. A project whose
+  [intake](#intake) alone the caller may use is a path too, with its name and what the intake needs.
 - A move keeps every ID and the roles assigned in the folder and below. Inherited access
   follows the new place on the next request.
 - In a restricted folder and below it, only roles assigned there count. Restricting and
@@ -1190,12 +1191,13 @@ paths of forms and of the queue follow `/api/v1/workspaces/{workspaceId}/project
 | `POST …/intake-forms/{formId}/archive` and `/unarchive` with `{"updatedAt": "<updatedAt>"}` | `intake.manage` | Closes the form, or opens it again |
 | `POST …/intake-forms/{formId}/requests` with `{"requestKey": "<UUID>", "title": "Sign-in fails", "answers": {"<question ID>": "Open the page"}, "withAttachments": false}` | `intake.submit` | Makes a request |
 | `POST …/intake-requests/{requestId}/submit` | `intake.submit`, for one's own request | Hands over a request that waited for its files |
-| `GET …/projects/{projectId}/intake-requests` | `intake.view`, or none with `?mine=true` | Lists the submitted requests, or one's own, the newest first. `formId` keeps those of one form |
+| `GET …/projects/{projectId}/intake-requests` | `intake.view`, or none with `?mine=true` and `?unsubmitted=true` | Lists the submitted requests, or one's own, the newest first. `formId` keeps those of one form, and `statuses`, which can come several times, those with one of these [statuses](#triage). `unsubmitted` lists one's own that still wait for their files |
 | `GET …/intake-requests/{requestId}` | `intake.view`, or none for one's own request | Shows a request with its answers |
 | `…/intake-requests/{requestId}/attachments` and below | See the files below | The operations on [attachments](#attachments) |
 
 - Owner and Admin start with all three permissions, Member with `intake.submit` and Guest with none. Each is enough to find the
-  forms of the project, also for somebody who sees nothing else there. Whoever holds `intake.submit` alone finds only the open forms.
+  forms of the project, also for somebody who sees nothing else there. The [tree](#folders-and-lists) shows them the project as a path with its name, and its address
+  answers with `"isLimited": true`: the name, identifier, icon, visibility and dates, and of its features and permissions those of the intake. Whoever holds `intake.submit` alone finds only the open forms.
 - `destination` is the list for which requests are meant. Only whoever reaches the place of that list learns of it, so a form can lead to a
   restricted folder. A manager chooses among the lists of the project that they reach. Any other list answers 400 `VALIDATION_FAILED` on `listId`.
 - A form is open while neither it nor the project is archived and its list is there. `isOpen` tells. A request through a closed form answers 409
@@ -1212,7 +1214,7 @@ paths of forms and of the queue follow `/api/v1/workspaces/{workspaceId}/project
   required question without an answer, an answer that does not fit and a question that the form does not ask answer 400 `VALIDATION_FAILED` on
   `answers.<question ID>`, all of them at once.
 - A request keeps the title, the answers, the questions with their options, the names of the form and the list and its author as they were. No later change of any of
-  these reaches it. An author always reads their own request, also after they lost `intake.submit`. A deleted account leaves the request without `submittedBy`,
+  these reaches it, and neither does its [review](#triage). An author always reads their own request, also after they lost `intake.submit`. A deleted account leaves the request without `submittedBy`,
   and a purged list leaves its name without an `id`.
 - The client makes a `requestKey` for each request and repeats it with a retry, which answers the first request with 201 whatever else it says, also when
   both arrive at once. It counts for one person.
@@ -1228,6 +1230,61 @@ A form asks for files with `attachments`: `none`, `optional` or `required`. A re
 - Whoever may read a request may download its files. Adding one afterwards answers 403 `AUTH_FORBIDDEN`.
 - What the form said at the first step counts, but the form has to be open at the last one. A request that nobody submits within 24 hours goes with the
   [cleanup](operations.md#cleanup-of-the-object-storage). An installation without object storage answers `withAttachments` with 503 `SERVICE_UNAVAILABLE`.
+
+#### Triage
+
+Reviewers decide about submitted requests, and discuss them with their authors. The paths of one request follow
+`/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}`, and the others `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/triage-statuses` | Member | Lists the statuses in their order |
+| `PATCH …/triage-statuses/{statusId}` with `{"updatedAt": "<updatedAt>", "name": "Being read", "color": "#3451b2"}` | `intake.manage` in the whole workspace | Changes the given fields |
+| `PUT …/triage-statuses/order` with `{"ids": ["<status ID>"], "expectedIds": ["<status ID>"]}` | `intake.manage` in the whole workspace | Orders them. Both lists name every status once |
+| `POST …/triage` with `{"updatedAt": "<updatedAt>", "status": "needs_information", "message": "Which browser?"}` | `intake.triage` | Gives the request another status |
+| `POST …/accept` with `{"updatedAt": "<updatedAt>"}` | `intake.triage`, and those of the [creation](#work-items) in the list | Creates the work item |
+| `GET …/messages`, `GET …/history` | Reading the request | Lists the discussion, the oldest message first, or the changes of the status, the newest first |
+| `POST …/messages` with `{"body": "Firefox"}` | `intake.triage`, or none for the author of the request | Adds a message |
+
+Owner and Admin start with `intake.triage`. It says nothing about reading, so a reviewer needs `intake.view` too.
+
+A workspace has seven triage statuses, one of each `kind`: `submitted`, `under_review`, `needs_information`, `snoozed`, `duplicate`, `rejected` and `accepted`. The kind alone says
+what a status means, and members choose its name, color and place. There is exactly one status of a kind, because each change of a request names the kind and has to lead to one
+status. So nobody adds or deletes any. The seed gives them only to a workspace that lacks them and keeps every customization. The conflicts are 409
+`TRIAGE_STATUS_CHANGED` and `TRIAGE_STATUS_NAME_TAKEN`.
+
+| From | To |
+| --- | --- |
+| `submitted`, `under_review`, `needs_information` | Each other, `snoozed`, `duplicate`, `rejected` and `accepted` |
+| `snoozed`, `duplicate`, `rejected` | `under_review` |
+| `accepted` | Nothing |
+
+- `nextStatuses` of a request says what the caller can choose now. Any other status answers 409 `INTAKE_TRANSITION_NOT_ALLOWED`. Send the `updatedAt` of the request that the
+  caller saw: once somebody else changed the status, also the author by an answer, a decision answers 409 `INTAKE_REQUEST_CHANGED`.
+- `message` is required for `needs_information`, where it joins the discussion as a question, and for `rejected`. It is the reason for any other status. The author of the request
+  reads it in the history, so keep out what they may not know.
+- `snoozed` needs a `snoozedUntil` to come. The request is `under_review` again as soon as a reviewer says so or that time comes, which every worker checks each `REMINDER_DISPATCH_INTERVAL`.
+  It happens once with any number of workers and after a crash. In an archived project or one in the [Trash](#trash) a request sleeps on until the project returns.
+- `duplicate` needs either a `duplicateRequestId` or a `duplicateItemId`, of any project of the workspace, that the reviewer can see. A request that repeats itself, also through others, answers 409
+  `INTAKE_DUPLICATE_CYCLE`. `duplicateOf` shows the other one to whoever may see it, and is absent for anybody else and once that is deleted.
+- Whoever reads a request reads its status, discussion and history, its author included. The history has no list, duplicate or work item in it. Neither the discussion nor the history can be edited, and a
+  deleted account leaves its entries without a name.
+- A message is allowed under every status. When the author writes while the request is `needs_information`, that is the answer, and the request is `under_review`. Messages have
+  no threads, mentions or files.
+
+Accepting a request creates exactly one work item, as an ordinary creation by the reviewer with all its rules, and gives the request the status `accepted`. Either both happen or neither does:
+
+- The work item gets the title, the list and the answers for [custom fields](#custom-fields) from the request. The call can name a `title`, a `listId` of the project, a `statusId`, a
+  `description` and `customFields` by key, which count instead. `null` leaves an answer out. The request keeps what its author wrote. Answers to questions without a field go nowhere by themselves, so a client offers them for the description.
+- A repeated or competing call answers with the accepted request and `"isCreated": false`, whatever else it says. `workItem` shows the work item to whoever may view it.
+- A failure names what to change and leaves the request as it was: 409 `INTAKE_DESTINATION_UNAVAILABLE` when the list of the request is gone or the reviewer may not create work items there, 400 `VALIDATION_FAILED` on
+  `listId` for the same about a list that the call names, on `statusId`, and on `customFields.<key>` for a value that is missing, that the field no longer takes, that the list has no field for or that the
+  reviewer may not set, and 409 `LIST_WITHOUT_WORKFLOW` and `PROJECT_ARCHIVED`.
+- From then on the two are apart. The work item follows the workflow of its list while the request stays `accepted`. Whoever may view the work item sees its `sourceRequest` with `id`, `projectId` and `title` only if
+  they may read the request as well. The files stay with the request, for those who may read it, and are no attachments of the work item.
+- A work item in the Trash or purged leaves the request `accepted` without a `workItem`, which returns with a restoration. The request never becomes another one. A purge of the project of the
+  request removes the request with its review and leaves work items in other projects alone.
+- Outbox events of the kind `intake.reviewed` hold IDs. The [inbox](#inbox) tells the author of questions and decisions, and the reviewers who took part of what the author writes.
 
 #### Custom fields
 
@@ -1669,7 +1726,7 @@ reads those through the operations above, which apply its rights. Every message 
 | `{"type":"page_comments","workspaceId":"…","changed":["<ID>"]}` | The same for the [discussion](#discussions-of-pages) of these pages |
 | `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
-| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles, modules or [intake forms](#intake) changed, somebody submitted an intake request, more than 100 work items or pages did at once, those that show them included, or messages were lost |
+| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles, modules, triage statuses or [intake forms](#intake) changed, somebody submitted an [intake request](#triage), decided about it or wrote in its discussion, more than 100 work items or pages did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
@@ -2144,6 +2201,8 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `status` | Those who follow a work item that got another status |
 | `subscribed` | Those who follow a work item, for any other change, comment or resolved thread, and those who follow a page for the last two |
 | `reminder` | Whoever set a [reminder](#reminders) for themselves |
+| `intake_message` | The author of an [intake request](#triage), about a message of a reviewer, and the reviewers who took part in the review, about one of the author |
+| `intake_decided` | The author of an intake request that is accepted, rejected, marked as a duplicate or opened again |
 | `due` | Whoever is assigned to an open work item, when its due date [comes near](#approaching-due-dates) |
 
 One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `automation`, `approval_requested`, `approval_decided`, `approval_invalidated`, `assigned_item`, `assigned_comment`,
@@ -2166,6 +2225,8 @@ One event gives one person at most one notification, of the most specific kind t
   Without access to the source the notification is in no list and no count, except a [reminder](#reminders), which stays without its source. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
   work item or page, or the membership. A mention without a `comment` is in the text of the `page`.
 - `approval` holds the `requestId`, the `submission`, its present `state`, the names of both statuses and, for `approval_requested`, the `step` and whether the caller `canDecide` in it now. So a client can offer the decision in the inbox.
+- `intakeRequest` holds the `id`, `projectId`, `title` and the kind and name of the present status, `statusKind` and `statusName`, for the kinds `intake_message` and `intake_decided`. The notifications about one request are an entry. They always arrive
+  in the inbox and nowhere else, so there is no [setting](#notification-settings) for them.
 - The access counts at the delivery as well: whoever has none then gets nothing, also not later.
 - Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. The [notification settings](#notification-settings)
   of the recipient decide there where it goes.

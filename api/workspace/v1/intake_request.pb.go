@@ -1020,7 +1020,12 @@ type IntakeRequestView_Answer struct {
 	Help       string                  `protobuf:"bytes,6,opt,name=help,proto3" json:"help,omitempty"`
 	IsRequired bool                    `protobuf:"varint,7,opt,name=is_required,json=isRequired,proto3" json:"is_required,omitempty"`
 	// Null for none.
-	Value         *structpb.Value `protobuf:"bytes,8,opt,name=value,proto3" json:"value,omitempty"`
+	Value *structpb.Value `protobuf:"bytes,8,opt,name=value,proto3" json:"value,omitempty"`
+	// Whether the caller may view and fill in the custom field on a work item in the destination, or in the project when
+	// they do not reach that. Absent for a question of the form alone, once the field is deleted, and for a caller who does not
+	// decide about the request.
+	CanViewField  *bool `protobuf:"varint,9,opt,name=can_view_field,json=canViewField,proto3,oneof" json:"can_view_field,omitempty"`
+	CanEditField  *bool `protobuf:"varint,10,opt,name=can_edit_field,json=canEditField,proto3,oneof" json:"can_edit_field,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1109,6 +1114,20 @@ func (x *IntakeRequestView_Answer) GetValue() *structpb.Value {
 		return x.Value
 	}
 	return nil
+}
+
+func (x *IntakeRequestView_Answer) GetCanViewField() bool {
+	if x != nil && x.CanViewField != nil {
+		return *x.CanViewField
+	}
+	return false
+}
+
+func (x *IntakeRequestView_Answer) GetCanEditField() bool {
+	if x != nil && x.CanEditField != nil {
+		return *x.CanEditField
+	}
+	return false
 }
 
 type IntakeRequestView_Duplicate_Request struct {
@@ -1205,7 +1224,7 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\f_destinationB\x0f\n" +
 	"\r_submitted_byB\x0f\n" +
 	"\r_submitted_atB\x10\n" +
-	"\x0e_snoozed_until\"\x8f\r\n" +
+	"\x0e_snoozed_until\"\x8b\x0e\n" +
 	"\x11IntakeRequestView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1241,7 +1260,7 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\x1a\xa5\x02\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x1a\xa1\x03\n" +
 	"\x06Answer\x12\x1f\n" +
 	"\vquestion_id\x18\x01 \x01(\tR\n" +
 	"questionId\x12\x1e\n" +
@@ -1252,8 +1271,13 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\x04help\x18\x06 \x01(\tR\x04help\x12\x1f\n" +
 	"\vis_required\x18\a \x01(\bR\n" +
 	"isRequired\x12,\n" +
-	"\x05value\x18\b \x01(\v2\x16.google.protobuf.ValueR\x05valueB\v\n" +
-	"\t_field_idB\x0e\n" +
+	"\x05value\x18\b \x01(\v2\x16.google.protobuf.ValueR\x05value\x12)\n" +
+	"\x0ecan_view_field\x18\t \x01(\bH\x01R\fcanViewField\x88\x01\x01\x12)\n" +
+	"\x0ecan_edit_field\x18\n" +
+	" \x01(\bH\x02R\fcanEditField\x88\x01\x01B\v\n" +
+	"\t_field_idB\x11\n" +
+	"\x0f_can_view_fieldB\x11\n" +
+	"\x0f_can_edit_fieldB\x0e\n" +
 	"\f_destinationB\x0f\n" +
 	"\r_submitted_byB\x0f\n" +
 	"\r_submitted_atB\x10\n" +

@@ -899,6 +899,27 @@ openapiOptions:
           The work items keep their estimates in the former scale. Nothing shows or counts these until the project has that
           scale again. Fails with 409 PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started,
           and with 400 VALIDATION_FAILED on scaleId for a scale that the workspace does not have.
+    - method: api.workspace.v1.ReportingDashboardService.CreateDashboard
+      option:
+        description: >-
+          Creates a personal, workspace or project dashboard. Project sharing needs projectId and access to the project.
+          Each widget copies a personal saved report by reportId. Its width is one or two columns.
+        responses:
+          "201": {description: The dashboard was created., schema: {jsonSchema: {ref: .api.workspace.v1.DashboardSummary}}}
+    - method: api.workspace.v1.ReportingDashboardService.GetDashboard
+      option:
+        description: >-
+          Recalculates each widget with the reader's current access. A widget without a usable source omits result.
+          Private dashboards and projects outside the reader's reach return 404.
+    - method: api.workspace.v1.ReportingDashboardService.ReplaceDashboard
+      option:
+        description: >-
+          The owner replaces the audience and ordered layout. Keep a widget by widgetId, add by reportId or omit to remove.
+          An older revision returns 409 DASHBOARD_CHANGED.
+    - method: api.workspace.v1.ReportingDashboardService.DeleteDashboard
+      option:
+        responses:
+          "204": {description: The dashboard was deleted.}
     - method: api.workspace.v1.AnalyticsService.RunAnalytics
       option:
         description: >-
@@ -2673,6 +2694,20 @@ openapiOptions:
       option: {jsonSchema: {required: [name, kind, values]}}
     - message: api.workspace.v1.UpdateEstimationScaleRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.DashboardSummary
+      option: {jsonSchema: {required: [id, name, scope, canEdit, revision]}}
+    - message: api.workspace.v1.DashboardView
+      option: {jsonSchema: {required: [dashboard, widgets]}}
+    - message: api.workspace.v1.DashboardWidget
+      option: {jsonSchema: {required: [id, name, presentation, width]}}
+    - message: api.workspace.v1.WidgetPlacement
+      option: {jsonSchema: {required: [width]}}
+    - message: api.workspace.v1.ListDashboardsResponse
+      option: {jsonSchema: {required: [dashboards]}}
+    - message: api.workspace.v1.CreateDashboardRequest
+      option: {jsonSchema: {required: [name, scope, widgets]}}
+    - message: api.workspace.v1.ReplaceDashboardRequest
+      option: {jsonSchema: {required: [name, scope, widgets, revision]}}
     - message: api.workspace.v1.ReportQuery
       option: {jsonSchema: {required: [measure]}}
     - message: api.workspace.v1.CreateReportRequest
@@ -5030,6 +5065,44 @@ openapiOptions:
       option: &reportPresentation {enum: [table, bar, line, pie, number]}
     - field: api.workspace.v1.CreateReportRequest.presentation
       option: *reportPresentation
+    - field: api.workspace.v1.DashboardSummary.id
+      option: *uuid
+    - field: api.workspace.v1.DashboardSummary.project_id
+      option: *uuid
+    - field: api.workspace.v1.DashboardWidget.id
+      option: *uuid
+    - field: api.workspace.v1.WidgetPlacement.widget_id
+      option: *uuid
+    - field: api.workspace.v1.WidgetPlacement.report_id
+      option: *uuid
+    - field: api.workspace.v1.CreateDashboardRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateDashboardRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ListDashboardsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetDashboardRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetDashboardRequest.dashboard_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceDashboardRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceDashboardRequest.dashboard_id
+      option: *uuid
+    - field: api.workspace.v1.ReplaceDashboardRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteDashboardRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteDashboardRequest.dashboard_id
+      option: *uuid
+    - field: api.workspace.v1.DashboardWidget.presentation
+      option: *reportPresentation
+    - field: api.workspace.v1.DashboardSummary.scope
+      option: &dashboardScope {enum: [personal, workspace, project]}
+    - field: api.workspace.v1.CreateDashboardRequest.scope
+      option: *dashboardScope
+    - field: api.workspace.v1.ReplaceDashboardRequest.scope
+      option: *dashboardScope
     - field: api.workspace.v1.RunAnalyticsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.RunAnalyticsRequest.project_id

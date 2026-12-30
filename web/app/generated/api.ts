@@ -3338,6 +3338,41 @@ export interface paths {
         patch: operations["ReminderService_UpdateReminder"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reporting-dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportingDashboardService_ListDashboards"];
+        put?: never;
+        /** @description Creates a personal, workspace or project dashboard. Project sharing needs projectId and access to the project. Each widget copies a personal saved report by reportId. Its width is one or two columns. */
+        post: operations["ReportingDashboardService_CreateDashboard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reporting-dashboards/{dashboardId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Recalculates each widget with the reader's current access. A widget without a usable source omits result. Private dashboards and projects outside the reader's reach return 404. */
+        get: operations["ReportingDashboardService_GetDashboard"];
+        /** @description The owner replaces the audience and ordered layout. Keep a widget by widgetId, add by reportId or omit to remove. An older revision returns 409 DASHBOARD_CHANGED. */
+        put: operations["ReportingDashboardService_ReplaceDashboard"];
+        post?: never;
+        delete: operations["ReportingDashboardService_DeleteDashboard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/reports": {
         parameters: {
             query?: never;
@@ -6991,6 +7026,24 @@ export interface components {
             key: string;
             title: string;
         };
+        ReportingDashboardServiceCreateDashboardBody: {
+            name: string;
+            /** @enum {string} */
+            scope: "personal" | "workspace" | "project";
+            /** Format: uuid */
+            projectId?: string;
+            widgets: components["schemas"]["v1WidgetPlacement"][];
+        };
+        ReportingDashboardServiceReplaceDashboardBody: {
+            name: string;
+            /** @enum {string} */
+            scope: "personal" | "workspace" | "project";
+            /** Format: uuid */
+            projectId?: string;
+            widgets: components["schemas"]["v1WidgetPlacement"][];
+            /** Format: int32 */
+            revision: number;
+        };
         RoleServiceUpdateRoleBody: {
             name?: string;
             description?: string;
@@ -8896,6 +8949,32 @@ export interface components {
             closedAt?: string;
             transferredTo?: components["schemas"]["CycleViewDestination"];
         };
+        v1DashboardSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            scope: "personal" | "workspace" | "project";
+            /** Format: uuid */
+            projectId?: string;
+            canEdit: boolean;
+            /** Format: int32 */
+            revision: number;
+        };
+        v1DashboardView: {
+            dashboard: components["schemas"]["v1DashboardSummary"];
+            widgets: components["schemas"]["v1DashboardWidget"][];
+        };
+        v1DashboardWidget: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            presentation: "table" | "bar" | "line" | "pie" | "number";
+            /** Format: int32 */
+            width: number;
+            result?: components["schemas"]["v1AnalyticsResult"];
+        };
         /**
          * @description EffectivePermissionsView explains what a member may do with one resource under
          *     the Staff identity.
@@ -9508,6 +9587,9 @@ export interface components {
             page: number;
             /** Format: int32 */
             limit: number;
+        };
+        v1ListDashboardsResponse: {
+            dashboards: components["schemas"]["v1DashboardSummary"][];
         };
         v1ListFileExportsResponse: components["schemas"]["v1FileExportView"][];
         v1ListInboxEntriesResponse: {
@@ -11641,6 +11723,15 @@ export interface components {
         };
         v1VerifyEmailRequest: {
             token: string;
+        };
+        /** @description Keep a widget from the same dashboard, or copy one of your saved reports. */
+        v1WidgetPlacement: {
+            /** Format: uuid */
+            widgetId?: string;
+            /** Format: uuid */
+            reportId?: string;
+            /** Format: int32 */
+            width: number;
         };
         /** @description WorkItemActivity is an entry in the history of a work item. */
         v1WorkItemActivity: {
@@ -21255,6 +21346,170 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["v1Reminder"];
                 };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReportingDashboardService_ListDashboards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListDashboardsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReportingDashboardService_CreateDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportingDashboardServiceCreateDashboardBody"];
+            };
+        };
+        responses: {
+            /** @description The dashboard was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1DashboardSummary"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReportingDashboardService_GetDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1DashboardView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReportingDashboardService_ReplaceDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportingDashboardServiceReplaceDashboardBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1DashboardSummary"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReportingDashboardService_DeleteDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                dashboardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dashboard was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

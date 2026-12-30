@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/analytics.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// A reporting dashboard shares a layout. Each reader gets their own results.
+service ReportingDashboardService {
+  rpc ListDashboards(ListDashboardsRequest) returns (ListDashboardsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/reporting-dashboards"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateDashboard(CreateDashboardRequest) returns (DashboardSummary) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/reporting-dashboards" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetDashboard(GetDashboardRequest) returns (DashboardView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/reporting-dashboards/{dashboard_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ReplaceDashboard(ReplaceDashboardRequest) returns (DashboardSummary) {
+    option (google.api.http) = {put: "/api/v1/workspaces/{workspace_id}/reporting-dashboards/{dashboard_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteDashboard(DeleteDashboardRequest) returns (DeleteDashboardResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/reporting-dashboards/{dashboard_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message DashboardSummary {
+  string id = 1;
+  string name = 2;
+  string scope = 3;
+  optional string project_id = 4;
+  bool can_edit = 5;
+  int32 revision = 6;
+}
+
+message DashboardWidget {
+  string id = 1;
+  string name = 2;
+  string presentation = 3;
+  int32 width = 4;
+  // Absent when a required field or the source is unavailable to the reader.
+  optional AnalyticsResult result = 5;
+}
+
+message DashboardView {
+  DashboardSummary dashboard = 1;
+  repeated DashboardWidget widgets = 2;
+}
+
+// Keep a widget from the same dashboard, or copy one of your saved reports.
+message WidgetPlacement {
+  optional string widget_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string report_id = 2 [(buf.validate.field).string.uuid = true];
+  int32 width = 3 [(buf.validate.field).int32 = {gte: 1 lte: 2}];
+}
+
+message ListDashboardsRequest {
+  string workspace_id = 1;
+}
+message ListDashboardsResponse {
+  repeated DashboardSummary dashboards = 1;
+}
+message GetDashboardRequest {
+  string workspace_id = 1;
+  string dashboard_id = 2;
+}
+message CreateDashboardRequest {
+  string workspace_id = 1;
+  string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "^[^\\x00]*$"
+  }];
+  string scope = 3 [(buf.validate.field).string = {in: ["personal", "workspace", "project"]}];
+  optional string project_id = 4 [(buf.validate.field).string.uuid = true];
+  repeated WidgetPlacement widgets = 5 [(buf.validate.field).repeated.max_items = 12];
+}
+message ReplaceDashboardRequest {
+  string workspace_id = 1;
+  string dashboard_id = 2;
+  string name = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "^[^\\x00]*$"
+  }];
+  string scope = 4 [(buf.validate.field).string = {in: ["personal", "workspace", "project"]}];
+  optional string project_id = 5 [(buf.validate.field).string.uuid = true];
+  repeated WidgetPlacement widgets = 6 [(buf.validate.field).repeated.max_items = 12];
+  int32 revision = 7 [(buf.validate.field).int32.gt = 0];
+}
+message DeleteDashboardRequest {
+  string workspace_id = 1;
+  string dashboard_id = 2;
+}
+message DeleteDashboardResponse {}

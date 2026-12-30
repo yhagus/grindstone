@@ -18,13 +18,16 @@ const props = defineProps<{
   content: Record<string, unknown>;
   /** What the API says about everything that the text refers to, for this reader. */
   references: readonly PageReference[];
-  workspaceId: string;
-  workspaceSlug: string;
-  pageId: string;
+  /** Where the text gets the files that it shows. */
+  files: Pick<OwnerAttachments, "requestLink" | "download">;
+  /** The workspace whose pages and work items the references lead to. Not needed when none of them is available. */
+  workspaceSlug?: string;
   /** The name of the text for assistive technology. */
   label: string;
   /** What to say when there is no text. */
   empty: string;
+  /** Whether the text is what the whole page is about, so that nothing has to set it apart. */
+  isWholePage?: boolean;
   /** What to show in the text besides its content. */
   marks?: Extension;
 }>();
@@ -41,7 +44,6 @@ function readText(): Node | undefined {
   }
 }
 
-const attachments = usePageAttachments(props.workspaceId, props.pageId, () => false);
 const references = computed(
   () => new Map(props.references.map((reference) => [toReferenceKey(reference), reference])),
 );
@@ -52,8 +54,8 @@ providePageResources({
   workspaceSlug: props.workspaceSlug,
   canEdit: computed(() => false),
   findReference,
-  requestLink: (id) => attachments.requestLink(id),
-  download: (id) => attachments.download(id),
+  requestLink: (id) => props.files.requestLink(id),
+  download: (id) => props.files.download(id),
 });
 
 const editor = text && createEditor();
@@ -76,7 +78,7 @@ function createEditor(): Editor {
         // Nothing can be typed, so a screen reader reads it like the rest of the page.
         role: "document",
         "aria-label": props.label,
-        class: "rich-text px-3 py-4",
+        class: props.isWholePage ? "rich-text" : "rich-text px-3 py-4",
       }),
     },
   });
@@ -100,7 +102,7 @@ onBeforeUnmount(() => editor?.destroy());
 <template>
   <PageOutdatedNotice v-if="!editor" />
   <p v-else-if="isEmpty" class="text-muted-foreground">{{ empty }}</p>
-  <div v-else class="rounded-md border border-input bg-background text-sm">
+  <div v-else :class="{ 'rounded-md border border-input bg-background text-sm': !isWholePage }">
     <EditorContent :editor="editor" />
   </div>
 </template>

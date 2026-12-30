@@ -38,7 +38,12 @@ type IntakeRequestSummary struct {
 	// Absent once the account is deleted.
 	SubmittedBy *IntakeRequestSummary_Person `protobuf:"bytes,6,opt,name=submitted_by,json=submittedBy,proto3,oneof" json:"submitted_by,omitempty"`
 	// Absent while the request waits for its files, which only its author sees.
-	SubmittedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=submitted_at,json=submittedAt,proto3,oneof" json:"submitted_at,omitempty"`
+	SubmittedAt *timestamppb.Timestamp       `protobuf:"bytes,7,opt,name=submitted_at,json=submittedAt,proto3,oneof" json:"submitted_at,omitempty"`
+	Status      *IntakeRequestSummary_Status `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"`
+	// Later after every change of the status.
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Absent unless the request is snoozed until then.
+	SnoozedUntil  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=snoozed_until,json=snoozedUntil,proto3,oneof" json:"snoozed_until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -122,7 +127,28 @@ func (x *IntakeRequestSummary) GetSubmittedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-// IntakeRequestView is a request as it was made. Nothing changes it later.
+func (x *IntakeRequestSummary) GetStatus() *IntakeRequestSummary_Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *IntakeRequestSummary) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *IntakeRequestSummary) GetSnoozedUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SnoozedUntil
+	}
+	return nil
+}
+
+// IntakeRequestView is a request as it was made, with the state of its review. Only that changes later.
 type IntakeRequestView struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// As in the IntakeRequestSummary.
@@ -136,7 +162,21 @@ type IntakeRequestView struct {
 	// In the order of the form.
 	Answers []*IntakeRequestView_Answer `protobuf:"bytes,8,rep,name=answers,proto3" json:"answers,omitempty"`
 	// Whether the form asked for files: none, optional or required.
-	Attachments   string `protobuf:"bytes,9,opt,name=attachments,proto3" json:"attachments,omitempty"`
+	Attachments  string                       `protobuf:"bytes,9,opt,name=attachments,proto3" json:"attachments,omitempty"`
+	Status       *IntakeRequestSummary_Status `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`
+	UpdatedAt    *timestamppb.Timestamp       `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	SnoozedUntil *timestamppb.Timestamp       `protobuf:"bytes,12,opt,name=snoozed_until,json=snoozedUntil,proto3,oneof" json:"snoozed_until,omitempty"`
+	// Absent unless the request is a duplicate, and when the caller may not view what it repeats or that
+	// is deleted.
+	DuplicateOf *IntakeRequestView_Duplicate `protobuf:"bytes,13,opt,name=duplicate_of,json=duplicateOf,proto3,oneof" json:"duplicate_of,omitempty"`
+	// The work item that the request became. Absent unless the request is accepted, and when the caller may
+	// not view the work item or that is deleted.
+	WorkItem *IntakeRequestView_Item `protobuf:"bytes,14,opt,name=work_item,json=workItem,proto3,oneof" json:"work_item,omitempty"`
+	// The kinds of the statuses that the caller can give the request now. accepted is a decision of its
+	// own. Empty for a caller who does not decide about it, and once it is accepted.
+	NextStatuses []string `protobuf:"bytes,15,rep,name=next_statuses,json=nextStatuses,proto3" json:"next_statuses,omitempty"`
+	// Whether the caller can write in the discussion.
+	CanReply      bool `protobuf:"varint,16,opt,name=can_reply,json=canReply,proto3" json:"can_reply,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -232,6 +272,55 @@ func (x *IntakeRequestView) GetAttachments() string {
 		return x.Attachments
 	}
 	return ""
+}
+
+func (x *IntakeRequestView) GetStatus() *IntakeRequestSummary_Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *IntakeRequestView) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *IntakeRequestView) GetSnoozedUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SnoozedUntil
+	}
+	return nil
+}
+
+func (x *IntakeRequestView) GetDuplicateOf() *IntakeRequestView_Duplicate {
+	if x != nil {
+		return x.DuplicateOf
+	}
+	return nil
+}
+
+func (x *IntakeRequestView) GetWorkItem() *IntakeRequestView_Item {
+	if x != nil {
+		return x.WorkItem
+	}
+	return nil
+}
+
+func (x *IntakeRequestView) GetNextStatuses() []string {
+	if x != nil {
+		return x.NextStatuses
+	}
+	return nil
+}
+
+func (x *IntakeRequestView) GetCanReply() bool {
+	if x != nil {
+		return x.CanReply
+	}
+	return false
 }
 
 type CreateIntakeRequestRequest struct {
@@ -387,9 +476,14 @@ type ListIntakeRequestsRequest struct {
 	ProjectId   string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	FormId      *string                `protobuf:"bytes,3,opt,name=form_id,json=formId,proto3,oneof" json:"form_id,omitempty"`
 	// Whether to list only the requests of the caller.
-	Mine          *bool  `protobuf:"varint,4,opt,name=mine,proto3,oneof" json:"mine,omitempty"`
-	Page          *int32 `protobuf:"varint,5,opt,name=page,proto3,oneof" json:"page,omitempty"`
-	Limit         *int32 `protobuf:"varint,6,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	Mine  *bool  `protobuf:"varint,4,opt,name=mine,proto3,oneof" json:"mine,omitempty"`
+	Page  *int32 `protobuf:"varint,5,opt,name=page,proto3,oneof" json:"page,omitempty"`
+	Limit *int32 `protobuf:"varint,6,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	// Keeps the requests with a status of one of these kinds. Empty for all.
+	Statuses []string `protobuf:"bytes,7,rep,name=statuses,proto3" json:"statuses,omitempty"`
+	// Whether to list the requests of the caller that still wait for their files, instead of submitted
+	// ones.
+	Unsubmitted   *bool `protobuf:"varint,8,opt,name=unsubmitted,proto3,oneof" json:"unsubmitted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -464,6 +558,20 @@ func (x *ListIntakeRequestsRequest) GetLimit() int32 {
 		return *x.Limit
 	}
 	return 0
+}
+
+func (x *ListIntakeRequestsRequest) GetStatuses() []string {
+	if x != nil {
+		return x.Statuses
+	}
+	return nil
+}
+
+func (x *ListIntakeRequestsRequest) GetUnsubmitted() bool {
+	if x != nil && x.Unsubmitted != nil {
+		return *x.Unsubmitted
+	}
+	return false
 }
 
 type ListIntakeRequestsResponse struct {
@@ -692,6 +800,188 @@ func (x *IntakeRequestSummary_Person) GetName() string {
 	return ""
 }
 
+// Status is the triage status of the request, as the workspace names it now.
+type IntakeRequestSummary_Status struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Color         string                 `protobuf:"bytes,4,opt,name=color,proto3" json:"color,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IntakeRequestSummary_Status) Reset() {
+	*x = IntakeRequestSummary_Status{}
+	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntakeRequestSummary_Status) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntakeRequestSummary_Status) ProtoMessage() {}
+
+func (x *IntakeRequestSummary_Status) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntakeRequestSummary_Status.ProtoReflect.Descriptor instead.
+func (*IntakeRequestSummary_Status) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_intake_request_proto_rawDescGZIP(), []int{0, 2}
+}
+
+func (x *IntakeRequestSummary_Status) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *IntakeRequestSummary_Status) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *IntakeRequestSummary_Status) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *IntakeRequestSummary_Status) GetColor() string {
+	if x != nil {
+		return x.Color
+	}
+	return ""
+}
+
+// Duplicate is what the request repeats. One of the two is there.
+type IntakeRequestView_Duplicate struct {
+	state         protoimpl.MessageState               `protogen:"open.v1"`
+	Request       *IntakeRequestView_Duplicate_Request `protobuf:"bytes,1,opt,name=request,proto3,oneof" json:"request,omitempty"`
+	Item          *IntakeRequestView_Item              `protobuf:"bytes,2,opt,name=item,proto3,oneof" json:"item,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IntakeRequestView_Duplicate) Reset() {
+	*x = IntakeRequestView_Duplicate{}
+	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntakeRequestView_Duplicate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntakeRequestView_Duplicate) ProtoMessage() {}
+
+func (x *IntakeRequestView_Duplicate) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntakeRequestView_Duplicate.ProtoReflect.Descriptor instead.
+func (*IntakeRequestView_Duplicate) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_intake_request_proto_rawDescGZIP(), []int{1, 0}
+}
+
+func (x *IntakeRequestView_Duplicate) GetRequest() *IntakeRequestView_Duplicate_Request {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+func (x *IntakeRequestView_Duplicate) GetItem() *IntakeRequestView_Item {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+type IntakeRequestView_Item struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Key           string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IntakeRequestView_Item) Reset() {
+	*x = IntakeRequestView_Item{}
+	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntakeRequestView_Item) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntakeRequestView_Item) ProtoMessage() {}
+
+func (x *IntakeRequestView_Item) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntakeRequestView_Item.ProtoReflect.Descriptor instead.
+func (*IntakeRequestView_Item) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_intake_request_proto_rawDescGZIP(), []int{1, 1}
+}
+
+func (x *IntakeRequestView_Item) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *IntakeRequestView_Item) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *IntakeRequestView_Item) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
 // Answer is a question as it was asked, with what the author answered.
 type IntakeRequestView_Answer struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -711,7 +1001,7 @@ type IntakeRequestView_Answer struct {
 
 func (x *IntakeRequestView_Answer) Reset() {
 	*x = IntakeRequestView_Answer{}
-	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -723,7 +1013,7 @@ func (x *IntakeRequestView_Answer) String() string {
 func (*IntakeRequestView_Answer) ProtoMessage() {}
 
 func (x *IntakeRequestView_Answer) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[9]
+	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -736,7 +1026,7 @@ func (x *IntakeRequestView_Answer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IntakeRequestView_Answer.ProtoReflect.Descriptor instead.
 func (*IntakeRequestView_Answer) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_intake_request_proto_rawDescGZIP(), []int{1, 0}
+	return file_api_workspace_v1_intake_request_proto_rawDescGZIP(), []int{1, 2}
 }
 
 func (x *IntakeRequestView_Answer) GetQuestionId() string {
@@ -795,11 +1085,71 @@ func (x *IntakeRequestView_Answer) GetValue() *structpb.Value {
 	return nil
 }
 
+type IntakeRequestView_Duplicate_Request struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProjectId     string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IntakeRequestView_Duplicate_Request) Reset() {
+	*x = IntakeRequestView_Duplicate_Request{}
+	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntakeRequestView_Duplicate_Request) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntakeRequestView_Duplicate_Request) ProtoMessage() {}
+
+func (x *IntakeRequestView_Duplicate_Request) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_intake_request_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntakeRequestView_Duplicate_Request.ProtoReflect.Descriptor instead.
+func (*IntakeRequestView_Duplicate_Request) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_intake_request_proto_rawDescGZIP(), []int{1, 0, 0}
+}
+
+func (x *IntakeRequestView_Duplicate_Request) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *IntakeRequestView_Duplicate_Request) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *IntakeRequestView_Duplicate_Request) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
 var File_api_workspace_v1_intake_request_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\n" +
-	"%api/workspace/v1/intake_request.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a#api/workspace/v1/custom_field.proto\x1a\"api/workspace/v1/intake_form.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8f\x04\n" +
+	"%api/workspace/v1/intake_request.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a#api/workspace/v1/custom_field.proto\x1a\"api/workspace/v1/intake_form.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc1\x06\n" +
 	"\x14IntakeRequestSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -808,16 +1158,27 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\x04form\x18\x04 \x01(\v2+.api.workspace.v1.IntakeRequestSummary.FormR\x04form\x12J\n" +
 	"\vdestination\x18\x05 \x01(\v2#.api.workspace.v1.IntakeDestinationH\x00R\vdestination\x88\x01\x01\x12U\n" +
 	"\fsubmitted_by\x18\x06 \x01(\v2-.api.workspace.v1.IntakeRequestSummary.PersonH\x01R\vsubmittedBy\x88\x01\x01\x12B\n" +
-	"\fsubmitted_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampH\x02R\vsubmittedAt\x88\x01\x01\x1a*\n" +
+	"\fsubmitted_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampH\x02R\vsubmittedAt\x88\x01\x01\x12E\n" +
+	"\x06status\x18\b \x01(\v2-.api.workspace.v1.IntakeRequestSummary.StatusR\x06status\x129\n" +
+	"\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12D\n" +
+	"\rsnoozed_until\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampH\x03R\fsnoozedUntil\x88\x01\x01\x1a*\n" +
 	"\x04Form\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x1a,\n" +
 	"\x06Person\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04nameB\x0e\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x1aV\n" +
+	"\x06Status\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
+	"\x05color\x18\x04 \x01(\tR\x05colorB\x0e\n" +
 	"\f_destinationB\x0f\n" +
 	"\r_submitted_byB\x0f\n" +
-	"\r_submitted_at\"\xc2\x06\n" +
+	"\r_submitted_atB\x10\n" +
+	"\x0e_snoozed_until\"\xec\f\n" +
 	"\x11IntakeRequestView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -828,7 +1189,31 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\fsubmitted_by\x18\x06 \x01(\v2-.api.workspace.v1.IntakeRequestSummary.PersonH\x01R\vsubmittedBy\x88\x01\x01\x12B\n" +
 	"\fsubmitted_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampH\x02R\vsubmittedAt\x88\x01\x01\x12D\n" +
 	"\aanswers\x18\b \x03(\v2*.api.workspace.v1.IntakeRequestView.AnswerR\aanswers\x12 \n" +
-	"\vattachments\x18\t \x01(\tR\vattachments\x1a\xa5\x02\n" +
+	"\vattachments\x18\t \x01(\tR\vattachments\x12E\n" +
+	"\x06status\x18\n" +
+	" \x01(\v2-.api.workspace.v1.IntakeRequestSummary.StatusR\x06status\x129\n" +
+	"\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12D\n" +
+	"\rsnoozed_until\x18\f \x01(\v2\x1a.google.protobuf.TimestampH\x03R\fsnoozedUntil\x88\x01\x01\x12U\n" +
+	"\fduplicate_of\x18\r \x01(\v2-.api.workspace.v1.IntakeRequestView.DuplicateH\x04R\vduplicateOf\x88\x01\x01\x12J\n" +
+	"\twork_item\x18\x0e \x01(\v2(.api.workspace.v1.IntakeRequestView.ItemH\x05R\bworkItem\x88\x01\x01\x12#\n" +
+	"\rnext_statuses\x18\x0f \x03(\tR\fnextStatuses\x12\x1b\n" +
+	"\tcan_reply\x18\x10 \x01(\bR\bcanReply\x1a\x89\x02\n" +
+	"\tDuplicate\x12T\n" +
+	"\arequest\x18\x01 \x01(\v25.api.workspace.v1.IntakeRequestView.Duplicate.RequestH\x00R\arequest\x88\x01\x01\x12A\n" +
+	"\x04item\x18\x02 \x01(\v2(.api.workspace.v1.IntakeRequestView.ItemH\x01R\x04item\x88\x01\x01\x1aN\n" +
+	"\aRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05titleB\n" +
+	"\n" +
+	"\b_requestB\a\n" +
+	"\x05_item\x1a>\n" +
+	"\x04Item\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
+	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x1a\xa5\x02\n" +
 	"\x06Answer\x12\x1f\n" +
 	"\vquestion_id\x18\x01 \x01(\tR\n" +
 	"questionId\x12\x1e\n" +
@@ -843,7 +1228,11 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\t_field_idB\x0e\n" +
 	"\f_destinationB\x0f\n" +
 	"\r_submitted_byB\x0f\n" +
-	"\r_submitted_at\"\xc3\x03\n" +
+	"\r_submitted_atB\x10\n" +
+	"\x0e_snoozed_untilB\x0f\n" +
+	"\r_duplicate_ofB\f\n" +
+	"\n" +
+	"_work_item\"\xc3\x03\n" +
 	"\x1aCreateIntakeRequestRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -862,7 +1251,7 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\x1aSubmitIntakeRequestRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x02 \x01(\tR\trequestId\"\x8e\x02\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\"\xc3\x03\n" +
 	"\x19ListIntakeRequestsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -870,12 +1259,15 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\aform_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\x06formId\x88\x01\x01\x12\x17\n" +
 	"\x04mine\x18\x04 \x01(\bH\x01R\x04mine\x88\x01\x01\x12 \n" +
 	"\x04page\x18\x05 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01H\x02R\x04page\x88\x01\x01\x12$\n" +
-	"\x05limit\x18\x06 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x03R\x05limit\x88\x01\x01B\n" +
+	"\x05limit\x18\x06 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x03R\x05limit\x88\x01\x01\x12|\n" +
+	"\bstatuses\x18\a \x03(\tB`\xbaH]\x92\x01Z\x18\x01\"VrTR\tsubmittedR\funder_reviewR\x11needs_informationR\asnoozedR\tduplicateR\brejectedR\bacceptedR\bstatuses\x12%\n" +
+	"\vunsubmitted\x18\b \x01(\bH\x04R\vunsubmitted\x88\x01\x01B\n" +
 	"\n" +
 	"\b_form_idB\a\n" +
 	"\x05_mineB\a\n" +
 	"\x05_pageB\b\n" +
-	"\x06_limit\"\x9a\x01\n" +
+	"\x06_limitB\x0e\n" +
+	"\f_unsubmitted\"\x9a\x01\n" +
 	"\x1aListIntakeRequestsResponse\x12<\n" +
 	"\x05items\x18\x01 \x03(\v2&.api.workspace.v1.IntakeRequestSummaryR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
@@ -903,52 +1295,66 @@ func file_api_workspace_v1_intake_request_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_intake_request_proto_rawDescData
 }
 
-var file_api_workspace_v1_intake_request_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_api_workspace_v1_intake_request_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_api_workspace_v1_intake_request_proto_goTypes = []any{
-	(*IntakeRequestSummary)(nil),        // 0: api.workspace.v1.IntakeRequestSummary
-	(*IntakeRequestView)(nil),           // 1: api.workspace.v1.IntakeRequestView
-	(*CreateIntakeRequestRequest)(nil),  // 2: api.workspace.v1.CreateIntakeRequestRequest
-	(*SubmitIntakeRequestRequest)(nil),  // 3: api.workspace.v1.SubmitIntakeRequestRequest
-	(*ListIntakeRequestsRequest)(nil),   // 4: api.workspace.v1.ListIntakeRequestsRequest
-	(*ListIntakeRequestsResponse)(nil),  // 5: api.workspace.v1.ListIntakeRequestsResponse
-	(*GetIntakeRequestRequest)(nil),     // 6: api.workspace.v1.GetIntakeRequestRequest
-	(*IntakeRequestSummary_Form)(nil),   // 7: api.workspace.v1.IntakeRequestSummary.Form
-	(*IntakeRequestSummary_Person)(nil), // 8: api.workspace.v1.IntakeRequestSummary.Person
-	(*IntakeRequestView_Answer)(nil),    // 9: api.workspace.v1.IntakeRequestView.Answer
-	nil,                                 // 10: api.workspace.v1.CreateIntakeRequestRequest.AnswersEntry
-	(*IntakeDestination)(nil),           // 11: api.workspace.v1.IntakeDestination
-	(*timestamppb.Timestamp)(nil),       // 12: google.protobuf.Timestamp
-	(*CustomFieldView_Config)(nil),      // 13: api.workspace.v1.CustomFieldView.Config
-	(*structpb.Value)(nil),              // 14: google.protobuf.Value
+	(*IntakeRequestSummary)(nil),                // 0: api.workspace.v1.IntakeRequestSummary
+	(*IntakeRequestView)(nil),                   // 1: api.workspace.v1.IntakeRequestView
+	(*CreateIntakeRequestRequest)(nil),          // 2: api.workspace.v1.CreateIntakeRequestRequest
+	(*SubmitIntakeRequestRequest)(nil),          // 3: api.workspace.v1.SubmitIntakeRequestRequest
+	(*ListIntakeRequestsRequest)(nil),           // 4: api.workspace.v1.ListIntakeRequestsRequest
+	(*ListIntakeRequestsResponse)(nil),          // 5: api.workspace.v1.ListIntakeRequestsResponse
+	(*GetIntakeRequestRequest)(nil),             // 6: api.workspace.v1.GetIntakeRequestRequest
+	(*IntakeRequestSummary_Form)(nil),           // 7: api.workspace.v1.IntakeRequestSummary.Form
+	(*IntakeRequestSummary_Person)(nil),         // 8: api.workspace.v1.IntakeRequestSummary.Person
+	(*IntakeRequestSummary_Status)(nil),         // 9: api.workspace.v1.IntakeRequestSummary.Status
+	(*IntakeRequestView_Duplicate)(nil),         // 10: api.workspace.v1.IntakeRequestView.Duplicate
+	(*IntakeRequestView_Item)(nil),              // 11: api.workspace.v1.IntakeRequestView.Item
+	(*IntakeRequestView_Answer)(nil),            // 12: api.workspace.v1.IntakeRequestView.Answer
+	(*IntakeRequestView_Duplicate_Request)(nil), // 13: api.workspace.v1.IntakeRequestView.Duplicate.Request
+	nil,                            // 14: api.workspace.v1.CreateIntakeRequestRequest.AnswersEntry
+	(*IntakeDestination)(nil),      // 15: api.workspace.v1.IntakeDestination
+	(*timestamppb.Timestamp)(nil),  // 16: google.protobuf.Timestamp
+	(*CustomFieldView_Config)(nil), // 17: api.workspace.v1.CustomFieldView.Config
+	(*structpb.Value)(nil),         // 18: google.protobuf.Value
 }
 var file_api_workspace_v1_intake_request_proto_depIdxs = []int32{
 	7,  // 0: api.workspace.v1.IntakeRequestSummary.form:type_name -> api.workspace.v1.IntakeRequestSummary.Form
-	11, // 1: api.workspace.v1.IntakeRequestSummary.destination:type_name -> api.workspace.v1.IntakeDestination
+	15, // 1: api.workspace.v1.IntakeRequestSummary.destination:type_name -> api.workspace.v1.IntakeDestination
 	8,  // 2: api.workspace.v1.IntakeRequestSummary.submitted_by:type_name -> api.workspace.v1.IntakeRequestSummary.Person
-	12, // 3: api.workspace.v1.IntakeRequestSummary.submitted_at:type_name -> google.protobuf.Timestamp
-	7,  // 4: api.workspace.v1.IntakeRequestView.form:type_name -> api.workspace.v1.IntakeRequestSummary.Form
-	11, // 5: api.workspace.v1.IntakeRequestView.destination:type_name -> api.workspace.v1.IntakeDestination
-	8,  // 6: api.workspace.v1.IntakeRequestView.submitted_by:type_name -> api.workspace.v1.IntakeRequestSummary.Person
-	12, // 7: api.workspace.v1.IntakeRequestView.submitted_at:type_name -> google.protobuf.Timestamp
-	9,  // 8: api.workspace.v1.IntakeRequestView.answers:type_name -> api.workspace.v1.IntakeRequestView.Answer
-	10, // 9: api.workspace.v1.CreateIntakeRequestRequest.answers:type_name -> api.workspace.v1.CreateIntakeRequestRequest.AnswersEntry
-	0,  // 10: api.workspace.v1.ListIntakeRequestsResponse.items:type_name -> api.workspace.v1.IntakeRequestSummary
-	13, // 11: api.workspace.v1.IntakeRequestView.Answer.config:type_name -> api.workspace.v1.CustomFieldView.Config
-	14, // 12: api.workspace.v1.IntakeRequestView.Answer.value:type_name -> google.protobuf.Value
-	14, // 13: api.workspace.v1.CreateIntakeRequestRequest.AnswersEntry.value:type_name -> google.protobuf.Value
-	2,  // 14: api.workspace.v1.IntakeRequestService.CreateIntakeRequest:input_type -> api.workspace.v1.CreateIntakeRequestRequest
-	3,  // 15: api.workspace.v1.IntakeRequestService.SubmitIntakeRequest:input_type -> api.workspace.v1.SubmitIntakeRequestRequest
-	4,  // 16: api.workspace.v1.IntakeRequestService.ListIntakeRequests:input_type -> api.workspace.v1.ListIntakeRequestsRequest
-	6,  // 17: api.workspace.v1.IntakeRequestService.GetIntakeRequest:input_type -> api.workspace.v1.GetIntakeRequestRequest
-	1,  // 18: api.workspace.v1.IntakeRequestService.CreateIntakeRequest:output_type -> api.workspace.v1.IntakeRequestView
-	1,  // 19: api.workspace.v1.IntakeRequestService.SubmitIntakeRequest:output_type -> api.workspace.v1.IntakeRequestView
-	5,  // 20: api.workspace.v1.IntakeRequestService.ListIntakeRequests:output_type -> api.workspace.v1.ListIntakeRequestsResponse
-	1,  // 21: api.workspace.v1.IntakeRequestService.GetIntakeRequest:output_type -> api.workspace.v1.IntakeRequestView
-	18, // [18:22] is the sub-list for method output_type
-	14, // [14:18] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	16, // 3: api.workspace.v1.IntakeRequestSummary.submitted_at:type_name -> google.protobuf.Timestamp
+	9,  // 4: api.workspace.v1.IntakeRequestSummary.status:type_name -> api.workspace.v1.IntakeRequestSummary.Status
+	16, // 5: api.workspace.v1.IntakeRequestSummary.updated_at:type_name -> google.protobuf.Timestamp
+	16, // 6: api.workspace.v1.IntakeRequestSummary.snoozed_until:type_name -> google.protobuf.Timestamp
+	7,  // 7: api.workspace.v1.IntakeRequestView.form:type_name -> api.workspace.v1.IntakeRequestSummary.Form
+	15, // 8: api.workspace.v1.IntakeRequestView.destination:type_name -> api.workspace.v1.IntakeDestination
+	8,  // 9: api.workspace.v1.IntakeRequestView.submitted_by:type_name -> api.workspace.v1.IntakeRequestSummary.Person
+	16, // 10: api.workspace.v1.IntakeRequestView.submitted_at:type_name -> google.protobuf.Timestamp
+	12, // 11: api.workspace.v1.IntakeRequestView.answers:type_name -> api.workspace.v1.IntakeRequestView.Answer
+	9,  // 12: api.workspace.v1.IntakeRequestView.status:type_name -> api.workspace.v1.IntakeRequestSummary.Status
+	16, // 13: api.workspace.v1.IntakeRequestView.updated_at:type_name -> google.protobuf.Timestamp
+	16, // 14: api.workspace.v1.IntakeRequestView.snoozed_until:type_name -> google.protobuf.Timestamp
+	10, // 15: api.workspace.v1.IntakeRequestView.duplicate_of:type_name -> api.workspace.v1.IntakeRequestView.Duplicate
+	11, // 16: api.workspace.v1.IntakeRequestView.work_item:type_name -> api.workspace.v1.IntakeRequestView.Item
+	14, // 17: api.workspace.v1.CreateIntakeRequestRequest.answers:type_name -> api.workspace.v1.CreateIntakeRequestRequest.AnswersEntry
+	0,  // 18: api.workspace.v1.ListIntakeRequestsResponse.items:type_name -> api.workspace.v1.IntakeRequestSummary
+	13, // 19: api.workspace.v1.IntakeRequestView.Duplicate.request:type_name -> api.workspace.v1.IntakeRequestView.Duplicate.Request
+	11, // 20: api.workspace.v1.IntakeRequestView.Duplicate.item:type_name -> api.workspace.v1.IntakeRequestView.Item
+	17, // 21: api.workspace.v1.IntakeRequestView.Answer.config:type_name -> api.workspace.v1.CustomFieldView.Config
+	18, // 22: api.workspace.v1.IntakeRequestView.Answer.value:type_name -> google.protobuf.Value
+	18, // 23: api.workspace.v1.CreateIntakeRequestRequest.AnswersEntry.value:type_name -> google.protobuf.Value
+	2,  // 24: api.workspace.v1.IntakeRequestService.CreateIntakeRequest:input_type -> api.workspace.v1.CreateIntakeRequestRequest
+	3,  // 25: api.workspace.v1.IntakeRequestService.SubmitIntakeRequest:input_type -> api.workspace.v1.SubmitIntakeRequestRequest
+	4,  // 26: api.workspace.v1.IntakeRequestService.ListIntakeRequests:input_type -> api.workspace.v1.ListIntakeRequestsRequest
+	6,  // 27: api.workspace.v1.IntakeRequestService.GetIntakeRequest:input_type -> api.workspace.v1.GetIntakeRequestRequest
+	1,  // 28: api.workspace.v1.IntakeRequestService.CreateIntakeRequest:output_type -> api.workspace.v1.IntakeRequestView
+	1,  // 29: api.workspace.v1.IntakeRequestService.SubmitIntakeRequest:output_type -> api.workspace.v1.IntakeRequestView
+	5,  // 30: api.workspace.v1.IntakeRequestService.ListIntakeRequests:output_type -> api.workspace.v1.ListIntakeRequestsResponse
+	1,  // 31: api.workspace.v1.IntakeRequestService.GetIntakeRequest:output_type -> api.workspace.v1.IntakeRequestView
+	28, // [28:32] is the sub-list for method output_type
+	24, // [24:28] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_intake_request_proto_init() }
@@ -962,14 +1368,15 @@ func file_api_workspace_v1_intake_request_proto_init() {
 	file_api_workspace_v1_intake_request_proto_msgTypes[1].OneofWrappers = []any{}
 	file_api_workspace_v1_intake_request_proto_msgTypes[2].OneofWrappers = []any{}
 	file_api_workspace_v1_intake_request_proto_msgTypes[4].OneofWrappers = []any{}
-	file_api_workspace_v1_intake_request_proto_msgTypes[9].OneofWrappers = []any{}
+	file_api_workspace_v1_intake_request_proto_msgTypes[10].OneofWrappers = []any{}
+	file_api_workspace_v1_intake_request_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_intake_request_proto_rawDesc), len(file_api_workspace_v1_intake_request_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

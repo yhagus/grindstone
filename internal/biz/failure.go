@@ -330,11 +330,37 @@ const (
 	// except its restoration.
 	IntakeFormArchived Failure = "INTAKE_FORM_ARCHIVED"
 	// IntakeDestinationUnavailable stops requests through a form whose list is in the Trash or
-	// purged.
+	// purged, and the acceptance of a request into a list where the actor may not create work items.
 	IntakeDestinationUnavailable Failure = "INTAKE_DESTINATION_UNAVAILABLE"
 	// IntakeAttachmentRequired stops a request without a complete file through a form that
 	// requires one.
 	IntakeAttachmentRequired Failure = "INTAKE_ATTACHMENT_REQUIRED"
+	// IntakeRequestChanged rejects a decision that started from an earlier state of the request.
+	IntakeRequestChanged Failure = "INTAKE_REQUEST_CHANGED"
+	// IntakeTransitionNotAllowed rejects a status to which none leads from the present one.
+	IntakeTransitionNotAllowed Failure = "INTAKE_TRANSITION_NOT_ALLOWED"
+	// IntakeDuplicateCycle rejects a duplicate of a request that repeats this one itself, at any distance.
+	IntakeDuplicateCycle Failure = "INTAKE_DUPLICATE_CYCLE"
+	// MissingIntakeMessage rejects a question or a rejection without words.
+	MissingIntakeMessage Failure = "MISSING_INTAKE_MESSAGE"
+	// MisplacedIntakeSnooze rejects a snooze without its end, and an end for another status.
+	MisplacedIntakeSnooze Failure = "MISPLACED_INTAKE_SNOOZE"
+	// MisplacedIntakeDuplicate rejects a duplicate unless it names either a request or a work item, and
+	// either for another status.
+	MisplacedIntakeDuplicate Failure = "MISPLACED_INTAKE_DUPLICATE"
+	// UnavailableDuplicateRequest rejects a request that the actor may not read.
+	UnavailableDuplicateRequest Failure = "UNAVAILABLE_DUPLICATE_REQUEST"
+	// UnavailableDuplicateItem rejects a work item that the actor may not view.
+	UnavailableDuplicateItem Failure = "UNAVAILABLE_DUPLICATE_ITEM"
+	// UncreatableDestination rejects a list for an accepted request that the project lacks or in which
+	// the actor may not create work items.
+	UncreatableDestination Failure = "UNCREATABLE_DESTINATION"
+	// TriageStatusChanged rejects a change that started from an earlier state of the status or the order.
+	TriageStatusChanged Failure = "TRIAGE_STATUS_CHANGED"
+	// TriageStatusNameTaken rejects the name of another triage status of the workspace.
+	TriageStatusNameTaken Failure = "TRIAGE_STATUS_NAME_TAKEN"
+	// IncompleteTriageOrder rejects an order that does not name every triage status once.
+	IncompleteTriageOrder Failure = "INCOMPLETE_TRIAGE_ORDER"
 	// UnavailableDestination rejects a list for a form that the project lacks or the actor does
 	// not reach.
 	UnavailableDestination Failure = "UNAVAILABLE_DESTINATION"

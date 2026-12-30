@@ -33,18 +33,22 @@ const (
 	ReviewedNotification NotificationKind = "approval_decided"
 	// OutdatedNotification tells a reviewer that what they decided, or were asked to, holds no longer.
 	OutdatedNotification NotificationKind = "approval_invalidated"
+	// IntakeMessageNotification is a message about an intake request, from the other side of its
+	// discussion. IntakeDecidedNotification tells the author of a request what the reviewers decided.
+	IntakeMessageNotification NotificationKind = "intake_message"
+	IntakeDecidedNotification NotificationKind = "intake_decided"
 )
 
 // specificKinds has every kind, the most specific one first. An event that concerns somebody
 // in several ways becomes the first of these that they did not mute.
 var specificKinds = []NotificationKind{ReminderNotification, AutomationNotification, ReviewNotification, ReviewedNotification, OutdatedNotification, AssignedItemNotification, AssignedCommentNotification, MentionNotification, ReplyNotification,
-	DueNotification, StatusNotification, SubscribedNotification}
+	DueNotification, StatusNotification, SubscribedNotification, IntakeMessageNotification, IntakeDecidedNotification}
 
 // NotificationSource is what a notification is about. It names records and holds nothing that
 // they contain.
 type NotificationSource struct {
 	WorkspaceID string
-	// Subject is empty only for a reminder, which knows itself what it is about.
+	// Subject is empty only for a reminder, which knows itself what it is about, and for an intake request.
 	Subject
 	// CommentID is a comment on the subject in the thread with ThreadID. Both are empty for
 	// what is about none.
@@ -57,6 +61,8 @@ type NotificationSource struct {
 	Submission int
 	// Step is the position of the step to review, and nil for anything but a ReviewNotification.
 	Step *int
+	// RequestID is an intake request, and empty for anything else.
+	RequestID string
 	// ActivityID is an entry in the history of the work item, and Change its kind. An event of
 	// the discussion has the kind without the entry.
 	ActivityID string
@@ -78,6 +84,8 @@ func (s NotificationSource) groupKey() string {
 		return "approval:" + s.ApprovalID
 	case s.ThreadID != "":
 		return "thread:" + s.ThreadID
+	case s.RequestID != "":
+		return "request:" + s.RequestID
 	case s.ItemID != "":
 		return "item:" + s.ItemID
 	case s.PageID != "":
@@ -120,6 +128,9 @@ type NotificationReader interface {
 	workItemReader
 	// Page is that of PageAccessReader.
 	Page(ctx context.Context, workspaceID, id string) (Page, error)
+	intakeRequestReader
+	// IntakeReviewers returns the users who took part in the review of the request, its author included.
+	IntakeReviewers(ctx context.Context, requestID string) ([]string, error)
 	textReferenceReader
 	customFieldReader
 	notificationSettingsReader
@@ -268,6 +279,9 @@ func (n Notifier) record(made *Notification, kind string, about NotificationEven
 // of the source, which is empty for a reminder. It returns NotFound when the source is gone or
 // in the Trash.
 func (s NotificationSource) permits(ctx context.Context, r NotificationReader) (projectID string, permits func(NotificationClaim) bool, err error) {
+	if s.RequestID != "" {
+		return s.permitsRequest(ctx, r)
+	}
 	if s.Subject == (Subject{}) {
 		return "", func(NotificationClaim) bool { return true }, nil
 	}
@@ -312,6 +326,18 @@ func (s NotificationSource) permits(ctx context.Context, r NotificationReader) (
 		view := rights.activityView(defined)
 		return view.AllFields || slices.ContainsFunc(c.Fields, func(f string) bool { return slices.Contains(view.Fields, f) })
 	}, nil
+}
+
+// permitsRequest is permits for an intake request: its author and those who may review it read it.
+func (s NotificationSource) permitsRequest(ctx context.Context, r NotificationReader) (projectID string, permits func(NotificationClaim) bool, err error) {
+	q, err := r.IntakeRequest(ctx, s.WorkspaceID, s.RequestID)
+	if err != nil {
+		return "", nil, err
+	}
+	state, err := r.WorkspaceAccess(ctx, s.WorkspaceID)
+	return q.ProjectID, func(c NotificationClaim) bool {
+		return c.UserID == q.SubmittedBy.ID || state.Decide(c.UserID, q.ProjectID).Allows(ViewIntake)
+	}, err
 }
 
 // InboxView chooses notifications of one recipient.
@@ -364,6 +390,8 @@ type InboxNotification struct {
 	// itself, so Item, Page, CommentID and Text are empty then.
 	ReminderID string
 	Reminder   *ShownReminder
+	// Request is the intake request that the notification is about, nil for anything else.
+	Request *NotifiedRequest
 	// Item or Page is what the notification is about, and the other one is empty. CommentID and ThreadID
 	// are empty for what is about no comment.
 	Item ItemReference
@@ -403,6 +431,12 @@ type NotifiedApproval struct {
 	From, To string
 	// Decidable is set while the recipient can decide in the step.
 	Decidable bool
+}
+
+// NotifiedRequest is an intake request as it is now.
+type NotifiedRequest struct {
+	IntakeRequestReference
+	Status TriageStatus
 }
 
 // ChangedField is a field of a work item by its key. Name is empty unless it is a custom one.

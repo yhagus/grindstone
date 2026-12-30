@@ -85,6 +85,9 @@ message ProjectView {
   optional int32 work_item_count = 16;
   // Whether people record the time that they spend on the work items.
   bool time_tracking = 17;
+  // Whether the caller finds nothing but the intake of the project. The description, people, workflow and
+  // counts are left out then, and features and permissions name only those of intake.
+  bool is_limited = 18;
 }
 
 message ListProjectsRequest {

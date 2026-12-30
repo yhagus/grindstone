@@ -98,6 +98,7 @@ type notification struct {
 	SnoozedUntil       *time.Time
 	CreatedAt          time.Time
 	Reminder           *reminder
+	IntakeRequest      *struct{ ID, ProjectID, Title, StatusKind, StatusName string }
 	Approval           *struct {
 		RequestID, State     string
 		Submission           int
@@ -130,6 +131,9 @@ func (n notification) String() string {
 		if n.Change.StatusAfter != "" {
 			text += " " + n.Change.StatusBefore + " to " + n.Change.StatusAfter
 		}
+	}
+	if n.IntakeRequest != nil {
+		text += " on the request " + n.IntakeRequest.Title + ": " + n.IntakeRequest.StatusKind + " " + n.IntakeRequest.StatusName
 	}
 	if n.Reminder != nil {
 		text += " " + n.Reminder.String()

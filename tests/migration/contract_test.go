@@ -177,7 +177,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "page.publish", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "intake.triage", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "page.publish", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -217,7 +217,7 @@ var (
 		"id": id, "name": text, "identifier": text, "description": text, "icon": text, "visibility": projectVisibility,
 		"leadId": text, "defaultAssigneeId": text, "timeZone": text, "workflowId": text,
 		"features":    projectFeatures,
-		"permissions": arrayOf(workspacePermission), "archivedAt?": instant, "createdAt": instant, "updatedAt": instant, "workItemCount?": integer, "timeTracking": boolean,
+		"permissions": arrayOf(workspacePermission), "archivedAt?": instant, "createdAt": instant, "updatedAt": instant, "workItemCount?": integer, "timeTracking": boolean, "isLimited": boolean,
 	})
 	projectPage = object(map[string]shape{
 		"items": arrayOf(*projectView), "total": integer, "page": integer, "limit": integer,
@@ -374,13 +374,24 @@ var (
 		"id?": id, "type?": oneOf("text", "long_text", "select", "number", "date"), "config?": newFieldConfig, "fieldId?": id, "label": text, "help?": text,
 		"isRequired?": boolean, "defaultValue?": anyValue,
 	}))
+	triageKind          = oneOf("submitted", "under_review", "needs_information", "snoozed", "duplicate", "rejected", "accepted")
+	triageStatusView    = object(map[string]shape{"id": id, "kind": triageKind, "name": text, "color": text, "updatedAt": instant})
+	intakeRequestStatus = *object(map[string]shape{"id": id, "kind": triageKind, "name": text, "color": text})
+	intakeMessageView   = object(map[string]shape{
+		"id": id, "author?": *object(map[string]shape{"id": id, "name": text}), "body": text, "isQuestion": boolean, "createdAt": instant,
+	})
 	intakeRequestSummary = object(map[string]shape{
 		"id": id, "projectId": id, "title": text, "form": *object(map[string]shape{"id": id, "name": text}), "destination?": intakeDestinationView,
-		"submittedBy?": *object(map[string]shape{"id": id, "name": text}), "submittedAt?": instant,
+		"submittedBy?": *object(map[string]shape{"id": id, "name": text}), "submittedAt?": instant, "status": intakeRequestStatus, "updatedAt": instant, "snoozedUntil?": instant,
 	})
 	intakeRequestView = object(map[string]shape{
 		"id": id, "projectId": id, "title": text, "form": *object(map[string]shape{"id": id, "name": text}), "destination?": intakeDestinationView,
 		"submittedBy?": *object(map[string]shape{"id": id, "name": text}), "submittedAt?": instant, "attachments": attachmentRule,
+		"status": intakeRequestStatus, "updatedAt": instant, "snoozedUntil?": instant, "nextStatuses": arrayOf(triageKind), "canReply": boolean,
+		"duplicateOf?": *object(map[string]shape{
+			"request?": *object(map[string]shape{"id": id, "projectId": id, "title": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
+		}),
+		"workItem?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 		"answers": arrayOf(*object(map[string]shape{
 			"questionId": id, "fieldId?": id, "type": askedType, "config": customFieldView.fields["config"], "label": text, "help": text, "isRequired": boolean, "value": anyValue,
 		})),
@@ -405,6 +416,7 @@ var (
 		"descriptionMentions?": textMentions, "descriptionAttachments?": textAttachments, "isFollowing?": boolean,
 		"sourceComment?":  *object(map[string]shape{"id": id, "threadId": id, "itemId": id, "itemKey": text, "itemTitle": text}),
 		"sourceSchedule?": *object(map[string]shape{"id?": id, "name": text, "localTime": text, "utcOffset": text, "at": instant}),
+		"sourceRequest?":  *object(map[string]shape{"id": id, "projectId": id, "title": text}),
 		"sourcePage?":     *object(map[string]shape{"id": id, "title": text, "comment?": *object(map[string]shape{"id": id, "threadId": id}), "passage?": *object(map[string]shape{"id": id, "quote": text})}),
 		"assignees?":      arrayOf(*object(map[string]shape{"id": id, "name": text, "isPrimary?": boolean})),
 		"createdBy?":      *object(map[string]shape{"id": id, "name": text}),
@@ -534,12 +546,13 @@ var (
 	inboxEntriesView = object(map[string]shape{"nextCursor?": text, "asOf?": instant, "items": arrayOf(*object(map[string]shape{
 		"groupKey": text, "count": integer, "unreadCount": integer,
 		"notifications": arrayOf(*object(map[string]shape{
-			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder", "automation", "approval_requested", "approval_decided", "approval_invalidated"),
+			"id": id, "kind": oneOf("assigned_item", "mention", "reply", "assigned_comment", "status", "due", "subscribed", "reminder", "automation", "approval_requested", "approval_decided", "approval_invalidated", "intake_message", "intake_decided"),
 			"automation?": automationSourceView, "actor?": *object(map[string]shape{"id": id, "name": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 			"comment?": *object(map[string]shape{"id": id, "threadId": id}), "page?": *object(map[string]shape{"id": id, "title": text}),
 			"change?": *object(map[string]shape{"kind": text, "fields": arrayOf(*object(map[string]shape{"key": text, "name?": text})), "statusBefore?": text, "statusAfter?": text}),
 			"excerpt": text, "isRead": boolean, "isArchived": boolean, "snoozedUntil?": instant, "createdAt": instant, "dueDate?": text, "reminder?": *reminderView,
-			"approval?": *object(map[string]shape{"requestId": id, "submission": integer, "step?": integer, "state": submissionState, "fromStatus": text, "toStatus": text, "canDecide": boolean}),
+			"intakeRequest?": *object(map[string]shape{"id": id, "projectId": id, "title": text, "statusKind": triageKind, "statusName": text}),
+			"approval?":      *object(map[string]shape{"requestId": id, "submission": integer, "step?": integer, "state": submissionState, "fromStatus": text, "toStatus": text, "canDecide": boolean}),
 		})),
 	}))})
 	eventDeliveries = arrayOf(*object(map[string]shape{
@@ -713,6 +726,7 @@ var (
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
 			"INTAKE_FORM_CHANGED", "INTAKE_FORM_ARCHIVED", "INTAKE_DESTINATION_UNAVAILABLE", "INTAKE_ATTACHMENT_REQUIRED",
+			"INTAKE_REQUEST_CHANGED", "INTAKE_TRANSITION_NOT_ALLOWED", "INTAKE_DUPLICATE_CYCLE", "TRIAGE_STATUS_CHANGED", "TRIAGE_STATUS_NAME_TAKEN",
 			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
 			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED", "RECURRING_WORK_ITEM_CHANGED", "RECURRING_WORK_ITEM_PAUSED", "TIMESHEET_TOO_LARGE", "TIMESHEET_EXPORT_LIMIT", "TIMESHEET_EXPORT_NOT_READY", "TIMESHEET_EXPORT_OUTDATED",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED", "AUTOMATION_RULE_CHANGED", "APPROVAL_CHANGED", "APPROVAL_OPEN", "APPROVAL_STEP_NOT_OPEN", "APPROVAL_ALREADY_DECIDED", "APPROVAL_OUT_OF_REACH", "APPROVAL_ALREADY_MET",
@@ -1154,7 +1168,25 @@ var operations = map[string]operation{
 	"IntakeRequestService_SubmitIntakeRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/submit", status: 200, reply: intakeRequestView},
 	"IntakeRequestService_ListIntakeRequests": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-requests", status: 200,
 		reply: object(map[string]shape{"items": arrayOf(*intakeRequestSummary), "total": integer, "page": integer, "limit": integer}),
-		query: map[string]shape{"formId": id, "mine": boolean, "page": integer, "limit": integer}},
+		query: map[string]shape{"formId": id, "mine": boolean, "statuses": arrayOf(triageKind), "unsubmitted": boolean, "page": integer, "limit": integer}},
+	"IntakeReviewService_TriageIntakeRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/triage", status: 200, reply: intakeRequestView,
+		request: object(map[string]shape{"updatedAt": instant, "status": oneOf("submitted", "under_review", "needs_information", "snoozed", "duplicate", "rejected"), "message?": text, "snoozedUntil?": instant,
+			"duplicateRequestId?": id, "duplicateItemId?": id})},
+	"IntakeReviewService_AcceptIntakeRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/accept", status: 200,
+		reply:   object(map[string]shape{"request": *intakeRequestView, "isCreated": boolean}),
+		request: object(map[string]shape{"updatedAt": instant, "title?": text, "listId?": id, "statusId?": id, "description?": text, "customFields?": mapOf(anyValue)})},
+	"IntakeReviewService_ListIntakeMessages": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/messages", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*intakeMessageView), "total": integer, "page": integer, "limit": integer}), query: map[string]shape{"page": integer, "limit": integer}},
+	"IntakeReviewService_CreateIntakeMessage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/messages", status: 201, reply: intakeMessageView, request: object(map[string]shape{"body": text})},
+	"IntakeReviewService_ListIntakeHistory": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/history", status: 200, reply: new(arrayOf(*object(map[string]shape{
+		"id": id, "kind": oneOf("moved", "asked", "answered", "snoozed", "resumed", "expired", "marked_duplicate", "rejected", "reopened", "accepted"), "statusBefore": triageKind, "statusAfter": triageKind,
+		"actor?": *object(map[string]shape{"id": id, "name": text}), "message": text, "snoozedUntil?": instant, "createdAt": instant,
+	})))},
+	"TriageStatusService_ListTriageStatuses": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/triage-statuses", status: 200, reply: new(arrayOf(*triageStatusView))},
+	"TriageStatusService_UpdateTriageStatus": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/triage-statuses/{statusId}", status: 200, reply: triageStatusView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "color?": text})},
+	"TriageStatusService_ArrangeTriageStatuses": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/triage-statuses/order", status: 200, reply: new(arrayOf(*triageStatusView)),
+		request: object(map[string]shape{"ids": arrayOf(id), "expectedIds": arrayOf(id)})},
 	"IntakeRequestService_GetIntakeRequest":         {method: "GET", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}", status: 200, reply: intakeRequestView},
 	"IntakeAttachmentService_ListIntakeAttachments": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments", status: 200, reply: attachmentsView},
 	"IntakeAttachmentService_CreateIntakeAttachment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments", status: 201, reply: attachmentUpload,
@@ -2313,6 +2345,10 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "IntakeRequestService_GetIntakeRequest", request{token: owner, params: reportedID})
 	c.fail(t, "IntakeRequestService_GetIntakeRequest", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
 	c.ok(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: cycles, query: "?mine=true&page=1&limit=1&formId=" + bugsID[2]})
+	c.ok(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: cycles, query: "?statuses=submitted&statuses=accepted"})
+	c.ok(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: cycles, query: "?unsubmitted=true"})
+	c.fail(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: cycles, query: "?statuses=closed"}, 400, "VALIDATION_FAILED", "statuses")
+	c.reviewIntake(t, owner, workspaceID[0], reportedID)
 	c.fail(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: cycles, query: "?limit=101"}, 400, "VALIDATION_FAILED", "limit")
 	closing := request{token: owner, params: bugsID, body: `{"updatedAt":"` + field(t, bugs, "updatedAt") + `"}`}
 	c.ok(t, "IntakeFormService_ArchiveIntakeForm", closing)
@@ -3272,4 +3308,42 @@ func testPageCommentContract(t *testing.T, c *apiClient, s team, owner, assignee
 	c.ok(t, "PageCommentService_UnfollowPage", request{token: owner, params: page})
 	c.ok(t, "PageCommentService_FollowPage", request{token: owner, params: page})
 	c.fail(t, "PageCommentService_FollowPage", request{token: owner, params: []string{s.w.ID, unknown}}, 404, "NOT_FOUND")
+}
+
+// reviewIntake calls every operation of the review of the request that params name, and of the triage statuses.
+func (c *apiClient) reviewIntake(t *testing.T, owner, workspaceID string, reportedID []string) {
+	t.Helper()
+	deciding := func(body string) request {
+		t.Helper()
+		seen, _ := c.ok(t, "IntakeRequestService_GetIntakeRequest", request{token: owner, params: reportedID})
+		return request{token: owner, params: reportedID, body: `{"updatedAt":"` + field(t, seen, "updatedAt") + `"` + body + `}`}
+	}
+	c.ok(t, "IntakeReviewService_TriageIntakeRequest", deciding(`,"status":"needs_information","message":"Which?"`))
+	c.fail(t, "IntakeReviewService_TriageIntakeRequest", request{token: owner, params: reportedID}, 400, "VALIDATION_FAILED", "status", "updatedAt")
+	c.fail(t, "IntakeReviewService_TriageIntakeRequest", deciding(`,"status":"needs_information","message":"Which?"`), 409, "INTAKE_TRANSITION_NOT_ALLOWED")
+	c.fail(t, "IntakeReviewService_TriageIntakeRequest", deciding(`,"status":"duplicate","duplicateRequestId":"`+reportedID[1]+`"`), 409, "INTAKE_DUPLICATE_CYCLE")
+	c.ok(t, "IntakeReviewService_CreateIntakeMessage", request{token: owner, params: reportedID, body: `{"body":"This one"}`})
+	c.fail(t, "IntakeReviewService_CreateIntakeMessage", request{token: owner, params: reportedID}, 400, "VALIDATION_FAILED", "body")
+	c.ok(t, "IntakeReviewService_ListIntakeMessages", request{token: owner, params: reportedID, query: "?page=1&limit=1"})
+	stale := deciding(`,"status":"snoozed","snoozedUntil":"2040-01-01T00:00:00Z"`)
+	c.ok(t, "IntakeReviewService_TriageIntakeRequest", stale)
+	c.fail(t, "IntakeReviewService_TriageIntakeRequest", stale, 409, "INTAKE_REQUEST_CHANGED")
+	c.ok(t, "IntakeReviewService_TriageIntakeRequest", deciding(`,"status":"under_review"`))
+	c.fail(t, "IntakeReviewService_AcceptIntakeRequest", request{token: owner, params: reportedID}, 400, "VALIDATION_FAILED", "updatedAt")
+	became, _ := c.ok(t, "IntakeReviewService_AcceptIntakeRequest", deciding(""))
+	c.ok(t, "WorkItemService_GetWorkItem", request{token: owner, params: []string{workspaceID, field(t, became.(map[string]any)["request"].(map[string]any)["workItem"], "id")}})
+	c.ok(t, "IntakeReviewService_ListIntakeHistory", request{token: owner, params: reportedID})
+	triaged, _ := c.ok(t, "TriageStatusService_ListTriageStatuses", request{token: owner, params: []string{workspaceID}})
+	triageOrder := []string{}
+	for _, status := range triaged.([]any) {
+		triageOrder = append(triageOrder, field(t, status, "id"))
+	}
+	renaming := request{token: owner, params: []string{workspaceID, triageOrder[0]}, body: `{"updatedAt":"` + field(t, triaged.([]any)[0], "updatedAt") + `","name":"New","color":"#000000"}`}
+	c.ok(t, "TriageStatusService_UpdateTriageStatus", renaming)
+	c.fail(t, "TriageStatusService_UpdateTriageStatus", renaming, 409, "TRIAGE_STATUS_CHANGED")
+	reversed := slices.Clone(triageOrder)
+	slices.Reverse(reversed)
+	arranging := request{token: owner, params: []string{workspaceID}, body: orderBody(reversed, triageOrder)}
+	c.ok(t, "TriageStatusService_ArrangeTriageStatuses", arranging)
+	c.fail(t, "TriageStatusService_ArrangeTriageStatuses", arranging, 409, "TRIAGE_STATUS_CHANGED")
 }

@@ -52,6 +52,7 @@ func testWebhooks(t *testing.T) {
 	addr, _, stop := startTaggedServer(t, "webhookfixture", append([]string{"WEBHOOK_FIXTURE=" + receiver.URL}, generousLimits...)...)
 	a := newRoleAdmin(t, addr)
 	t.Run("event groups", func(t *testing.T) { testWebhookGroups(t, a) })
+	t.Run("resource changes", func(t *testing.T) { testWebhookChanges(t, a) })
 	h := a.newDesk(t, "webhook-team", "ATL")
 	path := h.path("webhooks")
 	body := `{"url":"` + receiver.URL + `/receive","groups":["transition"],"projectId":"` + h.project.ID + `","statusId":"` + h.edge.ToStatusID + `"}`
@@ -236,6 +237,19 @@ func testWebhookGroups(t *testing.T, a identityAdmin) {
 	if decoded[struct{ Total int }](t, hidden).Total != 0 {
 		t.Fatal("lost access still shows events")
 	}
+	subscriberHidden, _ := apiHTTP(t, h.base, "GET", restricted, "", h.owner, 200, "")
+	if decoded[struct{ Total int }](t, subscriberHidden).Total != 0 {
+		t.Fatal("manager could see an event hidden from its subscriber")
+	}
+	// The manager can only see the cycle, project and membership changes.
+	data, _ := apiHTTP(t, h.base, "GET", events+"?page=2&limit=1", "", limited, 200, "")
+	second := decoded[struct {
+		Items []struct{ Group, ResourceID string }
+		Total int
+	}](t, data)
+	if second.Total != 3 || len(second.Items) != 1 || second.Items[0].Group != "project" || second.Items[0].ResourceID != h.project.ID {
+		t.Errorf("hidden events affected manager page: %+v", second)
+	}
 	h.replace(t, h.owner, h.project.ID, id, nil, []workspaceRole{restrictedRole}, 200, "")
 	visible, _ := apiHTTP(t, h.base, "GET", restricted, "", limited, 200, "")
 	if decoded[struct{ Total int }](t, visible).Total != 1 || !strings.Contains(string(visible), item.ID) {
@@ -262,7 +276,7 @@ func testWebhookGroups(t *testing.T, a identityAdmin) {
 
 func TestWebhookUpgrade(t *testing.T) {
 	const migration = "00058_webhooks.sql"
-	startUpgrade(t, "admin@example.test", adminPassword)
+	state := startUpgrade(t, "admin@example.test", adminPassword)
 	migrate := olderMigrations(t, migration)
 	rollback := migrateAll(t, migration)
 	if out, err := exec.CommandContext(t.Context(), "make", "db-seed").CombinedOutput(); err != nil {
@@ -292,7 +306,12 @@ func TestWebhookUpgrade(t *testing.T) {
 		}](t, raw)
 		return len(page.Items) == 1 && page.Items[0].State == "failed" && len(page.Items[0].Attempts) == 1 && page.Items[0].Attempts[0].Outcome == "blocked"
 	})
+	other := manager.newTeam(t, "other-receiver")
 	stop()
+	// Roll back only the workspace constraints, keeping the existing attempt.
+	migrateAll(t, "00060_incoming_webhooks.sql")()
+	migrateAll(t, "00060_incoming_webhooks.sql")
+	state.CheckWebhookWorkspace(t, other.w.ID)
 	rollback()
 	migrate("down")
 	migrate("up")
@@ -305,4 +324,40 @@ func TestWebhookUpgrade(t *testing.T) {
 		t.Fatal("unexpected receiver after upgrade")
 	}
 	apiHTTP(t, a.base, "POST", path, body, owner, 201, "")
+}
+
+func testWebhookChanges(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "hook-changes", "CHG")
+	s.project, _ = s.patch(t, s.owner, s.project, `"timeTracking":true`, 200, "")
+	item := s.newItem(t, s.list.ID, "Change", "")
+	root := s.said(t, s.owner, item.ID, "", "Root")
+	reply := s.said(t, s.owner, item.ID, root.ID, "Reply")
+	timer := s.startTimer(t, s.owner, item.ID, "{}", 201, "")
+	other := s.release(t, "Another workflow")
+	dest, _ := s.change(t, s.owner, s.team.list(t, s.project, "Destination", ""), selects(other.ID), 200, "")
+	target := other.status(t, "Pending")
+	path := s.path("webhooks")
+	raw, _ := apiHTTP(t, s.base, "POST", path, `{"url":"https://127.0.0.1/changes","groups":["work_item","transition","project","time_entry","comment"]}`, s.owner, 201, "")
+	history := path + "/" + decoded[struct{ ID string }](t, raw).ID + "/events"
+	s.unsay(t, s.owner, item.ID, root.ID, 204, "")
+	s.unsay(t, s.owner, item.ID, reply.ID, 204, "")
+	s.patch(t, s.owner, s.project, `"timeTracking":false`, 200, "")
+	s.allowParallel(t, s.owner, s.project.ID, true, 200, "")
+	s.chooseScale(t, s.project.ID, s.scales(t)[0].ID)
+	s.relocate(t, s.owner, dest.ID, mapped(replacing(item.StatusID, target)), 200, "", s.readItem(t, s.owner, item.ID))
+	raw, _ = apiHTTP(t, s.base, "GET", history, "", s.owner, 200, "")
+	type change struct{ Group, Action, ResourceID, StatusID string }
+	page := decoded[struct {
+		Items []change
+		Total int
+	}](t, raw)
+	counts := map[change]int{}
+	for _, e := range page.Items {
+		counts[e]++
+	}
+	if page.Total != 8 || counts[change{"comment", "deleted", root.ID, ""}] != 1 || counts[change{"comment", "deleted", reply.ID, ""}] != 1 ||
+		counts[change{"project", "updated", s.project.ID, ""}] != 3 || counts[change{"time_entry", "updated", timer.ID, ""}] != 1 ||
+		counts[change{"work_item", "moved", item.ID, ""}] != 1 || counts[change{"transition", "status_replaced", item.ID, target}] != 1 {
+		t.Errorf("expected two comment deletions, three project updates, timer pause, move and status replacement, got %+v", page)
+	}
 }

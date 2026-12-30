@@ -324,3 +324,25 @@ func (s *State) InsertProviderSession(t *testing.T, provider, userID, refreshTok
 	s.exec(t, `INSERT INTO sessions(id, user_id, provider, created_at, last_used_at, expires_at, refresh_digest)
 		VALUES (gen_random_uuid(), $1, $2, now(), now(), now() + interval '1 day', $3)`, userID, provider, digest[:])
 }
+
+// CheckWebhookWorkspace exercises the schema boundary directly. The API never
+// lets the caller supply a different workspace for a delivery or its attempts.
+func (s *State) CheckWebhookWorkspace(t *testing.T, otherID string) {
+	t.Helper()
+	for table, statement := range map[string]string{
+		"webhook_events": `INSERT INTO webhook_events(workspace_id,webhook_id,event_group,resource_id,action)
+ SELECT $1,webhook_id,event_group,resource_id,action FROM webhook_events`,
+		"webhook_attempts": `INSERT INTO webhook_attempts(workspace_id,event_id,manual)
+ SELECT $1,event_id,manual FROM webhook_attempts`,
+	} {
+		tx, err := s.db.BeginTx(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = tx.ExecContext(t.Context(), statement, otherID)
+		_ = tx.Rollback()
+		if err == nil || !strings.Contains(err.Error(), "SQLSTATE 23503") {
+			t.Errorf("%s should reject another workspace with a foreign key violation, got %v", table, err)
+		}
+	}
+}

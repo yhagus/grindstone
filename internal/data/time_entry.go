@@ -211,18 +211,19 @@ const onItems = "entry.item_id = ANY(CAST(@ids AS uuid[]))"
 //
 // The callers for a person have locked the user, and the others the workspace.
 func pauseTimers(tx *gorm.DB, condition string, args map[string]any) error {
-	var paused []struct{ ItemID, UserID string }
+	var paused []struct{ ID, WorkspaceID, ItemID, UserID string }
 	err := tx.Raw(`WITH paused AS (
 			UPDATE time_entries AS entry SET state = 'paused', updated_at = GREATEST(clock_timestamp(), entry.updated_at + interval '1 microsecond')
 			WHERE entry.state = 'running' AND `+condition+`
-			RETURNING entry.id, entry.item_id, entry.user_id
+			RETURNING entry.id, entry.workspace_id, entry.item_id, entry.user_id
 		), ended AS (
 			UPDATE time_entry_intervals SET ended_at = GREATEST(date_trunc('second', clock_timestamp()), started_at)
 			FROM paused WHERE entry_id = paused.id AND ended_at IS NULL
 		)
-		SELECT item_id, user_id FROM paused WHERE user_id IS NOT NULL`, args).Scan(&paused).Error
+		SELECT id, workspace_id, item_id, user_id FROM paused WHERE user_id IS NOT NULL`, args).Scan(&paused).Error
 	for _, p := range paused {
 		recordOf(tx).noteTime(p.ItemID, p.UserID)
+		noteWebhook(tx, biz.WebhookEvent{WorkspaceID: p.WorkspaceID, EventGroup: "time_entry", ResourceID: p.ID, Action: "updated", ItemID: p.ItemID, PersonID: p.UserID})
 	}
 	return err
 }

@@ -21,8 +21,12 @@ func (t personalToken) credential() biz.APICredential {
 	return biz.APICredential{ID: t.ID, WorkspaceID: t.WorkspaceID, UserID: t.UserID, Name: t.Name, Actions: strings.Split(t.Actions, ","), CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt, LastUsedAt: t.LastUsedAt, RevokedAt: t.RevokedAt}
 }
 
-func (s *Store) InsertPersonalToken(ctx context.Context, t biz.APICredential, digest []byte) error {
-	return s.db.WithContext(ctx).Create(&personalToken{ID: t.ID, WorkspaceID: t.WorkspaceID, UserID: t.UserID, Name: t.Name, Actions: strings.Join(t.Actions, ","), CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt, Digest: digest}).Error
+func (s *Store) WithPersonalTokenTransaction(ctx context.Context, fn func(biz.PersonalTokenWriter) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
+}
+
+func (w workspaceWriter) InsertPersonalToken(ctx context.Context, t biz.APICredential, digest []byte) error {
+	return w.tx.WithContext(ctx).Create(&personalToken{ID: t.ID, WorkspaceID: t.WorkspaceID, UserID: t.UserID, Name: t.Name, Actions: strings.Join(t.Actions, ","), CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt, Digest: digest}).Error
 }
 
 func (s *Store) UsePersonalToken(ctx context.Context, digest []byte, serviceAccount bool) (biz.APICredential, error) {
@@ -54,13 +58,32 @@ func (s *Store) RevokePersonalToken(ctx context.Context, workspaceID, userID, id
 }
 
 func (s *Store) PersonalTokens(ctx context.Context, workspaceID, userID string, offset, limit int) ([]biz.APICredential, int64, error) {
-	q := s.db.WithContext(ctx).Model(&personalToken{}).Where("workspace_id=? AND user_id=?", workspaceID, userID)
-	return s.credentials(ctx, q, biz.PersonalTokenTarget, offset, limit)
+	return s.credentialPage(ctx, biz.Actor{UserID: userID, Identity: biz.StaffIdentity}, workspaceID, biz.PersonalTokenTarget, offset, limit)
 }
 
-func (s *Store) ServiceAccounts(ctx context.Context, workspaceID string, offset, limit int) ([]biz.APICredential, int64, error) {
-	q := s.db.WithContext(ctx).Model(&personalToken{}).Where("workspace_id=? AND user_id IN (SELECT id FROM users WHERE noninteractive)", workspaceID)
-	return s.credentials(ctx, q, biz.ServiceAccountTarget, offset, limit)
+func (s *Store) ServiceAccounts(ctx context.Context, actor biz.Actor, workspaceID string, offset, limit int) ([]biz.APICredential, int64, error) {
+	return s.credentialPage(ctx, actor, workspaceID, biz.ServiceAccountTarget, offset, limit)
+}
+
+func (s *Store) credentialPage(ctx context.Context, actor biz.Actor, workspaceID, target string, offset, limit int) (page []biz.APICredential, total int64, err error) {
+	err = s.WithAccessSnapshot(ctx, func(tx *gorm.DB, r *Store) error {
+		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+		if err != nil {
+			return err
+		}
+		q := tx.Model(&personalToken{}).Where("workspace_id=?", workspace.ID)
+		if target == biz.ServiceAccountTarget {
+			if err := biz.RequireActions(ctx, r, actor, workspace.ID, biz.Resource{ID: workspace.ID, ScopeID: workspace.ID}, biz.Action{Permission: biz.InviteMembers}); err != nil {
+				return err
+			}
+			q = q.Where("user_id IN (SELECT id FROM users WHERE noninteractive)")
+		} else {
+			q = q.Where("user_id=?", actor.UserID)
+		}
+		page, total, err = r.credentials(ctx, q, target, offset, limit)
+		return err
+	})
+	return page, total, err
 }
 
 func (s *Store) credentials(ctx context.Context, q *gorm.DB, target string, offset, limit int) ([]biz.APICredential, int64, error) {
@@ -127,7 +150,7 @@ func (w workspaceWriter) InsertServiceAccount(ctx context.Context, t biz.APICred
 	if _, err := w.AddMember(ctx, t.ID, t.WorkspaceID, t.ID); err != nil {
 		return err
 	}
-	return (&Store{db: tx}).InsertPersonalToken(ctx, t, digest)
+	return w.InsertPersonalToken(ctx, t, digest)
 }
 
 func (w workspaceWriter) RevokeServiceAccount(ctx context.Context, workspaceID, id string) error {

@@ -256,8 +256,8 @@ func (w workspaceWriter) dropNotifications(ctx context.Context, c biz.Comment) e
 	return nil
 }
 
-func (w workspaceWriter) DeleteComment(ctx context.Context, c biz.Comment) error {
-	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "comment", ResourceID: c.ID, Action: "deleted", ItemID: c.ItemID, PageID: c.PageID})
+func (w workspaceWriter) DeleteComment(ctx context.Context, c biz.Comment, requestedID string) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "comment", ResourceID: requestedID, Action: "deleted", ItemID: c.ItemID, PageID: c.PageID})
 	if err := w.dropNotifications(ctx, c); err != nil {
 		return err
 	}

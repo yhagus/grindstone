@@ -99,6 +99,13 @@ type workItemActivity struct {
 func noteItemWebhook(tx *gorm.DB, a biz.WorkItemActivity) {
 	group := "work_item"
 	switch a.Kind {
+	case biz.ItemMoved:
+		for _, change := range a.Changes {
+			if change.Field == biz.StatusItemField {
+				noteWebhook(tx, biz.WebhookEvent{WorkspaceID: a.WorkspaceID, EventGroup: "transition", ResourceID: a.ItemID, ItemID: a.ItemID, ActivityID: a.ID, Action: string(biz.StatusReplaced)})
+				break
+			}
+		}
 	case biz.ItemTransitioned, biz.StatusReplaced:
 		group = "transition"
 	case biz.ApprovalRequested, biz.ApprovalGranted, biz.ApprovalRejected, biz.ApprovalWithdrawn, biz.ApprovalInvalidated:

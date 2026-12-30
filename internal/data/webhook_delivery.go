@@ -60,7 +60,7 @@ func (s *Store) BeginWebhook(ctx context.Context, job biz.OutboxEvent) (event bi
 		if err := tx.Exec("UPDATE webhook_attempts SET outcome='interrupted' WHERE event_id=? AND outcome='sending'", id).Error; err != nil {
 			return err
 		}
-		return tx.Raw("INSERT INTO webhook_attempts(event_id,manual) SELECT id,manual FROM webhook_events WHERE id=? RETURNING id", id).Scan(&attempt).Error
+		return tx.Raw("INSERT INTO webhook_attempts(workspace_id,event_id,manual) SELECT workspace_id,id,manual FROM webhook_events WHERE id=? RETURNING id", id).Scan(&attempt).Error
 	})
 	return
 }

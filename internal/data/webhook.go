@@ -34,7 +34,19 @@ type webhook struct {
 	Enabled                                                      bool
 }
 
-func (s *Store) Webhooks(ctx context.Context, workspaceID string, offset, limit int) ([]biz.Webhook, int64, error) {
+func (s *Store) Webhooks(ctx context.Context, actor biz.Actor, workspaceID string, offset, limit int) (hooks []biz.Webhook, total int64, err error) {
+	err = s.WithAccessSnapshot(ctx, func(_ *gorm.DB, r *Store) error {
+		if err := biz.RequireActions(ctx, r, actor, workspaceID, biz.Resource{ID: workspaceID, ScopeID: workspaceID}, biz.Action{Permission: biz.UpdateWorkspace}); err != nil {
+			return err
+		}
+		var err error
+		hooks, total, err = r.webhooks(ctx, workspaceID, offset, limit)
+		return err
+	})
+	return hooks, total, err
+}
+
+func (s *Store) webhooks(ctx context.Context, workspaceID string, offset, limit int) ([]biz.Webhook, int64, error) {
 	q := s.db.WithContext(ctx).Model(&webhook{}).Where("workspace_id=?", workspaceID)
 	var count int64
 	if err := q.Count(&count).Error; err != nil {
@@ -99,23 +111,9 @@ func (s *Store) WebhookEvents(ctx context.Context, actor biz.Actor, workspaceID,
 		if userID == "" {
 			return biz.NotFound
 		}
-		// Apply current visibility before counting and paging, even if a resource
-		// moved or the subscriber lost a grant after the event.
-		var rows []biz.WebhookEvent
-		if err := tx.Raw("SELECT * FROM webhook_events WHERE webhook_id=? ORDER BY id DESC", id).Scan(&rows).Error; err != nil {
+		page, total, err = r.webhookPage(ctx, actor, workspaceID, id, userID, offset, limit)
+		if err != nil {
 			return err
-		}
-		for _, e := range rows {
-			visible, err := visibleToBoth(ctx, r, e, userID, actor.UserID)
-			if err != nil {
-				return err
-			}
-			if visible {
-				if total >= int64(offset) && len(page) < limit {
-					page = append(page, biz.WebhookHistory{WebhookEvent: e})
-				}
-				total++
-			}
 		}
 		if len(page) == 0 {
 			return nil

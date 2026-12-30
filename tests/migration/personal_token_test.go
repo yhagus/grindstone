@@ -75,6 +75,11 @@ func testPersonalTokens(t *testing.T) {
 	if strings.Join(actions, ",") != "personal_token.issue,personal_token.use,personal_token.use,personal_token.use,personal_token.use,personal_token.use,personal_token.use,personal_token.use,personal_token.revoke" {
 		t.Fatalf("unexpected token audit history: %v", actions)
 	}
+	removed, departing := s.member(t, "departing-reader", reader)
+	got := s.raceAs(t, [2]sent{{"DELETE", "members/" + removed, ""}, {"POST", "personal-tokens", body}}, [2]string{s.owner, departing})
+	if got != [2]int{204, 404} {
+		t.Errorf("removal followed by token issuance returned %v, want 204 and 404", got)
+	}
 	logs := stop()
 	if !strings.Contains(logs, "personal_token.use") {
 		t.Fatal("no credential use in server log")

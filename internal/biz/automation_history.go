@@ -7,9 +7,10 @@ import (
 	"time"
 )
 
-// RunQuery chooses runs of automation rules by exactly one of RuleID, ItemID and RunID.
+// RunQuery chooses runs of automation rules by exactly one of RuleID, ItemID, RunID and RunIDs.
 type RunQuery struct {
 	RuleID, ItemID, RunID string
+	RunIDs                []string
 	// After is the ID of the run before the page, or empty.
 	After string
 	Limit int

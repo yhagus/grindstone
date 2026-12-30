@@ -145,6 +145,7 @@ func (w workspaceWriter) MarkEstimationScalesSeeded(ctx context.Context, workspa
 }
 
 func (w workspaceWriter) SelectEstimationScale(ctx context.Context, workspaceID, projectID, scaleID string) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: workspaceID, EventGroup: "project", ResourceID: projectID, Action: "updated", ProjectID: projectID})
 	return w.tx.WithContext(ctx).Model(&project{}).Where("workspace_id = ? AND id = ?", workspaceID, projectID).
 		UpdateColumns(map[string]any{"estimation_scale_id": nullable(scaleID), "updated_at": nextUpdate()}).Error
 }

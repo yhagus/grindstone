@@ -486,10 +486,10 @@ func (d discussion) remove(ctx context.Context, w commentWriter, c Comment) erro
 			return err
 		}
 		if start.deleted() && start.ReplyCount == 1 {
-			c = start
+			return w.DeleteComment(ctx, start, c.ID)
 		}
 	}
-	return w.DeleteComment(ctx, c)
+	return w.DeleteComment(ctx, c, c.ID)
 }
 
 // React gives the reaction of the actor to the comment with id, or takes it away. Repeating

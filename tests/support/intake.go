@@ -16,3 +16,9 @@ func (s *State) EndIntakeSnoozeAt(t *testing.T, id, at string) {
 	t.Helper()
 	s.exec(t, "UPDATE intake_requests SET snoozed_until = $2 WHERE id = $1 AND status = 'snoozed'", id, at)
 }
+
+// BackdateAnonymousRequests makes the requests that came through a form without an account as old as age.
+func (s *State) BackdateAnonymousRequests(t *testing.T, formID string, age time.Duration) {
+	t.Helper()
+	s.exec(t, "UPDATE intake_requests SET created_at = $1 WHERE form_id = $2 AND is_anonymous", time.Now().UTC().Add(-age), formID)
+}

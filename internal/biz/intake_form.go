@@ -91,17 +91,22 @@ type ReachedIntakeForm struct {
 	Shown []AskedQuestion
 	// Open reports whether the form takes requests.
 	Open bool
+	// Publication says who can send requests without an account.
+	Publication PublicationState
 }
 
 // intakeFormReader reads the forms of a project and what decides access to them.
 type intakeFormReader interface {
 	fieldPlaceReader
 	navigationReader
+	publicationReader
 	// IntakeForms returns the forms of the project by name. They are the archived ones, or all
 	// others.
 	IntakeForms(ctx context.Context, workspaceID, projectID string, archived bool) ([]IntakeForm, error)
 	// IntakeForm returns the form with id of the project, or NotFound.
 	IntakeForm(ctx context.Context, workspaceID, projectID, id string) (IntakeForm, error)
+	// IntakeFormProject returns the ID of the project of the form with id, or NotFound.
+	IntakeFormProject(ctx context.Context, workspaceID, id string) (string, error)
 }
 
 // intakePermissions are those that let somebody find the forms of a project.
@@ -115,7 +120,7 @@ func (s AccessState) intakeProject(userID string, catalog WorkspaceCatalog, p Pr
 		return ReachedProject{}, false
 	}
 	permissions := slices.DeleteFunc(catalog.unconditional(decision, Resource{Kind: ProjectResource, ID: p.ID, ScopeID: p.ID}), func(name string) bool {
-		return name != TriageIntake && !slices.Contains(intakePermissions, name)
+		return name != TriageIntake && name != PublishIntake && !slices.Contains(intakePermissions, name)
 	})
 	return ReachedProject{Project: Project{ID: p.ID, WorkspaceID: p.WorkspaceID, Name: p.Name, Identifier: p.Identifier, Icon: p.Icon, Private: p.Private,
 		FeatureSettings: p.FeatureSettings, ArchivedAt: p.ArchivedAt, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}, Permissions: permissions, Limited: true}, true
@@ -190,10 +195,30 @@ func (d intakeDestination) questions(ctx context.Context, f IntakeForm) ([]Asked
 	return questions, nil
 }
 
+// requireOpenIntake returns the list with listID, which a form of p names or named, if requests can come through the form now.
+// Otherwise it returns, in this order, ProjectArchived, IntakeFormArchived and IntakeDestinationUnavailable.
+func requireOpenIntake(ctx context.Context, r fieldPlaceReader, p Project, f IntakeForm, listID string) (intakeDestination, error) {
+	if err := p.requireActive(); err != nil {
+		return intakeDestination{}, err
+	}
+	if err := f.requireUnarchived(); err != nil {
+		return intakeDestination{}, err
+	}
+	d, err := findIntakeDestination(ctx, r, p, listID)
+	if err == nil && !d.found {
+		err = IntakeDestinationUnavailable
+	}
+	return d, err
+}
+
 // reachIntakeForms returns forms of the project as the actor, for whom rights is the decision there,
 // finds them.
 func reachIntakeForms(ctx context.Context, r intakeFormReader, actor Actor, p Project, rights Decision, forms ...IntakeForm) ([]ReachedIntakeForm, error) {
 	state, err := r.ActorWorkspaceAccess(ctx, actor, p.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	publications, err := rights.formPublications(ctx, r, p.WorkspaceID, forms)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +233,7 @@ func reachIntakeForms(ctx context.Context, r intakeFormReader, actor Actor, p Pr
 			}
 			destinations[f.ListID] = d
 		}
-		reached[i] = ReachedIntakeForm{IntakeForm: f, Open: d.found && f.ArchivedAt == nil && p.requireActive() == nil}
+		reached[i] = ReachedIntakeForm{IntakeForm: f, Open: d.found && f.ArchivedAt == nil && p.requireActive() == nil, Publication: publications[f.ID]}
 		if d.found && state.Decide(actor.UserID, d.list.ScopeID()).Reaches() {
 			reached[i].Destination = NamedReference{d.list.ID, d.list.Name}
 		}
@@ -357,12 +382,16 @@ func (d intakeDestination) requireAsked(questions []IntakeQuestion) error {
 type IntakeFormReader interface {
 	memberWorkspaceReader
 	intakeFormReader
+	publicationHistoryReader
 }
 
 // IntakeFormWriter changes forms inside one transaction, with the workspace locked.
 type IntakeFormWriter interface {
 	peopleLocker
 	intakeFormReader
+	publicationWriter
+	// AcceptPublishedForm stores that p, which is one of a form, lets the public have the form as it is now.
+	AcceptPublishedForm(ctx context.Context, p Publication) error
 	// InsertIntakeForm stores f, which is not archived.
 	InsertIntakeForm(ctx context.Context, f IntakeForm) error
 	// UpdateIntakeForm stores everything about f but its archiving and makes its UpdatedAt later.

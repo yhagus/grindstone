@@ -55,6 +55,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterPageServiceHTTPServer(srv, services.Pages)
 	publicv1.RegisterPublicPageServiceHTTPServer(srv, services.PublicPages)
 	publicv1.RegisterPublicViewServiceHTTPServer(srv, services.PublicViews)
+	publicv1.RegisterPublicIntakeServiceHTTPServer(srv, services.PublicIntake)
 	workspacev1.RegisterPageAttachmentServiceHTTPServer(srv, services.PageAttachments)
 	workspacev1.RegisterPageTemplateServiceHTTPServer(srv, services.PageTemplates)
 	workspacev1.RegisterPageVersionServiceHTTPServer(srv, services.PageVersions)

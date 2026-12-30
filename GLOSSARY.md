@@ -170,11 +170,13 @@ _Avoid_ Saved search
 
 **Intake Request** — A submission that retains its original details, submitter, attachments and discussion even after acceptance creates a work item.
 
+**Anonymous Request** — An intake request that somebody without an account made through a published intake form. It has no submitter, and nobody but the reviewers can read it afterwards.
+
 **Triage Status** — The stage of an intake request during review. A workspace names and orders one for each fixed kind, such as Snoozed or Accepted. The resulting work item follows its list's workflow.
 
 **Page** — A collaborative document for specifications, notes and decisions. A page can have child pages and keeps its permanent link when reorganized.
 
-**Publication** — The decision of an authorized member to let everybody with the link read one resource. It ends with its withdrawal, and publishing the resource again makes a new link.
+**Publication** — The decision of an authorized member to let everybody with the link read one resource or, for an intake form, send requests through it. It ends with its withdrawal, and publishing the resource again makes a new link.
 
 **Public Sharing** — The switch of the installation without which no publication lets anybody in. It is off at first and publishes nothing itself.
 

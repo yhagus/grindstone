@@ -35,7 +35,7 @@ type IntakeRequestSummary struct {
 	Form      *IntakeRequestSummary_Form `protobuf:"bytes,4,opt,name=form,proto3" json:"form,omitempty"`
 	// As the request was made for it. Absent for a caller who does not reach the place of the list.
 	Destination *IntakeDestination `protobuf:"bytes,5,opt,name=destination,proto3,oneof" json:"destination,omitempty"`
-	// Absent once the account is deleted.
+	// Absent once the account is deleted, and for an anonymous request.
 	SubmittedBy *IntakeRequestSummary_Person `protobuf:"bytes,6,opt,name=submitted_by,json=submittedBy,proto3,oneof" json:"submitted_by,omitempty"`
 	// Absent while the request waits for its files, which only its author sees.
 	SubmittedAt *timestamppb.Timestamp       `protobuf:"bytes,7,opt,name=submitted_at,json=submittedAt,proto3,oneof" json:"submitted_at,omitempty"`
@@ -43,7 +43,9 @@ type IntakeRequestSummary struct {
 	// Later after every change of the status.
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// Absent unless the request is snoozed until then.
-	SnoozedUntil  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=snoozed_until,json=snoozedUntil,proto3,oneof" json:"snoozed_until,omitempty"`
+	SnoozedUntil *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=snoozed_until,json=snoozedUntil,proto3,oneof" json:"snoozed_until,omitempty"`
+	// Whether somebody without an account made it through a published form.
+	IsAnonymous   bool `protobuf:"varint,11,opt,name=is_anonymous,json=isAnonymous,proto3" json:"is_anonymous,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -148,6 +150,13 @@ func (x *IntakeRequestSummary) GetSnoozedUntil() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *IntakeRequestSummary) GetIsAnonymous() bool {
+	if x != nil {
+		return x.IsAnonymous
+	}
+	return false
+}
+
 // IntakeRequestView is a request as it was made, with the state of its review. Only that changes later.
 type IntakeRequestView struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -177,6 +186,7 @@ type IntakeRequestView struct {
 	NextStatuses []string `protobuf:"bytes,15,rep,name=next_statuses,json=nextStatuses,proto3" json:"next_statuses,omitempty"`
 	// Whether the caller can write in the discussion.
 	CanReply      bool `protobuf:"varint,16,opt,name=can_reply,json=canReply,proto3" json:"can_reply,omitempty"`
+	IsAnonymous   bool `protobuf:"varint,17,opt,name=is_anonymous,json=isAnonymous,proto3" json:"is_anonymous,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -319,6 +329,13 @@ func (x *IntakeRequestView) GetNextStatuses() []string {
 func (x *IntakeRequestView) GetCanReply() bool {
 	if x != nil {
 		return x.CanReply
+	}
+	return false
+}
+
+func (x *IntakeRequestView) GetIsAnonymous() bool {
+	if x != nil {
+		return x.IsAnonymous
 	}
 	return false
 }
@@ -483,7 +500,9 @@ type ListIntakeRequestsRequest struct {
 	Statuses []string `protobuf:"bytes,7,rep,name=statuses,proto3" json:"statuses,omitempty"`
 	// Whether to list the requests of the caller that still wait for their files, instead of submitted
 	// ones.
-	Unsubmitted   *bool `protobuf:"varint,8,opt,name=unsubmitted,proto3,oneof" json:"unsubmitted,omitempty"`
+	Unsubmitted *bool `protobuf:"varint,8,opt,name=unsubmitted,proto3,oneof" json:"unsubmitted,omitempty"`
+	// Keeps the requests with this text in the title, in upper or lower case.
+	Query         *string `protobuf:"bytes,9,opt,name=query,proto3,oneof" json:"query,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -572,6 +591,13 @@ func (x *ListIntakeRequestsRequest) GetUnsubmitted() bool {
 		return *x.Unsubmitted
 	}
 	return false
+}
+
+func (x *ListIntakeRequestsRequest) GetQuery() string {
+	if x != nil && x.Query != nil {
+		return *x.Query
+	}
+	return ""
 }
 
 type ListIntakeRequestsResponse struct {
@@ -1149,7 +1175,7 @@ var File_api_workspace_v1_intake_request_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\n" +
-	"%api/workspace/v1/intake_request.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a#api/workspace/v1/custom_field.proto\x1a\"api/workspace/v1/intake_form.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc1\x06\n" +
+	"%api/workspace/v1/intake_request.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a#api/workspace/v1/custom_field.proto\x1a\"api/workspace/v1/intake_form.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe4\x06\n" +
 	"\x14IntakeRequestSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1163,7 +1189,8 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12D\n" +
 	"\rsnoozed_until\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampH\x03R\fsnoozedUntil\x88\x01\x01\x1a*\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampH\x03R\fsnoozedUntil\x88\x01\x01\x12!\n" +
+	"\fis_anonymous\x18\v \x01(\bR\visAnonymous\x1a*\n" +
 	"\x04Form\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x1a,\n" +
@@ -1178,7 +1205,7 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\f_destinationB\x0f\n" +
 	"\r_submitted_byB\x0f\n" +
 	"\r_submitted_atB\x10\n" +
-	"\x0e_snoozed_until\"\xec\f\n" +
+	"\x0e_snoozed_until\"\x8f\r\n" +
 	"\x11IntakeRequestView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1198,7 +1225,8 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\fduplicate_of\x18\r \x01(\v2-.api.workspace.v1.IntakeRequestView.DuplicateH\x04R\vduplicateOf\x88\x01\x01\x12J\n" +
 	"\twork_item\x18\x0e \x01(\v2(.api.workspace.v1.IntakeRequestView.ItemH\x05R\bworkItem\x88\x01\x01\x12#\n" +
 	"\rnext_statuses\x18\x0f \x03(\tR\fnextStatuses\x12\x1b\n" +
-	"\tcan_reply\x18\x10 \x01(\bR\bcanReply\x1a\x89\x02\n" +
+	"\tcan_reply\x18\x10 \x01(\bR\bcanReply\x12!\n" +
+	"\fis_anonymous\x18\x11 \x01(\bR\visAnonymous\x1a\x89\x02\n" +
 	"\tDuplicate\x12T\n" +
 	"\arequest\x18\x01 \x01(\v25.api.workspace.v1.IntakeRequestView.Duplicate.RequestH\x00R\arequest\x88\x01\x01\x12A\n" +
 	"\x04item\x18\x02 \x01(\v2(.api.workspace.v1.IntakeRequestView.ItemH\x01R\x04item\x88\x01\x01\x1aN\n" +
@@ -1251,7 +1279,7 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\x1aSubmitIntakeRequestRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x02 \x01(\tR\trequestId\"\xc3\x03\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\"\xf2\x03\n" +
 	"\x19ListIntakeRequestsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -1261,13 +1289,15 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\x04page\x18\x05 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01H\x02R\x04page\x88\x01\x01\x12$\n" +
 	"\x05limit\x18\x06 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x03R\x05limit\x88\x01\x01\x12|\n" +
 	"\bstatuses\x18\a \x03(\tB`\xbaH]\x92\x01Z\x18\x01\"VrTR\tsubmittedR\funder_reviewR\x11needs_informationR\asnoozedR\tduplicateR\brejectedR\bacceptedR\bstatuses\x12%\n" +
-	"\vunsubmitted\x18\b \x01(\bH\x04R\vunsubmitted\x88\x01\x01B\n" +
+	"\vunsubmitted\x18\b \x01(\bH\x04R\vunsubmitted\x88\x01\x01\x12#\n" +
+	"\x05query\x18\t \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01H\x05R\x05query\x88\x01\x01B\n" +
 	"\n" +
 	"\b_form_idB\a\n" +
 	"\x05_mineB\a\n" +
 	"\x05_pageB\b\n" +
 	"\x06_limitB\x0e\n" +
-	"\f_unsubmitted\"\x9a\x01\n" +
+	"\f_unsubmittedB\b\n" +
+	"\x06_query\"\x9a\x01\n" +
 	"\x1aListIntakeRequestsResponse\x12<\n" +
 	"\x05items\x18\x01 \x03(\v2&.api.workspace.v1.IntakeRequestSummaryR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +

@@ -128,6 +128,7 @@
 | .definitions.v1PageTextChange.properties.node.additionalProperties = {"x-nullable": true}
 | .definitions.v1PageTextChange.properties.former.additionalProperties = {"x-nullable": true}
 | .definitions.IntakeRequestServiceCreateIntakeRequestBody.properties.answers.additionalProperties = {"x-nullable": true}
+| .definitions.v1SubmitPublicIntakeFormRequest.properties.answers.additionalProperties = {"x-nullable": true}
 | .definitions.IntakeReviewServiceAcceptIntakeRequestBody.properties.customFields.additionalProperties = {"x-nullable": true}
 | .definitions.WorkItemMoveServiceMoveWorkItemsBody.properties.fieldValues.additionalProperties = {"x-nullable": true}
 

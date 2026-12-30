@@ -177,7 +177,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "intake.triage", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "page.publish", "view.publish", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "intake.triage", "intake.publish", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "page.publish", "view.publish", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -365,7 +365,7 @@ var (
 	intakeDestinationView = *object(map[string]shape{"id?": id, "name": text})
 	intakeFormView        = object(map[string]shape{
 		"id": id, "name": text, "description": text, "destination?": intakeDestinationView, "attachments": attachmentRule, "isOpen": boolean, "archivedAt?": instant,
-		"createdAt": instant, "updatedAt": instant,
+		"createdAt": instant, "updatedAt": instant, "publication": *publicationState,
 		"questions": arrayOf(*object(map[string]shape{
 			"id": id, "fieldId?": id, "type": askedType, "config": customFieldView.fields["config"], "label": text, "help": text, "isRequired": boolean,
 			"defaultValue": anyValue, "isAsked": boolean,
@@ -383,12 +383,12 @@ var (
 	})
 	intakeRequestSummary = object(map[string]shape{
 		"id": id, "projectId": id, "title": text, "form": *object(map[string]shape{"id": id, "name": text}), "destination?": intakeDestinationView,
-		"submittedBy?": *object(map[string]shape{"id": id, "name": text}), "submittedAt?": instant, "status": intakeRequestStatus, "updatedAt": instant, "snoozedUntil?": instant,
+		"submittedBy?": *object(map[string]shape{"id": id, "name": text}), "submittedAt?": instant, "status": intakeRequestStatus, "updatedAt": instant, "snoozedUntil?": instant, "isAnonymous": boolean,
 	})
 	intakeRequestView = object(map[string]shape{
 		"id": id, "projectId": id, "title": text, "form": *object(map[string]shape{"id": id, "name": text}), "destination?": intakeDestinationView,
 		"submittedBy?": *object(map[string]shape{"id": id, "name": text}), "submittedAt?": instant, "attachments": attachmentRule,
-		"status": intakeRequestStatus, "updatedAt": instant, "snoozedUntil?": instant, "nextStatuses": arrayOf(triageKind), "canReply": boolean,
+		"status": intakeRequestStatus, "updatedAt": instant, "snoozedUntil?": instant, "nextStatuses": arrayOf(triageKind), "canReply": boolean, "isAnonymous": boolean,
 		"duplicateOf?": *object(map[string]shape{
 			"request?": *object(map[string]shape{"id": id, "projectId": id, "title": text}), "item?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 		}),
@@ -1164,14 +1164,32 @@ var operations = map[string]operation{
 	"IntakeFormService_GetIntakeForm": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}", status: 200, reply: intakeFormView},
 	"IntakeFormService_UpdateIntakeForm": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}", status: 200, reply: intakeFormView,
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "listId?": id, "questions?": newIntakeQuestions, "attachments?": attachmentRule})},
-	"IntakeFormService_ArchiveIntakeForm":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/archive", status: 200, reply: intakeFormView, request: revision},
-	"IntakeFormService_UnarchiveIntakeForm": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/unarchive", status: 200, reply: intakeFormView, request: revision},
+	"IntakeFormService_ArchiveIntakeForm":          {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/archive", status: 200, reply: intakeFormView, request: revision},
+	"IntakeFormService_UnarchiveIntakeForm":        {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/unarchive", status: 200, reply: intakeFormView, request: revision},
+	"IntakeFormService_PublishIntakeForm":          {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/publish", status: 200, reply: intakeFormView},
+	"IntakeFormService_WithdrawIntakeForm":         {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/withdraw", status: 200, reply: intakeFormView},
+	"IntakeFormService_ListIntakeFormPublications": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/publications", status: 200, reply: &publicationHistory},
+	"PublicIntakeService_ReadPublicIntakeForm": {method: "POST", path: "/api/v1/public/intake-forms/read", public: true, status: 200,
+		reply: object(map[string]shape{"name": text, "description": text, "attachments": attachmentRule,
+			"fileLimits?": *object(map[string]shape{"maxFiles": integer, "maxFileBytes": integer, "allowedTypes": arrayOf(text)}),
+			"questions": arrayOf(*object(map[string]shape{"id": id, "type": askedType, "label": text, "help": text, "isRequired": boolean, "options": arrayOf(*object(map[string]shape{"id": id, "name": text, "color": text})),
+				"currency?": text, "decimals?": integer, "min?": text, "max?": text, "defaultValue": anyValue}))}),
+		request: object(map[string]shape{"token": text})},
+	"PublicIntakeService_SubmitPublicIntakeForm": {method: "POST", path: "/api/v1/public/intake-forms/submit", public: true, status: 200,
+		reply:   object(map[string]shape{"isSubmitted": boolean, "draftToken?": text}),
+		request: object(map[string]shape{"token": text, "requestKey": id, "title": text, "answers?": mapOf(anyValue), "withAttachments?": boolean})},
+	"PublicIntakeService_CreatePublicIntakeUpload": {method: "POST", path: "/api/v1/public/intake-forms/create-upload", public: true, status: 200, reply: attachmentUpload,
+		request: object(map[string]shape{"token": text, "draftToken": text, "name": text, "contentType": text, "sizeBytes": integer})},
+	"PublicIntakeService_ConfirmPublicIntakeUpload": {method: "POST", path: "/api/v1/public/intake-forms/confirm-upload", public: true, status: 200,
+		reply: object(map[string]shape{"id": id, "name": text}), request: object(map[string]shape{"token": text, "draftToken": text, "id": id})},
+	"PublicIntakeService_FinishPublicIntakeRequest": {method: "POST", path: "/api/v1/public/intake-forms/finish", public: true, status: 200,
+		reply: object(map[string]shape{"isSubmitted": boolean}), request: object(map[string]shape{"token": text, "requestKey": id, "draftToken": text})},
 	"IntakeRequestService_CreateIntakeRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/requests", status: 201, reply: intakeRequestView,
 		request: object(map[string]shape{"requestKey": id, "title": text, "answers?": mapOf(anyValue), "withAttachments?": boolean})},
 	"IntakeRequestService_SubmitIntakeRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/submit", status: 200, reply: intakeRequestView},
 	"IntakeRequestService_ListIntakeRequests": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-requests", status: 200,
 		reply: object(map[string]shape{"items": arrayOf(*intakeRequestSummary), "total": integer, "page": integer, "limit": integer}),
-		query: map[string]shape{"formId": id, "mine": boolean, "statuses": arrayOf(triageKind), "unsubmitted": boolean, "page": integer, "limit": integer}},
+		query: map[string]shape{"formId": id, "mine": boolean, "statuses": arrayOf(triageKind), "unsubmitted": boolean, "query": text, "page": integer, "limit": integer}},
 	"IntakeReviewService_TriageIntakeRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/triage", status: 200, reply: intakeRequestView,
 		request: object(map[string]shape{"updatedAt": instant, "status": oneOf("submitted", "under_review", "needs_information", "snoozed", "duplicate", "rejected"), "message?": text, "snoozedUntil?": instant,
 			"duplicateRequestId?": id, "duplicateItemId?": id})},
@@ -2362,6 +2380,7 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: cycles, query: "?unsubmitted=true"})
 	c.fail(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: cycles, query: "?statuses=closed"}, 400, "VALIDATION_FAILED", "statuses")
 	c.reviewIntake(t, owner, workspaceID[0], reportedID)
+	c.ok(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: cycles, query: "?query=broken"})
 	c.fail(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: cycles, query: "?limit=101"}, 400, "VALIDATION_FAILED", "limit")
 	closing := request{token: owner, params: bugsID, body: `{"updatedAt":"` + field(t, bugs, "updatedAt") + `"}`}
 	c.ok(t, "IntakeFormService_ArchiveIntakeForm", closing)
@@ -2370,6 +2389,7 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "IntakeFormService_ListIntakeForms", request{token: owner, params: cycles, query: "?archived=true"})
 	bugs, _ = c.ok(t, "IntakeFormService_GetIntakeForm", request{token: owner, params: bugsID})
 	c.ok(t, "IntakeFormService_UnarchiveIntakeForm", request{token: owner, params: bugsID, body: `{"updatedAt":"` + field(t, bugs, "updatedAt") + `"}`})
+	c.publishIntake(t, admin, owner, bugsID, answer)
 
 	// Drafts and templates, with every value that they can hold.
 	saved := `{"title":"Saved","statusId":"` + field(t, form, "statusId") + `","typeId":"` + field(t, form, "typeId") + `","priorityId":"` + field(t, form, "priorityId") + `","estimateId":"` + hour + `","description":"Long","labelIds":["` +
@@ -3335,6 +3355,40 @@ func testPageCommentContract(t *testing.T, c *apiClient, s team, owner, assignee
 	c.ok(t, "PageCommentService_UnfollowPage", request{token: owner, params: page})
 	c.ok(t, "PageCommentService_FollowPage", request{token: owner, params: page})
 	c.fail(t, "PageCommentService_FollowPage", request{token: owner, params: []string{s.w.ID, unknown}}, 404, "NOT_FOUND")
+}
+
+// publishIntake calls every operation of the form that params name, which requires a file, for people without an
+// account. answer is what the form asks for, as members of a JSON object.
+func (c *apiClient) publishIntake(t *testing.T, admin, owner string, params []string, answer string) {
+	t.Helper()
+	form := request{token: owner, params: params}
+	c.fail(t, "IntakeFormService_PublishIntakeForm", form, 409, "PUBLIC_SHARING_DISABLED")
+	c.ok(t, "SettingsService_UpdatePublicSharing", request{token: admin, body: `{"enabled":true}`})
+	published, _ := c.ok(t, "IntakeFormService_PublishIntakeForm", form)
+	c.ok(t, "IntakeFormService_ListIntakeFormPublications", form)
+	link := `{"token":"` + field(t, published.(map[string]any)["publication"], "token") + `"`
+	c.ok(t, "PublicIntakeService_ReadPublicIntakeForm", request{body: link + "}"})
+	c.fail(t, "PublicIntakeService_ReadPublicIntakeForm", request{}, 404, "NOT_FOUND")
+	keyed := link + `,"requestKey":"` + uuid.NewString() + `"`
+	asking := keyed + `,"title":"Broken","answers":{` + answer + `}`
+	c.fail(t, "PublicIntakeService_SubmitPublicIntakeForm", request{}, 400, "VALIDATION_FAILED", "requestKey", "title")
+	c.fail(t, "PublicIntakeService_SubmitPublicIntakeForm", request{body: asking + "}"}, 409, "INTAKE_ATTACHMENT_REQUIRED")
+	begun, _ := c.ok(t, "PublicIntakeService_SubmitPublicIntakeForm", request{body: asking + `,"withAttachments":true}`})
+	draft := `,"draftToken":"` + field(t, begun, "draftToken") + `"`
+	c.fail(t, "PublicIntakeService_FinishPublicIntakeRequest", request{}, 400, "VALIDATION_FAILED", "requestKey")
+	c.fail(t, "PublicIntakeService_FinishPublicIntakeRequest", request{body: keyed + draft + "}"}, 409, "INTAKE_ATTACHMENT_REQUIRED")
+	c.fail(t, "PublicIntakeService_CreatePublicIntakeUpload", request{body: link + draft + "}"}, 400, "VALIDATION_FAILED", "contentType", "name", "sizeBytes")
+	taken, _ := c.ok(t, "PublicIntakeService_CreatePublicIntakeUpload", request{body: link + draft + "," + strings.TrimPrefix(attachmentBody("trace.txt", "text/plain", 5), "{")})
+	file := request{body: link + draft + `,"id":"` + field(t, taken, "id") + `"}`}
+	c.fail(t, "PublicIntakeService_ConfirmPublicIntakeUpload", request{}, 400, "VALIDATION_FAILED", "id")
+	c.fail(t, "PublicIntakeService_ConfirmPublicIntakeUpload", file, 409, "ATTACHMENT_NOT_UPLOADED")
+	(upload{URL: field(t, taken, "url"), Headers: map[string]string{"Content-Type": "text/plain"}}).send(t, "trace")
+	c.ok(t, "PublicIntakeService_ConfirmPublicIntakeUpload", file)
+	c.ok(t, "PublicIntakeService_FinishPublicIntakeRequest", request{body: keyed + draft + "}"})
+	c.ok(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: params[:2], query: "?query=broken"})
+	c.ok(t, "IntakeFormService_WithdrawIntakeForm", form)
+	c.fail(t, "IntakeFormService_ListIntakeFormPublications", request{token: owner, params: append(slices.Clone(params[:2]), unknownID)}, 404, "NOT_FOUND")
+	c.ok(t, "SettingsService_UpdatePublicSharing", request{token: admin, body: `{"enabled":false}`})
 }
 
 // reviewIntake calls every operation of the review of the request that params name, and of the triage statuses.

@@ -139,6 +139,10 @@ message Throttle {
   Limit mail = 4;
   Limit password_reset = 5;
   Limit public_read = 6;
+  Limit public_submit = 7;
+  Limit public_upload = 8;
+  // Counts what everybody together sends through one published form.
+  Limit public_form = 9;
 }
 
 // Limit allows count requests per window.

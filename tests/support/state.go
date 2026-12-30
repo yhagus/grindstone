@@ -60,6 +60,13 @@ func (s *State) HoldRow(t *testing.T, table, id string) (release func()) {
 	return s.HoldRowNow(t, table, id)
 }
 
+// HoldSettings locks the settings of the installation as HoldRow does.
+func (s *State) HoldSettings(t *testing.T) (release func()) {
+	t.Helper()
+	s.awaitEvents(t)
+	return s.hold(t, "SELECT 1 FROM installation_settings WHERE $1 FOR UPDATE", true)
+}
+
 // HoldPageDocument locks what is written on the page as HoldRow does.
 func (s *State) HoldPageDocument(t *testing.T, pageID string) (release func()) {
 	t.Helper()

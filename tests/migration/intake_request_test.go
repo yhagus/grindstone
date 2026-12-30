@@ -20,6 +20,7 @@ type intakeRequest struct {
 	Form                              struct{ ID, Name string }
 	Destination                       *intakeDestination
 	SubmittedBy                       *person
+	IsAnonymous                       bool
 	SubmittedAt                       *time.Time
 	Status                            struct{ ID, Kind, Name, Color string }
 	UpdatedAt                         time.Time

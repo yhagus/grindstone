@@ -12,6 +12,8 @@ import (
 	"github.com/Deln0r/ygo/protocol"
 	"github.com/gorilla/websocket"
 
+	"github.com/google/uuid"
+
 	"grindstone/internal/conf"
 	"grindstone/tests/support"
 )
@@ -231,6 +233,52 @@ func testLockOrder(t *testing.T) {
 			s.requirePageTemplates(t, s.owner, "")
 			s.requireTrash(t, s.owner)
 		}
+	})
+	// The user made requests with files and has nothing else in the project. The purge removes these in another
+	// order than the end of the account reaches them.
+	t.Run("the end of an account and a purge of its intake requests", func(t *testing.T) {
+		for i, deletionFirst := range []bool{false, true} {
+			s := a.newWorkplace(t, fmt.Sprintf("purged-intake-%d", i), "TAKEN")
+			f := s.newForm(t, "Report", "optional")
+			id, token := s.member(t, fmt.Sprintf("purged-asker-%d", i), s.roles(t)["Member"])
+			q, _ := s.sendRequest(t, token, f, "One", `"withAttachments":true`, 201, "")
+			s.sendIntakeFile(t, token, q.ID, "one.txt", "one")
+			s.handOver(t, token, q.ID, 200, "")
+			s.sendRequest(t, token, f, "Two", "", 201, "")
+			purge := request("DELETE", s.path("trash/"+s.discard(t, s.owner, "project", s.project.ID)), "", s.owner, 204)
+			end := request("DELETE", "users/"+id, "", a.token, 204)
+			if deletionFirst {
+				meet(t, "users", id, end, purge)
+			} else {
+				meet(t, "users", id, purge, end)
+			}
+			s.requireTrash(t, s.owner)
+		}
+	})
+	// Whoever is faster, the other waits: the end of an account that is asking for something, and a form that
+	// closes meanwhile.
+	t.Run("a request and the end of its author or of its form", func(t *testing.T) {
+		s := a.newWorkplace(t, "racing-intake", "RACE")
+		for i, c := range []struct {
+			requestFirst  bool
+			after, closed int
+		}{{true, 201, 201}, {false, 403, 409}} {
+			f := s.newForm(t, fmt.Sprintf("Report %d", i), "none")
+			id, token := s.member(t, fmt.Sprintf("racing-asker-%d", i), s.roles(t)["Member"])
+			asking := func(token string, want int) func() error {
+				return request("POST", s.formPath(s.project.ID, "/"+f.ID+"/requests"), `{"requestKey":"`+uuid.NewString()+`","title":"Late"}`, token, want)
+			}
+			end := request("DELETE", "users/"+id, "", a.token, 204)
+			closing := request("POST", s.formPath(s.project.ID, "/"+f.ID+"/archive"), `{"updatedAt":"`+written(f.UpdatedAt)+`"}`, s.owner, 200)
+			if c.requestFirst {
+				meet(t, "users", id, asking(token, c.after), end)
+				meet(t, "workspaces", s.w.ID, asking(s.owner, c.closed), closing)
+			} else {
+				meet(t, "users", id, end, asking(token, c.after))
+				meet(t, "workspaces", s.w.ID, closing, asking(s.owner, c.closed))
+			}
+		}
+		s.requireQueue(t, s.owner, "", 2, "Late through Report 0 to List by racing-intake", "Late through Report 0 to List")
 	})
 	const rounds = 3
 

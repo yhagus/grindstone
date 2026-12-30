@@ -322,6 +322,29 @@ const (
 	ModuleMemberIneligible Failure = "MODULE_MEMBER_INELIGIBLE"
 	// InvalidModuleLink rejects a link of a module that is no http or https URL.
 	InvalidModuleLink Failure = "INVALID_MODULE_LINK"
+	// IntakeFormChanged rejects a change that started from an earlier state of the form.
+	IntakeFormChanged Failure = "INTAKE_FORM_CHANGED"
+	// IntakeFormArchived stops requests through a form that is set aside, and every change of it
+	// except its restoration.
+	IntakeFormArchived Failure = "INTAKE_FORM_ARCHIVED"
+	// IntakeDestinationUnavailable stops requests through a form whose list is in the Trash or
+	// purged.
+	IntakeDestinationUnavailable Failure = "INTAKE_DESTINATION_UNAVAILABLE"
+	// IntakeAttachmentRequired stops a request without a complete file through a form that
+	// requires one.
+	IntakeAttachmentRequired Failure = "INTAKE_ATTACHMENT_REQUIRED"
+	// UnavailableDestination rejects a list for a form that the project lacks or the actor does
+	// not reach.
+	UnavailableDestination Failure = "UNAVAILABLE_DESTINATION"
+	// UnwantedAttachments rejects files for a form that asks for none.
+	UnwantedAttachments Failure = "UNWANTED_ATTACHMENTS"
+	// UnknownIntakeQuestion rejects an ID that the form does not ask, and one that a request
+	// names twice.
+	UnknownIntakeQuestion Failure = "UNKNOWN_INTAKE_QUESTION"
+	// AmbiguousIntakeQuestion rejects a question unless it has either a type or a custom field.
+	AmbiguousIntakeQuestion Failure = "AMBIGUOUS_INTAKE_QUESTION"
+	// UnavailableQuestionField rejects a custom field that a form cannot ask for.
+	UnavailableQuestionField Failure = "UNAVAILABLE_QUESTION_FIELD"
 	// EstimationValueInUse stops deleting a value that a work item has, also one in the
 	// Trash, and giving it another amount.
 	EstimationValueInUse Failure = "ESTIMATION_VALUE_IN_USE"
@@ -749,6 +772,8 @@ const (
 	SubItemEntry EntryKind = "sub-item"
 	// ModuleLinkEntry is a link of a module.
 	ModuleLinkEntry EntryKind = "module link"
+	// IntakeQuestionEntry is a question of an intake form.
+	IntakeQuestionEntry EntryKind = "intake question"
 	// EditedItemEntry is one of several work items to change.
 	EditedItemEntry EntryKind = "item"
 )

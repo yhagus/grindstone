@@ -94,7 +94,7 @@ func (t *recordingTx) QueryRowContext(ctx context.Context, query string, args ..
 // Commit implements gorm.TxCommitter.
 func (t *recordingTx) Commit() error {
 	if err := t.hooks.save(); err != nil {
-		_ = t.Tx.Rollback()
+		_ = t.Rollback()
 		return err
 	}
 	if err := t.Tx.Commit(); err != nil {

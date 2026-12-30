@@ -32,6 +32,7 @@ var fieldFailures = []struct {
 	{biz.WorkspaceOwnerRequired, "ownerEmail", "Name the owner"},
 	{biz.UnknownFavorite, "favorites", "Unknown favorite"},
 	{biz.UnknownMeasure, "measure", "Choose a report measure"},
+	{biz.UnexpectedReportCycle, "cycleId", "Leave the cycle empty for this measure"},
 	{biz.ReportCycleRequired, "cycleId", "Choose a cycle"},
 	{biz.ReportProjectRequired, "projectId", "Choose a project"},
 	{biz.UnknownTimeZone, "timeZone", "Unknown time zone"},

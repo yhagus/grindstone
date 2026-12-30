@@ -9,13 +9,15 @@ import (
 
 // The same status may have different effects today and when a cycle closed. Capture the
 // sequence in the closing transaction. Later status changes never enter that snapshot.
-const deliveryHistory = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('at', a.at, 'effect', ` + categoryEffect + `) ORDER BY a.at, a.id), '[]')
+const deliveryHistory = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('at', a.at, 'effect', ` + categoryEffect + `) ORDER BY a.at, a.id), '[]')` + statusChanges + `)`
+
+const statusChanges = `
     FROM work_item_activities AS a
     CROSS JOIN LATERAL jsonb_array_elements(a.changes) AS change
     JOIN workflow_statuses AS step ON step.id = CASE WHEN change ->> 'field' = 'status' THEN (change #>> '{after,id}')::uuid END
     JOIN status_categories AS category ON category.id = step.category_id
     WHERE a.workspace_id = fact.workspace_id AND a.item_id = fact.item_id
-        AND 'status' = ANY(a.fields) AND change ->> 'field' = 'status')`
+        AND 'status' = ANY(a.fields) AND change ->> 'field' = 'status'`
 
 const deliveryMemberships = `(SELECT jsonb_agg(jsonb_build_object('added', m.added_at, 'removed', m.removed_at) ORDER BY m.added_at)
     FROM cycle_memberships AS m WHERE m.cycle_id = fact.cycle_id AND m.item_id = fact.item_id)`

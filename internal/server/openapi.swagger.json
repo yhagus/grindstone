@@ -19125,6 +19125,14 @@
         "value": {
           "description": "null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items.",
           "x-nullable": true
+        },
+        "canViewField": {
+          "type": "boolean",
+          "description": "Whether the caller may view the custom field on a work item in the destination, or in the project when they do not reach that. Absent for a question of the form alone, once the field is deleted, and for a caller who does not decide about the request."
+        },
+        "canEditField": {
+          "type": "boolean",
+          "description": "The same for filling in the field, without which the acceptance needs null for it."
         }
       },
       "description": "Answer is a question as it was asked, with what the author answered.",
@@ -21010,12 +21018,17 @@
         "currency": {
           "type": "string",
           "description": "The ISO 4217 code of an amount of money."
+        },
+        "isPercentage": {
+          "type": "boolean",
+          "description": "Whether the numbers are percentages, so that 40 means 40 %."
         }
       },
       "description": "Column is a field that the view shows.",
       "required": [
         "key",
-        "kind"
+        "kind",
+        "isPercentage"
       ]
     },
     "ReadPublicViewResponseOptions": {
@@ -30644,7 +30657,7 @@
         "publicationCount": {
           "type": "integer",
           "format": "int32",
-          "description": "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view that names a field that is gone."
+          "description": "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view whose filter names an option that is gone."
         }
       },
       "description": "PublicSharing says whether anybody can read what members published without signing in.",
@@ -31035,7 +31048,7 @@
       "properties": {
         "value": {
           "type": "string",
-          "description": "Names the group in a request: a date, true or false, an effect, an opaque ID, or empty for no value."
+          "description": "Names the group in a request: a date, true or false, an effect, a text that only the server can read, or empty for no value. It stays the same for one publication."
         },
         "choice": {
           "$ref": "#/definitions/ReadPublicViewResponseChoice",
@@ -31878,6 +31891,13 @@
             "type": "string"
           },
           "description": "The positions that keep the view from being public now, whoever asks: visibility, place, or one in the definition such as definition.sorts.0.field. A link that is there is closed while there are any."
+        },
+        "publicColumns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The keys of the columns that readers without an account see once the view is published, the title first. The other columns are left out for them."
         }
       },
       "required": [
@@ -31894,7 +31914,8 @@
         "canEdit",
         "updatedAt",
         "publication",
-        "publicationProblems"
+        "publicationProblems",
+        "publicColumns"
       ]
     },
     "v1SavedViewDefinition": {

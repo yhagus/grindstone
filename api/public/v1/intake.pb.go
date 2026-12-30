@@ -957,13 +957,13 @@ const file_api_public_v1_intake_proto_rawDesc = "" +
 	"\tmax_files\x18\x01 \x01(\x05R\bmaxFiles\x12$\n" +
 	"\x0emax_file_bytes\x18\x02 \x01(\x01R\fmaxFileBytes\x12#\n" +
 	"\rallowed_types\x18\x03 \x03(\tR\fallowedTypesB\x0e\n" +
-	"\f_file_limits\"\x81\x03\n" +
+	"\f_file_limits\"\x8d\x03\n" +
 	"\x1dSubmitPublicIntakeFormRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12)\n" +
 	"\vrequest_key\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\n" +
-	"requestKey\x12 \n" +
-	"\x05title\x18\x03 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xf4\x03R\x05title\x12d\n" +
+	"requestKey\x12,\n" +
+	"\x05title\x18\x03 \x01(\tB\x16\xbaH\x13r\x11\x10\x01\x18\xf4\x032\n" +
+	"^[^\\x00]*$R\x05title\x12d\n" +
 	"\aanswers\x18\x04 \x03(\v29.api.public.v1.SubmitPublicIntakeFormRequest.AnswersEntryB\x0f\xbaH\f\x9a\x01\t\x102\"\x05r\x03\xb0\x01\x01R\aanswers\x12.\n" +
 	"\x10with_attachments\x18\x05 \x01(\bH\x00R\x0fwithAttachments\x88\x01\x01\x1aR\n" +
 	"\fAnswersEntry\x12\x10\n" +

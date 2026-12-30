@@ -138,6 +138,13 @@ type fieldActivationReader interface {
 	FieldActivations(ctx context.Context, workspaceID, projectID, listID string) ([]FieldActivation, error)
 }
 
+// placedActivationReader reads what counts at many places at once.
+type placedActivationReader interface {
+	// FieldActivationsAt returns what the projects and lists with placeIDs decide about the
+	// custom fields, by the ID of the place, each in their order.
+	FieldActivationsAt(ctx context.Context, workspaceID string, placeIDs, fieldIDs []string) (map[string][]FieldActivation, error)
+}
+
 // readActivations returns the entries that count at p.
 func readActivations(ctx context.Context, r fieldActivationReader, p FieldPlace) (placedActivations, error) {
 	var a placedActivations

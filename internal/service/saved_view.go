@@ -198,7 +198,7 @@ func savedViewReplies(views []biz.ReachedView, err error) (*v1.ListSavedViewsRes
 func savedViewView(v biz.ReachedView) *v1.SavedView {
 	out := &v1.SavedView{Id: v.ID, Name: v.Name, Visibility: personalView, ProjectId: v.Place.ProjectID, FolderId: v.Place.FolderID, ListId: v.Place.ListID, InMyWork: v.Place.MyWork,
 		Layout: string(v.Layout), Definition: savedViewDefinitionView(v.Definition), CanEdit: v.Editable, UpdatedAt: timestamppb.New(v.UpdatedAt),
-		Publication: publicationState(v.Publication), PublicationProblems: v.PublicProblems}
+		Publication: publicationState(v.Publication), PublicationProblems: v.PublicProblems, PublicColumns: v.PublicColumns}
 	if v.Shared {
 		out.Visibility = sharedView
 	}

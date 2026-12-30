@@ -208,7 +208,8 @@ func (q IntakeRequest) anonymousEvent(action AuditAction) AuditEvent {
 }
 
 // Reserve keeps room for a file of the request with the draft token, as AttachmentUsecase.Reserve does. A request has
-// maxPublicFiles, and all of them in a workspace fill at most the publicStorageShare of its quota. Reserve returns Unavailable, NotFound, which also answers a draft token that is spent or of
+// maxPublicFiles, and all of them in a workspace fill at most the publicStorageShare of its quota, and those that wait
+// in one form the publicFormShare of what is left there. Reserve returns Unavailable, NotFound, which also answers a draft token that is spent or of
 // another form, AttachmentTypeNotAllowed, AttachmentTooLarge, AttachmentLimit and AttachmentQuotaExceeded.
 func (uc PublicIntakeUsecase) Reserve(ctx context.Context, token, draftToken string, n NewAttachment) (AttachmentUpload, error) {
 	n.Content.Type = strings.ToLower(n.Content.Type)

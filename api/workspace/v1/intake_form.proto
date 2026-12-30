@@ -97,7 +97,8 @@ message IntakeQuestionView {
   // Whether the question is asked. It is not while the destination goes without the field.
   bool is_asked = 9;
 }
-// IntakeForms are those of a project that the caller finds, by name.
+// IntakeForms are those of a project that the caller finds, by name. A list has up to 500, the archived ones those that were
+// archived last.
 message IntakeForms { repeated IntakeFormView items = 1; }
 
 message ListIntakeFormsRequest {
@@ -115,8 +116,8 @@ message IntakeQuestion {
   CustomFieldConfig config = 3;
   // A custom field that the destination has.
   optional string field_id = 4 [(buf.validate.field).string.uuid = true];
-  string label = 5 [(buf.validate.field).string = {min_len: 1 max_len: 200}];
-  optional string help = 6 [(buf.validate.field).string.max_len = 2000];
+  string label = 5 [(buf.validate.field).string = {min_len: 1 max_len: 200 pattern: "^[^\\x00]*$"}];
+  optional string help = 6 [(buf.validate.field).string = {max_len: 2000 pattern: "^[^\\x00]*$"}];
   // False when it is absent.
   optional bool is_required = 7;
   // A value of the type. Null or absent for none.
@@ -129,8 +130,8 @@ message IntakeQuestions {
 message CreateIntakeFormRequest {
   string workspace_id = 1;
   string project_id = 2;
-  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
-  optional string description = 4 [(buf.validate.field).string.max_len = 10000];
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100 pattern: "^[^\\x00]*$"}];
+  optional string description = 4 [(buf.validate.field).string = {max_len: 10000 pattern: "^[^\\x00]*$"}];
   // A list of the project that the caller reaches.
   string list_id = 5 [(buf.validate.field).string.uuid = true];
   IntakeQuestions questions = 6;
@@ -148,8 +149,8 @@ message UpdateIntakeFormRequest {
   string form_id = 3;
   // updated_at of the IntakeFormView that the edit started from.
   google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
-  optional string name = 5 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
-  optional string description = 6 [(buf.validate.field).string.max_len = 10000];
+  optional string name = 5 [(buf.validate.field).string = {min_len: 1 max_len: 100 pattern: "^[^\\x00]*$"}];
+  optional string description = 6 [(buf.validate.field).string = {max_len: 10000 pattern: "^[^\\x00]*$"}];
   // A list of the project that the caller reaches.
   optional string list_id = 7 [(buf.validate.field).string.uuid = true];
   // Replaces all questions.

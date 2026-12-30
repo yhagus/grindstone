@@ -327,7 +327,8 @@ func (x *IntakeQuestionView) GetIsAsked() bool {
 	return false
 }
 
-// IntakeForms are those of a project that the caller finds, by name.
+// IntakeForms are those of a project that the caller finds, by name. A list has up to 500, the archived ones those that were
+// archived last.
 type IntakeForms struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*IntakeFormView      `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
@@ -1258,15 +1259,16 @@ const file_api_workspace_v1_intake_form_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x1f\n" +
 	"\barchived\x18\x03 \x01(\bH\x00R\barchived\x88\x01\x01B\v\n" +
-	"\t_archived\"\xbb\x03\n" +
+	"\t_archived\"\xd3\x03\n" +
 	"\x0eIntakeQuestion\x12\x1d\n" +
 	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\x02id\x88\x01\x01\x12E\n" +
 	"\x04type\x18\x02 \x01(\tB,\xbaH)r'R\x04textR\tlong_textR\x06selectR\x06numberR\x04dateH\x01R\x04type\x88\x01\x01\x12;\n" +
 	"\x06config\x18\x03 \x01(\v2#.api.workspace.v1.CustomFieldConfigR\x06config\x12(\n" +
-	"\bfield_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\afieldId\x88\x01\x01\x12 \n" +
-	"\x05label\x18\x05 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\x05label\x12!\n" +
-	"\x04help\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xd0\x0fH\x03R\x04help\x88\x01\x01\x12$\n" +
+	"\bfield_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\afieldId\x88\x01\x01\x12,\n" +
+	"\x05label\x18\x05 \x01(\tB\x16\xbaH\x13r\x11\x10\x01\x18\xc8\x012\n" +
+	"^[^\\x00]*$R\x05label\x12-\n" +
+	"\x04help\x18\x06 \x01(\tB\x14\xbaH\x11r\x0f\x18\xd0\x0f2\n" +
+	"^[^\\x00]*$H\x03R\x04help\x88\x01\x01\x12$\n" +
 	"\vis_required\x18\a \x01(\bH\x04R\n" +
 	"isRequired\x88\x01\x01\x12;\n" +
 	"\rdefault_value\x18\b \x01(\v2\x16.google.protobuf.ValueR\fdefaultValueB\x05\n" +
@@ -1276,13 +1278,15 @@ const file_api_workspace_v1_intake_form_proto_rawDesc = "" +
 	"\x05_helpB\x0e\n" +
 	"\f_is_required\"U\n" +
 	"\x0fIntakeQuestions\x12B\n" +
-	"\x06values\x18\x01 \x03(\v2 .api.workspace.v1.IntakeQuestionB\b\xbaH\x05\x92\x01\x02\x102R\x06values\"\xf7\x02\n" +
+	"\x06values\x18\x01 \x03(\v2 .api.workspace.v1.IntakeQuestionB\b\xbaH\x05\x92\x01\x02\x102R\x06values\"\x8f\x03\n" +
 	"\x17CreateIntakeFormRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x1d\n" +
-	"\x04name\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\x04name\x12/\n" +
-	"\vdescription\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x90NH\x00R\vdescription\x88\x01\x01\x12!\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12)\n" +
+	"\x04name\x18\x03 \x01(\tB\x15\xbaH\x12r\x10\x10\x01\x18d2\n" +
+	"^[^\\x00]*$R\x04name\x12;\n" +
+	"\vdescription\x18\x04 \x01(\tB\x14\xbaH\x11r\x0f\x18\x90N2\n" +
+	"^[^\\x00]*$H\x00R\vdescription\x88\x01\x01\x12!\n" +
 	"\alist_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06listId\x12?\n" +
 	"\tquestions\x18\x06 \x01(\v2!.api.workspace.v1.IntakeQuestionsR\tquestions\x12F\n" +
 	"\vattachments\x18\a \x01(\tB\x1f\xbaH\x1cr\x1aR\x04noneR\boptionalR\brequiredH\x01R\vattachments\x88\x01\x01B\x0e\n" +
@@ -1292,16 +1296,18 @@ const file_api_workspace_v1_intake_form_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x17\n" +
-	"\aform_id\x18\x03 \x01(\tR\x06formId\"\xf2\x03\n" +
+	"\aform_id\x18\x03 \x01(\tR\x06formId\"\x8a\x04\n" +
 	"\x17UpdateIntakeFormRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x17\n" +
 	"\aform_id\x18\x03 \x01(\tR\x06formId\x12A\n" +
 	"\n" +
-	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x12\"\n" +
-	"\x04name\x18\x05 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dH\x00R\x04name\x88\x01\x01\x12/\n" +
-	"\vdescription\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\x90NH\x01R\vdescription\x88\x01\x01\x12&\n" +
+	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x12.\n" +
+	"\x04name\x18\x05 \x01(\tB\x15\xbaH\x12r\x10\x10\x01\x18d2\n" +
+	"^[^\\x00]*$H\x00R\x04name\x88\x01\x01\x12;\n" +
+	"\vdescription\x18\x06 \x01(\tB\x14\xbaH\x11r\x0f\x18\x90N2\n" +
+	"^[^\\x00]*$H\x01R\vdescription\x88\x01\x01\x12&\n" +
 	"\alist_id\x18\a \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\x06listId\x88\x01\x01\x12?\n" +
 	"\tquestions\x18\b \x01(\v2!.api.workspace.v1.IntakeQuestionsR\tquestions\x12F\n" +
 	"\vattachments\x18\t \x01(\tB\x1f\xbaH\x1cr\x1aR\x04noneR\boptionalR\brequiredH\x03R\vattachments\x88\x01\x01B\a\n" +

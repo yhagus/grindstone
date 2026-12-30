@@ -53,8 +53,10 @@ type SavedView struct {
 	// The positions that keep the view from being published now, whoever asks: visibility, place, or one in the
 	// definition such as definition.sorts.0.field. A link that is there is closed while there are any.
 	PublicationProblems []string `protobuf:"bytes,15,rep,name=publication_problems,json=publicationProblems,proto3" json:"publication_problems,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// The keys of the columns that readers without an account see once the view is published, the title first.
+	PublicColumns []string `protobuf:"bytes,16,rep,name=public_columns,json=publicColumns,proto3" json:"public_columns,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SavedView) Reset() {
@@ -188,6 +190,13 @@ func (x *SavedView) GetPublication() *PublicationState {
 func (x *SavedView) GetPublicationProblems() []string {
 	if x != nil {
 		return x.PublicationProblems
+	}
+	return nil
+}
+
+func (x *SavedView) GetPublicColumns() []string {
+	if x != nil {
+		return x.PublicColumns
 	}
 	return nil
 }
@@ -1480,7 +1489,7 @@ var File_api_workspace_v1_saved_view_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_saved_view_proto_rawDesc = "" +
 	"\n" +
-	"!api/workspace/v1/saved_view.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\"api/workspace/v1/publication.proto\x1a api/workspace/v1/work_item.proto\x1a(api/workspace/v1/work_item_display.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd8\x04\n" +
+	"!api/workspace/v1/saved_view.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\"api/workspace/v1/publication.proto\x1a api/workspace/v1/work_item.proto\x1a(api/workspace/v1/work_item_display.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xff\x04\n" +
 	"\tSavedView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
@@ -1504,7 +1513,8 @@ const file_api_workspace_v1_saved_view_proto_rawDesc = "" +
 	"\n" +
 	"in_my_work\x18\r \x01(\bR\binMyWork\x12D\n" +
 	"\vpublication\x18\x0e \x01(\v2\".api.workspace.v1.PublicationStateR\vpublication\x121\n" +
-	"\x14publication_problems\x18\x0f \x03(\tR\x13publicationProblemsB\b\n" +
+	"\x14publication_problems\x18\x0f \x03(\tR\x13publicationProblems\x12%\n" +
+	"\x0epublic_columns\x18\x10 \x03(\tR\rpublicColumnsB\b\n" +
 	"\x06_owner\"\xae\x04\n" +
 	"\x13SavedViewDefinition\x12\x1e\n" +
 	"\x05query\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\x05query\x12\x1a\n" +

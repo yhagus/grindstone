@@ -75,6 +75,8 @@ func testIntake(t *testing.T) {
 	t.Run("triage statuses", func(t *testing.T) { testTriageStatuses(t, a) })
 	t.Run("forms", func(t *testing.T) { testIntakeForms(t, a) })
 	t.Run("refused forms", func(t *testing.T) { testRefusedIntakeForms(t, a) })
+	t.Run("text that cannot be stored", func(t *testing.T) { testUnstorableIntakeText(t, a) })
+	t.Run("many forms", func(t *testing.T) { testManyIntakeForms(t, a) })
 	t.Run("custom fields of forms", func(t *testing.T) { testIntakeFormFields(t, a) })
 	t.Run("who may use forms", func(t *testing.T) { testIntakeFormAuthority(t, a) })
 	t.Run("a bug report", func(t *testing.T) { testBugReport(t, a) })
@@ -372,4 +374,69 @@ func testIntakeFormAuthority(t *testing.T, a identityAdmin) {
 	if !slices.Contains(s.readProject(t, p).Permissions, "intake.manage") {
 		t.Error("the project does not tell its owner that they may manage forms")
 	}
+}
+
+// testUnstorableIntakeText sends a NUL, for which PostgreSQL has no place, in every text of the intake that a member writes.
+func testUnstorableIntakeText(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "intake-nul", "NUL")
+	f := s.newForm(t, "Report", "none", `{"type":"text","label":"What"}`)
+	q, _ := s.sendRequest(t, s.owner, f, "Broken", "", 201, "")
+	const nul = `"a\u0000b"`
+	forms, request := s.formPath(s.project.ID, ""), s.requestPath(q.ID, "")
+	stated := `"updatedAt":"` + written(f.UpdatedAt) + `",`
+	for _, c := range []struct{ name, method, path, body, field string }{
+		{"the name of a form", "POST", forms, `"listId":"` + s.list.ID + `","name":` + nul, "name"},
+		{"the description of a form", "POST", forms, `"listId":"` + s.list.ID + `","name":"Form","description":` + nul, "description"},
+		{"a label", "POST", forms, `"listId":"` + s.list.ID + `","name":"Form",` + asking(`{"type":"text","label":`+nul+`}`), "questions.0.label"},
+		{"a help", "POST", forms, `"listId":"` + s.list.ID + `","name":"Form",` + asking(`{"type":"text","label":"What","help":`+nul+`}`), "questions.0.help"},
+		{"a default", "POST", forms, `"listId":"` + s.list.ID + `","name":"Form",` + asking(`{"type":"text","label":"What","defaultValue":`+nul+`}`), "questions.0.defaultValue"},
+		{"an option", "POST", forms, `"listId":"` + s.list.ID + `","name":"Form",` + asking(`{"type":"select","label":"What","config":{"options":[{"name":`+nul+`,"color":"#ff0000"}]}}`), "questions.0.config.options.0.name"},
+		{"another name of a form", "PATCH", forms + "/" + f.ID, stated + `"name":` + nul, "name"},
+		{"another description of a form", "PATCH", forms + "/" + f.ID, stated + `"description":` + nul, "description"},
+		{"a title", "POST", forms + "/" + f.ID + "/requests", `"requestKey":"` + unknownID + `","title":` + nul, "title"},
+		{"an answer", "POST", forms + "/" + f.ID + "/requests", `"requestKey":"` + unknownID + `","title":"Broken",` + answering(t, f, "What", nul), "answers." + f.Questions[0].ID},
+		{"the title of a work item", "POST", request + "/accept", `"updatedAt":"` + written(q.UpdatedAt) + `","title":` + nul, "title"},
+		{"the description of a work item", "POST", request + "/accept", `"updatedAt":"` + written(q.UpdatedAt) + `","description":` + nul, "description"},
+		{"the name of a triage status", "PATCH", s.path("triage-statuses/" + q.Status.ID), `"updatedAt":"` + written(q.UpdatedAt) + `","name":` + nul, "name"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b, _ := apiHTTP(t, a.base, c.method, c.path, "{"+c.body+"}", s.owner, 400, "VALIDATION_FAILED")
+			requireFields(t, b, c.field)
+		})
+	}
+	b, _ := apiHTTP(t, a.base, "GET", s.path("projects/"+s.project.ID+"/intake-requests?query=a%00b"), "", s.owner, 400, "VALIDATION_FAILED")
+	requireFields(t, b, "query")
+}
+
+// testManyIntakeForms lists forms for several lists with questions about the same field, and more archived ones than fit.
+func testManyIntakeForms(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "intake-many", "MANY")
+	severity := s.field(t, "severity", "Severity", "text", "")
+	s.enable(t, "projects/"+s.project.ID, activation(severity, true, false, ""))
+	other, closed := s.team.list(t, s.project, "Other", ""), s.team.list(t, s.project, "Closed", "")
+	question := asking(`{"fieldId":"` + severity.ID + `","label":"How bad"}`)
+	for name, list := range map[string]string{"A": s.list.ID, "B": other.ID, "C": closed.ID, "D": s.list.ID} {
+		s.addForm(t, s.owner, s.project.ID, name, list, question, 201, "")
+	}
+	s.enable(t, "lists/"+other.ID, activation(severity, false, false, ""))
+	s.discard(t, s.owner, "list", closed.ID)
+	b, _ := apiHTTP(t, a.base, "GET", s.formPath(s.project.ID, ""), "", s.owner, 200, "")
+	var got []string
+	for _, f := range decoded[[]intakeForm](t, b) {
+		got = append(got, f.String()+": "+strings.Join(f.asks(), ", "))
+	}
+	if want := []string{"A to List: How bad text null", "B to Other: How bad text null not asked", "C closed: How bad text null not asked", "D to List: How bad text null"}; !slices.Equal(got, want) {
+		t.Errorf("the forms are %q, want %q", got, want)
+	}
+
+	last := s.newForm(t, "Last", "none")
+	s.shelveForm(t, s.owner, s.project.ID, last, true, 200, "")
+	a.state.RepeatArchivedForm(t, last.ID, 500)
+	b, _ = apiHTTP(t, a.base, "GET", s.formPath(s.project.ID, "?archived=true"), "", s.owner, 200, "")
+	archived := decoded[[]intakeForm](t, b)
+	if len(archived) != 500 || archived[0].Name != "Copy 0001" || archived[498].Name != "Copy 0499" || archived[499].Name != "Last" {
+		t.Errorf("the project lists %d archived forms from %s to %s, want 500 without the oldest", len(archived), archived[0].Name, archived[len(archived)-1].Name)
+	}
+	// They take no room from a new one.
+	s.newForm(t, "New", "none")
 }

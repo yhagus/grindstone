@@ -25,6 +25,7 @@ func testIntakeReview(t *testing.T) {
 	t.Run("acceptance", func(t *testing.T) { testIntakeAcceptance(t, a) })
 	t.Run("corrected acceptances", func(t *testing.T) { testCorrectedAcceptance(t, a) })
 	t.Run("refused acceptances", func(t *testing.T) { testRefusedAcceptance(t, a) })
+	t.Run("rights on the fields of answers", func(t *testing.T) { testAnsweredFieldRights(t, a) })
 	t.Run("a revoked destination", func(t *testing.T) { testRevokedDestination(t, a) })
 	t.Run("competing acceptances", func(t *testing.T) { testCompetingAcceptances(t, a) })
 	t.Run("a broken acceptance", func(t *testing.T) { testBrokenAcceptance(t, a) })
@@ -33,6 +34,7 @@ func testIntakeReview(t *testing.T) {
 	t.Run("open views", func(t *testing.T) { testReviewInOpenViews(t, a) })
 	t.Run("unsubmitted requests", func(t *testing.T) { testUnsubmittedRequests(t, a) })
 	t.Run("the way to the intake", func(t *testing.T) { testWayToIntake(t, a) })
+	t.Run("a long history", func(t *testing.T) { testLongIntakeHistory(t, a) })
 	t.Run("interrupted ends of snoozes", func(t *testing.T) { testSnoozeRestart(t, a) })
 }
 
@@ -401,6 +403,8 @@ func testIntakeSnoozes(t *testing.T, a identityAdmin) {
 	}
 	s.archive(t, s.owner, p, false, 200, "")
 	s.awaitAwake(t, q.ID)
+	s.requireAuditedWaking(t, awake.ID)
+	s.requireAuditedWaking(t, q.ID)
 	s.requireReviewed(t, s.asker, q.ID, "expired snoozed under_review", "snoozed under_review snoozed by snoozing until 2040-02-01T00:00:00Z",
 		"resumed snoozed under_review by snoozing", "snoozed submitted snoozed by snoozing until 2040-01-01T02:00:00Z: After the release")
 	accepted, created, _ := s.accept(t, s.owner, s.readRequest(t, s.owner, q.ID, 200, ""), "", 200, "")
@@ -413,6 +417,25 @@ func testIntakeSnoozes(t *testing.T, a identityAdmin) {
 func (s team) awaitAwake(t *testing.T, id string) {
 	t.Helper()
 	support.Poll(t, 30*time.Second, "the end of the snooze", func() bool { return s.readRequest(t, s.owner, id, 200, "").Status.Kind == "under_review" })
+}
+
+// requireAuditedWaking requires one entry in the audit trail about the end of the snooze of the request, in nobody's name.
+func (s team) requireAuditedWaking(t *testing.T, id string) {
+	t.Helper()
+	recorded := func() []string {
+		var found []string
+		for _, e := range s.state.AuditEvents(t, time.Time{}) {
+			if e.Action == "intake_request.wake" && strings.Contains(e.Details, id) {
+				found = append(found, e.Outcome+" "+e.Actor+e.Session+" "+e.Details)
+			}
+		}
+		return found
+	}
+	// The entry follows the change.
+	support.Poll(t, 10*time.Second, "the audit of the end of the snooze", func() bool { return len(recorded()) > 0 })
+	if got, want := recorded(), []string{`success  {"request_id": "` + id + `"}`}; !slices.Equal(got, want) {
+		t.Errorf("audited %q, want %q", got, want)
+	}
 }
 
 // testSnoozeRestart ends a server while it ends a snooze, and lets two others take over.
@@ -432,6 +455,7 @@ func testSnoozeRestart(t *testing.T, a identityAdmin) {
 	s.state.AwaitBlocked(t, 3) // PostgreSQL does not notice the end of the first one before the lock is free.
 	release()
 	s.awaitAwake(t, q.ID)
+	s.requireAuditedWaking(t, q.ID)
 	stopOther()
 	s.requireReviewed(t, s.owner, q.ID, "expired snoozed under_review", "snoozed submitted snoozed by waking until 2040-01-01T00:00:00Z")
 }
@@ -610,6 +634,66 @@ func testRefusedAcceptance(t *testing.T, a identityAdmin) {
 	if accepted, created, _ := s.accept(t, s.owner, q, `"customFields":{"needed":"Yes","severity":null}`, 200, ""); !created || accepted.WorkItem.Key != "REF-1" {
 		t.Errorf("accepted as %+v, want REF-1", accepted.WorkItem)
 	}
+}
+
+// testAnsweredFieldRights has reviewers with different rights on the custom fields of the answers read and accept a request.
+func testAnsweredFieldRights(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "answer-rights", "ANS")
+	severity, note := s.field(t, "severity", "Severity", "text", ""), s.field(t, "note", "Note", "text", "")
+	s.enable(t, "projects/"+s.project.ID, activation(severity, true, false, ""), activation(note, true, false, ""))
+	secret := s.folder(t, s.project, "Secret", "")
+	inSecret := s.team.list(t, s.project, "Hidden", secret.ID)
+	f, _ := s.addForm(t, s.owner, s.project.ID, "Report", inSecret.ID, asking(`{"fieldId":"`+severity.ID+`","label":"How bad"}`, `{"fieldId":"`+note.ID+`","label":"Remark"}`, `{"type":"text","label":"Else"}`), 201, "")
+	asked := answering(t, f, "How bad", `"Terrible"`, "Remark", `"Soon"`, "Else", `"No"`)
+	_, asker := s.member(t, "answer-rights-asker", s.role(t, "Asker", all("intake.submit")...))
+	q, _ := s.sendRequest(t, asker, f, "Broken", asked, 201, "")
+	reviewing := all("intake.view", "intake.triage", "folder.view", "work_item.view", "work_item.create")
+	editorOfNote := append(slices.Clone(reviewing), grant("view_field", "ALL", "severity"), grant("view_field", "ALL", "note"), grant("edit_field", "ALL", "note"))
+	partlyID, partly := s.member(t, "answer-rights-partly", s.role(t, "Partly", editorOfNote...))
+	_, hardly := s.member(t, "answer-rights-hardly", s.role(t, "Hardly", append(slices.Clone(reviewing), grant("view_field", "ALL", "title"))...))
+	_, onlooker := s.member(t, "answer-rights-onlooker", s.role(t, "Onlooker", append(all("intake.view"), grant("view_field", "ALL", ""))...))
+	requireRights := func(token, id string, want ...string) {
+		t.Helper()
+		got := []string{}
+		for _, answer := range s.readRequest(t, token, id, 200, "").Answers {
+			line := answer.Label
+			if answer.CanViewField != nil {
+				line += fmt.Sprintf(" view=%t", *answer.CanViewField)
+			}
+			if answer.CanEditField != nil {
+				line += fmt.Sprintf(" edit=%t", *answer.CanEditField)
+			}
+			got = append(got, line)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("the rights on the fields are %q, want %q", got, want)
+		}
+	}
+	requireRights(s.owner, q.ID, "How bad view=true edit=true", "Remark view=true edit=true", "Else")
+	requireRights(partly, q.ID, "How bad view=true edit=false", "Remark view=true edit=true", "Else")
+	requireRights(hardly, q.ID, "How bad view=false edit=false", "Remark view=false edit=false", "Else")
+	// Whoever does not decide learns nothing.
+	requireRights(onlooker, q.ID, "How bad", "Remark", "Else")
+	requireRights(asker, q.ID, "How bad", "Remark", "Else")
+
+	// The rights in the destination count, and those in the project for whoever does not reach it.
+	secret, _ = s.restrict(t, s.owner, secret, true, 200, "")
+	requireRights(partly, q.ID, "How bad view=true edit=false", "Remark view=true edit=true", "Else")
+	s.assign(t, secret.ID, partlyID, s.role(t, "Inside", reviewing...))
+	requireRights(partly, q.ID, "How bad view=false edit=false", "Remark view=false edit=false", "Else")
+	s.restrict(t, s.owner, secret, false, 200, "")
+	s.replace(t, s.owner, secret.ID, partlyID, nil, []workspaceRole{s.roles(t)["Inside"]}, 200, "")
+
+	// Nobody loses an answer without a decision, and the trail names it.
+	q = s.readRequest(t, partly, q.ID, 200, "")
+	_, _, b := s.accept(t, partly, q, "", 400, "VALIDATION_FAILED")
+	requireFields(t, b, "customFields.severity")
+	seen := a.audited(t)
+	accepted, _, _ := s.accept(t, partly, q, `"customFields":{"severity":null}`, 200, "")
+	if got := s.sourceRequest(t, s.owner, accepted.WorkItem.ID).values; len(got) != 1 || got["note"] != "Soon" {
+		t.Errorf("the custom fields are %v, want the note alone", got)
+	}
+	requireAudit(t, a, seen, "intake_request.accept", "success "+s.w.ID+` {"item_id": "`+accepted.WorkItem.ID+`", "request_id": "`+q.ID+`", "left_out_fields": ["severity"]}`)
 }
 
 // testRevokedDestination takes the destination away from a reviewer, by a role and by the Trash.
@@ -874,4 +958,15 @@ func testWayToIntake(t *testing.T, a identityAdmin) {
 	}](t, b); got.ID != private.ID || got.IsLimited {
 		t.Errorf("the owner finds %s, want the whole project", b)
 	}
+}
+
+// testLongIntakeHistory reads a history that is longer than one reply.
+func testLongIntakeHistory(t *testing.T, a identityAdmin) {
+	s := a.newIntakeTeam(t, "long-history", "LONG")
+	q := s.asked(t, "Moved")
+	q, _ = s.triage(t, s.owner, q, "under_review", "", 200, "")
+	s.triage(t, s.owner, q, "rejected", `"message":"No"`, 200, "")
+	a.state.RepeatIntakeEvents(t, q.ID, 200)
+	want := append([]string{"rejected under_review rejected by long-history: No", "moved submitted under_review by long-history"}, slices.Repeat([]string{"moved submitted under_review: Older"}, 198)...)
+	s.requireReviewed(t, s.owner, q.ID, want...)
 }

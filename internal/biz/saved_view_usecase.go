@@ -120,10 +120,13 @@ func (p foundPlace) reachedAll(ctx context.Context, r publicationReader, views [
 	if err != nil {
 		return nil, err
 	}
-	found := make([]ReachedView, len(views))
+	found, fields := make([]ReachedView, len(views)), allQueryFields(p.custom)
 	for i, v := range views {
 		found[i] = ReachedView{SavedView: v, Problems: p.viewer.problems(v.Definition), Editable: p.permits(v),
 			Publication: publications[v.ID], PublicProblems: v.publicProblems(p.viewer.fields)}
+		for _, c := range v.publicColumns(fields) {
+			found[i].PublicColumns = append(found[i].PublicColumns, c.Key)
+		}
 	}
 	return found, nil
 }

@@ -674,7 +674,7 @@ func (x *IntakeHistoryEntry) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-// IntakeHistory is the whole history of a request, the newest first.
+// IntakeHistory is the history of a request, the newest first and no more than the last 200 entries.
 type IntakeHistory struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*IntakeHistoryEntry  `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
@@ -792,18 +792,19 @@ const file_api_workspace_v1_intake_review_proto_rawDesc = "" +
 	"\b_messageB\x10\n" +
 	"\x0e_snoozed_untilB\x17\n" +
 	"\x15_duplicate_request_idB\x14\n" +
-	"\x12_duplicate_item_id\"\xe8\x04\n" +
+	"\x12_duplicate_item_id\"\x80\x05\n" +
 	"\x1aAcceptIntakeRequestRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x02 \x01(\tR\trequestId\x12A\n" +
 	"\n" +
-	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x12%\n" +
-	"\x05title\x18\x04 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xf4\x03H\x00R\x05title\x88\x01\x01\x12&\n" +
+	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x121\n" +
+	"\x05title\x18\x04 \x01(\tB\x16\xbaH\x13r\x11\x10\x01\x18\xf4\x032\n" +
+	"^[^\\x00]*$H\x00R\x05title\x88\x01\x01\x12&\n" +
 	"\alist_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x01R\x06listId\x88\x01\x01\x12*\n" +
-	"\tstatus_id\x18\x06 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\bstatusId\x88\x01\x01\x120\n" +
-	"\vdescription\x18\a \x01(\tB\t\xbaH\x06r\x04\x18І\x03H\x03R\vdescription\x88\x01\x01\x12\x8a\x01\n" +
+	"\tstatus_id\x18\x06 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\bstatusId\x88\x01\x01\x12<\n" +
+	"\vdescription\x18\a \x01(\tB\x15\xbaH\x12r\x10\x18І\x032\n" +
+	"^[^\\x00]*$H\x03R\vdescription\x88\x01\x01\x12\x8a\x01\n" +
 	"\rcustom_fields\x18\b \x03(\v2>.api.workspace.v1.AcceptIntakeRequestRequest.CustomFieldsEntryB%\xbaH\"\x9a\x01\x1f\x10\xc8\x01\"\x1ar\x182\x16^[a-z][a-z0-9_]{0,63}$R\fcustomFields\x1aW\n" +
 	"\x11CustomFieldsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +

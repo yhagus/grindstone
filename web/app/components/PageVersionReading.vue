@@ -16,6 +16,7 @@ const messages = useMessages(pageVersionMessages);
 const { nameVersion } = usePageVersionTexts();
 const { read } = usePageVersions(props.workspaceId, props.pageId);
 const titleId = useId();
+const files = usePageAttachments(props.workspaceId, props.pageId, () => false);
 
 const { answer, failure, reload } = useSharedAnswer(
   `workspace:${props.workspaceId}:page:${props.pageId}:version:${props.versionId}`,
@@ -47,9 +48,8 @@ const { answer, failure, reload } = useSharedAnswer(
     <LazyPageReading
       :content="answer.content"
       :references="answer.references"
-      :workspace-id="workspaceId"
+      :files="files"
       :workspace-slug="workspaceSlug"
-      :page-id="pageId"
       :label="messages.reading.field"
       :empty="messages.reading.empty"
     />

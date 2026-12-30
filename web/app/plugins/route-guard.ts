@@ -11,6 +11,8 @@ declare module "#app" {
     isOpenToPart?: boolean;
     /** Whether a page of a project also serves those who may use nothing but its intake. */
     isOpenToIntake?: boolean;
+    /** Whether the page has the room of the window, outside the dashboards. For content in columns. */
+    isWide?: boolean;
   }
 }
 

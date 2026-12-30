@@ -62,6 +62,7 @@ export const workItemViewMessages = defineMessages({
       title: (name: string) => `Stop sharing ${name}?`,
       own: "Only you find the view after that.",
       others: (owner: string) => `Only ${owner} finds the view after that. You do not.`,
+      published: "Its public link stops working for good.",
       submit: "Stop sharing",
       submitting: "Ending the sharing",
     },
@@ -70,6 +71,7 @@ export const workItemViewMessages = defineMessages({
       personal: "The work items stay as they are. This cannot be undone.",
       shared:
         "Nobody finds the view after that. The work items stay as they are. This cannot be undone.",
+      published: "Its public link stops working for good.",
       submit: "Delete view",
       submitting: "Deleting view",
     },
@@ -90,6 +92,10 @@ export const workItemViewMessages = defineMessages({
       saveAs: "Save as new view",
       discard: "Discard changes",
       saved: "The view is saved.",
+      closesLink:
+        "People without an account can read this view through its public link. You may not publish it, so its link closes when you save these changes. It opens again once the view is as it was. Somebody who may publish the view can make a new link.",
+      linkClosed: "The view is saved, and its public link is closed now.",
+      showAccess: "Show public access",
     },
     missing: {
       title: "This view is not available",
@@ -214,6 +220,7 @@ export const workItemViewMessages = defineMessages({
       own: "Setelah itu hanya Anda yang menemukan tampilan ini.",
       others: (owner: string) =>
         `Setelah itu hanya ${owner} yang menemukan tampilan ini. Anda tidak.`,
+      published: "Tautan publiknya berhenti berfungsi untuk seterusnya.",
       submit: "Berhenti membagikan",
       submitting: "Mengakhiri pembagian",
     },
@@ -222,6 +229,7 @@ export const workItemViewMessages = defineMessages({
       personal: "Item kerjanya tetap seperti semula. Tindakan ini tidak dapat dibatalkan.",
       shared:
         "Setelah itu tidak ada yang menemukan tampilan ini. Item kerjanya tetap seperti semula. Tindakan ini tidak dapat dibatalkan.",
+      published: "Tautan publiknya berhenti berfungsi untuk seterusnya.",
       submit: "Hapus tampilan",
       submitting: "Menghapus tampilan",
     },
@@ -244,6 +252,10 @@ export const workItemViewMessages = defineMessages({
       saveAs: "Simpan sebagai tampilan baru",
       discard: "Buang perubahan",
       saved: "Tampilan sudah disimpan.",
+      closesLink:
+        "Orang tanpa akun dapat membaca tampilan ini melalui tautan publiknya. Anda tidak boleh menerbitkannya, jadi tautannya tertutup saat Anda menyimpan perubahan ini. Tautan terbuka lagi setelah tampilan kembali seperti semula. Orang yang boleh menerbitkan tampilan ini dapat membuat tautan baru.",
+      linkClosed: "Tampilan sudah disimpan, dan tautan publiknya sekarang tertutup.",
+      showAccess: "Tampilkan akses publik",
     },
     missing: {
       title: "Tampilan ini tidak tersedia",

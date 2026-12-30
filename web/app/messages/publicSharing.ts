@@ -6,7 +6,7 @@ export const publicSharingMessages = defineMessages({
       "Decide whether members can let people without an account read what they publish, through a link.",
     loading: "Loading the setting",
     label: "Allow public sharing",
-    hint: "Turning it on publishes nothing. Somebody with the permission has to publish each page separately. While it is off, no public link lets anybody in, and members use everything as before.",
+    hint: "Turning it on publishes nothing. Somebody with the permission has to publish each page, board or other view separately. While it is off, no public link lets anybody in, and members use everything as before.",
     opens: (count: number) => {
       if (count === 0) return "No link opens when you turn it on, because nothing is published.";
       const links = count === 1 ? "1 link that is" : `${count} links that are`;
@@ -28,7 +28,7 @@ export const publicSharingMessages = defineMessages({
       "Tentukan apakah anggota dapat membiarkan orang tanpa akun membaca apa yang mereka terbitkan, melalui tautan.",
     loading: "Memuat pengaturan",
     label: "Izinkan berbagi ke publik",
-    hint: "Mengaktifkannya tidak menerbitkan apa pun. Seseorang yang memiliki izin harus menerbitkan setiap halaman satu per satu. Selama nonaktif, tidak ada tautan publik yang dapat dibuka, dan anggota tetap bekerja seperti biasa.",
+    hint: "Mengaktifkannya tidak menerbitkan apa pun. Seseorang yang memiliki izin harus menerbitkan setiap halaman, papan, atau tampilan lain satu per satu. Selama nonaktif, tidak ada tautan publik yang dapat dibuka, dan anggota tetap bekerja seperti biasa.",
     opens: (count: number) =>
       count === 0
         ? "Tidak ada tautan yang terbuka jika Anda mengaktifkannya, karena belum ada yang diterbitkan."

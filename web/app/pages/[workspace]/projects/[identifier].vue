@@ -5,6 +5,7 @@ import { buttonVariants } from "~/components/ui/button";
 import type { components } from "~/generated/api";
 import { automationMessages } from "~/messages/automations";
 import { cycleMessages } from "~/messages/cycles";
+import { intakeMessages } from "~/messages/intake";
 import { moduleMessages } from "~/messages/modules";
 import { projectMessages } from "~/messages/projects";
 import { workItemMessages } from "~/messages/workItems";
@@ -13,7 +14,8 @@ import { workItemMessages } from "~/messages/workItems";
  * Finds the project at the address for every page in the directory [identifier], which receives it as the
  * property `project`, beside `workspace`. The address can hold the ID of the project instead of its identifier.
  * Only this way do those who reach just a folder of it find the pages with `isOpenToPart`, which then receive
- * a `PlanningProject`: the API tells these users neither the name nor the identifier.
+ * a `PlanningProject`: the API tells these users neither the name nor the identifier. Pages with
+ * `isOpenToIntake` serve in the same way those who may use only the intake of the project.
  */
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
 
@@ -24,6 +26,7 @@ const workItemTexts = useMessages(workItemMessages);
 const cycleTexts = useMessages(cycleMessages);
 const moduleTexts = useMessages(moduleMessages);
 const automationTexts = useMessages(automationMessages);
+const intakeTexts = useMessages(intakeMessages);
 const { project, isUnavailable, failure, reload } = useProjectAddress(props.workspace.id);
 useProjectAccess(project, isUnavailable, reload);
 
@@ -35,13 +38,21 @@ const projectById = computed(() => {
   const id = String(route.params.identifier).toLowerCase();
   return tree.value?.projects.find((entry) => entry.id === id);
 });
+const { project: intakeProject, isLoading: isIntakeLoading } = useIntakeProject(
+  props.workspace.id,
+  () => {
+    const isServed = isUnavailable.value && route.meta.isOpenToIntake;
+    return isServed ? String(route.params.identifier) : undefined;
+  },
+);
 const partOfProject = computed<PlanningProject | undefined>(() => {
+  if (isUnavailable.value && intakeProject.value) return intakeProject.value;
   const { value: entry } = projectById;
   if (!entry?.isPathOnly || !route.meta.isOpenToPart) return undefined;
   return { id: entry.id, permissions: [] };
 });
-/** Only the tree tells whether the address holds an ID. */
-const isDeciding = computed(() => !tree.value && isTreeLoading.value);
+/** Only the tree tells whether the address holds an ID, and only the API whether its intake is open. */
+const isDeciding = computed(() => (!tree.value && isTreeLoading.value) || isIntakeLoading.value);
 
 useHead({
   title: () =>
@@ -55,7 +66,7 @@ const screens = computed(() => {
   if (!project.value) return [];
   const { permissions, features } = project.value;
   const path = toProjectPath(props.workspace.slug, project.value);
-  const openFeatures = listOpenFeatures(features).map(({ key }) => key);
+  const openFeatures = listOpenFeatures(features, permissions).map(({ key }) => key);
   return [
     { path, label: messages.value.overview.title, isOffered: true },
     {
@@ -72,6 +83,11 @@ const screens = computed(() => {
       path: `${path}/modules`,
       label: moduleTexts.value.title,
       isOffered: openFeatures.includes("modules"),
+    },
+    {
+      path: `${path}/intake`,
+      label: intakeTexts.value.title,
+      isOffered: openFeatures.includes("intake"),
     },
     {
       path: `${path}/members`,
@@ -98,13 +114,15 @@ function isWithin(path: string): boolean {
 }
 
 announceBreadcrumbs(() => {
-  if (partOfProject.value && projectById.value) {
+  if (partOfProject.value) {
     const path = toProjectPath(props.workspace.slug, partOfProject.value);
     const openPages = [
       { label: cycleTexts.value.title, path: `${path}/cycles` },
       { label: moduleTexts.value.title, path: `${path}/modules` },
+      { label: intakeTexts.value.title, path: `${path}/intake` },
     ].filter((page) => isWithin(page.path));
-    return [{ label: nameEntry(projectById.value) }, ...openPages];
+    const name = projectById.value ? [{ label: nameEntry(projectById.value) }] : [];
+    return [...name, ...openPages];
   }
   const [overview, ...others] = screens.value;
   if (!project.value || !overview) return [];
@@ -113,10 +131,13 @@ announceBreadcrumbs(() => {
   return [{ label: project.value.name, path: overview.path, icon }, ...current];
 });
 
-/** Another cycle or module has the same page, but everything on it is another. */
+/**
+ * Another cycle or module has the same page, but everything on it is another. A page with pages of its own,
+ * which is the third record of the route, stays while these change.
+ */
 function toPageKey(projectId: string | undefined, page: RouteLocationNormalized): string {
   const { cycle, module } = page.params;
-  return [projectId, String(page.name), cycle, module].filter(Boolean).join(":");
+  return [projectId, page.matched[2]?.path, cycle, module].filter(Boolean).join(":");
 }
 
 /** Puts the current identifier in place of a former one. The rest of the link stays. */

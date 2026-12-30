@@ -53,7 +53,7 @@ type Publication struct {
 	WithdrawnAt *time.Time
 	// Holds reports whether the resource can still be read through the publication, apart from
 	// public sharing. A resource in the Trash cannot, and neither can a view or a form that somebody changed
-	// who may not publish it, or a form that takes no requests.
+	// who may not publish it, a view that lost a custom field, or a form that takes no requests.
 	Holds bool
 }
 

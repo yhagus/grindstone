@@ -14,13 +14,13 @@ import (
 //   - description is what the team wrote for itself, with references and files.
 //   - updated_at also moves when something changes that readers do not see.
 //
-// They do not see the key of a work item either, whose number tells how many there are. See publicFieldTypes for custom fields.
+// They do not see the key of a work item either, whose number tells how many there are. See PublicFieldTypes for custom fields.
 var publicFields = []string{titleField, StatusItemField, StatusEffectField, TypeItemField, PriorityItemField, EstimateField, LabelsField,
 	StartDateField, DueDateField, ListField, "created_at"}
 
-// publicFieldTypes are those of the custom fields that a published view can show. Free text, links and addresses can
+// PublicFieldTypes are those of the custom fields that a published view can show. Free text, links and addresses can
 // hold anything, and people and work items are left out like in the standard fields.
-var publicFieldTypes = []FieldType{NumberField, CurrencyField, PercentageField, DateField, DateTimeField, CheckboxField, SelectField, MultiSelectField}
+var PublicFieldTypes = []FieldType{NumberField, CurrencyField, PercentageField, DateField, DateTimeField, CheckboxField, SelectField, MultiSelectField}
 
 // publicStandardColumns are the columns of a view where nobody chose any.
 var publicStandardColumns = []string{StatusItemField, TypeItemField, PriorityItemField, DueDateField, ListField}
@@ -28,7 +28,7 @@ var publicStandardColumns = []string{StatusItemField, TypeItemField, PriorityIte
 // isPublic reports whether readers without an account can see the field at all.
 func (f QueryField) isPublic() bool {
 	if f.Custom != nil {
-		return slices.Contains(publicFieldTypes, f.Custom.Type)
+		return slices.Contains(PublicFieldTypes, f.Custom.Type)
 	}
 	return slices.Contains(publicFields, f.Key)
 }

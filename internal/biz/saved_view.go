@@ -161,7 +161,8 @@ type SavedViewWriter interface {
 	viewPlaceReader
 	savedViewReader
 	publicationWriter
-	// AcceptPublishedShape stores View of p, which is not withdrawn. Its link stays.
+	// AcceptPublishedShape stores View of p, which is not withdrawn, with the custom fields that the view has now. Its
+	// link stays.
 	AcceptPublishedShape(ctx context.Context, p Publication) error
 	// SavedViewPeople returns the IDs of the owner of the view with id and of those who published
 	// or withdrew it, none when there is no such view. Lock them before the workspace, because the end

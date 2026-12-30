@@ -1513,6 +1513,24 @@ openapiOptions:
           view counts: their own and, with time_entry.view_others, that of others, on work items that they may view. Nothing tells that there is more, so a project or person that they may not view is one
           without time. An interval across midnight counts for both days. The time zone and the first weekday are those of the preferences, and timeZone counts
           while these leave it to the device. Fails with 400 VALIDATION_FAILED on from and to for a period of no day or more than 366, and with 409 TIMESHEET_TOO_LARGE for more rows than the installation allows.
+    - method: api.workspace.v1.FileExportService.ListAuditExports
+      option: {description: "Lists the operator's unexpired installation audit exports. Requires audit:export."}
+    - method: api.workspace.v1.FileExportService.CreateAuditExport
+      option:
+        description: "Queues installation audit events, newest first, optionally between inclusive UTC dates. Requires audit:export."
+        responses:
+          "201": {description: The export was accepted., schema: {jsonSchema: {ref: .api.workspace.v1.FileExportView}}}
+    - method: api.workspace.v1.FileExportService.CreateAuditDownloadLink
+      option: {description: "Rechecks audit:export and signs a private link to a file of the caller for 60 seconds."}
+    - method: api.workspace.v1.FileExportService.ListWorkItemExports
+      option: {description: "Lists the caller's unexpired work item exports, newest first. Requires work_item.export in the workspace."}
+    - method: api.workspace.v1.FileExportService.CreateWorkItemExport
+      option:
+        description: "Queues a private file of visible work items. Requires work_item.export. The worker uses current record and field access."
+        responses:
+          "201": {description: The export was accepted., schema: {jsonSchema: {ref: .api.workspace.v1.FileExportView}}}
+    - method: api.workspace.v1.FileExportService.CreateWorkItemDownloadLink
+      option: {description: "Rechecks work_item.export and access to the contents, then signs a private link for 60 seconds. Returns 409 EXPORT_OUTDATED after loss of visibility."}
     - method: api.workspace.v1.TimesheetService.ListTimesheetExports
       option:
         description: Lists the exports of the caller that did not expire, the newest first. Needs timesheet.export in the workspace. Nobody sees those of others.
@@ -3003,6 +3021,10 @@ openapiOptions:
       option: {jsonSchema: {required: [id, listId, templateId, values, updatedAt]}}
     - message: api.workspace.v1.UpdateWorkItemDraftRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.SearchResult
+      option: {jsonSchema: {required: [id, kind, title, key, snippet, projectId, itemId, pageId, folderId, listId, inMyWork, memberPosition]}}
+    - message: api.workspace.v1.SearchWorkspaceResponse
+      option: {jsonSchema: {required: [results, total]}}
     - message: api.workspace.v1.SavedView
       option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, inMyWork, layout, definition, problems, canEdit, updatedAt, publication, publicationProblems, publicColumns]}}
     - message: api.workspace.v1.CreateSavedViewRequest
@@ -3131,6 +3153,12 @@ openapiOptions:
       option: {jsonSchema: {required: [label]}}
     - message: api.workspace.v1.Timesheet.ItemTime
       option: {jsonSchema: {required: [id, key, title, project, seconds, recordedSeconds]}}
+    - message: api.workspace.v1.FileExportView
+      option: {jsonSchema: {required: [id, format, state, createdAt, expiresAt]}}
+    - message: api.workspace.v1.CreateAuditExportRequest
+      option: {jsonSchema: {required: [format]}}
+    - message: api.workspace.v1.CreateWorkItemExportRequest
+      option: {jsonSchema: {required: [format]}}
     - message: api.workspace.v1.TimesheetExportView
       option: {jsonSchema: {required: [id, format, from, to, timeZone, firstWeekday, state, createdAt, expiresAt]}}
     - message: api.workspace.v1.TimesheetDownload
@@ -3483,7 +3511,7 @@ openapiOptions:
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, intake.view, intake.submit, intake.manage, intake.triage, intake.publish, automation.view, automation.manage, page.view, page.create,
           page.comment, page.edit, page.share, page.delete, page.publish, view.publish,
-          comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, timesheet.export, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
+          comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, timesheet.export, work_item.export, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
       option: *workspacePermission
@@ -4096,6 +4124,7 @@ openapiOptions:
           - workspaces:read
           - workspaces:create
           - storage:read
+          - audit:export
     - field: api.role.v1.RoleView.permissions
       option: *permissions
     - field: api.role.v1.Permissions.values
@@ -6235,6 +6264,14 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteWorkItemDraftRequest.draft_id
       option: *uuid
+    - field: api.workspace.v1.SearchWorkspaceRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.SearchWorkspaceRequest.recent_ids
+      option: *uuid
+    - field: api.workspace.v1.SearchResult.id
+      option: *uuid
+    - field: api.workspace.v1.SearchResult.kind
+      option: {enum: [project, folder, list, work_item, page, comment, member, cycle, module, view]}
     - field: api.workspace.v1.SavedView.id
       option: *uuid
     - field: api.workspace.v1.SavedView.owner
@@ -6603,6 +6640,38 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.GetTimesheetRequest.person_id
       option: *uuid
+    - field: api.workspace.v1.CreateAuditExportRequest.format
+      option: {enum: [csv, json]}
+    - field: api.workspace.v1.CreateAuditDownloadLinkRequest.export_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemExportsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemExportRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemExportRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemExportRequest.folder_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemExportRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemExportRequest.my_work
+      option: *myWorkGroup
+    - field: api.workspace.v1.CreateWorkItemDownloadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWorkItemDownloadLinkRequest.export_id
+      option: *uuid
+    - field: api.workspace.v1.FileExportView.id
+      option: *uuid
+    - field: api.workspace.v1.FileExportView.state
+      option: {enum: [pending, ready, failed]}
+    - field: api.workspace.v1.FileExportView.failure
+      option: {enum: [TOO_LARGE, ACCESS_LOST, GENERATION_FAILED]}
+    - field: api.workspace.v1.FileExportView.size_bytes
+      option: {type: [INTEGER], format: int64}
+    - field: api.workspace.v1.FileExportView.format
+      option: {enum: [csv, xlsx, json]}
+    - field: api.workspace.v1.CreateWorkItemExportRequest.format
+      option: {enum: [csv, xlsx, json]}
     - field: api.workspace.v1.ListTimesheetExportsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.CreateTimesheetExportRequest.workspace_id

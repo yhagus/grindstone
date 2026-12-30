@@ -43,11 +43,11 @@ make deploy-storage-init
 
 Until the migration, the queue logs `outbox dispatch failed`. Registration is refused until
 the seed and by invitation only after it, until an administrator
-[chooses another mode](../README.md#admission).
+[chooses another mode](api.md#admission).
 
 Open http://localhost:8000 and sign in as `SEED_ADMIN_EMAIL` with `SEED_ADMIN_PASSWORD`, both in `.env`.
 Browsers keep the session over plain HTTP on `localhost` only, and Safari may not even there: see
-[One address or two hosts](../README.md#one-address-or-two-hosts).
+[One address or two hosts](operations.md#one-address-or-two-hosts).
 
 `sh scripts/deploy.sh ps --all` lists the six containers, each `healthy`.
 
@@ -72,7 +72,7 @@ host each for the application and the API, send both to `WEB_PORT` and set `CORS
 `NUXT_PUBLIC_API_BASE_URL` too. Then [name the proxy](#behind-your-own-proxy).
 
 `make setup` starts with `MAIL_MODE=local`, which sends no mail and lets no visitor register. An
-administrator [invites](../README.md#invitations) new users privately instead. To use a mail server, see
+administrator [invites](api.md#invitations) new users privately instead. To use a mail server, see
 [Send mail](#send-mail).
 
 ## Install with your own dependencies
@@ -100,7 +100,7 @@ administrator [invites](../README.md#invitations) new users privately instead. T
 The database must accept encrypted connections: the server refuses `DB_SSLMODE=disable`. `verify-full`
 needs a certificate from a public authority, because the image has no place for your own. `require`
 encrypts without checking the certificate. Redis is reached without encryption or password, so keep it on
-a private network, and see [what it needs](../README.md#redis-and-queued-work). For a service on the
+a private network, and see [what it needs](operations.md#redis-and-queued-work). For a service on the
 same host, use the name `host.docker.internal`.
 
 To change the shape later, run `make down` first and move the data yourself.
@@ -163,7 +163,7 @@ Check them with `make setup APP_ENV=production`, then run `make up` and `make de
 Users who joined by invitation have not verified their address, so their next sign-in needs the link that
 `POST /api/v1/auth/email/resend` mails them. New invitations stop working.
 
-Visitors still cannot register: an administrator [opens registration](../README.md#admission) to everyone or
+Visitors still cannot register: an administrator [opens registration](api.md#admission) to everyone or
 to approved email domains.
 
 A mailed link opens on any computer, so the application needs an address that others reach. Its pages
@@ -231,7 +231,7 @@ the status, and `Storage: ready` means that the API reaches the bucket. An Admin
 | `Storage: misconfigured` | Correct the keys, the region or the bucket in `.env` and run `make up`. For a missing bucket run `make deploy-storage-init` |
 | `Storage: not_configured` | Run `make setup`, which fills in the keys, then `make up` and `make deploy-storage-init`. With your own store, set its keys in `.env` first |
 
-[Storage diagnostics](../README.md#storage-diagnostics) explains the numbers, how to find a fault of the address for
+[Storage diagnostics](operations.md#storage-diagnostics) explains the numbers, how to find a fault of the address for
 browsers and how a workspace gets room again. The limits are `STORAGE_MAX_FILE_MB` and `STORAGE_WORKSPACE_QUOTA_MB` in
 `.env`. Run `make up` after you change them.
 
@@ -310,7 +310,7 @@ examples name development. Here the default volume is `grindstone-deploy_postgre
 
 On Docker 29.9 for macOS (arm64), with generated secrets, project names of their own and free host ports
 instead of 8000 and 9000. `go test -count=1 -v ./tests/deployment` repeats the first table in about four
-minutes. It needs the tools of the [browser tests](../README.md#browser-tests).
+minutes. It needs the tools of the [browser tests](development.md#browser-tests).
 
 | Step | Local dependencies | External dependencies |
 | --- | --- | --- |

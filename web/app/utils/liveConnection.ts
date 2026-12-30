@@ -61,7 +61,7 @@ interface Subscription {
   waiting: Set<() => void>;
 }
 
-/** The close codes of the API that decide what comes next. README.md of the API explains all. */
+/** The close codes of the API that decide what comes next. docs/api.md explains all. */
 const CLOSE = {
   invalid: 4400,
   unauthenticated: 4401,

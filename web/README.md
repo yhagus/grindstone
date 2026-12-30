@@ -202,7 +202,7 @@ Some situations still cost a session or some time:
 
 `/register` creates an account and continues at `/login`. It starts no session. When another tab signed in meanwhile, that session stays and `/register` confirms the new account itself. The web application does not know whether the API requires a verified email address, so the same build works when `EMAIL_VERIFICATION_ENABLED` changes. The API decides at sign-in: when it answers `AUTH_EMAIL_NOT_VERIFIED`, the sign-in page explains what to do and offers a new link.
 
-Administrators choose [who may register](../README.md#admission) at `/admin/authentication`. `/register` and `/login` ask `GET /api/v1/auth/admission` through `useAdmission()` and explain what is not possible instead of offering it. This only saves the visitor an attempt:
+Administrators choose [who may register](../docs/api.md#admission) at `/admin/authentication`. `/register` and `/login` ask `GET /api/v1/auth/admission` through `useAdmission()` and explain what is not possible instead of offering it. This only saves the visitor an attempt:
 
 - Without an answer within 3 seconds, `/register` shows its form and the API decides. `/login` shows its form at once and removes it only when passwords are off.
 - The policy can change while a form is open. The page then explains the refusal and keeps what the visitor entered.
@@ -224,7 +224,7 @@ Changing the password ends every session of the account, so `/reset-password` al
 
 ## Invitations
 
-On an installation [without a mail server](../README.md#invitations), Administrators invite colleagues at `/admin/invitations`. The page builds the link `/accept-invitation#token=...` under the address that the Administrator is using. The token is as good as an account until it is used, revoked or expires, so:
+On an installation [without a mail server](../docs/api.md#invitations), Administrators invite colleagues at `/admin/invitations`. The page builds the link `/accept-invitation#token=...` under the address that the Administrator is using. The token is as good as an account until it is used, revoked or expires, so:
 
 - The API returns it once. The page keeps it in memory, shows it until the Administrator leaves, and never lists it.
 - It is in the fragment of the link, which browsers keep out of every request. No access log can contain it.
@@ -236,7 +236,7 @@ The clipboard is missing on plain HTTP under any name but `localhost`. The copy 
 
 ## Storage
 
-Administrators with the permission `storage:read` see at `/admin/storage` whether the storage of files works, what to do when it does not, and how much it holds. The API explains the numbers in [Storage diagnostics](../README.md#storage-diagnostics). Write sizes with `formatBytes(bytes, locale)`, which counts a megabyte as the settings of the server do.
+Administrators with the permission `storage:read` see at `/admin/storage` whether the storage of files works, what to do when it does not, and how much it holds. The API explains the numbers in [Storage diagnostics](../docs/operations.md#storage-diagnostics). Write sizes with `formatBytes(bytes, locale)`, which counts a megabyte as the settings of the server do.
 
 ## Workspaces
 
@@ -256,7 +256,7 @@ The layout `staff` names the open workspace in the header, in `<WorkspaceSwitche
 
 Those with `workspace.update` change the name and address at `/atlas/settings`. Nobody else sees a link to it, and the page then says why.
 
-Members see each other at `/atlas/members` and can leave there. `membership.invite` and `membership.remove` let a member invite and remove people on that page. No mail is sent: an invitation waits on the Staff dashboard of the account with that address. Someone without an account has to be [admitted to the installation](../README.md#admission) first.
+Members see each other at `/atlas/members` and can leave there. `membership.invite` and `membership.remove` let a member invite and remove people on that page. No mail is sent: an invitation waits on the Staff dashboard of the account with that address. Someone without an account has to be [admitted to the installation](../docs/api.md#admission) first.
 
 The owner cannot leave. On the same page they transfer the ownership to another member, stay a member and can then leave. The ownership and the permissions can change in another tab while the page still offers the controls for them. A page with such controls holds a `<WorkspaceAccessNotice>`. When the API answers `AUTH_FORBIDDEN` to a request about the workspace, that loads the workspace and the permissions again, which removes the controls, and says why.
 
@@ -264,7 +264,7 @@ A change of the name or address sends the `updatedAt` of the workspace that the 
 
 ### Live updates
 
-`$live`, in `app/utils/liveConnection.ts`, is the one connection of the tab to `GET /api/v1/live`. The [README of the API](../README.md#live-updates) lists the messages and close codes. It knows nothing about work items: whatever else follows changes in a workspace uses it too.
+`$live`, in `app/utils/liveConnection.ts`, is the one connection of the tab to `GET /api/v1/live`. The [API guide](../docs/api.md#live-updates) lists the messages and close codes. It knows nothing about work items: whatever else follows changes in a workspace uses it too.
 
 - `useLiveUpdates(workspaceId, listener)` listens for as long as the component is open. The connection is open only while somebody listens. In a workspace that is always so, because the frame listens for the counter of the [inbox](#inbox).
 - A message has IDs and never values. Ask the API for those, through `createLiveReading()`: it merges messages that come together, waits when they would cost too many requests, and reads nothing in a tab that nobody sees. What it calls to read passes each request that it sends to `noteRequests()`. What was missed there is read once, when the user returns. `useLiveReload()` does that for one answer, `useLiveItems()` for a section that shows other work items, `useLiveComments()` for what a comment changes and `useLiveApprovals()` for the same about an [approval](#approvals), `useSourceAccess()` for the comment that is becoming a work item, and `useLiveWorkspace()` for the workspace, its permissions and its tree, which it also reads after a `pages` message. That one also takes the workspace away when the membership ends.
@@ -346,7 +346,7 @@ To edit and create them:
 
 ### Time on work items
 
-A project tracks time once its settings say so. The [README of the API](../README.md#time-on-work-items) has the rules and rights.
+A project tracks time once its settings say so. The [API guide](../docs/api.md#time-on-work-items) has the rules and rights.
 
 - `useOpenTimers(workspaceId)` holds the running and paused timers of the user and changes them. Everyone in the workspace shares them. `<OpenTimersMenu>` in the top bar loads them with `followOpenTimers()` and is absent without any. A work item on the full screen covers the bar, so `<WorkItemTimer>` also names the timer that runs elsewhere.
 - `useWorkItemTime()` holds the entries of one work item with their totals. `<WorkItemTime>` lists them, without the open timer of the user, which `<WorkItemTimer>` shows. Offer only what the `can…` flags of an entry allow.
@@ -356,7 +356,7 @@ A project tracks time once its settings say so. The [README of the API](../READM
 
 ### Timesheets
 
-`/atlas/timesheets` has the recorded time of a period for every member, as far as they may view it. The [README of the API](../README.md#timesheets) has the rules.
+`/atlas/timesheets` has the recorded time of a period for every member, as far as they may view it. The [API guide](../docs/api.md#timesheets) has the rules.
 
 - `useTimesheetPeriod()` keeps the period and the filters in the address. `?period=` names a preset, which moves on with the days, and `?from=` and `?to=` name the days of a free period. `?show=days` gives a long period its days. The API refuses more than 366 days.
 - `useTimesheet()` loads the report. Only the person who recorded time gets a live message about it, so the page also reads it again on each return to the tab and has a button for that.
@@ -402,12 +402,12 @@ The menu of a comment assigns it to somebody, with `<CommentAssignmentForm>`, an
 
 ### Approvals
 
-`<WorkItemApprovals>` is the section of a work item where users ask others whether it may take a transition. The [README of the API](../README.md#approvals) has the rules. `?approval=<ID>` in the address leads to one request, also when its page of the list is not loaded: it then stands above the others. `?approvalFor=<status ID>` leads to the approval that the work item needs for that status: to the request that says how far it is, or to the form for a new one.
+`<WorkItemApprovals>` is the section of a work item where users ask others whether it may take a transition. The [API guide](../docs/api.md#approvals) has the rules. `?approval=<ID>` in the address leads to one request, also when its page of the list is not loaded: it then stands above the others. `?approvalFor=<status ID>` leads to the approval that the work item needs for that status: to the request that says how far it is, or to the form for a new one.
 
 - `useApprovalRequests()` holds the requests and reads them again with each answer about the work item, whose status decides who can do what, and after each `approvals` message. Send a change with its `change()`: after a refusal it loads the current state before it throws, so that the explanation stands beside that. `useApprovalCalls()` has the requests to the API.
 - `<ApprovalRequestCard>` shows one request with what it waits for and whose turn it is. It offers what `canDecide`, `canWithdraw` and `canResubmit` allow. `<ApprovalSteps>` shows the steps of any submission with every decision and reason, and `<ApprovalEarlierSubmissions>` loads the former ones. Each button in it names the request for readers of screens, because every card has the same ones.
 - `<ApprovalStepFields>` edits steps. It knows nothing about a work item: `offer` has the people and roles to choose from, and `known` the names of those who are no longer on offer. Give it the steps that were sent as `refused`, and what `findIncompleteSteps()` or `readApprovalStepProblems()` found in them as `problems`. Each error goes with the next edit of its step. A missing reviewer is marked at the people, or at the roles when there is nobody else to choose.
-- `<ApprovalStepsForm>` is the form around it for a new request, in `<ApprovalRequestForm>`, and for another submission, in `<ApprovalResubmission>`, which begins with the former steps. It takes the focus when it opens, because the button that opened it is gone. When the status changes while somebody writes a request, they choose the next status again and keep their steps. When the transition [requires an approval](../README.md#required-approvals), the form shows its steps with `<TransitionApproval>` instead of the editor and sends none, for both.
+- `<ApprovalStepsForm>` is the form around it for a new request, in `<ApprovalRequestForm>`, and for another submission, in `<ApprovalResubmission>`, which begins with the former steps. It takes the focus when it opens, because the button that opened it is gone. When the status changes while somebody writes a request, they choose the next status again and keep their steps. When the transition [requires an approval](../docs/api.md#required-approvals), the form shows its steps with `<TransitionApproval>` instead of the editor and sends none, for both.
 - An approval that ended without its reviewers shows why with `<ApprovalEnding>`, which names the changed fields that the user may view and counts the others. The same place tells when a transition used the approval up. `<ApprovalRequestCard>` also says what still ends an approval, and whether a role of the user allows the transition that it is for, because an approval is no permission.
 - `<RequiredApprovalLink>` leads there with `?approvalFor=` from wherever a status change was refused: the board, the spreadsheet, the edit of several work items and the page that checks a transition. In the open work item, `findSectionControls("approvals")` does it without an address.
 - `<ApprovalDecisionForm>` approves or rejects, on the work item as in the inbox. It sends the step that the user saw when they began to write a reason. The reason stays after a refusal, and when somebody else ends the turn of the user.
@@ -415,7 +415,7 @@ The menu of a comment assigns it to somebody, with `<CommentAssignmentForm>`, an
 
 ### Inbox
 
-`/atlas/inbox` has the notifications of the user in the workspace. The [README of the API](../README.md#inbox) says who gets which. Reading or clearing an entry changes no work. `<WorkItemFollowing>` on a work item and `<PageFollowing>` on a page let the user get the updates or stop them.
+`/atlas/inbox` has the notifications of the user in the workspace. The [API guide](../docs/api.md#inbox) says who gets which. Reading or clearing an entry changes no work. `<WorkItemFollowing>` on a work item and `<PageFollowing>` on a page let the user get the updates or stop them.
 
 - `?view=` names one of `INBOX_VIEWS` in `app/utils/inbox.ts`. Each tab is a link with the unread notifications of its view.
 - `useInbox()` holds the entries of the open view and follows the live connection. A change of the user's own shows at once, and then the list is read again, as long as it was. It sends `asOf` with each change of whole entries, so that nothing changes that the user has not seen. A work item or page that goes takes its entries away before the API is asked, and an answer from before that does not count.
@@ -428,7 +428,7 @@ To add a kind of notification, give it an icon in `INBOX_KINDS` in `app/utils/in
 
 #### Notification settings
 
-`/atlas/notification-settings` has how the user hears of events in the workspace. The inbox links to it, and so does the menu of the user while a workspace is open. The [README of the API](../README.md#notification-settings) says what each choice does.
+`/atlas/notification-settings` has how the user hears of events in the workspace. The inbox links to it, and so does the menu of the user while a workspace is open. The [API guide](../docs/api.md#notification-settings) says what each choice does.
 
 - `<NotificationWorkspaceForm>` holds the choices for the whole workspace with the times, and `<NotificationProjectForm>` those for one project. Each is saved on its own with `useRebasedEdit()`, and an edit stays when another device changes something meanwhile. Each channel of an event and each time of the quiet hours counts as a choice of its own.
 - In a project, `null` stands for an event that follows the workspace. The row then says so, with what counts there, and has no controls. A project without any choice of its own is only a draft in the page.
@@ -440,7 +440,7 @@ To add a group of events, add it to `NOTIFICATION_EVENTS` and `mapEvents()` in `
 
 #### Browser push
 
-`<BrowserPush>` in the notification settings turns push on in this browser, when the API has a [key for it](../README.md#browser-push). Only its button asks for the permission of the browser.
+`<BrowserPush>` in the notification settings turns push on in this browser, when the API has a [key for it](../docs/operations.md#browser-push). Only its button asks for the permission of the browser.
 
 - `$push`, from `app/utils/browserPush.ts`, keeps the subscription in line with the session. It notes in local storage who turned push on here last, without any credential. A sign-in of the same user subscribes again. A sign-out ends the subscription and closes the notifications that still show, and so does the sign-in of somebody else. What fails is tried again on the next return to the tab.
 - `public/push-worker.js` is the service worker. It shows messages and opens their source: in the window that already shows it, or else in a new one, because another page can hold unsaved edits. It has no cache and handles no requests. No build step touches it, so it is plain JavaScript.
@@ -448,7 +448,7 @@ To add a group of events, add it to `NOTIFICATION_EVENTS` and `mapEvents()` in `
 
 #### Reminders
 
-The user sets private reminders, and nobody else sees one. The [README of the API](../README.md#reminders) says when they arrive. Say in the interface that they are private and that no due date changes.
+The user sets private reminders, and nobody else sees one. The [API guide](../docs/api.md#reminders) says when they arrive. Say in the interface that they are private and that no due date changes.
 
 - `openReminder()` of `useReminderForm()` opens `<ReminderDialog>` over any page of a workspace. `source` is what a new reminder is about, a work item, a page or a comment, and `reminder` is one to change. Without either, it stands alone and needs a note. A work item, the menu of a comment, the view "Reminders" of the inbox and a command call it.
 - `useReminderSession()` holds the input and sends it. The time counts in the time zone of the preferences, or else that of the device, and the form names it. Whether a time is yet to come is up to the API, whose clock counts. A refusal keeps the input.
@@ -458,7 +458,7 @@ The user sets private reminders, and nobody else sees one. The [README of the AP
 
 ### My Work
 
-`/atlas/my-work` has the personal work of the user in the workspace, over all of its projects. The [README of the API](../README.md#my-work) says what is in each group. The page is `<WorkItemList>` with the place `{ inMyWork: true }`, so the filter, the order, the [saved views](#saved-views), the panel and the live updates are those of every list.
+`/atlas/my-work` has the personal work of the user in the workspace, over all of its projects. The [API guide](../docs/api.md#my-work) says what is in each group. The page is `<WorkItemList>` with the place `{ inMyWork: true }`, so the filter, the order, the [saved views](#saved-views), the panel and the live updates are those of every list.
 
 - `?work=` names one of `MY_WORK_GROUPS` in `app/utils/myWork.ts`, and without it the page begins with today. `myWork` is a part of the view, so a saved view keeps the group too. Views are always personal there, which `canShare` of `useOpenView()` says.
 - `MY_WORK_LAYOUTS` names the layouts on offer. Calendar changes dates by dragging, by touch and with the keyboard. In List the button in the column for the due date does that, and in Board the open card.
@@ -561,7 +561,7 @@ These parts are for every layout that shows work items over time:
 
 ### Recurring work items
 
-`/atlas/recurring-work-items` lists the schedules on which lists get new work items, for everybody with `recurring_work_item.manage` in the workspace or in one of its places. `/atlas/lists/<list ID>/recurring-work-items` has those of one list. The [README of the API](../README.md#recurring-work-items) has the rules.
+`/atlas/recurring-work-items` lists the schedules on which lists get new work items, for everybody with `recurring_work_item.manage` in the workspace or in one of its places. `/atlas/lists/<list ID>/recurring-work-items` has those of one list. The [API guide](../docs/api.md#recurring-work-items) has the rules.
 
 - `app/pages/[workspace]/recurring-work-items.vue` is the frame: it checks the permission and hands the tree to the pages below it. `[schedule].vue` loads one schedule for its page and its form. What belongs to a schedule besides is a section of `[schedule]/index.vue`.
 - `useRecurringWorkItemRequests()` holds every request, `useRecurringWorkItemErrors()` puts a refusal beside its field, and `useRecurringWorkItemRefusals()` explains the others.
@@ -655,7 +655,7 @@ Requirements and decisions about a transition read the same for a temporary and 
 
 ### Automation
 
-The workspace, each project, each folder and each list have a page `automation`, such as `/atlas/lists/<id>/automation`. Those with `automation.view` or `automation.manage` there find it in the navigation of the place. The [README of the API](../README.md#automation-rules) describes the rules themselves.
+The workspace, each project, each folder and each list have a page `automation`, such as `/atlas/lists/<id>/automation`. Those with `automation.view` or `automation.manage` there find it in the navigation of the place. The [API guide](../docs/api.md#automation-rules) describes the rules themselves.
 
 - `<AutomationRules>` is that page for any place: its own rules, those from above, and `<AutomationEventPreview>`, which says what each rule would do about an event of one work item. It offers the statuses of the list of that work item, and its answers go once a rule changes. A rule from above can be excluded from the open place there, and included again. One with `isHidden` says where it comes from and that its details are left out.
 - Every rule has its own page at `/atlas/automation/<id>`, wherever it belongs. `/atlas/automation/new` writes a new one, for the place that `?project=`, `?folder=` or `?list=` names. `useAutomationPlaces()` names these places, finds their addresses and says whether the user may manage rules there.
@@ -726,7 +726,7 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 
 #### The text of a page
 
-`<PageText>` shows and edits the text, which the API keeps as a Yjs document. The [README of the API](../README.md#writing-on-pages) explains the messages, refusals and close codes.
+`<PageText>` shows and edits the text, which the API keeps as a Yjs document. The [API guide](../docs/api.md#writing-on-pages) explains the messages, refusals and close codes.
 
 - `createPageSession()` in `app/utils/pageSession.ts` keeps the document of the tab in step with the API. It opens the connection again by itself, joins the keystrokes of 50 ms and has one edit on its way at a time. The document is the queue: after an interruption or a refusal, the next message carries everything that the API lacks. `hasUnsavedEdits` turns false only when the API says that the edits are stored.
 - That file, `pageProtocol.ts`, `pageAuthors.ts` and `pageExtensions.ts` import nothing from Vue or Nuxt, and name each other with `.ts`, as does `socketUpkeep.ts`, so Node.js runs them as they are. Keep it so: tests outside `web/` load them.
@@ -754,7 +754,7 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 
 #### Discussions of pages
 
-`<OpenPage>` holds the text and the discussion of a page. The discussion stands beside the text when both have room, and below it otherwise. A thread can be about a passage: a text that somebody selected. The [README of the API](../README.md#discussions-of-pages) says how it follows its text.
+`<OpenPage>` holds the text and the discussion of a page. The discussion stands beside the text when both have room, and below it otherwise. A thread can be about a passage: a text that somebody selected. The [API guide](../docs/api.md#discussions-of-pages) says how it follows its text.
 
 - `usePagePassages()` is all that the text and the discussion know of each other: which passages to mark, what the user is commenting on, and where to go in the text. It has no Yjs, because the text loads apart from the page.
 - `app/utils/pagePassages.ts` turns a selection into the anchor that the API takes (`findText()`, `toAnchor()`), and the `place` that it answers into positions of the editor (`toRange()`). Node.js can import it, as well as `pagePassageMarks.ts`.
@@ -769,7 +769,7 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 
 #### Exports of a page
 
-"Export as Markdown or PDF" in `useTreeActions()` opens `<PageExportForm>` for everybody who can open the page. `usePageExport()` does the work. The [README of the API](../README.md#exports-of-pages) lists what the files leave out, which the form sums up.
+"Export as Markdown or PDF" in `useTreeActions()` opens `<PageExportForm>` for everybody who can open the page. `usePageExport()` does the work. The [API guide](../docs/api.md#exports-of-pages) lists what the files leave out, which the form sums up.
 
 - The file comes through `$api` with the access token and stays in the memory of the tab until the browser saves it. Never link to the address of the export, which answers only with a token. `startDownload()` is for the signed links of attachments.
 - `receiveFile()` and `saveFile()` in `app/utils/fileDownload.ts` serve any reply of the API that is a file. `readFileName()` takes the name from `Content-Disposition`.
@@ -782,7 +782,7 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 
 #### Page versions
 
-`/atlas/pages/<id>/versions` lists the versions of a page, `versions/<id>` shows one and `versions/compare?from=<id>&to=<id>` compares two. Without `to`, the later state is the page as it is now. "Versions" in `useTreeActions()` leads there. `usePageVersions()` has the requests, `usePageVersionTexts()` the names and refusals, and `<PageVersionFrame>` the frame and rights of all three pages. The [README of the API](../README.md#page-versions) explains kinds, retention and refusals.
+`/atlas/pages/<id>/versions` lists the versions of a page, `versions/<id>` shows one and `versions/compare?from=<id>&to=<id>` compares two. Without `to`, the later state is the page as it is now. "Versions" in `useTreeActions()` leads there. `usePageVersions()` has the requests, `usePageVersionTexts()` the names and refusals, and `<PageVersionFrame>` the frame and rights of all three pages. The [API guide](../docs/api.md#page-versions) explains kinds, retention and refusals.
 
 - `<PageReading>` draws a text of a page that nobody edits: a version, and a comparison. It has the nodes of the editor, without Yjs. Give it the `references` of the reply, which say what this reader may know of everything in the text at that moment. Use it for any other stored text of a page, always as `<LazyPageReading>` where the editor is not loaded yet.
 - `mergeComparison()` in `app/utils/pageComparison.ts` puts both states into one text, with the places of the changes. `createPageChangeMarks()` draws these: each block gets a label, each piece of text a line below or through it and words for screen readers, and a former format or type stands beside it. Color is never the only sign. A section with a change inside is open, and a diagram with another source shows as that source.
@@ -907,7 +907,7 @@ pnpm serve:static 3000 # keeps running; use another terminal for the next comman
 pnpm test:e2e 'tests/[^/]+\.spec\.ts$'
 ```
 
-That runs the tests directly in `tests/`, which need `EMAIL_VERIFICATION_ENABLED=true` and [open registration](../README.md#admission). To run those in a directory, restart the API with the settings of its group in `../tests/browser/browser_test.go` and name the directory, such as `pnpm test:e2e verification-off`.
+That runs the tests directly in `tests/`, which need `EMAIL_VERIFICATION_ENABLED=true` and [open registration](../docs/api.md#admission). To run those in a directory, restart the API with the settings of its group in `../tests/browser/browser_test.go` and name the directory, such as `pnpm test:e2e verification-off`.
 
 Tests share the administrator and the admission policy and must not change them, except as above. `tests/support/accounts.ts` creates an account for one test, and `tests/support/mail.ts` finds the links it was sent.
 

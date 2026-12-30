@@ -2,7 +2,7 @@ import * as decoding from "lib0/decoding";
 import * as encoding from "lib0/encoding";
 
 /*
- * The messages of the connection to an open page. README.md of the API, "Writing on pages", explains them.
+ * The messages of the connection to an open page. docs/api.md, "Writing on pages", explains them.
  * This file and the others of the session import nothing from Vue or Nuxt, so that Node.js can run them too.
  */
 

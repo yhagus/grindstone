@@ -13,7 +13,7 @@ import (
 )
 
 // The messages are those of y-websocket, with the authentication and the acknowledgement of
-// Hocuspocus. README.md describes them for clients.
+// Hocuspocus. docs/api.md describes them for clients.
 
 // ErrMalformed is wrapped by the error for a message without a meaning.
 var ErrMalformed = errors.New("malformed message")

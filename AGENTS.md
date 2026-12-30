@@ -2,7 +2,8 @@
 
 A Go service on Kratos v3, module `grindstone`. It serves HTTP and stores data in
 PostgreSQL through GORM. Redis holds revocations, throttles, cache and jobs.
-`README.md` documents setup, every setting and operations.
+`README.md` introduces the project. `docs/development.md` covers setup and tests, `docs/api.md` what the
+operations do, and `docs/operations.md` every setting and operations.
 
 ## Structure
 
@@ -60,9 +61,9 @@ changes. Run the database commands in `app`. Tests, checks and generators run on
 - Mail: record it in the outbox within the transaction of the change that causes it, as
   `biz.AccountUsecase` does. Workers send it.
 - Live updates: `internal/data/recording.go` announces each committed write to open views. A table that
-  `tableEffects` there does not list makes them read everything again. See `README.md`, "Live updates".
+  `tableEffects` there does not list makes them read everything again. See `docs/api.md`, "Live updates".
 - Tests: every change of behavior needs a feature test through a public entry point, with expected
-  values written as literals. See `README.md`, "Reviewing tests".
+  values written as literals. See `docs/development.md`, "Reviewing tests".
 
 ## Web application
 

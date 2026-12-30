@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -130,7 +131,7 @@ func (uc AnalyticsUsecase) Dashboard(ctx context.Context, actor Actor, workspace
 
 // EvaluateWidget rechecks the audience and the source in the caller's snapshot.
 // The private query is for internal use by the export worker and download checks.
-func EvaluateWidget(ctx context.Context, r AnalyticsReader, actor Actor, workspaceID, dashboardID, widgetID string) (SavedReport, AnalyticsResult, error) {
+func EvaluateWidget(ctx context.Context, r AnalyticsReader, actor Actor, workspaceID, dashboardID, widgetID string, at time.Time) (SavedReport, AnalyticsResult, error) {
 	d, err := reachDashboard(ctx, r, actor, workspaceID, dashboardID)
 	if err != nil {
 		return SavedReport{}, AnalyticsResult{}, err
@@ -139,7 +140,7 @@ func EvaluateWidget(ctx context.Context, r AnalyticsReader, actor Actor, workspa
 		if w.ID != strings.ToLower(widgetID) {
 			continue
 		}
-		result, err := EvaluateReport(ctx, r, actor, d.WorkspaceID, w.Query)
+		result, err := evaluateReportAt(ctx, r, actor, d.WorkspaceID, w.Query, at)
 		if err != nil {
 			return SavedReport{}, AnalyticsResult{}, err
 		}

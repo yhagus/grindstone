@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { asUser, createUser } from "./support/accounts";
+import { saveFile } from "./support/attachments";
 import { apiUrl } from "./support/environment";
 import { DESKTOP, PHONE } from "./support/navigation";
 import { planWork } from "./support/projects";
@@ -29,6 +30,10 @@ const languages = [
     details: "Supporting work items",
     ten: "10 work items",
     seven: "7 work items",
+    export: "Export report",
+    file: "Create file",
+    download: "Download",
+    ready: "Ready",
     six: "6 work items",
   },
   {
@@ -51,6 +56,10 @@ const languages = [
     details: "Item kerja pendukung",
     ten: "10 item kerja",
     seven: "7 item kerja",
+    export: "Ekspor laporan",
+    file: "Buat file",
+    download: "Unduh",
+    ready: "Siap",
     six: "6 item kerja",
   },
 ] as const;
@@ -69,6 +78,7 @@ for (const text of languages) {
       await addMemberWith(request, workspace, owner, reader, [
         "folder.view",
         "work_item.view",
+        "work_item.export",
         { permission: "work_item.view_field", condition: "ALL", target: "due_date" },
       ]);
       const hidden = await createRole(request, workspace, owner, "No access");
@@ -182,6 +192,28 @@ for (const text of languages) {
         await expect(links).toHaveCount(7);
         await expect(links.last()).toHaveText("DUE-7: Kirim 日本語");
         await expect(peer.getByText(/Private [ABC]/)).toHaveCount(0);
+        await widget.getByRole("button", { name: text.export }).click();
+        const files = peer.getByRole("dialog", { name: text.export });
+        await files.getByRole("button", { name: text.file }).click();
+        await expect(files.getByText(text.ready, { exact: true })).toBeVisible({ timeout: 30_000 });
+        const csv = await saveFile(
+          peer,
+          files.getByRole("button", { name: new RegExp(text.download) }),
+        );
+        expect(csv.name).toMatch(/^reports-.*\.csv$/);
+        expect(csv.bytes.toString()).toContain("Total,7");
+        expect(csv.bytes.toString().match(/DUE-\d+/g)).toEqual([
+          "DUE-1",
+          "DUE-2",
+          "DUE-3",
+          "DUE-4",
+          "DUE-5",
+          "DUE-6",
+          "DUE-7",
+        ]);
+        expect(csv.bytes.toString()).toContain("Kirim 日本語");
+        expect(csv.bytes.toString()).not.toContain("Private");
+        await peer.keyboard.press("Escape");
         await assignRoles(request, workspace, owner, reader, [hidden], extra.id);
         await expect(widget.getByRole("heading", { name: text.six })).toBeVisible();
         await expect(links).toHaveCount(6);

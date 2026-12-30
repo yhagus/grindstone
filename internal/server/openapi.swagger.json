@@ -11394,6 +11394,266 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/report-exports": {
+      "get": {
+        "description": "Lists your unexpired report exports, newest first. Requires work_item.export in the workspace.",
+        "operationId": "FileExportService_ListReportExports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListFileExportsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      },
+      "post": {
+        "description": "Queues your saved report (reportId) or an accessible widget (dashboardId and widgetId). Requires work_item.export. Evaluates current viewer permissions at generation.",
+        "operationId": "FileExportService_CreateReportExport",
+        "responses": {
+          "201": {
+            "description": "The report was accepted.",
+            "schema": {
+              "$ref": "#/definitions/v1FileExportView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileExportServiceCreateReportExportBody"
+            }
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/report-exports/{exportId}/download-link": {
+      "post": {
+        "description": "Rechecks work_item.export, source access and the result before issuing a private 60-second link. Returns 409 EXPORT_OUTDATED if the file no longer matches.",
+        "operationId": "FileExportService_CreateReportDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "exportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/report-schedules": {
+      "get": {
+        "description": "Lists your personal schedules in this workspace.",
+        "operationId": "FileExportService_ListReportSchedules",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListReportSchedulesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      },
+      "post": {
+        "description": "Schedules your saved report (reportId) or an accessible widget (dashboardId and widgetId). Requires work_item.export. Weekly needs a weekday. Your preferred time zone wins over the device timeZone.",
+        "operationId": "FileExportService_CreateReportSchedule",
+        "responses": {
+          "201": {
+            "description": "The schedule was created.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportScheduleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileExportServiceCreateReportScheduleBody"
+            }
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/report-schedules/{scheduleId}": {
+      "delete": {
+        "description": "Stops future runs. Files already requested stay in your history.",
+        "operationId": "FileExportService_DeleteReportSchedule",
+        "responses": {
+          "204": {
+            "description": "The schedule was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      },
+      "patch": {
+        "description": "Pauses or resumes your schedule. A resumed schedule starts at the next occurrence.",
+        "operationId": "FileExportService_UpdateReportSchedule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportScheduleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileExportServiceUpdateReportScheduleBody"
+            }
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/reporting-dashboards": {
       "get": {
         "operationId": "ReportingDashboardService_ListDashboards",
@@ -19462,6 +19722,89 @@
         "defaultValue"
       ]
     },
+    "FileExportServiceCreateReportExportBody": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "pdf"
+          ]
+        },
+        "reportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dashboardId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgetId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "format"
+      ]
+    },
+    "FileExportServiceCreateReportScheduleBody": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "pdf"
+          ]
+        },
+        "reportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dashboardId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "frequency": {
+          "type": "string",
+          "enum": [
+            "daily",
+            "weekly"
+          ]
+        },
+        "weekday": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday"
+          ]
+        },
+        "timeOfDay": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "frequency",
+        "timeOfDay"
+      ]
+    },
     "FileExportServiceCreateWorkItemExportBody": {
       "type": "object",
       "properties": {
@@ -19522,6 +19865,17 @@
       },
       "required": [
         "format"
+      ]
+    },
+    "FileExportServiceUpdateReportScheduleBody": {
+      "type": "object",
+      "properties": {
+        "paused": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "paused"
       ]
     },
     "GetDiagnosticsResponseFiles": {
@@ -27778,7 +28132,8 @@
           "enum": [
             "csv",
             "xlsx",
-            "json"
+            "json",
+            "pdf"
           ]
         },
         "state": {
@@ -27812,6 +28167,22 @@
         "expiresAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "reportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dashboardId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "scheduleId": {
+          "type": "string",
+          "format": "uuid"
         }
       },
       "required": [
@@ -29570,6 +29941,21 @@
       },
       "required": [
         "items"
+      ]
+    },
+    "v1ListReportSchedulesResponse": {
+      "type": "object",
+      "properties": {
+        "schedules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportScheduleView"
+          }
+        }
+      },
+      "required": [
+        "schedules"
       ]
     },
     "v1ListReportsResponse": {
@@ -32914,6 +33300,75 @@
       },
       "required": [
         "measure"
+      ]
+    },
+    "v1ReportScheduleView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "pdf"
+          ]
+        },
+        "reportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dashboardId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "frequency": {
+          "type": "string",
+          "enum": [
+            "daily",
+            "weekly"
+          ]
+        },
+        "weekday": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday"
+          ]
+        },
+        "timeOfDay": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "nextAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "format",
+        "frequency",
+        "timeOfDay",
+        "timeZone",
+        "paused"
       ]
     },
     "v1ReportSummary": {

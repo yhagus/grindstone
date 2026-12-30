@@ -4,6 +4,7 @@ import { analyticsMessages } from "~/messages/analytics";
 import { reportingDashboardMessages } from "~/messages/reportingDashboards";
 
 const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] }>();
+const { can } = useWorkspacePermissions(() => props.workspace);
 const messages = useMessages(analyticsMessages);
 const dashboards = useMessages(reportingDashboardMessages);
 const route = useRoute();
@@ -78,6 +79,7 @@ useHead({ title: () => (dashboard.value ? dashboards.value.title : messages.valu
       :key="dashboard"
       :workspace-id="workspace.id"
       :workspace-slug="workspace.slug"
+      :can-export="can('work_item.export')"
       :dashboard-id="dashboard"
       :projects="shareableProjects"
     />
@@ -89,6 +91,7 @@ useHead({ title: () => (dashboard.value ? dashboards.value.title : messages.valu
         :key="reportId"
         :workspace-id="workspace.id"
         :workspace-slug="workspace.slug"
+        :can-export="can('work_item.export')"
         :report-id="reportId"
         :projects="projects"
       />

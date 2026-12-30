@@ -19,6 +19,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	FileExportService_ListReportSchedules_FullMethodName        = "/api.workspace.v1.FileExportService/ListReportSchedules"
+	FileExportService_CreateReportSchedule_FullMethodName       = "/api.workspace.v1.FileExportService/CreateReportSchedule"
+	FileExportService_UpdateReportSchedule_FullMethodName       = "/api.workspace.v1.FileExportService/UpdateReportSchedule"
+	FileExportService_DeleteReportSchedule_FullMethodName       = "/api.workspace.v1.FileExportService/DeleteReportSchedule"
+	FileExportService_ListReportExports_FullMethodName          = "/api.workspace.v1.FileExportService/ListReportExports"
+	FileExportService_CreateReportExport_FullMethodName         = "/api.workspace.v1.FileExportService/CreateReportExport"
+	FileExportService_CreateReportDownloadLink_FullMethodName   = "/api.workspace.v1.FileExportService/CreateReportDownloadLink"
 	FileExportService_ListAuditExports_FullMethodName           = "/api.workspace.v1.FileExportService/ListAuditExports"
 	FileExportService_CreateAuditExport_FullMethodName          = "/api.workspace.v1.FileExportService/CreateAuditExport"
 	FileExportService_CreateAuditDownloadLink_FullMethodName    = "/api.workspace.v1.FileExportService/CreateAuditDownloadLink"
@@ -33,6 +40,13 @@ const (
 //
 // FileExportService prepares private files for the person who asks.
 type FileExportServiceClient interface {
+	ListReportSchedules(ctx context.Context, in *ListReportSchedulesRequest, opts ...grpc.CallOption) (*ListReportSchedulesResponse, error)
+	CreateReportSchedule(ctx context.Context, in *CreateReportScheduleRequest, opts ...grpc.CallOption) (*ReportScheduleView, error)
+	UpdateReportSchedule(ctx context.Context, in *UpdateReportScheduleRequest, opts ...grpc.CallOption) (*ReportScheduleView, error)
+	DeleteReportSchedule(ctx context.Context, in *DeleteReportScheduleRequest, opts ...grpc.CallOption) (*DeleteReportScheduleResponse, error)
+	ListReportExports(ctx context.Context, in *ListReportExportsRequest, opts ...grpc.CallOption) (*ListFileExportsResponse, error)
+	CreateReportExport(ctx context.Context, in *CreateReportExportRequest, opts ...grpc.CallOption) (*FileExportView, error)
+	CreateReportDownloadLink(ctx context.Context, in *CreateReportDownloadLinkRequest, opts ...grpc.CallOption) (*AttachmentDownload, error)
 	ListAuditExports(ctx context.Context, in *ListAuditExportsRequest, opts ...grpc.CallOption) (*ListFileExportsResponse, error)
 	CreateAuditExport(ctx context.Context, in *CreateAuditExportRequest, opts ...grpc.CallOption) (*FileExportView, error)
 	CreateAuditDownloadLink(ctx context.Context, in *CreateAuditDownloadLinkRequest, opts ...grpc.CallOption) (*AttachmentDownload, error)
@@ -47,6 +61,76 @@ type fileExportServiceClient struct {
 
 func NewFileExportServiceClient(cc grpc.ClientConnInterface) FileExportServiceClient {
 	return &fileExportServiceClient{cc}
+}
+
+func (c *fileExportServiceClient) ListReportSchedules(ctx context.Context, in *ListReportSchedulesRequest, opts ...grpc.CallOption) (*ListReportSchedulesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListReportSchedulesResponse)
+	err := c.cc.Invoke(ctx, FileExportService_ListReportSchedules_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *fileExportServiceClient) CreateReportSchedule(ctx context.Context, in *CreateReportScheduleRequest, opts ...grpc.CallOption) (*ReportScheduleView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportScheduleView)
+	err := c.cc.Invoke(ctx, FileExportService_CreateReportSchedule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *fileExportServiceClient) UpdateReportSchedule(ctx context.Context, in *UpdateReportScheduleRequest, opts ...grpc.CallOption) (*ReportScheduleView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportScheduleView)
+	err := c.cc.Invoke(ctx, FileExportService_UpdateReportSchedule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *fileExportServiceClient) DeleteReportSchedule(ctx context.Context, in *DeleteReportScheduleRequest, opts ...grpc.CallOption) (*DeleteReportScheduleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteReportScheduleResponse)
+	err := c.cc.Invoke(ctx, FileExportService_DeleteReportSchedule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *fileExportServiceClient) ListReportExports(ctx context.Context, in *ListReportExportsRequest, opts ...grpc.CallOption) (*ListFileExportsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListFileExportsResponse)
+	err := c.cc.Invoke(ctx, FileExportService_ListReportExports_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *fileExportServiceClient) CreateReportExport(ctx context.Context, in *CreateReportExportRequest, opts ...grpc.CallOption) (*FileExportView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FileExportView)
+	err := c.cc.Invoke(ctx, FileExportService_CreateReportExport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *fileExportServiceClient) CreateReportDownloadLink(ctx context.Context, in *CreateReportDownloadLinkRequest, opts ...grpc.CallOption) (*AttachmentDownload, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AttachmentDownload)
+	err := c.cc.Invoke(ctx, FileExportService_CreateReportDownloadLink_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *fileExportServiceClient) ListAuditExports(ctx context.Context, in *ListAuditExportsRequest, opts ...grpc.CallOption) (*ListFileExportsResponse, error) {
@@ -115,6 +199,13 @@ func (c *fileExportServiceClient) CreateWorkItemDownloadLink(ctx context.Context
 //
 // FileExportService prepares private files for the person who asks.
 type FileExportServiceServer interface {
+	ListReportSchedules(context.Context, *ListReportSchedulesRequest) (*ListReportSchedulesResponse, error)
+	CreateReportSchedule(context.Context, *CreateReportScheduleRequest) (*ReportScheduleView, error)
+	UpdateReportSchedule(context.Context, *UpdateReportScheduleRequest) (*ReportScheduleView, error)
+	DeleteReportSchedule(context.Context, *DeleteReportScheduleRequest) (*DeleteReportScheduleResponse, error)
+	ListReportExports(context.Context, *ListReportExportsRequest) (*ListFileExportsResponse, error)
+	CreateReportExport(context.Context, *CreateReportExportRequest) (*FileExportView, error)
+	CreateReportDownloadLink(context.Context, *CreateReportDownloadLinkRequest) (*AttachmentDownload, error)
 	ListAuditExports(context.Context, *ListAuditExportsRequest) (*ListFileExportsResponse, error)
 	CreateAuditExport(context.Context, *CreateAuditExportRequest) (*FileExportView, error)
 	CreateAuditDownloadLink(context.Context, *CreateAuditDownloadLinkRequest) (*AttachmentDownload, error)
@@ -131,6 +222,27 @@ type FileExportServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedFileExportServiceServer struct{}
 
+func (UnimplementedFileExportServiceServer) ListReportSchedules(context.Context, *ListReportSchedulesRequest) (*ListReportSchedulesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListReportSchedules not implemented")
+}
+func (UnimplementedFileExportServiceServer) CreateReportSchedule(context.Context, *CreateReportScheduleRequest) (*ReportScheduleView, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateReportSchedule not implemented")
+}
+func (UnimplementedFileExportServiceServer) UpdateReportSchedule(context.Context, *UpdateReportScheduleRequest) (*ReportScheduleView, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateReportSchedule not implemented")
+}
+func (UnimplementedFileExportServiceServer) DeleteReportSchedule(context.Context, *DeleteReportScheduleRequest) (*DeleteReportScheduleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteReportSchedule not implemented")
+}
+func (UnimplementedFileExportServiceServer) ListReportExports(context.Context, *ListReportExportsRequest) (*ListFileExportsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListReportExports not implemented")
+}
+func (UnimplementedFileExportServiceServer) CreateReportExport(context.Context, *CreateReportExportRequest) (*FileExportView, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateReportExport not implemented")
+}
+func (UnimplementedFileExportServiceServer) CreateReportDownloadLink(context.Context, *CreateReportDownloadLinkRequest) (*AttachmentDownload, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateReportDownloadLink not implemented")
+}
 func (UnimplementedFileExportServiceServer) ListAuditExports(context.Context, *ListAuditExportsRequest) (*ListFileExportsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAuditExports not implemented")
 }
@@ -168,6 +280,132 @@ func RegisterFileExportServiceServer(s grpc.ServiceRegistrar, srv FileExportServ
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&FileExportService_ServiceDesc, srv)
+}
+
+func _FileExportService_ListReportSchedules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListReportSchedulesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileExportServiceServer).ListReportSchedules(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileExportService_ListReportSchedules_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileExportServiceServer).ListReportSchedules(ctx, req.(*ListReportSchedulesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _FileExportService_CreateReportSchedule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateReportScheduleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileExportServiceServer).CreateReportSchedule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileExportService_CreateReportSchedule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileExportServiceServer).CreateReportSchedule(ctx, req.(*CreateReportScheduleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _FileExportService_UpdateReportSchedule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateReportScheduleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileExportServiceServer).UpdateReportSchedule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileExportService_UpdateReportSchedule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileExportServiceServer).UpdateReportSchedule(ctx, req.(*UpdateReportScheduleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _FileExportService_DeleteReportSchedule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteReportScheduleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileExportServiceServer).DeleteReportSchedule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileExportService_DeleteReportSchedule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileExportServiceServer).DeleteReportSchedule(ctx, req.(*DeleteReportScheduleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _FileExportService_ListReportExports_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListReportExportsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileExportServiceServer).ListReportExports(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileExportService_ListReportExports_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileExportServiceServer).ListReportExports(ctx, req.(*ListReportExportsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _FileExportService_CreateReportExport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateReportExportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileExportServiceServer).CreateReportExport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileExportService_CreateReportExport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileExportServiceServer).CreateReportExport(ctx, req.(*CreateReportExportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _FileExportService_CreateReportDownloadLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateReportDownloadLinkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileExportServiceServer).CreateReportDownloadLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileExportService_CreateReportDownloadLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileExportServiceServer).CreateReportDownloadLink(ctx, req.(*CreateReportDownloadLinkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _FileExportService_ListAuditExports_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -285,6 +523,34 @@ var FileExportService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "api.workspace.v1.FileExportService",
 	HandlerType: (*FileExportServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListReportSchedules",
+			Handler:    _FileExportService_ListReportSchedules_Handler,
+		},
+		{
+			MethodName: "CreateReportSchedule",
+			Handler:    _FileExportService_CreateReportSchedule_Handler,
+		},
+		{
+			MethodName: "UpdateReportSchedule",
+			Handler:    _FileExportService_UpdateReportSchedule_Handler,
+		},
+		{
+			MethodName: "DeleteReportSchedule",
+			Handler:    _FileExportService_DeleteReportSchedule_Handler,
+		},
+		{
+			MethodName: "ListReportExports",
+			Handler:    _FileExportService_ListReportExports_Handler,
+		},
+		{
+			MethodName: "CreateReportExport",
+			Handler:    _FileExportService_CreateReportExport_Handler,
+		},
+		{
+			MethodName: "CreateReportDownloadLink",
+			Handler:    _FileExportService_CreateReportDownloadLink_Handler,
+		},
 		{
 			MethodName: "ListAuditExports",
 			Handler:    _FileExportService_ListAuditExports_Handler,

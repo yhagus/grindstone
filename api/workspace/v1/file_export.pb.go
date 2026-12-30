@@ -35,6 +35,10 @@ type FileExportView struct {
 	GeneratedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=generated_at,json=generatedAt,proto3,oneof" json:"generated_at,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ReportId      *string                `protobuf:"bytes,9,opt,name=report_id,json=reportId,proto3,oneof" json:"report_id,omitempty"`
+	DashboardId   *string                `protobuf:"bytes,10,opt,name=dashboard_id,json=dashboardId,proto3,oneof" json:"dashboard_id,omitempty"`
+	WidgetId      *string                `protobuf:"bytes,11,opt,name=widget_id,json=widgetId,proto3,oneof" json:"widget_id,omitempty"`
+	ScheduleId    *string                `protobuf:"bytes,12,opt,name=schedule_id,json=scheduleId,proto3,oneof" json:"schedule_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -125,6 +129,34 @@ func (x *FileExportView) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *FileExportView) GetReportId() string {
+	if x != nil && x.ReportId != nil {
+		return *x.ReportId
+	}
+	return ""
+}
+
+func (x *FileExportView) GetDashboardId() string {
+	if x != nil && x.DashboardId != nil {
+		return *x.DashboardId
+	}
+	return ""
+}
+
+func (x *FileExportView) GetWidgetId() string {
+	if x != nil && x.WidgetId != nil {
+		return *x.WidgetId
+	}
+	return ""
+}
+
+func (x *FileExportView) GetScheduleId() string {
+	if x != nil && x.ScheduleId != nil {
+		return *x.ScheduleId
+	}
+	return ""
+}
+
 type ListFileExportsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*FileExportView      `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
@@ -169,6 +201,646 @@ func (x *ListFileExportsResponse) GetItems() []*FileExportView {
 	return nil
 }
 
+type ReportScheduleView struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Format        string                 `protobuf:"bytes,2,opt,name=format,proto3" json:"format,omitempty"`
+	ReportId      *string                `protobuf:"bytes,3,opt,name=report_id,json=reportId,proto3,oneof" json:"report_id,omitempty"`
+	DashboardId   *string                `protobuf:"bytes,4,opt,name=dashboard_id,json=dashboardId,proto3,oneof" json:"dashboard_id,omitempty"`
+	WidgetId      *string                `protobuf:"bytes,5,opt,name=widget_id,json=widgetId,proto3,oneof" json:"widget_id,omitempty"`
+	Frequency     string                 `protobuf:"bytes,6,opt,name=frequency,proto3" json:"frequency,omitempty"`
+	Weekday       *string                `protobuf:"bytes,7,opt,name=weekday,proto3,oneof" json:"weekday,omitempty"`
+	TimeOfDay     string                 `protobuf:"bytes,8,opt,name=time_of_day,json=timeOfDay,proto3" json:"time_of_day,omitempty"`
+	TimeZone      string                 `protobuf:"bytes,9,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	Paused        bool                   `protobuf:"varint,10,opt,name=paused,proto3" json:"paused,omitempty"`
+	NextAt        *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=next_at,json=nextAt,proto3,oneof" json:"next_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportScheduleView) Reset() {
+	*x = ReportScheduleView{}
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportScheduleView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportScheduleView) ProtoMessage() {}
+
+func (x *ReportScheduleView) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportScheduleView.ProtoReflect.Descriptor instead.
+func (*ReportScheduleView) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReportScheduleView) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReportScheduleView) GetFormat() string {
+	if x != nil {
+		return x.Format
+	}
+	return ""
+}
+
+func (x *ReportScheduleView) GetReportId() string {
+	if x != nil && x.ReportId != nil {
+		return *x.ReportId
+	}
+	return ""
+}
+
+func (x *ReportScheduleView) GetDashboardId() string {
+	if x != nil && x.DashboardId != nil {
+		return *x.DashboardId
+	}
+	return ""
+}
+
+func (x *ReportScheduleView) GetWidgetId() string {
+	if x != nil && x.WidgetId != nil {
+		return *x.WidgetId
+	}
+	return ""
+}
+
+func (x *ReportScheduleView) GetFrequency() string {
+	if x != nil {
+		return x.Frequency
+	}
+	return ""
+}
+
+func (x *ReportScheduleView) GetWeekday() string {
+	if x != nil && x.Weekday != nil {
+		return *x.Weekday
+	}
+	return ""
+}
+
+func (x *ReportScheduleView) GetTimeOfDay() string {
+	if x != nil {
+		return x.TimeOfDay
+	}
+	return ""
+}
+
+func (x *ReportScheduleView) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+func (x *ReportScheduleView) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
+func (x *ReportScheduleView) GetNextAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NextAt
+	}
+	return nil
+}
+
+type ListReportSchedulesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReportSchedulesRequest) Reset() {
+	*x = ListReportSchedulesRequest{}
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReportSchedulesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReportSchedulesRequest) ProtoMessage() {}
+
+func (x *ListReportSchedulesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReportSchedulesRequest.ProtoReflect.Descriptor instead.
+func (*ListReportSchedulesRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListReportSchedulesRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type ListReportSchedulesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Schedules     []*ReportScheduleView  `protobuf:"bytes,1,rep,name=schedules,proto3" json:"schedules,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReportSchedulesResponse) Reset() {
+	*x = ListReportSchedulesResponse{}
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReportSchedulesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReportSchedulesResponse) ProtoMessage() {}
+
+func (x *ListReportSchedulesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReportSchedulesResponse.ProtoReflect.Descriptor instead.
+func (*ListReportSchedulesResponse) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListReportSchedulesResponse) GetSchedules() []*ReportScheduleView {
+	if x != nil {
+		return x.Schedules
+	}
+	return nil
+}
+
+type CreateReportScheduleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Format        string                 `protobuf:"bytes,2,opt,name=format,proto3" json:"format,omitempty"`
+	ReportId      *string                `protobuf:"bytes,3,opt,name=report_id,json=reportId,proto3,oneof" json:"report_id,omitempty"`
+	DashboardId   *string                `protobuf:"bytes,4,opt,name=dashboard_id,json=dashboardId,proto3,oneof" json:"dashboard_id,omitempty"`
+	WidgetId      *string                `protobuf:"bytes,5,opt,name=widget_id,json=widgetId,proto3,oneof" json:"widget_id,omitempty"`
+	Frequency     string                 `protobuf:"bytes,6,opt,name=frequency,proto3" json:"frequency,omitempty"`
+	Weekday       *string                `protobuf:"bytes,7,opt,name=weekday,proto3,oneof" json:"weekday,omitempty"`
+	TimeOfDay     string                 `protobuf:"bytes,8,opt,name=time_of_day,json=timeOfDay,proto3" json:"time_of_day,omitempty"`
+	TimeZone      *string                `protobuf:"bytes,9,opt,name=time_zone,json=timeZone,proto3,oneof" json:"time_zone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateReportScheduleRequest) Reset() {
+	*x = CreateReportScheduleRequest{}
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateReportScheduleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateReportScheduleRequest) ProtoMessage() {}
+
+func (x *CreateReportScheduleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateReportScheduleRequest.ProtoReflect.Descriptor instead.
+func (*CreateReportScheduleRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CreateReportScheduleRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CreateReportScheduleRequest) GetFormat() string {
+	if x != nil {
+		return x.Format
+	}
+	return ""
+}
+
+func (x *CreateReportScheduleRequest) GetReportId() string {
+	if x != nil && x.ReportId != nil {
+		return *x.ReportId
+	}
+	return ""
+}
+
+func (x *CreateReportScheduleRequest) GetDashboardId() string {
+	if x != nil && x.DashboardId != nil {
+		return *x.DashboardId
+	}
+	return ""
+}
+
+func (x *CreateReportScheduleRequest) GetWidgetId() string {
+	if x != nil && x.WidgetId != nil {
+		return *x.WidgetId
+	}
+	return ""
+}
+
+func (x *CreateReportScheduleRequest) GetFrequency() string {
+	if x != nil {
+		return x.Frequency
+	}
+	return ""
+}
+
+func (x *CreateReportScheduleRequest) GetWeekday() string {
+	if x != nil && x.Weekday != nil {
+		return *x.Weekday
+	}
+	return ""
+}
+
+func (x *CreateReportScheduleRequest) GetTimeOfDay() string {
+	if x != nil {
+		return x.TimeOfDay
+	}
+	return ""
+}
+
+func (x *CreateReportScheduleRequest) GetTimeZone() string {
+	if x != nil && x.TimeZone != nil {
+		return *x.TimeZone
+	}
+	return ""
+}
+
+type UpdateReportScheduleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ScheduleId    string                 `protobuf:"bytes,2,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
+	Paused        *bool                  `protobuf:"varint,3,opt,name=paused,proto3,oneof" json:"paused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateReportScheduleRequest) Reset() {
+	*x = UpdateReportScheduleRequest{}
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateReportScheduleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateReportScheduleRequest) ProtoMessage() {}
+
+func (x *UpdateReportScheduleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateReportScheduleRequest.ProtoReflect.Descriptor instead.
+func (*UpdateReportScheduleRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UpdateReportScheduleRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *UpdateReportScheduleRequest) GetScheduleId() string {
+	if x != nil {
+		return x.ScheduleId
+	}
+	return ""
+}
+
+func (x *UpdateReportScheduleRequest) GetPaused() bool {
+	if x != nil && x.Paused != nil {
+		return *x.Paused
+	}
+	return false
+}
+
+type DeleteReportScheduleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ScheduleId    string                 `protobuf:"bytes,2,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteReportScheduleRequest) Reset() {
+	*x = DeleteReportScheduleRequest{}
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteReportScheduleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteReportScheduleRequest) ProtoMessage() {}
+
+func (x *DeleteReportScheduleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteReportScheduleRequest.ProtoReflect.Descriptor instead.
+func (*DeleteReportScheduleRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *DeleteReportScheduleRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *DeleteReportScheduleRequest) GetScheduleId() string {
+	if x != nil {
+		return x.ScheduleId
+	}
+	return ""
+}
+
+type DeleteReportScheduleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteReportScheduleResponse) Reset() {
+	*x = DeleteReportScheduleResponse{}
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteReportScheduleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteReportScheduleResponse) ProtoMessage() {}
+
+func (x *DeleteReportScheduleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteReportScheduleResponse.ProtoReflect.Descriptor instead.
+func (*DeleteReportScheduleResponse) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{8}
+}
+
+type ListReportExportsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReportExportsRequest) Reset() {
+	*x = ListReportExportsRequest{}
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReportExportsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReportExportsRequest) ProtoMessage() {}
+
+func (x *ListReportExportsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReportExportsRequest.ProtoReflect.Descriptor instead.
+func (*ListReportExportsRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ListReportExportsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type CreateReportExportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Format        string                 `protobuf:"bytes,2,opt,name=format,proto3" json:"format,omitempty"`
+	ReportId      *string                `protobuf:"bytes,3,opt,name=report_id,json=reportId,proto3,oneof" json:"report_id,omitempty"`
+	DashboardId   *string                `protobuf:"bytes,4,opt,name=dashboard_id,json=dashboardId,proto3,oneof" json:"dashboard_id,omitempty"`
+	WidgetId      *string                `protobuf:"bytes,5,opt,name=widget_id,json=widgetId,proto3,oneof" json:"widget_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateReportExportRequest) Reset() {
+	*x = CreateReportExportRequest{}
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateReportExportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateReportExportRequest) ProtoMessage() {}
+
+func (x *CreateReportExportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateReportExportRequest.ProtoReflect.Descriptor instead.
+func (*CreateReportExportRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *CreateReportExportRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CreateReportExportRequest) GetFormat() string {
+	if x != nil {
+		return x.Format
+	}
+	return ""
+}
+
+func (x *CreateReportExportRequest) GetReportId() string {
+	if x != nil && x.ReportId != nil {
+		return *x.ReportId
+	}
+	return ""
+}
+
+func (x *CreateReportExportRequest) GetDashboardId() string {
+	if x != nil && x.DashboardId != nil {
+		return *x.DashboardId
+	}
+	return ""
+}
+
+func (x *CreateReportExportRequest) GetWidgetId() string {
+	if x != nil && x.WidgetId != nil {
+		return *x.WidgetId
+	}
+	return ""
+}
+
+type CreateReportDownloadLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ExportId      string                 `protobuf:"bytes,2,opt,name=export_id,json=exportId,proto3" json:"export_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateReportDownloadLinkRequest) Reset() {
+	*x = CreateReportDownloadLinkRequest{}
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateReportDownloadLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateReportDownloadLinkRequest) ProtoMessage() {}
+
+func (x *CreateReportDownloadLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateReportDownloadLinkRequest.ProtoReflect.Descriptor instead.
+func (*CreateReportDownloadLinkRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CreateReportDownloadLinkRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CreateReportDownloadLinkRequest) GetExportId() string {
+	if x != nil {
+		return x.ExportId
+	}
+	return ""
+}
+
 type ListWorkItemExportsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -178,7 +850,7 @@ type ListWorkItemExportsRequest struct {
 
 func (x *ListWorkItemExportsRequest) Reset() {
 	*x = ListWorkItemExportsRequest{}
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[2]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -190,7 +862,7 @@ func (x *ListWorkItemExportsRequest) String() string {
 func (*ListWorkItemExportsRequest) ProtoMessage() {}
 
 func (x *ListWorkItemExportsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[2]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -203,7 +875,7 @@ func (x *ListWorkItemExportsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkItemExportsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkItemExportsRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{2}
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListWorkItemExportsRequest) GetWorkspaceId() string {
@@ -233,7 +905,7 @@ type CreateWorkItemExportRequest struct {
 
 func (x *CreateWorkItemExportRequest) Reset() {
 	*x = CreateWorkItemExportRequest{}
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[3]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -245,7 +917,7 @@ func (x *CreateWorkItemExportRequest) String() string {
 func (*CreateWorkItemExportRequest) ProtoMessage() {}
 
 func (x *CreateWorkItemExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[3]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -258,7 +930,7 @@ func (x *CreateWorkItemExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWorkItemExportRequest.ProtoReflect.Descriptor instead.
 func (*CreateWorkItemExportRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{3}
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreateWorkItemExportRequest) GetWorkspaceId() string {
@@ -348,7 +1020,7 @@ type CreateWorkItemDownloadLinkRequest struct {
 
 func (x *CreateWorkItemDownloadLinkRequest) Reset() {
 	*x = CreateWorkItemDownloadLinkRequest{}
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -360,7 +1032,7 @@ func (x *CreateWorkItemDownloadLinkRequest) String() string {
 func (*CreateWorkItemDownloadLinkRequest) ProtoMessage() {}
 
 func (x *CreateWorkItemDownloadLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[4]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -373,7 +1045,7 @@ func (x *CreateWorkItemDownloadLinkRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CreateWorkItemDownloadLinkRequest.ProtoReflect.Descriptor instead.
 func (*CreateWorkItemDownloadLinkRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{4}
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CreateWorkItemDownloadLinkRequest) GetWorkspaceId() string {
@@ -398,7 +1070,7 @@ type ListAuditExportsRequest struct {
 
 func (x *ListAuditExportsRequest) Reset() {
 	*x = ListAuditExportsRequest{}
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -410,7 +1082,7 @@ func (x *ListAuditExportsRequest) String() string {
 func (*ListAuditExportsRequest) ProtoMessage() {}
 
 func (x *ListAuditExportsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[5]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -423,7 +1095,7 @@ func (x *ListAuditExportsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditExportsRequest.ProtoReflect.Descriptor instead.
 func (*ListAuditExportsRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{5}
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{15}
 }
 
 type CreateAuditExportRequest struct {
@@ -438,7 +1110,7 @@ type CreateAuditExportRequest struct {
 
 func (x *CreateAuditExportRequest) Reset() {
 	*x = CreateAuditExportRequest{}
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -450,7 +1122,7 @@ func (x *CreateAuditExportRequest) String() string {
 func (*CreateAuditExportRequest) ProtoMessage() {}
 
 func (x *CreateAuditExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[6]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -463,7 +1135,7 @@ func (x *CreateAuditExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAuditExportRequest.ProtoReflect.Descriptor instead.
 func (*CreateAuditExportRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{6}
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CreateAuditExportRequest) GetFormat() string {
@@ -496,7 +1168,7 @@ type CreateAuditDownloadLinkRequest struct {
 
 func (x *CreateAuditDownloadLinkRequest) Reset() {
 	*x = CreateAuditDownloadLinkRequest{}
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -508,7 +1180,7 @@ func (x *CreateAuditDownloadLinkRequest) String() string {
 func (*CreateAuditDownloadLinkRequest) ProtoMessage() {}
 
 func (x *CreateAuditDownloadLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_file_export_proto_msgTypes[7]
+	mi := &file_api_workspace_v1_file_export_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -521,7 +1193,7 @@ func (x *CreateAuditDownloadLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAuditDownloadLinkRequest.ProtoReflect.Descriptor instead.
 func (*CreateAuditDownloadLinkRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{7}
+	return file_api_workspace_v1_file_export_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CreateAuditDownloadLinkRequest) GetExportId() string {
@@ -535,7 +1207,7 @@ var File_api_workspace_v1_file_export_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_file_export_proto_rawDesc = "" +
 	"\n" +
-	"\"api/workspace/v1/file_export.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a!api/workspace/v1/attachment.proto\x1a api/workspace/v1/work_item.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf7\x02\n" +
+	"\"api/workspace/v1/file_export.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a!api/workspace/v1/attachment.proto\x1a api/workspace/v1/work_item.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc6\x04\n" +
 	"\x0eFileExportView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06format\x18\x02 \x01(\tR\x06format\x12\x14\n" +
@@ -547,13 +1219,97 @@ const file_api_workspace_v1_file_export_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"expires_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAtB\n" +
+	"expires_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12 \n" +
+	"\treport_id\x18\t \x01(\tH\x03R\breportId\x88\x01\x01\x12&\n" +
+	"\fdashboard_id\x18\n" +
+	" \x01(\tH\x04R\vdashboardId\x88\x01\x01\x12 \n" +
+	"\twidget_id\x18\v \x01(\tH\x05R\bwidgetId\x88\x01\x01\x12$\n" +
+	"\vschedule_id\x18\f \x01(\tH\x06R\n" +
+	"scheduleId\x88\x01\x01B\n" +
 	"\n" +
 	"\b_failureB\r\n" +
 	"\v_size_bytesB\x0f\n" +
-	"\r_generated_at\"Q\n" +
+	"\r_generated_atB\f\n" +
+	"\n" +
+	"_report_idB\x0f\n" +
+	"\r_dashboard_idB\f\n" +
+	"\n" +
+	"_widget_idB\x0e\n" +
+	"\f_schedule_id\"Q\n" +
 	"\x17ListFileExportsResponse\x126\n" +
-	"\x05items\x18\x01 \x03(\v2 .api.workspace.v1.FileExportViewR\x05items\"?\n" +
+	"\x05items\x18\x01 \x03(\v2 .api.workspace.v1.FileExportViewR\x05items\"\xb9\x03\n" +
+	"\x12ReportScheduleView\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06format\x18\x02 \x01(\tR\x06format\x12 \n" +
+	"\treport_id\x18\x03 \x01(\tH\x00R\breportId\x88\x01\x01\x12&\n" +
+	"\fdashboard_id\x18\x04 \x01(\tH\x01R\vdashboardId\x88\x01\x01\x12 \n" +
+	"\twidget_id\x18\x05 \x01(\tH\x02R\bwidgetId\x88\x01\x01\x12\x1c\n" +
+	"\tfrequency\x18\x06 \x01(\tR\tfrequency\x12\x1d\n" +
+	"\aweekday\x18\a \x01(\tH\x03R\aweekday\x88\x01\x01\x12\x1e\n" +
+	"\vtime_of_day\x18\b \x01(\tR\ttimeOfDay\x12\x1b\n" +
+	"\ttime_zone\x18\t \x01(\tR\btimeZone\x12\x16\n" +
+	"\x06paused\x18\n" +
+	" \x01(\bR\x06paused\x128\n" +
+	"\anext_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampH\x04R\x06nextAt\x88\x01\x01B\f\n" +
+	"\n" +
+	"_report_idB\x0f\n" +
+	"\r_dashboard_idB\f\n" +
+	"\n" +
+	"_widget_idB\n" +
+	"\n" +
+	"\b_weekdayB\n" +
+	"\n" +
+	"\b_next_at\"?\n" +
+	"\x1aListReportSchedulesRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"a\n" +
+	"\x1bListReportSchedulesResponse\x12B\n" +
+	"\tschedules\x18\x01 \x03(\v2$.api.workspace.v1.ReportScheduleViewR\tschedules\"\x90\x05\n" +
+	"\x1bCreateReportScheduleRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12-\n" +
+	"\x06format\x18\x02 \x01(\tB\x15\xbaH\x12r\x10R\x03csvR\x04xlsxR\x03pdfR\x06format\x12*\n" +
+	"\treport_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\breportId\x88\x01\x01\x120\n" +
+	"\fdashboard_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x01R\vdashboardId\x88\x01\x01\x12*\n" +
+	"\twidget_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\bwidgetId\x88\x01\x01\x122\n" +
+	"\tfrequency\x18\x06 \x01(\tB\x14\xbaH\x11r\x0fR\x05dailyR\x06weeklyR\tfrequency\x12d\n" +
+	"\aweekday\x18\a \x01(\tBE\xbaHBr@R\x06mondayR\atuesdayR\twednesdayR\bthursdayR\x06fridayR\bsaturdayR\x06sundayH\x03R\aweekday\x88\x01\x01\x12F\n" +
+	"\vtime_of_day\x18\b \x01(\tB&\xbaH#r!2\x1f^([01][0-9]|2[0-3]):[0-5][0-9]$R\ttimeOfDay\x12l\n" +
+	"\ttime_zone\x18\t \x01(\tBJ\xbaHGrE\x18@21^([A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*)?$Z\x05LocalZ\aFactoryH\x04R\btimeZone\x88\x01\x01B\f\n" +
+	"\n" +
+	"_report_idB\x0f\n" +
+	"\r_dashboard_idB\f\n" +
+	"\n" +
+	"_widget_idB\n" +
+	"\n" +
+	"\b_weekdayB\f\n" +
+	"\n" +
+	"_time_zone\"\x91\x01\n" +
+	"\x1bUpdateReportScheduleRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1f\n" +
+	"\vschedule_id\x18\x02 \x01(\tR\n" +
+	"scheduleId\x12#\n" +
+	"\x06paused\x18\x03 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x00R\x06paused\x88\x01\x01B\t\n" +
+	"\a_paused\"a\n" +
+	"\x1bDeleteReportScheduleRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1f\n" +
+	"\vschedule_id\x18\x02 \x01(\tR\n" +
+	"scheduleId\"\x1e\n" +
+	"\x1cDeleteReportScheduleResponse\"=\n" +
+	"\x18ListReportExportsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\xa4\x02\n" +
+	"\x19CreateReportExportRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12-\n" +
+	"\x06format\x18\x02 \x01(\tB\x15\xbaH\x12r\x10R\x03csvR\x04xlsxR\x03pdfR\x06format\x12*\n" +
+	"\treport_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\breportId\x88\x01\x01\x120\n" +
+	"\fdashboard_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x01R\vdashboardId\x88\x01\x01\x12*\n" +
+	"\twidget_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\bwidgetId\x88\x01\x01B\f\n" +
+	"\n" +
+	"_report_idB\x0f\n" +
+	"\r_dashboard_idB\f\n" +
+	"\n" +
+	"_widget_id\"a\n" +
+	"\x1fCreateReportDownloadLinkRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
+	"\texport_id\x18\x02 \x01(\tR\bexportId\"?\n" +
 	"\x1aListWorkItemExportsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\x93\x06\n" +
 	"\x1bCreateWorkItemExportRequest\x12!\n" +
@@ -596,8 +1352,15 @@ const file_api_workspace_v1_file_export_proto_rawDesc = "" +
 	"\x05_fromB\x05\n" +
 	"\x03_to\"=\n" +
 	"\x1eCreateAuditDownloadLinkRequest\x12\x1b\n" +
-	"\texport_id\x18\x01 \x01(\tR\bexportId2\xc1\b\n" +
-	"\x11FileExportService\x12\x99\x01\n" +
+	"\texport_id\x18\x01 \x01(\tR\bexportId2\xda\x12\n" +
+	"\x11FileExportService\x12\xb4\x01\n" +
+	"\x13ListReportSchedules\x12,.api.workspace.v1.ListReportSchedulesRequest\x1a-.api.workspace.v1.ListReportSchedulesResponse\"@\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x024\x122/api/v1/workspaces/{workspace_id}/report-schedules\x12\xb0\x01\n" +
+	"\x14CreateReportSchedule\x12-.api.workspace.v1.CreateReportScheduleRequest\x1a$.api.workspace.v1.ReportScheduleView\"C\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x027:\x01*\"2/api/v1/workspaces/{workspace_id}/report-schedules\x12\xbe\x01\n" +
+	"\x14UpdateReportSchedule\x12-.api.workspace.v1.UpdateReportScheduleRequest\x1a$.api.workspace.v1.ReportScheduleView\"Q\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02E:\x01*2@/api/v1/workspaces/{workspace_id}/report-schedules/{schedule_id}\x12\xc5\x01\n" +
+	"\x14DeleteReportSchedule\x12-.api.workspace.v1.DeleteReportScheduleRequest\x1a..api.workspace.v1.DeleteReportScheduleResponse\"N\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02B*@/api/v1/workspaces/{workspace_id}/report-schedules/{schedule_id}\x12\xaa\x01\n" +
+	"\x11ListReportExports\x12*.api.workspace.v1.ListReportExportsRequest\x1a).api.workspace.v1.ListFileExportsResponse\">\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x022\x120/api/v1/workspaces/{workspace_id}/report-exports\x12\xa6\x01\n" +
+	"\x12CreateReportExport\x12+.api.workspace.v1.CreateReportExportRequest\x1a .api.workspace.v1.FileExportView\"A\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x025:\x01*\"0/api/v1/workspaces/{workspace_id}/report-exports\x12\xcd\x01\n" +
+	"\x18CreateReportDownloadLink\x121.api.workspace.v1.CreateReportDownloadLinkRequest\x1a$.api.workspace.v1.AttachmentDownload\"X\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02L\"J/api/v1/workspaces/{workspace_id}/report-exports/{export_id}/download-link\x12\x99\x01\n" +
 	"\x10ListAuditExports\x12).api.workspace.v1.ListAuditExportsRequest\x1a).api.workspace.v1.ListFileExportsResponse\"/\xca\xf3\x18\x0e\x1a\faudit:export\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/audit-exports\x12\x95\x01\n" +
 	"\x11CreateAuditExport\x12*.api.workspace.v1.CreateAuditExportRequest\x1a .api.workspace.v1.FileExportView\"2\xca\xf3\x18\x0e\x1a\faudit:export\x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/api/v1/audit-exports\x12\xbc\x01\n" +
 	"\x17CreateAuditDownloadLink\x120.api.workspace.v1.CreateAuditDownloadLinkRequest\x1a$.api.workspace.v1.AttachmentDownload\"I\xca\xf3\x18\x0e\x1a\faudit:export\x82\xd3\xe4\x93\x021\"//api/v1/audit-exports/{export_id}/download-link\x12\xb1\x01\n" +
@@ -617,45 +1380,71 @@ func file_api_workspace_v1_file_export_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_file_export_proto_rawDescData
 }
 
-var file_api_workspace_v1_file_export_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_api_workspace_v1_file_export_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_api_workspace_v1_file_export_proto_goTypes = []any{
 	(*FileExportView)(nil),                    // 0: api.workspace.v1.FileExportView
 	(*ListFileExportsResponse)(nil),           // 1: api.workspace.v1.ListFileExportsResponse
-	(*ListWorkItemExportsRequest)(nil),        // 2: api.workspace.v1.ListWorkItemExportsRequest
-	(*CreateWorkItemExportRequest)(nil),       // 3: api.workspace.v1.CreateWorkItemExportRequest
-	(*CreateWorkItemDownloadLinkRequest)(nil), // 4: api.workspace.v1.CreateWorkItemDownloadLinkRequest
-	(*ListAuditExportsRequest)(nil),           // 5: api.workspace.v1.ListAuditExportsRequest
-	(*CreateAuditExportRequest)(nil),          // 6: api.workspace.v1.CreateAuditExportRequest
-	(*CreateAuditDownloadLinkRequest)(nil),    // 7: api.workspace.v1.CreateAuditDownloadLinkRequest
-	(*timestamppb.Timestamp)(nil),             // 8: google.protobuf.Timestamp
-	(*WorkItemExpression)(nil),                // 9: api.workspace.v1.WorkItemExpression
-	(*QueryWorkItemsRequest_Sort)(nil),        // 10: api.workspace.v1.QueryWorkItemsRequest.Sort
-	(*AttachmentDownload)(nil),                // 11: api.workspace.v1.AttachmentDownload
+	(*ReportScheduleView)(nil),                // 2: api.workspace.v1.ReportScheduleView
+	(*ListReportSchedulesRequest)(nil),        // 3: api.workspace.v1.ListReportSchedulesRequest
+	(*ListReportSchedulesResponse)(nil),       // 4: api.workspace.v1.ListReportSchedulesResponse
+	(*CreateReportScheduleRequest)(nil),       // 5: api.workspace.v1.CreateReportScheduleRequest
+	(*UpdateReportScheduleRequest)(nil),       // 6: api.workspace.v1.UpdateReportScheduleRequest
+	(*DeleteReportScheduleRequest)(nil),       // 7: api.workspace.v1.DeleteReportScheduleRequest
+	(*DeleteReportScheduleResponse)(nil),      // 8: api.workspace.v1.DeleteReportScheduleResponse
+	(*ListReportExportsRequest)(nil),          // 9: api.workspace.v1.ListReportExportsRequest
+	(*CreateReportExportRequest)(nil),         // 10: api.workspace.v1.CreateReportExportRequest
+	(*CreateReportDownloadLinkRequest)(nil),   // 11: api.workspace.v1.CreateReportDownloadLinkRequest
+	(*ListWorkItemExportsRequest)(nil),        // 12: api.workspace.v1.ListWorkItemExportsRequest
+	(*CreateWorkItemExportRequest)(nil),       // 13: api.workspace.v1.CreateWorkItemExportRequest
+	(*CreateWorkItemDownloadLinkRequest)(nil), // 14: api.workspace.v1.CreateWorkItemDownloadLinkRequest
+	(*ListAuditExportsRequest)(nil),           // 15: api.workspace.v1.ListAuditExportsRequest
+	(*CreateAuditExportRequest)(nil),          // 16: api.workspace.v1.CreateAuditExportRequest
+	(*CreateAuditDownloadLinkRequest)(nil),    // 17: api.workspace.v1.CreateAuditDownloadLinkRequest
+	(*timestamppb.Timestamp)(nil),             // 18: google.protobuf.Timestamp
+	(*WorkItemExpression)(nil),                // 19: api.workspace.v1.WorkItemExpression
+	(*QueryWorkItemsRequest_Sort)(nil),        // 20: api.workspace.v1.QueryWorkItemsRequest.Sort
+	(*AttachmentDownload)(nil),                // 21: api.workspace.v1.AttachmentDownload
 }
 var file_api_workspace_v1_file_export_proto_depIdxs = []int32{
-	8,  // 0: api.workspace.v1.FileExportView.generated_at:type_name -> google.protobuf.Timestamp
-	8,  // 1: api.workspace.v1.FileExportView.created_at:type_name -> google.protobuf.Timestamp
-	8,  // 2: api.workspace.v1.FileExportView.expires_at:type_name -> google.protobuf.Timestamp
+	18, // 0: api.workspace.v1.FileExportView.generated_at:type_name -> google.protobuf.Timestamp
+	18, // 1: api.workspace.v1.FileExportView.created_at:type_name -> google.protobuf.Timestamp
+	18, // 2: api.workspace.v1.FileExportView.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 3: api.workspace.v1.ListFileExportsResponse.items:type_name -> api.workspace.v1.FileExportView
-	9,  // 4: api.workspace.v1.CreateWorkItemExportRequest.filter:type_name -> api.workspace.v1.WorkItemExpression
-	10, // 5: api.workspace.v1.CreateWorkItemExportRequest.sorts:type_name -> api.workspace.v1.QueryWorkItemsRequest.Sort
-	5,  // 6: api.workspace.v1.FileExportService.ListAuditExports:input_type -> api.workspace.v1.ListAuditExportsRequest
-	6,  // 7: api.workspace.v1.FileExportService.CreateAuditExport:input_type -> api.workspace.v1.CreateAuditExportRequest
-	7,  // 8: api.workspace.v1.FileExportService.CreateAuditDownloadLink:input_type -> api.workspace.v1.CreateAuditDownloadLinkRequest
-	2,  // 9: api.workspace.v1.FileExportService.ListWorkItemExports:input_type -> api.workspace.v1.ListWorkItemExportsRequest
-	3,  // 10: api.workspace.v1.FileExportService.CreateWorkItemExport:input_type -> api.workspace.v1.CreateWorkItemExportRequest
-	4,  // 11: api.workspace.v1.FileExportService.CreateWorkItemDownloadLink:input_type -> api.workspace.v1.CreateWorkItemDownloadLinkRequest
-	1,  // 12: api.workspace.v1.FileExportService.ListAuditExports:output_type -> api.workspace.v1.ListFileExportsResponse
-	0,  // 13: api.workspace.v1.FileExportService.CreateAuditExport:output_type -> api.workspace.v1.FileExportView
-	11, // 14: api.workspace.v1.FileExportService.CreateAuditDownloadLink:output_type -> api.workspace.v1.AttachmentDownload
-	1,  // 15: api.workspace.v1.FileExportService.ListWorkItemExports:output_type -> api.workspace.v1.ListFileExportsResponse
-	0,  // 16: api.workspace.v1.FileExportService.CreateWorkItemExport:output_type -> api.workspace.v1.FileExportView
-	11, // 17: api.workspace.v1.FileExportService.CreateWorkItemDownloadLink:output_type -> api.workspace.v1.AttachmentDownload
-	12, // [12:18] is the sub-list for method output_type
-	6,  // [6:12] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	18, // 4: api.workspace.v1.ReportScheduleView.next_at:type_name -> google.protobuf.Timestamp
+	2,  // 5: api.workspace.v1.ListReportSchedulesResponse.schedules:type_name -> api.workspace.v1.ReportScheduleView
+	19, // 6: api.workspace.v1.CreateWorkItemExportRequest.filter:type_name -> api.workspace.v1.WorkItemExpression
+	20, // 7: api.workspace.v1.CreateWorkItemExportRequest.sorts:type_name -> api.workspace.v1.QueryWorkItemsRequest.Sort
+	3,  // 8: api.workspace.v1.FileExportService.ListReportSchedules:input_type -> api.workspace.v1.ListReportSchedulesRequest
+	5,  // 9: api.workspace.v1.FileExportService.CreateReportSchedule:input_type -> api.workspace.v1.CreateReportScheduleRequest
+	6,  // 10: api.workspace.v1.FileExportService.UpdateReportSchedule:input_type -> api.workspace.v1.UpdateReportScheduleRequest
+	7,  // 11: api.workspace.v1.FileExportService.DeleteReportSchedule:input_type -> api.workspace.v1.DeleteReportScheduleRequest
+	9,  // 12: api.workspace.v1.FileExportService.ListReportExports:input_type -> api.workspace.v1.ListReportExportsRequest
+	10, // 13: api.workspace.v1.FileExportService.CreateReportExport:input_type -> api.workspace.v1.CreateReportExportRequest
+	11, // 14: api.workspace.v1.FileExportService.CreateReportDownloadLink:input_type -> api.workspace.v1.CreateReportDownloadLinkRequest
+	15, // 15: api.workspace.v1.FileExportService.ListAuditExports:input_type -> api.workspace.v1.ListAuditExportsRequest
+	16, // 16: api.workspace.v1.FileExportService.CreateAuditExport:input_type -> api.workspace.v1.CreateAuditExportRequest
+	17, // 17: api.workspace.v1.FileExportService.CreateAuditDownloadLink:input_type -> api.workspace.v1.CreateAuditDownloadLinkRequest
+	12, // 18: api.workspace.v1.FileExportService.ListWorkItemExports:input_type -> api.workspace.v1.ListWorkItemExportsRequest
+	13, // 19: api.workspace.v1.FileExportService.CreateWorkItemExport:input_type -> api.workspace.v1.CreateWorkItemExportRequest
+	14, // 20: api.workspace.v1.FileExportService.CreateWorkItemDownloadLink:input_type -> api.workspace.v1.CreateWorkItemDownloadLinkRequest
+	4,  // 21: api.workspace.v1.FileExportService.ListReportSchedules:output_type -> api.workspace.v1.ListReportSchedulesResponse
+	2,  // 22: api.workspace.v1.FileExportService.CreateReportSchedule:output_type -> api.workspace.v1.ReportScheduleView
+	2,  // 23: api.workspace.v1.FileExportService.UpdateReportSchedule:output_type -> api.workspace.v1.ReportScheduleView
+	8,  // 24: api.workspace.v1.FileExportService.DeleteReportSchedule:output_type -> api.workspace.v1.DeleteReportScheduleResponse
+	1,  // 25: api.workspace.v1.FileExportService.ListReportExports:output_type -> api.workspace.v1.ListFileExportsResponse
+	0,  // 26: api.workspace.v1.FileExportService.CreateReportExport:output_type -> api.workspace.v1.FileExportView
+	21, // 27: api.workspace.v1.FileExportService.CreateReportDownloadLink:output_type -> api.workspace.v1.AttachmentDownload
+	1,  // 28: api.workspace.v1.FileExportService.ListAuditExports:output_type -> api.workspace.v1.ListFileExportsResponse
+	0,  // 29: api.workspace.v1.FileExportService.CreateAuditExport:output_type -> api.workspace.v1.FileExportView
+	21, // 30: api.workspace.v1.FileExportService.CreateAuditDownloadLink:output_type -> api.workspace.v1.AttachmentDownload
+	1,  // 31: api.workspace.v1.FileExportService.ListWorkItemExports:output_type -> api.workspace.v1.ListFileExportsResponse
+	0,  // 32: api.workspace.v1.FileExportService.CreateWorkItemExport:output_type -> api.workspace.v1.FileExportView
+	21, // 33: api.workspace.v1.FileExportService.CreateWorkItemDownloadLink:output_type -> api.workspace.v1.AttachmentDownload
+	21, // [21:34] is the sub-list for method output_type
+	8,  // [8:21] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_file_export_proto_init() }
@@ -667,15 +1456,19 @@ func file_api_workspace_v1_file_export_proto_init() {
 	file_api_workspace_v1_work_item_proto_init()
 	file_api_workspace_v1_work_item_expression_proto_init()
 	file_api_workspace_v1_file_export_proto_msgTypes[0].OneofWrappers = []any{}
-	file_api_workspace_v1_file_export_proto_msgTypes[3].OneofWrappers = []any{}
+	file_api_workspace_v1_file_export_proto_msgTypes[2].OneofWrappers = []any{}
+	file_api_workspace_v1_file_export_proto_msgTypes[5].OneofWrappers = []any{}
 	file_api_workspace_v1_file_export_proto_msgTypes[6].OneofWrappers = []any{}
+	file_api_workspace_v1_file_export_proto_msgTypes[10].OneofWrappers = []any{}
+	file_api_workspace_v1_file_export_proto_msgTypes[13].OneofWrappers = []any{}
+	file_api_workspace_v1_file_export_proto_msgTypes[16].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_file_export_proto_rawDesc), len(file_api_workspace_v1_file_export_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

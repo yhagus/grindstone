@@ -2,6 +2,7 @@ import { ChartColumn, Inbox, LayoutList, Package, PanelsTopLeft, RefreshCw } fro
 import type { Component } from "vue";
 
 import type { components } from "../generated/api";
+import type { WorkspacePermission } from "./workspaceRoles";
 
 /** A part of a project, as the project arranged it. */
 export type ProjectFeature = components["schemas"]["ProjectViewFeature"];
@@ -12,6 +13,8 @@ interface FeatureEntry {
   icon: Component;
   /** The part after the address of the project. Absent until the feature has a screen. */
   path?: string;
+  /** Each of them opens the screen. Absent when everybody finds something there. */
+  permissions?: readonly WorkspacePermission[];
 }
 
 /**
@@ -34,12 +37,24 @@ export const PROJECT_FEATURES: Record<ProjectFeatureKey, FeatureEntry> = {
     icon: Package,
     path: "/modules",
   },
-  intake: { label: defineMessages({ en: "Intake", id: "Permintaan masuk" }), icon: Inbox },
+  intake: {
+    label: defineMessages({ en: "Intake", id: "Permintaan masuk" }),
+    icon: Inbox,
+    path: "/intake",
+    permissions: ["intake.view", "intake.submit", "intake.manage"],
+  },
   views: { label: defineMessages({ en: "Views", id: "Tampilan" }), icon: PanelsTopLeft },
   analytics: { label: defineMessages({ en: "Analytics", id: "Analitik" }), icon: ChartColumn },
 };
 
-/** The features that members can open, in the order of the project. */
-export function listOpenFeatures(features: ProjectFeature[]): ProjectFeature[] {
-  return features.filter(({ enabled, available }) => enabled && available);
+/** The features that somebody with `permissions` in the project can open, in the order of the project. */
+export function listOpenFeatures(
+  features: ProjectFeature[],
+  permissions: readonly WorkspacePermission[],
+): ProjectFeature[] {
+  return features.filter(({ key, enabled, available }) => {
+    const { permissions: opening } = PROJECT_FEATURES[key];
+    const isPermitted = !opening || opening.some((each) => permissions.includes(each));
+    return enabled && available && isPermitted;
+  });
 }

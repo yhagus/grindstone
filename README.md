@@ -7,10 +7,13 @@ Plan projects, track work and write documentation together in a project manageme
 - **[Workspaces and projects](docs/api.md#workspaces)** — Keep organizations apart and arrange each project in nested folders and lists.
 - **[Work items](docs/api.md#work-items)** — Track work with your own types, priorities, [fields](docs/api.md#custom-fields), relationships, sub-items and files, and [repeat](docs/api.md#recurring-work-items) them on a schedule.
 - **[Views](docs/api.md#saved-views)** — See the same work as a list, board, spreadsheet, calendar or Gantt chart, and save the filters you use.
+- **[Workspace search](docs/api.md#workspace-search)** — Press Ctrl+K or Cmd+K to find work by a current or former key, a title, a passage from a page or a comment.
 - **[Workflows and approvals](docs/api.md#workflows)** — Decide who may move work between statuses, and require a [review](docs/api.md#approvals) first.
 - **[Cycles and modules](docs/api.md#cycles)** — Plan work by period or by deliverable.
 - **[Intake](docs/api.md#intake)** — Collect requests through forms and review them before they become work.
 - **[Time tracking](docs/api.md#time-on-work-items)** — Record time on work items and review it in [timesheets](docs/api.md#timesheets).
+- **[Analytics](docs/analytics.md)** — Compare delivery with cycle commitments and inspect the work behind each number.
+- **[Exports](docs/file-exports.md)** — Download visible work items or, with separate administrator permission, the installation audit history.
 - **[Pages](docs/api.md#pages)** — Write together in real time, comment on passages, restore [versions](docs/api.md#page-versions) and export to Markdown or PDF.
 - **[Automation](docs/api.md#automation-rules)** — Let rules act on work items when something happens to them.
 - **[Inbox](docs/api.md#inbox)** — Follow work and choose what reaches you there, by mail or in the browser.

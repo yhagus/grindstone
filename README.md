@@ -9,6 +9,7 @@ Plan projects, track work and write documentation together in a project manageme
 - **[Views](docs/api.md#saved-views)** — See the same work as a list, board, spreadsheet, calendar or Gantt chart, and save the filters you use.
 - **[Workflows and approvals](docs/api.md#workflows)** — Decide who may move work between statuses, and require a [review](docs/api.md#approvals) first.
 - **[Cycles and modules](docs/api.md#cycles)** — Plan work by period or by deliverable.
+- **[Intake](docs/api.md#intake)** — Collect requests through forms and review them before they become work.
 - **[Time tracking](docs/api.md#time-on-work-items)** — Record time on work items and review it in [timesheets](docs/api.md#timesheets).
 - **[Pages](docs/api.md#pages)** — Write together in real time, comment on passages, restore [versions](docs/api.md#page-versions) and export to Markdown or PDF.
 - **[Automation](docs/api.md#automation-rules)** — Let rules act on work items when something happens to them.

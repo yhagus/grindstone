@@ -25,6 +25,9 @@ const (
 	// lost. A TimesheetGenerator stores it before it records it, both within DeliveryTimeout. The
 	// rest is for clocks that differ a little.
 	exportOrphanAge = DeliveryTimeout + 30*time.Second
+	// intakeAbandonAge is how long the author of an intake request has to send its files and
+	// submit it.
+	intakeAbandonAge = 24 * time.Hour
 )
 
 // UnusedFileReader finds the files that nobody needs any more: those whose reservation
@@ -46,6 +49,10 @@ type FileCleanupRepo interface {
 	PendingFiles(ctx context.Context, ids []string) ([]string, error)
 	// NamedObjects returns those of keys that belong to complete files.
 	NamedObjects(ctx context.Context, keys []string) ([]string, error)
+	// DeleteUnsubmittedIntakeRequests deletes the intake requests from before createdBefore that
+	// nobody submitted, so that nothing has their files any more. It leaves those that somebody
+	// else has locked.
+	DeleteUnsubmittedIntakeRequests(ctx context.Context, createdBefore time.Time) error
 	// ExpiredTimesheetExports returns up to limit exports whose time is over.
 	ExpiredTimesheetExports(ctx context.Context, limit int) ([]TimesheetExport, error)
 	// DeleteTimesheetExport deletes the export with id, if it is there.
@@ -161,7 +168,8 @@ func (c *FileCleanup) remove(ctx context.Context, key string) error {
 	return c.Files.Delete(ctx, key)
 }
 
-// Sweep removes the exports of timesheets that expired, and then the objects that are old enough
+// Sweep removes the intake requests that their authors gave up, whose files go in the next round, the
+// exports of timesheets that expired, and then the objects that are old enough
 // and that no record names, such as the copy of a confirmation that crashed and the exports of
 // somebody who left.
 func (c *FileCleanup) Sweep(ctx context.Context) error {
@@ -172,6 +180,9 @@ func (c *FileCleanup) Sweep(ctx context.Context) error {
 			c.Logger.InfoContext(ctx, "objects without a file removed", "count", removed)
 		}
 	}()
+	if err := c.Repo.DeleteUnsubmittedIntakeRequests(ctx, started.UTC().Add(-intakeAbandonAge)); err != nil {
+		return err
+	}
 	if err := c.removeExpiredExports(ctx); err != nil {
 		return err
 	}

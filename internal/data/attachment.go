@@ -32,6 +32,7 @@ type attachmentTable struct{ name, owner string }
 var attachmentTables = map[biz.AttachmentOwnerKind]attachmentTable{
 	biz.ItemAttachment:     {"work_item_attachments", "item_id"},
 	biz.PageAttachment:     {"page_attachments", "page_id"},
+	biz.IntakeAttachment:   {"intake_request_attachments", "request_id"},
 	biz.TemplateAttachment: {"page_template_attachments", "template_id"},
 }
 
@@ -160,7 +161,8 @@ func (w workspaceWriter) CompleteFile(ctx context.Context, f biz.StoredFile) err
 	if stored.RowsAffected == 0 {
 		return biz.NotFound
 	}
-	// The file appears in the work items and pages that have it.
+	// The file appears in the work items and pages that have it. An intake request has it before
+	// anybody but its author sees the request.
 	having := func(kind biz.AttachmentOwnerKind) (ids []string, err error) {
 		table := attachmentTables[kind]
 		err = tx.Table(table.name).Where("workspace_id = ? AND file_id = ?", f.WorkspaceID, f.ID).Pluck(table.owner, &ids).Error

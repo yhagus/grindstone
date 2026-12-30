@@ -147,6 +147,11 @@ var fieldFailures = []struct {
 	{biz.MisplacedExclusion, "folderId", "Name a place below that of the rule"},
 	{biz.MisplacedExclusion, "listId", "Name a place below that of the rule"},
 	{biz.UnknownTransition, "transitionId", "Name a transition of the workflow"},
+	{biz.UnavailableDestination, "listId", "Name a list of the project that you can open"},
+	{biz.UnwantedAttachments, "withAttachments", "The form asks for no files"},
+	{biz.UnknownIntakeQuestion, "id", "Name a question of the form once, or leave the ID out for a new one"},
+	{biz.AmbiguousIntakeQuestion, "type", "Name a type, or a field and neither a type nor a config"},
+	{biz.UnavailableQuestionField, "fieldId", "Name once a field of the list that you may view, and that refers to no people or work items"},
 	{biz.UnavailableTransition, "toStatusId", "Name a status to which the workflow leads from the present one"},
 	{biz.UnknownApprovalStep, "step", "Name a step of the submission"},
 	{biz.MisplacedReason, "reason", "Say why you reject it, and leave the reason out of an approval"},
@@ -165,6 +170,7 @@ var entryLists = map[biz.EntryKind]string{
 	biz.SubItemEntry:         "item.children",
 	biz.ModuleLinkEntry:      "links",
 	biz.EditedItemEntry:      "items",
+	biz.IntakeQuestionEntry:  "questions",
 }
 
 // asViolations returns err, or what it says about fields of the request.
@@ -174,8 +180,9 @@ func asViolations(err error) error {
 		return violations{"grants": {"Unknown permission, condition or target"}}
 	}
 	prefix := ""
-	if refused, ok := errors.AsType[biz.RefusedEntry](err); ok {
-		prefix = fmt.Sprintf("%s.%d.", entryLists[refused.Kind], refused.Index)
+	// An entry can have a list of its own, such as a question with options.
+	for refused, ok := errors.AsType[biz.RefusedEntry](err); ok; refused, ok = errors.AsType[biz.RefusedEntry](refused.Err) {
+		prefix += fmt.Sprintf("%s.%d.", entryLists[refused.Kind], refused.Index)
 	}
 	if _, ok := errors.AsType[biz.RefusedTemplateValues](err); ok {
 		prefix = "values."
@@ -189,6 +196,11 @@ func asViolations(err error) error {
 	found := violations{}
 	if refused, ok := errors.AsType[biz.RefusedValues](err); ok {
 		addRefusedValues(found, prefix+"customFields", refused)
+	}
+	if refused, ok := errors.AsType[biz.RefusedAnswers](err); ok {
+		for id, failure := range refused {
+			found.add("answers."+id, answerFailures[failure])
+		}
 	}
 	if refused, ok := errors.AsType[biz.RefusedMoveValues](err); ok {
 		addRefusedValues(found, "fieldValues", biz.RefusedValues(refused))
@@ -221,6 +233,13 @@ func asViolations(err error) error {
 var valueFailures = map[biz.Failure]string{
 	biz.FieldValueRequired: "Fill in this field",
 	biz.InvalidFieldValue:  "Name a value that the field can hold here",
+}
+
+// answerFailures are what the client is told about an answer in an intake request.
+var answerFailures = map[biz.Failure]string{
+	biz.FieldValueRequired:    "Answer this question",
+	biz.InvalidFieldValue:     "Give an answer that the question can take",
+	biz.UnknownIntakeQuestion: "Name a question of the form",
 }
 
 // addRefusedValues names each custom field below the member of the request that holds the
@@ -315,6 +334,7 @@ func describe(err error) problem {
 		biz.RelationshipKindChanged, biz.RelationshipKindNameTaken, biz.RelationshipKindInUse, biz.RelationshipExists, biz.ParentCycle, biz.WorkItemArchived, biz.HiddenSubItems,
 		biz.EstimationScaleChanged, biz.EstimationScaleNameTaken, biz.EstimationScaleInUse, biz.EstimationValueInUse,
 		biz.CycleChanged, biz.CyclesOverlap, biz.CycleAlreadyActive, biz.CycleNotPlanned, biz.CycleClosed, biz.CycleNotActive, biz.CycleNotClosed, biz.CycleAlreadyTransferred, biz.WorkItemInActiveCycle, biz.ParallelCyclesInUse,
+		biz.IntakeFormChanged, biz.IntakeFormArchived, biz.IntakeDestinationUnavailable, biz.IntakeAttachmentRequired,
 		biz.ModuleChanged, biz.ModuleArchived, biz.CommentChanged, biz.ReminderDelivered,
 		biz.TimeEntryChanged, biz.TimeTrackingDisabled, biz.TimerAlreadyOpen, biz.TimerAlreadyRunning, biz.TimerNotRunning, biz.TimerNotPaused, biz.TimerNotStopped, biz.RecurringItemChanged, biz.RecurringItemPaused,
 		biz.TimesheetTooLarge, biz.TimesheetExportLimit, biz.TimesheetExportNotReady, biz.TimesheetExportOutdated,

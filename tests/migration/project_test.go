@@ -34,7 +34,7 @@ type projectFeature struct {
 // newFeatures are those of a new project.
 var newFeatures = []projectFeature{
 	{"work_items", true, true}, {"cycles", true, true}, {"modules", true, true},
-	{"intake", true, false}, {"views", true, false}, {"analytics", true, false},
+	{"intake", true, true}, {"views", true, false}, {"analytics", true, false},
 }
 
 // testProjects creates, finds and changes projects on a server of its own.
@@ -347,7 +347,7 @@ func testProjectFeatures(t *testing.T, a identityAdmin) {
 		`{"key":"intake","enabled":false},{"key":"cycles","enabled":true},{"key":"modules","enabled":true}]`
 	changed, _ := s.patch(t, s.owner, p, reordered, 200, "")
 	want := []projectFeature{{"views", true, false}, {"work_items", true, true}, {"analytics", false, false},
-		{"intake", false, false}, {"cycles", true, true}, {"modules", true, true}}
+		{"intake", false, true}, {"cycles", true, true}, {"modules", true, true}}
 	if !slices.Equal(changed.Features, want) {
 		t.Errorf("features = %+v, want %+v", changed.Features, want)
 	}
@@ -437,7 +437,7 @@ func testPrivateProjects(t *testing.T, a identityAdmin) {
 		}
 	}
 	b, _ := apiHTTP(t, a.base, "GET", s.path("projects/"+open.ID), "", member, 200, "")
-	if got := decoded[project](t, b).Permissions; !slices.Equal(got, []string{"folder.view", "folder.create", "folder.update", "list.create", "list.update",
+	if got := decoded[project](t, b).Permissions; !slices.Equal(got, []string{"folder.view", "folder.create", "folder.update", "list.create", "list.update", "intake.submit",
 		"page.view", "page.create", "page.comment", "page.edit", "comment.create", "time_entry.create", "attachment.create", "approval.request", "work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive"}) {
 		t.Errorf("a Member may %v, want what the preset grants", got)
@@ -549,7 +549,7 @@ func testProjectReopening(t *testing.T, a identityAdmin) {
 	}
 	id, keeper := s.member(t, "project-reopening-keeper")
 	s.assign(t, p.ID, id, s.role(t, "Keeper", all("project.update", "membership.assign_roles", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "cycle.manage", "module.manage", "automation.view", "automation.manage", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage")...))
+		"list.create", "list.update", "list.delete", "trash.purge", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "automation.view", "automation.manage", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage")...))
 	for _, permission := range []string{"page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "comment.create", "attachment.create", "approval.request", "work_item.view", "work_item.view_field", "work_item.edit_field",
 		"work_item.create", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete"} {
 		a.state.AddGrant(t, s.roles(t)["Keeper"].ID, permission, "ALL", "")

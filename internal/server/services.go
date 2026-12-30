@@ -48,6 +48,9 @@ type Services struct {
 	Progress           *service.ProgressService
 	Cycles             *service.CycleService
 	Modules            *service.ModuleService
+	IntakeForms        *service.IntakeFormService
+	IntakeRequests     *service.IntakeRequestService
+	IntakeAttachments  *service.IntakeAttachmentService
 	ProjectWorkItems   *service.ProjectWorkItemService
 	CustomFields       *service.CustomFieldService
 	FieldActivations   *service.FieldActivationService

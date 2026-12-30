@@ -13,6 +13,7 @@ type FlowItem struct {
 	ItemReference
 	CreatedAt time.Time
 	History   []FlowStatus
+	Assignees []NamedReference
 }
 
 type FlowStatus struct {
@@ -41,6 +42,10 @@ func flowAnalytics(ctx context.Context, r AnalyticsReader, actor Actor, workspac
 	}
 	first, last := days[0], days[len(days)-1]
 	report := AnalyticsResult{Measure: q.Measure, Unit: "seconds", From: first.Date, To: last.Date}
+	workload := q.Measure == "workload"
+	if workload {
+		report.Unit = "assignments"
+	}
 	end := last.End
 	if end.After(now) {
 		end = now
@@ -48,9 +53,13 @@ func flowAnalytics(ctx context.Context, r AnalyticsReader, actor Actor, workspac
 	if !end.After(first.Start) {
 		return report, nil
 	}
-	items, err := r.FlowItems(ctx, actor, workspaceID, resolved, end)
+	items, err := r.FlowItems(ctx, actor, workspaceID, resolved, end, workload)
 	if err != nil {
 		return AnalyticsResult{}, err
+	}
+	if workload {
+		report.addWorkload(items, first.Start)
+		return report, nil
 	}
 	for _, item := range items {
 		if len(item.History) == 0 {
@@ -79,11 +88,7 @@ func (i FlowItem) duration(label string, at time.Time, effect CategoryEffect, el
 }
 
 // A switch between two completed statuses does not count as another delivery.
-func (i FlowItem) addCompletion(report *AnalyticsResult, from time.Time) {
-	if report.Measure != "lead_time" && report.Measure != "cycle_time" {
-		return
-	}
-	var started, completed time.Time
+func (i FlowItem) milestones() (started, completed time.Time) {
 	for _, change := range i.History {
 		if change.Effect == EffectInProgress && started.IsZero() {
 			started = change.At
@@ -94,6 +99,14 @@ func (i FlowItem) addCompletion(report *AnalyticsResult, from time.Time) {
 			completed = change.At
 		}
 	}
+	return started, completed
+}
+
+func (i FlowItem) addCompletion(report *AnalyticsResult, from time.Time) {
+	if report.Measure != "lead_time" && report.Measure != "cycle_time" {
+		return
+	}
+	started, completed := i.milestones()
 	if report.Measure == "lead_time" {
 		started = i.CreatedAt
 	}

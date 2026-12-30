@@ -35,7 +35,7 @@ func testWebhooks(t *testing.T) {
 			}
 			return
 		case "/redirect":
-			http.Redirect(w, r, "/followed", 307)
+			http.Redirect(w, r, "/followed", http.StatusTemporaryRedirect)
 			return
 		case "/followed":
 			redirected.Add(1)
@@ -43,7 +43,7 @@ func testWebhooks(t *testing.T) {
 		}
 		requests <- delivery{string(data), r.Header.Get("X-Grindstone-Signature")}
 		if count.Add(1) == 1 {
-			http.Error(w, "sensitive reply", 503)
+			http.Error(w, "sensitive reply", http.StatusServiceUnavailable)
 			return
 		}
 		w.WriteHeader(204)

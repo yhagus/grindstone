@@ -18,7 +18,7 @@ import (
 )
 
 var fixture string
-var blocked = errors.New("webhook destination denied")
+var errBlocked = errors.New("webhook destination denied")
 
 // Send never returns a URL, receiver text or transport error to callers.
 func Send(ctx context.Context, address string, key, body []byte) biz.WebhookResult {
@@ -33,7 +33,7 @@ func Send(ctx context.Context, address string, key, body []byte) biz.WebhookResu
 	}
 	dialer := net.Dialer{ControlContext: func(_ context.Context, _, address string, _ syscall.RawConn) error {
 		if !local && !egress.Allowed(address, nil) {
-			return blocked
+			return errBlocked
 		}
 		return nil
 	}}
@@ -48,7 +48,7 @@ func Send(ctx context.Context, address string, key, body []byte) biz.WebhookResu
 	req.Header.Set("X-Grindstone-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	resp, err := client.Do(req)
 	if err != nil {
-		if errors.Is(err, blocked) {
+		if errors.Is(err, errBlocked) {
 			return refused
 		}
 		if errors.Is(err, context.DeadlineExceeded) {

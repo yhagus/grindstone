@@ -11,6 +11,23 @@ import { createWorkspace } from "./support/workspaces";
 
 for (const text of COMMAND_LANGUAGES) {
   test.describe(`Workspace search in ${text.locale}`, () => {
+    test("brings the selected member into view", async ({ browser, request }) => {
+      const owner = await createUser(request, ["user"]);
+      const nadya = await createUser(request, ["user"], "Nadya Rahma");
+      const workspace = await createWorkspace(request, owner);
+      await addMemberWith(request, workspace, owner, nadya, ["work_item.view"]);
+      const { page } = await openLive(browser, owner, `/${workspace.slug}`, text);
+      const palette = await openCommands(page, text);
+      await palette.getByRole("combobox").fill("Nadya Rah");
+      await expect(palette.getByRole("option", { name: /Nadya Rahma/ })).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/members\?.*position=2/);
+      const current = page.getByRole("main").locator('[aria-current="true"]');
+      await expect(current).toContainText("Nadya Rahma");
+      await expect(current).toBeInViewport();
+      await page.context().close();
+    });
+
     test("opens moved work by its old key, checks recent entries and switches the search boundary", async ({
       browser,
       request,

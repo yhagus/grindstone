@@ -19,6 +19,7 @@ type Services struct {
 	Trees              *service.TreeService
 	Pages              *service.PageService
 	PublicPages        *service.PublicPageService
+	PublicViews        *service.PublicViewService
 	PageAttachments    *service.PageAttachmentService
 	PageTemplates      *service.PageTemplateService
 	PageVersions       *service.PageVersionService

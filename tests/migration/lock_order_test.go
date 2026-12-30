@@ -325,6 +325,59 @@ func testLockOrder(t *testing.T) {
 			s.requireTrash(t, s.owner)
 		}
 	})
+	// The user published a form of somebody else and withdrew it once, and has nothing else in the project.
+	t.Run("the end of an account and a purge of the form that it published", func(t *testing.T) {
+		a.allowPublic(t, true, 0)
+		defer a.allowPublic(t, false, 0)
+		for i, deletionFirst := range []bool{false, true} {
+			s := a.newWorkplace(t, fmt.Sprintf("purged-form-%d", i), "PURGEFM")
+			f := s.newForm(t, "Report", "none")
+			id, token := s.member(t, fmt.Sprintf("purged-opener-%d", i), s.roles(t)["Admin"])
+			s.publishForm(t, token, f, 200, "")
+			s.withdrawForm(t, token, f, 200, "")
+			sendPublicForm(t, a.base, s.publishForm(t, token, f, 200, ""), uuid.NewString(), "Anonymous", "", 200, "")
+			purge := request("DELETE", s.path("trash/"+s.discard(t, s.owner, "project", s.project.ID)), "", s.owner, 204)
+			end := request("DELETE", "users/"+id, "", a.token, 204)
+			if deletionFirst {
+				meet(t, "users", id, end, purge)
+			} else {
+				meet(t, "users", id, purge, end)
+			}
+			s.requireTrash(t, s.owner)
+		}
+	})
+	// Whoever is faster, the other waits: a request without an account, and what closes its form meanwhile.
+	t.Run("an anonymous request and either gate", func(t *testing.T) {
+		s := a.newWorkplace(t, "racing-gates", "GATED")
+		want := []string{}
+		for i, requestFirst := range []bool{true, false} {
+			for _, gate := range []string{"withdrawal", "switch", "edit"} {
+				a.allowPublic(t, true, 0)
+				f := s.newForm(t, fmt.Sprintf("Report %s %d", gate, i), "none")
+				link := s.publishForm(t, s.owner, f, 200, "")
+				managerID, manager := s.member(t, fmt.Sprintf("racing-editor-%s-%d", gate, i))
+				s.assign(t, s.project.ID, managerID, s.role(t, fmt.Sprintf("Editor %s %d", gate, i), all("folder.view", "intake.manage")...))
+				closing := map[string]func() error{
+					"withdrawal": request("POST", s.formPath(s.project.ID, "/"+f.ID+"/withdraw"), "", s.owner, 200),
+					"switch":     request("PUT", "settings/public-sharing", enabledBody(false), a.token, 200),
+					"edit":       request("PATCH", s.formPath(s.project.ID, "/"+f.ID), `{"updatedAt":"`+written(f.UpdatedAt)+`","name":"Password"}`, manager, 200),
+				}[gate]
+				status := map[bool]int{true: 200, false: 404}[requestFirst]
+				sending := request("POST", "public/intake-forms/submit", `{"token":"`+link+`","requestKey":"`+uuid.NewString()+`","title":"Late"}`, "", status)
+				if requestFirst {
+					meet(t, "workspaces", s.w.ID, sending, closing)
+					want = append([]string{"Late through " + f.Name + " to List"}, want...)
+				} else if gate == "switch" {
+					meetAt(t, a.state.HoldSettings(t), closing, sending)
+				} else {
+					meet(t, "workspaces", s.w.ID, closing, sending)
+				}
+				s.requireQueue(t, s.owner, "", len(want), want...)
+				s.withdrawForm(t, s.owner, f, 200, "")
+			}
+		}
+		a.allowPublic(t, false, 0)
+	})
 	// The user published views of somebody else and has nothing else in the project.
 	t.Run("the end of an account and of the views that it published", func(t *testing.T) {
 		a.allowPublic(t, true, 0)

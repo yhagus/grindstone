@@ -17,8 +17,8 @@ import (
 
 // group is a set of specs that runs against an API with settings of its own.
 type group struct {
-	// name also names the directory in web/test-results that receives the
-	// traces and the API log of failed specs.
+	// name also names the directory in web/test-results that receives what
+	// failed specs showed and the API log.
 	name string
 	// specs is a regular expression for the paths of the spec files. The run
 	// fails when it selects nothing.

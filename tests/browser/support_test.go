@@ -284,7 +284,7 @@ func (a *app) runSpecs(t *testing.T, g group, s site) {
 		"E2E_SECOND_API_URL=" + s.secondAPIURL,
 	}, "pnpm", "--dir", "web", "test:e2e", "--output="+filepath.Base(results)+"/"+g.name, g.specs)
 	if err := specs.wait(a.ctx, t); err != nil {
-		t.Errorf("browser specs: %v. Traces of failed specs are in %s/%s", err, results, g.name)
+		t.Errorf("browser specs: %v. What failed specs showed is in %s/%s, with traces under E2E_TRACE=on", err, results, g.name)
 	}
 }
 

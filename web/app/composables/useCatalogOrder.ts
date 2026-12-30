@@ -12,7 +12,7 @@ interface CatalogOrder<Entry> {
 
 /** Arranges the entries of a catalog. Nothing is sent before `save()`. */
 export function useCatalogOrder<Entry extends CatalogEntry, Content extends CatalogContent>(
-  catalog: Catalog<Entry, Content>,
+  catalog: EditableCatalog<Entry, Content>,
 ): CatalogOrder<Entry> {
   const { entries, show, load, refusals } = catalog;
   const { arrangedIds, originalIds, isEdited, move, continueFrom, discard } = useArrangement(() =>

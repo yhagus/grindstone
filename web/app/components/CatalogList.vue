@@ -6,7 +6,7 @@ import type { CatalogTexts } from "~/messages/catalogs";
  * has an order of its own, moved. The slots replace what shows and what edits an entry.
  */
 const props = defineProps<{
-  catalog: Catalog<Entry, Content>;
+  catalog: EditableCatalog<Entry, Content>;
   texts: CatalogTexts;
   /** Explains what only this catalog refuses when an entry is changed. */
   explain?: (error: unknown) => string | undefined;

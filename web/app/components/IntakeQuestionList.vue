@@ -50,13 +50,12 @@ watch(
     openIds.value = new Set([...openIds.value, ...refusedIds]);
   },
 );
-/** Why the API refused the questions as a whole, when none of them says so itself. */
+/** Why the API refused the questions as a whole. */
 const countError = computed(() => {
   const { refused } = props;
   const isRefused =
     refused?.paths.includes("questions") && isSame(refused.content.questions, questions.value);
-  const isExplained = items.value.some(({ refusedPaths }) => refusedPaths.length > 0);
-  return isRefused && !isExplained ? messages.value.invalid.questions : undefined;
+  return isRefused ? messages.value.invalid.questions : undefined;
 });
 const usedFieldIds = computed(() => questions.value.flatMap(({ fieldId }) => fieldId ?? []));
 

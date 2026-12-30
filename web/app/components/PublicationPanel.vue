@@ -89,7 +89,7 @@ async function sendPublish(): Promise<void> {
     :submit-label="messages.submitPublish"
     :submitting-label="messages.publishing"
     :send="sendPublish"
-    @done="returnToOverview(messages.donePublish)"
+    @done="returnToOverview(texts.donePublish)"
     @cancelled="returnToOverview()"
   />
   <PublicationConfirmation
@@ -120,7 +120,7 @@ async function sendPublish(): Promise<void> {
         tabindex="-1"
         class="font-semibold outline-none"
       >
-        {{ messages.audience }}
+        {{ texts.audience }}
       </h3>
       <PublicationMark :status="status" />
       <p>{{ texts.audiences[status] }}</p>

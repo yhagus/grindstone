@@ -29,7 +29,11 @@ const links = computed(() => {
   const [first, ...others] = [
     { path: `${path}/queue`, label: queue.title, isOffered: can("intake.view") },
     { path: `${path}/submit`, label: start.title, isOffered: can("intake.submit") },
-    { path: `${path}/forms`, label: forms.title, isOffered: can("intake.manage") },
+    {
+      path: `${path}/forms`,
+      label: forms.title,
+      isOffered: mayOpenIntakeForms(props.project.permissions),
+    },
   ].filter(({ isOffered }) => isOffered);
   return first ? [{ ...first, path }, ...others] : [];
 });

@@ -8,11 +8,11 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(intakeMessages);
-const canManage = computed(() => props.project.permissions.includes("intake.manage"));
+const canOpen = computed(() => mayOpenIntakeForms(props.project.permissions));
 </script>
 
 <template>
-  <IntakeFormList v-if="canManage" :workspace="workspace" :project="project" />
+  <IntakeFormList v-if="canOpen" :workspace="workspace" :project="project" />
   <IntakeUnavailable
     v-else
     :title="messages.forms.title"

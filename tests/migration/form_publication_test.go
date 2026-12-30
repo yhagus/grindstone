@@ -517,6 +517,11 @@ func testFormPublishingRights(t *testing.T, a identityAdmin) {
 			}
 		})
 	}
+	// Somebody who finds nothing of the project but its intake learns of the right there too.
+	b, _ := apiHTTP(t, a.base, "GET", s.path("project-addresses/RIGHTS"), "", publisher, 200, "")
+	if got := decoded[struct{ Permissions []string }](t, b).Permissions; !slices.Equal(got, []string{"intake.submit", "intake.publish"}) {
+		t.Errorf("the limited project is %s, want the rights of its intake", b)
+	}
 	s.publishForm(t, s.owner, f, 200, "")
 	s.requireFormPublication(t, member, f, "sharing published open dated by form-rights")
 	s.requireFormPublication(t, manager, f, "sharing published open may-withdraw token dated by form-rights")

@@ -1,0 +1,43 @@
+export const workspaceSearchMessages = defineMessages({
+  en: {
+    placeholder: "Search this workspace or run a command",
+    searching: "Searching this workspace…",
+    unavailable: "Workspace search is unavailable. Try again.",
+    recent: "Recent searches",
+    found: (count: number) => (count === 1 ? "1 workspace result" : `${count} workspace results`),
+    showing: (shown: number, total: number) => `Showing ${shown} of ${total} workspace results`,
+    kinds: {
+      project: "Project",
+      folder: "Folder",
+      list: "List",
+      work_item: "Work item",
+      page: "Page",
+      comment: "Comment",
+      member: "Member",
+      cycle: "Cycle",
+      module: "Module",
+      view: "View",
+    },
+  },
+  id: {
+    placeholder: "Cari di ruang kerja ini atau jalankan perintah",
+    searching: "Mencari di ruang kerja ini…",
+    unavailable: "Pencarian ruang kerja tidak tersedia. Coba lagi.",
+    recent: "Pencarian terbaru",
+    found: (count: number) => `${count} hasil di ruang kerja`,
+    showing: (shown: number, total: number) =>
+      `Menampilkan ${shown} dari ${total} hasil di ruang kerja`,
+    kinds: {
+      project: "Proyek",
+      folder: "Folder",
+      list: "Daftar",
+      work_item: "Item kerja",
+      page: "Halaman",
+      comment: "Komentar",
+      member: "Anggota",
+      cycle: "Siklus",
+      module: "Modul",
+      view: "Tampilan",
+    },
+  },
+});

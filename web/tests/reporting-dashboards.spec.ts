@@ -178,6 +178,8 @@ for (const text of languages) {
         ]);
         await expect(peer.getByRole("button", { name: text.edit })).toHaveCount(0);
         await expect(widget.getByRole("heading", { name: text.seven })).toBeVisible();
+        // There is no breakdown to select on this ungrouped number.
+        await expect(widget.getByRole("button", { name: "Total 7", exact: true })).toHaveCount(0);
         const links = widget.getByRole("region", { name: text.details }).getByRole("link");
         await expect(links).toHaveCount(7);
         await expect(links.last()).toHaveText("DUE-7: Kirim 日本語");

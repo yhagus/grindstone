@@ -255,7 +255,7 @@ type GetDiagnosticsResponse struct {
 	Usage     *GetDiagnosticsResponse_Usage `protobuf:"bytes,3,opt,name=usage,proto3" json:"usage,omitempty"`
 	// Absent in an installation without object storage.
 	Limits *GetDiagnosticsResponse_StorageLimits `protobuf:"bytes,4,opt,name=limits,proto3,oneof" json:"limits,omitempty"`
-	// The ten that use most, the largest first.
+	// Every workspace using storage, largest first.
 	Workspaces []*GetDiagnosticsResponse_WorkspaceUsage `protobuf:"bytes,5,rep,name=workspaces,proto3" json:"workspaces,omitempty"`
 	// Shared files count once in each project that uses them.
 	Projects      []*GetDiagnosticsResponse_ProjectUsage `protobuf:"bytes,6,rep,name=projects,proto3" json:"projects,omitempty"`

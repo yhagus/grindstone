@@ -29449,7 +29449,7 @@
             "type": "object",
             "$ref": "#/definitions/GetDiagnosticsResponseWorkspaceUsage"
           },
-          "description": "The ten that use most, the largest first."
+          "description": "Every workspace using storage, largest first."
         },
         "projects": {
           "type": "array",
@@ -30456,6 +30456,11 @@
         },
         "outcome": {
           "type": "string"
+        },
+        "previousAttempts": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Earlier claims for which individual results were never recorded."
         }
       },
       "required": [
@@ -30468,7 +30473,8 @@
         "canCancel",
         "canRetry",
         "attempts",
-        "outcome"
+        "outcome",
+        "previousAttempts"
       ]
     },
     "v1LabelView": {

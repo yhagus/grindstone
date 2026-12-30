@@ -14,12 +14,15 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"grindstone/internal/biz"
 )
 
 type Repository struct {
 	dir    string
 	aead   cipher.AEAD
 	outbox [32]byte
+	source *biz.Outbox
 }
 
 func New(dir, key, outbox string) (*Repository, error) {
@@ -42,7 +45,11 @@ func New(dir, key, outbox string) (*Repository, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Repository{dir: dir, aead: aead, outbox: sha256.Sum256(other)}, nil
+	source, err := biz.NewOutbox(other)
+	if err != nil {
+		return nil, err
+	}
+	return &Repository{dir: dir, source: source, aead: aead, outbox: sha256.Sum256(other)}, nil
 }
 
 type Manifest struct {

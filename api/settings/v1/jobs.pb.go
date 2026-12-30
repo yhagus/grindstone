@@ -139,19 +139,21 @@ func (x *ListJobsResponse) GetHasMore() bool {
 }
 
 type JobView struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
-	State         string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	AvailableAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=available_at,json=availableAt,proto3" json:"available_at,omitempty"`
-	CanCancel     bool                   `protobuf:"varint,7,opt,name=can_cancel,json=canCancel,proto3" json:"can_cancel,omitempty"`
-	CanRetry      bool                   `protobuf:"varint,8,opt,name=can_retry,json=canRetry,proto3" json:"can_retry,omitempty"`
-	Attempts      []*JobAttempt          `protobuf:"bytes,9,rep,name=attempts,proto3" json:"attempts,omitempty"`
-	Outcome       string                 `protobuf:"bytes,10,opt,name=outcome,proto3" json:"outcome,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind        string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	State       string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	AvailableAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=available_at,json=availableAt,proto3" json:"available_at,omitempty"`
+	CanCancel   bool                   `protobuf:"varint,7,opt,name=can_cancel,json=canCancel,proto3" json:"can_cancel,omitempty"`
+	CanRetry    bool                   `protobuf:"varint,8,opt,name=can_retry,json=canRetry,proto3" json:"can_retry,omitempty"`
+	Attempts    []*JobAttempt          `protobuf:"bytes,9,rep,name=attempts,proto3" json:"attempts,omitempty"`
+	Outcome     string                 `protobuf:"bytes,10,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	// Earlier claims for which individual results were never recorded.
+	PreviousAttempts int32 `protobuf:"varint,11,opt,name=previous_attempts,json=previousAttempts,proto3" json:"previous_attempts,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *JobView) Reset() {
@@ -252,6 +254,13 @@ func (x *JobView) GetOutcome() string {
 		return x.Outcome
 	}
 	return ""
+}
+
+func (x *JobView) GetPreviousAttempts() int32 {
+	if x != nil {
+		return x.PreviousAttempts
+	}
+	return 0
 }
 
 type JobAttempt struct {
@@ -435,7 +444,7 @@ const file_api_settings_v1_jobs_proto_rawDesc = "" +
 	"\bhas_more\x18\x03 \x01(\bR\ahasMore\x1a9\n" +
 	"\vCountsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\x87\x03\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\xb4\x03\n" +
 	"\aJobView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
@@ -450,7 +459,8 @@ const file_api_settings_v1_jobs_proto_rawDesc = "" +
 	"\tcan_retry\x18\b \x01(\bR\bcanRetry\x127\n" +
 	"\battempts\x18\t \x03(\v2\x1b.api.settings.v1.JobAttemptR\battempts\x12\x18\n" +
 	"\aoutcome\x18\n" +
-	" \x01(\tR\aoutcome\"\x98\x01\n" +
+	" \x01(\tR\aoutcome\x12+\n" +
+	"\x11previous_attempts\x18\v \x01(\x05R\x10previousAttempts\"\x98\x01\n" +
 	"\n" +
 	"JobAttempt\x129\n" +
 	"\n" +

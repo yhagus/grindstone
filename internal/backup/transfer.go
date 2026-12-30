@@ -38,7 +38,7 @@ func (r *Repository) Transfer(id, destination string, retention time.Duration) e
 	}
 	names := []string{"manifest", "database"}
 	for i := range m.Objects {
-		names = append(names, fmt.Sprintf("object-%d", i))
+		names = append(names, objectName(i))
 	}
 	for _, name := range names {
 		if err := transferFile(filepath.Join(r.dir, id, name), filepath.Join(dir, name)); err != nil {

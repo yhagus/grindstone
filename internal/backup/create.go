@@ -44,6 +44,9 @@ func (r *Repository) Create(ctx context.Context, cfg *conf.Config) (string, erro
 	if err := checkSchema(m.Schema); err != nil {
 		return "", err
 	}
+	if err := r.checkSource(ctx, tx); err != nil {
+		return "", err
+	}
 	m.RecoveryPoint = m.RecoveryPoint.UTC()
 	if err := os.MkdirAll(r.dir, 0700); err != nil {
 		return "", err
@@ -118,7 +121,7 @@ func (r *Repository) objects(ctx context.Context, tx *sql.Tx, store *storage.Sto
 		if err != nil {
 			return nil, errors.New("cannot read a referenced object: check RustFS and retry")
 		}
-		part, err := r.seal(dir, id, fmt.Sprintf("object-%d", len(parts)), body)
+		part, err := r.seal(dir, id, objectName(len(parts)), body)
 		body.Close()
 		if err != nil || part.Size != size {
 			return nil, errors.New("cannot copy a complete object: check RustFS and staging space")
@@ -138,4 +141,32 @@ func postgresEnv(cfg *conf.Config) ([]string, error) {
 		return nil, errors.New("invalid DB_ADDR")
 	}
 	return []string{"PGHOST=" + host, "PGPORT=" + port, "PGUSER=" + cfg.DbUser, "PGPASSWORD=" + cfg.DbPassword, "PGDATABASE=" + cfg.DbName, "PGSSLMODE=" + cfg.DbSslmode, "HOME=" + os.Getenv("HOME")}, nil
+}
+
+func objectName(index int) string { return fmt.Sprintf("object-%d", index) }
+
+// Check every retained ciphertext in the exported snapshot. A key fingerprint
+// alone only proves the operator supplied the same key twice.
+func (r *Repository) checkSource(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, `SELECT id::text, payload FROM outbox_events WHERE payload IS NOT NULL
+		UNION ALL SELECT 'webhook-url:' || id, destination FROM webhooks
+		UNION ALL SELECT 'webhook-key:' || id, signing_key FROM webhooks`)
+	if err != nil {
+		return errors.New("cannot read encrypted records")
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var payload []byte
+		if err := rows.Scan(&id, &payload); err != nil {
+			return errors.New("invalid encrypted record")
+		}
+		if !r.source.Authenticates(id, payload) {
+			return errors.New("cannot authenticate encrypted records: check OUTBOX_ENCRYPTION_KEY and source integrity")
+		}
+	}
+	if rows.Err() != nil {
+		return errors.New("incomplete encrypted record check")
+	}
+	return nil
 }

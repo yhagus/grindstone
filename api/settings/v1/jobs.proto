@@ -44,6 +44,8 @@ message JobView {
   bool can_retry = 8;
   repeated JobAttempt attempts = 9;
   string outcome = 10;
+  // Earlier claims for which individual results were never recorded.
+  int32 previous_attempts = 11;
 }
 
 message JobAttempt {

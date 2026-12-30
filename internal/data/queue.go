@@ -144,6 +144,7 @@ func ConsumerHosts(addr string) ([]string, error) {
 
 // QueueTasks are what a QueueServer does with a queued ID.
 type QueueTasks struct {
+	History *Store
 	// Deliver takes the ID of an outbox event.
 	Deliver func(ctx context.Context, eventID string) error
 	// Purge takes the ID of an expired deletion.
@@ -226,13 +227,46 @@ func (s *QueueServer) Start() error {
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		defer context.AfterFunc(s.draining, cancel)()
-		err := run(ctx, id)
+		var err error
+		if t.Type() == deliverTask {
+			err = run(ctx, id)
+		} else {
+			err = s.maintenance(ctx, name, func() error { return run(ctx, id) })
+		}
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "task not finished")
 		}
 		return err
 	}))
+}
+
+// A maintenance task has no outbox event. Track its attempts by Asynq ID,
+// never by a user resource ID. A stopped worker leaves a bounded lease.
+func (s *QueueServer) maintenance(ctx context.Context, kind string, run func() error) error {
+	taskID, ok := asynq.GetTaskID(ctx)
+	deadline, timed := ctx.Deadline()
+	if !ok || !timed {
+		return fmt.Errorf("missing maintenance task ID or deadline")
+	}
+	db := s.tasks.History.db
+	var sequence int64
+	if err := db.WithContext(ctx).Raw(`INSERT INTO maintenance_attempts (task_id, kind, deadline)
+		VALUES (?, ?, ?) RETURNING sequence`, taskID, kind, deadline).Scan(&sequence).Error; err != nil {
+		return err
+	}
+	err := run()
+	result := "completed"
+	if err != nil {
+		result = "maintenance_failed"
+	}
+	record, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if failure := db.WithContext(record).Exec(`UPDATE maintenance_attempts SET result = ?, finished_at = now()
+		WHERE task_id = ? AND sequence = ?`, result, taskID, sequence).Error; failure != nil {
+		s.logger.ErrorContext(record, "maintenance outcome not recorded", "kind", kind, "error", failure)
+	}
+	return err
 }
 
 // Shutdown stops fetching tasks and waits for running ones. It interrupts those

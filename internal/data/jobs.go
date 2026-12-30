@@ -24,6 +24,11 @@ const canCancelJob = `state IN ('pending','queued') AND available_at <= now()
 	AND attempts = 0 AND last_error IS NULL AND retried_at IS NULL
 	AND NOT EXISTS (SELECT 1 FROM job_attempts WHERE event_id = outbox_events.id)`
 
+const jobRows = `SELECT id, kind, previous_attempts, created_at, updated_at, available_at,
+	` + jobState + ` AS state, ` + canCancelJob + ` AS can_cancel, ` + canRetryJob + ` AS can_retry,
+	coalesce(last_error,'') AS outcome FROM outbox_events
+	UNION ALL SELECT id, kind, 0, created_at, updated_at, created_at, state, false, false, outcome FROM maintenance_jobs`
+
 func (s *Store) ListJobs(ctx context.Context, state string, page int) (biz.JobPage, error) {
 	const size = 25
 	result := biz.JobPage{Counts: make(map[string]int32)}
@@ -32,15 +37,15 @@ func (s *Store) ListJobs(ctx context.Context, state string, page int) (biz.JobPa
 			State string
 			Total int32
 		}
-		if err := tx.Raw("SELECT " + jobState + " AS state, count(*) AS total FROM outbox_events GROUP BY 1").Scan(&counts).Error; err != nil {
+		if err := tx.Raw("SELECT state, count(*) AS total FROM (" + jobRows + ") jobs GROUP BY state").Scan(&counts).Error; err != nil {
 			return err
 		}
 		for _, c := range counts {
 			result.Counts[c.State] = c.Total
 		}
-		rows := tx.Model(&outboxEvent{}).Select("id, kind, created_at, updated_at, available_at, " + jobState + " AS state, " + canCancelJob + " AS can_cancel, " + canRetryJob + " AS can_retry, coalesce(last_error,'') AS outcome")
+		rows := tx.Table("(" + jobRows + ") AS jobs")
 		if state != "" {
-			rows = rows.Where(jobState+" = ?", state)
+			rows = rows.Where("state = ?", state)
 		}
 		if err := rows.Order("created_at DESC, id DESC").Offset((page - 1) * size).Limit(size + 1).Scan(&result.Items).Error; err != nil {
 			return err
@@ -59,7 +64,10 @@ func (s *Store) ListJobs(ctx context.Context, state string, page int) (biz.JobPa
 		var attempts []biz.JobAttempt
 		if err := tx.Raw(`SELECT event_id, result, started_at, manual,
 			least(2147483647, greatest(0, extract(epoch FROM (coalesce(finished_at, now()) - started_at)) * 1000))::int AS duration_ms
-			FROM job_attempts WHERE event_id IN ? ORDER BY sequence`, ids).Scan(&attempts).Error; err != nil {
+			FROM (
+				SELECT event_id, result, started_at, finished_at, manual, sequence FROM job_attempts WHERE event_id IN ?
+				UNION ALL SELECT task_id, result, started_at, finished_at, false, sequence FROM maintenance_history WHERE task_id IN ?
+			) history ORDER BY sequence`, ids, ids).Scan(&attempts).Error; err != nil {
 			return err
 		}
 		result.Attempts = make(map[string][]biz.JobAttempt)

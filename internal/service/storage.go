@@ -33,7 +33,7 @@ func (s *StorageService) GetDiagnostics(ctx context.Context, _ *v1.GetDiagnostic
 		reply.Projects = append(reply.Projects, &v1.GetDiagnosticsResponse_ProjectUsage{WorkspaceId: p.WorkspaceID, WorkspaceName: p.WorkspaceName,
 			Identifier: p.Identifier, UsedBytes: float64(p.UsedBytes)})
 	}
-	for _, w := range found.Usage.Largest {
+	for _, w := range found.Usage.Workspaces {
 		reply.Workspaces = append(reply.Workspaces, &v1.GetDiagnosticsResponse_WorkspaceUsage{Id: w.ID, Name: w.Name, UsedBytes: float64(w.UsedBytes)})
 	}
 	return reply, nil

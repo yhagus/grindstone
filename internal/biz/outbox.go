@@ -124,3 +124,10 @@ func (o *Outbox) open(id string, sealed []byte) ([]byte, error) {
 	}
 	return plaintext, nil
 }
+
+// Authenticates checks a stored ciphertext without exposing its contents.
+func (o *Outbox) Authenticates(id string, sealed []byte) bool {
+	plaintext, err := o.open(id, sealed)
+	clear(plaintext)
+	return err == nil
+}

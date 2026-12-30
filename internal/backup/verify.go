@@ -75,7 +75,7 @@ func (r *Repository) Verify(id string) (Manifest, error) {
 		return Manifest{}, err
 	}
 	for i, p := range m.Objects {
-		if err := r.copyPart(id, fmt.Sprintf("object-%d", i), p, io.Discard); err != nil {
+		if err := r.copyPart(id, objectName(i), p, io.Discard); err != nil {
 			return Manifest{}, err
 		}
 	}

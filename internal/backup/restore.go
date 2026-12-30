@@ -43,8 +43,8 @@ func (r *Repository) Restore(ctx context.Context, cfg *conf.Config, id string) (
 		return Manifest{}, err
 	}
 	for i, part := range m.Objects {
-		if err := r.restoreObject(ctx, store, id, fmt.Sprintf("object-%d", i), part); err != nil {
-			return Manifest{}, fmt.Errorf("restore object-%d: %w", i, err)
+		if err := r.restoreObject(ctx, store, id, objectName(i), part); err != nil {
+			return Manifest{}, fmt.Errorf("restore %s: %w", objectName(i), err)
 		}
 	}
 	return m, nil
@@ -132,7 +132,9 @@ func reconcile(ctx context.Context, db *sql.DB, m Manifest) error {
 		UPDATE outbox_events SET state = 'pending',
 			last_error = CASE WHEN state = 'processing' THEN 'lost' ELSE last_error END,
 			queued_at = NULL, claim_token = NULL, claimed_until = NULL, updated_at = now()
-		WHERE state IN ('queued', 'processing')`)
+		WHERE state IN ('queued', 'processing');
+		UPDATE maintenance_attempts SET result = 'lost', finished_at = least(deadline, now())
+		WHERE finished_at IS NULL`)
 	if err != nil || tx.Commit() != nil {
 		return errors.New("failed to reconcile sessions and pending work")
 	}

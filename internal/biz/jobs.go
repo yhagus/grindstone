@@ -10,6 +10,7 @@ type Job struct {
 	ID, Kind, State                   string
 	CreatedAt, UpdatedAt, AvailableAt time.Time
 	Outcome                           string
+	PreviousAttempts                  int32
 	CanCancel, CanRetry               bool
 }
 

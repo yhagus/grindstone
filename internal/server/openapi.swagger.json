@@ -113,6 +113,10 @@
       "description": "CycleService plans the work of a project in periods."
     },
     {
+      "name": "FileExportService",
+      "description": "FileExportService prepares private files for the person who asks."
+    },
+    {
       "name": "ReminderService",
       "description": "ReminderService holds the reminders that the caller set for themselves in one workspace.\nNobody else can reach them, and none of them changes what it is about."
     },
@@ -286,6 +290,92 @@
         ],
         "tags": [
           "WorkspaceService"
+        ]
+      }
+    },
+    "/api/v1/audit-exports": {
+      "get": {
+        "description": "Lists the operator's unexpired installation audit exports. Requires audit:export.",
+        "operationId": "FileExportService_ListAuditExports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListFileExportsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "FileExportService"
+        ]
+      },
+      "post": {
+        "description": "Queues installation audit events, newest first, optionally between inclusive UTC dates. Requires audit:export.",
+        "operationId": "FileExportService_CreateAuditExport",
+        "responses": {
+          "201": {
+            "description": "The export was accepted.",
+            "schema": {
+              "$ref": "#/definitions/v1FileExportView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateAuditExportRequest"
+            }
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
+    "/api/v1/audit-exports/{exportId}/download-link": {
+      "post": {
+        "description": "Rechecks audit:export and signs a private link to a file of the caller for 60 seconds.",
+        "operationId": "FileExportService_CreateAuditDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "exportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
         ]
       }
     },
@@ -12739,6 +12829,115 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/work-item-exports": {
+      "get": {
+        "description": "Lists the caller's unexpired work item exports, newest first. Requires work_item.export in the workspace.",
+        "operationId": "FileExportService_ListWorkItemExports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListFileExportsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      },
+      "post": {
+        "description": "Queues a private file of visible work items. Requires work_item.export. The worker uses current record and field access.",
+        "operationId": "FileExportService_CreateWorkItemExport",
+        "responses": {
+          "201": {
+            "description": "The export was accepted.",
+            "schema": {
+              "$ref": "#/definitions/v1FileExportView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileExportServiceCreateWorkItemExportBody"
+            }
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-exports/{exportId}/download-link": {
+      "post": {
+        "description": "Rechecks work_item.export and access to the contents, then signs a private link for 60 seconds. Returns 409 EXPORT_OUTDATED after loss of visibility.",
+        "operationId": "FileExportService_CreateWorkItemDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "exportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-item-link-query": {
       "post": {
         "summary": "QueryWorkItemLinks reads the links of many work items at once, and changes nothing. It is a\nPOST because the IDs are too long for an address.",
@@ -18580,6 +18779,7 @@
             "time_entry.edit_others",
             "recurring_work_item.manage",
             "timesheet.export",
+            "work_item.export",
             "attachment.create",
             "approval.request",
             "work_item.view",
@@ -18741,6 +18941,68 @@
         "isEnabled",
         "isRequired",
         "defaultValue"
+      ]
+    },
+    "FileExportServiceCreateWorkItemExportBody": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "json"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The selection and order of QueryWorkItems, across all pages."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "query": {
+          "type": "string"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression"
+        },
+        "sorts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/QueryWorkItemsRequestSort"
+          }
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "myWork": {
+          "type": "string",
+          "enum": [
+            "today",
+            "overdue",
+            "upcoming",
+            "no_due_date",
+            "created",
+            "subscribed",
+            "delegated",
+            "completed"
+          ],
+          "description": "A group of the personal work of the caller: assigned to them, open and due today, before or after it, or without a due date. Or open and created by them, followed by them, or assigned by them to somebody else. Or assigned to them and completed or cancelled."
+        }
+      },
+      "required": [
+        "format"
       ]
     },
     "GetDiagnosticsResponseFiles": {
@@ -22368,6 +22630,7 @@
               "time_entry.edit_others",
               "recurring_work_item.manage",
               "timesheet.export",
+              "work_item.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -22547,6 +22810,7 @@
               "time_entry.edit_others",
               "recurring_work_item.manage",
               "timesheet.export",
+              "work_item.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -25681,6 +25945,28 @@
         "name"
       ]
     },
+    "v1CreateAuditExportRequest": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "json"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "description": "Inclusive UTC calendar dates. Omit either endpoint to leave it open."
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "format"
+      ]
+    },
     "v1CreatePublicIntakeUploadRequest": {
       "type": "object",
       "properties": {
@@ -26668,6 +26954,62 @@
       "required": [
         "revision",
         "fields"
+      ]
+    },
+    "v1FileExportView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "json"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "ready",
+            "failed"
+          ]
+        },
+        "failure": {
+          "type": "string",
+          "enum": [
+            "TOO_LARGE",
+            "ACCESS_LOST",
+            "GENERATION_FAILED"
+          ]
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "format",
+        "state",
+        "createdAt",
+        "expiresAt"
       ]
     },
     "v1FinishPublicIntakeRequestRequest": {
@@ -27890,6 +28232,13 @@
         "limit"
       ]
     },
+    "v1ListFileExportsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1FileExportView"
+      }
+    },
     "v1ListInboxEntriesResponse": {
       "type": "object",
       "properties": {
@@ -28249,7 +28598,8 @@
           "invitations:revoke",
           "workspaces:read",
           "workspaces:create",
-          "storage:read"
+          "storage:read",
+          "audit:export"
         ]
       }
     },
@@ -29337,6 +29687,7 @@
               "time_entry.edit_others",
               "recurring_work_item.manage",
               "timesheet.export",
+              "work_item.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -30353,7 +30704,8 @@
           "invitations:revoke",
           "workspaces:read",
           "workspaces:create",
-          "storage:read"
+          "storage:read",
+          "audit:export"
         ]
       }
     },
@@ -30577,6 +30929,7 @@
               "time_entry.edit_others",
               "recurring_work_item.manage",
               "timesheet.export",
+              "work_item.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -31773,7 +32126,8 @@
               "invitations:revoke",
               "workspaces:read",
               "workspaces:create",
-              "storage:read"
+              "storage:read",
+              "audit:export"
             ]
           }
         },
@@ -33532,7 +33886,8 @@
               "invitations:revoke",
               "workspaces:read",
               "workspaces:create",
-              "storage:read"
+              "storage:read",
+              "audit:export"
             ]
           }
         },
@@ -35025,6 +35380,7 @@
             "time_entry.edit_others",
             "recurring_work_item.manage",
             "timesheet.export",
+            "work_item.export",
             "attachment.create",
             "approval.request",
             "work_item.view",
@@ -35194,6 +35550,7 @@
             "time_entry.edit_others",
             "recurring_work_item.manage",
             "timesheet.export",
+            "work_item.export",
             "attachment.create",
             "approval.request",
             "work_item.view",
@@ -35450,6 +35807,9 @@
             "TIMESHEET_EXPORT_LIMIT",
             "TIMESHEET_EXPORT_NOT_READY",
             "TIMESHEET_EXPORT_OUTDATED",
+            "EXPORT_LIMIT",
+            "EXPORT_NOT_READY",
+            "EXPORT_OUTDATED",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",

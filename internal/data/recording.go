@@ -171,7 +171,7 @@ var tableEffects = map[string]tableEffect{
 	"automation_runs": noEffect, "automation_run_actions": noEffect, "automation_run_attempts": noEffect,
 	// noteApproval describes these.
 	"approval_requests": noEffect, "approval_submissions": noEffect, "approval_decisions": noEffect,
-	"work_item_drafts": noEffect, "work_item_templates": noEffect, "recurring_work_items": noEffect, "recurring_work_item_occurrences": noEffect, "work_item_schedules": noEffect, "timesheet_exports": noEffect, "timesheet_export_items": noEffect,
+	"work_item_drafts": noEffect, "work_item_templates": noEffect, "recurring_work_items": noEffect, "recurring_work_item_occurrences": noEffect, "work_item_schedules": noEffect, "file_exports": noEffect, "file_export_contents": noEffect, "timesheet_exports": noEffect, "timesheet_export_items": noEffect,
 	// A submission and what follows it show, and their writers note that. Before it, the author alone has the request.
 	"intake_requests": noEffect, "intake_request_attachments": noEffect,
 	// It comes with a change of the request or a message, whose writers note that.

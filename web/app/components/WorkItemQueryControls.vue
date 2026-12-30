@@ -167,6 +167,7 @@ function toggle(panel: Panel): void {
           aria-hidden="true"
         />
       </button>
+      <slot />
     </div>
     <div v-show="openPanel === 'filter'" :id="`${id}-filter`" class="rounded-lg border p-3">
       <WorkItemFilterBuilder

@@ -22,7 +22,7 @@ const (
 	// holds up neither a record nor the other work of the worker for long.
 	cleanupCallTimeout = 10 * time.Second
 	// exportOrphanAge is how old the file of an export has to be at least before it counts as
-	// lost. A TimesheetGenerator stores it before it records it, both within DeliveryTimeout. The
+	// lost. A generator stores it before it records it, both within DeliveryTimeout. The
 	// rest is for clocks that differ a little.
 	exportOrphanAge = DeliveryTimeout + 30*time.Second
 	// intakeAbandonAge is how long the author of an intake request has to send its files and
@@ -53,12 +53,18 @@ type FileCleanupRepo interface {
 	// nobody submitted, so that nothing has their files any more. It leaves those that somebody
 	// else has locked.
 	DeleteUnsubmittedIntakeRequests(ctx context.Context, createdBefore time.Time) error
-	// ExpiredTimesheetExports returns up to limit exports whose time is over.
-	ExpiredTimesheetExports(ctx context.Context, limit int) ([]TimesheetExport, error)
-	// DeleteTimesheetExport deletes the export with id, if it is there.
-	DeleteTimesheetExport(ctx context.Context, id string) error
+	// ExpiredExports returns up to limit exports whose time is over.
+	ExpiredExports(ctx context.Context, limit int) ([]ExpiredExport, error)
+	// DeleteExpiredExport deletes the record once its object is gone.
+	DeleteExpiredExport(ctx context.Context, e ExpiredExport) error
 	// NamedExports returns those of keys that belong to exports.
 	NamedExports(ctx context.Context, keys []string) ([]string, error)
+}
+
+// ExpiredExport names a retained file which no longer accepts download requests.
+type ExpiredExport struct {
+	ID, ObjectKey string
+	Timesheet     bool
 }
 
 // ListedObject is an object as a listing of the storage shows it.
@@ -169,7 +175,7 @@ func (c *FileCleanup) remove(ctx context.Context, key string) error {
 }
 
 // Sweep removes the intake requests that their authors gave up, whose files go in the next round, the
-// exports of timesheets that expired, and then the objects that are old enough
+// exports that expired, and then the objects that are old enough
 // and that no record names, such as the copy of a confirmation that crashed and the exports of
 // somebody who left.
 func (c *FileCleanup) Sweep(ctx context.Context) error {
@@ -205,7 +211,7 @@ func (c *FileCleanup) Sweep(ctx context.Context) error {
 // removeExpiredExports removes the files of the exports that expired and then their records.
 func (c *FileCleanup) removeExpiredExports(ctx context.Context) error {
 	for {
-		expired, err := c.Repo.ExpiredTimesheetExports(ctx, unusedBatch)
+		expired, err := c.Repo.ExpiredExports(ctx, unusedBatch)
 		if err != nil {
 			return err
 		}
@@ -215,7 +221,7 @@ func (c *FileCleanup) removeExpiredExports(ctx context.Context) error {
 					return err
 				}
 			}
-			if err := c.Repo.DeleteTimesheetExport(ctx, e.ID); err != nil {
+			if err := c.Repo.DeleteExpiredExport(ctx, e); err != nil {
 				return err
 			}
 		}

@@ -57,6 +57,7 @@ const (
 	EditOthersTime        = "time_entry.edit_others"
 	ManageRecurringItems  = "recurring_work_item.manage"
 	ExportTimesheets      = "timesheet.export"
+	ExportWorkItems       = "work_item.export"
 	CreateAttachment      = "attachment.create"
 	RequestApproval       = "approval.request"
 	ViewWorkItem          = "work_item.view"
@@ -234,6 +235,7 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: EditOthersTime, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: ManageRecurringItems, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: ExportTimesheets, Conditions: always, Target: NoTarget, On: whole, Available: true},
+		{Name: ExportWorkItems, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: CreateAttachment, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: RequestApproval, Conditions: conditional, Target: NoTarget, On: items, Available: true},
 		{Name: ViewWorkItem, Conditions: conditional, Target: NoTarget, On: items, Available: true},

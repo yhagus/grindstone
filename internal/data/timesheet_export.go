@@ -162,20 +162,3 @@ func (s *Store) FailTimesheetExport(ctx context.Context, id string, reason biz.E
 	failed := s.db.WithContext(ctx).Exec("UPDATE timesheet_exports SET state = ?, failure = ? WHERE id = ? AND state = ?", biz.ExportFailed, reason, id, biz.ExportPending)
 	return failed.RowsAffected == 1, failed.Error
 }
-
-// ExpiredTimesheetExports implements biz.FileCleanupRepo.
-func (s *Store) ExpiredTimesheetExports(ctx context.Context, limit int) ([]biz.TimesheetExport, error) {
-	return findTimesheetExports(s.db.WithContext(ctx).Limit(limit), "expires_at <= clock_timestamp()")
-}
-
-// DeleteTimesheetExport implements biz.FileCleanupRepo.
-func (s *Store) DeleteTimesheetExport(ctx context.Context, id string) error {
-	return s.db.WithContext(ctx).Where("id = ?", id).Delete(&timesheetExport{}).Error
-}
-
-// NamedExports implements biz.FileCleanupRepo.
-func (s *Store) NamedExports(ctx context.Context, keys []string) ([]string, error) {
-	var named []string
-	err := s.db.WithContext(ctx).Table("timesheet_exports").Where("object_key IN ?", keys).Pluck("object_key", &named).Error
-	return named, err
-}

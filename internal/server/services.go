@@ -34,6 +34,7 @@ type Services struct {
 	Comments           *service.CommentService
 	TimeEntries        *service.TimeEntryService
 	Timesheets         *service.TimesheetService
+	FileExports        *service.FileExportService
 	PageComments       *service.PageCommentService
 	Inbox              *service.InboxService
 	Reminders          *service.ReminderService

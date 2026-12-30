@@ -13,7 +13,7 @@ import (
 	"grindstone/tests/support"
 )
 
-const adminGrants = "invitations:create,invitations:read,invitations:revoke,roles:create,roles:delete,roles:read,roles:update,sessions:read,sessions:revoke,settings:read,settings:update,storage:read,users:create,users:delete,users:read,users:update,workspaces:create,workspaces:read"
+const adminGrants = "audit:export,invitations:create,invitations:read,invitations:revoke,roles:create,roles:delete,roles:read,roles:update,sessions:read,sessions:revoke,settings:read,settings:update,storage:read,users:create,users:delete,users:read,users:update,workspaces:create,workspaces:read"
 
 // adminPassword is the password the suite seeds the administrator with.
 const adminPassword = "test-admin-secret"

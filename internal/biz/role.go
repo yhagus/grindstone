@@ -76,6 +76,7 @@ var permissionCatalog = []struct {
 	{"workspaces:read", administratorOnly},
 	{"workspaces:create", eitherIdentity},
 	{"storage:read", administratorOnly},
+	{ExportAudit, administratorOnly},
 }
 
 // Permissions returns the permission catalog roles grant from.

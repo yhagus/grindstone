@@ -65,3 +65,9 @@ func (r *Redis) Hit(ctx context.Context, key string, window time.Duration) (int6
 func (r *Redis) Expire(ctx context.Context, key string, ttl time.Duration) error {
 	return r.client.PExpire(ctx, key, ttl).Err()
 }
+
+// Empty reports whether the target Redis database is safe for an offline restore.
+func (r *Redis) Empty(ctx context.Context) (bool, error) {
+	n, err := r.client.DBSize(ctx).Result()
+	return n == 0, err
+}

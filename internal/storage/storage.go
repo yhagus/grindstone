@@ -241,3 +241,9 @@ func (s *Store) OpenObject(ctx context.Context, key string) (io.ReadCloser, stri
 	}
 	return object.Body, aws.ToString(object.ContentType), nil
 }
+
+// RestoreObject writes an archived object only if its key is still unused.
+func (s *Store) RestoreObject(ctx context.Context, key, contentType string, body io.ReadSeeker) error {
+	_, err := s.server.PutObject(ctx, &s3.PutObjectInput{Bucket: &s.bucket, Key: &key, ContentType: &contentType, Body: body, IfNoneMatch: aws.String("*")})
+	return err
+}

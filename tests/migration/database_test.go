@@ -287,13 +287,18 @@ func startTaggedServer(t *testing.T, tags string, env ...string) (addr, rpcAddr 
 // startProcess is startTaggedServer for a test that sends signals to the server.
 func startProcess(t *testing.T, tags string, env ...string) (addr, rpcAddr string, server *os.Process, stop func() string) {
 	t.Helper()
+	return startRoleProcess(t, tags, nil, env...)
+}
+
+func startRoleProcess(t *testing.T, tags string, args []string, env ...string) (addr, rpcAddr string, server *os.Process, stop func() string) {
+	t.Helper()
 	binary := filepath.Join(t.TempDir(), "server.exe")
 	if out, err := exec.CommandContext(t.Context(), "go", "build", "-tags", tags, "-o", binary, "./cmd/server").CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
 	addr, rpcAddr = freeAddr(t), freeAddr(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	cmd := exec.CommandContext(ctx, binary)
+	cmd := exec.CommandContext(ctx, binary, args...)
 	// Stopping with SIGTERM lets a coverage-instrumented server write its
 	// counters; a server that ignores it is killed after the delay.
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }

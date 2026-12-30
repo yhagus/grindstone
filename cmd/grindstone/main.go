@@ -59,6 +59,19 @@ func run(ctx context.Context, args []string) error {
 			describe(id, m)
 		}
 		return failures
+	case len(args) == 3 && args[1] == "restore":
+		started := time.Now()
+		cfg, err := conf.Load()
+		if err != nil {
+			return err
+		}
+		m, err := repo.Restore(ctx, cfg, args[2])
+		if err != nil {
+			return err
+		}
+		fmt.Printf("restored elapsed=%s ", time.Since(started))
+		describe(args[2], m)
+		return nil
 	case len(args) == 3 && args[1] == "verify":
 		m, err := repo.Verify(args[2])
 		if err != nil {
@@ -72,7 +85,7 @@ func run(ctx context.Context, args []string) error {
 	}
 }
 
-var errUsage = errors.New("usage: grindstone backup create|list|verify ID")
+var errUsage = errors.New("usage: grindstone backup create|list|verify ID|restore ID")
 
 func repository(outbox string) (*backup.Repository, error) {
 	return backup.New(os.Getenv("BACKUP_DIR"), os.Getenv("BACKUP_ENCRYPTION_KEY"), outbox)

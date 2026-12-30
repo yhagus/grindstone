@@ -296,6 +296,7 @@ test("keeps the input through a reload, also after a lost answer", async ({ brow
   await setPublicSharing(request, true);
   const visitor = await openAs(browser, await publishForm(request, place));
   const form = publicFormOf(visitor);
+  const sendAgain = visitor.getByRole("button", { name: ENGLISH.sendAgain });
   await fillIn(visitor, "Sign-in fails");
   await visitor.reload();
   await expect(form.steps).toHaveValue("Open the page\nEnter a password");
@@ -305,11 +306,11 @@ test("keeps the input through a reload, also after a lost answer", async ({ brow
     await route.abort();
   });
   await form.submit.click();
-  await expect(form.title).toBeDisabled();
+  await expect(sendAgain).toBeVisible();
   await visitor.unroute(`${PUBLIC_FORMS}/submit`);
   await visitor.reload();
   await expect(form.title).toBeDisabled();
-  await visitor.getByRole("button", { name: ENGLISH.sendAgain }).click();
+  await sendAgain.click();
   await expect(form.done).toBeFocused();
   expect(await readQueue(request, place)).toEqual(["Sign-in fails"]);
 
@@ -319,10 +320,10 @@ test("keeps the input through a reload, also after a lost answer", async ({ brow
   await chooseFiles(visitor, form.choose, [textFile("trace.txt")]);
   await visitor.route(`${PUBLIC_FORMS}/submit`, (route) => route.abort());
   await form.submit.click();
-  await expect(form.title).toBeDisabled();
+  await expect(sendAgain).toBeVisible();
   await visitor.unroute(`${PUBLIC_FORMS}/submit`);
   await visitor.reload();
-  await visitor.getByRole("button", { name: ENGLISH.sendAgain }).click();
+  await sendAgain.click();
   await expect(visitor.getByText(/it no longer has your files/)).toBeVisible();
   await expect(form.title).toBeEnabled();
   expect(await readQueue(request, place)).toEqual(["Sign-in fails"]);
@@ -443,11 +444,18 @@ for (const theme of ["light", "dark"] as const) {
     await setPublicSharing(request, true);
     await savePreferences(request, place.owner, { theme });
     const link = await publishForm(request, place);
-    const context = await browser.newContext({ ...PHONE, colorScheme: theme });
+    const context = await browser.newContext({
+      viewport: PHONE,
+      hasTouch: true,
+      isMobile: true,
+      colorScheme: theme,
+    });
     const page = await context.newPage();
     page.on("dialog", (dialog) => void dialog.accept());
 
     async function expectUsable(container: string): Promise<void> {
+      // What was tapped or got the focus after a step shows no ring until the keyboard moves it.
+      await page.keyboard.press("Tab");
       expect(await smallTargets(page, container)).toEqual([]);
       expect(await findFaintParts(page, container)).toEqual([]);
       const overflow = await page.evaluate(

@@ -82,7 +82,7 @@ const problem = computed(() => {
   if (!error.value || titleError.value) return undefined;
   if (isRefusal(error.value, "RATE_LIMITED")) return publicTexts.value.rateLimited;
   // Something in between, such as a proxy, can refuse the size with its own answer.
-  const isTooLarge = error.value instanceof ApiError && error.value.status === 413;
+  const isTooLarge = error.value instanceof ApiError && error.value.status === PAYLOAD_TOO_LARGE;
   if (isTooLarge || isRefusal(error.value, "BAD_REQUEST")) return publicTexts.value.tooLarge;
   return describeSubmissionRefusal(error.value, refused.value, questions.value);
 });

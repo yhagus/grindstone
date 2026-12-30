@@ -607,7 +607,7 @@ The templates of a project are in its settings. `<WorkItemTemplateSettings>` sho
 
 - `/atlas/projects/WEB/intake` is the first of its pages that the user can use: the queue for those with `intake.view`, the forms to fill in for those with `intake.submit`, or the management of the forms. The others are at `/submit` and `/forms` below it, and `/requests/<id>` shows one request to its author and to reviewers.
 - Somebody who may use only the intake finds the project in the tree as a path with its name, and nothing below it but the intake. The API answers the address of the project with `isLimited`, and `[identifier].vue` then opens only the pages with `isOpenToIntake` in their meta. The author of a request who has no permission left opens it at the ID of the project, where `useIntakeProject()` asks what they may do.
-- `useIntakeSubmission()` keeps an open form, with the key of its request, in the storage of the tab until the user leaves it. After a request without an answer, the form stays locked until the same request was sent again, so that there is never a second one.
+- `useIntakeSubmission()` keeps an open form with `useIntakeDraft()`, with the key of its request, in the storage of the tab until the user leaves it. After a request without an answer, the form stays locked until the same request was sent again, so that there is never a second one.
 - A request with files goes on at its own page, where `<IntakeRequestFiles>` adds them and hands it over. Until then, `useUnsubmittedRequests()` lists it for its author beside the forms.
 - `<IntakeQuestionInputs>` takes the answers, `<IntakeAnswers>` shows them and `<IntakeRequestDetails>` says who made a request and for what. None of them makes a request about intake. `toQuestionField()` presents a question as a custom field, so that they share its inputs and texts.
 - `<AttachmentPanel>` lists, sends and downloads the files of any `OwnerAttachments`. Work items use it too.
@@ -619,7 +619,7 @@ The templates of a project are in its settings. `<WorkItemTemplateSettings>` sho
 - A decision names the `updatedAt` of the request. When somebody else was faster, the open form stays with its input and a notice says what the status is now. The next attempt is about that state.
 - `<IntakeDiscussion>` and `<IntakeHistory>` show the same to reviewers and to the author.
 - The queue shows the requests with a kind in `OPEN_TRIAGE_KINDS` until the user chooses another status, which the address keeps as `?status=`.
-- To mark a duplicate, `useIntakeRequestSearch()` reads every request of the project, because the API has no search by title.
+- To mark a duplicate, `useIntakeRequestSearch()` finds the requests of the project by a part of the title.
 
 ### Custom fields
 
@@ -817,6 +817,16 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 - `<PublicViewReading>` shows a board as columns with `<PublicViewBoard>`. The other layouts have no form for readers: `list`, `spreadsheet`, `calendar`, `gantt` and `timeline` all show their work items as the rows of `<PublicViewTable>`, with the dates as columns. The scale of a layout over time has no effect there.
 - `usePublicViewParts()` loads more of one group. When the API no longer knows the page, the whole view is read again from the start.
 - Work items have no ID and no link there. Name fields and values with `usePublicViewTexts()`, because the composables for members ask the API for the workspace.
+
+#### Public intake forms
+
+"Public access" on the page of an [intake form](#intake), and the badge of each form in the list, open `<IntakeFormPublicationDialog>` for those with `intake.manage` or `intake.publish`. `/public/form#token=...` takes requests through a published form. The [API guide](../docs/api.md#public-intake-forms) says what people see and what closes a link.
+
+- The publication is a part of the form, so `publication` of `useIntakeForm()` needs no request of its own and follows the same live messages.
+- `usePublicIntakeSubmission()` sends the answers, then each file, then `finish`. Each attempt goes on where the last one stopped, with the same `requestKey`. What it returns as `outcome` is what a refusal means for the whole request: a 404 is a closed form only when the form cannot be read either.
+- `useIntakeDraft()` keeps the input and the `requestKey` in the storage of the tab, for members too. The name of that entry has only a hash of the token, and neither the token nor the `draftToken` is ever stored. Files do not survive a reload, so a request that waited for them starts anew then.
+- `<PublicIntakeClosed>` shows what somebody entered when the form is closed meanwhile.
+- A request from there has `isAnonymous`. Show it as such, and promise no answer or notification to its author.
 
 #### Page versions
 

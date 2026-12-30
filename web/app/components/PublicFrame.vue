@@ -29,6 +29,9 @@ function handleRetry(): void {
   isRetrying = true;
   emit("retry");
 }
+/** For content that turned out to be out of date. The reader continues at what there is now. */
+defineExpose({ readAgain: handleRetry });
+
 /** The button is gone while the answer is on its way, so whoever pressed it continues at the outcome. */
 watch(heading, (shown) => {
   if (!shown || !isRetrying) return;

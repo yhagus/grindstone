@@ -32,7 +32,7 @@ export function usePublicReading<Answer>(
     answer: computed(() => (isPending.value ? undefined : data.value?.answer)),
     failure: computed(() => {
       if (isPending.value) return undefined;
-      if (error.value) return describeFailure(error.value.cause);
+      if (error.value) return readPublicFailure(error.value.cause);
       return token.value ? undefined : "notFound";
     }),
     token,
@@ -40,7 +40,8 @@ export function usePublicReading<Answer>(
   };
 }
 
-function describeFailure(cause: unknown): PublicReadingFailure {
+/** What readers may know about why a request failed. */
+export function readPublicFailure(cause: unknown): PublicReadingFailure {
   if (isRefusal(cause, "RATE_LIMITED")) return "rateLimited";
   return isVerdict(cause) ? "notFound" : "unreachable";
 }

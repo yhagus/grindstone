@@ -102,7 +102,7 @@ need `settings:read` and `settings:update`, and the audit trail records each cha
 ```
 
 - Turning it on publishes nothing by itself. It opens the links again that members published before and did not withdraw. `publicationCount`
-  says how many these are, so ask for it before. It can be too high by views that name a [field](#custom-fields) that is gone, whose links stay closed.
+  says how many these are, so ask for it before. It can be too high by views whose filter names an option of a [field](#custom-fields) that is gone, whose links stay closed.
 - Turning it off closes every public link for the next request and withdraws none. Links to files that readers got before end
   [by themselves](#attachments) within a minute.
 - Members use what they published as before in both cases. The intake for people who signed in does not depend on it.
@@ -763,8 +763,8 @@ withdrawal, so no former link can ever work again. It travels in the body of req
 of a client as well.
 
 `internal/biz/publication.go` is the mechanism for everything that can be published. `requirePublic` there checks both gates in the snapshot from which the
-reader gets their answer, and `publishedKinds` in `internal/data/publication.go` says when a link still leads to something. Another kind of resource needs a column in
-`publications`, an entry there, a permission and a reading of its own. One that takes something from the public starts with `lockPublic`.
+reader gets their answer, and `publishedKinds` in `internal/data/publication.go` says when a link still leads to something. The comment on `PublicationKind` lists
+what another kind of resource needs.
 
 #### Discussions of pages
 
@@ -1351,7 +1351,7 @@ Accepting a request creates exactly one work item, as an ordinary creation by th
   `description` and `customFields` by key, which count instead. `null` leaves an answer out. That is always a decision of the reviewer, which the audit trail
   keeps: an answer for a field that they may not fill in, or that the list goes without, stops the acceptance until the call names it. The request keeps what its author wrote. Answers to questions without a field go nowhere by themselves, so a client offers them for the description.
 - Each answer for a custom field tells whoever decides about the request, in `canViewField` and `canEditField`, whether they may view and fill in the field in the destination, or in the project when
-  they do not reach that. Offer to leave out what they may not fill in, and do not put it into the description unasked: it can be public to more people there. Another list can give other rights, which its
+  they do not reach that. Offer to leave out what they may not fill in, and do not put it into the description unasked, where more people can read it. Another list can give other rights, which its
   [fields](#custom-fields) and the acceptance itself tell. Others do not get the two members, and neither does a question without a field or with one that is deleted.
 - A repeated or competing call answers with the accepted request and `"isCreated": false`, whatever else it says. `workItem` shows the work item to whoever may view it.
 - A failure names what to change and leaves the request as it was: 409 `INTAKE_DESTINATION_UNAVAILABLE` when the list of the request is gone or the reviewer may not create work items there, 400 `VALIDATION_FAILED` on

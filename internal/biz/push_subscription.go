@@ -35,6 +35,7 @@ func (s PushSubscription) check() error {
 
 // PushSubscriptionRepo stores the subscription of each session until it ends.
 type PushSubscriptionRepo interface {
+	generalSettingsReader
 	// SavePushSubscription replaces that of the session, and ends any other with the endpoint:
 	// it is the same browser, where somebody signed in before. It returns Unauthenticated once
 	// the session ended.
@@ -53,7 +54,11 @@ type PushSubscriptionUsecase struct {
 // push, until the session ends. It returns PushUnavailable when the installation does not offer
 // that, and InvalidPushEndpoint or InvalidPushKeys.
 func (uc PushSubscriptionUsecase) Subscribe(ctx context.Context, sessionID string, s PushSubscription) error {
-	if !uc.Channels.push() {
+	channels, err := uc.Channels.allowed(ctx, uc.Repo)
+	if err != nil {
+		return err
+	}
+	if !channels.push() {
 		return PushUnavailable
 	}
 	if err := s.check(); err != nil {

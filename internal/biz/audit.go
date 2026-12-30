@@ -33,6 +33,7 @@ const (
 	AuditUserUpdate                  AuditAction = "user.update"
 	AuditUserDelete                  AuditAction = "user.delete"
 	AuditUserIdentityUpdate          AuditAction = "user.identity_update"
+	AuditGeneralUpdate               AuditAction = "settings.general_update"
 	AuditAdmissionUpdate             AuditAction = "settings.admission_update"
 	AuditPublicSharingUpdate         AuditAction = "settings.public_sharing_update"
 	AuditInvitationIssue             AuditAction = "invitation.issue"

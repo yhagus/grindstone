@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   MailPlus,
   MonitorSmartphone,
+  Settings,
   ShieldUser,
   Users,
 } from "@lucide/vue";
@@ -91,6 +92,13 @@ export const ADMINISTRATION_SECTIONS: DestinationSection[] = [
     id: "system",
     title: defineMessages({ en: "System", id: "Sistem" }),
     destinations: [
+      {
+        id: "general",
+        path: "/admin/general",
+        label: defineMessages({ en: "General Settings", id: "Pengaturan Umum" }),
+        icon: Settings,
+        visibleTo: "settings:read",
+      },
       {
         id: "authentication",
         path: "/admin/authentication",

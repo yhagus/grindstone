@@ -619,7 +619,7 @@ The templates of a project are in its settings. `<WorkItemTemplateSettings>` sho
 - A decision names the `updatedAt` of the request. When somebody else was faster, the open form stays with its input and a notice says what the status is now. The next attempt is about that state.
 - `<IntakeDiscussion>` and `<IntakeHistory>` show the same to reviewers and to the author.
 - The queue shows the requests with a kind in `OPEN_TRIAGE_KINDS` until the user chooses another status, which the address keeps as `?status=`.
-- To mark a duplicate, `useIntakeRequestSearch()` finds the requests of the project by a part of the title.
+- To mark a duplicate, `useIntakeRequestSearch()` finds the requests of a project by a part of the title. `<IntakeRequestPicker>` offers every project whose intake the user may view.
 
 ### Custom fields
 

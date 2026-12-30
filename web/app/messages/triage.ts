@@ -116,8 +116,9 @@ export const triageMessages = defineMessages({
     },
     requests: {
       title: "Request that it repeats",
+      project: "Project",
       search: "Search by title",
-      results: "Requests of this project",
+      results: "Requests that match",
       loading: "Loading the requests",
       none: "No other request matches.",
       more: (shown: number, total: number) =>
@@ -140,7 +141,6 @@ export const triageMessages = defineMessages({
       titleHint: "The request keeps its own title.",
       descriptionHint:
         "The description starts with the answers for which this list has no field. You can change it.",
-      loading: "Loading the fields of the list",
       kept: {
         title: "Answers that stay in the request",
         detail:
@@ -155,6 +155,7 @@ export const triageMessages = defineMessages({
         undecided:
           "The request is not accepted yet, because the work item would lose this answer. Leave it out, or ask somebody who may fill in the field to accept the request.",
       },
+      loading: "Loading the fields of the list",
       refused: "The request is not accepted yet. Correct the marked fields.",
       submit: "Accept and create work item",
       submitting: "Accepting the request",
@@ -291,8 +292,9 @@ export const triageMessages = defineMessages({
     },
     requests: {
       title: "Permintaan yang diulang",
+      project: "Proyek",
       search: "Cari menurut judul",
-      results: "Permintaan proyek ini",
+      results: "Permintaan yang cocok",
       loading: "Memuat permintaan",
       none: "Tidak ada permintaan lain yang cocok.",
       more: (shown, total) => `${shown} pertama dari ${total}. Ketik judul lebih lengkap.`,
@@ -313,8 +315,6 @@ export const triageMessages = defineMessages({
       titleHint: "Judul permintaannya sendiri tidak berubah.",
       descriptionHint:
         "Deskripsi dimulai dengan jawaban yang tidak memiliki bidang di daftar ini. Anda dapat mengubahnya.",
-      loading: "Memuat bidang daftar",
-      refused: "Permintaan belum diterima. Perbaiki bidang yang ditandai.",
       kept: {
         title: "Jawaban yang tetap di permintaan",
         detail:
@@ -331,6 +331,8 @@ export const triageMessages = defineMessages({
         undecided:
           "Permintaan belum diterima, karena item kerja akan kehilangan jawaban ini. Pilih untuk tidak menyertakannya, atau minta orang yang boleh mengisi bidang ini untuk menerima permintaannya.",
       },
+      loading: "Memuat bidang daftar",
+      refused: "Permintaan belum diterima. Perbaiki bidang yang ditandai.",
       submit: "Terima dan buat item kerja",
       submitting: "Menerima permintaan",
       done: (key) => `Permintaan diterima sebagai ${key}.`,

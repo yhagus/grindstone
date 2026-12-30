@@ -1280,7 +1280,9 @@ file, their own included. Nobody can ask them anything either, because nothing l
 
 - `fileLimits` of the form has the limits: 10 files, and the size and the types of the installation. It is absent for a form without files, and while the installation has no object storage. `submit` answers `withAttachments` with 503
   `SERVICE_UNAVAILABLE` then, and a form that requires a file cannot be used.
-- All files of anonymous requests in a workspace fill a quarter of its quota at most, also after the submission, so members can always add theirs. Beyond that `create-upload` answers 409 `ATTACHMENT_QUOTA_EXCEEDED`.
+- All files of anonymous requests in a workspace fill a quarter of its quota at most, also after the submission, so members can always add theirs. Files of requests through one form that nobody
+  submitted fill a quarter of what the others leave of that, 640 MB of the 10 GB of an unchanged installation, so nobody can keep the other forms from files by starting requests. Submitting a request
+  gives this room back to the form, as does the end of a reservation or the cleanup. Beyond either limit `create-upload` answers 409 `ATTACHMENT_QUOTA_EXCEEDED`.
 - A link for an upload that somebody got before a withdrawal can still take bytes until it ends. They reach no request, because `confirm-upload` and `finish` answer 404, and the
   [cleanup](operations.md#cleanup-of-the-object-storage) removes them. It also removes a request that nobody finished within 24 hours.
 

@@ -4354,7 +4354,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones, unless archived asks for them alone. A project or list that the caller does not reach holds nothing for them. */
+        /** @description Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones, unless archived asks for them alone. Filters by project, folder (including descendants) and list intersect. Send nextCursor as cursor with the same filters and no page to continue. A changed filter or a page above one with a cursor returns 400 VALIDATION_FAILED. */
         get: operations["WorkItemService_ListWorkItems"];
         put?: never;
         /** @description Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A parentId nests it below a work item of the same project, in any list, and needs work_item.edit_sub_items there. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, with 409 WORK_ITEM_ARCHIVED for the parent, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it. The draft with draftId ends together with the creation, and stays when that fails. Fails with 409 WORK_ITEM_DRAFT_USED unless the caller has that draft, so one draft becomes one work item. */
@@ -9960,6 +9960,8 @@ export interface components {
             page: number;
             /** Format: int32 */
             limit: number;
+            /** @description Absent on the last page. */
+            nextCursor?: string;
         };
         /** @description ListWorkflowView is the workflow that counts for the work in a list. */
         v1ListWorkflowView: {
@@ -24349,6 +24351,10 @@ export interface operations {
                 limit?: number;
                 /** @description Whether to list the archived work items instead of the others. Defaults to false. */
                 archived?: boolean;
+                /** @description Includes lists in descendant folders. */
+                folderId?: string;
+                /** @description next_cursor of the previous response with the same filters. Omit page when using a cursor. */
+                cursor?: string;
             };
             header?: never;
             path: {

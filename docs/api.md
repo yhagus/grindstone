@@ -17,6 +17,57 @@ Use wrapper types for nullable fields. HTTP failures include `statusCode`,
 `TRANSITION_REQUIREMENTS_UNMET` adds one entry with a `requirement` for each [requirement](#workflows) that is not met,
 and `MOVE_MAPPING_REQUIRED` one for each decision that a [move](#moves) lacks.
 
+## Calling the versioned API
+
+Choose a workspace from `GET /api/v1/workspaces` and keep its `id`. Use that ID in
+`/api/v1/workspaces/{workspaceId}`, even when a browser link uses the workspace slug.
+Keep the IDs of lists and work items too. Moving a folder changes which filters match
+its descendants. Their addresses stay the same. Every request checks current access.
+
+For example, the following requests use synthetic IDs. Send the [authorization header](#authentication)
+on each request and `Content-Type: application/json` for a JSON body.
+
+```http
+POST /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/work-items
+
+{"listId":"0193f0a1-0000-7000-8000-000000000002","title":"Review design"}
+```
+
+A successful creation returns 201 with a work item. Use the returned `id` for reads and edits.
+For example, if the response includes `"id":"0193f0a1-0000-7000-8000-000000000003"`,
+the following read returns 200 and the fields the caller may see.
+
+```http
+GET /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/work-items/0193f0a1-0000-7000-8000-000000000003
+```
+
+Send the latest `updatedAt` with a [change](#work-items) to that address.
+A successful PATCH returns 200. On 409 `WORK_ITEM_CHANGED`, read the item again before
+deciding whether to retry. The API enforces the same field grants and transition
+requirements as the dashboard. These operations work with every webhook disabled.
+
+### Reading collections
+
+```http
+GET /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/work-items?folderId=0193f0a1-0000-7000-8000-000000000004&query=review&limit=10
+```
+
+The 200 response contains `items`, `total`, `page`, `limit` and, when more work items
+follow, `nextCursor`. The newest come first. Combine `projectId`, `folderId` and `listId`
+to narrow results. A folder includes all its descendants. The total counts all matching
+items visible now, including those before the cursor.
+
+- For work items, Inbox, comment threads and activity, pass the returned `nextCursor`
+  as the URL-encoded `cursor` parameter, keeping the filters unchanged. Stop when
+  `nextCursor` is absent. Treat cursors as opaque. Reusing a work item cursor with
+  different filters returns 400 `VALIDATION_FAILED` with a detail for `cursor`.
+- For administration and configuration, use numbered pages. For example,
+  `GET /api/v1/users?identity=staff&page=2&limit=10` and
+  `GET …/workflows?page=2&limit=10` skip the first ten matches. These replies
+  contain `items`, `total`, `page` and `limit`. The simple work item list still
+  accepts numbered pages. Omit `page` when following a cursor, in which case
+  the response reports the default page of 1.
+
 ## Authentication
 
 Send the seeded email and password as JSON to `POST /api/v1/auth/login`.

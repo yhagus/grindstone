@@ -233,12 +233,6 @@ func visibleWorkItems(db *gorm.DB, actor biz.Actor, workspaceID string, matching
 	return db.Table("(?) AS visible", VisibleRecords(db, actor, workspaceID, accessTo(matching))).Session(&gorm.Session{})
 }
 
-// VisibleWorkItems implements biz.WorkItemSnapshot.
-func (s *Store) VisibleWorkItems(ctx context.Context, actor biz.Actor, workspaceID string, matching biz.WorkItemFilter, offset, limit int) ([]biz.WorkItem, int, error) {
-	db := s.db.WithContext(ctx)
-	return pageOfWorkItems(db, visibleWorkItems(db, actor, workspaceID, matching), offset, limit)
-}
-
 // pageOfWorkItems returns limit of the work items that visible selects as "visible" after
 // offset, the newest first, and how many there are. visible is a new session.
 func pageOfWorkItems(db, visible *gorm.DB, offset, limit int) ([]biz.WorkItem, int, error) {

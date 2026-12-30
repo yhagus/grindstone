@@ -67,12 +67,12 @@ func (s *WorkItemService) ListAssignableMembers(ctx context.Context, in *v1.List
 
 func (s *WorkItemService) ListWorkItems(ctx context.Context, in *v1.ListWorkItemsRequest) (*v1.ListWorkItemsResponse, error) {
 	page, limit := in.GetPage(), in.GetLimit()
-	matching := biz.WorkItemFilter{ProjectID: in.GetProjectId(), ListID: in.GetListId(), Query: in.GetQuery(), Archived: in.GetArchived()}
-	items, total, err := s.Items.WorkItems(ctx, CurrentActor(ctx), in.WorkspaceId, matching, int(page-1)*int(limit), int(limit))
+	matching := biz.WorkItemFilter{ProjectID: in.GetProjectId(), FolderID: in.GetFolderId(), ListID: in.GetListId(), Query: in.GetQuery(), Archived: in.GetArchived()}
+	found, err := s.Items.WorkItems(ctx, CurrentActor(ctx), in.WorkspaceId, matching, in.GetCursor(), int(page-1)*int(limit), int(limit))
 	if err != nil {
 		return nil, err
 	}
-	return &v1.ListWorkItemsResponse{Items: listedWorkItems(items), Page: page, Limit: limit, Total: int32(total)}, nil
+	return &v1.ListWorkItemsResponse{Items: listedWorkItems(found.Items), Page: page, Limit: limit, Total: int32(found.Total), NextCursor: optional(found.Cursor)}, nil
 }
 
 func (s *WorkItemService) QueryWorkItems(ctx context.Context, in *v1.QueryWorkItemsRequest) (*v1.QueryWorkItemsResponse, error) {

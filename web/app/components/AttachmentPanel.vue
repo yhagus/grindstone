@@ -8,7 +8,12 @@ import { workItemMessages } from "~/messages/workItems";
  * The files of something, and those that the user is sending to it. `reloadOwner` reads that again after a file
  * is attached or refused.
  */
-const props = defineProps<{ attachments: OwnerAttachments; reloadOwner: () => Promise<unknown> }>();
+const props = defineProps<{
+  attachments: OwnerAttachments;
+  reloadOwner: () => Promise<unknown>;
+  /** Stands for whoever attached a file without a name. Without it, that is a deleted user. */
+  unnamedPerson?: string;
+}>();
 const emit = defineEmits<{
   /** How many files the user chose that are not attached yet, including those that failed. */
   waiting: [count: number];
@@ -130,7 +135,7 @@ function explainDownload(error: unknown): string | undefined {
           <p class="font-medium wrap-anywhere">{{ file.name }}</p>
           <p class="wrap-anywhere text-muted-foreground">
             {{ formatSize(file.sizeBytes) }}&nbsp;·
-            {{ messages.attachedBy(file.createdBy?.name ?? itemTexts.details.deletedUser) }}&nbsp;·
+            {{ messages.attachedBy(file.createdBy?.name ?? unnamedPerson ?? itemTexts.details.deletedUser) }}&nbsp;·
             <time :datetime="file.createdAt">{{ formatDateTime(file.createdAt) }}</time>
           </p>
         </div>

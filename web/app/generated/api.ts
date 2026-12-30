@@ -802,6 +802,23 @@ export interface paths {
         patch: operations["WorkspaceService_UpdateWorkspace"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Calculates burndown, burnup, scope_changes, velocity or throughput for a started cycle. Provide projectId and cycleId. The dates are inclusive in the viewer's time zone, up to 366 days. Each point comes with the work items behind it. Closed cycles use the effects at closure. Only records and filter fields visible to the caller count. */
+        post: operations["AnalyticsService_RunAnalytics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/automation-rules": {
         parameters: {
             query?: never;
@@ -3409,6 +3426,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SearchWorkspace matches an exact key, including a former one, or a phrase
+         *     whose last word may still be incomplete. Returns up to 30 matches.
+         */
+        post: operations["SearchService_SearchWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/status-categories": {
         parameters: {
             query?: never;
@@ -5179,6 +5216,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AnalyticsResultPoint: {
+            label: string;
+            segment: string;
+            /** Format: double */
+            value: number;
+        };
+        AnalyticsServiceRunAnalyticsBody: {
+            measure: string;
+            /** Format: uuid */
+            projectId?: string;
+            /** Format: uuid */
+            cycleId?: string;
+            /** @description Inclusive dates in the viewer's time zone. */
+            from?: string;
+            to?: string;
+            timeZone?: string;
+            filter?: components["schemas"]["v1WorkItemExpression"];
+        };
         /** @description MaterialField is a field whose change ends the approval. */
         ApprovalPolicyMaterialField: {
             /** @enum {string} */
@@ -6995,6 +7050,14 @@ export interface components {
             layout?: "list" | "board" | "calendar" | "spreadsheet" | "gantt" | "timeline";
             definition?: components["schemas"]["v1SavedViewDefinition"];
         };
+        SearchServiceSearchWorkspaceBody: {
+            query?: string;
+            /**
+             * @description With an empty query, recheck these results and return the ones still
+             *     visible in the given order. No terms or excerpts need to be kept.
+             */
+            recentIds?: string[];
+        };
         SourcePagePassage: {
             /** Format: uuid */
             id: string;
@@ -7141,12 +7204,6 @@ export interface components {
             time: components["schemas"]["v1WorkedTime"];
         };
         TimesheetProjectTotal: {
-            project: components["schemas"]["v1TimesheetProject"];
-            time: components["schemas"]["v1WorkedTime"];
-        };
-        /** @description Row is the time of one person in one project. */
-        TimesheetRow: {
-            person?: components["schemas"]["v1WorkItemViewPerson"];
             project: components["schemas"]["v1TimesheetProject"];
             time: components["schemas"]["v1WorkedTime"];
         };
@@ -8037,6 +8094,34 @@ export interface components {
             registrationMode: "invitation_only" | "open" | "approved_domains";
             approvedDomains: string[];
             localSignInEnabled: boolean;
+        };
+        v1AnalyticsResult: {
+            measure: string;
+            unit: string;
+            from: string;
+            to: string;
+            closed: boolean;
+            /** Format: double */
+            total: number;
+            points: components["schemas"]["AnalyticsResultPoint"][];
+            rows: components["schemas"]["v1AnalyticsResultRow"][];
+            /** @description Field keys available for this selection under the caller's current grants. */
+            filterFields: string[];
+            groupFields: string[];
+        };
+        /** @description A contribution to the point with this label and segment. */
+        v1AnalyticsResultRow: {
+            /** Format: uuid */
+            itemId: string;
+            key: string;
+            title: string;
+            label: string;
+            segment: string;
+            /** Format: double */
+            value: number;
+            at: string;
+            effect: string;
+            carried: boolean;
         };
         /** @description ApprovalPolicy is the approval that a transition needs. */
         v1ApprovalPolicy: {
@@ -10872,6 +10957,39 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        v1SearchResult: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description project, folder, list, work_item, page, comment, member, cycle, module or view.
+             * @enum {string}
+             */
+            kind: "project" | "folder" | "list" | "work_item" | "page" | "comment" | "member" | "cycle" | "module" | "view";
+            title: string;
+            /** @description Current key of a work item or project. */
+            key: string;
+            /** @description Plain text from a page or comment. */
+            snippet: string;
+            /** @description The project of a cycle, module or project view. */
+            projectId: string;
+            /** @description The subject of a comment. */
+            itemId: string;
+            pageId: string;
+            /** @description Other places that can hold a view. */
+            folderId: string;
+            listId: string;
+            inMyWork: boolean;
+            /**
+             * Format: int32
+             * @description One-based position in the workspace member list. Zero for other kinds.
+             */
+            memberPosition: number;
+        };
+        v1SearchWorkspaceResponse: {
+            results: components["schemas"]["v1SearchResult"][];
+            /** Format: int32 */
+            total: number;
+        };
         v1SectionNames: string[];
         v1SelectIdentityRequest: {
             /** @enum {string} */
@@ -11046,7 +11164,7 @@ export interface components {
             hoursPerDay: number;
             total: components["schemas"]["v1WorkedTime"];
             /** @description By person and project. */
-            rows: components["schemas"]["TimesheetRow"][];
+            rows: components["schemas"]["v1TimesheetRow"][];
             people: components["schemas"]["TimesheetPersonTotal"][];
             projects: components["schemas"]["TimesheetProjectTotal"][];
             /** @description The work items with time in the report, by project and key. */
@@ -11117,6 +11235,12 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        /** @description Row is the time of one person in one project. */
+        v1TimesheetRow: {
+            person?: components["schemas"]["v1WorkItemViewPerson"];
+            project: components["schemas"]["v1TimesheetProject"];
+            time: components["schemas"]["v1WorkedTime"];
         };
         v1TokenPair: {
             accessToken: string;
@@ -14089,6 +14213,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1WorkspaceView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AnalyticsService_RunAnalytics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsServiceRunAnalyticsBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AnalyticsResult"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -21293,6 +21452,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1ScopeAssignmentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SearchService_SearchWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SearchServiceSearchWorkspaceBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SearchWorkspaceResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

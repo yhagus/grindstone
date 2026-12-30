@@ -10,6 +10,7 @@ import { workItemFilterMessages } from "~/messages/workItemFilters";
  */
 const props = defineProps<{
   workspaceId: string;
+  allowedFields?: readonly string[];
   place?: QueryPlace;
   problems?: readonly string[];
   hasFixedCondition?: boolean;
@@ -69,6 +70,7 @@ async function clear(): Promise<void> {
     <WorkItemFilterFields
       v-model="edited"
       :workspace-id="workspaceId"
+      :allowed-fields="allowedFields"
       :place="place"
       :refused="applied"
       :problems="problems"

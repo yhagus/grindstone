@@ -10,6 +10,7 @@ const needsCycle = computed(() =>
   ["burndown", "burnup", "scope_changes", "velocity", "throughput"].includes(measure.value),
 );
 const projectId = ref("");
+const reportId = ref("");
 const projects = computed(() =>
   Object.fromEntries(
     (tree.value?.projects ?? []).map((project) => [
@@ -33,7 +34,16 @@ useHead({ title: () => messages.value.title });
       <h1 class="text-base font-semibold">{{ messages.title }}</h1>
       <p class="text-sm text-muted-foreground">{{ messages.intro }}</p>
     </div>
-    <LoadFailure v-if="failure" :error="failure" @retry="reload" />
+    <AnalyticsLibrary v-model="reportId" :workspace-id="workspace.id" />
+    <SavedAnalytics
+      v-if="reportId"
+      :key="reportId"
+      :workspace-id="workspace.id"
+      :workspace-slug="workspace.slug"
+      :report-id="reportId"
+      :projects="projects"
+    />
+    <LoadFailure v-else-if="failure" :error="failure" @retry="reload" />
     <p v-else-if="!tree" role="status">{{ messages.loading }}</p>
     <p v-else-if="!projectId" class="text-sm text-muted-foreground">{{ messages.noProjects }}</p>
     <template v-else>

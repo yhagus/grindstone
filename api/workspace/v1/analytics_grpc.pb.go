@@ -20,6 +20,10 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	AnalyticsService_RunAnalytics_FullMethodName = "/api.workspace.v1.AnalyticsService/RunAnalytics"
+	AnalyticsService_ListReports_FullMethodName  = "/api.workspace.v1.AnalyticsService/ListReports"
+	AnalyticsService_CreateReport_FullMethodName = "/api.workspace.v1.AnalyticsService/CreateReport"
+	AnalyticsService_GetReport_FullMethodName    = "/api.workspace.v1.AnalyticsService/GetReport"
+	AnalyticsService_DeleteReport_FullMethodName = "/api.workspace.v1.AnalyticsService/DeleteReport"
 )
 
 // AnalyticsServiceClient is the client API for AnalyticsService service.
@@ -29,6 +33,10 @@ const (
 // AnalyticsService evaluates a report for the caller in a single read snapshot.
 type AnalyticsServiceClient interface {
 	RunAnalytics(ctx context.Context, in *RunAnalyticsRequest, opts ...grpc.CallOption) (*AnalyticsResult, error)
+	ListReports(ctx context.Context, in *ListReportsRequest, opts ...grpc.CallOption) (*ListReportsResponse, error)
+	CreateReport(ctx context.Context, in *CreateReportRequest, opts ...grpc.CallOption) (*ReportSummary, error)
+	GetReport(ctx context.Context, in *GetReportRequest, opts ...grpc.CallOption) (*ReportView, error)
+	DeleteReport(ctx context.Context, in *DeleteReportRequest, opts ...grpc.CallOption) (*DeleteReportResponse, error)
 }
 
 type analyticsServiceClient struct {
@@ -49,6 +57,46 @@ func (c *analyticsServiceClient) RunAnalytics(ctx context.Context, in *RunAnalyt
 	return out, nil
 }
 
+func (c *analyticsServiceClient) ListReports(ctx context.Context, in *ListReportsRequest, opts ...grpc.CallOption) (*ListReportsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListReportsResponse)
+	err := c.cc.Invoke(ctx, AnalyticsService_ListReports_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *analyticsServiceClient) CreateReport(ctx context.Context, in *CreateReportRequest, opts ...grpc.CallOption) (*ReportSummary, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportSummary)
+	err := c.cc.Invoke(ctx, AnalyticsService_CreateReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *analyticsServiceClient) GetReport(ctx context.Context, in *GetReportRequest, opts ...grpc.CallOption) (*ReportView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportView)
+	err := c.cc.Invoke(ctx, AnalyticsService_GetReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *analyticsServiceClient) DeleteReport(ctx context.Context, in *DeleteReportRequest, opts ...grpc.CallOption) (*DeleteReportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteReportResponse)
+	err := c.cc.Invoke(ctx, AnalyticsService_DeleteReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AnalyticsServiceServer is the server API for AnalyticsService service.
 // All implementations must embed UnimplementedAnalyticsServiceServer
 // for forward compatibility.
@@ -56,6 +104,10 @@ func (c *analyticsServiceClient) RunAnalytics(ctx context.Context, in *RunAnalyt
 // AnalyticsService evaluates a report for the caller in a single read snapshot.
 type AnalyticsServiceServer interface {
 	RunAnalytics(context.Context, *RunAnalyticsRequest) (*AnalyticsResult, error)
+	ListReports(context.Context, *ListReportsRequest) (*ListReportsResponse, error)
+	CreateReport(context.Context, *CreateReportRequest) (*ReportSummary, error)
+	GetReport(context.Context, *GetReportRequest) (*ReportView, error)
+	DeleteReport(context.Context, *DeleteReportRequest) (*DeleteReportResponse, error)
 	mustEmbedUnimplementedAnalyticsServiceServer()
 }
 
@@ -68,6 +120,18 @@ type UnimplementedAnalyticsServiceServer struct{}
 
 func (UnimplementedAnalyticsServiceServer) RunAnalytics(context.Context, *RunAnalyticsRequest) (*AnalyticsResult, error) {
 	return nil, status.Error(codes.Unimplemented, "method RunAnalytics not implemented")
+}
+func (UnimplementedAnalyticsServiceServer) ListReports(context.Context, *ListReportsRequest) (*ListReportsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListReports not implemented")
+}
+func (UnimplementedAnalyticsServiceServer) CreateReport(context.Context, *CreateReportRequest) (*ReportSummary, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateReport not implemented")
+}
+func (UnimplementedAnalyticsServiceServer) GetReport(context.Context, *GetReportRequest) (*ReportView, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetReport not implemented")
+}
+func (UnimplementedAnalyticsServiceServer) DeleteReport(context.Context, *DeleteReportRequest) (*DeleteReportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteReport not implemented")
 }
 func (UnimplementedAnalyticsServiceServer) mustEmbedUnimplementedAnalyticsServiceServer() {}
 func (UnimplementedAnalyticsServiceServer) testEmbeddedByValue()                          {}
@@ -108,6 +172,78 @@ func _AnalyticsService_RunAnalytics_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AnalyticsService_ListReports_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListReportsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AnalyticsServiceServer).ListReports(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AnalyticsService_ListReports_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AnalyticsServiceServer).ListReports(ctx, req.(*ListReportsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AnalyticsService_CreateReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AnalyticsServiceServer).CreateReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AnalyticsService_CreateReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AnalyticsServiceServer).CreateReport(ctx, req.(*CreateReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AnalyticsService_GetReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AnalyticsServiceServer).GetReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AnalyticsService_GetReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AnalyticsServiceServer).GetReport(ctx, req.(*GetReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AnalyticsService_DeleteReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AnalyticsServiceServer).DeleteReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AnalyticsService_DeleteReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AnalyticsServiceServer).DeleteReport(ctx, req.(*DeleteReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AnalyticsService_ServiceDesc is the grpc.ServiceDesc for AnalyticsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -118,6 +254,22 @@ var AnalyticsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RunAnalytics",
 			Handler:    _AnalyticsService_RunAnalytics_Handler,
+		},
+		{
+			MethodName: "ListReports",
+			Handler:    _AnalyticsService_ListReports_Handler,
+		},
+		{
+			MethodName: "CreateReport",
+			Handler:    _AnalyticsService_CreateReport_Handler,
+		},
+		{
+			MethodName: "GetReport",
+			Handler:    _AnalyticsService_GetReport_Handler,
+		},
+		{
+			MethodName: "DeleteReport",
+			Handler:    _AnalyticsService_DeleteReport_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

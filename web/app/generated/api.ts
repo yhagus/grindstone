@@ -811,7 +811,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Calculates burndown, burnup, scope_changes, velocity or throughput for a started cycle. Provide projectId and cycleId. The dates are inclusive in the viewer's time zone, up to 366 days. Each point comes with the work items behind it. Closed cycles use the effects at closure. Only records and filter fields visible to the caller count. */
+        /** @description Calculates count, flow or team measures, or a delivery measure for a started cycle. Only delivery measures take cycleId and require projectId. The dates are inclusive in the viewer's time zone, up to 366 days. Each point comes with the work items behind it. Closed cycles use the effects at closure. Only records and filter, grouping and segment fields visible to the caller count. */
         post: operations["AnalyticsService_RunAnalytics"];
         delete?: never;
         options?: never;
@@ -3338,6 +3338,40 @@ export interface paths {
         patch: operations["ReminderService_UpdateReminder"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnalyticsService_ListReports"];
+        put?: never;
+        /** @description Saves a personal definition after checking the requested fields. */
+        post: operations["AnalyticsService_CreateReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reports/{reportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Checks access again and evaluates a personal report. A hidden field returns a validation error without the definition or results. */
+        get: operations["AnalyticsService_GetReport"];
+        put?: never;
+        post?: never;
+        delete: operations["AnalyticsService_DeleteReport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/roles": {
         parameters: {
             query?: never;
@@ -5221,6 +5255,16 @@ export interface components {
             segment: string;
             /** Format: double */
             value: number;
+            group: string;
+            groupKey: string;
+            breakdown: string;
+            breakdownKey: string;
+        };
+        AnalyticsServiceCreateReportBody: {
+            name: string;
+            /** @enum {string} */
+            presentation: "table" | "bar" | "line" | "pie" | "number";
+            query: components["schemas"]["v1ReportQuery"];
         };
         AnalyticsServiceRunAnalyticsBody: {
             measure: string;
@@ -5233,6 +5277,8 @@ export interface components {
             to?: string;
             timeZone?: string;
             filter?: components["schemas"]["v1WorkItemExpression"];
+            groupBy?: string;
+            segmentBy?: string;
         };
         /** @description MaterialField is a field whose change ends the approval. */
         ApprovalPolicyMaterialField: {
@@ -8108,8 +8154,10 @@ export interface components {
             /** @description Field keys available for this selection under the caller's current grants. */
             filterFields: string[];
             groupFields: string[];
+            groupBy: string;
+            segmentBy: string;
         };
-        /** @description A contribution to the point with this label and segment. */
+        /** @description The label, segment and both dimension keys identify the corresponding point. */
         v1AnalyticsResultRow: {
             /** Format: uuid */
             itemId: string;
@@ -8122,6 +8170,10 @@ export interface components {
             at: string;
             effect: string;
             carried: boolean;
+            group: string;
+            groupKey: string;
+            breakdown: string;
+            breakdownKey: string;
         };
         /** @description ApprovalPolicy is the approval that a transition needs. */
         v1ApprovalPolicy: {
@@ -9604,6 +9656,9 @@ export interface components {
             /** @description Absent on the last page. */
             nextCursor?: string;
         };
+        v1ListReportsResponse: {
+            reports: components["schemas"]["v1ReportSummary"][];
+        };
         v1ListRolesResponse: components["schemas"]["v1RoleView"][];
         v1ListSavedViewPublicationsResponse: components["schemas"]["v1PublicationEntry"][];
         /** @description In the order of the caller. Those that they did not arrange come last, the oldest first. */
@@ -10805,6 +10860,32 @@ export interface components {
             commentId?: string;
             /** Format: uuid */
             pageId?: string;
+        };
+        v1ReportQuery: {
+            measure: string;
+            /** Format: uuid */
+            projectId?: string;
+            /** Format: uuid */
+            cycleId?: string;
+            /** @description Inclusive dates in the viewer's time zone. */
+            from?: string;
+            to?: string;
+            timeZone?: string;
+            filter?: components["schemas"]["v1WorkItemExpression"];
+            groupBy?: string;
+            segmentBy?: string;
+        };
+        v1ReportSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            presentation: "table" | "bar" | "line" | "pie" | "number";
+        };
+        v1ReportView: {
+            report: components["schemas"]["v1ReportSummary"];
+            query: components["schemas"]["v1ReportQuery"];
+            result: components["schemas"]["v1AnalyticsResult"];
         };
         v1ResendVerificationRequest: {
             /** Format: email */
@@ -21174,6 +21255,134 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["v1Reminder"];
                 };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AnalyticsService_ListReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListReportsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AnalyticsService_CreateReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsServiceCreateReportBody"];
+            };
+        };
+        responses: {
+            /** @description The report was saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ReportSummary"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AnalyticsService_GetReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ReportView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AnalyticsService_DeleteReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

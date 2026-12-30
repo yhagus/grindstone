@@ -1,8 +1,43 @@
 # Analytics
 
-Open **Analytics** in the workspace, choose a project and select a measure. For cycle reports, choose an active or closed cycle. Choose a bar to see exactly which work items it counts. Following a link opens the work item as it is now. A carryover mark means the unfinished work also went into a later cycle.
+Open **Analytics** in the workspace, choose a project and select a measure. For cycle reports, choose an active or closed cycle. Choose a row in the table or a chart label to see exactly which work items it counts. Following a link opens the work item as it is now. A carryover mark means the unfinished work also went into a later cycle.
 
 The API accepts `POST /api/v1/workspaces/{workspace_id}/analytics` for Staff members of the workspace. Delivery measures take `projectId`, `cycleId`, and a `measure` from the table. The optional `filter` takes the same nested conditions as a work item query. The report refuses fields outside the viewer's reach, and omits records on which they cannot read every field in the filter, even for a negative condition.
+
+## Custom reports
+
+Choose **Work items created** to count work created on the selected dates. It starts with the last 30 days, including today. **Change dates** sets a fixed period. To keep a rolling window, leave the dates alone. Filter the work, choose **Group by** and **Segment by**, then select a presentation. Enter a name and choose **Save report**. **Saved reports** opens a personal report with fresh results. Select **New report** to start again.
+
+The following operations live under `/api/v1/workspaces/{workspace_id}` and require a Staff identity and membership.
+
+| Request | Result |
+| --- | --- |
+| `POST /analytics` | Evaluate a query. The measure `count` uses the creation date of each visible, unarchived work item outside the Trash. |
+| `POST /reports` | Save a `name`, a `presentation` and a `query` with the same fields as the body of `POST /analytics`. The presentation is `table`, `bar`, `line`, `pie` or `number`. |
+| `GET /reports` | List the caller's report IDs, names and presentations. Each member can save up to 100 reports per workspace. |
+| `GET /reports/{report_id}` | Recheck the selection and return the summary, query and newly calculated result. A hidden field fails validation without returning the query or a previous result. |
+| `DELETE /reports/{report_id}` | Delete a personal report, including one the owner can no longer run. |
+
+For example, save a 30-day count by assignee and priority with this body for `POST /reports`.
+
+```json
+{
+  "name": "March planning",
+  "presentation": "table",
+  "query": {
+    "measure": "count",
+    "from": "2025-03-01",
+    "to": "2025-03-30",
+    "timeZone": "Asia/Jakarta",
+    "groupBy": "assignees",
+    "segmentBy": "priority"
+  }
+}
+```
+
+Every measure accepts two different optional keys from `groupFields`. Groups and segments subdivide the measure's usual series. For each point, the supporting rows match its `label`, `segment`, `groupKey` and `breakdownKey`. The display names are `group` and `breakdown`. An empty visible field has its own group. An item with a hidden field contributes nothing, even to the empty group.
+
+A work item contributes once per combination of visible values. With two assignees, the example counts it twice, once in each person's group. Without grouping it counts once. Workload already counts each assignment, so grouping workload by assignee keeps that count. A numerical summary uses the same total as the other presentations, including only the last day for burnup and burndown and only recorded time for effort.
 
 ## Cycle reports
 

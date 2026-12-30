@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { analyticsMessages } from "~/messages/analytics";
 
-const props = defineProps<{ result: AnalyticsResult; workspaceSlug: string }>();
+const props = withDefaults(
+  defineProps<{
+    result: AnalyticsResult;
+    workspaceSlug: string;
+    presentation?: ReportPresentation;
+  }>(),
+  { presentation: "bar" },
+);
 const messages = useMessages(analyticsMessages);
 const { formatCalendarDate, formatDateTime } = useDates();
 const { formatDuration } = useDurations();
@@ -30,15 +37,63 @@ const points = computed(() =>
     : props.result.points,
 );
 const selected = ref<number>();
-const point = computed(() => points.value[selected.value ?? points.value.length - 1]);
-const maximum = computed(() => Math.max(1, ...points.value.map((entry) => entry.value)));
+const selectedIndex = computed(
+  () => selected.value ?? (props.presentation === "number" ? -1 : points.value.length - 1),
+);
+const point = computed(() => points.value[selectedIndex.value]);
+const series = computed(() =>
+  points.value.map((entry) => ({
+    name: labelOf(entry),
+    value: entry.value,
+    display: elapsed.value ? duration(entry.value) : String(entry.value),
+  })),
+);
+watch(
+  () => [props.result, props.presentation],
+  () => {
+    selected.value = undefined;
+  },
+);
 const rows = computed(() =>
-  props.result.rows.filter(
-    (row) => row.label === point.value?.label && row.segment === point.value?.segment,
-  ),
+  props.result.rows.filter((row) => {
+    if (selectedIndex.value === -1) {
+      if (isEffort.value) return row.segment !== "estimated";
+      if (props.result.measure === "burndown" || props.result.measure === "burnup")
+        return row.label === props.result.to;
+      return true;
+    }
+    const target = point.value;
+    return (
+      target !== undefined &&
+      row.label === target.label &&
+      row.segment === target.segment &&
+      row.groupKey === target.groupKey &&
+      row.breakdownKey === target.breakdownKey
+    );
+  }),
 );
 
+function dimension(field: string, value: string): string {
+  if (!field) return "";
+  if (field === "assignees" && !value) return messages.value.unassigned;
+  return value || messages.value.missing;
+}
+
 function labelOf(entry: AnalyticsResult["points"][number]): string {
+  const { groupBy, segmentBy } = props.result;
+  const hasPerson = groupBy === "assignees" || segmentBy === "assignees";
+  return (
+    [
+      dimension(groupBy, entry.group),
+      dimension(segmentBy, entry.breakdown),
+      props.result.measure === "workload" && hasPerson ? "" : seriesLabel(entry),
+    ]
+      .filter(Boolean)
+      .join(" · ") || messages.value.total
+  );
+}
+
+function seriesLabel(entry: AnalyticsResult["points"][number]): string {
   if (props.result.measure === "workload") return entry.label || messages.value.unassigned;
   if (props.result.measure === "approval_duration")
     return messages.value.step(entry.label, entry.segment === "rejected");
@@ -80,38 +135,39 @@ const summary = computed(() => {
         <span class="text-sm text-muted-foreground">{{
           result.closed
             ? messages.closed
-            : elapsed || result.measure === "workload"
+            : elapsed || result.measure === "workload" || result.measure === "count"
               ? messages.projectLive
               : messages.live
         }}</span>
       </div>
       <p class="text-sm text-muted-foreground">
-        {{ formatCalendarDate(result.from) }} – {{ formatCalendarDate(result.to) }}
+        <time :datetime="result.from">{{ formatCalendarDate(result.from) }}</time> –
+        <time :datetime="result.to">{{ formatCalendarDate(result.to) }}</time>
       </p>
       <p v-for="notice in notices" :key="notice" class="text-sm text-muted-foreground">
         {{ notice }}
       </p>
-      <div class="max-h-80 space-y-1 overflow-auto p-1">
-        <button
-          v-for="(entry, index) in points"
-          :key="index"
-          type="button"
-          class="grid touch-target w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted focus-visible:outline-2 aria-pressed:bg-muted"
-          :aria-pressed="point === entry"
-          @click="selected = index"
-        >
-          <span class="wrap-anywhere">{{ labelOf(entry) }}</span>
-          <span aria-hidden="true" class="h-2 rounded-full bg-muted">
-            <span
-              class="block h-full rounded-full bg-foreground"
-              :style="{ width: `${(100 * entry.value) / maximum}%` }"
-            />
-          </span>
-          <span class="font-medium tabular-nums">{{
-            elapsed ? duration(entry.value) : entry.value
-          }}</span>
-        </button>
-      </div>
+      <p v-if="result.groupBy || result.segmentBy" class="text-xs text-muted-foreground">
+        {{ messages.sharing }}
+      </p>
+      <button
+        v-if="presentation === 'number'"
+        type="button"
+        class="touch-target w-full rounded-lg border p-4 text-left hover:bg-muted aria-pressed:bg-muted"
+        :aria-pressed="selectedIndex === -1"
+        @click="selected = -1"
+      >
+        <span class="block text-xs font-medium text-muted-foreground">{{ messages.total }}</span>
+        <strong class="block text-base font-semibold tabular-nums">{{
+          elapsed ? duration(result.total) : result.total
+        }}</strong>
+      </button>
+      <AnalyticsSeries
+        :presentation="presentation"
+        :points="series"
+        :selected="selectedIndex"
+        @select="selected = $event"
+      />
     </section>
     <section :aria-label="messages.details" class="min-w-0 space-y-3">
       <h2 class="border-b pb-2 text-base font-semibold">{{ messages.details }}</h2>

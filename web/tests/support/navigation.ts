@@ -29,6 +29,9 @@ export const NAVIGATION_LANGUAGES = [
     workflows: "Workflows",
     itemSettings: "Work item settings",
     fields: "Custom fields",
+    timesheets: "Timesheets",
+    automation: "Automation",
+    recurring: "Recurring work items",
     trash: "Trash",
 
     members: "Members",
@@ -47,12 +50,13 @@ export const NAVIGATION_LANGUAGES = [
       "Invitations",
       "Workspaces",
       "Authentication",
+      "Public Sharing",
       "Storage",
     ],
     administrationGroups: {
       "Access Management": ["Users", "Identities", "Administrators", "Sessions", "Invitations"],
       Organization: ["Workspaces"],
-      System: ["Authentication", "Storage"],
+      System: ["Authentication", "Public Sharing", "Storage"],
     },
     frequentAdministration: ["Overview", "Users", "Sessions", "Workspaces"],
     switchToAdministrator: "Switch to Administrator",
@@ -87,6 +91,9 @@ export const NAVIGATION_LANGUAGES = [
     workflows: "Alur kerja",
     itemSettings: "Pengaturan item kerja",
     fields: "Bidang khusus",
+    timesheets: "Lembar waktu",
+    automation: "Otomatisasi",
+    recurring: "Item kerja berulang",
     trash: "Sampah",
 
     members: "Anggota",
@@ -105,12 +112,13 @@ export const NAVIGATION_LANGUAGES = [
       "Undangan",
       "Ruang Kerja",
       "Autentikasi",
+      "Berbagi ke Publik",
       "Penyimpanan",
     ],
     administrationGroups: {
       "Manajemen Akses": ["Pengguna", "Identitas", "Para Administrator", "Sesi", "Undangan"],
       Organisasi: ["Ruang Kerja"],
-      Sistem: ["Autentikasi", "Penyimpanan"],
+      Sistem: ["Autentikasi", "Berbagi ke Publik", "Penyimpanan"],
     },
     frequentAdministration: ["Ikhtisar", "Pengguna", "Sesi", "Ruang Kerja"],
     switchToAdministrator: "Beralih ke Administrator",
@@ -125,6 +133,7 @@ export const [ENGLISH] = NAVIGATION_LANGUAGES;
 type Text = (typeof NAVIGATION_LANGUAGES)[number];
 
 export const PHONE = { width: 320, height: 640 };
+export const DESKTOP = { width: 1280, height: 720 };
 
 /** What the frame says about the open page. */
 interface Place {
@@ -146,7 +155,8 @@ export async function expectPlace(page: Page, place: Place, text: Text): Promise
     .getByRole("navigation")
     .filter({ visible: true })
     .getByRole("link")
-    .and(page.locator("[aria-current=page]"));
+    // The tabs of the page itself are in its main part.
+    .and(page.locator("[aria-current=page]:not(main *)"));
   await expect(highlighted).toHaveText(place.current ? [place.current] : []);
 }
 

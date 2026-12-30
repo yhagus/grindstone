@@ -1,0 +1,192 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/custom_field.proto";
+import "api/workspace/v1/publication.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// IntakeFormService configures what a project asks of those who send it a request.
+service IntakeFormService {
+  rpc ListIntakeForms(ListIntakeFormsRequest) returns (IntakeForms) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateIntakeForm(CreateIntakeFormRequest) returns (IntakeFormView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetIntakeForm(GetIntakeFormRequest) returns (IntakeFormView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UpdateIntakeForm(UpdateIntakeFormRequest) returns (IntakeFormView) {
+    option (google.api.http) = {patch: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ArchiveIntakeForm(ArchiveIntakeFormRequest) returns (IntakeFormView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/archive" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc UnarchiveIntakeForm(UnarchiveIntakeFormRequest) returns (IntakeFormView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/unarchive" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc PublishIntakeForm(PublishIntakeFormRequest) returns (IntakeFormView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/publish"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc WithdrawIntakeForm(WithdrawIntakeFormRequest) returns (IntakeFormView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/withdraw"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListIntakeFormPublications(ListIntakeFormPublicationsRequest) returns (ListIntakeFormPublicationsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/publications"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message IntakeFormView {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  // The list for which requests are meant. Absent for a caller who does not reach it, and
+  // while it is not there.
+  optional IntakeDestination destination = 4;
+  // In their order.
+  repeated IntakeQuestionView questions = 5;
+  // Whether requests have files: none, optional or required.
+  string attachments = 6;
+  // Whether the form takes requests. It does not while it or the project is archived or the
+  // destination is not there.
+  bool is_open = 7;
+  // Absent unless the form is archived.
+  optional google.protobuf.Timestamp archived_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  // Who can send requests through the form without an account.
+  PublicationState publication = 11;
+}
+// IntakeDestination is a list for which requests are meant.
+message IntakeDestination {
+  // Absent once the list is deleted for good.
+  optional string id = 1;
+  string name = 2;
+}
+// IntakeQuestionView is a question with the type and configuration of its custom field, if it
+// has one.
+message IntakeQuestionView {
+  // Names the question in answers.
+  string id = 1;
+  // The custom field that the answer is for. Absent for a question of the form alone.
+  optional string field_id = 2;
+  string type = 3;
+  CustomFieldView.Config config = 4;
+  string label = 5;
+  string help = 6;
+  bool is_required = 7;
+  // The answer of a request that does not name the question. Null for none, and for one that is
+  // no longer valid.
+  google.protobuf.Value default_value = 8;
+  // Whether the question is asked. It is not while the destination goes without the field.
+  bool is_asked = 9;
+}
+// IntakeForms are those of a project that the caller finds, by name. A list has up to 500, the archived ones those that were
+// archived last.
+message IntakeForms { repeated IntakeFormView items = 1; }
+
+message ListIntakeFormsRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  optional bool archived = 3;
+}
+// IntakeQuestion is a question to store. It has either a type or a field.
+message IntakeQuestion {
+  // That of a question to keep. A new one gets its ID from the server.
+  optional string id = 1 [(buf.validate.field).string.uuid = true];
+  // The type of a question of the form alone.
+  optional string type = 2 [(buf.validate.field).string = {in: ["text", "long_text", "select", "number", "date"]}];
+  // Only with a type, and needed for the options of a select.
+  CustomFieldConfig config = 3;
+  // A custom field that the destination has.
+  optional string field_id = 4 [(buf.validate.field).string.uuid = true];
+  string label = 5 [(buf.validate.field).string = {min_len: 1 max_len: 200 pattern: "^[^\\x00]*$"}];
+  optional string help = 6 [(buf.validate.field).string = {max_len: 2000 pattern: "^[^\\x00]*$"}];
+  // False when it is absent.
+  optional bool is_required = 7;
+  // A value of the type. Null or absent for none.
+  google.protobuf.Value default_value = 8;
+}
+// IntakeQuestions are all questions of a form, in their order.
+message IntakeQuestions {
+  repeated IntakeQuestion values = 1 [(buf.validate.field).repeated.max_items = 50];
+}
+message CreateIntakeFormRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 100 pattern: "^[^\\x00]*$"}];
+  optional string description = 4 [(buf.validate.field).string = {max_len: 10000 pattern: "^[^\\x00]*$"}];
+  // A list of the project that the caller reaches.
+  string list_id = 5 [(buf.validate.field).string.uuid = true];
+  IntakeQuestions questions = 6;
+  // none when it is absent.
+  optional string attachments = 7 [(buf.validate.field).string = {in: ["none", "optional", "required"]}];
+}
+message GetIntakeFormRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string form_id = 3;
+}
+message UpdateIntakeFormRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string form_id = 3;
+  // updated_at of the IntakeFormView that the edit started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+  optional string name = 5 [(buf.validate.field).string = {min_len: 1 max_len: 100 pattern: "^[^\\x00]*$"}];
+  optional string description = 6 [(buf.validate.field).string = {max_len: 10000 pattern: "^[^\\x00]*$"}];
+  // A list of the project that the caller reaches.
+  optional string list_id = 7 [(buf.validate.field).string.uuid = true];
+  // Replaces all questions.
+  IntakeQuestions questions = 8;
+  optional string attachments = 9 [(buf.validate.field).string = {in: ["none", "optional", "required"]}];
+}
+message ArchiveIntakeFormRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string form_id = 3;
+  // updated_at of the IntakeFormView that the change started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+}
+message UnarchiveIntakeFormRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string form_id = 3;
+  // updated_at of the IntakeFormView that the change started from.
+  google.protobuf.Timestamp updated_at = 4 [(buf.validate.field).required = true];
+}
+message PublishIntakeFormRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string form_id = 3;
+}
+message WithdrawIntakeFormRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string form_id = 3;
+}
+message ListIntakeFormPublicationsRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string form_id = 3;
+}
+message ListIntakeFormPublicationsResponse {
+  // The latest first.
+  repeated PublicationEntry items = 1;
+}

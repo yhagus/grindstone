@@ -91,7 +91,7 @@ message CustomFieldConfig {
   message Option {
     // That of an option to keep. A new one gets its ID from the server.
     optional string id = 1 [(buf.validate.field).string.uuid = true];
-    string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+    string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100 pattern: "^[^\\x00]*$"}];
     string color = 3 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
   }
   repeated Option options = 1 [(buf.validate.field).repeated.max_items = 100];

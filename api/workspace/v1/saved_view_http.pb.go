@@ -21,9 +21,12 @@ const OperationSavedViewServiceCreateSavedView = "/api.workspace.v1.SavedViewSer
 const OperationSavedViewServiceDeleteSavedView = "/api.workspace.v1.SavedViewService/DeleteSavedView"
 const OperationSavedViewServiceDuplicateSavedView = "/api.workspace.v1.SavedViewService/DuplicateSavedView"
 const OperationSavedViewServiceGetSavedView = "/api.workspace.v1.SavedViewService/GetSavedView"
+const OperationSavedViewServiceListSavedViewPublications = "/api.workspace.v1.SavedViewService/ListSavedViewPublications"
 const OperationSavedViewServiceListSavedViews = "/api.workspace.v1.SavedViewService/ListSavedViews"
+const OperationSavedViewServicePublishSavedView = "/api.workspace.v1.SavedViewService/PublishSavedView"
 const OperationSavedViewServiceReplaceSavedViewOrder = "/api.workspace.v1.SavedViewService/ReplaceSavedViewOrder"
 const OperationSavedViewServiceUpdateSavedView = "/api.workspace.v1.SavedViewService/UpdateSavedView"
+const OperationSavedViewServiceWithdrawSavedView = "/api.workspace.v1.SavedViewService/WithdrawSavedView"
 
 type SavedViewServiceHTTPServer interface {
 	CreateSavedView(context.Context, *CreateSavedViewRequest) (*SavedView, error)
@@ -31,10 +34,15 @@ type SavedViewServiceHTTPServer interface {
 	// DuplicateSavedView DuplicateSavedView makes a personal view of the caller that is independent of the first.
 	DuplicateSavedView(context.Context, *DuplicateSavedViewRequest) (*SavedView, error)
 	GetSavedView(context.Context, *GetSavedViewRequest) (*SavedView, error)
+	ListSavedViewPublications(context.Context, *ListSavedViewPublicationsRequest) (*ListSavedViewPublicationsResponse, error)
 	ListSavedViews(context.Context, *ListSavedViewsRequest) (*ListSavedViewsResponse, error)
+	// PublishSavedView PublishSavedView lets everybody who has the link read the work items of the view, while public sharing is on.
+	PublishSavedView(context.Context, *PublishSavedViewRequest) (*SavedView, error)
 	// ReplaceSavedViewOrder ReplaceSavedViewOrder arranges the tabs of one place for the caller alone.
 	ReplaceSavedViewOrder(context.Context, *ReplaceSavedViewOrderRequest) (*ListSavedViewsResponse, error)
 	UpdateSavedView(context.Context, *UpdateSavedViewRequest) (*SavedView, error)
+	// WithdrawSavedView WithdrawSavedView ends the link for good.
+	WithdrawSavedView(context.Context, *WithdrawSavedViewRequest) (*SavedView, error)
 }
 
 func RegisterSavedViewServiceHTTPServer(s *http.Server, srv SavedViewServiceHTTPServer) {
@@ -46,6 +54,9 @@ func RegisterSavedViewServiceHTTPServer(s *http.Server, srv SavedViewServiceHTTP
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}", _SavedViewService_UpdateSavedView0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}/duplicate", _SavedViewService_DuplicateSavedView0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}", _SavedViewService_DeleteSavedView0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}/publish", _SavedViewService_PublishSavedView0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}/withdraw", _SavedViewService_WithdrawSavedView0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}/publications", _SavedViewService_ListSavedViewPublications0_HTTP_Handler(srv))
 }
 
 func _SavedViewService_ListSavedViews0_HTTP_Handler(srv SavedViewServiceHTTPServer) func(ctx http.Context) error {
@@ -202,16 +213,87 @@ func _SavedViewService_DeleteSavedView0_HTTP_Handler(srv SavedViewServiceHTTPSer
 	}
 }
 
+func _SavedViewService_PublishSavedView0_HTTP_Handler(srv SavedViewServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in PublishSavedViewRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationSavedViewServicePublishSavedView)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.PublishSavedView(ctx, req.(*PublishSavedViewRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*SavedView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _SavedViewService_WithdrawSavedView0_HTTP_Handler(srv SavedViewServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in WithdrawSavedViewRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationSavedViewServiceWithdrawSavedView)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.WithdrawSavedView(ctx, req.(*WithdrawSavedViewRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*SavedView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _SavedViewService_ListSavedViewPublications0_HTTP_Handler(srv SavedViewServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListSavedViewPublicationsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationSavedViewServiceListSavedViewPublications)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListSavedViewPublications(ctx, req.(*ListSavedViewPublicationsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListSavedViewPublicationsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 type SavedViewServiceHTTPClient interface {
 	CreateSavedView(ctx context.Context, req *CreateSavedViewRequest, opts ...http.CallOption) (rsp *SavedView, err error)
 	DeleteSavedView(ctx context.Context, req *DeleteSavedViewRequest, opts ...http.CallOption) (rsp *DeleteSavedViewResponse, err error)
 	// DuplicateSavedView DuplicateSavedView makes a personal view of the caller that is independent of the first.
 	DuplicateSavedView(ctx context.Context, req *DuplicateSavedViewRequest, opts ...http.CallOption) (rsp *SavedView, err error)
 	GetSavedView(ctx context.Context, req *GetSavedViewRequest, opts ...http.CallOption) (rsp *SavedView, err error)
+	ListSavedViewPublications(ctx context.Context, req *ListSavedViewPublicationsRequest, opts ...http.CallOption) (rsp *ListSavedViewPublicationsResponse, err error)
 	ListSavedViews(ctx context.Context, req *ListSavedViewsRequest, opts ...http.CallOption) (rsp *ListSavedViewsResponse, err error)
+	// PublishSavedView PublishSavedView lets everybody who has the link read the work items of the view, while public sharing is on.
+	PublishSavedView(ctx context.Context, req *PublishSavedViewRequest, opts ...http.CallOption) (rsp *SavedView, err error)
 	// ReplaceSavedViewOrder ReplaceSavedViewOrder arranges the tabs of one place for the caller alone.
 	ReplaceSavedViewOrder(ctx context.Context, req *ReplaceSavedViewOrderRequest, opts ...http.CallOption) (rsp *ListSavedViewsResponse, err error)
 	UpdateSavedView(ctx context.Context, req *UpdateSavedViewRequest, opts ...http.CallOption) (rsp *SavedView, err error)
+	// WithdrawSavedView WithdrawSavedView ends the link for good.
+	WithdrawSavedView(ctx context.Context, req *WithdrawSavedViewRequest, opts ...http.CallOption) (rsp *SavedView, err error)
 }
 
 type SavedViewServiceHTTPClientImpl struct {
@@ -289,6 +371,22 @@ func (c *SavedViewServiceHTTPClientImpl) GetSavedView(ctx context.Context, in *G
 	return &out, nil
 }
 
+func (c *SavedViewServiceHTTPClientImpl) ListSavedViewPublications(ctx context.Context, in *ListSavedViewPublicationsRequest, opts ...http.CallOption) (*ListSavedViewPublicationsResponse, error) {
+	var out ListSavedViewPublicationsResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}/publications"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationSavedViewServiceListSavedViewPublications),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *SavedViewServiceHTTPClientImpl) ListSavedViews(ctx context.Context, in *ListSavedViewsRequest, opts ...http.CallOption) (*ListSavedViewsResponse, error) {
 	var out ListSavedViewsResponse
 	pattern := "/api/v1/workspaces/{workspace_id}/work-item-views"
@@ -299,6 +397,23 @@ func (c *SavedViewServiceHTTPClientImpl) ListSavedViews(ctx context.Context, in 
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// PublishSavedView PublishSavedView lets everybody who has the link read the work items of the view, while public sharing is on.
+func (c *SavedViewServiceHTTPClientImpl) PublishSavedView(ctx context.Context, in *PublishSavedViewRequest, opts ...http.CallOption) (*SavedView, error) {
+	var out SavedView
+	pattern := "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}/publish"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationSavedViewServicePublishSavedView),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -334,6 +449,23 @@ func (c *SavedViewServiceHTTPClientImpl) UpdateSavedView(ctx context.Context, in
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "PATCH", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// WithdrawSavedView WithdrawSavedView ends the link for good.
+func (c *SavedViewServiceHTTPClientImpl) WithdrawSavedView(ctx context.Context, in *WithdrawSavedViewRequest, opts ...http.CallOption) (*SavedView, error) {
+	var out SavedView
+	pattern := "/api/v1/workspaces/{workspace_id}/work-item-views/{view_id}/withdraw"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationSavedViewServiceWithdrawSavedView),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

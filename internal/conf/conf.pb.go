@@ -670,6 +670,11 @@ type Throttle struct {
 	Login         *Limit                 `protobuf:"bytes,3,opt,name=login,proto3" json:"login,omitempty"`
 	Mail          *Limit                 `protobuf:"bytes,4,opt,name=mail,proto3" json:"mail,omitempty"`
 	PasswordReset *Limit                 `protobuf:"bytes,5,opt,name=password_reset,json=passwordReset,proto3" json:"password_reset,omitempty"`
+	PublicRead    *Limit                 `protobuf:"bytes,6,opt,name=public_read,json=publicRead,proto3" json:"public_read,omitempty"`
+	PublicSubmit  *Limit                 `protobuf:"bytes,7,opt,name=public_submit,json=publicSubmit,proto3" json:"public_submit,omitempty"`
+	PublicUpload  *Limit                 `protobuf:"bytes,8,opt,name=public_upload,json=publicUpload,proto3" json:"public_upload,omitempty"`
+	// Counts what everybody together sends through one published form.
+	PublicForm    *Limit `protobuf:"bytes,9,opt,name=public_form,json=publicForm,proto3" json:"public_form,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -735,6 +740,34 @@ func (x *Throttle) GetMail() *Limit {
 func (x *Throttle) GetPasswordReset() *Limit {
 	if x != nil {
 		return x.PasswordReset
+	}
+	return nil
+}
+
+func (x *Throttle) GetPublicRead() *Limit {
+	if x != nil {
+		return x.PublicRead
+	}
+	return nil
+}
+
+func (x *Throttle) GetPublicSubmit() *Limit {
+	if x != nil {
+		return x.PublicSubmit
+	}
+	return nil
+}
+
+func (x *Throttle) GetPublicUpload() *Limit {
+	if x != nil {
+		return x.PublicUpload
+	}
+	return nil
+}
+
+func (x *Throttle) GetPublicForm() *Limit {
+	if x != nil {
+		return x.PublicForm
 	}
 	return nil
 }
@@ -875,13 +908,19 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x1cpage_export_max_image_pixels\x18d \x01(\x03R\x18pageExportMaxImagePixels\x12*\n" +
 	"\x11vapid_private_key\x18P \x01(\tR\x0fvapidPrivateKey\x12#\n" +
 	"\rvapid_subject\x18Q \x01(\tR\fvapidSubject\x122\n" +
-	"\x15push_allowed_networks\x18R \x03(\tR\x13pushAllowedNetworks\"\xd0\x01\n" +
+	"\x15push_allowed_networks\x18R \x03(\tR\x13pushAllowedNetworks\"\x90\x03\n" +
 	"\bThrottle\x12#\n" +
 	"\x06global\x18\x01 \x01(\v2\v.conf.LimitR\x06global\x12'\n" +
 	"\bregister\x18\x02 \x01(\v2\v.conf.LimitR\bregister\x12!\n" +
 	"\x05login\x18\x03 \x01(\v2\v.conf.LimitR\x05login\x12\x1f\n" +
 	"\x04mail\x18\x04 \x01(\v2\v.conf.LimitR\x04mail\x122\n" +
-	"\x0epassword_reset\x18\x05 \x01(\v2\v.conf.LimitR\rpasswordReset\"D\n" +
+	"\x0epassword_reset\x18\x05 \x01(\v2\v.conf.LimitR\rpasswordReset\x12,\n" +
+	"\vpublic_read\x18\x06 \x01(\v2\v.conf.LimitR\n" +
+	"publicRead\x120\n" +
+	"\rpublic_submit\x18\a \x01(\v2\v.conf.LimitR\fpublicSubmit\x120\n" +
+	"\rpublic_upload\x18\b \x01(\v2\v.conf.LimitR\fpublicUpload\x12,\n" +
+	"\vpublic_form\x18\t \x01(\v2\v.conf.LimitR\n" +
+	"publicForm\"D\n" +
 	"\x05Limit\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\x05R\x05count\x12%\n" +
 	"\x0ewindow_seconds\x18\x02 \x01(\x05R\rwindowSecondsB\x0fZ\rinternal/confb\x06proto3"
@@ -905,18 +944,22 @@ var file_internal_conf_conf_proto_goTypes = []any{
 	(*Limit)(nil),    // 2: conf.Limit
 }
 var file_internal_conf_conf_proto_depIdxs = []int32{
-	1, // 0: conf.Config.throttle:type_name -> conf.Throttle
-	2, // 1: conf.Config.page_messages:type_name -> conf.Limit
-	2, // 2: conf.Throttle.global:type_name -> conf.Limit
-	2, // 3: conf.Throttle.register:type_name -> conf.Limit
-	2, // 4: conf.Throttle.login:type_name -> conf.Limit
-	2, // 5: conf.Throttle.mail:type_name -> conf.Limit
-	2, // 6: conf.Throttle.password_reset:type_name -> conf.Limit
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	1,  // 0: conf.Config.throttle:type_name -> conf.Throttle
+	2,  // 1: conf.Config.page_messages:type_name -> conf.Limit
+	2,  // 2: conf.Throttle.global:type_name -> conf.Limit
+	2,  // 3: conf.Throttle.register:type_name -> conf.Limit
+	2,  // 4: conf.Throttle.login:type_name -> conf.Limit
+	2,  // 5: conf.Throttle.mail:type_name -> conf.Limit
+	2,  // 6: conf.Throttle.password_reset:type_name -> conf.Limit
+	2,  // 7: conf.Throttle.public_read:type_name -> conf.Limit
+	2,  // 8: conf.Throttle.public_submit:type_name -> conf.Limit
+	2,  // 9: conf.Throttle.public_upload:type_name -> conf.Limit
+	2,  // 10: conf.Throttle.public_form:type_name -> conf.Limit
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_internal_conf_conf_proto_init() }

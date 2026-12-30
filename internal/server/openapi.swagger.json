@@ -31,6 +31,18 @@
       "description": "InvitationService admits new Staff users to an installation without mail."
     },
     {
+      "name": "PublicIntakeService",
+      "description": "PublicIntakeService shows a published intake form to people without an account and takes their requests. It\nanswers with nothing that is in the queue, also not what the caller sent. Each operation asks again whether the link\nstill works, and whatever stands in the way, the answer is the same as for a token that nobody issued."
+    },
+    {
+      "name": "PublicPageService",
+      "description": "PublicPageService shows published pages to readers without an account. The token of the link comes in the\nbody, because addresses end up in logs. Whatever stands in the way of a reader, the answer is\nthe same as for a token that nobody issued."
+    },
+    {
+      "name": "PublicViewService",
+      "description": "PublicViewService shows published boards and other saved views to readers without an account, as\nPublicPageService does with pages. A view has no files, so nothing here leads to a download."
+    },
+    {
       "name": "RoleService"
     },
     {
@@ -107,6 +119,22 @@
     {
       "name": "InboxService",
       "description": "InboxService holds the notifications of the caller in one workspace. Nothing here changes\nwhat a notification is about."
+    },
+    {
+      "name": "IntakeAttachmentService",
+      "description": "IntakeAttachmentService attaches private files to the intake requests of a workspace, as\nAttachmentService does to its work items. Only the author adds them, before the submission."
+    },
+    {
+      "name": "IntakeFormService",
+      "description": "IntakeFormService configures what a project asks of those who send it a request."
+    },
+    {
+      "name": "IntakeRequestService",
+      "description": "IntakeRequestService takes requests through the forms of a project and shows them for review."
+    },
+    {
+      "name": "IntakeReviewService",
+      "description": "IntakeReviewService decides about intake requests and holds the discussion between the reviewers\nand the author."
     },
     {
       "name": "WorkspaceService",
@@ -195,6 +223,10 @@
     {
       "name": "TreeService",
       "description": "TreeService arranges the projects of a workspace into folders and lists, and\nshows each to those who may see its content."
+    },
+    {
+      "name": "TriageStatusService",
+      "description": "TriageStatusService names the stages of the review of intake requests in a workspace. There is\none status of each kind, so nobody adds or deletes any."
     },
     {
       "name": "WorkItemDraftService",
@@ -982,6 +1014,279 @@
         ]
       }
     },
+    "/api/v1/public/intake-forms/confirm-upload": {
+      "post": {
+        "description": "Completes an upload, after which the file belongs to the request. A repetition answers the same. Nobody without an account can read the file again. Answers 404 NOT_FOUND as the upload does, and for an id that is not of the request. Fails with 409 ATTACHMENT_NOT_UPLOADED, ATTACHMENT_MISMATCH or ATTACHMENT_EXPIRED, and with 503 SERVICE_UNAVAILABLE without object storage and while that does not answer.",
+        "operationId": "PublicIntakeService_ConfirmPublicIntakeUpload",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmPublicIntakeUploadResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmPublicIntakeUploadRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicIntakeService"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/public/intake-forms/create-upload": {
+      "post": {
+        "description": "Reserves room for a file of the request with the draftToken, and answers with a link that takes its bytes from the browser in one PUT request. Then confirm the upload. A request has 10 files at most, with those on their way. Answers 404 NOT_FOUND as the reading does, for an unknown draftToken and once the request is submitted. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE, with 409 ATTACHMENT_LIMIT, with 409 ATTACHMENT_QUOTA_EXCEEDED also when anonymous requests fill a quarter of the storage of the workspace, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "PublicIntakeService_CreatePublicIntakeUpload",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreatePublicIntakeUploadResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreatePublicIntakeUploadRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicIntakeService"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/public/intake-forms/finish": {
+      "post": {
+        "description": "Submits a request that waited for its files, with those that are confirmed, and spends its draftToken. A repetition with the requestKey answers the same. Answers 404 NOT_FOUND as the reading does and for a draftToken that is not of the request, and fails with 409 INTAKE_ATTACHMENT_REQUIRED while a form that requires a file has none.",
+        "operationId": "PublicIntakeService_FinishPublicIntakeRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FinishPublicIntakeRequestResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1FinishPublicIntakeRequestRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicIntakeService"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/public/intake-forms/read": {
+      "post": {
+        "description": "Shows a published intake form to whoever has the token of its link: its name, its description, the questions that it asks now and whether requests have files. It names neither the project nor the list for which requests are meant, nor the custom fields behind the questions. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn or closed form, one that takes no requests, and while public sharing is off. Replies are never stored.",
+        "operationId": "PublicIntakeService_ReadPublicIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicIntakeFormResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicIntakeFormRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicIntakeService"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/public/intake-forms/submit": {
+      "post": {
+        "description": "Makes an anonymous request through the form. Its answer is a receipt: nothing leads to the request afterwards. A second call with the requestKey changes nothing and answers with the receipt of the first request, whatever else it says. With withAttachments the request waits, and draftToken is the secret with which the files are sent and the request is finished; after 24 hours without that it is deleted. Answers 404 NOT_FOUND as the reading does, also when the link closed after the form was read, and stores nothing then. Fails with 400 VALIDATION_FAILED on answers.<question ID> and withAttachments as a request of a member does, with 409 INTAKE_ATTACHMENT_REQUIRED without withAttachments for a form that requires a file, with 503 SERVICE_UNAVAILABLE for files without object storage, and with 429 RATE_LIMITED when the address or the form took too many requests. A body can have 1 MiB, and a larger one fails with 400 BAD_REQUEST.",
+        "operationId": "PublicIntakeService_SubmitPublicIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SubmitPublicIntakeFormResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SubmitPublicIntakeFormRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicIntakeService"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/public/pages/download-link": {
+      "post": {
+        "description": "Answers with a link for the bytes of a file that the published page shows now, under its name. The link takes requests for 60 seconds at most, and a transfer that started by then may finish, also after the page is withdrawn. Answers 404 NOT_FOUND for any other file and as the reading of the page does, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not answer and when it lacks the bytes.",
+        "operationId": "PublicPageService_CreatePublicPageDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreatePublicPageDownloadLinkResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreatePublicPageDownloadLinkRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicPageService"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/public/pages/read": {
+      "post": {
+        "description": "Shows a published page to whoever has the token of its link: the title, the present content and the files in it. It names nothing around the page and no person. In the content, only the files that the reader can download have an ID; mentions, pages, work items and other files have none and are not available. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn or deleted page, one that the installation or its audience closes, and while public sharing is off. Replies are never stored.",
+        "operationId": "PublicPageService_ReadPublicPage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicPageResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicPageRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicPageService"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/public/views/read": {
+      "post": {
+        "description": "Shows a published board or other saved view to whoever has the token of its link: its name and layout, the fields that it shows as far as they can be public, and its work items in their groups with their numbers. It names no person, no project and no work item that is hidden below the place of the view, and none of them counts. Without group it answers with the start of each of the first 50 groups, or with the first page of a view without groups. A nextCursor leads to the next page, together with the value of the group that it came from. There is nothing else to ask for: the view decides. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn, deleted or closed view, while public sharing is off, and for a group or cursor that the view does not have now. Replies are never stored.",
+        "operationId": "PublicViewService_ReadPublicView",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicViewResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Nothing here is validated, so that whatever is wrong answers like an unknown token.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicViewRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicViewService"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/roles": {
       "get": {
         "operationId": "RoleService_ListRoles",
@@ -1214,6 +1519,60 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1UpdateAdmissionSettingsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "SettingsService"
+        ]
+      }
+    },
+    "/api/v1/settings/public-sharing": {
+      "get": {
+        "description": "Whether anybody can read what members published without signing in. A new installation starts with it off.",
+        "operationId": "SettingsService_GetPublicSharing",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublicSharing"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "SettingsService"
+        ]
+      },
+      "put": {
+        "description": "Turns public sharing on or off for the whole installation. Off closes every public link at once, for the next request. On publishes nothing by itself, but the links that members did not withdraw work again: publicationCount tells how many.",
+        "operationId": "SettingsService_UpdatePublicSharing",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublicSharing"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdatePublicSharingRequest"
             }
           }
         ],
@@ -3017,6 +3376,582 @@
         ],
         "tags": [
           "InboxService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}": {
+      "get": {
+        "description": "Shows a request with the questions as they were asked. Needs intake.view in its project, except for its author. Answers 404 NOT_FOUND to everybody else, and to everybody but the author until it is submitted.",
+        "operationId": "IntakeRequestService_GetIntakeRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeRequestService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/accept": {
+      "post": {
+        "description": "Creates one work item from the request and marks the request as accepted, or does neither. The title, the list and the answers for custom fields are those of the request unless the call names others, and the request keeps its own. An accepted request never gets another work item: a repeated or competing call answers with the request and isCreated false. Needs intake.triage in the project, work_item.create in the list and work_item.edit_field for each value. Fails with 409 INTAKE_REQUEST_CHANGED, with 409 INTAKE_TRANSITION_NOT_ALLOWED for a request that is snoozed, a duplicate or rejected, with 409 INTAKE_DESTINATION_UNAVAILABLE when the destination is gone or the caller may not create work items there, with 400 VALIDATION_FAILED on listId for the same about a list that the call names, on statusId for a status in which no work can start and on customFields.<key> for a value that is missing, that the field cannot hold or that the caller may not set, with 409 LIST_WITHOUT_WORKFLOW and with 409 PROJECT_ARCHIVED. The request stays as it was then.",
+        "operationId": "IntakeReviewService_AcceptIntakeRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptIntakeRequestResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeReviewServiceAcceptIntakeRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeReviewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments": {
+      "get": {
+        "description": "Lists the completed files of an intake request, the newest first, to whoever may read the request. limits tell what the next upload has to respect, and are absent unless canAdd is true and the installation has object storage.",
+        "operationId": "IntakeAttachmentService_ListIntakeAttachments",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1Attachments"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeAttachmentService"
+        ]
+      },
+      "post": {
+        "description": "Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and then confirm the attachment. Only the author of the request can, with intake.submit, until they submit it and if its form asked for files. Otherwise it answers 403 AUTH_FORBIDDEN. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file that the limits rule out, with 409 ATTACHMENT_LIMIT when the request has 200 files, with 409 ATTACHMENT_QUOTA_EXCEEDED when the workspace has no room, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "IntakeAttachmentService_CreateIntakeAttachment",
+        "responses": {
+          "201": {
+            "description": "The room was reserved.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentUpload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeAttachmentServiceCreateIntakeAttachmentBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}": {
+      "delete": {
+        "description": "Ends an upload of the caller that is not complete, frees its room at once and removes what was sent. A repeated call changes nothing. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "IntakeAttachmentService_CancelIntakeUpload",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}/confirmation": {
+      "post": {
+        "description": "Completes an upload after checking what arrived. A second confirmation answers with the same file and changes nothing. Needs what the reservation needs. Fails with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409 ATTACHMENT_MISMATCH for another size or type, which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE when the object storage does not answer.",
+        "operationId": "IntakeAttachmentService_ConfirmIntakeAttachment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}/download-link": {
+      "post": {
+        "description": "Answers with a link for the bytes of a completed file, under its name, to whoever may read the request. The link takes requests for 60 seconds at most, and a transfer that started by then may finish. Answers 404 NOT_FOUND for a file that is not complete or belongs to another request, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not answer and when it lacks the bytes.",
+        "operationId": "IntakeAttachmentService_CreateIntakeDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}/upload-link": {
+      "post": {
+        "description": "Answers with another link for an upload that is not complete, to try a transfer again. The reservation still ends at expiresAt. Needs what the reservation needs. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409 ATTACHMENT_EXPIRED after the end of the reservation, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.",
+        "operationId": "IntakeAttachmentService_RenewIntakeUploadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentUpload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeAttachmentService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/history": {
+      "get": {
+        "description": "Lists the changes of the status since the submission, the newest first, to whoever may read the request. It says nothing about the work item of an accepted request, which has a history of its own.",
+        "operationId": "IntakeReviewService_ListIntakeHistory",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeHistory"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeReviewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/messages": {
+      "get": {
+        "description": "Lists the discussion of a submitted request, the oldest message first, to whoever may read the request.",
+        "operationId": "IntakeReviewService_ListIntakeMessages",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListIntakeMessagesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Messages per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "IntakeReviewService"
+        ]
+      },
+      "post": {
+        "description": "Adds a message to the discussion of a submitted request, whatever its status. Needs intake.triage in the project, except for the author of the request. A message of the author while the request needs information is the answer and puts it under review again. Nobody changes or deletes a message. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "IntakeReviewService_CreateIntakeMessage",
+        "responses": {
+          "201": {
+            "description": "The message was added.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeMessageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeReviewServiceCreateIntakeMessageBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeReviewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/submit": {
+      "post": {
+        "description": "Hands a request over for review with its confirmed files. Nobody can add another one afterwards. A submitted request stays as it is and is the answer again. Needs intake.submit, and answers 404 NOT_FOUND for the request of somebody else. Fails with 409 INTAKE_ATTACHMENT_REQUIRED while a form that requires a file has none, and with 409 INTAKE_FORM_ARCHIVED, INTAKE_DESTINATION_UNAVAILABLE or PROJECT_ARCHIVED.",
+        "operationId": "IntakeRequestService_SubmitIntakeRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeRequestService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/triage": {
+      "post": {
+        "description": "Gives a submitted request another status. submitted, under_review and needs_information lead to each other and to snoozed, duplicate and rejected, and each of these three only back to under_review. An accepted request stays as it is. nextStatuses of the request says what is possible now. needs_information takes the message as a question to the author, which joins the discussion. Needs intake.triage in the project. Fails with 400 VALIDATION_FAILED on message without the question or the reason of a rejection, on snoozedUntil, on duplicateRequestId for a request that the caller may not read and on duplicateItemId for a work item that they may not view, with 409 INTAKE_REQUEST_CHANGED when the status changed after the caller saw the request, with 409 INTAKE_TRANSITION_NOT_ALLOWED, with 409 INTAKE_DUPLICATE_CYCLE for the request itself and one that repeats it, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "IntakeReviewService_TriageIntakeRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeReviewServiceTriageIntakeRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeReviewService"
         ]
       }
     },
@@ -6003,6 +6938,85 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/publications": {
+      "get": {
+        "description": "Lists who published and withdrew the page and when, the latest first. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view.",
+        "operationId": "PageService_ListPagePublications",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPagePublicationsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/publish": {
+      "post": {
+        "summary": "PublishPage lets everybody who has the link read the page, while public sharing is on.",
+        "description": "Lets everybody who has the link read the page, its title and the files in it, without what is above, beside or below it. Needs page.view and page.publish. Where a private or restricted page decides who may open it, only the owner of that page can. A page that is open already keeps its link, and one whose link a changed audience closed gets a new one. Fails with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageService_PublishPage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/references": {
       "get": {
         "summary": "ListPageReferences names what the content of the page refers to, as far as the caller may know it now.",
@@ -6535,6 +7549,46 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/withdraw": {
+      "post": {
+        "summary": "WithdrawPage ends the link for good.",
+        "description": "Ends the link for good. Publishing the page again makes another one. Works also while public sharing is off and in an archived project, and changes nothing for a page that is not published. Needs page.view and page.publish, or to be the owner of the page or of the private or restricted page that decides who may open it.",
+        "operationId": "PageService_WithdrawPage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/work-items": {
       "post": {
         "summary": "CreatePageWorkItem creates a work item from a selected text of the page, once for each conversion key.",
@@ -6617,7 +7671,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/project-addresses/{identifier}": {
       "get": {
-        "description": "Returns the project with a current or former identifier, in any case. Compare its identifier to recognize a former one. Answers 404 NOT_FOUND as the project itself does.",
+        "description": "Returns the project with a current or former identifier, in any case. Compare its identifier to recognize a former one. Whoever does not reach the project but may use its intake gets it with isLimited: its name, identifier, icon, visibility and dates, and of its features and permissions only those of intake. Answers 404 NOT_FOUND to anybody else.",
         "operationId": "ProjectService_FindProject",
         "responses": {
           "200": {
@@ -7819,6 +8873,589 @@
         ],
         "tags": [
           "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms": {
+      "get": {
+        "description": "Lists the intake forms of a project by name, without the archived ones unless archived asks for them alone. Needs intake.submit, intake.view or intake.manage in the project. Somebody with intake.submit alone gets only the open forms, and the questions that these ask now. Answers 403 AUTH_FORBIDDEN without a permission, and 404 NOT_FOUND to anyone who has nothing to do with the project.",
+        "operationId": "IntakeFormService_ListIntakeForms",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeForms"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "archived",
+            "description": "Whether to list the archived forms instead of the others. Defaults to false.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      },
+      "post": {
+        "description": "Adds a form. Needs intake.manage in the project. Fails with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on listId for anything but a list of the project that the caller reaches, on questions.N.type for a question that has both a type and a field or neither, on questions.N.fieldId for a custom field that the list lacks, that the caller may not view, that another question has or that refers to people or work items, on questions.N.config for options or limits that do not fit the type, on questions.N.defaultValue for a value that the question cannot take, and on name when the project has 200 forms that are not archived.",
+        "operationId": "IntakeFormService_CreateIntakeForm",
+        "responses": {
+          "201": {
+            "description": "The form was added.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeFormView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeFormServiceCreateIntakeFormBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}": {
+      "get": {
+        "description": "Shows one form with the permissions of the list, also one that is archived or takes no requests.",
+        "operationId": "IntakeFormService_GetIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeFormView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      },
+      "patch": {
+        "description": "Changes the given fields of a form. questions replaces the whole list, where a question with the id of a former one keeps it. Requests that were made stay as they are. Needs intake.manage in the project. Fails with 409 INTAKE_FORM_ARCHIVED, with 409 INTAKE_FORM_CHANGED when the form changed after the edit started, on questions.N.fieldId also when another list lacks the field of a question that stays, and otherwise as the creation does.",
+        "operationId": "IntakeFormService_UpdateIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeFormView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeFormServiceUpdateIntakeFormBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/archive": {
+      "post": {
+        "description": "Closes the form. It and its requests stay readable, and every change of it fails with 409 INTAKE_FORM_ARCHIVED until it is unarchived. Needs intake.manage in the project. Fails with 409 INTAKE_FORM_CHANGED when the form changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "IntakeFormService_ArchiveIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeFormView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeFormServiceArchiveIntakeFormBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/publications": {
+      "get": {
+        "description": "Lists who published and withdrew the form and when, the latest first. Needs what reading the form needs.",
+        "operationId": "IntakeFormService_ListIntakeFormPublications",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListIntakeFormPublicationsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/publish": {
+      "post": {
+        "description": "Lets everybody who has the link read the form and send requests through it without an account. Needs intake.publish in the project, besides one of intake.submit, intake.view and intake.manage. A form that is open already keeps its link, and one whose link was closed gets a new one. Fails with 409 PROJECT_ARCHIVED, INTAKE_FORM_ARCHIVED or INTAKE_DESTINATION_UNAVAILABLE for a form that takes no requests, and with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off.",
+        "operationId": "IntakeFormService_PublishIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeFormView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/requests": {
+      "post": {
+        "description": "Makes a request through a form. It creates no work item. Needs intake.submit in the project. A question that answers leaves out gets its default, and null is no answer. A second call of the same person with the requestKey changes nothing and answers with the first request, whatever else it says. With withAttachments the request waits: its author alone sees it, sends the files and then calls submit, and after 24 hours without that it is deleted. Fails with 400 VALIDATION_FAILED on answers.<question ID> for a required question without an answer, an answer that the question cannot take and a question that the form does not ask, and on withAttachments for a form without files, with 409 INTAKE_ATTACHMENT_REQUIRED without withAttachments for a form that requires a file, with 409 INTAKE_FORM_ARCHIVED, INTAKE_DESTINATION_UNAVAILABLE or PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE for files without object storage.",
+        "operationId": "IntakeRequestService_CreateIntakeRequest",
+        "responses": {
+          "201": {
+            "description": "The request was made.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeRequestServiceCreateIntakeRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeRequestService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/unarchive": {
+      "post": {
+        "description": "Lets the form take requests again. One that is not archived stays as it is. Needs intake.manage in the project. Fails with 409 INTAKE_FORM_CHANGED when the form changed after the edit started, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "IntakeFormService_UnarchiveIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeFormView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeFormServiceUnarchiveIntakeFormBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/withdraw": {
+      "post": {
+        "description": "Ends the link for good. Publishing the form again makes another one. The requests that came through it stay, and members go on using the form. Works also while public sharing is off and for an archived form or project, and changes nothing for a form that is not published. Needs intake.publish or intake.manage in the project.",
+        "operationId": "IntakeFormService_WithdrawIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeFormView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-requests": {
+      "get": {
+        "description": "Lists the submitted requests of a project, the newest first and without their answers. Needs intake.view in the project, or no permission with mine for the requests of the caller, and with unsubmitted for those of them that still wait for their files. Answers 403 AUTH_FORBIDDEN without the permission, and 404 NOT_FOUND to anyone who has nothing to do with the project.",
+        "operationId": "IntakeRequestService_ListIntakeRequests",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListIntakeRequestsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "formId",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "mine",
+            "description": "Whether to list only the requests of the caller. Defaults to false.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Requests per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "statuses",
+            "description": "Keeps the requests with a status of one of these kinds. Empty for all.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "unsubmitted",
+            "description": "Whether to list the requests of the caller that still wait for their files, instead of submitted ones. Defaults to false.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "query",
+            "description": "Keeps the requests with this text anywhere in the title, in upper or lower case. Empty for all.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "IntakeRequestService"
         ]
       }
     },
@@ -10616,7 +12253,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/tree": {
       "get": {
-        "description": "Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the caller may not view is left out, or has pathOnly when it leads to one that they may. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "description": "Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. A project whose intake alone the caller may use has pathOnly too, and besides its name, identifier, icon, visibility and dates, and of its features and permissions those of intake. The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the caller may not view is left out, or has pathOnly when it leads to one that they may. Answers 404 NOT_FOUND to anyone who is not a member.",
         "operationId": "TreeService_GetTree",
         "responses": {
           "200": {
@@ -10643,6 +12280,125 @@
         ],
         "tags": [
           "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/triage-statuses": {
+      "get": {
+        "description": "Lists the seven triage statuses of a workspace in their order. There is one of each kind, and the kind alone says what a status means. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "TriageStatusService_ListTriageStatuses",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriageStatuses"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TriageStatusService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/triage-statuses/order": {
+      "put": {
+        "description": "Gives the statuses another order, which leaves their updatedAt as it is. Needs intake.manage in the whole workspace. Fails with 409 TRIAGE_STATUS_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless it names every status once.",
+        "operationId": "TriageStatusService_ArrangeTriageStatuses",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriageStatuses"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TriageStatusServiceArrangeTriageStatusesBody"
+            }
+          }
+        ],
+        "tags": [
+          "TriageStatusService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/triage-statuses/{statusId}": {
+      "patch": {
+        "description": "Changes the given fields. Needs intake.manage in the whole workspace. Fails with 409 TRIAGE_STATUS_CHANGED when the status changed after the edit started, and with 409 TRIAGE_STATUS_NAME_TAKEN.",
+        "operationId": "TriageStatusService_UpdateTriageStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriageStatusView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "statusId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TriageStatusServiceUpdateTriageStatusBody"
+            }
+          }
+        ],
+        "tags": [
+          "TriageStatusService"
         ]
       }
     },
@@ -11898,7 +13654,7 @@
         ]
       },
       "patch": {
-        "description": "Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace, or to share one in My Work.",
+        "description": "Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace, or to share one in My Work. The public link of a view goes on after a change of its layout or definition by somebody who may publish it, and is closed after one by anybody else until the view is as it was or published again. To make a view personal withdraws it.",
         "operationId": "SavedViewService_UpdateSavedView",
         "responses": {
           "200": {
@@ -11984,6 +13740,125 @@
             "schema": {
               "$ref": "#/definitions/SavedViewServiceDuplicateSavedViewBody"
             }
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/publications": {
+      "get": {
+        "description": "Lists who published and withdrew the view and when, the latest first. Answers 404 NOT_FOUND for a view that the caller does not find.",
+        "operationId": "SavedViewService_ListSavedViewPublications",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSavedViewPublicationsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/publish": {
+      "post": {
+        "summary": "PublishSavedView lets everybody who has the link read the work items of the view, while public sharing is on.",
+        "description": "Lets everybody who has the link read the work items of the view, with the fields that it shows as far as they can be public. Needs view.publish at the place of the view, the right to change the view, and the right to view all that readers get, also below the place. A view that is open already keeps its link, and one whose link was closed gets a new one. Fails with 409 SAVED_VIEW_NOT_PUBLISHABLE while publicationProblems has any position, with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "SavedViewService_PublishSavedView",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/withdraw": {
+      "post": {
+        "summary": "WithdrawSavedView ends the link for good.",
+        "description": "Ends the link for good. Publishing the view again makes another one. Works also while public sharing is off and in an archived project, and changes nothing for a view that is not published. Needs view.publish at the place of the view, or the right to change the view.",
+        "operationId": "SavedViewService_WithdrawSavedView",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -16635,6 +18510,27 @@
         "name"
       ]
     },
+    "DuplicateRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "title"
+      ]
+    },
     "EffectivePermissionsViewPermission": {
       "type": "object",
       "properties": {
@@ -16662,6 +18558,11 @@
             "field.manage",
             "cycle.manage",
             "module.manage",
+            "intake.view",
+            "intake.submit",
+            "intake.manage",
+            "intake.triage",
+            "intake.publish",
             "automation.view",
             "automation.manage",
             "page.view",
@@ -16670,6 +18571,8 @@
             "page.edit",
             "page.share",
             "page.delete",
+            "page.publish",
+            "view.publish",
             "comment.create",
             "comment.moderate",
             "time_entry.create",
@@ -17015,6 +18918,343 @@
         "id",
         "name",
         "email"
+      ]
+    },
+    "IntakeAttachmentServiceCreateIntakeAttachmentBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Without control characters."
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "name",
+        "contentType",
+        "sizeBytes"
+      ]
+    },
+    "IntakeFormServiceArchiveIntakeFormBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the form that the edit started from. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "IntakeFormServiceCreateIntakeFormBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A list of the project that the caller reaches."
+        },
+        "questions": {
+          "$ref": "#/definitions/v1IntakeQuestions"
+        },
+        "attachments": {
+          "type": "string",
+          "enum": [
+            "none",
+            "optional",
+            "required"
+          ],
+          "description": "Whether requests have files. With required, one without a confirmed file is never submitted."
+        }
+      },
+      "required": [
+        "name",
+        "listId"
+      ]
+    },
+    "IntakeFormServiceUnarchiveIntakeFormBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the form that the edit started from. Send it exactly as received."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "IntakeFormServiceUpdateIntakeFormBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the form that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A list of the project that the caller reaches."
+        },
+        "questions": {
+          "$ref": "#/definitions/v1IntakeQuestions",
+          "description": "Replaces all questions."
+        },
+        "attachments": {
+          "type": "string",
+          "enum": [
+            "none",
+            "optional",
+            "required"
+          ],
+          "description": "Whether requests have files. With required, one without a confirmed file is never submitted."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "IntakeRequestServiceCreateIntakeRequestBody": {
+      "type": "object",
+      "properties": {
+        "requestKey": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A UUID that the client makes up for the request and repeats with every retry."
+        },
+        "title": {
+          "type": "string"
+        },
+        "answers": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the ID of the question, in the form of its defaultValue. null is no answer, and a question that is left out gets its default."
+        },
+        "withAttachments": {
+          "type": "boolean",
+          "description": "Whether files follow. The request then waits for them until submit. Defaults to false."
+        }
+      },
+      "required": [
+        "requestKey",
+        "title"
+      ]
+    },
+    "IntakeRequestSummaryForm": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "description": "As it was when the request was made."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "IntakeRequestViewAnswer": {
+      "type": "object",
+      "properties": {
+        "questionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fieldId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The custom field that the answer was for. Absent for a question of the form alone."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "long_text",
+            "url",
+            "email",
+            "number",
+            "currency",
+            "percentage",
+            "date",
+            "date_time",
+            "checkbox",
+            "select",
+            "multi_select"
+          ]
+        },
+        "config": {
+          "$ref": "#/definitions/v1CustomFieldViewConfig"
+        },
+        "label": {
+          "type": "string"
+        },
+        "help": {
+          "type": "string"
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "value": {
+          "description": "null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items.",
+          "x-nullable": true
+        },
+        "canViewField": {
+          "type": "boolean",
+          "description": "Whether the caller may view the custom field on a work item in the destination, or in the project when they do not reach that. Absent for a question of the form alone, once the field is deleted, and for a caller who does not decide about the request."
+        },
+        "canEditField": {
+          "type": "boolean",
+          "description": "The same for filling in the field, without which the acceptance needs null for it."
+        }
+      },
+      "description": "Answer is a question as it was asked, with what the author answered.",
+      "required": [
+        "questionId",
+        "type",
+        "config",
+        "label",
+        "help",
+        "isRequired",
+        "value"
+      ]
+    },
+    "IntakeRequestViewDuplicate": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/definitions/DuplicateRequest"
+        },
+        "item": {
+          "$ref": "#/definitions/v1IntakeRequestViewItem"
+        }
+      },
+      "description": "Duplicate is what the request repeats. One of the two is there."
+    },
+    "IntakeReviewServiceAcceptIntakeRequestBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the request that the caller saw. Send it exactly as received."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the work item. That of the request without it.",
+          "maxLength": 500,
+          "minLength": 1
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Another list of the project. Without it the destination of the request."
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "As in CreateWorkItemRequest."
+        },
+        "description": {
+          "type": "string",
+          "description": "As in CreateWorkItemRequest."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of a custom field, which count instead of the answers for these fields. null leaves an answer out."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "IntakeReviewServiceCreateIntakeMessageBody": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "maxLength": 20000,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "body"
+      ]
+    },
+    "IntakeReviewServiceTriageIntakeRequestBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the request that the caller saw. Send it exactly as received."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected"
+          ],
+          "description": "The kind of the new status."
+        },
+        "message": {
+          "type": "string",
+          "description": "The question for needs_information, and otherwise the reason. The author of the request reads it. Required for needs_information and rejected.",
+          "maxLength": 20000,
+          "minLength": 1
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the snooze ends. Required for snoozed and refused for another status."
+        },
+        "duplicateRequestId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "What the request repeats: another request or a work item that the caller may see. One of the two is\nrequired for duplicate, and both are refused for another status."
+        },
+        "duplicateItemId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "updatedAt",
+        "status"
       ]
     },
     "InvalidationMaterialChange": {
@@ -17459,6 +19699,46 @@
         "fromStatus",
         "toStatus",
         "canDecide"
+      ]
+    },
+    "NotificationIntakeRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        },
+        "statusKind": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected",
+            "accepted"
+          ],
+          "description": "The kind and the name of its triage status."
+        },
+        "statusName": {
+          "type": "string"
+        }
+      },
+      "description": "IntakeRequest is an intake request as it is now.",
+      "required": [
+        "id",
+        "projectId",
+        "title",
+        "statusKind",
+        "statusName"
       ]
     },
     "NotificationNotifiedPage": {
@@ -18556,6 +20836,227 @@
         "type": "object",
         "$ref": "#/definitions/QueryWorkItemsResponseReference"
       }
+    },
+    "ReadPublicIntakeFormResponseFileLimits": {
+      "type": "object",
+      "properties": {
+        "maxFiles": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "maxFileBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "A whole number."
+        },
+        "allowedTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Exact media types in lower case."
+        }
+      },
+      "description": "FileLimits are what each file has to respect.",
+      "required": [
+        "maxFiles",
+        "maxFileBytes",
+        "allowedTypes"
+      ]
+    },
+    "ReadPublicIntakeFormResponseQuestion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Names the question in answers."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "long_text",
+            "url",
+            "email",
+            "number",
+            "currency",
+            "percentage",
+            "date",
+            "date_time",
+            "checkbox",
+            "select",
+            "multi_select"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "help": {
+          "type": "string"
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReadPublicIntakeFormResponseOption"
+          },
+          "description": "The choices of a select or multi_select in their order. Empty for another type."
+        },
+        "currency": {
+          "type": "string",
+          "description": "An ISO 4217 code, only for currency."
+        },
+        "decimals": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many decimals an answer can have, for number, currency and percentage."
+        },
+        "min": {
+          "type": "string",
+          "description": "The smallest and the largest answer of these types, as decimal strings."
+        },
+        "max": {
+          "type": "string"
+        },
+        "defaultValue": {
+          "description": "null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items.",
+          "x-nullable": true
+        }
+      },
+      "description": "Question is one that the form asks now.",
+      "required": [
+        "id",
+        "type",
+        "label",
+        "help",
+        "isRequired",
+        "options",
+        "defaultValue"
+      ]
+    },
+    "ReadPublicPageResponseAttachment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The attachmentId of its nodes."
+        },
+        "name": {
+          "type": "string"
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "A whole number, like AttachmentView.size_bytes."
+        }
+      },
+      "description": "Attachment is a file that the content shows.",
+      "required": [
+        "id",
+        "name",
+        "contentType",
+        "sizeBytes"
+      ]
+    },
+    "ReadPublicViewResponseChoice": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string",
+          "description": "Absent for a list and an estimate."
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "not_started",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ],
+          "description": "Only of a status."
+        }
+      },
+      "description": "Choice is one of the values that somebody defined, such as a status or a label.",
+      "required": [
+        "name"
+      ]
+    },
+    "ReadPublicViewResponseColumn": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "title, status, status.effect, type, priority, estimate, labels, start_date, due_date, list, created_at or the key of a custom field."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "text",
+            "choice",
+            "date",
+            "moment",
+            "number",
+            "flag"
+          ],
+          "description": "What the values are: text, choice, date, moment, number or flag."
+        },
+        "name": {
+          "type": "string",
+          "description": "Only of a custom field."
+        },
+        "currency": {
+          "type": "string",
+          "description": "The ISO 4217 code of an amount of money."
+        },
+        "isPercentage": {
+          "type": "boolean",
+          "description": "Whether the numbers are percentages, so that 40 means 40 %."
+        }
+      },
+      "description": "Column is a field that the view shows.",
+      "required": [
+        "key",
+        "kind",
+        "isPercentage"
+      ]
+    },
+    "ReadPublicViewResponseOptions": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month",
+            "quarter"
+          ],
+          "description": "The period of a calendar, gantt or timeline, as in the options of the view."
+        },
+        "columnWidths": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": "The widths in pixels of the columns of a spreadsheet, by their keys."
+        }
+      },
+      "description": "Options are the settings of the layout. What nobody chose is absent.",
+      "required": [
+        "columnWidths"
+      ]
     },
     "ReceivedInvitationViewWorkspace": {
       "type": "object",
@@ -19845,6 +22346,11 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "intake.view",
+              "intake.submit",
+              "intake.manage",
+              "intake.triage",
+              "intake.publish",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -19853,6 +22359,8 @@
               "page.edit",
               "page.share",
               "page.delete",
+              "page.publish",
+              "view.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -20017,6 +22525,11 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "intake.view",
+              "intake.submit",
+              "intake.manage",
+              "intake.triage",
+              "intake.publish",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -20025,6 +22538,8 @@
               "page.edit",
               "page.share",
               "page.delete",
+              "page.publish",
+              "view.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -20057,7 +22572,7 @@
             "type": "object",
             "$ref": "#/definitions/ProjectViewFeature"
           },
-          "description": "In the order of the project. Empty for a path."
+          "description": "In the order of the project. Empty for a path without intake."
         },
         "visibility": {
           "type": "string",
@@ -20239,6 +22754,46 @@
         "impactRevision": {
           "type": "string",
           "description": "That of the WorkflowImpact that the caller saw."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "TriageStatusServiceArrangeTriageStatusesBody": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "$ref": "#/definitions/v1TriageStatusIds",
+          "description": "Every status once, in the new order."
+        },
+        "expectedIds": {
+          "$ref": "#/definitions/v1TriageStatusIds",
+          "description": "The order that the change started from."
+        }
+      },
+      "required": [
+        "ids",
+        "expectedIds"
+      ]
+    },
+    "TriageStatusServiceUpdateTriageStatusBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the status that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
         }
       },
       "required": [
@@ -21353,6 +23908,28 @@
         "threadId"
       ]
     },
+    "WorkItemViewSourceRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "description": "SourceRequest is an intake request that was accepted as the work item.",
+      "required": [
+        "id",
+        "projectId",
+        "title"
+      ]
+    },
     "WorkItemViewSourceSchedule": {
       "type": "object",
       "properties": {
@@ -21874,6 +24451,22 @@
       },
       "required": [
         "updatedAt"
+      ]
+    },
+    "v1AcceptIntakeRequestResponse": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/definitions/v1IntakeRequestView"
+        },
+        "isCreated": {
+          "type": "boolean",
+          "description": "Whether this call created the work item. False when the request was accepted before."
+        }
+      },
+      "required": [
+        "request",
+        "isCreated"
       ]
     },
     "v1AcceptInvitationRequest": {
@@ -23049,6 +25642,149 @@
         "assignedAt"
       ]
     },
+    "v1ConfirmPublicIntakeUploadRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
+        },
+        "draftToken": {
+          "type": "string",
+          "description": "The draftToken of the request, which SubmitPublicIntakeForm answered with. Whoever has it and the token of the link can send files and finish the request."
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The id of the upload."
+        }
+      },
+      "required": [
+        "token",
+        "draftToken",
+        "id"
+      ]
+    },
+    "v1ConfirmPublicIntakeUploadResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "v1CreatePublicIntakeUploadRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
+        },
+        "draftToken": {
+          "type": "string",
+          "description": "The draftToken of the request, which SubmitPublicIntakeForm answered with. Whoever has it and the token of the link can send files and finish the request."
+        },
+        "name": {
+          "type": "string",
+          "description": "Without control characters."
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "token",
+        "draftToken",
+        "name",
+        "contentType",
+        "sizeBytes"
+      ]
+    },
+    "v1CreatePublicIntakeUploadResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The upload to confirm."
+        },
+        "url": {
+          "type": "string",
+          "description": "Takes the bytes in one PUT request. Whoever has the link can use it."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What the request has to send besides its Content-Length."
+        },
+        "linkExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the transfer has to have started."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the reservation ends."
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "headers",
+        "linkExpiresAt",
+        "expiresAt"
+      ]
+    },
+    "v1CreatePublicPageDownloadLinkRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
+        },
+        "attachmentId": {
+          "type": "string",
+          "description": "The attachmentId of a node of the content."
+        }
+      },
+      "required": [
+        "token",
+        "attachmentId"
+      ]
+    },
+    "v1CreatePublicPageDownloadLinkResponse": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Answers a GET request with the bytes under the name of the file. Whoever has the link can use it."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the transfer has to have started."
+        }
+      },
+      "required": [
+        "url",
+        "expiresAt"
+      ]
+    },
     "v1CreateRoleRequest": {
       "type": "object",
       "properties": {
@@ -23934,6 +26670,41 @@
         "fields"
       ]
     },
+    "v1FinishPublicIntakeRequestRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
+        },
+        "requestKey": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The requestKey of the request."
+        },
+        "draftToken": {
+          "type": "string",
+          "description": "The draftToken of the request, which SubmitPublicIntakeForm answered with. Whoever has it and the token of the link can send files and finish the request."
+        }
+      },
+      "required": [
+        "token",
+        "requestKey",
+        "draftToken"
+      ]
+    },
+    "v1FinishPublicIntakeRequestResponse": {
+      "type": "object",
+      "properties": {
+        "isSubmitted": {
+          "type": "boolean",
+          "description": "Always true."
+        }
+      },
+      "required": [
+        "isSubmitted"
+      ]
+    },
     "v1ForgotPasswordRequest": {
       "type": "object",
       "properties": {
@@ -24099,7 +26870,7 @@
           "description": "The latest 5 of them, the newest first."
         }
       },
-      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item or page. An approval request and a reminder have an entry of their own.",
+      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item or page. An approval request, an intake request and a reminder have an entry of their own.",
       "required": [
         "groupKey",
         "count",
@@ -24135,6 +26906,568 @@
         "slug",
         "owner",
         "createdAt"
+      ]
+    },
+    "v1IntakeDestination": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Absent once the list is deleted for good."
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "IntakeDestination is a list for which requests are meant.",
+      "required": [
+        "name"
+      ]
+    },
+    "v1IntakeFormView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "destination": {
+          "$ref": "#/definitions/v1IntakeDestination",
+          "description": "The list for which requests are meant. Absent for a caller who does not reach it, and while it is in the Trash or purged."
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1IntakeQuestionView"
+          },
+          "description": "In their order."
+        },
+        "attachments": {
+          "type": "string",
+          "enum": [
+            "none",
+            "optional",
+            "required"
+          ],
+          "description": "Whether requests have files. With required, one without a confirmed file is never submitted."
+        },
+        "isOpen": {
+          "type": "boolean",
+          "description": "Whether the form takes requests. It does not while it or the project is archived or its list is in the Trash or purged."
+        },
+        "archivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the form is archived."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "publication": {
+          "$ref": "#/definitions/v1PublicationState",
+          "description": "Who can send requests through the form without an account."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "questions",
+        "attachments",
+        "isOpen",
+        "createdAt",
+        "updatedAt",
+        "publication"
+      ]
+    },
+    "v1IntakeForms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1IntakeFormView"
+      }
+    },
+    "v1IntakeHistory": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1IntakeHistoryEntry"
+      }
+    },
+    "v1IntakeHistoryEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "moved",
+            "asked",
+            "answered",
+            "snoozed",
+            "resumed",
+            "expired",
+            "marked_duplicate",
+            "rejected",
+            "reopened",
+            "accepted"
+          ],
+          "description": "asked is a question to the author of the request and answered the reply to it. resumed is the end of a snooze by a reviewer and expired the one at its time. reopened is the return of a duplicate or rejected request, and moved any other change."
+        },
+        "statusBefore": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected",
+            "accepted"
+          ],
+          "description": "The kinds of the statuses."
+        },
+        "statusAfter": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected",
+            "accepted"
+          ]
+        },
+        "actor": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent for the end of a snooze and once the account is deleted."
+        },
+        "message": {
+          "type": "string",
+          "description": "The question or the reason. Empty for none."
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the kind is snoozed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "IntakeHistoryEntry is a change of the status of a request after its submission.",
+      "required": [
+        "id",
+        "kind",
+        "statusBefore",
+        "statusAfter",
+        "message",
+        "createdAt"
+      ]
+    },
+    "v1IntakeMessageView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "author": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent once the account is deleted."
+        },
+        "body": {
+          "type": "string"
+        },
+        "isQuestion": {
+          "type": "boolean",
+          "description": "Whether the reviewer asked the author of the request for information with it."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "IntakeMessageView is a part of the discussion of a request. Nobody changes or deletes it.",
+      "required": [
+        "id",
+        "body",
+        "isQuestion",
+        "createdAt"
+      ]
+    },
+    "v1IntakeQuestion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "That of a question to keep. Absent for a new one."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "long_text",
+            "select",
+            "number",
+            "date"
+          ],
+          "description": "For a question of the form alone. Name either this or fieldId."
+        },
+        "config": {
+          "$ref": "#/definitions/v1CustomFieldConfig",
+          "description": "Only with a type, and needed for the options of a select."
+        },
+        "fieldId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A custom field that the list has, whose type and configuration count."
+        },
+        "label": {
+          "type": "string"
+        },
+        "help": {
+          "type": "string"
+        },
+        "isRequired": {
+          "type": "boolean",
+          "description": "False when it is absent."
+        },
+        "defaultValue": {
+          "description": "null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items.",
+          "x-nullable": true
+        }
+      },
+      "description": "IntakeQuestion is a question to store. It has either a type or a field.",
+      "required": [
+        "label"
+      ]
+    },
+    "v1IntakeQuestionView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Names the question in answers."
+        },
+        "fieldId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The custom field that the answer is for. Absent for a question of the form alone."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "long_text",
+            "url",
+            "email",
+            "number",
+            "currency",
+            "percentage",
+            "date",
+            "date_time",
+            "checkbox",
+            "select",
+            "multi_select"
+          ]
+        },
+        "config": {
+          "$ref": "#/definitions/v1CustomFieldViewConfig"
+        },
+        "label": {
+          "type": "string"
+        },
+        "help": {
+          "type": "string"
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "defaultValue": {
+          "description": "null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items.",
+          "x-nullable": true
+        },
+        "isAsked": {
+          "type": "boolean",
+          "description": "False while the list goes without the custom field of the question. Nobody has to answer it then, and nobody can."
+        }
+      },
+      "description": "IntakeQuestionView is a question with the type and configuration of its custom field, if it\nhas one.",
+      "required": [
+        "id",
+        "type",
+        "config",
+        "label",
+        "help",
+        "isRequired",
+        "defaultValue",
+        "isAsked"
+      ]
+    },
+    "v1IntakeQuestions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1IntakeQuestion"
+      }
+    },
+    "v1IntakeRequestSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        },
+        "form": {
+          "$ref": "#/definitions/IntakeRequestSummaryForm"
+        },
+        "destination": {
+          "$ref": "#/definitions/v1IntakeDestination",
+          "description": "The list for which the request was made, with its name then. Absent for a caller who does not reach its place, and without an id once it is purged."
+        },
+        "submittedBy": {
+          "$ref": "#/definitions/v1IntakeRequestSummaryPerson",
+          "description": "Absent for an anonymous request, and once the account is deleted."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while the request waits for its files, which only its author sees."
+        },
+        "status": {
+          "$ref": "#/definitions/v1IntakeRequestSummaryStatus"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Later after every change of the status. Send it back with a decision exactly as received."
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the request is snoozed until then."
+        },
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "Whether somebody without an account made the request through a published form. Nobody can ask them anything."
+        }
+      },
+      "description": "IntakeRequestSummary is a request without its answers.",
+      "required": [
+        "id",
+        "projectId",
+        "title",
+        "form",
+        "status",
+        "updatedAt",
+        "isAnonymous"
+      ]
+    },
+    "v1IntakeRequestSummaryPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "v1IntakeRequestSummaryStatus": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected",
+            "accepted"
+          ],
+          "description": "What the status means, whatever its name says."
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "description": "Status is the triage status of the request, as the workspace names it now.",
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "color"
+      ]
+    },
+    "v1IntakeRequestView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "As in the IntakeRequestSummary."
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        },
+        "form": {
+          "$ref": "#/definitions/IntakeRequestSummaryForm"
+        },
+        "destination": {
+          "$ref": "#/definitions/v1IntakeDestination",
+          "description": "The list for which the request was made, with its name then. Absent for a caller who does not reach its place, and without an id once it is purged."
+        },
+        "submittedBy": {
+          "$ref": "#/definitions/v1IntakeRequestSummaryPerson",
+          "description": "Absent for an anonymous request, and once the account is deleted."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent while the request waits for its files, which only its author sees."
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/IntakeRequestViewAnswer"
+          },
+          "description": "In the order of the form."
+        },
+        "attachments": {
+          "type": "string",
+          "enum": [
+            "none",
+            "optional",
+            "required"
+          ],
+          "description": "Whether requests have files. With required, one without a confirmed file is never submitted."
+        },
+        "status": {
+          "$ref": "#/definitions/v1IntakeRequestSummaryStatus"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Later after every change of the status. Send it back with a decision exactly as received."
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "duplicateOf": {
+          "$ref": "#/definitions/IntakeRequestViewDuplicate",
+          "description": "What a duplicate repeats: a request or a work item. Absent for any other status, and when the caller may not see it or it is deleted."
+        },
+        "workItem": {
+          "$ref": "#/definitions/v1IntakeRequestViewItem",
+          "description": "The work item that an accepted request became. Absent for any other status, and when the caller may not view it or it is deleted."
+        },
+        "nextStatuses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "under_review",
+              "needs_information",
+              "snoozed",
+              "duplicate",
+              "rejected",
+              "accepted"
+            ]
+          },
+          "description": "The kinds that the caller can give the request now, where accepted is a decision of its own. Empty for a caller who does not decide about it."
+        },
+        "canReply": {
+          "type": "boolean",
+          "description": "Whether the caller can write in the discussion."
+        },
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "Whether somebody without an account made the request through a published form. Nobody can ask them anything."
+        }
+      },
+      "description": "IntakeRequestView is a request as it was made, with the state of its review. Only that changes later.",
+      "required": [
+        "id",
+        "projectId",
+        "title",
+        "form",
+        "answers",
+        "attachments",
+        "status",
+        "updatedAt",
+        "nextStatuses",
+        "canReply",
+        "isAnonymous"
+      ]
+    },
+    "v1IntakeRequestViewItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
       ]
     },
     "v1InvitationView": {
@@ -24612,6 +27945,76 @@
         "limit"
       ]
     },
+    "v1ListIntakeFormPublicationsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1PublicationEntry"
+      },
+      "description": "The latest first."
+    },
+    "v1ListIntakeMessagesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1IntakeMessageView"
+          },
+          "description": "The oldest first."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListIntakeRequestsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1IntakeRequestSummary"
+          },
+          "description": "The newest first."
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
     "v1ListInvitationsResponse": {
       "type": "object",
       "properties": {
@@ -24746,6 +28149,13 @@
       "items": {
         "type": "object",
         "$ref": "#/definitions/v1OpenTimer"
+      }
+    },
+    "v1ListPagePublicationsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1PublicationEntry"
       }
     },
     "v1ListPageTemplatesResponse": {
@@ -24992,6 +28402,13 @@
       "items": {
         "type": "object",
         "$ref": "#/definitions/v1RoleView"
+      }
+    },
+    "v1ListSavedViewPublicationsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1PublicationEntry"
       }
     },
     "v1ListSavedViewsResponse": {
@@ -25898,6 +29315,11 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "intake.view",
+              "intake.submit",
+              "intake.manage",
+              "intake.triage",
+              "intake.publish",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -25906,6 +29328,8 @@
               "page.edit",
               "page.share",
               "page.delete",
+              "page.publish",
+              "view.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -26018,9 +29442,11 @@
             "automation",
             "approval_requested",
             "approval_decided",
-            "approval_invalidated"
+            "approval_invalidated",
+            "intake_message",
+            "intake_decided"
           ],
-          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first."
+          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. intake_message is a message about an intake request of the caller or the answer about one that they reviewed, and intake_decided the decision about one of their own. An event that is several of these for one person arrives as the first."
         },
         "actor": {
           "$ref": "#/definitions/v1WorkItemViewPerson",
@@ -26076,6 +29502,10 @@
         "approval": {
           "$ref": "#/definitions/NotificationApproval",
           "description": "The submission of the approval request as it is now. Absent for every other kind."
+        },
+        "intakeRequest": {
+          "$ref": "#/definitions/NotificationIntakeRequest",
+          "description": "Absent unless the kind is intake_message or intake_decided."
         }
       },
       "description": "Notification tells one recipient about one event.",
@@ -26844,6 +30274,10 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "publication": {
+          "$ref": "#/definitions/v1PublicationState",
+          "description": "Who besides the readers in the workspace can open the page."
         }
       },
       "description": "PageView is a page as the caller may see it.",
@@ -26858,7 +30292,8 @@
         "permissions",
         "ancestors",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "publication"
       ]
     },
     "v1PageViewAncestor": {
@@ -27120,6 +30555,11 @@
               "field.manage",
               "cycle.manage",
               "module.manage",
+              "intake.view",
+              "intake.submit",
+              "intake.manage",
+              "intake.triage",
+              "intake.publish",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -27128,6 +30568,8 @@
               "page.edit",
               "page.share",
               "page.delete",
+              "page.publish",
+              "view.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -27175,6 +30617,10 @@
         "timeTracking": {
           "type": "boolean",
           "description": "Whether people record the time that they spend on the work items."
+        },
+        "isLimited": {
+          "type": "boolean",
+          "description": "Whether the caller finds nothing but the intake of the project. The description, people, workflow and\ncounts are left out then, and features and permissions name only those of intake."
         }
       },
       "required": [
@@ -27192,7 +30638,8 @@
         "permissions",
         "createdAt",
         "updatedAt",
-        "timeTracking"
+        "timeTracking",
+        "isLimited"
       ]
     },
     "v1PropertyKeys": {
@@ -27200,6 +30647,112 @@
       "items": {
         "type": "string"
       }
+    },
+    "v1PublicSharing": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "publicationCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view whose filter names an option that is gone."
+        }
+      },
+      "description": "PublicSharing says whether anybody can read what members published without signing in.",
+      "required": [
+        "enabled",
+        "publicationCount"
+      ]
+    },
+    "v1PublicationEntry": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "published",
+            "withdrawn"
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "by": {
+          "$ref": "#/definitions/v1PublicationPerson",
+          "description": "Absent once the account is deleted."
+        }
+      },
+      "description": "PublicationEntry says that somebody published or withdrew something.",
+      "required": [
+        "action",
+        "at"
+      ]
+    },
+    "v1PublicationPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "PublicationPerson is the member who published or withdrew something.",
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "v1PublicationState": {
+      "type": "object",
+      "properties": {
+        "isSharingEnabled": {
+          "type": "boolean",
+          "description": "Whether the installation lets anybody read without signing in. Only its Administrators change that."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Whether somebody published it and nobody withdrew it since. The link can be closed all the same."
+        },
+        "isOpen": {
+          "type": "boolean",
+          "description": "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left, and a view when somebody changed what readers get who may not publish it, or when a private project or restricted folder decides about it that did not at the publication. A published form is closed for the same two reasons, and while it takes no requests. Publishing it again gives it a new link."
+        },
+        "canPublish": {
+          "type": "boolean",
+          "description": "Whether the caller has the right to publish it. It does not tell whether public sharing is on."
+        },
+        "canWithdraw": {
+          "type": "boolean",
+          "description": "Whether it is published and the caller has the right to withdraw it."
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless it is published."
+        },
+        "publishedBy": {
+          "$ref": "#/definitions/v1PublicationPerson",
+          "description": "Absent unless it is published, and once the account is deleted."
+        },
+        "token": {
+          "type": "string",
+          "description": "The secret that the public link has to carry. Whoever has it can read what is published, and send requests through a form. Absent unless canWithdraw is true."
+        }
+      },
+      "description": "PublicationState tells a member who else can open something that they may view.",
+      "required": [
+        "isSharingEnabled",
+        "isPublished",
+        "isOpen",
+        "canPublish",
+        "canWithdraw"
+      ]
     },
     "v1QueryWorkItemLinksResponse": {
       "type": "array",
@@ -27289,6 +30842,282 @@
       "required": [
         "from",
         "until"
+      ]
+    },
+    "v1ReadPublicIntakeFormRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
+        }
+      },
+      "required": [
+        "token"
+      ]
+    },
+    "v1ReadPublicIntakeFormResponse": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ReadPublicIntakeFormResponseQuestion"
+          },
+          "description": "In their order."
+        },
+        "attachments": {
+          "type": "string",
+          "enum": [
+            "none",
+            "optional",
+            "required"
+          ],
+          "description": "Whether requests have files. With required, one without a confirmed file is never submitted."
+        },
+        "fileLimits": {
+          "$ref": "#/definitions/ReadPublicIntakeFormResponseFileLimits",
+          "description": "What each file has to respect. Absent for a form without files, and while the installation takes none."
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "questions",
+        "attachments"
+      ]
+    },
+    "v1ReadPublicIntakeFormResponseOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "description": "Option is a choice of a select. An answer names it by its ID.",
+      "required": [
+        "id",
+        "name",
+        "color"
+      ]
+    },
+    "v1ReadPublicPageRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
+        }
+      },
+      "required": [
+        "token"
+      ]
+    },
+    "v1ReadPublicPageResponse": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "content": {
+          "type": "object",
+          "description": "The document in the JSON form of the editor. A mention, pageReference or workItemReference has no id, and an image, video or file that the reader cannot download no attachmentId.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ReadPublicPageResponseAttachment"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "content",
+        "attachments"
+      ]
+    },
+    "v1ReadPublicViewRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
+        },
+        "group": {
+          "type": "string",
+          "description": "The value of one of the groups, to read a page of it alone. Empty for the work items without a value."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "A nextCursor of this view, with the group that it came from. It ends with the next change of what the view finds."
+        }
+      },
+      "description": "Nothing here is validated, so that whatever is wrong answers like an unknown token.",
+      "required": [
+        "token"
+      ]
+    },
+    "v1ReadPublicViewResponse": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "list",
+            "board",
+            "calendar",
+            "spreadsheet",
+            "gantt",
+            "timeline"
+          ]
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ReadPublicViewResponseColumn"
+          },
+          "description": "The fields that readers see, the title first. A field that the view shows to members and that cannot be public is not among them, without a trace."
+        },
+        "groupBy": {
+          "type": "string",
+          "description": "The key of one of the columns. Empty for no groups. A board without a choice has those of the status."
+        },
+        "options": {
+          "$ref": "#/definitions/ReadPublicViewResponseOptions"
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Counts each work item of all groups and pages once."
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReadPublicViewResponseGroup"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReadPublicViewResponseItem"
+          },
+          "description": "A page of the view without groups, or of the group that the request names."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent on the last page."
+        }
+      },
+      "required": [
+        "name",
+        "layout",
+        "columns",
+        "groupBy",
+        "options",
+        "total",
+        "groups",
+        "items"
+      ]
+    },
+    "v1ReadPublicViewResponseGroup": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Names the group in a request: a date, true or false, an effect, a text that only the server can read, or empty for no value. It stays the same for one publication."
+        },
+        "choice": {
+          "$ref": "#/definitions/ReadPublicViewResponseChoice",
+          "description": "Absent for a value that says everything itself."
+        },
+        "count": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReadPublicViewResponseItem"
+          },
+          "description": "The first ones, in the first 50 groups. Empty when the request names a group."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent when no work item follows."
+        }
+      },
+      "required": [
+        "value",
+        "count",
+        "items"
+      ]
+    },
+    "v1ReadPublicViewResponseItem": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/v1ReadPublicViewResponseValue"
+          },
+          "description": "By the key of the column. What the work item lacks is not there."
+        }
+      },
+      "required": [
+        "title",
+        "values"
+      ]
+    },
+    "v1ReadPublicViewResponseValue": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "A date as YYYY-MM-DD, a moment in RFC 3339, a decimal number, or the effect of a status."
+        },
+        "flag": {
+          "type": "boolean",
+          "description": "Only of a checkbox."
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ReadPublicViewResponseChoice"
+          }
+        }
+      },
+      "description": "Value has text for a date, moment or number and for status.effect, flag for a flag, and choices otherwise.",
+      "required": [
+        "choices"
       ]
     },
     "v1ReceivedInvitationView": {
@@ -28051,6 +31880,24 @@
         "inMyWork": {
           "type": "boolean",
           "description": "Whether the place is My Work of the caller, instead of any above."
+        },
+        "publication": {
+          "$ref": "#/definitions/v1PublicationState",
+          "description": "Who else can read it."
+        },
+        "publicationProblems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The positions that keep the view from being public now, whoever asks: visibility, place, or one in the definition such as definition.sorts.0.field. A link that is there is closed while there are any."
+        },
+        "publicColumns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The keys of the columns that readers without an account see once the view is published, the title first. The other columns are left out for them."
         }
       },
       "required": [
@@ -28065,7 +31912,10 @@
         "definition",
         "problems",
         "canEdit",
-        "updatedAt"
+        "updatedAt",
+        "publication",
+        "publicationProblems",
+        "publicColumns"
       ]
     },
     "v1SavedViewDefinition": {
@@ -28480,6 +32330,55 @@
         "type": "object",
         "$ref": "#/definitions/v1StatusReplacement"
       }
+    },
+    "v1SubmitPublicIntakeFormRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
+        },
+        "requestKey": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A UUID that the client makes up at random for the request and repeats with every retry. Until the request is submitted, it leads to its draftToken together with the token of the link."
+        },
+        "title": {
+          "type": "string"
+        },
+        "answers": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the ID of the question, in the form of its defaultValue. null is no answer, and a question that is left out gets its default."
+        },
+        "withAttachments": {
+          "type": "boolean",
+          "description": "Whether files follow. The request then waits for them until it is finished. Defaults to false."
+        }
+      },
+      "required": [
+        "token",
+        "requestKey",
+        "title"
+      ]
+    },
+    "v1SubmitPublicIntakeFormResponse": {
+      "type": "object",
+      "properties": {
+        "isSubmitted": {
+          "type": "boolean",
+          "description": "Whether the request arrived. False while it waits for its files."
+        },
+        "draftToken": {
+          "type": "string",
+          "description": "The secret for the files of the request. Absent once the request is submitted, which spends it."
+        }
+      },
+      "required": [
+        "isSubmitted"
+      ]
     },
     "v1TextAttachment": {
       "type": "object",
@@ -29219,12 +33118,65 @@
           "description": "Each below what contains it, and those with the same parent in their order."
         }
       },
-      "description": "Tree holds what the caller finds in a workspace. A project, folder or page that only\nleads to something they may see is a path, without the optional fields.",
+      "description": "Tree holds what the caller finds in a workspace. A project, folder or page that only\nleads to something they may see is a path, without the optional fields. The path to a project whose\nintake they may use has everything but list_count all the same, and what it\nlists as permissions and features is only that of intake.",
       "required": [
         "projects",
         "nodes",
         "pages"
       ]
+    },
+    "v1TriageStatusIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "v1TriageStatusView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected",
+            "accepted"
+          ],
+          "description": "What the status means, whatever its name says."
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "color",
+        "updatedAt"
+      ]
+    },
+    "v1TriageStatuses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1TriageStatusView"
+      }
     },
     "v1UpdateAdmissionSettingsRequest": {
       "type": "object",
@@ -29365,6 +33317,17 @@
       },
       "required": [
         "name"
+      ]
+    },
+    "v1UpdatePublicSharingRequest": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
       ]
     },
     "v1UpdateTransitionGrantsRequestChange": {
@@ -30600,6 +34563,10 @@
         "sourceSchedule": {
           "$ref": "#/definitions/WorkItemViewSourceSchedule",
           "description": "The recurring work item that created the work item, and the date for which. Its id is absent once it is deleted, and without recurring_work_item.manage at its list."
+        },
+        "sourceRequest": {
+          "$ref": "#/definitions/WorkItemViewSourceRequest",
+          "description": "The intake request that became the work item. Absent for any other one, when the caller may not read the request, and in a list of work items."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
@@ -31036,6 +35003,11 @@
             "field.manage",
             "cycle.manage",
             "module.manage",
+            "intake.view",
+            "intake.submit",
+            "intake.manage",
+            "intake.triage",
+            "intake.publish",
             "automation.view",
             "automation.manage",
             "page.view",
@@ -31044,6 +35016,8 @@
             "page.edit",
             "page.share",
             "page.delete",
+            "page.publish",
+            "view.publish",
             "comment.create",
             "comment.moderate",
             "time_entry.create",
@@ -31198,6 +35172,11 @@
             "field.manage",
             "cycle.manage",
             "module.manage",
+            "intake.view",
+            "intake.submit",
+            "intake.manage",
+            "intake.triage",
+            "intake.publish",
             "automation.view",
             "automation.manage",
             "page.view",
@@ -31206,6 +35185,8 @@
             "page.edit",
             "page.share",
             "page.delete",
+            "page.publish",
+            "view.publish",
             "comment.create",
             "comment.moderate",
             "time_entry.create",
@@ -31407,6 +35388,7 @@
             "PROJECT_IDENTIFIER_TAKEN",
             "PROJECT_CHANGED",
             "PROJECT_ARCHIVED",
+            "PUBLIC_SHARING_DISABLED",
             "TREE_CHANGED",
             "PAGE_CHANGED",
             "PAGE_OWNER_EXCLUDED",
@@ -31442,6 +35424,15 @@
             "CYCLE_ALREADY_TRANSFERRED",
             "WORK_ITEM_IN_ACTIVE_CYCLE",
             "PARALLEL_CYCLES_IN_USE",
+            "INTAKE_FORM_CHANGED",
+            "INTAKE_FORM_ARCHIVED",
+            "INTAKE_DESTINATION_UNAVAILABLE",
+            "INTAKE_ATTACHMENT_REQUIRED",
+            "INTAKE_REQUEST_CHANGED",
+            "INTAKE_TRANSITION_NOT_ALLOWED",
+            "INTAKE_DUPLICATE_CYCLE",
+            "TRIAGE_STATUS_CHANGED",
+            "TRIAGE_STATUS_NAME_TAKEN",
             "MODULE_CHANGED",
             "MODULE_ARCHIVED",
             "COMMENT_CHANGED",
@@ -31467,6 +35458,7 @@
             "WORK_ITEM_DRAFT_USED",
             "WORK_ITEM_TEMPLATE_CHANGED",
             "SAVED_VIEW_CHANGED",
+            "SAVED_VIEW_NOT_PUBLISHABLE",
             "AUTOMATION_RULE_CHANGED",
             "APPROVAL_CHANGED",
             "APPROVAL_OPEN",

@@ -35,6 +35,9 @@ const LANGUAGES = [
     workflows: "Workflows",
     itemSettings: "Work item settings",
     fields: "Custom fields",
+    timesheets: "Timesheets",
+    automation: "Automation",
+    recurring: "Recurring work items",
     trash: "Trash",
 
     members: "Members",
@@ -51,7 +54,7 @@ const LANGUAGES = [
     removeMembers: "Remove Members from favorites",
     removeSettings: "Remove Settings from favorites",
     noFavorites:
-      "No favorites yet. Press the star beside a screen in the sidebar to add it, or use the menu beside a project, folder or list.",
+      "No favorites yet. Press the star beside a screen in the sidebar to add it, or use the menu beside a project, folder, list or page.",
     search: "Search navigation",
     results: "Search results",
     nothing: "Nothing matches “xyz”.",
@@ -80,6 +83,9 @@ const LANGUAGES = [
     workflows: "Alur kerja",
     itemSettings: "Pengaturan item kerja",
     fields: "Bidang khusus",
+    timesheets: "Lembar waktu",
+    automation: "Otomatisasi",
+    recurring: "Item kerja berulang",
     trash: "Sampah",
 
     members: "Anggota",
@@ -96,7 +102,7 @@ const LANGUAGES = [
     removeMembers: "Hapus Anggota dari favorit",
     removeSettings: "Hapus Pengaturan dari favorit",
     noFavorites:
-      "Belum ada favorit. Tekan bintang di samping sebuah layar di bilah sisi untuk menambahkannya, atau gunakan menu di samping proyek, folder, atau daftar.",
+      "Belum ada favorit. Tekan bintang di samping sebuah layar di bilah sisi untuk menambahkannya, atau gunakan menu di samping proyek, folder, daftar, atau halaman.",
     search: "Cari navigasi",
     results: "Hasil pencarian",
     nothing: "Tidak ada yang cocok dengan “xyz”.",
@@ -216,10 +222,13 @@ for (const text of LANGUAGES) {
         text.myWork,
         text.work,
         text.projects,
+        text.timesheets,
         text.roles,
         text.workflows,
+        text.automation,
         text.itemSettings,
         text.fields,
+        text.recurring,
         text.access,
         text.settings,
         text.trash,
@@ -235,10 +244,13 @@ for (const text of LANGUAGES) {
         text.myWork,
         text.work,
         text.projects,
+        text.timesheets,
         text.roles,
         text.workflows,
+        text.automation,
         text.itemSettings,
         text.fields,
+        text.recurring,
         text.access,
         text.settings,
         text.trash,
@@ -259,11 +271,14 @@ for (const text of LANGUAGES) {
         text.myWork,
         text.work,
         text.projects,
+        text.timesheets,
         text.members,
         text.roles,
         text.workflows,
+        text.automation,
         text.itemSettings,
         text.fields,
+        text.recurring,
         text.access,
         text.settings,
         text.trash,
@@ -416,12 +431,15 @@ test("keeps the sidebars of two workspaces apart on every device", async ({
     "My Work",
     "Work items",
     "Projects",
+    "Timesheets",
     "Members",
     "Members",
     "Roles",
     "Workflows",
+    "Automation",
     "Work item settings",
     "Custom fields",
+    "Recurring work items",
     "Access",
     "Settings",
     "Trash",
@@ -685,8 +703,10 @@ test("keeps the whole arrangement while the permissions are on their way", async
   await expect(linksOf(navigation, "Management")).toHaveText([
     "Roles",
     "Workflows",
+    "Automation",
     "Work item settings",
     "Custom fields",
+    "Recurring work items",
     "Access",
     "Settings",
     "Trash",
@@ -733,7 +753,11 @@ test("searches the screens of administration too", async ({ page, request }) => 
   await submitSignInForm(page, await createUser(request, ["admin"]));
   const navigation = page.getByRole("navigation", { name: "Administration" });
   await navigation.getByRole("searchbox", { name: "Search navigation" }).fill("in");
-  await expect(linksOf(navigation, "Search results")).toHaveText(["Administrators", "Invitations"]);
+  await expect(linksOf(navigation, "Search results")).toHaveText([
+    "Administrators",
+    "Invitations",
+    "Public Sharing",
+  ]);
   await expect(navigation.getByRole("button")).toHaveCount(0);
 });
 

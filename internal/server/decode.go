@@ -106,7 +106,15 @@ func decodeQuery(r *http.Request, v any) error {
 			failures.add(key, "Unknown query parameter")
 			continue
 		}
-		if len(values) != 1 {
+		if fd.IsList() && fd.Kind() == protoreflect.StringKind {
+			// The parameter comes once for each entry.
+			list := msg.ProtoReflect().Mutable(fd).List()
+			for _, value := range values {
+				list.Append(protoreflect.ValueOfString(value))
+			}
+			continue
+		}
+		if len(values) != 1 || fd.IsList() {
 			failures.add(key, "Expected one value")
 			continue
 		}

@@ -69,7 +69,7 @@ export const customFieldMessages = defineMessages({
       question: (name: string) =>
         `Delete the field ${name}? This cannot be undone. Roles also lose their permissions for this field.`,
       inUse:
-        "This field is still needed. A project or list uses it, possibly one in the Trash, or a transition requires it.",
+        "This field is still needed. A project or list uses it, possibly one in the Trash, a transition requires it, or an intake form asks for it.",
     },
     definition: {
       type: "Type",
@@ -165,7 +165,7 @@ export const customFieldMessages = defineMessages({
       question: (name: string) =>
         `Hapus bidang ${name}? Tindakan ini tidak dapat dibatalkan. Peran juga kehilangan izinnya untuk bidang ini.`,
       inUse:
-        "Bidang ini masih diperlukan. Ada proyek atau daftar yang memakainya, mungkin di Sampah, atau ada transisi yang mensyaratkannya.",
+        "Bidang ini masih diperlukan. Ada proyek atau daftar yang memakainya, mungkin di Sampah, ada transisi yang mensyaratkannya, atau ada formulir permintaan yang menanyakannya.",
     },
     definition: {
       type: "Jenis",

@@ -603,6 +603,24 @@ The templates of a project are in its settings. `<WorkItemTemplateSettings>` sho
 - The page of an archived module is read-only until somebody with `module.manage` restores it. An open form stays when somebody else archives the module, so that its input is not lost.
 - Modules use `<PlannedItems>`, a `PlanningProject` and `isOpenToPart` as [cycles](#cycles) do.
 
+### Intake
+
+- `/atlas/projects/WEB/intake` is the first of its pages that the user can use: the queue for those with `intake.view`, the forms to fill in for those with `intake.submit`, or the management of the forms. The others are at `/submit` and `/forms` below it, and `/requests/<id>` shows one request to its author and to reviewers.
+- Somebody who may use only the intake finds the project in the tree as a path with its name, and nothing below it but the intake. The API answers the address of the project with `isLimited`, and `[identifier].vue` then opens only the pages with `isOpenToIntake` in their meta. The author of a request who has no permission left opens it at the ID of the project, where `useIntakeProject()` asks what they may do.
+- `useIntakeSubmission()` keeps an open form with `useIntakeDraft()`, with the key of its request, in the storage of the tab until the user leaves it. After a request without an answer, the form stays locked until the same request was sent again, so that there is never a second one.
+- A request with files goes on at its own page, where `<IntakeRequestFiles>` adds them and hands it over. Until then, `useUnsubmittedRequests()` lists it for its author beside the forms.
+- `<IntakeSubmissionFields>` holds the title and the questions for members and the public alike. `<IntakeQuestionInputs>` takes the answers, `<IntakeAnswers>` shows them and `<IntakeRequestDetails>` says who made a request and for what. None of them makes a request about intake. `toQuestionField()` presents a question as a custom field, so that they share its inputs and texts.
+- `<AttachmentPanel>` lists, sends and downloads the files of any `OwnerAttachments`. Work items use it too.
+
+#### Triage
+
+- A [triage status](../docs/api.md#triage) has a fixed `kind`. Decide by the kind, and show its name and color with `<TriageStatusMark>`. `/atlas/settings/triage-statuses` changes them for those with `intake.manage`. It is an `EditableCatalog`, whose entries nobody adds or deletes.
+- `<IntakeReview>` offers what `nextStatuses` of the request names. `<IntakeDecisionForm>` takes what a decision needs, and `<IntakeAcceptance>` the list and the values for the work item. `app/utils/intakeAcceptance.ts` finds the place of each answer in the form of the list, and puts those without one into the description. An answer for a field that the user may not view or fill in never goes there: `<IntakeKeptAnswers>` names it, and the acceptance sends `null` for it only once the user left it out.
+- A decision names the `updatedAt` of the request. When somebody else was faster, the open form stays with its input and a notice says what the status is now. The next attempt is about that state.
+- `<IntakeDiscussion>` and `<IntakeHistory>` show the same to reviewers and to the author.
+- The queue shows the requests with a kind in `OPEN_TRIAGE_KINDS` until the user chooses another status, which the address keeps as `?status=`.
+- To mark a duplicate, `useIntakeRequestSearch()` finds the requests of a project by a part of the title. `<IntakeRequestPicker>` offers every project whose intake the user may view.
+
 ### Custom fields
 
 `/atlas/custom-fields` holds the fields that the workspace defines. Every member may read them, and those with `field.manage` change them and find the page in the navigation. It is a [catalog](#catalogs), `useCustomFields(workspaceId)`. The form suggests a free key from the name. `RESERVED_KEYS` in `app/utils/customFields.ts` repeats the keys that the API keeps for itself. The key and the type are fixed once the field exists.
@@ -780,11 +798,41 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 
 `usePageTemplates()` is the [catalog](#catalogs) of a project or the workspace, which `<PageTemplateSettings>` shows at `/atlas/settings/page-templates` and in the settings of the project. A further page of the workspace settings needs a line in `screens` of `settings.vue`. The text of a template always comes from a page, as a copy. `<PageTemplateForm>` makes one from the open page, wherever `usePageTemplatePlaces()` finds the right to it. `<PageCreateForm>` offers the templates of the chosen place, from `useOfferedPageTemplates()`.
 
+#### Public pages
+
+"Public access" in `useTreeActions()` opens `<PagePublication>` for everybody who can open the page, also from the sharing dialog. `/public/page#token=...` shows a published page to everybody with its link, signed in or not. `/admin/public-sharing` has the switch of the installation. The [API guide](../docs/api.md#public-pages) says who may publish, what closes a link and what readers get.
+
+- `<PublicationPanel>`, `<PublicationBadge>` and what they contain know nothing about pages. To publish another kind of resource, add it to `PublicationKind` in `app/utils/publications.ts` and to `kinds` in `app/messages/publications.ts`, give its four requests to `usePublication()` as `usePagePublication()` does.
+- No message tells that an Administrator turned the switch, so `usePublication()` reads the state again on each return to the tab, and the panel when it opens.
+- `obstacles` says why the user cannot publish it, and `publishedParts` what the confirmation tells about this resource in particular.
+- A public page is outside `[workspace]`, has no `dashboard` in its `definePageMeta()`, and calls only operations below `/api/v1/public`, with `WITHOUT_SESSION`, so that a member gets what everybody else gets. `usePublicReading()` reads what the link leads to and `<PublicFrame>` shows every state around the content. All refusals look the same there. Keep it so: a reader must not learn whether something exists.
+- The token of a link stays in the fragment, where a reload finds it. Send it in the body of a request only, and keep it out of titles, keys of data, logs and storage.
+
+#### Public views
+
+"Public access" in the menu of a [saved view](#saved-views) opens `<ViewPublication>` for everybody who finds the view, except in My Work. `/public/view#token=...` shows a published view. The [API guide](../docs/api.md#public-views) says which fields are public and what closes a link.
+
+- The publication is a part of the saved view, so `publication` of `useOpenView()` needs no request of its own and follows the live messages about `views`. `closesLink` there says that the user may not publish the view and saving their changes would close its link, which `<WorkItemViewNotice>` warns about.
+- `app/utils/publicViews.ts` explains `publicationProblems` and tells in advance which columns readers see. Those come from `publicColumns` of the view, so the application has no list of public fields of its own.
+- `<PublicViewReading>` shows a board as columns with `<PublicViewBoard>`. The other layouts have no form for readers: `list`, `spreadsheet`, `calendar`, `gantt` and `timeline` all show their work items as the rows of `<PublicViewTable>`, with the dates as columns. The scale of a layout over time has no effect there.
+- `usePublicViewParts()` loads more of one group. When the API no longer knows the page, the whole view is read again from the start.
+- Work items have no ID and no link there. Name fields and values with `usePublicViewTexts()`, because the composables for members ask the API for the workspace.
+
+#### Public intake forms
+
+"Public access" on the page of an [intake form](#intake), and the badge of each form in the list, open `<IntakeFormPublicationDialog>` for those with `intake.manage` or `intake.publish`. `/public/form#token=...` takes requests through a published form. The [API guide](../docs/api.md#public-intake-forms) says what people see and what closes a link.
+
+- The publication is a part of the form, so `publication` of `useIntakeForm()` needs no request of its own and follows the same live messages.
+- `usePublicIntakeSubmission()` sends the answers, then each file, then `finish`. Each attempt goes on where the last one stopped, with the same `requestKey`. What it returns as `outcome` is what a refusal means for the whole request: a 404 is a closed form only when the form cannot be read either.
+- `useIntakeDraft()` keeps the input and the `requestKey` in the storage of the tab, for members too. The name of that entry has only a hash of the token, and neither the token nor the `draftToken` is ever stored. Files do not survive a reload, so a request that waited for them starts anew then.
+- `<PublicIntakeClosed>` shows what somebody entered when the form is closed meanwhile.
+- A request from there has `isAnonymous`. Show it as such, and promise no answer or notification to its author.
+
 #### Page versions
 
 `/atlas/pages/<id>/versions` lists the versions of a page, `versions/<id>` shows one and `versions/compare?from=<id>&to=<id>` compares two. Without `to`, the later state is the page as it is now. "Versions" in `useTreeActions()` leads there. `usePageVersions()` has the requests, `usePageVersionTexts()` the names and refusals, and `<PageVersionFrame>` the frame and rights of all three pages. The [API guide](../docs/api.md#page-versions) explains kinds, retention and refusals.
 
-- `<PageReading>` draws a text of a page that nobody edits: a version, and a comparison. It has the nodes of the editor, without Yjs. Give it the `references` of the reply, which say what this reader may know of everything in the text at that moment. Use it for any other stored text of a page, always as `<LazyPageReading>` where the editor is not loaded yet.
+- `<PageReading>` draws a text of a page that nobody edits: a version, and a comparison. It has the nodes of the editor, without Yjs. Give it the `references` of the reply, which say what this reader may know of everything in the text at that moment. `files` is where it gets the files. Use it for any other stored text of a page, always as `<LazyPageReading>` where the editor is not loaded yet.
 - `mergeComparison()` in `app/utils/pageComparison.ts` puts both states into one text, with the places of the changes. `createPageChangeMarks()` draws these: each block gets a label, each piece of text a line below or through it and words for screen readers, and a former format or type stands beside it. Color is never the only sign. A section with a change inside is open, and a diagram with another source shows as that source.
 - A restoration starts from a comparison with the page as it is now, so that the user has seen what it takes away. `toRevision` goes along as `revision`. After `PAGE_CHANGED`, the user compares again, or restores anyway, which leaves `revision` out. The API keeps what was there just before as a version in any case. An open editor receives the restored text through its session like any edit.
 - `<RetentionForm>` changes for how many days something is kept. `/atlas/trash` has it for deleted items and for page versions.
@@ -889,6 +937,8 @@ docker run -d --name web --network web-proxy -e API_UPSTREAM=echo:8000 -p 127.0.
   grindstone-web:latest
 pnpm test:e2e tests/proxy
 ```
+
+The specs in `tests/public-sharing` turn public sharing on and off for the whole installation, so run them alone too. Their project in `playwright.config.ts` has a single worker, so the files there run one after the other.
 
 The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. Run those in `tests/last-administrator` alone too: they disable the Administrator identity of everyone but the seeded administrator. For those in `tests/local-mail`, which also cover invitations, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
 

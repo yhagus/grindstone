@@ -13,8 +13,8 @@ type Actor struct {
 	// which is no user: never store it where a user belongs.
 	UserID   string
 	Identity IdentityType
-	// Draft is what the rule of an AutomationIdentity may do while nobody stored it. Nil reads
-	// that from the stored one, at the moment of each check.
+	// Draft is what the rule of an AutomationIdentity may do while nobody stored it, or what somebody without an
+	// account may read, see anonymousReader. Nil reads that from the stored one, at the moment of each check.
 	Draft *AutomationAuthority
 	// RunID is that of the AutomationRun in which an AutomationIdentity acts, and empty otherwise.
 	RunID string

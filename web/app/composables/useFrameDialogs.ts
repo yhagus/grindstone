@@ -4,7 +4,8 @@
  * "move-item" moves the open work item, and "move-items" those chosen in a list, which "edit-items" changes. The same holds for the names
  * that start with a `WorkItemTask`. Open "tree" with `openTreeDialog()` of `useTreeDialog()`, which says what it is about,
  * and "create-work-item" with `openCreation()` of `useWorkItemCreation()`. "saved-view" is what
- * `<WorkItemViewDialog>` asks about the tabs of a list. "snooze" asks until when to set notifications aside.
+ * `<WorkItemViewDialog>` asks about the tabs of a list. "intake-form" asks who can use an intake form without an account.
+ * "snooze" asks until when to set notifications aside.
  * Open "reminder" with `openReminder()` of `useReminderForm()`.
  */
 export type FrameDialog =
@@ -16,6 +17,7 @@ export type FrameDialog =
   | "tree"
   | "create-work-item"
   | "saved-view"
+  | "intake-form"
   | "move-item"
   | "move-items"
   | "edit-items"

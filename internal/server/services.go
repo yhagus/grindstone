@@ -18,11 +18,15 @@ type Services struct {
 	Projects           *service.ProjectService
 	Trees              *service.TreeService
 	Pages              *service.PageService
+	PublicPages        *service.PublicPageService
+	PublicViews        *service.PublicViewService
+	PublicIntake       *service.PublicIntakeService
 	PageAttachments    *service.PageAttachmentService
 	PageTemplates      *service.PageTemplateService
 	PageVersions       *service.PageVersionService
 	Trash              *service.TrashService
 	StatusCategories   *service.StatusCategoryService
+	TriageStatuses     *service.TriageStatusService
 	WorkItemTypes      *service.WorkItemTypeService
 	WorkItemPriorities *service.WorkItemPriorityService
 	Relationships      *service.RelationshipService
@@ -48,6 +52,10 @@ type Services struct {
 	Progress           *service.ProgressService
 	Cycles             *service.CycleService
 	Modules            *service.ModuleService
+	IntakeForms        *service.IntakeFormService
+	IntakeRequests     *service.IntakeRequestService
+	IntakeReviews      *service.IntakeReviewService
+	IntakeAttachments  *service.IntakeAttachmentService
 	ProjectWorkItems   *service.ProjectWorkItemService
 	CustomFields       *service.CustomFieldService
 	FieldActivations   *service.FieldActivationService

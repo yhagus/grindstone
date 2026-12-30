@@ -46,6 +46,10 @@ export function useApiErrorMessages(): ApiErrorMessages {
           return messages.value.hiddenSubpages;
         case "PAGE_OWNER_EXCLUDED":
           return messages.value.pageOwnerExcluded;
+        case "PUBLIC_SHARING_DISABLED":
+          return messages.value.publicSharingDisabled;
+        case "SAVED_VIEW_NOT_PUBLISHABLE":
+          return messages.value.viewNotPublishable;
         case "NOT_FOUND":
           return messages.value.notFound;
         default:

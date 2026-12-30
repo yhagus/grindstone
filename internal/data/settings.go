@@ -56,7 +56,8 @@ func (s *Store) SaveAdmission(ctx context.Context, p biz.AdmissionPolicy, rule b
 // wait for each other:
 //
 //  1. the settings, "UPDATE" to change which roles grant something, who
-//     administers or how users sign in, "SHARE" to create an account
+//     administers or how users sign in, "SHARE" to create an account or to take
+//     something from people without one
 //  2. users
 //  3. sessions
 //  4. roles

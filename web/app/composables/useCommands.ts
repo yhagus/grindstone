@@ -55,6 +55,7 @@ interface Commands {
  */
 export function useCommands(identity: DashboardIdentity): Commands {
   const { $api, $session } = useNuxtApp();
+  const { locale } = useLocale();
   const messages = useMessages(commandMessages);
   const dashboards = useMessages(dashboardMessages);
   const navigation = useMessages(navigationMessages);
@@ -71,7 +72,7 @@ export function useCommands(identity: DashboardIdentity): Commands {
   const hasSidebar = useHasSidebar();
   const treeTexts = useMessages(treeMessages);
   const pageTexts = useMessages(pageMessages);
-  const { reload: reloadTree } = useWorkspaceTree();
+  const { tree, reload: reloadTree } = useWorkspaceTree();
   const { links: treeLinks } = useTreeLinks();
   const { nameEntry } = useTreeNames();
   const openEntry = useOpenTreeEntry();
@@ -302,6 +303,23 @@ export function useCommands(identity: DashboardIdentity): Commands {
     })),
   );
 
+  /** The intake of each project, which is no place in the tree itself. */
+  const intakes = computed<Command[]>(() => {
+    const { label, icon } = PROJECT_FEATURES.intake;
+    const slug = openWorkspace.value?.slug ?? "";
+    return (tree.value?.projects ?? [])
+      .filter((project) => isShownProject(project, openEntry.value?.projectId))
+      .filter(({ id }) => tree.value?.featuresOf(id).some(({ key }) => key === "intake"))
+      .map((project) => ({
+        id: `intake:${project.id}`,
+        label: label[locale.value],
+        icon,
+        hint: nameEntry(project),
+        scope: "workspace",
+        run: () => navigateTo(toIntakePath(slug, project)),
+      }));
+  });
+
   const workspaceSwitches = computed<Command[]>(() =>
     (workspaces.value ?? []).map(({ id, name, slug }) => ({
       id: `workspace:${id}`,
@@ -333,7 +351,7 @@ export function useCommands(identity: DashboardIdentity): Commands {
         id: "tree",
         title: treeTexts.value.navigation.title,
         isSearchOnly: true,
-        commands: treeEntries.value,
+        commands: [...treeEntries.value, ...intakes.value],
       },
       { id: "entry", title: entryTitle, commands: entryActions.value },
       { id: "work-items", title: workItemTexts.value.title, commands: workItemActions.value },

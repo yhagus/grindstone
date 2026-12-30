@@ -1,0 +1,132 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/intake_request.proto";
+import "api/workspace/v1/work_item.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// IntakeReviewService decides about intake requests and holds the discussion between the reviewers
+// and the author.
+service IntakeReviewService {
+  rpc TriageIntakeRequest(TriageIntakeRequestRequest) returns (IntakeRequestView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/intake-requests/{request_id}/triage" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc AcceptIntakeRequest(AcceptIntakeRequestRequest) returns (AcceptIntakeRequestResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/intake-requests/{request_id}/accept" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListIntakeMessages(ListIntakeMessagesRequest) returns (ListIntakeMessagesResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/intake-requests/{request_id}/messages"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateIntakeMessage(CreateIntakeMessageRequest) returns (IntakeMessageView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/intake-requests/{request_id}/messages" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListIntakeHistory(ListIntakeHistoryRequest) returns (IntakeHistory) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/intake-requests/{request_id}/history"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message TriageIntakeRequestRequest {
+  string workspace_id = 1;
+  string request_id = 2;
+  // updated_at of the IntakeRequestView that the decision started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  // The kind of the new status, one of next_statuses of the request except accepted.
+  string status = 4 [(buf.validate.field).string = {in: ["submitted", "under_review", "needs_information", "snoozed", "duplicate", "rejected"]}];
+  // The question for needs_information, which joins the discussion. Otherwise the reason, which the
+  // author of the request can read in the history. Required for needs_information and rejected.
+  optional string message = 5 [(buf.validate.field).string = {min_len: 1 max_len: 20000 pattern: "^[^\\x00]*$"}];
+  // When the snooze ends. Required for snoozed and refused for another status.
+  optional google.protobuf.Timestamp snoozed_until = 6 [(buf.validate.field).timestamp.gt_now = true];
+  // What the request repeats: another request or a work item that the caller may see. One of the two is
+  // required for duplicate, and both are refused for another status.
+  optional string duplicate_request_id = 7 [(buf.validate.field).string.uuid = true];
+  optional string duplicate_item_id = 8 [(buf.validate.field).string.uuid = true];
+}
+message AcceptIntakeRequestRequest {
+  string workspace_id = 1;
+  string request_id = 2;
+  // updated_at of the IntakeRequestView that the decision started from.
+  google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
+  // The title of the work item. Without it that of the request.
+  optional string title = 4 [(buf.validate.field).string = {min_len: 1 max_len: 500 pattern: "^[^\\x00]*$"}];
+  // Another list of the project. Without it the destination of the request.
+  optional string list_id = 5 [(buf.validate.field).string.uuid = true];
+  // As in CreateWorkItemRequest.
+  optional string status_id = 6 [(buf.validate.field).string.uuid = true];
+  // As in CreateWorkItemRequest.
+  optional string description = 7 [(buf.validate.field).string = {max_len: 50000 pattern: "^[^\\x00]*$"}];
+  // Values by the key of a custom field, which count instead of the answers for these fields. Null
+  // leaves an answer out.
+  map<string, google.protobuf.Value> custom_fields = 8 [(buf.validate.field).map = {
+    max_pairs: 200
+    keys: {
+      string: {pattern: "^[a-z][a-z0-9_]{0,63}$"}
+    }
+  }];
+}
+message AcceptIntakeRequestResponse {
+  IntakeRequestView request = 1;
+  // Whether this call created the work item. False when the request was accepted before.
+  bool is_created = 2;
+}
+// IntakeMessageView is a part of the discussion of a request. Nobody changes or deletes it.
+message IntakeMessageView {
+  string id = 1;
+  // Absent once the account is deleted.
+  optional WorkItemView.Person author = 2;
+  string body = 3;
+  // Whether the reviewer asked the author of the request for information with it.
+  bool is_question = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+message ListIntakeMessagesRequest {
+  string workspace_id = 1;
+  string request_id = 2;
+  optional int32 page = 3 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListIntakeMessagesResponse {
+  // The oldest first.
+  repeated IntakeMessageView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message CreateIntakeMessageRequest {
+  string workspace_id = 1;
+  string request_id = 2;
+  string body = 3 [(buf.validate.field).string = {min_len: 1 max_len: 20000 pattern: "^[^\\x00]*$"}];
+}
+// IntakeHistoryEntry is a change of the status of a request after its submission.
+message IntakeHistoryEntry {
+  string id = 1;
+  string kind = 2;
+  // The kinds of the statuses.
+  string status_before = 3;
+  string status_after = 4;
+  // Absent for the end of a snooze and once the account is deleted.
+  optional WorkItemView.Person actor = 5;
+  // The question or the reason. Empty for none.
+  string message = 6;
+  // Absent unless the kind is snoozed.
+  optional google.protobuf.Timestamp snoozed_until = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+// IntakeHistory is the history of a request, the newest first and no more than the last 200 entries.
+message IntakeHistory { repeated IntakeHistoryEntry items = 1; }
+message ListIntakeHistoryRequest {
+  string workspace_id = 1;
+  string request_id = 2;
+}

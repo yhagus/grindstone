@@ -62,11 +62,14 @@ for (const text of NAVIGATION_LANGUAGES) {
         text.myWork,
         text.work,
         text.projects,
+        text.timesheets,
         text.members,
         text.roles,
         text.workflows,
+        text.automation,
         text.itemSettings,
         text.fields,
+        text.recurring,
         text.access,
         text.settings,
         text.trash,
@@ -145,6 +148,7 @@ for (const text of NAVIGATION_LANGUAGES) {
         text.myWork,
         text.work,
         text.projects,
+        text.timesheets,
         text.members,
         text.access,
         text.trash,
@@ -237,11 +241,14 @@ for (const text of NAVIGATION_LANGUAGES) {
           text.myWork,
           text.work,
           text.projects,
+          text.timesheets,
           text.members,
           text.roles,
           text.workflows,
+          text.automation,
           text.itemSettings,
           text.fields,
+          text.recurring,
           text.access,
           text.settings,
           text.trash,
@@ -398,7 +405,7 @@ test("offers only the screens that a role permits", async ({ page, request }) =>
   await submitSignInForm(page, await createUserWithPermission(request, "settings:read"));
   await expect(
     page.getByRole("navigation", { name: "Administration" }).getByRole("link"),
-  ).toHaveText(["Overview", "Authentication"]);
+  ).toHaveText(["Overview", "Authentication", "Public Sharing"]);
 });
 
 test("offers the creation of a workspace to those who may", async ({ page, request }) => {

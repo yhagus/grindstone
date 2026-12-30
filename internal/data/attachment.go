@@ -32,6 +32,7 @@ type attachmentTable struct{ name, owner string }
 var attachmentTables = map[biz.AttachmentOwnerKind]attachmentTable{
 	biz.ItemAttachment:     {"work_item_attachments", "item_id"},
 	biz.PageAttachment:     {"page_attachments", "page_id"},
+	biz.IntakeAttachment:   {"intake_request_attachments", "request_id"},
 	biz.TemplateAttachment: {"page_template_attachments", "template_id"},
 }
 
@@ -107,6 +108,22 @@ func (s *Store) UsedStorage(ctx context.Context, workspaceID string, at time.Tim
 	return used, err
 }
 
+// AnonymousStorage implements biz.AttachmentSnapshot.
+func (s *Store) AnonymousStorage(ctx context.Context, workspaceID, formID string, at time.Time) (used, waiting int64, err error) {
+	var row struct{ Used, Waiting int64 }
+	err = occupying(s.db.WithContext(ctx).Table("intake_requests AS request"), "file", at).
+		Joins("JOIN intake_request_attachments AS attachment ON attachment.request_id = request.id").
+		Joins("JOIN stored_files AS file ON file.id = attachment.file_id").
+		Where("request.workspace_id = ? AND request.is_anonymous", workspaceID).
+		Select("COALESCE(SUM(file.size_bytes), 0)::bigint AS used, COALESCE(SUM(file.size_bytes) FILTER (WHERE request.form_id = ? AND request.submitted_at IS NULL), 0)::bigint AS waiting", formID).
+		Scan(&row).Error
+	return row.Used, row.Waiting, err
+}
+
+func (w workspaceWriter) AnonymousStorage(ctx context.Context, workspaceID, formID string, at time.Time) (used, waiting int64, err error) {
+	return (&Store{db: w.tx}).AnonymousStorage(ctx, workspaceID, formID, at)
+}
+
 func (w workspaceWriter) Attachments(ctx context.Context, workspaceID string, owner biz.AttachmentOwner) ([]biz.Attachment, error) {
 	return (&Store{db: w.tx}).Attachments(ctx, workspaceID, owner)
 }
@@ -160,7 +177,8 @@ func (w workspaceWriter) CompleteFile(ctx context.Context, f biz.StoredFile) err
 	if stored.RowsAffected == 0 {
 		return biz.NotFound
 	}
-	// The file appears in the work items and pages that have it.
+	// The file appears in the work items and pages that have it. An intake request has it before
+	// anybody but its author sees the request.
 	having := func(kind biz.AttachmentOwnerKind) (ids []string, err error) {
 		table := attachmentTables[kind]
 		err = tx.Table(table.name).Where("workspace_id = ? AND file_id = ?", f.WorkspaceID, f.ID).Pluck(table.owner, &ids).Error

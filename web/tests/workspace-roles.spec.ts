@@ -18,13 +18,14 @@ import {
   createRole,
   openRole,
   permissionBox,
-  pretendAllAvailable,
   readPermissions,
   readRole,
   readRoles,
+  refuseUnavailable,
   ROLE_LANGUAGES,
   roleRow,
   saveRole,
+  withholdPages,
 } from "./support/workspaceRoles";
 import { createWorkspace } from "./support/workspaces";
 
@@ -67,15 +68,20 @@ for (const text of ROLE_LANGUAGES) {
       await saveRole(page, text);
 
       expect(await readPermissions(request, atlas, owner, "Developer")).toEqual([
+        "approval.request",
         "attachment.create",
         "comment.create",
         "folder.create",
         "folder.update",
         "folder.view",
+        "intake.submit",
         "list.create",
         "list.update",
         "membership.invite",
+        "page.comment",
+        "page.edit",
         "page.view",
+        "time_entry.create",
         "work_item.archive",
         "work_item.create",
         "work_item.edit_field",
@@ -177,6 +183,7 @@ for (const text of ROLE_LANGUAGES) {
       const owner = await createUser(request, ["user"]);
       const workspace = await createWorkspace(request, owner);
       const role = await createRole(request, workspace, owner, "Developer");
+      await withholdPages(page);
       const catalogAnswer = page.waitForResponse(`**/workspaces/${workspace.id}/permissions`);
       await page.goto(`/${workspace.slug}/roles/${role.id}`);
       await submitSignInForm(page, owner, text);
@@ -184,7 +191,7 @@ for (const text of ROLE_LANGUAGES) {
         await catalogAnswer
       ).json();
 
-      await expect(page.getByRole("checkbox")).toHaveCount(34);
+      await expect(page.getByRole("checkbox")).toHaveCount(53);
       await expect(page.getByRole("main").getByRole("heading", { level: 3 })).toHaveText([
         ...text.groups,
       ]);
@@ -200,9 +207,9 @@ for (const text of ROLE_LANGUAGES) {
 
       // Every group and permission has this letter, in both languages.
       await page.getByLabel(text.search).fill("e");
-      await expect(page.getByRole("checkbox")).toHaveCount(34);
+      await expect(page.getByRole("checkbox")).toHaveCount(53);
       await page.getByRole("button", { name: text.selectResults }).click();
-      await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(32);
+      await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(46);
       await expect(createPages).not.toBeChecked();
     });
 
@@ -212,6 +219,7 @@ for (const text of ROLE_LANGUAGES) {
     }) => {
       const owner = await createUser(request, ["user"]);
       const workspace = await createWorkspace(request, owner);
+      await withholdPages(page);
       await page.goto(`/${workspace.slug}/roles`);
       await submitSignInForm(page, owner, text);
       await openRole(page, "Guest", text);
@@ -223,13 +231,13 @@ for (const text of ROLE_LANGUAGES) {
       expect(await readPermissions(request, workspace, owner, "Guest")).toEqual([
         "comment.create",
         "folder.view",
+        "page.comment",
         "work_item.view",
         "work_item.view_field",
       ]);
       await expect(viewPages).toBeDisabled();
     });
 
-    // The API refuses this for the pages, which it does not have yet.
     test("limits a permission by condition and field, and keeps the edit when it is refused", async ({
       page,
       request,
@@ -237,7 +245,7 @@ for (const text of ROLE_LANGUAGES) {
       const owner = await createUser(request, ["user"]);
       const workspace = await createWorkspace(request, owner);
       const role = await createRole(request, workspace, owner, "Developer");
-      await pretendAllAvailable(page);
+      await refuseUnavailable(page);
       await page.goto(`/${workspace.slug}/roles/${role.id}`);
       await submitSignInForm(page, owner, text);
 
@@ -474,7 +482,9 @@ test("drops the controls of a user who takes a permission from their own role", 
   await expect(settings).toBeVisible();
 
   await openRole(page, "Owner", ENGLISH);
+  // Each of the two opens a page of the settings.
   await permissionBox(page, "Change the name and address").uncheck();
+  await permissionBox(page, "Manage intake forms").uncheck();
   await saveRole(page, ENGLISH);
   await expect(settings).toHaveCount(0);
 });
@@ -568,7 +578,6 @@ test("never turns an empty field key into a grant for every field", async ({ pag
   const owner = await createUser(request, ["user"]);
   const workspace = await createWorkspace(request, owner);
   const role = await createRole(request, workspace, owner, "Developer");
-  await pretendAllAvailable(page);
   await page.goto(`/${workspace.slug}/roles/${role.id}`);
   await submitSignInForm(page, owner);
 
@@ -625,7 +634,6 @@ for (const theme of ["light", "dark"] as const) {
     const owner = await createUser(request, ["user"]);
     const workspace = await createWorkspace(request, owner);
     const role = await createRole(request, workspace, owner, "D".repeat(100));
-    await pretendAllAvailable(page);
     await page.goto(`/${workspace.slug}/roles`);
     await submitSignInForm(page, owner);
     await roleRow(page, role.name, ENGLISH).getByRole("button", { name: "Duplicate" }).click();

@@ -25,6 +25,7 @@ type itemDetailReader interface {
 	subscriptionReader
 	conversionReader
 	scheduleSourceReader
+	acceptedRequestReader
 	passageReader
 	visiblePageReader
 }

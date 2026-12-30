@@ -48,6 +48,9 @@ export function isUploadRunning({ step }: UploadState): boolean {
 /** What came of an attempt to cancel. "unknown" leaves the upload there, as failed. */
 export type CancelOutcome = "cancelled" | "attached" | "unknown";
 
+/** What sends a file. `renewLink()` answers with the link of another reservation if the former cannot go on. */
+export type UploadSender = Pick<OwnerAttachments, "reserve" | "renewLink" | "confirm">;
+
 /** Refusals after which the reservation is of no more use. The cleanup removes one that expired. */
 const RESERVATION_ENDS = ["ATTACHMENT_EXPIRED", "ATTACHMENT_MISMATCH", "NOT_FOUND"] as const;
 
@@ -62,7 +65,7 @@ export function findReservation({ progress }: AttachmentUpload): string | undefi
  */
 export async function completeUpload(
   upload: OngoingUpload,
-  attachments: OwnerAttachments,
+  attachments: UploadSender,
 ): Promise<void> {
   const { signal } = upload.controller;
   let { progress } = upload;
@@ -75,7 +78,7 @@ export async function completeUpload(
 
 async function sendBytes(
   upload: OngoingUpload,
-  attachments: OwnerAttachments,
+  attachments: UploadSender,
 ): Promise<Extract<UploadProgress, { reached: "transfer" }>> {
   const { signal } = upload.controller;
   upload.state = { step: "sending", sentShare: 0 };
@@ -93,8 +96,8 @@ async function sendBytes(
 
 function reserveLink(
   upload: OngoingUpload,
-  attachments: OwnerAttachments,
-): ReturnType<OwnerAttachments["reserve"]> {
+  attachments: UploadSender,
+): ReturnType<UploadSender["reserve"]> {
   const reservationId = findReservation(upload);
   if (reservationId) return attachments.renewLink(reservationId);
   const reserving = attachments.reserve(upload.file, upload.contentType).then((link) => {
@@ -108,7 +111,7 @@ function reserveLink(
 async function confirm(
   upload: OngoingUpload,
   before: Extract<UploadProgress, { reached: "transfer" | "confirmation" }>,
-  attachments: OwnerAttachments,
+  attachments: UploadSender,
 ): Promise<void> {
   const { reservationId } = before;
   upload.state = { step: "confirming" };
@@ -121,11 +124,6 @@ async function confirm(
     else if (isTurnedAway(error)) upload.progress = before;
     throw error;
   }
-}
-
-/** Whether the API answered that it cannot handle the request now, for want of the storage or of patience. */
-function isTurnedAway(error: unknown): boolean {
-  return isRefusal(error, "SERVICE_UNAVAILABLE") || isRefusal(error, "RATE_LIMITED");
 }
 
 /** Shows why the upload failed, and forgets the progress that the next attempt cannot build on. */

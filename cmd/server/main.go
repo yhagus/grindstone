@@ -104,7 +104,15 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if !cfg.SendsMail() {
 		logger.Warn("MAIL_MODE=local: no mail is sent and visitors cannot register")
 	}
-	outbox, err := newOutbox(cfg, logger, role)
+	key, err := encryptionKey(cfg, logger, role)
+	if err != nil {
+		return err
+	}
+	outbox, err := biz.NewOutbox(key)
+	if err != nil {
+		return err
+	}
+	references, err := biz.NewPublicReferences(key)
 	if err != nil {
 		return err
 	}
@@ -147,6 +155,14 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	relationships := &service.RelationshipService{Items: items.Items}
 	attachments := &service.AttachmentService{Attachments: newAttachments(cfg, logger, store, items.Items)}
 	pageAttachments := &service.PageAttachmentService{Attachments: attachments.Attachments}
+	publicPages := &service.PublicPageService{Pages: biz.PublicPageUsecase{Repo: store, Contents: contents, Attachments: attachments.Attachments}}
+	intakeForms := &service.IntakeFormService{Forms: biz.IntakeFormUsecase{Repo: store, Audit: audit}}
+	publicIntake := &service.PublicIntakeService{Intake: biz.PublicIntakeUsecase{Repo: store, Attachments: attachments.Attachments, Audit: audit,
+		MaxPerForm: int(cfg.Throttle.PublicForm.Count), Window: time.Duration(cfg.Throttle.PublicForm.WindowSeconds) * time.Second}}
+	intakeRequests := &service.IntakeRequestService{Requests: biz.IntakeRequestUsecase{Repo: store, Audit: audit, TakesFiles: attachments.Attachments.Files != nil}}
+	intakeReviews := &service.IntakeReviewService{Reviews: biz.IntakeReviewUsecase{Repo: store, Items: items.Items, Audit: audit}}
+	triageStatuses := &service.TriageStatusService{Statuses: biz.TriageStatusUsecase{Repo: store, Audit: audit}}
+	intakeAttachments := &service.IntakeAttachmentService{Attachments: attachments.Attachments}
 	pageTemplates := &service.PageTemplateService{Templates: biz.PageTemplateUsecase{Repo: store, Contents: contents, Attachments: attachments.Attachments, Audit: audit}}
 	comments := &service.CommentService{Comments: biz.CommentUsecase{Items: items.Items, Contents: contents}}
 	pageComments := &service.PageCommentService{Comments: comments.Comments, FollowUps: biz.PageFollowUpUsecase{Items: items.Items, Contents: contents}}
@@ -176,7 +192,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Pages: pages, PageAttachments: pageAttachments, PageTemplates: pageTemplates, PageVersions: &service.PageVersionService{Versions: biz.PageVersionUsecase{Repo: store, Contents: contents, Audit: audit}}, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, TimeEntries: timeEntries, Timesheets: timesheets, PageComments: pageComments, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, RecurringWorkItems: recurring, Automations: automations, Approvals: &service.ApprovalService{Approvals: biz.ApprovalUsecase{Items: items.Items}}, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Pages: pages, PublicPages: publicPages, PublicViews: &service.PublicViewService{Views: biz.PublicViewUsecase{Repo: store, References: references}}, PublicIntake: publicIntake, PageAttachments: pageAttachments, IntakeForms: intakeForms, IntakeRequests: intakeRequests, IntakeReviews: intakeReviews, TriageStatuses: triageStatuses, IntakeAttachments: intakeAttachments, PageTemplates: pageTemplates, PageVersions: &service.PageVersionService{Versions: biz.PageVersionUsecase{Repo: store, Contents: contents, Audit: audit}}, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, TimeEntries: timeEntries, Timesheets: timesheets, PageComments: pageComments, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, RecurringWorkItems: recurring, Automations: automations, Approvals: &service.ApprovalService{Approvals: biz.ApprovalUsecase{Items: items.Items}}, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		presence := data.NewPresence(cache, logger)
@@ -187,7 +203,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		servers = append(servers, transports...)
 	}
 	if role != roleAPI {
-		worker, cleanup, err := newWorker(cfg, logger, store, outbox, trash, recurring.Occurrences, contents, channels, tel.Metrics)
+		worker, cleanup, err := newWorker(cfg, logger, store, outbox, trash, recurring.Occurrences, intakeReviews.Reviews, contents, channels, tel.Metrics)
 		if err != nil {
 			return err
 		}
@@ -203,10 +219,10 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	return app.Run()
 }
 
-// newOutbox uses the configured key. A development process that runs both roles
+// encryptionKey returns the configured key. A development process that runs both roles
 // may do without one; it then gets a key of its own, so its pending mail is
 // unreadable elsewhere. A single role needs the key it shares with the other.
-func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox, error) {
+func encryptionKey(cfg *conf.Config, logger *slog.Logger, role string) ([]byte, error) {
 	key, err := hex.DecodeString(cfg.OutboxEncryptionKey)
 	if err != nil {
 		return nil, errors.New("invalid OUTBOX_ENCRYPTION_KEY")
@@ -219,12 +235,12 @@ func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox,
 		key = make([]byte, 32)
 		rand.Read(key)
 	}
-	return biz.NewOutbox(key)
+	return key, nil
 }
 
-// newWorker wires the dispatchers of the outbox, the Trash, the reminders, the recurring work items, the notifications, the pages and the object storage
+// newWorker wires the dispatchers of the outbox, the Trash, the reminders, the recurring work items, the snoozed intake requests, the notifications, the pages and the object storage
 // and the queue processor. The returned cleanup closes the queue client after the worker stops.
-func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, trash biz.TrashUsecase, recurring biz.OccurrenceUsecase, contents biz.PageContents, channels biz.NotificationChannels, jobs biz.JobRecorder) (*server.Worker, func(), error) {
+func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, trash biz.TrashUsecase, recurring biz.OccurrenceUsecase, reviews biz.IntakeReviewUsecase, contents biz.PageContents, channels biz.NotificationChannels, jobs biz.JobRecorder) (*server.Worker, func(), error) {
 	logger = logger.With("component", "worker")
 	queue := data.NewQueue(cfg.RedisAddr)
 	send := mail.LocalSender{}.Send
@@ -261,6 +277,9 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 		Interval: time.Duration(cfg.ReminderDispatchIntervalSeconds) * time.Second}
 	occurrences := &biz.OccurrenceDispatcher{Occurrences: recurring, Logger: logger,
 		Interval: time.Duration(cfg.RecurrenceDispatchIntervalSeconds) * time.Second}
+	// A snooze is the reminder of a review, so both keep one pace.
+	snoozes := &biz.IntakeSnoozeDispatcher{Reviews: reviews, Logger: logger,
+		Interval: time.Duration(cfg.ReminderDispatchIntervalSeconds) * time.Second}
 	notifications := &biz.NotificationScheduler{Repo: store, Notifier: notifier, Logger: logger,
 		Interval: time.Duration(cfg.NotificationIntervalSeconds) * time.Second}
 	upkeep := &biz.PageUpkeep{Repo: store, Contents: contents, CompactAfter: int(cfg.PageCompactAfter), Outbox: outbox, Logger: logger, Jobs: jobs}
@@ -270,7 +289,7 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	versions := &biz.PageVersionKeeper{Repo: store, Contents: contents, Policy: policy, Logger: logger, Jobs: jobs}
 	versioner := &biz.PageVersionDispatcher{Repo: store, Queue: queue, Policy: policy, Logger: logger,
 		Interval: time.Duration(cfg.PageVersionIntervalSeconds) * time.Second}
-	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge, SettlePage: upkeep.Settle, KeepVersions: versions.Keep}, []server.Dispatcher{dispatcher, cleaner, reminders, occurrences, notifications, keeper, versioner}
+	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge, SettlePage: upkeep.Settle, KeepVersions: versions.Keep}, []server.Dispatcher{dispatcher, cleaner, reminders, occurrences, snoozes, notifications, keeper, versioner}
 	if cfg.ValidateStorage() == nil {
 		objects := storage.New(cfg)
 		generator := &biz.TimesheetGenerator{Repo: store, Files: objects, Renderer: timesheet.Renderer{}, MaxRows: int(cfg.TimesheetMaxRows), Logger: logger}

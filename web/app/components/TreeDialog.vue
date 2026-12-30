@@ -2,6 +2,7 @@
 import { pageExportMessages } from "~/messages/pageExport";
 import { pageMessages } from "~/messages/pages";
 import { pageTemplateMessages } from "~/messages/pageTemplates";
+import { publicationMessages } from "~/messages/publications";
 import { treeMessages } from "~/messages/tree";
 
 /**
@@ -11,10 +12,11 @@ import { treeMessages } from "~/messages/tree";
 const messages = useMessages(treeMessages);
 const pageTexts = useMessages(pageMessages);
 const exportTexts = useMessages(pageExportMessages);
+const publications = useMessages(publicationMessages);
 const templateTexts = useMessages(pageTemplateMessages);
 const { tree } = useWorkspaceTree();
 const workspace = useOpenWorkspace();
-const { subject } = useTreeDialog();
+const { subject, openTreeDialog } = useTreeDialog();
 const { nameEntry } = useTreeNames();
 const { revealContainer } = useTreeBranches();
 const { announce } = useTreeNotice();
@@ -73,6 +75,10 @@ const texts = computed(() => {
   if (subject.value?.task === "share" && node.value) {
     const { detail } = node.value.kind === "page" ? pageTexts.value.sharing : share;
     return { title: share.title(node.value.name), detail };
+  }
+  if (subject.value?.task === "publish" && node.value) {
+    const { title, kinds } = publications.value;
+    return { title: title(node.value.name), detail: kinds.page.detail };
   }
   if (subject.value?.task === "restrict" && node.value) {
     return { title: restrict.title(node.value.name), detail: restrict.detail };
@@ -136,7 +142,7 @@ watch(isOpen, (isOpening) => {
 <template>
   <Dialog v-model:open="isOpen">
     <DialogContent
-      :class="{ 'max-w-2xl': subject?.task === 'share' }"
+      :class="{ 'max-w-2xl': subject?.task === 'share' || subject?.task === 'publish' }"
       @close-auto-focus="handleCloseFocus"
     >
       <div class="space-y-2">
@@ -203,6 +209,13 @@ watch(isOpen, (isOpening) => {
           :tree="tree"
           :page="node"
           @saved="finish(pageTexts.sharing.done(node.name))"
+          @public-access-chosen="openTreeDialog('publish', node.id)"
+        />
+        <PagePublication
+          v-else-if="node?.kind === 'page' && subject?.task === 'publish'"
+          :key="`${node.id}-publication`"
+          :tree="tree"
+          :page="node"
         />
         <FolderSharing
           v-else-if="workspace && node && subject?.task === 'share'"

@@ -35,6 +35,11 @@ const (
 	ManageFields          = "field.manage"
 	ManageCycles          = "cycle.manage"
 	ManageModules         = "module.manage"
+	ViewIntake            = "intake.view"
+	SubmitIntake          = "intake.submit"
+	ManageIntake          = "intake.manage"
+	TriageIntake          = "intake.triage"
+	PublishIntake         = "intake.publish"
 	ViewAutomations       = "automation.view"
 	ManageAutomations     = "automation.manage"
 	ViewPage              = "page.view"
@@ -43,6 +48,8 @@ const (
 	EditPage              = "page.edit"
 	SharePage             = "page.share"
 	DeletePage            = "page.delete"
+	PublishPage           = "page.publish"
+	PublishView           = "view.publish"
 	CreateComment         = "comment.create"
 	ModerateComments      = "comment.moderate"
 	TrackTime             = "time_entry.create"
@@ -205,6 +212,11 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: ManageFields, Conditions: always, Target: NoTarget, On: whole, Available: true},
 		{Name: ManageCycles, Conditions: always, Target: NoTarget, On: projects, Available: true},
 		{Name: ManageModules, Conditions: always, Target: NoTarget, On: projects, Available: true},
+		{Name: ViewIntake, Conditions: always, Target: NoTarget, On: projects, Available: true},
+		{Name: SubmitIntake, Conditions: always, Target: NoTarget, On: projects, Available: true},
+		{Name: ManageIntake, Conditions: always, Target: NoTarget, On: projects, Available: true},
+		{Name: TriageIntake, Conditions: always, Target: NoTarget, On: projects, Available: true},
+		{Name: PublishIntake, Conditions: always, Target: NoTarget, On: projects, Available: true},
 		{Name: ViewAutomations, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: ManageAutomations, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: ViewPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
@@ -213,6 +225,8 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: EditPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: SharePage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: DeletePage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: PublishPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: PublishView, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: ModerateComments, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: TrackTime, Conditions: always, Target: NoTarget, On: items, Available: true},

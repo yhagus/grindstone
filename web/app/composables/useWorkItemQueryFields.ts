@@ -1,6 +1,3 @@
-import { workItemFilterMessages } from "~/messages/workItemFilters";
-import { workItemMessages } from "~/messages/workItems";
-
 export interface NamedQueryField extends QueryField {
   name: string;
 }
@@ -18,26 +15,8 @@ interface QueryFields {
  * of them, which only the API knows. It then refuses them like a field that does not exist.
  */
 export function useWorkItemQueryFields(workspaceId: string): QueryFields {
-  const filterTexts = useMessages(workItemFilterMessages);
-  const itemTexts = useMessages(workItemMessages);
-  const { nameField } = useWorkItemFieldNames();
+  const { nameStandardField } = useWorkItemFieldNames();
   const { entries: customFields, failure, reload } = useCustomFields(workspaceId);
-
-  function nameStandardField(key: StandardQueryFieldKey): string {
-    const { createdBy, createdAt, updatedAt } = itemTexts.value.details;
-    switch (key) {
-      case "status.effect":
-        return filterTexts.value.statusEffect;
-      case "created_by":
-        return createdBy;
-      case "created_at":
-        return createdAt;
-      case "updated_at":
-        return updatedAt;
-      default:
-        return nameField(key) ?? key;
-    }
-  }
 
   return {
     fields: computed(

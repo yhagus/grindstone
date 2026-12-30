@@ -15,7 +15,8 @@ const emit = defineEmits<{ ask: [task: ViewTask]; focusTab: [] }>();
 
 const messages = useMessages(workItemViewMessages);
 const { describeViewError } = useViewErrors();
-const { open, isMissing, goneName, isChanged, isOutdated, linkTo } = props.view;
+const { open, isMissing, goneName, isChanged, isOutdated, linkTo, closesLink } = props.view;
+const { state: publicationState } = props.view.publication;
 
 const canEdit = computed(() => open.value?.canEdit ?? false);
 const brokenNames = computed(() =>
@@ -28,12 +29,23 @@ const notice = computed(() => {
 });
 
 const wasSaved = ref(false);
+/** Whether the public link worked before the user saved the view. */
+const wasLinkOpen = ref(false);
+const hasClosedLink = computed(
+  () =>
+    wasSaved.value &&
+    wasLinkOpen.value &&
+    publicationState.value !== undefined &&
+    readPublicationStatus(publicationState.value) === "closed",
+);
 const {
   isSubmitting: isSaving,
   error,
   submit: save,
 } = useFormSubmission(async () => {
+  const isLinkOpen = publicationState.value?.isOpen ?? false;
   await props.view.save();
+  wasLinkOpen.value = isLinkOpen;
   wasSaved.value = true;
   emit("focusTab");
 });
@@ -109,6 +121,10 @@ function discard(): void {
       <p class="mr-auto min-w-0 grow basis-64" :role="isOutdated ? 'alert' : 'status'">
         {{ isOutdated ? messages.unsaved.outdated : notice }}
       </p>
+      <p v-if="canEdit && closesLink" role="status" class="flex basis-full gap-2">
+        <TriangleAlert aria-hidden="true" class="mt-0.5 size-4 shrink-0 text-warning" />
+        <span class="min-w-0">{{ messages.unsaved.closesLink }}</span>
+      </p>
       <Button
         v-if="canEdit"
         type="submit"
@@ -132,6 +148,23 @@ function discard(): void {
       </Button>
       <p v-if="problem" role="alert" class="basis-full text-destructive">{{ problem }}</p>
     </form>
-    <p role="status" class="sr-only">{{ wasSaved ? messages.unsaved.saved : "" }}</p>
+    <Alert v-if="hasClosedLink" role="alert" variant="warning">
+      <TriangleAlert aria-hidden="true" />
+      <AlertDescription class="space-y-2">
+        <p>{{ messages.unsaved.linkClosed }}</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          class="touch-target"
+          @click="emit('ask', 'publish')"
+        >
+          {{ messages.unsaved.showAccess }}
+        </Button>
+      </AlertDescription>
+    </Alert>
+    <p role="status" class="sr-only">
+      {{ wasSaved && !hasClosedLink ? messages.unsaved.saved : "" }}
+    </p>
   </div>
 </template>

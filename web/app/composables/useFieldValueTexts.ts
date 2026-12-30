@@ -9,13 +9,21 @@ export function useFieldValueTexts(
   workspaceId: string,
 ): (field: CustomField, value: CustomFieldValue) => string | undefined {
   const messages = useMessages(customFieldMessages);
-  const { formatCalendarDate, formatDateTime } = useDates();
   const { data: members } = useWorkspaceMembers(workspaceId);
 
   function namePerson(userId: string): string {
     const member = members.value?.find(({ user }) => user.id === userId);
     return member?.user.name ?? messages.value.value.unknownPerson;
   }
+  return useAnswerTexts(namePerson);
+}
+
+/** The same for values outside a workspace, whose fields are never about people unless `namePerson` knows them. */
+export function useAnswerTexts(
+  namePerson: (userId: string) => string = (userId) => userId,
+): (field: CustomField, value: CustomFieldValue) => string | undefined {
+  const messages = useMessages(customFieldMessages);
+  const { formatCalendarDate, formatDateTime } = useDates();
 
   function describeText(field: CustomField, text: string): string {
     switch (field.type) {

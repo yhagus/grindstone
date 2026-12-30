@@ -95,6 +95,9 @@ func notificationView(n biz.InboxNotification) *v1.Notification {
 			view.Approval.Step = new(int32(*a.Step))
 		}
 	}
+	if q := n.Request; q != nil {
+		view.IntakeRequest = &v1.Notification_IntakeRequest{Id: q.ID, ProjectId: q.ProjectID, Title: q.Title, StatusKind: string(q.Status.Kind), StatusName: q.Status.Name}
+	}
 	if n.Reminder != nil {
 		view.Reminder = reminderView(*n.Reminder)
 	}

@@ -11,6 +11,8 @@ type AttachmentOwnerKind string
 const (
 	ItemAttachment AttachmentOwnerKind = "work_item"
 	PageAttachment AttachmentOwnerKind = "page"
+	// IntakeAttachment is a file of an intake request. Its author adds it before the submission.
+	IntakeAttachment AttachmentOwnerKind = "intake_request"
 	// TemplateAttachment is a file of a page template. Nobody sends one: a template shares the files
 	// of the page from which it was made, and a page those of its template.
 	TemplateAttachment AttachmentOwnerKind = "page_template"
@@ -24,12 +26,18 @@ type AttachmentOwner struct {
 
 func (i WorkItem) attachmentOwner() AttachmentOwner { return AttachmentOwner{ItemAttachment, i.ID} }
 func (p Page) attachmentOwner() AttachmentOwner     { return AttachmentOwner{PageAttachment, p.ID} }
+func (q IntakeRequest) attachmentOwner() AttachmentOwner {
+	return AttachmentOwner{IntakeAttachment, q.ID}
+}
 
 // auditEvent describes an attempt to do something with the files of o. attachmentID can be empty.
 func (o AttachmentOwner) auditEvent(workspaceID, attachmentID string) AuditEvent {
 	event := AuditEvent{Action: AuditWorkItemAttach, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"item_id": o.ID}}
-	if o.Kind == PageAttachment {
+	switch o.Kind {
+	case PageAttachment:
 		event.Action, event.Details = AuditPageAttach, map[string]any{"page_id": o.ID}
+	case IntakeAttachment:
+		event.Action, event.Details = AuditIntakeRequestAttach, map[string]any{"request_id": o.ID}
 	}
 	if attachmentID != "" {
 		event.Details["attachment_id"] = attachmentID
@@ -37,31 +45,35 @@ func (o AttachmentOwner) auditEvent(workspaceID, attachmentID string) AuditEvent
 	return event
 }
 
-// attachmentPlaceReader reads what decides about the files of work items and pages.
+// attachmentPlaceReader reads what decides about the files of work items, pages and intake requests.
 type attachmentPlaceReader interface {
 	ProjectReader
 	workItemReader
 	PageAccessReader
+	intakeRequestReader
 	attachmentReader
 }
 
-// attachmentPlace is a work item or a page that the actor may view, as the owner of files.
+// attachmentPlace is a work item, a page or an intake request that the actor may view, as the owner of
+// files.
 type attachmentPlace struct {
 	AttachmentOwner
 	WorkspaceID string
 	// mayAdd reports whether the actor has the right to add a file, also while the place is set
 	// aside.
 	mayAdd bool
-	// item is the zero value for a page, and page for a work item.
-	item WorkItem
-	page Page
+	// Those of item, page and request that the place is not are zero values.
+	item    WorkItem
+	page    Page
+	request IntakeRequest
 	// discusses is set for somebody who may add a file to the page only for its discussion.
 	discusses bool
 }
 
 // findAttachmentPlace returns the owner of files for the actor, or NotFound unless they may view it. To
 // add a file, a work item needs CreateAttachment. A page needs EditPage or, for its discussion, CommentPage, and CreateAttachment too
-// when the roles decide about it. A private or restricted page has an audience instead of roles.
+// when the roles decide about it. A private or restricted page has an audience instead of roles. An intake
+// request takes files only from its author until they submit it, if its form asks for them, and needs SubmitIntake.
 func findAttachmentPlace(ctx context.Context, r attachmentPlaceReader, actor Actor, workspaceID string, owner AttachmentOwner) (attachmentPlace, error) {
 	if owner.Kind == PageAttachment {
 		page, rights, err := RequirePage(ctx, r, actor, workspaceID, owner.ID)
@@ -75,6 +87,21 @@ func findAttachmentPlace(ctx context.Context, r attachmentPlaceReader, actor Act
 				return attachmentPlace{}, err
 			}
 			place.mayAdd = state.DecideOn(actor.UserID, Resource{Kind: PageResource, ID: page.ID, ScopeID: page.ScopeID, CreatorID: page.OwnerID}).Allows(CreateAttachment)
+		}
+		return place, nil
+	}
+	if owner.Kind == IntakeAttachment {
+		q, err := reachIntakeRequest(ctx, r, actor, workspaceID, owner.ID)
+		if err != nil {
+			return attachmentPlace{}, err
+		}
+		place := attachmentPlace{AttachmentOwner: q.attachmentOwner(), WorkspaceID: workspaceID, request: q, mayAdd: !q.submitted() && q.Attachments != NoAttachments}
+		if place.mayAdd {
+			state, err := r.ActorAccess(ctx, actor, workspaceID, q.ProjectID)
+			if err != nil {
+				return attachmentPlace{}, err
+			}
+			place.mayAdd = state.Decide(actor.UserID, q.ProjectID).Allows(SubmitIntake)
 		}
 		return place, nil
 	}
@@ -97,6 +124,8 @@ func (p attachmentPlace) requireAttachable(ctx context.Context, r ProjectReader)
 		return Forbidden
 	case p.Kind == PageAttachment:
 		return requireActiveProject(ctx, r, p.WorkspaceID, p.page.ProjectID)
+	case p.Kind == IntakeAttachment:
+		return requireActiveProject(ctx, r, p.WorkspaceID, p.request.ProjectID)
 	default:
 		return requireChangeable(ctx, r, p.item)
 	}
@@ -109,7 +138,7 @@ func (p attachmentPlace) requireSlot(ctx context.Context, r workspaceAccessReade
 	for _, count := range added {
 		total += count
 	}
-	if total >= maxAttachments {
+	if total >= maxAttachments || p.request.Anonymous && total >= maxPublicFiles {
 		return AttachmentLimit
 	}
 	if !p.discusses || total < maxDiscussionFiles {
@@ -152,24 +181,52 @@ func (p attachmentPlace) ownUpload(ctx context.Context, r attachmentReader, acto
 	return a, nil
 }
 
-// findUpload returns the attachment with id that the actor reserved for the owner, complete or
-// not. It returns NotFound unless they may view the owner, then what requireAttachable does, and NotFound for
-// an attachment of another owner or user.
-func findUpload(ctx context.Context, r attachmentPlaceReader, actor Actor, workspaceID string, owner AttachmentOwner, id string) (attachmentPlace, Attachment, error) {
-	place, err := findAttachmentPlace(ctx, r, actor, workspaceID, owner)
-	if err != nil {
-		return attachmentPlace{}, Attachment{}, err
+// findUpload returns the attachment with id that the actor reserved for p, complete or not. It returns what
+// requireAttachable does, and NotFound for an attachment of another owner or user.
+func (p attachmentPlace) findUpload(ctx context.Context, r attachmentPlaceReader, actor Actor, id string) (Attachment, error) {
+	if err := p.requireAttachable(ctx, r); err != nil {
+		return Attachment{}, err
 	}
-	if err := place.requireAttachable(ctx, r); err != nil {
-		return attachmentPlace{}, Attachment{}, err
+	return p.ownUpload(ctx, r, actor, id)
+}
+
+// fileSender is whoever sends a file, with the way to what they send it to. Both functions decide anew whether
+// that is still there for them, and return NotFound otherwise.
+type fileSender struct {
+	// actor is the zero value for somebody without an account.
+	actor Actor
+	// find returns the place in a snapshot.
+	find func(ctx context.Context, r AttachmentSnapshot) (attachmentPlace, error)
+	// lock returns it in a transaction, with the workspace and everything locked that lets them send the file.
+	lock func(ctx context.Context, w AttachmentWriter) (attachmentPlace, error)
+}
+
+// memberSender returns the actor as a sender of files to owner, whose ID is in lower case.
+func memberSender(actor Actor, workspaceID string, owner AttachmentOwner) fileSender {
+	return fileSender{
+		actor: actor,
+		find: func(ctx context.Context, r AttachmentSnapshot) (attachmentPlace, error) {
+			workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+			if err != nil {
+				return attachmentPlace{}, err
+			}
+			return findAttachmentPlace(ctx, r, actor, workspace.ID, owner)
+		},
+		lock: func(ctx context.Context, w AttachmentWriter) (attachmentPlace, error) {
+			workspace, err := LockForChange(ctx, w, actor, workspaceID)
+			if err != nil {
+				return attachmentPlace{}, err
+			}
+			return findAttachmentPlace(ctx, w, actor, workspace.ID, owner)
+		},
 	}
-	a, err := place.ownUpload(ctx, r, actor, id)
-	return place, a, err
 }
 
 // AttachmentSnapshot reads files and what decides access to them at one moment.
 type AttachmentSnapshot interface {
 	attachmentPlaceReader
+	publicReader
+	draftRequestReader
 }
 
 // AttachmentWriter changes files inside one transaction, with the workspace locked. A file that
@@ -177,6 +234,9 @@ type AttachmentSnapshot interface {
 type AttachmentWriter interface {
 	WorkItemWriter
 	PageAccessReader
+	intakeRequestReader
+	publicLocker
+	draftRequestReader
 }
 
 // AttachmentRepo stores which files there are and what has them.

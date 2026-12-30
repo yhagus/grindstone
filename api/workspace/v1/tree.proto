@@ -106,7 +106,9 @@ message NodeView {
 }
 
 // Tree holds what the caller finds in a workspace. A project, folder or page that only
-// leads to something they may see is a path, without the optional fields.
+// leads to something they may see is a path, without the optional fields. The path to a project whose
+// intake they may use has everything but list_count all the same, and what it
+// lists as permissions and features is only that of intake.
 message Tree {
   message Project {
     string id = 1;
@@ -120,7 +122,7 @@ message Tree {
     repeated string permissions = 8;
     // The lists that the caller sees at any depth.
     optional int32 list_count = 9;
-    // In the order of the project. Empty for a path.
+    // In the order of the project. Empty for a path without intake.
     repeated ProjectView.Feature features = 10;
     optional string visibility = 11;
   }

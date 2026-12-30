@@ -1,9 +1,17 @@
-import { Copy, Pencil, Trash2, UserMinus, UserPlus } from "@lucide/vue";
+import { Copy, Globe, Pencil, Trash2, UserMinus, UserPlus } from "@lucide/vue";
 
+import { publicationMessages } from "~/messages/publications";
 import { workItemViewMessages } from "~/messages/workItemViews";
 
 /** What `<WorkItemViewDialog>` asks about. All but the first and the last are about the open view. */
-export type ViewTask = "create" | "rename" | "duplicate" | "unshare" | "delete" | "arrange";
+export type ViewTask =
+  | "create"
+  | "rename"
+  | "duplicate"
+  | "unshare"
+  | "publish"
+  | "delete"
+  | "arrange";
 
 interface ViewActions {
   /** What the user can do with the open view, for its menu. */
@@ -16,6 +24,7 @@ interface ViewActions {
 
 export function useViewActions(view: OpenView, ask: (task: ViewTask) => void): ViewActions {
   const messages = useMessages(workItemViewMessages);
+  const publicationTexts = useMessages(publicationMessages);
   const { describeViewError } = useViewErrors();
   const problem = ref<string>();
 
@@ -73,6 +82,15 @@ export function useViewActions(view: OpenView, ask: (task: ViewTask) => void): V
           group: "access",
           isOffered: open.canEdit && isShared,
           run: () => ask("unshare"),
+        },
+        {
+          // Also for those who may not publish it, because it says who reads the view.
+          id: "publish",
+          label: publicationTexts.value.action,
+          icon: Globe,
+          group: "access",
+          isOffered: view.canShare,
+          run: () => ask("publish"),
         },
         {
           id: "delete",

@@ -27,9 +27,16 @@ interface EntryPlace {
   permissions: readonly WorkspacePermission[];
 }
 
-/** Only leads to something that the user may see. Nothing else is known about it. */
+/**
+ * Only leads to something that the user may see. Nothing else is known about it, except of a project whose
+ * intake they may use.
+ */
 export interface PathEntry extends EntryPlace {
   isPathOnly: true;
+  name?: string;
+  icon?: string;
+  identifier?: string;
+  archivedAt?: string;
 }
 
 /** What is known about a project, folder, list or page that the user can open. */
@@ -80,7 +87,7 @@ export interface WorkspaceTree {
   childrenOf(id: string): readonly TreeEntry[];
   /** The way to an entry, from its project down to what directly holds it. */
   ancestorsOf(id: string): TreeEntry[];
-  /** The features of a project that have a screen and are open to its members, in its order. */
+  /** The features of a project that have a screen and are open to the user, in its order. */
   featuresOf(projectId: string): readonly ProjectFeature[];
 }
 
@@ -109,7 +116,7 @@ export function buildWorkspaceTree(workspaceId: string, answer: TreeAnswer): Wor
     childrenOf: (id) => children.get(id) ?? [],
     ancestorsOf: (id) => listAncestors(find, id),
     featuresOf: (projectId) =>
-      listOpenFeatures(features.get(projectId) ?? []).filter(
+      listOpenFeatures(features.get(projectId) ?? [], find(projectId)?.permissions ?? []).filter(
         ({ key }) => PROJECT_FEATURES[key].path,
       ),
   };
@@ -166,9 +173,9 @@ export function listOpenPages(tree: WorkspaceTree): TreeEntry[] {
 function readProject(project: AnsweredProject): ProjectEntry {
   const { id, permissions, pathOnly, name, icon = "", updatedAt, identifier, archivedAt } = project;
   const place = { id, kind: "project", projectId: id, permissions } as const;
-  // A path comes without a name, an identifier and a revision.
+  // A path has these only when the user may use the intake of the project.
   if (pathOnly || name === undefined || identifier === undefined || updatedAt === undefined) {
-    return { ...place, isPathOnly: true };
+    return { ...place, isPathOnly: true, name, icon, identifier, archivedAt };
   }
   return {
     ...place,
@@ -221,14 +228,14 @@ function readPage(page: AnsweredPage): TreeEntry {
   };
 }
 
-/** The icon of an entry. What is path only shows the default one of its kind. */
+/** The icon of an entry. One of which only the place is known shows the default one of its kind. */
 export function findEntryIcon(entry: TreeEntry): Component {
-  return findTreeIcon(entry.kind, entry.isPathOnly ? undefined : entry.icon);
+  return findTreeIcon(entry.kind, entry.icon);
 }
 
 /** Archived projects are left out of the navigation, except for the one of the open page. */
 export function isShownProject(project: ProjectEntry, openProjectId: string | undefined): boolean {
-  return project.isPathOnly || !project.archivedAt || project.id === openProjectId;
+  return !project.archivedAt || project.id === openProjectId;
 }
 
 export function isReachedNode(entry: TreeEntry): entry is ReachedNode {

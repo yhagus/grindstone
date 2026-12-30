@@ -297,6 +297,9 @@ func workItemReply(i biz.ReachedWorkItem, err error) (*v1.WorkItemView, error) {
 		at := recurringDate(source.At)
 		view.SourceSchedule = &v1.WorkItemView_SourceSchedule{Id: optional(source.ID), Name: source.Name, LocalTime: at.LocalTime, UtcOffset: at.UtcOffset, At: at.At}
 	}
+	if source := i.SourceRequest(); source.ID != "" {
+		view.SourceRequest = &v1.WorkItemView_SourceRequest{Id: source.ID, ProjectId: source.ProjectID, Title: source.Title}
+	}
 	if view.CustomFields, err = customFieldViews(i); err != nil {
 		return nil, err
 	}

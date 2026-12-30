@@ -75,14 +75,18 @@ func fieldConfig(in *v1.CustomFieldConfig) biz.FieldConfig {
 	return c
 }
 
-func customFieldView(f biz.CustomField) *v1.CustomFieldView {
-	config := &v1.CustomFieldView_Config{Currency: optional(f.Config.Currency), Min: optional(f.Config.Min), Max: optional(f.Config.Max)}
-	if f.Config.Decimals != nil {
-		config.Decimals = new(int32(*f.Config.Decimals))
+func fieldConfigView(c biz.FieldConfig) *v1.CustomFieldView_Config {
+	config := &v1.CustomFieldView_Config{Currency: optional(c.Currency), Min: optional(c.Min), Max: optional(c.Max)}
+	if c.Decimals != nil {
+		config.Decimals = new(int32(*c.Decimals))
 	}
-	for _, o := range f.Config.Options {
+	for _, o := range c.Options {
 		config.Options = append(config.Options, &v1.CustomFieldView_Option{Id: o.ID, Name: o.Name, Color: o.Color})
 	}
-	return &v1.CustomFieldView{Id: f.ID, Key: f.Key, Name: f.Name, Description: f.Description, Type: string(f.Type), Config: config,
+	return config
+}
+
+func customFieldView(f biz.CustomField) *v1.CustomFieldView {
+	return &v1.CustomFieldView{Id: f.ID, Key: f.Key, Name: f.Name, Description: f.Description, Type: string(f.Type), Config: fieldConfigView(f.Config),
 		CreatedAt: timestamppb.New(f.CreatedAt), UpdatedAt: timestamppb.New(f.UpdatedAt)}
 }

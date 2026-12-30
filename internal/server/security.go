@@ -13,6 +13,7 @@ import (
 	"github.com/go-kratos/kratos/v3/transport"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 
+	publicv1 "grindstone/api/public/v1"
 	"grindstone/internal/biz"
 	"grindstone/internal/conf"
 	"grindstone/internal/service"
@@ -52,12 +53,20 @@ func NewGuard(cfg *conf.Config, counter Counter) Guard {
 
 // endpointLimits selects the operations whose own limit replaces the global one.
 var endpointLimits = map[string]func(*conf.Throttle) *conf.Limit{
-	"/api.auth.v1.AuthService/Register":                     (*conf.Throttle).GetRegister,
-	"/api.invitation.v1.InvitationService/AcceptInvitation": (*conf.Throttle).GetRegister,
-	"/api.auth.v1.AuthService/Login":                        (*conf.Throttle).GetLogin,
-	"/api.auth.v1.AuthService/ForgotPassword":               (*conf.Throttle).GetMail,
-	"/api.auth.v1.AuthService/ResendVerification":           (*conf.Throttle).GetMail,
-	"/api.auth.v1.AuthService/ResetPassword":                (*conf.Throttle).GetPasswordReset,
+	"/api.auth.v1.AuthService/Register":                             (*conf.Throttle).GetRegister,
+	"/api.invitation.v1.InvitationService/AcceptInvitation":         (*conf.Throttle).GetRegister,
+	"/api.auth.v1.AuthService/Login":                                (*conf.Throttle).GetLogin,
+	"/api.auth.v1.AuthService/ForgotPassword":                       (*conf.Throttle).GetMail,
+	"/api.auth.v1.AuthService/ResendVerification":                   (*conf.Throttle).GetMail,
+	"/api.auth.v1.AuthService/ResetPassword":                        (*conf.Throttle).GetPasswordReset,
+	publicv1.OperationPublicPageServiceReadPublicPage:               (*conf.Throttle).GetPublicRead,
+	publicv1.OperationPublicPageServiceCreatePublicPageDownloadLink: (*conf.Throttle).GetPublicRead,
+	publicv1.OperationPublicViewServiceReadPublicView:               (*conf.Throttle).GetPublicRead,
+	publicv1.OperationPublicIntakeServiceReadPublicIntakeForm:       (*conf.Throttle).GetPublicRead,
+	publicv1.OperationPublicIntakeServiceSubmitPublicIntakeForm:     (*conf.Throttle).GetPublicSubmit,
+	publicv1.OperationPublicIntakeServiceFinishPublicIntakeRequest:  (*conf.Throttle).GetPublicSubmit,
+	publicv1.OperationPublicIntakeServiceCreatePublicIntakeUpload:   (*conf.Throttle).GetPublicUpload,
+	publicv1.OperationPublicIntakeServiceConfirmPublicIntakeUpload:  (*conf.Throttle).GetPublicUpload,
 }
 
 // Probes stay reachable so orchestrators can observe an overloaded instance.
@@ -116,6 +125,12 @@ func (g Guard) filters() []khttp.FilterFunc {
 	return filters
 }
 
+// publicPath leads to everything that readers without an account can open.
+const publicPath = "/api/v1/public/"
+
+// maxPublicBody is how large a request from somebody without an account can be. The answers to a form are the largest.
+const maxPublicBody = 1 << 20
+
 // headers adds the security response headers. Swagger UI needs its own
 // scripts and styles, so the documentation pages keep a default policy.
 func (g Guard) headers(next http.Handler) http.Handler {
@@ -129,6 +144,12 @@ func (g Guard) headers(next http.Handler) http.Handler {
 		h.Set("X-Permitted-Cross-Domain-Policies", "none")
 		if r.URL.Path != "/docs" && !strings.HasPrefix(r.URL.Path, "/docs/") {
 			h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		}
+		if strings.HasPrefix(r.URL.Path, publicPath) {
+			// Refusals too: a page can be withdrawn at any moment, and its link belongs in no index.
+			h.Set("Cache-Control", "no-store")
+			h.Set("X-Robots-Tag", "noindex")
+			r.Body = http.MaxBytesReader(w, r.Body, maxPublicBody)
 		}
 		if g.HSTS {
 			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")

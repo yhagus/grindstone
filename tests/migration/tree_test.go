@@ -243,7 +243,7 @@ func testTreePermissions(t *testing.T, a identityAdmin) {
 	general := decoded[pageOf[node]](t, b).Items[0]
 	b, _ = apiHTTP(t, a.base, "GET", s.path("tree"), "", guest, 200, "")
 	want := `{"projects":[{"id":"` + p.ID + `","pathOnly":false,"name":"Atlas","identifier":"ATL","icon":"map","visibility":"workspace","updatedAt":"` + written(p.UpdatedAt) + `","permissions":` + may + `,"listCount":2,
-		"features":[{"key":"intake","enabled":true,"available":false},{"key":"work_items","enabled":true,"available":true},{"key":"cycles","enabled":false,"available":true},
+		"features":[{"key":"intake","enabled":true,"available":true},{"key":"work_items","enabled":true,"available":true},{"key":"cycles","enabled":false,"available":true},
 			{"key":"modules","enabled":true,"available":true},{"key":"views","enabled":true,"available":false},{"key":"analytics","enabled":true,"available":false}]}],
 		"nodes":[{"id":"` + general.ID + `","kind":"list","projectId":"` + p.ID + `","parentId":"","pathOnly":false,"name":"General","icon":"","updatedAt":"` + written(general.UpdatedAt) + `","permissions":` + may + `,"workflowId":""},
 		{"id":"` + f.ID + `","kind":"folder","projectId":"` + p.ID + `","parentId":"","pathOnly":false,"name":"Design","icon":"palette","restricted":false,"updatedAt":"` + written(f.UpdatedAt) + `","permissions":` + may + `,"listCount":1},

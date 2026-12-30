@@ -347,6 +347,13 @@ that gives up ends in the state `failed` with a reason in `last_error`, and the
 worker logs `outbox event failed`. Finished events lose their content at once
 and are deleted after seven days.
 
+[Outgoing webhooks](api.md#outgoing-webhooks) need no additional service.
+A worker transfers committed `webhook_events` into the outbox, one job per
+delivery or manual redelivery. The worker needs DNS and direct outbound HTTPS
+on port 443 to public addresses. Restrict egress at the network boundary too.
+No push network exceptions apply to webhooks. Delivery attempts remain with
+their subscription after the outbox job expires.
+
 On SIGTERM a worker takes no new jobs and gives running ones 8 seconds. It then
 interrupts them and returns their events, which the next worker takes at once
 without a lost attempt. The process ends within 20 seconds.

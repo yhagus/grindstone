@@ -21,6 +21,7 @@ const OperationWebhookServiceCreateWebhook = "/api.workspace.v1.WebhookService/C
 const OperationWebhookServiceDisableWebhook = "/api.workspace.v1.WebhookService/DisableWebhook"
 const OperationWebhookServiceListWebhookEvents = "/api.workspace.v1.WebhookService/ListWebhookEvents"
 const OperationWebhookServiceListWebhooks = "/api.workspace.v1.WebhookService/ListWebhooks"
+const OperationWebhookServiceRedeliverWebhookEvent = "/api.workspace.v1.WebhookService/RedeliverWebhookEvent"
 const OperationWebhookServiceRotateWebhook = "/api.workspace.v1.WebhookService/RotateWebhook"
 
 type WebhookServiceHTTPServer interface {
@@ -28,6 +29,7 @@ type WebhookServiceHTTPServer interface {
 	DisableWebhook(context.Context, *DisableWebhookRequest) (*DisableWebhookResponse, error)
 	ListWebhookEvents(context.Context, *ListWebhookEventsRequest) (*ListWebhookEventsResponse, error)
 	ListWebhooks(context.Context, *ListWebhooksRequest) (*ListWebhooksResponse, error)
+	RedeliverWebhookEvent(context.Context, *RedeliverWebhookEventRequest) (*RedeliverWebhookEventResponse, error)
 	RotateWebhook(context.Context, *RotateWebhookRequest) (*RotateWebhookResponse, error)
 }
 
@@ -37,6 +39,7 @@ func RegisterWebhookServiceHTTPServer(s *http.Server, srv WebhookServiceHTTPServ
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/webhooks", _WebhookService_ListWebhooks0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/webhooks/{id}/rotate", _WebhookService_RotateWebhook0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/webhooks/{id}", _WebhookService_DisableWebhook0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/webhooks/{id}/events/{event_id}/redeliver", _WebhookService_RedeliverWebhookEvent0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/webhooks/{id}/events", _WebhookService_ListWebhookEvents0_HTTP_Handler(srv))
 }
 
@@ -128,6 +131,28 @@ func _WebhookService_DisableWebhook0_HTTP_Handler(srv WebhookServiceHTTPServer) 
 	}
 }
 
+func _WebhookService_RedeliverWebhookEvent0_HTTP_Handler(srv WebhookServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RedeliverWebhookEventRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationWebhookServiceRedeliverWebhookEvent)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RedeliverWebhookEvent(ctx, req.(*RedeliverWebhookEventRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*RedeliverWebhookEventResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _WebhookService_ListWebhookEvents0_HTTP_Handler(srv WebhookServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in ListWebhookEventsRequest
@@ -155,6 +180,7 @@ type WebhookServiceHTTPClient interface {
 	DisableWebhook(ctx context.Context, req *DisableWebhookRequest, opts ...http.CallOption) (rsp *DisableWebhookResponse, err error)
 	ListWebhookEvents(ctx context.Context, req *ListWebhookEventsRequest, opts ...http.CallOption) (rsp *ListWebhookEventsResponse, err error)
 	ListWebhooks(ctx context.Context, req *ListWebhooksRequest, opts ...http.CallOption) (rsp *ListWebhooksResponse, err error)
+	RedeliverWebhookEvent(ctx context.Context, req *RedeliverWebhookEventRequest, opts ...http.CallOption) (rsp *RedeliverWebhookEventResponse, err error)
 	RotateWebhook(ctx context.Context, req *RotateWebhookRequest, opts ...http.CallOption) (rsp *RotateWebhookResponse, err error)
 }
 
@@ -225,6 +251,22 @@ func (c *WebhookServiceHTTPClientImpl) ListWebhooks(ctx context.Context, in *Lis
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *WebhookServiceHTTPClientImpl) RedeliverWebhookEvent(ctx context.Context, in *RedeliverWebhookEventRequest, opts ...http.CallOption) (*RedeliverWebhookEventResponse, error) {
+	var out RedeliverWebhookEventResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/webhooks/{id}/events/{event_id}/redeliver"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationWebhookServiceRedeliverWebhookEvent),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

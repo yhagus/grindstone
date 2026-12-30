@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	WebhookPending       Failure = "WEBHOOK_PENDING"
 	InvalidWebhookURL    Failure = "INVALID_WEBHOOK_URL"
 	InvalidWebhookStatus Failure = "INVALID_WEBHOOK_STATUS"
 )
@@ -30,12 +31,13 @@ type WebhookWriter interface {
 	RotateWebhook(ctx context.Context, workspaceID, userID, id string, key []byte) error
 	DisableWebhook(ctx context.Context, workspaceID, id string) error
 	InsertWebhook(context.Context, Webhook) error
+	RedeliverWebhook(ctx context.Context, actor Actor, workspaceID, id, eventID string) error
 }
 
 type WebhookRepo interface {
 	accessReader
 	WithWebhookTransaction(context.Context, func(WebhookWriter) error) error
-	WebhookEvents(ctx context.Context, actor Actor, workspaceID, id string, offset, limit int) ([]WebhookEvent, int64, error)
+	WebhookEvents(ctx context.Context, actor Actor, workspaceID, id string, offset, limit int) ([]WebhookHistory, int64, error)
 	Webhooks(ctx context.Context, workspaceID string, offset, limit int) ([]Webhook, int64, error)
 }
 
@@ -214,4 +216,27 @@ func (e WebhookEvent) requireVisible(ctx context.Context, r WebhookReader, actor
 		}
 	}
 	return nil
+}
+
+type WebhookHistory struct {
+	WebhookEvent
+	Attempts []WebhookAttempt
+}
+
+type WebhookAttempt struct {
+	ID, EventID, Outcome string
+	StartedAt            time.Time
+	Manual               bool
+	StatusCode           int
+}
+
+func (uc WebhookUsecase) Redeliver(ctx context.Context, actor Actor, workspaceID, id, eventID string) error {
+	err := uc.Repo.WithWebhookTransaction(ctx, func(w WebhookWriter) error {
+		if _, err := lockWorkspaceFor(ctx, w, actor, workspaceID, UpdateWorkspace); err != nil {
+			return err
+		}
+		return w.RedeliverWebhook(ctx, actor, workspaceID, id, eventID)
+	})
+	uc.Audit.Result(ctx, AuditEvent{Action: "webhook.redeliver", TargetType: "webhook", TargetID: id, Details: map[string]any{"workspace_id": workspaceID, "event_id": eventID}}, err)
+	return err
 }

@@ -19,11 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WebhookService_CreateWebhook_FullMethodName     = "/api.workspace.v1.WebhookService/CreateWebhook"
-	WebhookService_ListWebhooks_FullMethodName      = "/api.workspace.v1.WebhookService/ListWebhooks"
-	WebhookService_RotateWebhook_FullMethodName     = "/api.workspace.v1.WebhookService/RotateWebhook"
-	WebhookService_DisableWebhook_FullMethodName    = "/api.workspace.v1.WebhookService/DisableWebhook"
-	WebhookService_ListWebhookEvents_FullMethodName = "/api.workspace.v1.WebhookService/ListWebhookEvents"
+	WebhookService_CreateWebhook_FullMethodName         = "/api.workspace.v1.WebhookService/CreateWebhook"
+	WebhookService_ListWebhooks_FullMethodName          = "/api.workspace.v1.WebhookService/ListWebhooks"
+	WebhookService_RotateWebhook_FullMethodName         = "/api.workspace.v1.WebhookService/RotateWebhook"
+	WebhookService_DisableWebhook_FullMethodName        = "/api.workspace.v1.WebhookService/DisableWebhook"
+	WebhookService_RedeliverWebhookEvent_FullMethodName = "/api.workspace.v1.WebhookService/RedeliverWebhookEvent"
+	WebhookService_ListWebhookEvents_FullMethodName     = "/api.workspace.v1.WebhookService/ListWebhookEvents"
 )
 
 // WebhookServiceClient is the client API for WebhookService service.
@@ -34,6 +35,7 @@ type WebhookServiceClient interface {
 	ListWebhooks(ctx context.Context, in *ListWebhooksRequest, opts ...grpc.CallOption) (*ListWebhooksResponse, error)
 	RotateWebhook(ctx context.Context, in *RotateWebhookRequest, opts ...grpc.CallOption) (*RotateWebhookResponse, error)
 	DisableWebhook(ctx context.Context, in *DisableWebhookRequest, opts ...grpc.CallOption) (*DisableWebhookResponse, error)
+	RedeliverWebhookEvent(ctx context.Context, in *RedeliverWebhookEventRequest, opts ...grpc.CallOption) (*RedeliverWebhookEventResponse, error)
 	ListWebhookEvents(ctx context.Context, in *ListWebhookEventsRequest, opts ...grpc.CallOption) (*ListWebhookEventsResponse, error)
 }
 
@@ -85,6 +87,16 @@ func (c *webhookServiceClient) DisableWebhook(ctx context.Context, in *DisableWe
 	return out, nil
 }
 
+func (c *webhookServiceClient) RedeliverWebhookEvent(ctx context.Context, in *RedeliverWebhookEventRequest, opts ...grpc.CallOption) (*RedeliverWebhookEventResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RedeliverWebhookEventResponse)
+	err := c.cc.Invoke(ctx, WebhookService_RedeliverWebhookEvent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *webhookServiceClient) ListWebhookEvents(ctx context.Context, in *ListWebhookEventsRequest, opts ...grpc.CallOption) (*ListWebhookEventsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListWebhookEventsResponse)
@@ -103,6 +115,7 @@ type WebhookServiceServer interface {
 	ListWebhooks(context.Context, *ListWebhooksRequest) (*ListWebhooksResponse, error)
 	RotateWebhook(context.Context, *RotateWebhookRequest) (*RotateWebhookResponse, error)
 	DisableWebhook(context.Context, *DisableWebhookRequest) (*DisableWebhookResponse, error)
+	RedeliverWebhookEvent(context.Context, *RedeliverWebhookEventRequest) (*RedeliverWebhookEventResponse, error)
 	ListWebhookEvents(context.Context, *ListWebhookEventsRequest) (*ListWebhookEventsResponse, error)
 	mustEmbedUnimplementedWebhookServiceServer()
 }
@@ -125,6 +138,9 @@ func (UnimplementedWebhookServiceServer) RotateWebhook(context.Context, *RotateW
 }
 func (UnimplementedWebhookServiceServer) DisableWebhook(context.Context, *DisableWebhookRequest) (*DisableWebhookResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DisableWebhook not implemented")
+}
+func (UnimplementedWebhookServiceServer) RedeliverWebhookEvent(context.Context, *RedeliverWebhookEventRequest) (*RedeliverWebhookEventResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RedeliverWebhookEvent not implemented")
 }
 func (UnimplementedWebhookServiceServer) ListWebhookEvents(context.Context, *ListWebhookEventsRequest) (*ListWebhookEventsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListWebhookEvents not implemented")
@@ -222,6 +238,24 @@ func _WebhookService_DisableWebhook_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WebhookService_RedeliverWebhookEvent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RedeliverWebhookEventRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WebhookServiceServer).RedeliverWebhookEvent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WebhookService_RedeliverWebhookEvent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WebhookServiceServer).RedeliverWebhookEvent(ctx, req.(*RedeliverWebhookEventRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WebhookService_ListWebhookEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListWebhookEventsRequest)
 	if err := dec(in); err != nil {
@@ -262,6 +296,10 @@ var WebhookService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DisableWebhook",
 			Handler:    _WebhookService_DisableWebhook_Handler,
+		},
+		{
+			MethodName: "RedeliverWebhookEvent",
+			Handler:    _WebhookService_RedeliverWebhookEvent_Handler,
 		},
 		{
 			MethodName: "ListWebhookEvents",

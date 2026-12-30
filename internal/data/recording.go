@@ -164,7 +164,7 @@ const (
 )
 
 var tableEffects = map[string]tableEffect{
-	"webhooks": noEffect, "webhook_events": noEffect,
+	"webhooks": noEffect, "webhook_events": noEffect, "webhook_attempts": noEffect,
 	"personal_tokens": noEffect,
 	"audit_events":    noEffect, "outbox_events": noEffect, "verification_tokens": noEffect, "spent_refresh_tokens": noEffect,
 	"installation_settings": noEffect, "invitations": noEffect, "workspace_invitations": noEffect, "workspace_invitation_roles": noEffect,

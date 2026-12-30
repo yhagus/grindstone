@@ -13466,7 +13466,7 @@
         ]
       },
       "post": {
-        "description": "Creates an outgoing subscription with workspace.update. Supply an HTTP or HTTPS URL without user credentials, query or fragment. A status ID limits transitions only.",
+        "description": "Creates an outgoing subscription with workspace.update. Delivery requires a public HTTPS URL on port 443 without user credentials, query or fragment. A status ID limits transitions only.",
         "operationId": "WebhookService_CreateWebhook",
         "responses": {
           "201": {
@@ -13586,6 +13586,49 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          }
+        ],
+        "tags": [
+          "WebhookService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}/events/{eventId}/redeliver": {
+      "post": {
+        "description": "Queue a visible completed event again under the same ID with workspace.update. Pending events return 409.",
+        "operationId": "WebhookService_RedeliverWebhookEvent",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -36276,6 +36319,36 @@
         "token"
       ]
     },
+    "v1WebhookAttemptView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "statusCode": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "manual": {
+          "type": "boolean"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "outcome",
+        "statusCode",
+        "manual",
+        "startedAt"
+      ]
+    },
     "v1WebhookEventView": {
       "type": "object",
       "properties": {
@@ -36305,6 +36378,13 @@
         "createdAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WebhookAttemptView"
+          }
         }
       },
       "required": [
@@ -36315,7 +36395,8 @@
         "statusId",
         "action",
         "state",
-        "createdAt"
+        "createdAt",
+        "attempts"
       ]
     },
     "v1WebhookView": {

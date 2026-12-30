@@ -26,6 +26,10 @@ service WebhookService {
     option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/webhooks/{id}"};
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc RedeliverWebhookEvent(RedeliverWebhookEventRequest) returns (RedeliverWebhookEventResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/webhooks/{id}/events/{event_id}/redeliver"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   rpc ListWebhookEvents(ListWebhookEventsRequest) returns (ListWebhookEventsResponse) {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/webhooks/{id}/events"};
     option (api.policy.v1.access) = {staff: true};
@@ -103,4 +107,18 @@ message WebhookEventView {
   string action = 6;
   string state = 7;
   google.protobuf.Timestamp created_at = 8;
+  repeated WebhookAttemptView attempts = 9;
 }
+message WebhookAttemptView {
+  string id = 1;
+  string outcome = 2;
+  int32 status_code = 3;
+  bool manual = 4;
+  google.protobuf.Timestamp started_at = 5;
+}
+message RedeliverWebhookEventRequest {
+  string workspace_id = 1;
+  string id = 2;
+  string event_id = 3;
+}
+message RedeliverWebhookEventResponse {}

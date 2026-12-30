@@ -1,18 +1,60 @@
 package migration_test
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"grindstone/tests/support"
 )
 
 func testWebhooks(t *testing.T) {
-	addr, _, stop := startServer(t, generousLimits...)
+	type delivery struct{ body, signature string }
+	requests := make(chan delivery, 10)
+	var count, slow, redirected, restricted atomic.Int32
+	receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		switch r.URL.Path {
+		case "/restricted":
+			restricted.Add(1)
+			w.WriteHeader(503)
+			return
+		case "/timeout":
+			slow.Add(1)
+			select {
+			case <-r.Context().Done():
+			case <-time.After(8 * time.Second):
+			}
+			return
+		case "/redirect":
+			http.Redirect(w, r, "/followed", 307)
+			return
+		case "/followed":
+			redirected.Add(1)
+			return
+		}
+		requests <- delivery{string(data), r.Header.Get("X-Grindstone-Signature")}
+		if count.Add(1) == 1 {
+			http.Error(w, "sensitive reply", 503)
+			return
+		}
+		w.WriteHeader(204)
+	}))
+	t.Cleanup(receiver.Close)
+	addr, _, stop := startTaggedServer(t, "webhookfixture", append([]string{"WEBHOOK_FIXTURE=" + receiver.URL}, generousLimits...)...)
 	a := newRoleAdmin(t, addr)
 	t.Run("event groups", func(t *testing.T) { testWebhookGroups(t, a) })
 	h := a.newDesk(t, "webhook-team", "ATL")
 	path := h.path("webhooks")
-	body := `{"url":"http://127.0.0.1:9512/receive","groups":["transition"],"projectId":"` + h.project.ID + `","statusId":"` + h.edge.ToStatusID + `"}`
+	body := `{"url":"` + receiver.URL + `/receive","groups":["transition"],"projectId":"` + h.project.ID + `","statusId":"` + h.edge.ToStatusID + `"}`
 	apiHTTP(t, h.base, "POST", path, body, h.developer, 403, "AUTH_FORBIDDEN")
 	raw, _ := apiHTTP(t, h.base, "POST", path, body, h.owner, 201, "")
 	hook := decoded[struct{ ID, Secret string }](t, raw)
@@ -41,7 +83,16 @@ func testWebhooks(t *testing.T) {
 	}
 	h.submit(t, h.developer, bug, h.edge, "", 200, "")
 	raw, _ = apiHTTP(t, h.base, "GET", events, "", h.owner, 200, "")
-	type event struct{ ID, ResourceID, ProjectID, StatusID, Group, State string }
+	type attempt struct {
+		ID, Outcome string
+		StatusCode  int
+		Manual      bool
+		StartedAt   time.Time
+	}
+	type event struct {
+		ID, ResourceID, ProjectID, StatusID, Group, State string
+		Attempts                                          []attempt
+	}
 	type history struct {
 		Items []event
 		Total int
@@ -50,6 +101,31 @@ func testWebhooks(t *testing.T) {
 	if page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID == "" || page.Items[0].Group != "transition" || page.Items[0].State != "pending" || page.Items[0].ProjectID != h.project.ID || page.Items[0].StatusID != h.edge.ToStatusID || page.Items[0].ResourceID != bug.ID || strings.Contains(string(raw), "Never send") {
 		t.Fatal("expected one pending transition without content")
 	}
+	verify := func(secret string) {
+		t.Helper()
+		select {
+		case req := <-requests:
+			mac := hmac.New(sha256.New, []byte(secret))
+			mac.Write([]byte(req.body))
+			if req.signature != "sha256="+hex.EncodeToString(mac.Sum(nil)) {
+				t.Fatal("invalid webhook signature")
+			}
+			received := decoded[event](t, []byte(req.body))
+			if received.ID != page.Items[0].ID || received.Group != "transition" || received.ResourceID != bug.ID || received.StatusID != h.edge.ToStatusID || strings.Contains(req.body, "Never send") {
+				t.Fatal("unexpected webhook content")
+			}
+		case <-time.After(20 * time.Second):
+			t.Fatal("missing delivery")
+		}
+	}
+	verify(hook.Secret)
+	verify(hook.Secret)
+	support.Poll(t, 5*time.Second, "completed retry", func() bool {
+		data, _ := apiHTTP(t, h.base, "GET", events, "", h.owner, 200, "")
+		return decoded[history](t, data).Items[0].State == "delivered"
+	})
+	redeliver := events + "/" + page.Items[0].ID + "/redeliver"
+	apiHTTP(t, h.base, "POST", redeliver, "", h.developer, 403, "AUTH_FORBIDDEN")
 	rotate := path + "/" + hook.ID + "/rotate"
 	apiHTTP(t, h.base, "POST", rotate, "", h.developer, 403, "AUTH_FORBIDDEN")
 	next, _ := apiHTTP(t, h.base, "POST", rotate, "", h.owner, 200, "")
@@ -57,16 +133,75 @@ func testWebhooks(t *testing.T) {
 	if replacement.Secret == hook.Secret || len(replacement.Secret) < 32 {
 		t.Fatal("rotation did not replace the signing material")
 	}
+	apiHTTP(t, h.base, "POST", redeliver, "", h.owner, 204, "")
+	apiHTTP(t, h.base, "POST", redeliver, "", h.owner, 409, "WEBHOOK_PENDING")
+	verify(replacement.Secret)
+	support.Poll(t, 5*time.Second, "manual delivery", func() bool {
+		data, _ := apiHTTP(t, h.base, "GET", events, "", h.owner, 200, "")
+		return decoded[history](t, data).Items[0].State == "delivered"
+	})
 	apiHTTP(t, h.base, "DELETE", path+"/"+hook.ID, "", h.owner, 204, "")
+	apiHTTP(t, h.base, "POST", redeliver, "", h.owner, 404, "NOT_FOUND")
 	h.submit(t, h.owner, h.newBug(t, "After disabling"), h.edge, "", 200, "")
 	raw, _ = apiHTTP(t, h.base, "GET", events, "", h.owner, 200, "")
 	disabled := decoded[history](t, raw)
-	if disabled.Total != 1 || disabled.Items[0].State != "disabled" || disabled.Items[0].ID != page.Items[0].ID {
-		t.Fatal("pending delivery was not cancelled")
+	if disabled.Total != 1 || disabled.Items[0].State != "delivered" || disabled.Items[0].ID != page.Items[0].ID {
+		t.Fatal("disabling the receiver changed past deliveries")
+	}
+	attempts := disabled.Items[0].Attempts
+	if len(attempts) != 3 || attempts[0].Outcome != "rejected" || attempts[0].StatusCode != 503 || attempts[1].Outcome != "delivered" || attempts[1].StatusCode != 204 || attempts[2].Outcome != "delivered" || attempts[2].StatusCode != 204 || attempts[0].Manual || attempts[1].Manual || !attempts[2].Manual || attempts[0].ID == attempts[1].ID || attempts[1].ID == attempts[2].ID || attempts[2].StartedAt.IsZero() {
+		t.Fatal("expected distinct failed, retried and manual attempts")
+	}
+	// Let the last transition finish its automated edits before subscribing to new items.
+	h.settle(t)
+	// A refused destination and a redirect are terminal. A timeout is retryable.
+	manager := h.role(t, "Receiver manager", all("workspace.update", "folder.view", "work_item.view")...)
+	id, limited := h.member(t, "retry-manager", manager)
+	denied := h.role(t, "No items", all("folder.view")...)
+	subscribe := func(url, token string) string {
+		raw, _ := apiHTTP(t, h.base, "POST", path, `{"url":"`+url+`","groups":["work_item"]}`, token, 201, "")
+		return path + "/" + decoded[struct{ ID string }](t, raw).ID
+	}
+	restrictedHook := subscribe(receiver.URL+"/restricted", limited)
+	timeout := subscribe(receiver.URL+"/timeout", h.owner)
+	redirect := subscribe(receiver.URL+"/redirect", h.owner)
+	private := subscribe("https://[::ffff:127.0.0.1]/secret", h.owner)
+	h.newBug(t, "Destination checks")
+	outcome := func(hookPath, state, result string, code int) {
+		t.Helper()
+		var last history
+		defer func() {
+			if t.Failed() {
+				t.Logf("latest delivery state: %+v", last)
+			}
+		}()
+		support.Poll(t, 15*time.Second, result, func() bool {
+			data, _ := apiHTTP(t, h.base, "GET", hookPath+"/events", "", h.owner, 200, "")
+			events := decoded[history](t, data)
+			last = events
+			if len(events.Items) != 1 {
+				return false
+			}
+			e := events.Items[0]
+			return e.State == state && len(e.Attempts) == 1 && e.Attempts[0].Outcome == result && e.Attempts[0].StatusCode == code
+		})
+	}
+	outcome(restrictedHook, "pending", "rejected", 503)
+	h.assign(t, h.project.ID, id, denied)
+	outcome(timeout, "pending", "timeout", 0)
+	apiHTTP(t, h.base, "DELETE", timeout, "", h.owner, 204, "")
+	outcome(timeout, "disabled", "timeout", 0)
+	outcome(private, "failed", "blocked", 0)
+	outcome(redirect, "failed", "rejected", 307)
+	h.settle(t)
+	h.replace(t, h.owner, h.project.ID, id, nil, []workspaceRole{denied}, 200, "")
+	outcome(restrictedHook, "withheld", "rejected", 503)
+	if restricted.Load() != 1 || count.Load() != 3 || slow.Load() != 1 || redirected.Load() != 0 {
+		t.Fatal("disabled retry, redirect or unexpected event reached receiver")
 	}
 	list, _ = apiHTTP(t, h.base, "GET", path, "", h.owner, 200, "")
 	for _, response := range []string{string(list), string(raw), stop()} {
-		if strings.Contains(response, hook.Secret) || strings.Contains(response, replacement.Secret) || strings.Contains(response, "9512/receive") {
+		if strings.Contains(response, "sensitive reply") || strings.Contains(response, hook.Secret) || strings.Contains(response, replacement.Secret) || strings.Contains(response, receiver.URL+"/receive") {
 			t.Fatal("signing key in logs")
 		}
 	}
@@ -77,7 +212,7 @@ func testWebhookGroups(t *testing.T, a identityAdmin) {
 	path := h.path("webhooks")
 	subscribe := func(token, groups string) string {
 		t.Helper()
-		raw, _ := apiHTTP(t, h.base, "POST", path, `{"url":"https://receiver.example.test/hooks","groups":[`+groups+`]}`, token, 201, "")
+		raw, _ := apiHTTP(t, h.base, "POST", path, `{"url":"https://127.0.0.1/hooks","groups":[`+groups+`]}`, token, 201, "")
 		return path + "/" + decoded[struct{ ID string }](t, raw).ID + "/events"
 	}
 	manager := h.role(t, "Limited manager", all("workspace.update", "folder.view", "work_item.view")...)
@@ -133,11 +268,30 @@ func TestWebhookUpgrade(t *testing.T) {
 	if out, err := exec.CommandContext(t.Context(), "make", "db-seed").CombinedOutput(); err != nil {
 		t.Fatalf("seed: %v %s", err, out)
 	}
-	addr, _, stop := startServer(t, generousLimits...)
+	addr, _, stop := startServer(t, append([]string{"OUTBOX_DISPATCH_INTERVAL=1h"}, generousLimits...)...)
 	s := newRoleAdmin(t, addr).newTeam(t, "receiver-upgrade")
 	path := s.path("webhooks")
-	body := `{"url":"https://receiver.example.test/notify","groups":["project"]}`
-	apiHTTP(t, s.base, "POST", path, body, s.owner, 201, "")
+	body := `{"url":"https://127.0.0.1/notify","groups":["project"]}`
+	hook, _ := apiHTTP(t, s.base, "POST", path, body, s.owner, 201, "")
+	events := path + "/" + decoded[struct{ ID string }](t, hook).ID + "/events"
+	s.project(t, s.owner, "UPG", "", 201, "")
+	stop()
+	rollback()
+	// Upgrade a subscription with an event left by the earlier schema.
+	rollback = migrateAll(t, migration)
+	addr, _, stop = startServer(t, generousLimits...)
+	manager := newRoleAdmin(t, addr)
+	token := manager.signIn(t, "receiver-upgrade").AccessToken
+	support.Poll(t, 15*time.Second, "upgraded delivery", func() bool {
+		raw, _ := apiHTTP(t, manager.base, "GET", events, "", token, 200, "")
+		page := decoded[struct {
+			Items []struct {
+				State    string
+				Attempts []struct{ Outcome string }
+			}
+		}](t, raw)
+		return len(page.Items) == 1 && page.Items[0].State == "failed" && len(page.Items[0].Attempts) == 1 && page.Items[0].Attempts[0].Outcome == "blocked"
+	})
 	stop()
 	rollback()
 	migrate("down")

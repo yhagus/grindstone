@@ -55,6 +55,8 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `REMINDER_DISPATCH_INTERVAL` | `1s` | How often [reminders](api.md#reminders) that are due and [intake requests](api.md#triage) whose snooze is over are looked for, 1s–1h |
 | `RECURRENCE_DISPATCH_INTERVAL` | `1s` | How often [recurring work items](api.md#recurring-work-items) that are due are looked for, 1s–1h |
 | `NOTIFICATION_INTERVAL` | `1m` | How often [due dates](api.md#approaching-due-dates) and [digests](api.md#notification-settings) are looked for, 1s–1h |
+| `EXPORT_TTL` | `7d` | Retention of [work item and audit files](file-exports.md) from the time of the request |
+| `EXPORT_MAX_ROWS` | `20000` | Maximum records in a work item or audit file, 1–100000 |
 | `TIMESHEET_EXPORT_TTL` | `7d` | How long the file of a [timesheet](api.md#timesheets) stays |
 | `TIMESHEET_MAX_ROWS` | `20000` | Rows of the largest [timesheet](api.md#timesheets), 1–100000. A worker generates one file at a time, and a PDF of 20000 rows takes some 200 MB of memory |
 | `PAGE_MAX_SIZE_KB` | `2048` | What the document of one [page](api.md#writing-on-pages) can hold, 16–16384 |

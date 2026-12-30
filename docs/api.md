@@ -2260,6 +2260,10 @@ People record the time that they spend on a work item, by hand or with a timer, 
 - The history and `updatedAt` of the work item tell nothing about time, because their readers may not view it. The [audit trail](operations.md#audit-records) records refused changes, and
   those of the time of somebody else.
 
+#### Work item and audit exports
+
+See [work item and audit exports](file-exports.md) for the separate workspace and installation permissions, formats, history and download operations.
+
 #### Timesheets
 
 A timesheet adds up the recorded time of a period by day and week, for each person and project, and compares it with the estimates. The paths follow

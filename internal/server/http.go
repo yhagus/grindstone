@@ -83,6 +83,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterCommentServiceHTTPServer(srv, services.Comments)
 	workspacev1.RegisterTimeEntryServiceHTTPServer(srv, services.TimeEntries)
 	workspacev1.RegisterTimesheetServiceHTTPServer(srv, services.Timesheets)
+	workspacev1.RegisterFileExportServiceHTTPServer(srv, services.FileExports)
 	workspacev1.RegisterPageCommentServiceHTTPServer(srv, services.PageComments)
 	workspacev1.RegisterInboxServiceHTTPServer(srv, services.Inbox)
 	workspacev1.RegisterReminderServiceHTTPServer(srv, services.Reminders)
@@ -157,7 +158,7 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		w.Header().Set("Cache-Control", "no-store")
 	}
 	switch value.(type) {
-	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.EstimationScaleView, *workspacev1.RelationshipKindView, *workspacev1.RelationshipView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.CommentView, *workspacev1.IntakeMessageView, *workspacev1.Reminder, *workspacev1.WorkItemDraftView, *workspacev1.WorkItemTemplateView, *workspacev1.PageTemplateView, *workspacev1.AutomationRule, *workspacev1.ApprovalRequestView:
+	case *workspacev1.FileExportView, *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.EstimationScaleView, *workspacev1.RelationshipKindView, *workspacev1.RelationshipView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.CommentView, *workspacev1.IntakeMessageView, *workspacev1.Reminder, *workspacev1.WorkItemDraftView, *workspacev1.WorkItemTemplateView, *workspacev1.PageTemplateView, *workspacev1.AutomationRule, *workspacev1.ApprovalRequestView:
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}

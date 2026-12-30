@@ -62,7 +62,7 @@ var (
 		"roles:read", "roles:create", "roles:update", "roles:delete",
 		"sessions:read", "sessions:revoke", "settings:read", "settings:update",
 		"invitations:read", "invitations:create", "invitations:revoke",
-		"workspaces:read", "workspaces:create", "storage:read",
+		"workspaces:read", "workspaces:create", "storage:read", "audit:export",
 	))
 	identityType   = oneOf("administrator", "staff")
 	activeIdentity = oneOf("", "administrator", "staff") // empty before a choice
@@ -178,7 +178,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "intake.triage", "intake.publish", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "page.publish", "view.publish", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "intake.triage", "intake.publish", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "page.publish", "view.publish", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "work_item.export", "attachment.create", "approval.request",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -524,6 +524,10 @@ var (
 		"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text, "project": *timesheetProjectView, "seconds": integer, "recordedSeconds": integer,
 			"estimate?": *object(map[string]shape{"label": text, "unit?": estimationUnit, "seconds?": integer, "differenceSeconds?": integer})})),
 	})
+	fileExportView = object(map[string]shape{
+		"id": id, "format": oneOf("csv", "xlsx", "json"), "state": oneOf("pending", "ready", "failed"), "failure?": oneOf("TOO_LARGE", "ACCESS_LOST", "GENERATION_FAILED"),
+		"sizeBytes?": integer, "generatedAt?": instant, "createdAt": instant, "expiresAt": instant,
+	})
 	timesheetExportView = object(map[string]shape{
 		"id": id, "format": timesheetFormat, "from": text, "to": text, "timeZone": text, "firstWeekday": timesheetWeekday, "projectId?": id, "personId?": id,
 		"state": oneOf("pending", "ready", "failed"), "failure?": oneOf("TOO_LARGE", "ACCESS_LOST", "GENERATION_FAILED"), "sizeBytes?": integer, "generatedAt?": instant, "createdAt": instant, "expiresAt": instant,
@@ -732,7 +736,7 @@ var (
 			"INTAKE_FORM_CHANGED", "INTAKE_FORM_ARCHIVED", "INTAKE_DESTINATION_UNAVAILABLE", "INTAKE_ATTACHMENT_REQUIRED",
 			"INTAKE_REQUEST_CHANGED", "INTAKE_TRANSITION_NOT_ALLOWED", "INTAKE_DUPLICATE_CYCLE", "TRIAGE_STATUS_CHANGED", "TRIAGE_STATUS_NAME_TAKEN",
 			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
-			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED", "RECURRING_WORK_ITEM_CHANGED", "RECURRING_WORK_ITEM_PAUSED", "TIMESHEET_TOO_LARGE", "TIMESHEET_EXPORT_LIMIT", "TIMESHEET_EXPORT_NOT_READY", "TIMESHEET_EXPORT_OUTDATED",
+			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED", "RECURRING_WORK_ITEM_CHANGED", "RECURRING_WORK_ITEM_PAUSED", "TIMESHEET_TOO_LARGE", "TIMESHEET_EXPORT_LIMIT", "TIMESHEET_EXPORT_NOT_READY", "TIMESHEET_EXPORT_OUTDATED", "EXPORT_LIMIT", "EXPORT_NOT_READY", "EXPORT_OUTDATED",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED", "SAVED_VIEW_NOT_PUBLISHABLE", "AUTOMATION_RULE_CHANGED", "APPROVAL_CHANGED", "APPROVAL_OPEN", "APPROVAL_STEP_NOT_OPEN", "APPROVAL_ALREADY_DECIDED", "APPROVAL_OUT_OF_REACH", "APPROVAL_ALREADY_MET",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
@@ -1365,7 +1369,15 @@ var operations = map[string]operation{
 	"WorkItemTemplateService_DeleteWorkItemTemplate": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}", status: 204},
 	"TimesheetService_GetTimesheet": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/timesheet", status: 200, reply: timesheetView,
 		query: map[string]shape{"from": text, "to": text, "projectId": id, "personId": id, "timeZone": text}},
-	"TimesheetService_ListTimesheetExports": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/timesheet-exports", status: 200, reply: new(arrayOf(*timesheetExportView))},
+	"FileExportService_ListAuditExports": {method: "GET", path: "/api/v1/audit-exports", status: 200, reply: new(arrayOf(*fileExportView))},
+	"FileExportService_CreateAuditExport": {method: "POST", path: "/api/v1/audit-exports", status: 201, reply: fileExportView,
+		request: object(map[string]shape{"format": oneOf("csv", "json"), "from?": text, "to?": text})},
+	"FileExportService_CreateAuditDownloadLink": {method: "POST", path: "/api/v1/audit-exports/{exportId}/download-link", status: 200, reply: attachmentDownload},
+	"FileExportService_ListWorkItemExports":     {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-exports", status: 200, reply: new(arrayOf(*fileExportView))},
+	"FileExportService_CreateWorkItemExport": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-exports", status: 201, reply: fileExportView, request: object(map[string]shape{"format": oneOf("csv", "xlsx", "json"), "projectId?": id, "listId?": id, "folderId?": id, "query?": text, "archived?": boolean,
+		"filter?": *workItemExpression, "sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})), "timeZone?": text, "myWork?": myWorkGroup})},
+	"FileExportService_CreateWorkItemDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-exports/{exportId}/download-link", status: 200, reply: attachmentDownload},
+	"TimesheetService_ListTimesheetExports":        {method: "GET", path: "/api/v1/workspaces/{workspaceId}/timesheet-exports", status: 200, reply: new(arrayOf(*timesheetExportView))},
 	"TimesheetService_CreateTimesheetExport": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/timesheet-exports", status: 201, reply: timesheetExportView,
 		request: object(map[string]shape{"format": timesheetFormat, "from": text, "to": text, "projectId?": id, "personId?": id, "timeZone?": text})},
 	"TimesheetService_CreateTimesheetDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/timesheet-exports/{exportId}/download-link", status: 200, reply: attachmentDownload},
@@ -2697,6 +2709,20 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "TimesheetService_GetTimesheet", request{token: owner, params: itemID[:1], query: "?from=2026-03-01&to=2026-03-31&timeZone=Asia/Jakarta"})
 	c.fail(t, "TimesheetService_GetTimesheet", request{token: owner, params: itemID[:1], query: "?from=2026-03-01&to=2026-02-01"}, 400, "VALIDATION_FAILED", "to")
 	c.fail(t, "TimesheetService_GetTimesheet", request{token: owner, params: []string{unknown}, query: "?from=2026-03-01&to=2026-03-31"}, 404, "NOT_FOUND")
+	c.fail(t, "FileExportService_CreateAuditExport", request{token: owner, body: `{"format":"json"}`}, 403, "AUTH_FORBIDDEN")
+	auditFile, _ := c.ok(t, "FileExportService_CreateAuditExport", request{token: admin, body: `{"format":"csv","from":"2000-02-01","to":"2000-02-02"}`})
+	support.Poll(t, generationLimit, "the file of audit events", func() bool {
+		history, _ := c.ok(t, "FileExportService_ListAuditExports", request{token: admin})
+		return field(t, history.([]any)[0], "state") == "ready"
+	})
+	c.ok(t, "FileExportService_CreateAuditDownloadLink", request{token: admin, params: []string{field(t, auditFile, "id")}})
+	c.fail(t, "FileExportService_CreateWorkItemExport", request{token: owner, params: itemID[:1], body: `{"format":"pdf"}`}, 400, "VALIDATION_FAILED", "format")
+	exportedItems, _ := c.ok(t, "FileExportService_CreateWorkItemExport", request{token: owner, params: itemID[:1], body: `{"format":"json"}`})
+	support.Poll(t, generationLimit, "the file of the work items", func() bool {
+		history, _ := c.ok(t, "FileExportService_ListWorkItemExports", request{token: owner, params: itemID[:1]})
+		return field(t, history.([]any)[0], "state") == "ready"
+	})
+	c.ok(t, "FileExportService_CreateWorkItemDownloadLink", request{token: owner, params: []string{itemID[0], field(t, exportedItems, "id")}})
 	c.fail(t, "TimesheetService_CreateTimesheetExport", request{token: owner, params: itemID[:1], body: `{"from":"2026-03-01","to":"2026-03-31"}`}, 400, "VALIDATION_FAILED", "format")
 	sheet, _ := c.ok(t, "TimesheetService_CreateTimesheetExport", request{token: owner, params: itemID[:1],
 		body: `{"format":"csv","from":"2026-03-01","to":"2026-03-31","projectId":"` + timedProject[1] + `","personId":"` + unknown + `","timeZone":"Asia/Jakarta"}`})

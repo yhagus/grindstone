@@ -75,6 +75,10 @@ message Config {
   bool trust_proxy = 41;
   Throttle throttle = 42;
 
+  // Retention and row limit for queued work item and audit files.
+  int32 export_seconds = 43;
+  int32 export_max_rows = 44;
+
   // Observability. Numbered from 50 to leave room for other settings.
   string otlp_endpoint = 50; // Empty disables trace export.
   bool metrics_enabled = 51;

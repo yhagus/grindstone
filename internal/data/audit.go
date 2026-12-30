@@ -48,3 +48,28 @@ func optional(s string) *string {
 	}
 	return &s
 }
+
+// AuditEventsForExport reads the installation audit stream, without session
+// IDs or sign-in data. The bounds, when present, are inclusive UTC dates.
+func (s *Store) AuditEventsForExport(ctx context.Context, from, to string, limit int) ([]biz.AuditEvent, error) {
+	db := s.db.WithContext(ctx).Omit("session_id")
+	if from != "" {
+		db = db.Where("occurred_at >= ?::date::timestamp AT TIME ZONE 'UTC'", from)
+	}
+	if to != "" {
+		db = db.Where("occurred_at < (?::date + 1)::timestamp AT TIME ZONE 'UTC'", to)
+	}
+	var rows []auditEvent
+	if err := db.Order("occurred_at DESC,id DESC").Limit(limit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	events := make([]biz.AuditEvent, len(rows))
+	for i, row := range rows {
+		events[i] = biz.AuditEvent{ID: row.ID, OccurredAt: row.OccurredAt, Action: biz.AuditAction(row.Action), Outcome: biz.AuditOutcome(row.Outcome), Reason: valueOf(row.Reason),
+			TargetType: valueOf(row.TargetType), TargetID: valueOf(row.TargetID), AuditContext: biz.AuditContext{ActorID: valueOf(row.ActorID), IP: valueOf(row.IP), RequestID: valueOf(row.RequestID), TraceID: valueOf(row.TraceID)}}
+		if err := json.Unmarshal([]byte(row.Details), &events[i].Details); err != nil {
+			return nil, err
+		}
+	}
+	return events, nil
+}

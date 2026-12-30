@@ -119,7 +119,7 @@ func build(mode string, lookup func(string) string) (*Config, error) {
 		SeedAdminEmail:      lookup("SEED_ADMIN_EMAIL"),
 		SeedAdminPassword:   lookup("SEED_ADMIN_PASSWORD"),
 	}
-	for key, target := range map[string]*int32{"ACCESS_TOKEN_TTL": &cfg.AccessTokenSeconds, "REFRESH_TOKEN_TTL": &cfg.RefreshTokenSeconds, "SESSION_ABSOLUTE_TTL": &cfg.SessionAbsoluteSeconds, "EMAIL_VERIFICATION_TTL": &cfg.EmailVerificationSeconds, "PASSWORD_RESET_TTL": &cfg.PasswordResetSeconds, "INVITATION_TTL": &cfg.InvitationSeconds, "REQUEST_TIMEOUT": &cfg.RequestTimeoutSeconds, "TIMESHEET_EXPORT_TTL": &cfg.TimesheetExportSeconds} {
+	for key, target := range map[string]*int32{"ACCESS_TOKEN_TTL": &cfg.AccessTokenSeconds, "REFRESH_TOKEN_TTL": &cfg.RefreshTokenSeconds, "SESSION_ABSOLUTE_TTL": &cfg.SessionAbsoluteSeconds, "EMAIL_VERIFICATION_TTL": &cfg.EmailVerificationSeconds, "PASSWORD_RESET_TTL": &cfg.PasswordResetSeconds, "INVITATION_TTL": &cfg.InvitationSeconds, "REQUEST_TIMEOUT": &cfg.RequestTimeoutSeconds, "TIMESHEET_EXPORT_TTL": &cfg.TimesheetExportSeconds, "EXPORT_TTL": &cfg.ExportSeconds} {
 		*target, err = parseSeconds(lookup(key))
 		if err != nil {
 			return nil, fmt.Errorf("%s must be a positive whole-second duration", key)
@@ -134,6 +134,11 @@ func build(mode string, lookup func(string) string) (*Config, error) {
 		return nil, fmt.Errorf("TIMESHEET_MAX_ROWS must be a whole number from 1 to %d", maxTimesheetRows)
 	}
 	cfg.TimesheetMaxRows = int32(rows)
+	rows, err = strconv.ParseInt(lookup("EXPORT_MAX_ROWS"), 10, 32)
+	if err != nil || rows < 1 || rows > maxTimesheetRows {
+		return nil, fmt.Errorf("EXPORT_MAX_ROWS must be a whole number from 1 to %d", maxTimesheetRows)
+	}
+	cfg.ExportMaxRows = int32(rows)
 	if err := loadWorker(cfg, lookup); err != nil {
 		return nil, err
 	}

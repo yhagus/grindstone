@@ -1,5 +1,6 @@
 import {
   Building2,
+  FileDown,
   Fingerprint,
   Globe,
   HardDrive,
@@ -109,6 +110,13 @@ export const ADMINISTRATION_SECTIONS: DestinationSection[] = [
         label: defineMessages({ en: "Storage", id: "Penyimpanan" }),
         icon: HardDrive,
         visibleTo: "storage:read",
+      },
+      {
+        id: "audit-exports",
+        path: "/admin/audit-exports",
+        label: defineMessages({ en: "Audit exports", id: "Ekspor audit" }),
+        icon: FileDown,
+        visibleTo: "audit:export",
       },
     ],
   },

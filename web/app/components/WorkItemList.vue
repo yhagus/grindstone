@@ -20,6 +20,7 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(workItemMessages);
+const { can: hasWorkspacePermission } = useWorkspacePermissions(() => props.workspace);
 const viewTexts = useMessages(workItemViewMessages);
 const moveTexts = useMessages(workItemMoveMessages);
 const myWorkTexts = useMessages(myWorkMessages);
@@ -358,7 +359,13 @@ function askAboutView(task: ViewTask): void {
         :layout="layout"
         :broken-properties="brokenProperties"
         :broken-links="brokenLinks"
-      />
+      >
+        <WorkItemExportDialog
+          v-if="hasWorkspacePermission('work_item.export') && !isFilterUnreadable && !problems"
+          :workspace-id="workspace.id"
+          :query="query"
+        />
+      </WorkItemQueryControls>
       <WorkItemFilterUnreadable v-if="isFilterUnreadable" @drop="expression = undefined" />
       <WorkItemBulkActions
         :workspace="workspace"

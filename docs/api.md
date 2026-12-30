@@ -1596,6 +1596,26 @@ every other member of the query works with it.
 - To plan a work item for another day, [change](#work-items) its `dueDate`. Nothing in the [inbox](#inbox) changes the groups, except following a work item.
 - [Saved views](#saved-views) with `inMyWork` keep personal selections.
 
+#### Workspace search
+
+Send `POST /api/v1/workspaces/{workspaceId}/search` as a Staff member of the workspace.
+With `{"query":"rapat hari"}` the response gives `results` and the `total` visible to the caller.
+The first 30 matches come back, with an exact work item key first, names before passages and comments,
+then title and ID within each group. Use a current or former project identifier or work item key in any case.
+For text, type up to 200 characters. PostgreSQL matches consecutive words in order, with a prefix for
+the last word, using the same `simple` configuration for English and Indonesian.
+
+Search covers project, folder, list, member, cycle, module and saved view names, work item and page titles,
+current page text and the comments and replies on both kinds of document. The Trash, old versions and
+deleted comments stay out. A result gives its `kind`, `id`, `title`, current `key` where applicable,
+and a plain-text `snippet` for a passage or comment. Treat every string as text. A comment names its
+current subject, a view its place, a member its position in the list, and a cycle or module its project.
+The page worker indexes text after an edit. An older revision stops matching immediately.
+
+Send `{"recentIds":["<result ID>"]}` without a query to check up to ten distinct results again in the
+order given. Both forms use the caller's current permissions in one snapshot for titles, excerpts,
+destinations and the count. The API keeps no history of search terms.
+
 #### Saved views
 
 A saved view is a tab over the work items of the workspace, a project, a folder or a list, or over [My Work](#my-work). It holds a
@@ -2239,6 +2259,10 @@ People record the time that they spend on a work item, by hand or with a timer, 
 - Time follows its work item when that moves, and goes when it is purged. The entries of a deleted account stay without a `person`.
 - The history and `updatedAt` of the work item tell nothing about time, because their readers may not view it. The [audit trail](operations.md#audit-records) records refused changes, and
   those of the time of somebody else.
+
+#### Work item and audit exports
+
+See [work item and audit exports](file-exports.md) for the separate workspace and installation permissions, formats, history and download operations.
 
 #### Timesheets
 

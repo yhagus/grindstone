@@ -132,11 +132,11 @@ for (const text of languages) {
           { permission: "work_item.view_field", condition: "ALL", target: "priority" },
         ],
       });
-      await expect(page.getByText(text.unavailable)).toBeVisible();
+      await expect(page.getByRole("main").getByRole("alert")).toHaveText(text.unavailable);
       await expect(chart).toHaveCount(0);
       await expect(details).toHaveCount(0);
       await choice(text.list).selectOption({ label: `Guides · ${text.formats[0]}` });
-      await expect(page.getByText(text.unavailable)).toBeVisible();
+      await expect(page.getByRole("main").getByRole("alert")).toHaveText(text.unavailable);
       await expect(chart).toHaveCount(0);
     });
   });

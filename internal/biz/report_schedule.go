@@ -10,10 +10,9 @@ import (
 	"github.com/google/uuid"
 )
 
-const (
-	InvalidReportWeekday Failure = "INVALID_REPORT_WEEKDAY"
-	maxReportSchedules           = 20
-)
+const InvalidReportWeekday Failure = "INVALID_REPORT_WEEKDAY"
+
+const maxReportSchedules = 20
 
 // ReportSchedule fixes the local time and zone when the user creates it.
 // A nil NextAt pauses it. Already queued requests have their own lifecycle.

@@ -132,9 +132,10 @@ func (scope ExportScope) authorize(ctx context.Context, r FileExportSnapshot, ac
 func (uc FileExportUsecase) Request(ctx context.Context, actor Actor, e FileExport) (_ FileExport, err error) {
 	e.UserID, e.WorkspaceID = actor.UserID, strings.ToLower(e.WorkspaceID)
 	event := AuditEvent{Action: "work_item.export", TargetType: TargetWorkspace, TargetID: e.WorkspaceID, Details: map[string]any{"format": e.Format}}
-	if e.Kind == AuditFiles {
+	switch e.Kind {
+	case AuditFiles:
 		event.Action, event.TargetType, event.TargetID = "audit.export", TargetSettings, ""
-	} else if e.Kind == ReportFiles {
+	case ReportFiles:
 		event.Action = "report.export"
 	}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
@@ -154,7 +155,7 @@ func (uc FileExportUsecase) Request(ctx context.Context, actor Actor, e FileExpo
 				return err
 			}
 		} else if e.Kind == ReportFiles {
-			if _, err := e.Definition.ReportSource.evaluate(ctx, w, actor, e.WorkspaceID, now); err != nil {
+			if _, err := e.Definition.evaluate(ctx, w, actor, e.WorkspaceID, now); err != nil {
 				return err
 			}
 		} else if _, _, err := e.selection(ctx, w, actor, now); err != nil {
@@ -424,7 +425,7 @@ func (g *FileGenerator) generate(ctx context.Context, id string) error {
 			return err
 		}
 		if e.Kind == ReportFiles {
-			report, err = e.Definition.ReportSource.evaluate(ctx, r, actor, e.WorkspaceID, now)
+			report, err = e.Definition.evaluate(ctx, r, actor, e.WorkspaceID, now)
 			if errors.Is(err, NotFound) {
 				return Forbidden
 			}

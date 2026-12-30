@@ -41,6 +41,8 @@ var groups = []group{
 	// These specs leave a single active Administrator, so nothing else may run
 	// beside them.
 	{name: "last-administrator", specs: `web/tests/last-administrator/[^/]+\.spec\.ts$`},
+	// These specs turn public sharing on and off, so nothing else may run beside them.
+	{name: "public-sharing", specs: `web/tests/public-sharing/[^/]+\.spec\.ts$`},
 	{name: "csrf-off", specs: `web/tests/(session|registration)\.spec\.ts$`, settings: []string{"CSRF_ENABLED=false"}},
 	{name: "verification-off", specs: `web/tests/verification-off/[^/]+\.spec\.ts$`, settings: []string{"EMAIL_VERIFICATION_ENABLED=false"}},
 	{name: "local-mail", specs: `web/tests/(session|local-mail/[^/]+)\.spec\.ts$`, settings: []string{"MAIL_MODE=local", "SMTP_ADDR="}},

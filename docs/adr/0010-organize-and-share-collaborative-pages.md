@@ -21,7 +21,7 @@ A deletion takes the pages below along. Like that of a [work item](0018-keep-fil
 
 Control viewing, commenting, editing, sharing and deletion separately. Publishing requires both [installation-wide enablement and explicit permission](0004-separate-dashboard-identities-from-scoped-roles.md#public-sharing). Apply [access checks](0004-separate-dashboard-identities-from-scoped-roles.md#inheritance-and-sharing) to the content a viewer opens through a link or reference.
 
-A published page keeps its visibility for members. Where a private or restricted page decides, only its owner may publish, and still needs the permission: nobody selected there was given the right to add everybody. For the same reason an audience that is chosen later closes the link until its owner publishes the page again, and the link of such a page ends with the membership of its owner. A move alone changes nothing, because whoever published the page decided about the page and not about its place.
+A published page keeps its visibility for members. Where a private or restricted page decides, only its owner may publish, and still needs the permission: nobody selected there was given the right to add everybody. For the same reason an audience that is chosen later closes the link until its owner publishes the page again, and the link of such a page ends with the membership of its owner. The same goes for a project that becomes private and a folder that becomes restricted after the publication, and for a move into one. Any other move changes nothing, because whoever published the page decided about the page and not about its place.
 
 ## Editing and recovery
 

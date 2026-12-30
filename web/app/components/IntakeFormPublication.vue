@@ -31,11 +31,12 @@ function nameQuestion({ label, config }: IntakeQuestion): string {
 
 const publishedParts = computed(() => {
   if (!form.value) return [];
-  const { seen, seenWithoutQuestions, files, unsaved } = messages.value;
+  const { seen, seenWithoutQuestions, files, fieldChanges, unsaved } = messages.value;
   const asked = form.value.questions.filter(({ isAsked }) => isAsked);
   return [
     asked.length > 0 ? seen(asked.map(nameQuestion).join("; ")) : seenWithoutQuestions,
     files[form.value.attachments],
+    ...(asked.some(({ fieldId }) => fieldId) ? [fieldChanges] : []),
     ...(props.isEdited ? [unsaved] : []),
   ];
 });

@@ -53,6 +53,7 @@ var (
 	instant         = shape{kind: "string", format: "date-time"}
 	nullableInstant = shape{kind: "string", format: "date-time", nullable: true}
 	integer         = shape{kind: "integer"}
+	decimalNumber   = shape{kind: "number", format: "double"}
 	boolean         = shape{kind: "boolean"}
 	anyValue        = shape{nullable: true} // of any JSON type
 
@@ -1118,6 +1119,11 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "restricted": boolean, "typeIds?": arrayOf(id)})},
 	"ProjectWorkItemService_SelectEstimationScale": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/estimation", status: 200, reply: workItemSettings,
 		request: object(map[string]shape{"updatedAt": instant, "scaleId": text})},
+	"AnalyticsService_RunAnalytics": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/analytics", status: 200,
+		request: object(map[string]shape{"measure": text, "projectId?": id, "cycleId?": id, "from?": text, "to?": text, "timeZone?": text, "filter?": *workItemExpression}),
+		reply: object(map[string]shape{"measure": text, "unit": text, "from": text, "to": text, "closed": boolean, "total": decimalNumber, "filterFields": arrayOf(text), "groupFields": arrayOf(text),
+			"points": arrayOf(*object(map[string]shape{"label": text, "segment": text, "value": decimalNumber})),
+			"rows":   arrayOf(*object(map[string]shape{"itemId": id, "key": text, "title": text, "label": text, "segment": text, "value": decimalNumber, "at": text, "effect": text, "carried": boolean}))})},
 	"ProgressService_GetProjectProgress": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/progress", status: 200, reply: itemProgress},
 	"CycleService_ListCycles":            {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles", status: 200, reply: new(arrayOf(*cycleView))},
 	"CycleService_CreateCycle": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles", status: 201, reply: cycleView,
@@ -1667,6 +1673,10 @@ func checkValue(at string, value any, want shape) error {
 		}
 		for i, item := range got {
 			errs = append(errs, checkValue(at+"."+strconv.Itoa(i), item, *want.items))
+		}
+	case "number":
+		if _, ok := value.(float64); !ok {
+			return mismatch
 		}
 	case "integer":
 		if got, ok := value.(float64); !ok || got != math.Trunc(got) {
@@ -2278,6 +2288,8 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "CycleService_AddCycleItems", committing)
 	c.fail(t, "CycleService_AddCycleItems", request{token: owner, params: januaryID}, 400, "VALIDATION_FAILED", "itemIds")
 	c.ok(t, "CycleService_StartCycle", request{token: owner, params: januaryID})
+	c.ok(t, "AnalyticsService_RunAnalytics", request{token: owner, params: workspaceID, body: `{"projectId":"` + januaryID[1] + `","cycleId":"` + januaryID[2] + `","measure":"burndown"}`})
+	c.fail(t, "AnalyticsService_RunAnalytics", request{token: owner, params: workspaceID, body: `{"measure":"unknown"}`}, 400, "VALIDATION_FAILED", "measure")
 	c.fail(t, "CycleService_StartCycle", request{token: owner, params: januaryID}, 409, "CYCLE_NOT_PLANNED")
 	c.fail(t, "CycleService_DeleteCycle", request{token: owner, params: januaryID}, 409, "CYCLE_NOT_PLANNED")
 	c.ok(t, "CycleService_StartCycle", request{token: owner, params: parallelID})

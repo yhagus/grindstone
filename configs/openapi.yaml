@@ -899,6 +899,13 @@ openapiOptions:
           The work items keep their estimates in the former scale. Nothing shows or counts these until the project has that
           scale again. Fails with 409 PROJECT_ARCHIVED, with 409 PROJECT_CHANGED when the project changed after the edit started,
           and with 400 VALIDATION_FAILED on scaleId for a scale that the workspace does not have.
+    - method: api.workspace.v1.AnalyticsService.RunAnalytics
+      option:
+        description: >-
+          Calculates burndown, burnup, scope_changes, velocity or throughput for a started cycle.
+          Provide projectId and cycleId. The dates are inclusive in the viewer's time zone, up to 366 days.
+          Each point comes with the work items behind it. Closed cycles use the effects at closure.
+          Only records and filter fields visible to the caller count.
     - method: api.workspace.v1.ProgressService.GetProjectProgress
       option:
         description: >-
@@ -2636,6 +2643,14 @@ openapiOptions:
       option: {jsonSchema: {required: [name, kind, values]}}
     - message: api.workspace.v1.UpdateEstimationScaleRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.RunAnalyticsRequest
+      option: {jsonSchema: {required: [measure]}}
+    - message: api.workspace.v1.AnalyticsResult
+      option: {jsonSchema: {required: [measure, unit, from, to, closed, total, points, rows, filterFields, groupFields]}}
+    - message: api.workspace.v1.AnalyticsResult.Point
+      option: {jsonSchema: {required: [label, segment, value]}}
+    - message: api.workspace.v1.AnalyticsResult.Row
+      option: {jsonSchema: {required: [itemId, key, title, label, segment, value, at, effect, carried]}}
     - message: api.workspace.v1.ItemProgress
       option: {jsonSchema: {required: [total, notStarted, inProgress, completed, cancelled]}}
     - message: api.workspace.v1.ItemProgress.Estimates
@@ -4941,6 +4956,14 @@ openapiOptions:
     - field: api.workspace.v1.SelectEstimationScaleRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.SelectEstimationScaleRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.RunAnalyticsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RunAnalyticsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.RunAnalyticsRequest.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.AnalyticsResult.Row.item_id
       option: *uuid
     - field: api.workspace.v1.GetProjectProgressRequest.workspace_id
       option: *uuid

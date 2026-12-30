@@ -92,6 +92,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("estimation", testEstimation)
 	t.Run("cycles", testCycles)
 	t.Run("closed cycles", testCycleClosures)
+	t.Run("delivery analytics", testDeliveryAnalytics)
 	t.Run("modules", testModules)
 	t.Run("intake", testIntake)
 	t.Run("intake review", testIntakeReview)

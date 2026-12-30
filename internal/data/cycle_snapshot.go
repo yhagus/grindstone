@@ -186,7 +186,7 @@ func (w workspaceWriter) CloseCycle(ctx context.Context, c biz.Cycle, m *biz.Est
 	if err != nil {
 		return err
 	}
-	if err := tx.Exec("INSERT INTO cycle_snapshot_items (workspace_id, "+factColumns+") SELECT workspace_id, "+factColumns+" FROM (?) AS fact", presentFacts(tx, c.ID)).Error; err != nil {
+	if err := tx.Exec("INSERT INTO cycle_snapshot_items (workspace_id, "+factColumns+", delivery_history) SELECT workspace_id, "+factColumns+", "+deliveryHistory+" FROM (?) AS fact", presentFacts(tx, c.ID)).Error; err != nil {
 		return err
 	}
 	return w.changeCycle(ctx, c, map[string]any{"state": biz.CycleEnded})

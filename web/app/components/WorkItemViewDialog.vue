@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { publicationMessages } from "~/messages/publications";
 import { workItemViewMessages } from "~/messages/workItemViews";
 
 /**
@@ -9,6 +10,7 @@ const props = defineProps<{ view: OpenView; task: ViewTask }>();
 const emit = defineEmits<{ focusTab: [] }>();
 
 const messages = useMessages(workItemViewMessages);
+const publicationTexts = useMessages(publicationMessages);
 const profile = useLoadedProfile();
 const { useDialogModel, returnFocus } = useFrameDialogs();
 const isOpen = useDialogModel("saved-view");
@@ -26,10 +28,15 @@ watch(
   },
   { immediate: true },
 );
+// Who can read a view is shown as it is now, so there is nothing to show once the view is gone.
+watch(open, (view) => {
+  if (props.task === "publish" && view?.id !== subject.value?.id) isOpen.value = false;
+});
 
 const texts = computed((): { title: string; detail?: string } => {
   const { create, rename, duplicate, unshare, arrange, delete: removal } = messages.value;
-  const { name = "", owner, visibility } = subject.value ?? {};
+  const { name = "", owner, visibility, publication } = subject.value ?? {};
+  const isPublished = publication?.isPublished ?? false;
   switch (props.task) {
     case "create":
       return create;
@@ -41,16 +48,24 @@ const texts = computed((): { title: string; detail?: string } => {
       return arrange;
     case "unshare": {
       const isOwn = !owner || owner.id === profile.value?.id;
+      const detail = isOwn ? unshare.own : unshare.others(owner.name);
       return {
         title: unshare.title(name),
-        detail: isOwn ? unshare.own : unshare.others(owner.name),
+        detail: isPublished ? `${detail} ${unshare.published}` : detail,
       };
     }
-    case "delete":
+    case "publish":
+      return {
+        title: publicationTexts.value.title(name),
+        detail: publicationTexts.value.kinds.view.detail,
+      };
+    case "delete": {
+      const detail = visibility === "shared" ? removal.shared : removal.personal;
       return {
         title: removal.title(name),
-        detail: visibility === "shared" ? removal.shared : removal.personal,
+        detail: isPublished ? `${detail} ${removal.published}` : detail,
       };
+    }
   }
 });
 
@@ -84,6 +99,7 @@ onBeforeUnmount(() => {
         :task="task"
         @done="finish"
       />
+      <ViewPublication v-else-if="task === 'publish'" :view="view" />
       <WorkItemViewForm v-else :view="view" :task="task" @done="finish" />
     </DialogContent>
   </Dialog>

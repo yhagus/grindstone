@@ -57,6 +57,9 @@
       "description": "SettingsService holds what Administrators decide for the installation."
     },
     {
+      "name": "SystemService"
+    },
+    {
       "name": "StorageService",
       "description": "StorageService tells Administrators how the object storage of the installation is doing."
     },
@@ -315,6 +318,29 @@
         ],
         "tags": [
           "WorkspaceService"
+        ]
+      }
+    },
+    "/api/v1/audit-events": {
+      "get": {
+        "summary": "Returns the 25 most recent audit events without details, session IDs or network addresses.",
+        "operationId": "SystemService_ListAuditEvents",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAuditEventsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "SystemService"
         ]
       }
     },
@@ -1898,6 +1924,29 @@
         ],
         "tags": [
           "StorageService"
+        ]
+      }
+    },
+    "/api/v1/system-health": {
+      "get": {
+        "summary": "Checks the API dependencies and the worker heartbeat without external monitoring.",
+        "operationId": "SystemService_GetSystemHealth",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetSystemHealthResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "SystemService"
         ]
       }
     },
@@ -27203,6 +27252,34 @@
         "canAdd"
       ]
     },
+    "v1AuditEventSummary": {
+      "type": "object",
+      "properties": {
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "action": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "actorId": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "occurredAt",
+        "action",
+        "outcome",
+        "actorId",
+        "requestId"
+      ]
+    },
     "v1AutomationAction": {
       "type": "object",
       "properties": {
@@ -29392,6 +29469,55 @@
         "projects"
       ]
     },
+    "v1GetSystemHealthResponse": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "database": {
+          "type": "boolean"
+        },
+        "redis": {
+          "type": "boolean"
+        },
+        "consumers": {
+          "type": "integer",
+          "format": "int32",
+          "description": "A missing count means the inspector could not reach Redis."
+        },
+        "pending": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "processing": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "scheduled": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "failed": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "version",
+        "checkedAt",
+        "database",
+        "redis",
+        "pending",
+        "processing",
+        "scheduled",
+        "failed"
+      ]
+    },
     "v1GrantConditions": {
       "type": "array",
       "items": {
@@ -30535,6 +30661,13 @@
         "page",
         "limit"
       ]
+    },
+    "v1ListAuditEventsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1AuditEventSummary"
+      }
     },
     "v1ListAutomationRulesResponse": {
       "type": "array",

@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package api.settings.v1;
+
+import "api/policy/v1/policy.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/settings/v1;settingsv1";
+
+service SystemService {
+  // Returns the 25 most recent audit events without details, session IDs or network addresses.
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse) {
+    option (google.api.http) = {get: "/api/v1/audit-events"};
+    option (api.policy.v1.access) = {permission: "audit:export"};
+  }
+  // Checks the API dependencies and the worker heartbeat without external monitoring.
+  rpc GetSystemHealth(GetSystemHealthRequest) returns (GetSystemHealthResponse) {
+    option (google.api.http) = {get: "/api/v1/system-health"};
+    option (api.policy.v1.access) = {permission: "settings:read"};
+  }
+}
+
+message GetSystemHealthRequest {}
+
+message GetSystemHealthResponse {
+  string version = 1;
+  google.protobuf.Timestamp checked_at = 2;
+  bool database = 3;
+  bool redis = 4;
+  // A missing count means the inspector could not reach Redis.
+  optional int32 consumers = 5;
+  int32 pending = 6;
+  int32 processing = 7;
+  int32 scheduled = 8;
+  int32 failed = 9;
+}
+
+message ListAuditEventsRequest {}
+
+message ListAuditEventsResponse {
+  repeated AuditEventSummary items = 1;
+}
+
+message AuditEventSummary {
+  google.protobuf.Timestamp occurred_at = 1;
+  string action = 2;
+  string outcome = 3;
+  string actor_id = 4;
+  string request_id = 5;
+}

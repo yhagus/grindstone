@@ -867,6 +867,11 @@ var operations = map[string]operation{
 	"RoleService_DeleteRole":            {method: "DELETE", path: "/api/v1/roles/{id}", status: 204},
 	"PermissionService_ListPermissions": {method: "GET", path: "/api/v1/permissions", status: 200, reply: &permissions},
 
+	"SystemService_ListAuditEvents": {method: "GET", path: "/api/v1/audit-events", status: 200,
+		reply: new(arrayOf(*object(map[string]shape{"occurredAt": instant, "action": text, "outcome": text, "actorId": text, "requestId": text})))},
+	"SystemService_GetSystemHealth": {method: "GET", path: "/api/v1/system-health", status: 200,
+		reply: object(map[string]shape{"version": text, "checkedAt": instant, "database": boolean, "redis": boolean, "consumers?": integer,
+			"pending": integer, "scheduled": integer, "processing": integer, "failed": integer})},
 	"JobService_ListJobs": {method: "GET", path: "/api/v1/jobs", status: 200, query: map[string]shape{"state": text, "page": integer},
 		reply: object(map[string]shape{"counts": mapOf(integer), "hasMore": boolean, "items": arrayOf(*object(map[string]shape{
 			"id": id, "kind": text, "state": oneOf("pending", "scheduled", "processing", "completed", "failed", "expired", "cancelled"),
@@ -2601,6 +2606,10 @@ func testResponses(t *testing.T, base, inbox string) {
 	state := support.OpenState(t, cfg)
 	job := uuid.NewString()
 	state.QueueJob(t, job)
+	c.ok(t, "SystemService_ListAuditEvents", request{token: admin})
+	c.fail(t, "SystemService_ListAuditEvents", request{token: owner}, 403, "AUTH_FORBIDDEN")
+	c.ok(t, "SystemService_GetSystemHealth", request{token: admin})
+	c.fail(t, "SystemService_GetSystemHealth", request{token: owner}, 403, "AUTH_FORBIDDEN")
 	c.ok(t, "JobService_ListJobs", request{token: admin, query: "?state=pending"})
 	cancelJob := request{token: admin, params: []string{job}, body: `{"action":"cancel"}`}
 	c.ok(t, "JobService_ChangeJob", cancelJob)

@@ -2618,6 +2618,12 @@ openapiOptions:
       option: {jsonSchema: {required: [sidebarWidth, collapsed, collapsedGroups, hiddenSections, sectionOrder, favorites, expandedBranches]}}
     - message: api.workspace.v1.Favorite
       option: {jsonSchema: {required: [type, id]}}
+    - message: api.settings.v1.ListAuditEventsResponse
+      option: {jsonSchema: {required: [items]}}
+    - message: api.settings.v1.AuditEventSummary
+      option: {jsonSchema: {required: [occurredAt, action, outcome, actorId, requestId]}}
+    - message: api.settings.v1.GetSystemHealthResponse
+      option: {jsonSchema: {required: [version, checkedAt, database, redis, pending, processing, scheduled, failed]}}
     - message: api.settings.v1.ListJobsResponse
       option: {jsonSchema: {required: [counts, items, hasMore]}}
     - message: api.settings.v1.JobView

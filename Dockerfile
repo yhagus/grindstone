@@ -13,6 +13,7 @@ WORKDIR /app
 CMD ["air", "--build.poll", "true", "--build.poll_interval", "500"]
 
 FROM base AS build
+ARG APPLICATION_VERSION=dev
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -20,7 +21,7 @@ COPY . .
 # Every command under cmd/ ships. Runtime files are read relative to the
 # working directory. Ship the licenses of the embedded page and report fonts.
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/... && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X grindstone/internal/version.Application=${APPLICATION_VERSION}" -o /out/ ./cmd/... && \
     cp -R configs /out/ && \
     if [ -d migrations ]; then cp -R migrations /out/; fi && \
     mkdir /out/licenses && cp internal/export/LICENSE-DejaVu internal/timesheet/fonts/*.LICENSE.txt /out/licenses/

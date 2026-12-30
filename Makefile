@@ -1,5 +1,6 @@
 BUF := go run github.com/bufbuild/buf/cmd/buf@v1.76.0
 YQ := go run github.com/mikefarah/yq/v4@v4.55.1
+APPLICATION_VERSION ?= dev
 IMAGE ?= grindstone:latest
 WEB_IMAGE ?= grindstone-web:latest
 AGAINST ?= .git\#branch=main
@@ -103,12 +104,12 @@ cover: suites-check
 	go tool cover -func=coverage.out | tail -n 1
 
 build:
-	CGO_ENABLED=0 go build -trimpath -o bin/ ./cmd/...
+	CGO_ENABLED=0 go build -trimpath -ldflags="-X grindstone/internal/version.Application=$(APPLICATION_VERSION)" -o bin/ ./cmd/...
 
 # Build the production image of the API (no Air, no Go toolchain).
 .PHONY: image web-image
 image:
-	docker build -t "$(IMAGE)" .
+	docker build --build-arg APPLICATION_VERSION="$(APPLICATION_VERSION)" -t "$(IMAGE)" .
 
 # Build the production image of the web application: its static files on nginx.
 web-image:

@@ -3,6 +3,7 @@ import { dashboardMessages } from "~/messages/dashboards";
 
 definePageMeta({ layout: "administrator", dashboard: "administrator" });
 
+const profile = useLoadedProfile();
 const messages = useMessages(dashboardMessages);
 useHead({ title: () => messages.value.administrator.title });
 </script>
@@ -13,6 +14,7 @@ useHead({ title: () => messages.value.administrator.title });
       <h1 class="text-2xl font-semibold tracking-tight">{{ messages.administrator.title }}</h1>
       <SignOutButton />
     </div>
+    <SystemHealth v-if="profile?.permissions.includes('settings:read')" overview />
     <UserProfile />
   </div>
 </template>

@@ -1,4 +1,5 @@
 import {
+  Activity,
   Building2,
   ListChecks,
   FileDown,
@@ -133,6 +134,13 @@ export const ADMINISTRATION_SECTIONS: DestinationSection[] = [
         label: defineMessages({ en: "Audit exports", id: "Ekspor audit" }),
         icon: FileDown,
         visibleTo: "audit:export",
+      },
+      {
+        id: "health",
+        path: "/admin/health",
+        label: defineMessages({ en: "System Health", id: "Kesehatan Sistem" }),
+        icon: Activity,
+        visibleTo: "settings:read",
       },
     ],
   },

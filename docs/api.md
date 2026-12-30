@@ -472,6 +472,20 @@ identities, so a disabled Administrator does not regain them. The former schema
 cannot disable an account, so users with both identities disabled can sign in
 again, without those roles.
 
+#### System health and recent audit events
+
+An Administrator with `settings:read` can call `GET /api/v1/system-health` for
+the application version, check time, PostgreSQL and Redis availability, active
+consumer count and outbox totals. Pending includes queued jobs. Scheduled
+counts those waiting for a future attempt. An absent consumer count means
+the inspector could not check Redis. Zero means it found no active consumer.
+The dashboard requests storage separately with `storage:read`.
+
+With `audit:export`, `GET /api/v1/audit-events` returns the latest 25 events,
+newest first. Each gives the time, action, outcome, actor ID and request ID.
+IDs are empty when unknown. For older events use [audit exports](file-exports.md#installation-audit).
+Staff cannot use either endpoint.
+
 #### Background jobs
 
 With an active Administrator identity and `settings:read`, `GET /api/v1/jobs`

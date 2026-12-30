@@ -414,6 +414,7 @@ test("offers only the screens that a role permits", async ({ page, request }) =>
     "Authentication",
     "Public Sharing",
     "Background Jobs",
+    "System Health",
   ]);
 });
 

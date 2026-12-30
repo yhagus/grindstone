@@ -73,3 +73,20 @@ func (s *Store) AuditEventsForExport(ctx context.Context, from, to string, limit
 	}
 	return events, nil
 }
+
+// RecentAuditEvents selects only the metadata shown on the health dashboard.
+func (s *Store) RecentAuditEvents(ctx context.Context) ([]biz.AuditEvent, error) {
+	var rows []auditEvent
+	if err := s.db.WithContext(ctx).Select("occurred_at, action, outcome, actor_id, request_id").
+		Order("occurred_at DESC, id DESC").Limit(25).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	events := make([]biz.AuditEvent, len(rows))
+	for i, row := range rows {
+		events[i] = biz.AuditEvent{
+			OccurredAt: row.OccurredAt, Action: biz.AuditAction(row.Action), Outcome: biz.AuditOutcome(row.Outcome),
+			AuditContext: biz.AuditContext{ActorID: valueOf(row.ActorID), RequestID: valueOf(row.RequestID)},
+		}
+	}
+	return events, nil
+}

@@ -258,6 +258,13 @@ Keep a copy of `.env` too, apart from the backup, because together they open eve
 
 ### Back up while people work
 
+For a release, use the same version when building the operator commands
+and the API and queue image. For example, `make build image APPLICATION_VERSION=1.0.0`
+sets the Go linker flag `-X grindstone/internal/version.Application=1.0.0`
+and the Docker build argument `APPLICATION_VERSION=1.0.0`. Both default to
+`dev` for a development checkout. Compare **System Health** with the version
+in the backup manifest before restoring.
+
 On a trusted operator host with PostgreSQL 18 client tools on PATH, run `make build` from the
 same release as the installation. Run the commands from that directory with its `migrations/`
 and `configs/`. The production API image has no `pg_dump`. For bundled services use an

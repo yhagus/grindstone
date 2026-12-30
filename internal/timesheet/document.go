@@ -64,6 +64,7 @@ type cell struct {
 	text    string
 	seconds int64
 	isHours bool
+	number  *float64
 }
 
 func (c cell) hours() float64 { return float64(c.seconds) / time.Hour.Seconds() }

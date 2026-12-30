@@ -298,6 +298,10 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 		maps.Copy(handlers, generator.Handlers())
 		exports := &biz.FileGenerator{Repo: store, Renderer: timesheet.Renderer{}, Files: objects, MaxRows: int(cfg.ExportMaxRows), Logger: logger}
 		handlers[biz.FileExportEvent] = exports.Handle
+		dispatchers = append(dispatchers, &biz.ReportScheduler{
+			Exports:  biz.FileExportUsecase{Repo: store, Outbox: outbox, Retention: time.Duration(cfg.ExportSeconds) * time.Second, Logger: logger},
+			Interval: time.Duration(cfg.RecurrenceDispatchIntervalSeconds) * time.Second,
+		})
 		files := &biz.FileCleanup{Repo: store, Files: objects, Logger: logger, Jobs: jobs,
 			OrphanAge: orphanAge(cfg)}
 		tasks.Reclaim, tasks.Sweep = files.Reclaim, files.Sweep

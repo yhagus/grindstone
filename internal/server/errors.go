@@ -32,6 +32,8 @@ var fieldFailures = []struct {
 	{biz.WorkspaceOwnerRequired, "ownerEmail", "Name the owner"},
 	{biz.UnknownFavorite, "favorites", "Unknown favorite"},
 	{biz.InvalidDashboardProject, "projectId", "Choose a project only for project dashboards"},
+	{biz.InvalidReportWeekday, "weekday", "Choose a weekday only for a weekly schedule"},
+	{biz.InvalidReportSource, "reportId", "Choose either a saved report or a dashboard and widget"},
 	{biz.InvalidWidget, "widgets", "Choose a saved report or a widget from this dashboard only once"},
 	{biz.UnknownMeasure, "measure", "Choose a report measure"},
 	{biz.UnexpectedReportCycle, "cycleId", "Leave the cycle empty for this measure"},

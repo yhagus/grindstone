@@ -3,32 +3,49 @@ import { useTimeoutFn } from "@vueuse/core";
 
 import type { components } from "~/generated/api";
 import { fileExportMessages } from "~/messages/fileExports";
+import { reportExportMessages } from "~/messages/reportExports";
 import { timesheetMessages } from "~/messages/timesheets";
 
 type FileExport = components["schemas"]["v1FileExportView"];
-const props = defineProps<{ source: "audit" | { workspaceId: string; query: WorkItemQuery } }>();
+const props = defineProps<{
+  source:
+    | "audit"
+    | { workspaceId: string; query: WorkItemQuery }
+    | { workspaceId: string; report: ReportExportSource };
+}>();
 
 const messages = useMessages(fileExportMessages);
+const reports = useMessages(reportExportMessages);
 const common = useMessages(timesheetMessages);
 const { formatDateTime } = useDates();
 const { describeApiError } = useApiErrorMessages();
 const { $api } = useNuxtApp();
-const format = ref<FileExport["format"]>("csv");
-const formats = { csv: "CSV", xlsx: "XLSX", json: "JSON" };
+const format = ref<Exclude<FileExport["format"], "pdf">>("csv");
+const itemFormats = { csv: "CSV", xlsx: "XLSX", json: "JSON" };
+const formats = { ...itemFormats, pdf: "PDF" };
 const titleId = useId();
 const from = ref("");
 const to = ref("");
-const options = computed(() => (props.source === "audit" ? { csv: "CSV", json: "JSON" } : formats));
+const options = computed(() =>
+  props.source === "audit" ? { csv: "CSV", json: "JSON" } : itemFormats,
+);
 const {
   state: files,
   failure,
   load,
   change,
 } = usePagedReading<FileExport[]>({
-  read(_shown, noteRequests) {
+  async read(_shown, noteRequests) {
     noteRequests(1);
     if (props.source === "audit") return unwrap($api.GET("/api/v1/audit-exports"));
     const path = { workspaceId: props.source.workspaceId };
+    if ("report" in props.source) {
+      const report = props.source.report;
+      const history = await unwrap(
+        $api.GET("/api/v1/workspaces/{workspaceId}/report-exports", { params: { path } }),
+      );
+      return history.filter((file) => hasReportSource(file, report));
+    }
     return unwrap(
       $api.GET("/api/v1/workspaces/{workspaceId}/work-item-exports", { params: { path } }),
     );
@@ -54,6 +71,7 @@ function explain(problem: unknown): string | undefined {
 }
 
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
+  if (props.source !== "audit" && "report" in props.source) return;
   const created =
     props.source === "audit"
       ? await unwrap(
@@ -77,6 +95,15 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
 
 async function download(exportId: string): Promise<void> {
   try {
+    if (props.source !== "audit" && "report" in props.source) {
+      const { url } = await unwrap(
+        $api.POST("/api/v1/workspaces/{workspaceId}/report-exports/{exportId}/download-link", {
+          params: { path: { workspaceId: props.source.workspaceId, exportId } },
+        }),
+      );
+      startDownload(url);
+      return;
+    }
     const { url } =
       props.source === "audit"
         ? await unwrap(
@@ -102,7 +129,13 @@ async function download(exportId: string): Promise<void> {
 
 <template>
   <section class="max-w-3xl space-y-4 text-sm" :aria-labelledby="titleId">
-    <form class="flex flex-wrap items-end gap-3" @submit.prevent="submit">
+    <ReportExportForm
+      v-if="source !== 'audit' && 'report' in source"
+      :workspace-id="source.workspaceId"
+      :report="source.report"
+      @created="load()"
+    />
+    <form v-else class="flex flex-wrap items-end gap-3" @submit.prevent="submit">
       <fieldset v-if="source === 'audit'" class="flex w-full flex-wrap gap-3">
         <legend class="mb-2 text-muted-foreground">{{ messages.dates }}</legend>
         <TextField v-model="from" type="date" :label="common.period.from" />
@@ -132,6 +165,9 @@ async function download(exportId: string): Promise<void> {
           <div class="flex items-center gap-2">
             <span class="font-medium">{{ formats[file.format] }}</span>
             <TimesheetExportMark :state="file.state" />
+            <span v-if="file.scheduleId" class="text-xs text-muted-foreground">{{
+              reports.scheduled
+            }}</span>
           </div>
           <p class="text-muted-foreground">
             {{ common.exports.requestedAt }}

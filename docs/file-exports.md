@@ -1,4 +1,4 @@
-# Work item and audit exports
+# Work item, report and audit exports
 
 ## Work items
 
@@ -9,6 +9,30 @@ The workspace permission `work_item.export` allows requesting files, reading you
 Every row has `key`, `title`, `status`, `createdAt` and `updatedAt`. A visible value adds the type, priority, start or due date, estimate, review link or assignee names. Custom columns use `custom.` followed by the field key. Identifiers stand for custom choices and references. Timestamps use UTC and calendar dates use YYYY-MM-DD. CSV has a UTF-8 byte order mark. Cells that a spreadsheet could interpret as formulas are escaped in CSV and written as text in XLSX.
 
 The API collection is `/api/v1/workspaces/{workspaceId}/work-item-exports`. POST a `format` of `csv`, `xlsx` or `json` and, optionally, the `projectId`, `folderId` or `listId`, `query`, `archived`, nested `filter`, `sorts`, `timeZone` and `myWork` of a work item query.
+
+## Reports and schedules
+
+Open a saved report in **Analytics** or a visible widget in **Reporting dashboards**, then choose **Export report**. Choose CSV, XLSX or PDF. **Once** creates a file now. **Daily** and **Weekly** create a schedule at a local time you choose. The dialog shows your schedules and recent files for that source. You can pause, resume or delete a schedule. A change to future runs leaves files already requested in your history.
+
+The workspace permission `work_item.export` applies to both work items and reports. A schedule runs as its owner. Sharing a widget never borrows the dashboard creator's access. A worker evaluates the report with current rights, including access to fields used for filtering or grouping and to other people's time. The file includes the report name, measure, dates, unit, total, summary and supporting rows. Durations are in seconds. The file omits the private query and its operands. Report files use the [timesheet writers](api.md#timesheets), including their spreadsheet and PDF text handling.
+
+The paths below follow `/api/v1/workspaces/{workspaceId}`. Specify a private `reportId` or both `dashboardId` and `widgetId` for a widget. A format is `csv`, `xlsx` or `pdf`.
+
+| Request | Result |
+| --- | --- |
+| `POST /report-exports` | Queue a `format` for the selected source. |
+| `GET /report-exports` | Your report files across this workspace, with source IDs and a `scheduleId` for scheduled files. |
+| `POST /report-exports/{exportId}/download-link` | A new signed link after a fresh access check. |
+| `POST /report-schedules` | Supply a source, `format`, `frequency` of `daily` or `weekly`, and `timeOfDay` in HH:MM. Only weekly schedules take a required lowercase `weekday` such as `monday`. |
+| `GET /report-schedules` | Your schedules in `schedules`, each with its time zone, `paused` state and, while running, `nextAt`. |
+| `PATCH /report-schedules/{scheduleId}` | Set `paused` to true to pause or false to resume from the next occurrence. |
+| `DELETE /report-schedules/{scheduleId}` | Stop future exports. |
+
+Up to 20 schedules per person and workspace use the account time zone at creation, otherwise the supplied device `timeZone`, then UTC. Each worker looks for due schedules every `RECURRENCE_DISPATCH_INTERVAL`. After downtime one run covers the missed dates. Advancing the schedule, creating its history entry and queuing generation commit together. Workers retry that same request. Loss of export permission pauses a due schedule. A run that loses source access fails with `ACCESS_LOST` and pauses its schedule. Removing a report, dashboard or widget removes the schedules that name it. Moving or resizing a widget leaves them in place.
+
+Before signing each link the server checks the source and evaluates the report again with current permissions. It uses the original generation time for relative dates and elapsed time. It compares a fingerprint of the result, including the identities behind its rows and groups. If rights or edits change the result, the link request returns 409 `EXPORT_OUTDATED`. Create a fresh file to see current data. The row limit applies separately to the summary and details.
+
+[Timesheets](api.md#timesheets) still use `timesheet.export` and their own CSV, XLSX and PDF history. A person with `page.view` downloads Markdown or PDF directly from `GET /pages/{pageId}/export?format=markdown` or `?format=pdf`. Pages have no stored export or signed link.
 
 ## Installation audit
 

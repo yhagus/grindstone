@@ -86,11 +86,17 @@ func (uc AnalyticsUsecase) Run(ctx context.Context, actor Actor, workspaceID str
 // EvaluateReport runs a definition within its caller's snapshot. Dashboards and
 // exports pass the person viewing the data, independently of who saved it.
 func EvaluateReport(ctx context.Context, r AnalyticsReader, actor Actor, workspaceID string, q AnalyticsQuery) (AnalyticsResult, error) {
+	return evaluateReportAt(ctx, r, actor, workspaceID, q, time.Now())
+}
+
+// A download uses the generation clock for relative filters, local dates and
+// elapsed times. The reader still supplies today's access and visible data.
+func evaluateReportAt(ctx context.Context, r AnalyticsReader, actor Actor, workspaceID string, q AnalyticsQuery, at time.Time) (AnalyticsResult, error) {
 	workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
 	if err != nil {
 		return AnalyticsResult{}, err
 	}
-	viewer, err := readQueryViewer(ctx, r, actor, workspace.ID, q.TimeZone, time.Now())
+	viewer, err := readQueryViewer(ctx, r, actor, workspace.ID, q.TimeZone, at)
 	if err != nil {
 		return AnalyticsResult{}, err
 	}

@@ -46,8 +46,10 @@ type FileExport struct {
 
 // ExportDefinition records the selection, never the result or the caller's grants.
 type ExportDefinition struct {
-	Query    WorkItemQuery
-	From, To string
+	ReportSource
+	ScheduleID string
+	Query      WorkItemQuery
+	From, To   string
 }
 
 // ExportedItem names the item and the fields the file disclosed at generation.
@@ -63,28 +65,33 @@ type ExportedItem struct {
 }
 
 type FileExportSnapshot interface {
-	WorkItemSnapshot
+	ReportSchedules(ctx context.Context, scope ExportScope) ([]ReportSchedule, error)
+	AnalyticsReader
 	clockReader
 	Profile(ctx context.Context, id string) (Profile, error)
 	AuditEventsForExport(ctx context.Context, from, to string, limit int) ([]AuditEvent, error)
 	FileExports(ctx context.Context, scope ExportScope, now time.Time) ([]FileExport, error)
 	FileExport(ctx context.Context, id string) (FileExport, error)
-	ExportContents(ctx context.Context, id string) ([]ExportedItem, error)
+	ExportContents(ctx context.Context, e FileExport) (ExportManifest, error)
 }
 
 type FileExportWriter interface {
 	FileExportSnapshot
 	OutboxWriter
 	InsertFileExport(ctx context.Context, e FileExport, keep int) error
+	InsertReportSchedule(ctx context.Context, schedule ReportSchedule) error
+	SetNextReport(ctx context.Context, schedule ReportSchedule) error
+	DeleteReportSchedule(ctx context.Context, scope ExportScope, id string) error
 }
 
 // FileExportRepo commits a request and its event together, serializing requests
 // by owner. Only a pending export can be completed or failed.
 type FileExportRepo interface {
+	DueReportSchedules(ctx context.Context, limit int) ([]ReportSchedule, error)
 	WithFileExportTransaction(ctx context.Context, userID string, fn func(FileExportWriter) error) error
 	WithFileExportSnapshot(context.Context, func(FileExportSnapshot) error) error
-	CompleteFileExport(ctx context.Context, e FileExport, contents []ExportedItem) (bool, error)
-	FailFileExport(ctx context.Context, id string, failure ExportFailure) error
+	CompleteFileExport(ctx context.Context, e FileExport, contents ExportManifest) (bool, error)
+	FailFileExport(ctx context.Context, file FileExport, failure ExportFailure) error
 }
 
 type FileExportUsecase struct {
@@ -112,7 +119,7 @@ func (scope ExportScope) authorize(ctx context.Context, r FileExportSnapshot, ac
 		}
 		return Forbidden
 	}
-	if scope.Kind != WorkItemFiles || actor.Identity != StaffIdentity {
+	if (scope.Kind != WorkItemFiles && scope.Kind != ReportFiles) || actor.Identity != StaffIdentity {
 		return Forbidden
 	}
 	if _, err := r.MemberWorkspace(ctx, scope.WorkspaceID, actor.UserID); err != nil {
@@ -127,13 +134,10 @@ func (uc FileExportUsecase) Request(ctx context.Context, actor Actor, e FileExpo
 	event := AuditEvent{Action: "work_item.export", TargetType: TargetWorkspace, TargetID: e.WorkspaceID, Details: map[string]any{"format": e.Format}}
 	if e.Kind == AuditFiles {
 		event.Action, event.TargetType, event.TargetID = "audit.export", TargetSettings, ""
+	} else if e.Kind == ReportFiles {
+		event.Action = "report.export"
 	}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	id, err := uuid.NewV7()
-	if err != nil {
-		return FileExport{}, err
-	}
-	e.ID, e.State = id.String(), ExportPending
 	err = uc.Repo.WithFileExportTransaction(ctx, actor.UserID, func(w FileExportWriter) error {
 		if err := e.authorize(ctx, w, actor); err != nil {
 			return err
@@ -145,38 +149,52 @@ func (uc FileExportUsecase) Request(ctx context.Context, actor Actor, e FileExpo
 		if err != nil {
 			return err
 		}
-		e.CreatedAt, e.ExpiresAt = now, now.Add(uc.Retention)
 		if e.Kind == AuditFiles {
 			if err := e.Definition.validatePeriod(); err != nil {
+				return err
+			}
+		} else if e.Kind == ReportFiles {
+			if _, err := e.Definition.ReportSource.evaluate(ctx, w, actor, e.WorkspaceID, now); err != nil {
 				return err
 			}
 		} else if _, _, err := e.selection(ctx, w, actor, now); err != nil {
 			return err
 		}
-		history, err := w.FileExports(ctx, e.ExportScope, now)
-		if err != nil {
-			return err
-		}
-		pending := 0
-		for _, old := range history {
-			if old.State == ExportPending && now.Sub(old.CreatedAt) < exportPatience {
-				pending++
-			}
-		}
-		if pending >= maxPendingExports {
-			return ExportLimit
-		}
-		if err := w.InsertFileExport(ctx, e, keptExports); err != nil {
-			return err
-		}
-		_, err = uc.Outbox.Record(ctx, w, OutboxMessage{Kind: FileExportEvent, Payload: []byte(e.ID), ExpiresAt: now.Add(exportPatience)})
-		return err
+		return uc.enqueue(ctx, w, &e, now)
 	})
 	if err != nil {
 		return FileExport{}, err
 	}
 	event.Details["export_id"] = e.ID
 	return e, nil
+}
+
+// enqueue shares retention, history and pending limits for immediate and scheduled work.
+func (uc FileExportUsecase) enqueue(ctx context.Context, w FileExportWriter, e *FileExport, now time.Time) error {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return err
+	}
+	e.ID, e.State = id.String(), ExportPending
+	e.CreatedAt, e.ExpiresAt = now, now.Add(uc.Retention)
+	history, err := w.FileExports(ctx, e.ExportScope, now)
+	if err != nil {
+		return err
+	}
+	pending := 0
+	for _, old := range history {
+		if old.State == ExportPending && now.Sub(old.CreatedAt) < exportPatience {
+			pending++
+		}
+	}
+	if pending >= maxPendingExports {
+		return ExportLimit
+	}
+	if err := w.InsertFileExport(ctx, *e, keptExports); err != nil {
+		return err
+	}
+	_, err = uc.Outbox.Record(ctx, w, OutboxMessage{Kind: FileExportEvent, Payload: []byte(e.ID), ExpiresAt: now.Add(exportPatience)})
+	return err
 }
 
 func (uc FileExportUsecase) History(ctx context.Context, actor Actor, scope ExportScope) (history []FileExport, err error) {
@@ -253,9 +271,16 @@ func (e FileExport) selection(ctx context.Context, r FileExportSnapshot, actor A
 }
 
 func (e FileExport) checkContents(ctx context.Context, r FileExportSnapshot, actor Actor) error {
-	contents, err := r.ExportContents(ctx, e.ID)
-	if err != nil || len(contents) == 0 {
+	manifest, err := r.ExportContents(ctx, e)
+	if err != nil {
 		return err
+	}
+	if e.Kind == ReportFiles {
+		return e.checkReport(ctx, r, actor, manifest.ReportDigest)
+	}
+	contents := manifest.Items
+	if len(contents) == 0 {
+		return nil
 	}
 	ids := make([]string, len(contents))
 	for i, item := range contents {
@@ -327,7 +352,14 @@ func selectionError(err error, refused Failure) error {
 	return err
 }
 
+// ExportManifest remembers what must still be visible before signing a link.
+type ExportManifest struct {
+	Items        []ExportedItem
+	ReportDigest string
+}
+
 type RecordRenderer interface {
+	Report(ctx context.Context, format string, report ReportDocument) ([]byte, error)
 	Records(ctx context.Context, format string, columns []string, rows []map[string]any) ([]byte, error)
 }
 
@@ -354,14 +386,15 @@ func (g *FileGenerator) Handle(ctx context.Context, event OutboxEvent) error {
 	}
 	record, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupCallTimeout)
 	defer cancel()
-	return errors.Join(err, g.Repo.FailFileExport(record, id, ExportNotGenerated))
+	return errors.Join(err, g.Repo.FailFileExport(record, FileExport{ID: id}, ExportNotGenerated))
 }
 
 func (g *FileGenerator) generate(ctx context.Context, id string) error {
 	var e FileExport
 	var columns []string
 	var rows []map[string]any
-	var contents []ExportedItem
+	var contents ExportManifest
+	var report ReportDocument
 	err := g.Repo.WithFileExportSnapshot(ctx, func(r FileExportSnapshot) error {
 		var err error
 		if e, err = r.FileExport(ctx, id); err != nil {
@@ -379,6 +412,9 @@ func (g *FileGenerator) generate(ctx context.Context, id string) error {
 			actor.Identity = AdministratorIdentity
 		}
 		if err := e.authorize(ctx, r, actor); err != nil {
+			if errors.Is(err, NotFound) {
+				return Forbidden
+			}
 			return err
 		}
 		e.GeneratedAt = &now
@@ -387,21 +423,40 @@ func (g *FileGenerator) generate(ctx context.Context, id string) error {
 			rows, err = e.auditRows(ctx, r, g.MaxRows)
 			return err
 		}
+		if e.Kind == ReportFiles {
+			report, err = e.Definition.ReportSource.evaluate(ctx, r, actor, e.WorkspaceID, now)
+			if errors.Is(err, NotFound) {
+				return Forbidden
+			}
+			if err != nil {
+				return err
+			}
+			if len(report.Result.Rows) > g.MaxRows || len(report.Result.Points) > g.MaxRows {
+				return errExportTooLarge
+			}
+			contents.ReportDigest, err = report.digest()
+			return err
+		}
 		columns = []string{"key", "title", "status", "createdAt", "updatedAt"}
-		rows, contents, err = e.workItems(ctx, r, actor, g.MaxRows)
+		rows, contents.Items, err = e.workItems(ctx, r, actor, g.MaxRows)
 		return err
 	})
 	switch {
 	case errors.Is(err, NotFound):
 		return nil
 	case errors.Is(err, Forbidden):
-		return g.Repo.FailFileExport(ctx, id, ExportAccessLost)
+		return g.Repo.FailFileExport(ctx, e, ExportAccessLost)
 	case errors.Is(err, errExportTooLarge):
-		return g.Repo.FailFileExport(ctx, id, ExportTooLarge)
+		return g.Repo.FailFileExport(ctx, e, ExportTooLarge)
 	case err != nil:
 		return err
 	}
-	body, err := g.Renderer.Records(ctx, e.Format, columns, rows)
+	var body []byte
+	if e.Kind == ReportFiles {
+		body, err = g.Renderer.Report(ctx, e.Format, report)
+	} else {
+		body, err = g.Renderer.Records(ctx, e.Format, columns, rows)
+	}
 	if err != nil {
 		return err
 	}

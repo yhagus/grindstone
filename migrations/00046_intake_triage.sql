@@ -15,7 +15,7 @@ CREATE TABLE triage_statuses (
 );
 -- A new workspace receives the same from biz.seedTriageStatuses.
 INSERT INTO triage_statuses (id, workspace_id, kind, name, color, position)
-SELECT uuidv7(), workspaces.id, seeded.kind, seeded.name, seeded.color, seeded.position
+SELECT gen_random_uuid(), workspaces.id, seeded.kind, seeded.name, seeded.color, seeded.position
 FROM workspaces CROSS JOIN (VALUES
     ('submitted', 'Submitted', '#0091ff', 0),
     ('under_review', 'Under Review', '#3451b2', 1),

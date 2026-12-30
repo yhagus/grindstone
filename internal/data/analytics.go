@@ -2,6 +2,10 @@ package data
 
 import (
 	"context"
+	"maps"
+	"slices"
+	"strings"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -21,11 +25,34 @@ func analyticsItems(db *gorm.DB, actor biz.Actor, workspaceID string, asked biz.
 	if err != nil {
 		return nil, err
 	}
-	q.access.NeedsFields = true
+	for _, field := range asked.RequiredFields {
+		if _, err := q.column(field); err != nil {
+			return nil, err
+		}
+	}
 	for _, apply := range configure {
 		apply(&q)
 	}
+	q.requireAnalyticsFields()
 	return q.matches(db, actor, workspaceID, where), nil
+}
+
+// A field can be enabled elsewhere and disabled on this list. Inactive
+// values must not count as missing or satisfy a negative condition.
+func (q *itemQuery) requireAnalyticsFields() {
+	q.access.NeedsFields = true
+	for _, arg := range slices.Sorted(maps.Keys(q.access.Args)) {
+		if !strings.HasPrefix(arg, "custom_") {
+			continue
+		}
+		if q.access.Where != "" {
+			q.access.Where += " AND "
+		}
+		q.access.Where += `(SELECT is_enabled FROM field_activations
+			WHERE project_id = record.project_id AND field_id = @` + arg + `
+			AND (list_id = record.list_id OR list_id IS NULL)
+			ORDER BY list_id NULLS LAST LIMIT 1)`
+	}
 }
 
 // AnalyticsPlaces bounds field choices by the records available to the caller in the
@@ -50,4 +77,24 @@ func (s *Store) AnalyticsPlaces(ctx context.Context, actor biz.Actor, workspaceI
 	var places []biz.AnalyticsPlace
 	err = visible.Select("DISTINCT item.scope_id, item.project_id, item.list_id, item.created, item.assigned").Scan(&places).Error
 	return places, err
+}
+
+// CreatedItems applies the date window to creation in the viewer's time zone.
+func (s *Store) CreatedItems(ctx context.Context, actor biz.Actor, workspaceID string, query biz.ResolvedQuery, from, before time.Time) ([]biz.ItemReference, error) {
+	db := s.db.WithContext(ctx)
+	visible, err := analyticsItems(db, actor, workspaceID, query, func(q *itemQuery) {
+		q.access.Open["title"] = "record.title"
+		q.access.Open["project_id"] = "record.project_id"
+		q.access.Open["created_at"] = "record.created_at"
+	})
+	if err != nil {
+		return nil, err
+	}
+	var rows []biz.ItemReference
+	err = visible.Where("item.created_at >= ? AND item.created_at < ?", from, before).
+		Joins("JOIN work_item_keys wk ON wk.item_id = item.id AND wk.is_current").
+		Joins("JOIN project_identifiers p ON p.project_id = item.project_id AND p.is_current").
+		Select("item.id, item.title, p.identifier || '-' || wk.number AS key").
+		Order("item.created_at, item.id").Scan(&rows).Error
+	return rows, err
 }

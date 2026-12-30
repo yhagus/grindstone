@@ -2248,7 +2248,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/analytics": {
       "post": {
-        "description": "Calculates burndown, burnup, scope_changes, velocity or throughput for a started cycle. Provide projectId and cycleId. The dates are inclusive in the viewer's time zone, up to 366 days. Each point comes with the work items behind it. Closed cycles use the effects at closure. Only records and filter fields visible to the caller count.",
+        "description": "Calculates count, flow or team measures, or a delivery measure for a started cycle. Only delivery measures take cycleId and require projectId. The dates are inclusive in the viewer's time zone, up to 366 days. Each point comes with the work items behind it. Closed cycles use the effects at closure. Only records and filter, grouping and segment fields visible to the caller count.",
         "operationId": "AnalyticsService_RunAnalytics",
         "responses": {
           "200": {
@@ -11390,6 +11390,147 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/reports": {
+      "get": {
+        "operationId": "AnalyticsService_ListReports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListReportsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AnalyticsService"
+        ]
+      },
+      "post": {
+        "description": "Saves a personal definition after checking the requested fields.",
+        "operationId": "AnalyticsService_CreateReport",
+        "responses": {
+          "201": {
+            "description": "The report was saved.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportSummary"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AnalyticsServiceCreateReportBody"
+            }
+          }
+        ],
+        "tags": [
+          "AnalyticsService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reports/{reportId}": {
+      "get": {
+        "description": "Checks access again and evaluates a personal report. A hidden field returns a validation error without the definition or results.",
+        "operationId": "AnalyticsService_GetReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AnalyticsService"
+        ]
+      },
+      "delete": {
+        "operationId": "AnalyticsService_DeleteReport",
+        "responses": {
+          "204": {
+            "description": "The report was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AnalyticsService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/roles": {
       "get": {
         "description": "Lists the roles of a workspace by name. Needs workspace.manage_roles or membership.invite in the whole workspace, or membership.assign_roles in any scope of it.",
@@ -17679,12 +17820,54 @@
         "value": {
           "type": "number",
           "format": "double"
+        },
+        "group": {
+          "type": "string"
+        },
+        "groupKey": {
+          "type": "string"
+        },
+        "breakdown": {
+          "type": "string"
+        },
+        "breakdownKey": {
+          "type": "string"
         }
       },
       "required": [
         "label",
         "segment",
-        "value"
+        "value",
+        "group",
+        "groupKey",
+        "breakdown",
+        "breakdownKey"
+      ]
+    },
+    "AnalyticsServiceCreateReportBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "presentation": {
+          "type": "string",
+          "enum": [
+            "table",
+            "bar",
+            "line",
+            "pie",
+            "number"
+          ]
+        },
+        "query": {
+          "$ref": "#/definitions/v1ReportQuery"
+        }
+      },
+      "required": [
+        "name",
+        "presentation",
+        "query"
       ]
     },
     "AnalyticsServiceRunAnalyticsBody": {
@@ -17713,6 +17896,12 @@
         },
         "filter": {
           "$ref": "#/definitions/v1WorkItemExpression"
+        },
+        "groupBy": {
+          "type": "string"
+        },
+        "segmentBy": {
+          "type": "string"
         }
       },
       "required": [
@@ -24969,6 +25158,12 @@
           "items": {
             "type": "string"
           }
+        },
+        "groupBy": {
+          "type": "string"
+        },
+        "segmentBy": {
+          "type": "string"
         }
       },
       "required": [
@@ -24981,7 +25176,9 @@
         "points",
         "rows",
         "filterFields",
-        "groupFields"
+        "groupFields",
+        "groupBy",
+        "segmentBy"
       ]
     },
     "v1AnalyticsResultRow": {
@@ -25015,9 +25212,21 @@
         },
         "carried": {
           "type": "boolean"
+        },
+        "group": {
+          "type": "string"
+        },
+        "groupKey": {
+          "type": "string"
+        },
+        "breakdown": {
+          "type": "string"
+        },
+        "breakdownKey": {
+          "type": "string"
         }
       },
-      "description": "A contribution to the point with this label and segment.",
+      "description": "The label, segment and both dimension keys identify the corresponding point.",
       "required": [
         "itemId",
         "key",
@@ -25027,7 +25236,11 @@
         "value",
         "at",
         "effect",
-        "carried"
+        "carried",
+        "group",
+        "groupKey",
+        "breakdown",
+        "breakdownKey"
       ]
     },
     "v1ApprovalPolicy": {
@@ -28992,6 +29205,21 @@
         "items"
       ]
     },
+    "v1ListReportsResponse": {
+      "type": "object",
+      "properties": {
+        "reports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportSummary"
+          }
+        }
+      },
+      "required": [
+        "reports"
+      ]
+    },
     "v1ListRolesResponse": {
       "type": "array",
       "items": {
@@ -32282,6 +32510,90 @@
         }
       },
       "description": "ReminderTarget names what a reminder is about. Without any member it is about nothing."
+    },
+    "v1ReportQuery": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "cycleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "from": {
+          "type": "string",
+          "description": "Inclusive dates in the viewer's time zone."
+        },
+        "to": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression"
+        },
+        "groupBy": {
+          "type": "string"
+        },
+        "segmentBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "measure"
+      ]
+    },
+    "v1ReportSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "presentation": {
+          "type": "string",
+          "enum": [
+            "table",
+            "bar",
+            "line",
+            "pie",
+            "number"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "presentation"
+      ]
+    },
+    "v1ReportView": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "$ref": "#/definitions/v1ReportSummary"
+        },
+        "query": {
+          "$ref": "#/definitions/v1ReportQuery"
+        },
+        "result": {
+          "$ref": "#/definitions/v1AnalyticsResult"
+        }
+      },
+      "required": [
+        "report",
+        "query",
+        "result"
+      ]
     },
     "v1ResendVerificationRequest": {
       "type": "object",

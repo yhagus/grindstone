@@ -97,8 +97,10 @@ type ResolvedQuery struct {
 	// Personal is set for a query of MyWork, which only finds what the viewer has a part in.
 	Personal bool
 	Sorts    []ResolvedSort
-	GroupBy  *QueryField
-	Group    *string
+	// RequiredFields excludes items lacking permission for any selected dimension.
+	RequiredFields []QueryField
+	GroupBy        *QueryField
+	Group          *string
 	// ReachedScopes are the IDs of the projects and folders whose names the viewer may know,
 	// with those of the lists and labels in them. The order must not tell any other name.
 	// They are missing when there is nothing to order.

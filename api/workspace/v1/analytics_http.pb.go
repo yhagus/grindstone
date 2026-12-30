@@ -17,15 +17,27 @@ var _ = new(context.Context)
 
 const _ = http.SupportPackageIsVersion3
 
+const OperationAnalyticsServiceCreateReport = "/api.workspace.v1.AnalyticsService/CreateReport"
+const OperationAnalyticsServiceDeleteReport = "/api.workspace.v1.AnalyticsService/DeleteReport"
+const OperationAnalyticsServiceGetReport = "/api.workspace.v1.AnalyticsService/GetReport"
+const OperationAnalyticsServiceListReports = "/api.workspace.v1.AnalyticsService/ListReports"
 const OperationAnalyticsServiceRunAnalytics = "/api.workspace.v1.AnalyticsService/RunAnalytics"
 
 type AnalyticsServiceHTTPServer interface {
+	CreateReport(context.Context, *CreateReportRequest) (*ReportSummary, error)
+	DeleteReport(context.Context, *DeleteReportRequest) (*DeleteReportResponse, error)
+	GetReport(context.Context, *GetReportRequest) (*ReportView, error)
+	ListReports(context.Context, *ListReportsRequest) (*ListReportsResponse, error)
 	RunAnalytics(context.Context, *RunAnalyticsRequest) (*AnalyticsResult, error)
 }
 
 func RegisterAnalyticsServiceHTTPServer(s *http.Server, srv AnalyticsServiceHTTPServer) {
 	r := s.Route("/")
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/analytics", _AnalyticsService_RunAnalytics0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/reports", _AnalyticsService_ListReports0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/reports", _AnalyticsService_CreateReport0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/reports/{report_id}", _AnalyticsService_GetReport0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/reports/{report_id}", _AnalyticsService_DeleteReport0_HTTP_Handler(srv))
 }
 
 func _AnalyticsService_RunAnalytics0_HTTP_Handler(srv AnalyticsServiceHTTPServer) func(ctx http.Context) error {
@@ -50,7 +62,99 @@ func _AnalyticsService_RunAnalytics0_HTTP_Handler(srv AnalyticsServiceHTTPServer
 	}
 }
 
+func _AnalyticsService_ListReports0_HTTP_Handler(srv AnalyticsServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListReportsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAnalyticsServiceListReports)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListReports(ctx, req.(*ListReportsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListReportsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AnalyticsService_CreateReport0_HTTP_Handler(srv AnalyticsServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CreateReportRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAnalyticsServiceCreateReport)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CreateReport(ctx, req.(*CreateReportRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ReportSummary)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AnalyticsService_GetReport0_HTTP_Handler(srv AnalyticsServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetReportRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAnalyticsServiceGetReport)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetReport(ctx, req.(*GetReportRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ReportView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AnalyticsService_DeleteReport0_HTTP_Handler(srv AnalyticsServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in DeleteReportRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAnalyticsServiceDeleteReport)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.DeleteReport(ctx, req.(*DeleteReportRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*DeleteReportResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 type AnalyticsServiceHTTPClient interface {
+	CreateReport(ctx context.Context, req *CreateReportRequest, opts ...http.CallOption) (rsp *ReportSummary, err error)
+	DeleteReport(ctx context.Context, req *DeleteReportRequest, opts ...http.CallOption) (rsp *DeleteReportResponse, err error)
+	GetReport(ctx context.Context, req *GetReportRequest, opts ...http.CallOption) (rsp *ReportView, err error)
+	ListReports(ctx context.Context, req *ListReportsRequest, opts ...http.CallOption) (rsp *ListReportsResponse, err error)
 	RunAnalytics(ctx context.Context, req *RunAnalyticsRequest, opts ...http.CallOption) (rsp *AnalyticsResult, err error)
 }
 
@@ -60,6 +164,71 @@ type AnalyticsServiceHTTPClientImpl struct {
 
 func NewAnalyticsServiceHTTPClient(client *http.Client) AnalyticsServiceHTTPClient {
 	return &AnalyticsServiceHTTPClientImpl{client}
+}
+
+func (c *AnalyticsServiceHTTPClientImpl) CreateReport(ctx context.Context, in *CreateReportRequest, opts ...http.CallOption) (*ReportSummary, error) {
+	var out ReportSummary
+	pattern := "/api/v1/workspaces/{workspace_id}/reports"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAnalyticsServiceCreateReport),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *AnalyticsServiceHTTPClientImpl) DeleteReport(ctx context.Context, in *DeleteReportRequest, opts ...http.CallOption) (*DeleteReportResponse, error) {
+	var out DeleteReportResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/reports/{report_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAnalyticsServiceDeleteReport),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *AnalyticsServiceHTTPClientImpl) GetReport(ctx context.Context, in *GetReportRequest, opts ...http.CallOption) (*ReportView, error) {
+	var out ReportView
+	pattern := "/api/v1/workspaces/{workspace_id}/reports/{report_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAnalyticsServiceGetReport),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *AnalyticsServiceHTTPClientImpl) ListReports(ctx context.Context, in *ListReportsRequest, opts ...http.CallOption) (*ListReportsResponse, error) {
+	var out ListReportsResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/reports"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAnalyticsServiceListReports),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 func (c *AnalyticsServiceHTTPClientImpl) RunAnalytics(ctx context.Context, in *RunAnalyticsRequest, opts ...http.CallOption) (*AnalyticsResult, error) {

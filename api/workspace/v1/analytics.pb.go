@@ -35,6 +35,8 @@ type RunAnalyticsRequest struct {
 	To            *string             `protobuf:"bytes,6,opt,name=to,proto3,oneof" json:"to,omitempty"`
 	TimeZone      *string             `protobuf:"bytes,7,opt,name=time_zone,json=timeZone,proto3,oneof" json:"time_zone,omitempty"`
 	Filter        *WorkItemExpression `protobuf:"bytes,8,opt,name=filter,proto3,oneof" json:"filter,omitempty"`
+	GroupBy       *string             `protobuf:"bytes,9,opt,name=group_by,json=groupBy,proto3,oneof" json:"group_by,omitempty"`
+	SegmentBy     *string             `protobuf:"bytes,10,opt,name=segment_by,json=segmentBy,proto3,oneof" json:"segment_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -125,6 +127,20 @@ func (x *RunAnalyticsRequest) GetFilter() *WorkItemExpression {
 	return nil
 }
 
+func (x *RunAnalyticsRequest) GetGroupBy() string {
+	if x != nil && x.GroupBy != nil {
+		return *x.GroupBy
+	}
+	return ""
+}
+
+func (x *RunAnalyticsRequest) GetSegmentBy() string {
+	if x != nil && x.SegmentBy != nil {
+		return *x.SegmentBy
+	}
+	return ""
+}
+
 type AnalyticsResult struct {
 	state   protoimpl.MessageState   `protogen:"open.v1"`
 	Measure string                   `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
@@ -138,6 +154,8 @@ type AnalyticsResult struct {
 	// Field keys available for this selection under the caller's current grants.
 	FilterFields  []string `protobuf:"bytes,9,rep,name=filter_fields,json=filterFields,proto3" json:"filter_fields,omitempty"`
 	GroupFields   []string `protobuf:"bytes,10,rep,name=group_fields,json=groupFields,proto3" json:"group_fields,omitempty"`
+	GroupBy       string   `protobuf:"bytes,11,opt,name=group_by,json=groupBy,proto3" json:"group_by,omitempty"`
+	SegmentBy     string   `protobuf:"bytes,12,opt,name=segment_by,json=segmentBy,proto3" json:"segment_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -242,18 +260,561 @@ func (x *AnalyticsResult) GetGroupFields() []string {
 	return nil
 }
 
+func (x *AnalyticsResult) GetGroupBy() string {
+	if x != nil {
+		return x.GroupBy
+	}
+	return ""
+}
+
+func (x *AnalyticsResult) GetSegmentBy() string {
+	if x != nil {
+		return x.SegmentBy
+	}
+	return ""
+}
+
+type ReportQuery struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Measure   string                 `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
+	ProjectId *string                `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
+	CycleId   *string                `protobuf:"bytes,3,opt,name=cycle_id,json=cycleId,proto3,oneof" json:"cycle_id,omitempty"`
+	// Inclusive dates in the viewer's time zone.
+	From          *string             `protobuf:"bytes,4,opt,name=from,proto3,oneof" json:"from,omitempty"`
+	To            *string             `protobuf:"bytes,5,opt,name=to,proto3,oneof" json:"to,omitempty"`
+	TimeZone      *string             `protobuf:"bytes,6,opt,name=time_zone,json=timeZone,proto3,oneof" json:"time_zone,omitempty"`
+	Filter        *WorkItemExpression `protobuf:"bytes,7,opt,name=filter,proto3,oneof" json:"filter,omitempty"`
+	GroupBy       *string             `protobuf:"bytes,8,opt,name=group_by,json=groupBy,proto3,oneof" json:"group_by,omitempty"`
+	SegmentBy     *string             `protobuf:"bytes,9,opt,name=segment_by,json=segmentBy,proto3,oneof" json:"segment_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportQuery) Reset() {
+	*x = ReportQuery{}
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportQuery) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportQuery) ProtoMessage() {}
+
+func (x *ReportQuery) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportQuery.ProtoReflect.Descriptor instead.
+func (*ReportQuery) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_analytics_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReportQuery) GetMeasure() string {
+	if x != nil {
+		return x.Measure
+	}
+	return ""
+}
+
+func (x *ReportQuery) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
+	}
+	return ""
+}
+
+func (x *ReportQuery) GetCycleId() string {
+	if x != nil && x.CycleId != nil {
+		return *x.CycleId
+	}
+	return ""
+}
+
+func (x *ReportQuery) GetFrom() string {
+	if x != nil && x.From != nil {
+		return *x.From
+	}
+	return ""
+}
+
+func (x *ReportQuery) GetTo() string {
+	if x != nil && x.To != nil {
+		return *x.To
+	}
+	return ""
+}
+
+func (x *ReportQuery) GetTimeZone() string {
+	if x != nil && x.TimeZone != nil {
+		return *x.TimeZone
+	}
+	return ""
+}
+
+func (x *ReportQuery) GetFilter() *WorkItemExpression {
+	if x != nil {
+		return x.Filter
+	}
+	return nil
+}
+
+func (x *ReportQuery) GetGroupBy() string {
+	if x != nil && x.GroupBy != nil {
+		return *x.GroupBy
+	}
+	return ""
+}
+
+func (x *ReportQuery) GetSegmentBy() string {
+	if x != nil && x.SegmentBy != nil {
+		return *x.SegmentBy
+	}
+	return ""
+}
+
+type ReportSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Presentation  string                 `protobuf:"bytes,3,opt,name=presentation,proto3" json:"presentation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportSummary) Reset() {
+	*x = ReportSummary{}
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportSummary) ProtoMessage() {}
+
+func (x *ReportSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportSummary.ProtoReflect.Descriptor instead.
+func (*ReportSummary) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_analytics_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ReportSummary) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReportSummary) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ReportSummary) GetPresentation() string {
+	if x != nil {
+		return x.Presentation
+	}
+	return ""
+}
+
+type ReportView struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Report        *ReportSummary         `protobuf:"bytes,1,opt,name=report,proto3" json:"report,omitempty"`
+	Query         *ReportQuery           `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	Result        *AnalyticsResult       `protobuf:"bytes,3,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportView) Reset() {
+	*x = ReportView{}
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportView) ProtoMessage() {}
+
+func (x *ReportView) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportView.ProtoReflect.Descriptor instead.
+func (*ReportView) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_analytics_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ReportView) GetReport() *ReportSummary {
+	if x != nil {
+		return x.Report
+	}
+	return nil
+}
+
+func (x *ReportView) GetQuery() *ReportQuery {
+	if x != nil {
+		return x.Query
+	}
+	return nil
+}
+
+func (x *ReportView) GetResult() *AnalyticsResult {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+type CreateReportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Presentation  string                 `protobuf:"bytes,3,opt,name=presentation,proto3" json:"presentation,omitempty"`
+	Query         *ReportQuery           `protobuf:"bytes,4,opt,name=query,proto3" json:"query,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateReportRequest) Reset() {
+	*x = CreateReportRequest{}
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateReportRequest) ProtoMessage() {}
+
+func (x *CreateReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateReportRequest.ProtoReflect.Descriptor instead.
+func (*CreateReportRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_analytics_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CreateReportRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *CreateReportRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateReportRequest) GetPresentation() string {
+	if x != nil {
+		return x.Presentation
+	}
+	return ""
+}
+
+func (x *CreateReportRequest) GetQuery() *ReportQuery {
+	if x != nil {
+		return x.Query
+	}
+	return nil
+}
+
+type ListReportsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReportsRequest) Reset() {
+	*x = ListReportsRequest{}
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReportsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReportsRequest) ProtoMessage() {}
+
+func (x *ListReportsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReportsRequest.ProtoReflect.Descriptor instead.
+func (*ListReportsRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_analytics_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListReportsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type ListReportsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reports       []*ReportSummary       `protobuf:"bytes,1,rep,name=reports,proto3" json:"reports,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReportsResponse) Reset() {
+	*x = ListReportsResponse{}
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReportsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReportsResponse) ProtoMessage() {}
+
+func (x *ListReportsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReportsResponse.ProtoReflect.Descriptor instead.
+func (*ListReportsResponse) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_analytics_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListReportsResponse) GetReports() []*ReportSummary {
+	if x != nil {
+		return x.Reports
+	}
+	return nil
+}
+
+type GetReportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ReportId      string                 `protobuf:"bytes,2,opt,name=report_id,json=reportId,proto3" json:"report_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReportRequest) Reset() {
+	*x = GetReportRequest{}
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReportRequest) ProtoMessage() {}
+
+func (x *GetReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReportRequest.ProtoReflect.Descriptor instead.
+func (*GetReportRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_analytics_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetReportRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *GetReportRequest) GetReportId() string {
+	if x != nil {
+		return x.ReportId
+	}
+	return ""
+}
+
+type DeleteReportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ReportId      string                 `protobuf:"bytes,2,opt,name=report_id,json=reportId,proto3" json:"report_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteReportRequest) Reset() {
+	*x = DeleteReportRequest{}
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteReportRequest) ProtoMessage() {}
+
+func (x *DeleteReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteReportRequest.ProtoReflect.Descriptor instead.
+func (*DeleteReportRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_analytics_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *DeleteReportRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *DeleteReportRequest) GetReportId() string {
+	if x != nil {
+		return x.ReportId
+	}
+	return ""
+}
+
+type DeleteReportResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteReportResponse) Reset() {
+	*x = DeleteReportResponse{}
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteReportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteReportResponse) ProtoMessage() {}
+
+func (x *DeleteReportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteReportResponse.ProtoReflect.Descriptor instead.
+func (*DeleteReportResponse) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_analytics_proto_rawDescGZIP(), []int{10}
+}
+
 type AnalyticsResult_Point struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Label         string                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
 	Segment       string                 `protobuf:"bytes,2,opt,name=segment,proto3" json:"segment,omitempty"`
 	Value         float64                `protobuf:"fixed64,3,opt,name=value,proto3" json:"value,omitempty"`
+	Group         string                 `protobuf:"bytes,4,opt,name=group,proto3" json:"group,omitempty"`
+	GroupKey      string                 `protobuf:"bytes,5,opt,name=group_key,json=groupKey,proto3" json:"group_key,omitempty"`
+	Breakdown     string                 `protobuf:"bytes,6,opt,name=breakdown,proto3" json:"breakdown,omitempty"`
+	BreakdownKey  string                 `protobuf:"bytes,7,opt,name=breakdown_key,json=breakdownKey,proto3" json:"breakdown_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AnalyticsResult_Point) Reset() {
 	*x = AnalyticsResult_Point{}
-	mi := &file_api_workspace_v1_analytics_proto_msgTypes[2]
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -265,7 +826,7 @@ func (x *AnalyticsResult_Point) String() string {
 func (*AnalyticsResult_Point) ProtoMessage() {}
 
 func (x *AnalyticsResult_Point) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_analytics_proto_msgTypes[2]
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -302,7 +863,35 @@ func (x *AnalyticsResult_Point) GetValue() float64 {
 	return 0
 }
 
-// A contribution to the point with this label and segment.
+func (x *AnalyticsResult_Point) GetGroup() string {
+	if x != nil {
+		return x.Group
+	}
+	return ""
+}
+
+func (x *AnalyticsResult_Point) GetGroupKey() string {
+	if x != nil {
+		return x.GroupKey
+	}
+	return ""
+}
+
+func (x *AnalyticsResult_Point) GetBreakdown() string {
+	if x != nil {
+		return x.Breakdown
+	}
+	return ""
+}
+
+func (x *AnalyticsResult_Point) GetBreakdownKey() string {
+	if x != nil {
+		return x.BreakdownKey
+	}
+	return ""
+}
+
+// The label, segment and both dimension keys identify the corresponding point.
 type AnalyticsResult_Row struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ItemId        string                 `protobuf:"bytes,1,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
@@ -314,13 +903,17 @@ type AnalyticsResult_Row struct {
 	At            string                 `protobuf:"bytes,7,opt,name=at,proto3" json:"at,omitempty"`
 	Effect        string                 `protobuf:"bytes,8,opt,name=effect,proto3" json:"effect,omitempty"`
 	Carried       bool                   `protobuf:"varint,9,opt,name=carried,proto3" json:"carried,omitempty"`
+	Group         string                 `protobuf:"bytes,10,opt,name=group,proto3" json:"group,omitempty"`
+	GroupKey      string                 `protobuf:"bytes,11,opt,name=group_key,json=groupKey,proto3" json:"group_key,omitempty"`
+	Breakdown     string                 `protobuf:"bytes,12,opt,name=breakdown,proto3" json:"breakdown,omitempty"`
+	BreakdownKey  string                 `protobuf:"bytes,13,opt,name=breakdown_key,json=breakdownKey,proto3" json:"breakdown_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AnalyticsResult_Row) Reset() {
 	*x = AnalyticsResult_Row{}
-	mi := &file_api_workspace_v1_analytics_proto_msgTypes[3]
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -332,7 +925,7 @@ func (x *AnalyticsResult_Row) String() string {
 func (*AnalyticsResult_Row) ProtoMessage() {}
 
 func (x *AnalyticsResult_Row) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_analytics_proto_msgTypes[3]
+	mi := &file_api_workspace_v1_analytics_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -411,11 +1004,39 @@ func (x *AnalyticsResult_Row) GetCarried() bool {
 	return false
 }
 
+func (x *AnalyticsResult_Row) GetGroup() string {
+	if x != nil {
+		return x.Group
+	}
+	return ""
+}
+
+func (x *AnalyticsResult_Row) GetGroupKey() string {
+	if x != nil {
+		return x.GroupKey
+	}
+	return ""
+}
+
+func (x *AnalyticsResult_Row) GetBreakdown() string {
+	if x != nil {
+		return x.Breakdown
+	}
+	return ""
+}
+
+func (x *AnalyticsResult_Row) GetBreakdownKey() string {
+	if x != nil {
+		return x.BreakdownKey
+	}
+	return ""
+}
+
 var File_api_workspace_v1_analytics_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_analytics_proto_rawDesc = "" +
 	"\n" +
-	" api/workspace/v1/analytics.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\xd7\x03\n" +
+	" api/workspace/v1/analytics.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a+api/workspace/v1/work_item_expression.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\xb7\x04\n" +
 	"\x13RunAnalyticsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12!\n" +
 	"\ameasure\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\ameasure\x12,\n" +
@@ -425,14 +1046,20 @@ const file_api_workspace_v1_analytics_proto_rawDesc = "" +
 	"\x04from\x18\x05 \x01(\tH\x02R\x04from\x88\x01\x01\x12\x13\n" +
 	"\x02to\x18\x06 \x01(\tH\x03R\x02to\x88\x01\x01\x12l\n" +
 	"\ttime_zone\x18\a \x01(\tBJ\xbaHGrE\x18@21^([A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*)?$Z\x05LocalZ\aFactoryH\x04R\btimeZone\x88\x01\x01\x12A\n" +
-	"\x06filter\x18\b \x01(\v2$.api.workspace.v1.WorkItemExpressionH\x05R\x06filter\x88\x01\x01B\r\n" +
+	"\x06filter\x18\b \x01(\v2$.api.workspace.v1.WorkItemExpressionH\x05R\x06filter\x88\x01\x01\x12\x1e\n" +
+	"\bgroup_by\x18\t \x01(\tH\x06R\agroupBy\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"segment_by\x18\n" +
+	" \x01(\tH\aR\tsegmentBy\x88\x01\x01B\r\n" +
 	"\v_project_idB\v\n" +
 	"\t_cycle_idB\a\n" +
 	"\x05_fromB\x05\n" +
 	"\x03_toB\f\n" +
 	"\n" +
 	"_time_zoneB\t\n" +
-	"\a_filter\"\xf5\x04\n" +
+	"\a_filterB\v\n" +
+	"\t_group_byB\r\n" +
+	"\v_segment_by\"\x9c\a\n" +
 	"\x0fAnalyticsResult\x12\x18\n" +
 	"\ameasure\x18\x01 \x01(\tR\ameasure\x12\x12\n" +
 	"\x04unit\x18\x02 \x01(\tR\x04unit\x12\x12\n" +
@@ -444,11 +1071,18 @@ const file_api_workspace_v1_analytics_proto_rawDesc = "" +
 	"\x04rows\x18\b \x03(\v2%.api.workspace.v1.AnalyticsResult.RowR\x04rows\x12#\n" +
 	"\rfilter_fields\x18\t \x03(\tR\ffilterFields\x12!\n" +
 	"\fgroup_fields\x18\n" +
-	" \x03(\tR\vgroupFields\x1aM\n" +
+	" \x03(\tR\vgroupFields\x12\x19\n" +
+	"\bgroup_by\x18\v \x01(\tR\agroupBy\x12\x1d\n" +
+	"\n" +
+	"segment_by\x18\f \x01(\tR\tsegmentBy\x1a\xc3\x01\n" +
 	"\x05Point\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x18\n" +
 	"\asegment\x18\x02 \x01(\tR\asegment\x12\x14\n" +
-	"\x05value\x18\x03 \x01(\x01R\x05value\x1a\xce\x01\n" +
+	"\x05value\x18\x03 \x01(\x01R\x05value\x12\x14\n" +
+	"\x05group\x18\x04 \x01(\tR\x05group\x12\x1b\n" +
+	"\tgroup_key\x18\x05 \x01(\tR\bgroupKey\x12\x1c\n" +
+	"\tbreakdown\x18\x06 \x01(\tR\tbreakdown\x12#\n" +
+	"\rbreakdown_key\x18\a \x01(\tR\fbreakdownKey\x1a\xc4\x02\n" +
 	"\x03Row\x12\x17\n" +
 	"\aitem_id\x18\x01 \x01(\tR\x06itemId\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
@@ -458,9 +1092,65 @@ const file_api_workspace_v1_analytics_proto_rawDesc = "" +
 	"\x05value\x18\x06 \x01(\x01R\x05value\x12\x0e\n" +
 	"\x02at\x18\a \x01(\tR\x02at\x12\x16\n" +
 	"\x06effect\x18\b \x01(\tR\x06effect\x12\x18\n" +
-	"\acarried\x18\t \x01(\bR\acarried2\xab\x01\n" +
+	"\acarried\x18\t \x01(\bR\acarried\x12\x14\n" +
+	"\x05group\x18\n" +
+	" \x01(\tR\x05group\x12\x1b\n" +
+	"\tgroup_key\x18\v \x01(\tR\bgroupKey\x12\x1c\n" +
+	"\tbreakdown\x18\f \x01(\tR\tbreakdown\x12#\n" +
+	"\rbreakdown_key\x18\r \x01(\tR\fbreakdownKey\"\x8c\x04\n" +
+	"\vReportQuery\x12!\n" +
+	"\ameasure\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\ameasure\x12,\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\tprojectId\x88\x01\x01\x12(\n" +
+	"\bcycle_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x01R\acycleId\x88\x01\x01\x12\x17\n" +
+	"\x04from\x18\x04 \x01(\tH\x02R\x04from\x88\x01\x01\x12\x13\n" +
+	"\x02to\x18\x05 \x01(\tH\x03R\x02to\x88\x01\x01\x12l\n" +
+	"\ttime_zone\x18\x06 \x01(\tBJ\xbaHGrE\x18@21^([A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*)?$Z\x05LocalZ\aFactoryH\x04R\btimeZone\x88\x01\x01\x12A\n" +
+	"\x06filter\x18\a \x01(\v2$.api.workspace.v1.WorkItemExpressionH\x05R\x06filter\x88\x01\x01\x12\x1e\n" +
+	"\bgroup_by\x18\b \x01(\tH\x06R\agroupBy\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"segment_by\x18\t \x01(\tH\aR\tsegmentBy\x88\x01\x01B\r\n" +
+	"\v_project_idB\v\n" +
+	"\t_cycle_idB\a\n" +
+	"\x05_fromB\x05\n" +
+	"\x03_toB\f\n" +
+	"\n" +
+	"_time_zoneB\t\n" +
+	"\a_filterB\v\n" +
+	"\t_group_byB\r\n" +
+	"\v_segment_by\"W\n" +
+	"\rReportSummary\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\"\n" +
+	"\fpresentation\x18\x03 \x01(\tR\fpresentation\"\xb5\x01\n" +
+	"\n" +
+	"ReportView\x127\n" +
+	"\x06report\x18\x01 \x01(\v2\x1f.api.workspace.v1.ReportSummaryR\x06report\x123\n" +
+	"\x05query\x18\x02 \x01(\v2\x1d.api.workspace.v1.ReportQueryR\x05query\x129\n" +
+	"\x06result\x18\x03 \x01(\v2!.api.workspace.v1.AnalyticsResultR\x06result\"\xea\x01\n" +
+	"\x13CreateReportRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12)\n" +
+	"\x04name\x18\x02 \x01(\tB\x15\xbaH\x12r\x10\x10\x01\x18d2\n" +
+	"^[^\\x00]*$R\x04name\x12H\n" +
+	"\fpresentation\x18\x03 \x01(\tB$\xbaH!r\x1fR\x05tableR\x03barR\x04lineR\x03pieR\x06numberR\fpresentation\x12;\n" +
+	"\x05query\x18\x04 \x01(\v2\x1d.api.workspace.v1.ReportQueryB\x06\xbaH\x03\xc8\x01\x01R\x05query\"7\n" +
+	"\x12ListReportsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"P\n" +
+	"\x13ListReportsResponse\x129\n" +
+	"\areports\x18\x01 \x03(\v2\x1f.api.workspace.v1.ReportSummaryR\areports\"R\n" +
+	"\x10GetReportRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
+	"\treport_id\x18\x02 \x01(\tR\breportId\"U\n" +
+	"\x13DeleteReportRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
+	"\treport_id\x18\x02 \x01(\tR\breportId\"\x16\n" +
+	"\x14DeleteReportResponse2\x90\x06\n" +
 	"\x10AnalyticsService\x12\x96\x01\n" +
-	"\fRunAnalytics\x12%.api.workspace.v1.RunAnalyticsRequest\x1a!.api.workspace.v1.AnalyticsResult\"<\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x020:\x01*\"+/api/v1/workspaces/{workspace_id}/analyticsB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
+	"\fRunAnalytics\x12%.api.workspace.v1.RunAnalyticsRequest\x1a!.api.workspace.v1.AnalyticsResult\"<\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x020:\x01*\"+/api/v1/workspaces/{workspace_id}/analytics\x12\x93\x01\n" +
+	"\vListReports\x12$.api.workspace.v1.ListReportsRequest\x1a%.api.workspace.v1.ListReportsResponse\"7\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02+\x12)/api/v1/workspaces/{workspace_id}/reports\x12\x92\x01\n" +
+	"\fCreateReport\x12%.api.workspace.v1.CreateReportRequest\x1a\x1f.api.workspace.v1.ReportSummary\":\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02.:\x01*\")/api/v1/workspaces/{workspace_id}/reports\x12\x92\x01\n" +
+	"\tGetReport\x12\".api.workspace.v1.GetReportRequest\x1a\x1c.api.workspace.v1.ReportView\"C\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x027\x125/api/v1/workspaces/{workspace_id}/reports/{report_id}\x12\xa2\x01\n" +
+	"\fDeleteReport\x12%.api.workspace.v1.DeleteReportRequest\x1a&.api.workspace.v1.DeleteReportResponse\"C\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x027*5/api/v1/workspaces/{workspace_id}/reports/{report_id}B\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
 var (
 	file_api_workspace_v1_analytics_proto_rawDescOnce sync.Once
@@ -474,25 +1164,48 @@ func file_api_workspace_v1_analytics_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_analytics_proto_rawDescData
 }
 
-var file_api_workspace_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_api_workspace_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_api_workspace_v1_analytics_proto_goTypes = []any{
 	(*RunAnalyticsRequest)(nil),   // 0: api.workspace.v1.RunAnalyticsRequest
 	(*AnalyticsResult)(nil),       // 1: api.workspace.v1.AnalyticsResult
-	(*AnalyticsResult_Point)(nil), // 2: api.workspace.v1.AnalyticsResult.Point
-	(*AnalyticsResult_Row)(nil),   // 3: api.workspace.v1.AnalyticsResult.Row
-	(*WorkItemExpression)(nil),    // 4: api.workspace.v1.WorkItemExpression
+	(*ReportQuery)(nil),           // 2: api.workspace.v1.ReportQuery
+	(*ReportSummary)(nil),         // 3: api.workspace.v1.ReportSummary
+	(*ReportView)(nil),            // 4: api.workspace.v1.ReportView
+	(*CreateReportRequest)(nil),   // 5: api.workspace.v1.CreateReportRequest
+	(*ListReportsRequest)(nil),    // 6: api.workspace.v1.ListReportsRequest
+	(*ListReportsResponse)(nil),   // 7: api.workspace.v1.ListReportsResponse
+	(*GetReportRequest)(nil),      // 8: api.workspace.v1.GetReportRequest
+	(*DeleteReportRequest)(nil),   // 9: api.workspace.v1.DeleteReportRequest
+	(*DeleteReportResponse)(nil),  // 10: api.workspace.v1.DeleteReportResponse
+	(*AnalyticsResult_Point)(nil), // 11: api.workspace.v1.AnalyticsResult.Point
+	(*AnalyticsResult_Row)(nil),   // 12: api.workspace.v1.AnalyticsResult.Row
+	(*WorkItemExpression)(nil),    // 13: api.workspace.v1.WorkItemExpression
 }
 var file_api_workspace_v1_analytics_proto_depIdxs = []int32{
-	4, // 0: api.workspace.v1.RunAnalyticsRequest.filter:type_name -> api.workspace.v1.WorkItemExpression
-	2, // 1: api.workspace.v1.AnalyticsResult.points:type_name -> api.workspace.v1.AnalyticsResult.Point
-	3, // 2: api.workspace.v1.AnalyticsResult.rows:type_name -> api.workspace.v1.AnalyticsResult.Row
-	0, // 3: api.workspace.v1.AnalyticsService.RunAnalytics:input_type -> api.workspace.v1.RunAnalyticsRequest
-	1, // 4: api.workspace.v1.AnalyticsService.RunAnalytics:output_type -> api.workspace.v1.AnalyticsResult
-	4, // [4:5] is the sub-list for method output_type
-	3, // [3:4] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	13, // 0: api.workspace.v1.RunAnalyticsRequest.filter:type_name -> api.workspace.v1.WorkItemExpression
+	11, // 1: api.workspace.v1.AnalyticsResult.points:type_name -> api.workspace.v1.AnalyticsResult.Point
+	12, // 2: api.workspace.v1.AnalyticsResult.rows:type_name -> api.workspace.v1.AnalyticsResult.Row
+	13, // 3: api.workspace.v1.ReportQuery.filter:type_name -> api.workspace.v1.WorkItemExpression
+	3,  // 4: api.workspace.v1.ReportView.report:type_name -> api.workspace.v1.ReportSummary
+	2,  // 5: api.workspace.v1.ReportView.query:type_name -> api.workspace.v1.ReportQuery
+	1,  // 6: api.workspace.v1.ReportView.result:type_name -> api.workspace.v1.AnalyticsResult
+	2,  // 7: api.workspace.v1.CreateReportRequest.query:type_name -> api.workspace.v1.ReportQuery
+	3,  // 8: api.workspace.v1.ListReportsResponse.reports:type_name -> api.workspace.v1.ReportSummary
+	0,  // 9: api.workspace.v1.AnalyticsService.RunAnalytics:input_type -> api.workspace.v1.RunAnalyticsRequest
+	6,  // 10: api.workspace.v1.AnalyticsService.ListReports:input_type -> api.workspace.v1.ListReportsRequest
+	5,  // 11: api.workspace.v1.AnalyticsService.CreateReport:input_type -> api.workspace.v1.CreateReportRequest
+	8,  // 12: api.workspace.v1.AnalyticsService.GetReport:input_type -> api.workspace.v1.GetReportRequest
+	9,  // 13: api.workspace.v1.AnalyticsService.DeleteReport:input_type -> api.workspace.v1.DeleteReportRequest
+	1,  // 14: api.workspace.v1.AnalyticsService.RunAnalytics:output_type -> api.workspace.v1.AnalyticsResult
+	7,  // 15: api.workspace.v1.AnalyticsService.ListReports:output_type -> api.workspace.v1.ListReportsResponse
+	3,  // 16: api.workspace.v1.AnalyticsService.CreateReport:output_type -> api.workspace.v1.ReportSummary
+	4,  // 17: api.workspace.v1.AnalyticsService.GetReport:output_type -> api.workspace.v1.ReportView
+	10, // 18: api.workspace.v1.AnalyticsService.DeleteReport:output_type -> api.workspace.v1.DeleteReportResponse
+	14, // [14:19] is the sub-list for method output_type
+	9,  // [9:14] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_analytics_proto_init() }
@@ -502,13 +1215,14 @@ func file_api_workspace_v1_analytics_proto_init() {
 	}
 	file_api_workspace_v1_work_item_expression_proto_init()
 	file_api_workspace_v1_analytics_proto_msgTypes[0].OneofWrappers = []any{}
+	file_api_workspace_v1_analytics_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_analytics_proto_rawDesc), len(file_api_workspace_v1_analytics_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

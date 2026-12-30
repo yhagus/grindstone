@@ -185,7 +185,7 @@ var tableEffects = map[string]tableEffect{
 	"page_templates": noEffect, "page_template_attachments": noEffect,
 
 	// Only the reader has these.
-	"page_visits": noEffect,
+	"page_visits": noEffect, "saved_reports": noEffect,
 
 	"pages": pageEffect, "page_people": pageEffect,
 	// notePublication describes these.

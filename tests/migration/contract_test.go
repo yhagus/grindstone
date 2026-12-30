@@ -176,7 +176,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -354,6 +354,32 @@ var (
 	})
 	newFieldConfig = *object(map[string]shape{
 		"options?": arrayOf(*object(map[string]shape{"id?": id, "name": text, "color": text})), "currency?": text, "decimals?": integer, "min?": text, "max?": text,
+	})
+	attachmentRule        = oneOf("none", "optional", "required")
+	askedType             = oneOf("text", "long_text", "url", "email", "number", "currency", "percentage", "date", "date_time", "checkbox", "select", "multi_select")
+	intakeDestinationView = *object(map[string]shape{"id?": id, "name": text})
+	intakeFormView        = object(map[string]shape{
+		"id": id, "name": text, "description": text, "destination?": intakeDestinationView, "attachments": attachmentRule, "isOpen": boolean, "archivedAt?": instant,
+		"createdAt": instant, "updatedAt": instant,
+		"questions": arrayOf(*object(map[string]shape{
+			"id": id, "fieldId?": id, "type": askedType, "config": customFieldView.fields["config"], "label": text, "help": text, "isRequired": boolean,
+			"defaultValue": anyValue, "isAsked": boolean,
+		})),
+	})
+	newIntakeQuestions = arrayOf(*object(map[string]shape{
+		"id?": id, "type?": oneOf("text", "long_text", "select", "number", "date"), "config?": newFieldConfig, "fieldId?": id, "label": text, "help?": text,
+		"isRequired?": boolean, "defaultValue?": anyValue,
+	}))
+	intakeRequestSummary = object(map[string]shape{
+		"id": id, "projectId": id, "title": text, "form": *object(map[string]shape{"id": id, "name": text}), "destination?": intakeDestinationView,
+		"submittedBy?": *object(map[string]shape{"id": id, "name": text}), "submittedAt?": instant,
+	})
+	intakeRequestView = object(map[string]shape{
+		"id": id, "projectId": id, "title": text, "form": *object(map[string]shape{"id": id, "name": text}), "destination?": intakeDestinationView,
+		"submittedBy?": *object(map[string]shape{"id": id, "name": text}), "submittedAt?": instant, "attachments": attachmentRule,
+		"answers": arrayOf(*object(map[string]shape{
+			"questionId": id, "fieldId?": id, "type": askedType, "config": customFieldView.fields["config"], "label": text, "help": text, "isRequired": boolean, "value": anyValue,
+		})),
 	})
 	fieldConfigurationView = object(map[string]shape{
 		"revision": text,
@@ -682,6 +708,7 @@ var (
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
+			"INTAKE_FORM_CHANGED", "INTAKE_FORM_ARCHIVED", "INTAKE_DESTINATION_UNAVAILABLE", "INTAKE_ATTACHMENT_REQUIRED",
 			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
 			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED", "RECURRING_WORK_ITEM_CHANGED", "RECURRING_WORK_ITEM_PAUSED", "TIMESHEET_TOO_LARGE", "TIMESHEET_EXPORT_LIMIT", "TIMESHEET_EXPORT_NOT_READY", "TIMESHEET_EXPORT_OUTDATED",
 			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED", "AUTOMATION_RULE_CHANGED", "APPROVAL_CHANGED", "APPROVAL_OPEN", "APPROVAL_STEP_NOT_OPEN", "APPROVAL_ALREADY_DECIDED", "APPROVAL_OUT_OF_REACH", "APPROVAL_ALREADY_MET",
@@ -1096,6 +1123,29 @@ var operations = map[string]operation{
 	"ModuleService_AddModuleItems": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/items", status: 200, reply: moduleView,
 		request: object(map[string]shape{"itemIds": arrayOf(id)})},
 	"ModuleService_RemoveModuleItem": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/modules/{moduleId}/items/{itemId}", status: 204},
+	"IntakeFormService_ListIntakeForms": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms", status: 200, reply: new(arrayOf(*intakeFormView)),
+		query: map[string]shape{"archived": boolean}},
+	"IntakeFormService_CreateIntakeForm": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms", status: 201, reply: intakeFormView,
+		request: object(map[string]shape{"name": text, "description?": text, "listId": id, "questions?": newIntakeQuestions, "attachments?": attachmentRule})},
+	"IntakeFormService_GetIntakeForm": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}", status: 200, reply: intakeFormView},
+	"IntakeFormService_UpdateIntakeForm": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}", status: 200, reply: intakeFormView,
+		request: object(map[string]shape{"updatedAt": instant, "name?": text, "description?": text, "listId?": id, "questions?": newIntakeQuestions, "attachments?": attachmentRule})},
+	"IntakeFormService_ArchiveIntakeForm":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/archive", status: 200, reply: intakeFormView, request: revision},
+	"IntakeFormService_UnarchiveIntakeForm": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/unarchive", status: 200, reply: intakeFormView, request: revision},
+	"IntakeRequestService_CreateIntakeRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/requests", status: 201, reply: intakeRequestView,
+		request: object(map[string]shape{"requestKey": id, "title": text, "answers?": mapOf(anyValue), "withAttachments?": boolean})},
+	"IntakeRequestService_SubmitIntakeRequest": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/submit", status: 200, reply: intakeRequestView},
+	"IntakeRequestService_ListIntakeRequests": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-requests", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*intakeRequestSummary), "total": integer, "page": integer, "limit": integer}),
+		query: map[string]shape{"formId": id, "mine": boolean, "page": integer, "limit": integer}},
+	"IntakeRequestService_GetIntakeRequest":         {method: "GET", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}", status: 200, reply: intakeRequestView},
+	"IntakeAttachmentService_ListIntakeAttachments": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments", status: 200, reply: attachmentsView},
+	"IntakeAttachmentService_CreateIntakeAttachment": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments", status: 201, reply: attachmentUpload,
+		request: object(map[string]shape{"name": text, "contentType": text, "sizeBytes": integer})},
+	"IntakeAttachmentService_ConfirmIntakeAttachment":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}/confirmation", status: 200, reply: attachmentView},
+	"IntakeAttachmentService_RenewIntakeUploadLink":    {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}/upload-link", status: 200, reply: attachmentUpload},
+	"IntakeAttachmentService_CancelIntakeUpload":       {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}", status: 204},
+	"IntakeAttachmentService_CreateIntakeDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}/download-link", status: 200, reply: attachmentDownload},
 	"ProjectWorkItemService_CreateLabel": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/labels", status: 201, reply: labelView,
 		request: object(map[string]shape{"name": text, "color": text})},
 	"ProjectWorkItemService_UpdateLabel": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/labels/{labelId}", status: 200, reply: labelView,
@@ -2195,6 +2245,50 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "ModuleService_RemoveModuleItem", ungrouping, 404, "NOT_FOUND")
 	c.ok(t, "ModuleService_DeleteModule", request{token: owner, params: paymentsID})
 	c.fail(t, "ModuleService_GetModule", request{token: owner, params: paymentsID}, 404, "NOT_FOUND")
+
+	// Forms and requests, with a file and an answer of every shape.
+	questioning := `"description":"Tell us","attachments":"required","questions":[{"type":"select","label":"Which","help":"One","isRequired":true,"config":{"options":[{"name":"High","color":"#ff0000"}]}},{"type":"number","label":"Count","config":{"decimals":1,"min":"0","max":"9"},"defaultValue":"1"},{"fieldId":"` + field(t, itemField, "id") + `","label":"Staged","defaultValue":true}]`
+	bugs, _ := c.ok(t, "IntakeFormService_CreateIntakeForm", request{token: owner, params: cycles, body: `{"name":"Bugs","listId":"` + itemListID[1] + `",` + questioning + `}`})
+	c.fail(t, "IntakeFormService_CreateIntakeForm", request{token: owner, params: cycles}, 400, "VALIDATION_FAILED", "listId", "name")
+	bugsID := append(slices.Clone(cycles), field(t, bugs, "id"))
+	redesigning := request{token: owner, params: bugsID, body: changing(bugs, `"name":"Defects","listId":"`+itemListID[1]+`",`+questioning)}
+	bugs, _ = c.ok(t, "IntakeFormService_UpdateIntakeForm", redesigning)
+	c.fail(t, "IntakeFormService_UpdateIntakeForm", redesigning, 409, "INTAKE_FORM_CHANGED")
+	c.ok(t, "IntakeFormService_ListIntakeForms", request{token: owner, params: cycles})
+	which := bugs.(map[string]any)["questions"].([]any)[0]
+	answer := `"` + field(t, which, "id") + `":"` + field(t, which.(map[string]any)["config"].(map[string]any)["options"].([]any)[0], "id") + `"`
+	reporting := func(rest string) request {
+		return request{token: owner, params: bugsID, body: `{"requestKey":"` + uuid.NewString() + `","title":"Broken","answers":{` + answer + `}` + rest + `}`}
+	}
+	c.fail(t, "IntakeRequestService_CreateIntakeRequest", request{token: owner, params: bugsID}, 400, "VALIDATION_FAILED", "requestKey", "title")
+	c.fail(t, "IntakeRequestService_CreateIntakeRequest", reporting(""), 409, "INTAKE_ATTACHMENT_REQUIRED")
+	reported, _ := c.ok(t, "IntakeRequestService_CreateIntakeRequest", reporting(`,"withAttachments":true`))
+	reportedID := []string{workspaceID[0], field(t, reported, "id")}
+	c.fail(t, "IntakeRequestService_SubmitIntakeRequest", request{token: owner, params: reportedID}, 409, "INTAKE_ATTACHMENT_REQUIRED")
+	sending := request{token: owner, params: reportedID, body: attachmentBody("trace.txt", "text/plain", 5)}
+	c.fail(t, "IntakeAttachmentService_CreateIntakeAttachment", request{token: owner, params: reportedID}, 400, "VALIDATION_FAILED", "contentType", "name", "sizeBytes")
+	taken, _ = c.ok(t, "IntakeAttachmentService_CreateIntakeAttachment", sending)
+	c.ok(t, "IntakeAttachmentService_CancelIntakeUpload", request{token: owner, params: append(slices.Clone(reportedID), field(t, taken, "id"))})
+	taken, _ = c.ok(t, "IntakeAttachmentService_CreateIntakeAttachment", sending)
+	traceID := request{token: owner, params: append(slices.Clone(reportedID), field(t, taken, "id"))}
+	c.fail(t, "IntakeAttachmentService_ConfirmIntakeAttachment", traceID, 409, "ATTACHMENT_NOT_UPLOADED")
+	c.ok(t, "IntakeAttachmentService_RenewIntakeUploadLink", traceID)
+	(upload{URL: field(t, taken, "url"), Headers: map[string]string{"Content-Type": "text/plain"}}).send(t, "hello")
+	c.ok(t, "IntakeAttachmentService_ConfirmIntakeAttachment", traceID)
+	c.ok(t, "IntakeAttachmentService_CreateIntakeDownloadLink", traceID)
+	c.ok(t, "IntakeAttachmentService_ListIntakeAttachments", request{token: owner, params: reportedID})
+	c.ok(t, "IntakeRequestService_SubmitIntakeRequest", request{token: owner, params: reportedID})
+	c.ok(t, "IntakeRequestService_GetIntakeRequest", request{token: owner, params: reportedID})
+	c.fail(t, "IntakeRequestService_GetIntakeRequest", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: cycles, query: "?mine=true&page=1&limit=1&formId=" + bugsID[2]})
+	c.fail(t, "IntakeRequestService_ListIntakeRequests", request{token: owner, params: cycles, query: "?limit=101"}, 400, "VALIDATION_FAILED", "limit")
+	closing := request{token: owner, params: bugsID, body: `{"updatedAt":"` + field(t, bugs, "updatedAt") + `"}`}
+	c.ok(t, "IntakeFormService_ArchiveIntakeForm", closing)
+	c.fail(t, "IntakeFormService_ArchiveIntakeForm", closing, 409, "INTAKE_FORM_ARCHIVED")
+	c.fail(t, "IntakeRequestService_CreateIntakeRequest", reporting(`,"withAttachments":true`), 409, "INTAKE_FORM_ARCHIVED")
+	c.ok(t, "IntakeFormService_ListIntakeForms", request{token: owner, params: cycles, query: "?archived=true"})
+	bugs, _ = c.ok(t, "IntakeFormService_GetIntakeForm", request{token: owner, params: bugsID})
+	c.ok(t, "IntakeFormService_UnarchiveIntakeForm", request{token: owner, params: bugsID, body: `{"updatedAt":"` + field(t, bugs, "updatedAt") + `"}`})
 
 	// Drafts and templates, with every value that they can hold.
 	saved := `{"title":"Saved","statusId":"` + field(t, form, "statusId") + `","typeId":"` + field(t, form, "typeId") + `","priorityId":"` + field(t, form, "priorityId") + `","estimateId":"` + hour + `","description":"Long","labelIds":["` +

@@ -67,7 +67,7 @@ type Attachment struct {
 // it, and a custom field can have the same key.
 const AttachmentsField = "attachments"
 
-// maxAttachments is how many files a work item or a page can have, with those on their way, before it
+// maxAttachments is how many files a work item, a page or an intake request can have, with those on their way, before it
 // takes no more.
 const maxAttachments = 200
 
@@ -150,7 +150,7 @@ type FileLimits struct {
 	UploadExpiry time.Duration
 }
 
-// AttachmentUsecase attaches files to work items and pages. The browser sends the bytes to the
+// AttachmentUsecase attaches files to work items, pages and intake requests. The browser sends the bytes to the
 // storage itself: Reserve hands out a link for one object, and Confirm checks what arrived.
 type AttachmentUsecase struct {
 	Repo AttachmentRepo
@@ -163,7 +163,7 @@ type AttachmentUsecase struct {
 	Logger *slog.Logger
 }
 
-// OwnedAttachments are the files of a work item or page as one user sees them.
+// OwnedAttachments are the files of a work item, page or intake request as one user sees them.
 type OwnedAttachments struct {
 	Files []Attachment
 	// Addable reports whether the user may add a file now.

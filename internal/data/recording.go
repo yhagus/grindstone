@@ -172,6 +172,8 @@ var tableEffects = map[string]tableEffect{
 	// noteApproval describes these.
 	"approval_requests": noEffect, "approval_submissions": noEffect, "approval_decisions": noEffect,
 	"work_item_drafts": noEffect, "work_item_templates": noEffect, "recurring_work_items": noEffect, "recurring_work_item_occurrences": noEffect, "work_item_schedules": noEffect, "timesheet_exports": noEffect, "timesheet_export_items": noEffect,
+	// Only a submission shows, and its writer notes that. Before it, the author alone has the request.
+	"intake_requests": noEffect, "intake_request_attachments": noEffect,
 	// The work items, pages and places in the Trash change as well.
 	"deletions": noEffect, "work_item_activities": noEffect,
 	// noteSharedView describes these.

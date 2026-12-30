@@ -1,0 +1,126 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/custom_field.proto";
+import "api/workspace/v1/intake_form.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// IntakeRequestService takes requests through the forms of a project and shows them for review.
+service IntakeRequestService {
+  rpc CreateIntakeRequest(CreateIntakeRequestRequest) returns (IntakeRequestView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/requests" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc SubmitIntakeRequest(SubmitIntakeRequestRequest) returns (IntakeRequestView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/intake-requests/{request_id}/submit"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListIntakeRequests(ListIntakeRequestsRequest) returns (ListIntakeRequestsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-requests"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetIntakeRequest(GetIntakeRequestRequest) returns (IntakeRequestView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/intake-requests/{request_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+// IntakeRequestSummary is a request without its answers.
+message IntakeRequestSummary {
+  message Form {
+    string id = 1;
+    // As it was when the request was made.
+    string name = 2;
+  }
+  message Person {
+    string id = 1;
+    string name = 2;
+  }
+  string id = 1;
+  string project_id = 2;
+  string title = 3;
+  Form form = 4;
+  // As the request was made for it. Absent for a caller who does not reach the place of the list.
+  optional IntakeDestination destination = 5;
+  // Absent once the account is deleted.
+  optional Person submitted_by = 6;
+  // Absent while the request waits for its files, which only its author sees.
+  optional google.protobuf.Timestamp submitted_at = 7;
+}
+// IntakeRequestView is a request as it was made. Nothing changes it later.
+message IntakeRequestView {
+  // Answer is a question as it was asked, with what the author answered.
+  message Answer {
+    string question_id = 1;
+    // The custom field that the answer was for. Absent for a question of the form alone.
+    optional string field_id = 2;
+    string type = 3;
+    CustomFieldView.Config config = 4;
+    string label = 5;
+    string help = 6;
+    bool is_required = 7;
+    // Null for none.
+    google.protobuf.Value value = 8;
+  }
+  // As in the IntakeRequestSummary.
+  string id = 1;
+  string project_id = 2;
+  string title = 3;
+  IntakeRequestSummary.Form form = 4;
+  optional IntakeDestination destination = 5;
+  optional IntakeRequestSummary.Person submitted_by = 6;
+  optional google.protobuf.Timestamp submitted_at = 7;
+  // In the order of the form.
+  repeated Answer answers = 8;
+  // Whether the form asked for files: none, optional or required.
+  string attachments = 9;
+}
+
+message CreateIntakeRequestRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  string form_id = 3;
+  // Made by the client for this request and repeated with every retry.
+  string request_key = 4 [(buf.validate.field).string.uuid = true];
+  string title = 5 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  // Values by the ID of a question.
+  map<string, google.protobuf.Value> answers = 6 [(buf.validate.field).map = {
+    max_pairs: 50
+    keys: {
+      string: {uuid: true}
+    }
+  }];
+  // Whether files follow. The request then waits for SubmitIntakeRequest.
+  optional bool with_attachments = 7;
+}
+message SubmitIntakeRequestRequest {
+  string workspace_id = 1;
+  string request_id = 2;
+}
+message ListIntakeRequestsRequest {
+  string workspace_id = 1;
+  string project_id = 2;
+  optional string form_id = 3 [(buf.validate.field).string.uuid = true];
+  // Whether to list only the requests of the caller.
+  optional bool mine = 4;
+  optional int32 page = 5 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 6 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListIntakeRequestsResponse {
+  // The newest first.
+  repeated IntakeRequestSummary items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message GetIntakeRequestRequest {
+  string workspace_id = 1;
+  string request_id = 2;
+}

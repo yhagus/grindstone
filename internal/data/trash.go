@@ -242,7 +242,7 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				JOIN custom_fields ON custom_fields.id = field_activations.field_id AND custom_fields.type IN ('user', 'users')
 				CROSS JOIN jsonb_array_elements_text(CASE jsonb_typeof(default_value) WHEN 'array' THEN default_value ELSE jsonb_build_array(default_value) END) AS entry(id)
 				WHERE field_activations.project_id IN (SELECT id FROM project) AND default_value IS NOT NULL
-			-- Only a purge touches the history, the comments, the recorded time, the subscriptions, the reminders, the notifications, the runs of rules, the approvals, the edits and files of pages and their templates, the visits, the views and the schedules that are there.
+			-- Only a purge touches the history, the comments, the recorded time, the subscriptions, the reminders, the notifications, the runs of rules, the approvals, the edits and files of pages and their templates, the visits, the views, the schedules and the intake requests that are there.
 			UNION SELECT actor_id FROM work_item_activities WHERE item_id IN (SELECT id FROM items)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT initiator_id FROM automation_runs WHERE workspace_id = @workspace AND item_id IN (SELECT id FROM items)
@@ -277,6 +277,9 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+			UNION SELECT unnest(ARRAY[request.submitted_by, attachment.created_by]) FROM intake_requests AS request
+				LEFT JOIN intake_request_attachments AS attachment ON attachment.request_id = request.id
+				WHERE request.workspace_id = @workspace AND request.project_id IN (SELECT id FROM project) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.id FROM (
 					SELECT owner_id AS id, project_id, node_id FROM saved_views WHERE workspace_id = @workspace
 					UNION ALL SELECT user_id, project_id, node_id FROM saved_view_orders WHERE workspace_id = @workspace

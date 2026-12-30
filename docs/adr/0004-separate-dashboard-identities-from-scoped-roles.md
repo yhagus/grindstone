@@ -30,6 +30,10 @@ Pages also support [page-specific visibility and actions](0010-organize-and-shar
 
 Anonymous sharing is off by default for pages, project boards, shared views and [intake forms](0015-triage-requests-before-creating-work-items.md). An installation Administrator must first enable public sharing. An authorized workspace user must then explicitly publish each resource. Enabling the installation setting alone publishes nothing.
 
+Both gates count for each request, read from the database. Disabling the setting closes every link and withdraws nothing, so enabling it again opens those that are left. The Administrator sees how many there are. A withdrawal is always possible and ends a link for good.
+
+A publication covers one resource and nothing around it. Whoever follows a link gets the same refusal for everything that they cannot open, whatever the reason. The server keeps the token of a link readable, because the people who published something have to find its link again. It opens nothing that is not in the same database.
+
 Sharing a [reporting dashboard](0014-evaluate-reports-with-viewer-permissions.md) within a workspace grants no additional access to its source data.
 
 ## Delegation

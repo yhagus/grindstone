@@ -90,6 +90,22 @@ it, also after an upgrade. Administrators read and replace the policy with
 `GET /api/v1/auth/admission` tells visitors the mode in force, `closed` before the
 seed, and whether passwords work. It does not name the domains.
 
+### Public sharing
+
+Members can [publish](#public-pages) what they own to readers without an account. Whether that works at all is a decision for the
+installation, which starts with it off, also after an upgrade. `GET` and `PUT /api/v1/settings/public-sharing` with `{"enabled": true}`
+need `settings:read` and `settings:update`, and the audit trail records each change:
+
+```json
+{"enabled": false, "publicationCount": 3}
+```
+
+- Turning it on publishes nothing by itself. It opens the links again that members published before and did not withdraw. `publicationCount`
+  says how many these are, so ask for it before.
+- Turning it off closes every public link for the next request and withdraws none. Links to files that readers got before end
+  [by themselves](#attachments) within a minute.
+- Members use pages as before in both cases.
+
 ### Invitations
 
 Without a mail server, in [`MAIL_MODE=local`](operations.md#without-a-mail-server), an Administrator admits a new
@@ -539,7 +555,8 @@ move. The paths follow `/api/v1/workspaces/{workspaceId}`.
 
 - `page.view`, `page.create`, `page.comment`, `page.edit`, `page.share` and `page.delete` are separate, in a role as well as for a person
   selected in `people`. Everybody selected may view the page, and whoever may edit it may also add pages below. The owner may do everything with
-  a page that they can open. There is no permission and no visibility to publish a page.
+  a page that they can open. [Publishing](#public-pages) has a permission of its own, `page.publish`, which only roles give: `permissions` does not list it, `people` cannot have
+  it, and an owner needs it as well.
 - A page that the caller may not view answers 404 `NOT_FOUND`, like an unknown one. A page that they may view without the permission they
   need answers 403 `AUTH_FORBIDDEN`.
 - The nearest page that is private or restricted decides alone, for itself and everything below that inherits, whoever wrote it. A page below
@@ -678,6 +695,70 @@ fails with 409 `ATTACHMENT_LIMIT`. A file that is removed from the text stays wi
 undo or an earlier version can bring it back.
 
 `resolvePageReferences` in `internal/biz/page_references.go` is the only way from an ID on a page to a name.
+
+#### Public pages
+
+Whoever may, publishes one page to everybody who has its link. Both gates have to be open for each request: [public sharing](#public-sharing) in the
+installation, and the publication of this page.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `POST …/pages/{pageId}/publish` | `page.view` and `page.publish` | Publishes the page and shows it. A page whose link works keeps it. Answers 409 `PUBLIC_SHARING_DISABLED` while the installation lets nobody in |
+| `POST …/pages/{pageId}/withdraw` | `page.view` and `page.publish`, or being its owner | Ends the link for good, also while public sharing is off and in an archived project |
+| `GET …/pages/{pageId}/publications` | `page.view` | Lists who published and withdrew it and when, the latest first |
+| `POST /api/v1/public/pages/read` with `{"token": "<token>"}` | None | Shows the page: `title`, `content` and `attachments` |
+| `POST /api/v1/public/pages/download-link` with `{"token": "<token>", "attachmentId": "<ID>"}` | None | Answers with a link to a file, like that of an [attachment](#attachments) |
+
+Every view of a page tells its members in `publication` who else can read it: `isPublished`, `publishedBy`, `publishedAt`, `isSharingEnabled`, and in
+`isOpen` whether the link lets readers in now. `canPublish` and `canWithdraw` are the rights of the caller. Whoever can withdraw also gets the `token`.
+Publishing and withdrawing are [live updates](#live-updates) of the page. A change of public sharing is none, so read the page again before you rely on `isOpen`.
+
+Who may publish:
+
+- `page.publish` counts where the page lies, and the presets Owner and Admin have it. No other right on a page includes it, and neither does
+  being its owner.
+- Where a private or restricted page decides who may open a page, only the owner of that page can publish, with `page.publish` as well. Somebody
+  selected there holds what the owner gave them, which is never this. Whoever wrote a page below may not either, because the audience is not theirs.
+- To withdraw only takes readers away, so the owner of the page and that of the deciding page need no permission for it.
+
+What closes a link besides a withdrawal:
+
+- A page in the Trash, also with its project or folder, is closed. A restoration opens it again with the same link, and a purge deletes the publication and its history.
+- When somebody makes the page, or one above it, private or restricted, the link is closed unless the owner of the page that decides
+  published it under this audience. A choice to keep a page to some people counts more than an earlier one to show it to everybody. `isPublished`
+  stays true and `isOpen` is false. The link works again if the page returns to roles or to that audience, and publishing it again withdraws the old
+  link and makes a new one.
+- A move alone closes nothing, to another folder or project neither: the link belongs to the page. Below a private or restricted page the previous rule applies.
+- A private or restricted page is closed once its owner is no longer a member, because there might be nobody left who could withdraw it.
+- An archived project stays readable, and so do its public pages. Nobody can publish there.
+- A publisher who loses the permission, leaves or has their account deleted leaves the publication as it is. `publishedBy` is absent then.
+- Workspaces cannot be deleted. The rows would go with one.
+
+What readers get:
+
+- The title and what is on the page at that moment, so every later edit is public at once. Nothing tells them about ancestors, neighbors, pages below,
+  comments, passages, versions, authors, the workspace or the project.
+- `mention`, `pageReference` and `workItemReference` have no `id`, whatever they lead to, also to another public page. Show them as not
+  available. That a reference stands there is all that a reader learns.
+- `attachments` are the files that the content shows now and that belong to the page. A file that was added for the discussion or is gone from the
+  text is no part of it: its nodes have no `attachmentId`, and asking for it answers 404.
+- What stays readable is what the authors wrote themselves: text, names of files, the `alt` of images and the addresses of links, which can name the workspace.
+  The `id` of a shown file is that of the attachment. It gives access to nothing and tells when somebody added the file. The address of a download has the
+  internal name of the file in the storage in the same way.
+- Every refusal is the same 404 `NOT_FOUND`: a token that nobody issued, a withdrawn or closed page, public sharing that is off, and a file that the page
+  does not show. All replies have `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
+- A download link is made for each request after both gates were checked, and takes requests for 60 seconds at most. One that a reader has already keeps working for that long
+  after a withdrawal.
+- Each address can open `PUBLIC_THROTTLE_READ` pages, 120 in a minute, and as many files.
+
+The token is 32 random bytes. The server keeps it as it is, unlike those of invitations and mails, so that a publisher can copy the link again. A digest
+would force them to make a new link and break the one that they sent. Whoever can read the token in the database finds the page there too. It leaves the row with the
+withdrawal, so no former link can ever work again. It travels in the body of requests and not in an address, because addresses end up in logs. Keep it out of those
+of a client as well.
+
+`internal/biz/publication.go` is the mechanism for everything that can be published. `requirePublic` there checks both gates in the snapshot from which the
+reader gets their answer, and `publishedKinds` in `internal/data/publication.go` says when a link still leads to something. Another kind of resource needs a column in
+`publications`, an entry there, a permission and a reading of its own.
 
 #### Discussions of pages
 

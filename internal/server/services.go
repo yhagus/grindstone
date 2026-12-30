@@ -18,6 +18,7 @@ type Services struct {
 	Projects           *service.ProjectService
 	Trees              *service.TreeService
 	Pages              *service.PageService
+	PublicPages        *service.PublicPageService
 	PageAttachments    *service.PageAttachmentService
 	PageTemplates      *service.PageTemplateService
 	PageVersions       *service.PageVersionService

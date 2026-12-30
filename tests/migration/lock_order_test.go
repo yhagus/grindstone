@@ -255,6 +255,44 @@ func testLockOrder(t *testing.T) {
 			s.requireTrash(t, s.owner)
 		}
 	})
+	// The user published a page of somebody else and withdrew it once, and has nothing else in the project.
+	t.Run("the end of an account and a purge of what it published", func(t *testing.T) {
+		a.allowPublic(t, true, 0)
+		defer a.allowPublic(t, false, 0)
+		for i, deletionFirst := range []bool{false, true} {
+			s := a.newPageTeam(t, fmt.Sprintf("purged-publication-%d", i))
+			id, token := s.team.member(t, fmt.Sprintf("purged-publisher-%d", i), s.roles(t)["Admin"])
+			s.publish(t, token, s.page, 200, "")
+			s.unpublish(t, token, s.page, 200, "")
+			s.publish(t, token, s.page, 200, "")
+			purge := request("DELETE", s.path("trash/"+s.discard(t, s.owner, "project", s.project.ID)), "", s.owner, 204)
+			end := request("DELETE", "users/"+id, "", a.token, 204)
+			if deletionFirst {
+				meet(t, "users", id, end, purge)
+			} else {
+				meet(t, "users", id, purge, end)
+			}
+			s.requireTrash(t, s.owner)
+		}
+	})
+	// Whoever is faster, the other waits: a withdrawal, and the end of the account that published the page.
+	t.Run("the end of an account and a withdrawal of what it published", func(t *testing.T) {
+		a.allowPublic(t, true, 0)
+		defer a.allowPublic(t, false, 0)
+		for i, deletionFirst := range []bool{false, true} {
+			s := a.newPageTeam(t, fmt.Sprintf("racing-publication-%d", i))
+			id, token := s.team.member(t, fmt.Sprintf("racing-publisher-%d", i), s.roles(t)["Admin"])
+			s.publish(t, token, s.page, 200, "")
+			end, withdrawal := request("DELETE", "users/"+id, "", a.token, 204), request("POST", s.path("pages/"+s.page.ID+"/withdraw"), "", s.owner, 200)
+			publication := a.state.CurrentPublication(t, s.page.ID)
+			if deletionFirst {
+				meet(t, "publications", publication, end, withdrawal)
+			} else {
+				meet(t, "publications", publication, withdrawal, end)
+			}
+			s.requirePublications(t, s.owner, s.page, fmt.Sprintf("withdrawn by racing-publication-%d", i), "published")
+		}
+	})
 	// Whoever is faster, the other waits: the end of an account that is asking for something, and a form that
 	// closes meanwhile.
 	t.Run("a request and the end of its author or of its form", func(t *testing.T) {

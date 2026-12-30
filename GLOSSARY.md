@@ -174,6 +174,10 @@ _Avoid_ Saved search
 
 **Page** — A collaborative document for specifications, notes and decisions. A page can have child pages and keeps its permanent link when reorganized.
 
+**Publication** — The decision of an authorized member to let everybody with the link read one resource. It ends with its withdrawal, and publishing the resource again makes a new link.
+
+**Public Sharing** — The switch of the installation without which no publication lets anybody in. It is off at first and publishes nothing itself.
+
 **Page Template** — A reusable starting document available across a workspace or within a project.
 
 **Page Version** — A saved revision of a page that people can compare with another revision or restore.

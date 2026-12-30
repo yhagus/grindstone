@@ -96,9 +96,11 @@ type PageView struct {
 	// What the caller may do with the page.
 	Permissions []string `protobuf:"bytes,9,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	// From the project down to the parent.
-	Ancestors     []*PageView_Ancestor   `protobuf:"bytes,10,rep,name=ancestors,proto3" json:"ancestors,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Ancestors []*PageView_Ancestor   `protobuf:"bytes,10,rep,name=ancestors,proto3" json:"ancestors,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Who besides the readers in the workspace can open the page.
+	Publication   *PublicationState `protobuf:"bytes,13,opt,name=publication,proto3" json:"publication,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -213,6 +215,13 @@ func (x *PageView) GetCreatedAt() *timestamppb.Timestamp {
 func (x *PageView) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *PageView) GetPublication() *PublicationState {
+	if x != nil {
+		return x.Publication
 	}
 	return nil
 }
@@ -1576,6 +1585,207 @@ func (x *SharePageRequest) GetPeople() []*SharePageRequest_Person {
 	return nil
 }
 
+type PublishPageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishPageRequest) Reset() {
+	*x = PublishPageRequest{}
+	mi := &file_api_workspace_v1_page_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishPageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishPageRequest) ProtoMessage() {}
+
+func (x *PublishPageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_page_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishPageRequest.ProtoReflect.Descriptor instead.
+func (*PublishPageRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *PublishPageRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *PublishPageRequest) GetPageId() string {
+	if x != nil {
+		return x.PageId
+	}
+	return ""
+}
+
+type WithdrawPageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WithdrawPageRequest) Reset() {
+	*x = WithdrawPageRequest{}
+	mi := &file_api_workspace_v1_page_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WithdrawPageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WithdrawPageRequest) ProtoMessage() {}
+
+func (x *WithdrawPageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_page_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WithdrawPageRequest.ProtoReflect.Descriptor instead.
+func (*WithdrawPageRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *WithdrawPageRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *WithdrawPageRequest) GetPageId() string {
+	if x != nil {
+		return x.PageId
+	}
+	return ""
+}
+
+type ListPagePublicationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPagePublicationsRequest) Reset() {
+	*x = ListPagePublicationsRequest{}
+	mi := &file_api_workspace_v1_page_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPagePublicationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPagePublicationsRequest) ProtoMessage() {}
+
+func (x *ListPagePublicationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_page_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPagePublicationsRequest.ProtoReflect.Descriptor instead.
+func (*ListPagePublicationsRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListPagePublicationsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ListPagePublicationsRequest) GetPageId() string {
+	if x != nil {
+		return x.PageId
+	}
+	return ""
+}
+
+// ListPagePublicationsResponse has the latest first.
+type ListPagePublicationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*PublicationEntry    `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPagePublicationsResponse) Reset() {
+	*x = ListPagePublicationsResponse{}
+	mi := &file_api_workspace_v1_page_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPagePublicationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPagePublicationsResponse) ProtoMessage() {}
+
+func (x *ListPagePublicationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_page_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPagePublicationsResponse.ProtoReflect.Descriptor instead.
+func (*ListPagePublicationsResponse) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ListPagePublicationsResponse) GetItems() []*PublicationEntry {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 type ListRecentPagesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -1586,7 +1796,7 @@ type ListRecentPagesRequest struct {
 
 func (x *ListRecentPagesRequest) Reset() {
 	*x = ListRecentPagesRequest{}
-	mi := &file_api_workspace_v1_page_proto_msgTypes[22]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1598,7 +1808,7 @@ func (x *ListRecentPagesRequest) String() string {
 func (*ListRecentPagesRequest) ProtoMessage() {}
 
 func (x *ListRecentPagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_page_proto_msgTypes[22]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1611,7 +1821,7 @@ func (x *ListRecentPagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRecentPagesRequest.ProtoReflect.Descriptor instead.
 func (*ListRecentPagesRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{22}
+	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListRecentPagesRequest) GetWorkspaceId() string {
@@ -1637,7 +1847,7 @@ type ListRecentPagesResponse struct {
 
 func (x *ListRecentPagesResponse) Reset() {
 	*x = ListRecentPagesResponse{}
-	mi := &file_api_workspace_v1_page_proto_msgTypes[23]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1649,7 +1859,7 @@ func (x *ListRecentPagesResponse) String() string {
 func (*ListRecentPagesResponse) ProtoMessage() {}
 
 func (x *ListRecentPagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_page_proto_msgTypes[23]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1662,7 +1872,7 @@ func (x *ListRecentPagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRecentPagesResponse.ProtoReflect.Descriptor instead.
 func (*ListRecentPagesResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{23}
+	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListRecentPagesResponse) GetItems() []*RecentPage {
@@ -1682,7 +1892,7 @@ type VisitPageRequest struct {
 
 func (x *VisitPageRequest) Reset() {
 	*x = VisitPageRequest{}
-	mi := &file_api_workspace_v1_page_proto_msgTypes[24]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1694,7 +1904,7 @@ func (x *VisitPageRequest) String() string {
 func (*VisitPageRequest) ProtoMessage() {}
 
 func (x *VisitPageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_page_proto_msgTypes[24]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1707,7 +1917,7 @@ func (x *VisitPageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VisitPageRequest.ProtoReflect.Descriptor instead.
 func (*VisitPageRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{24}
+	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *VisitPageRequest) GetWorkspaceId() string {
@@ -1732,7 +1942,7 @@ type VisitPageResponse struct {
 
 func (x *VisitPageResponse) Reset() {
 	*x = VisitPageResponse{}
-	mi := &file_api_workspace_v1_page_proto_msgTypes[25]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1744,7 +1954,7 @@ func (x *VisitPageResponse) String() string {
 func (*VisitPageResponse) ProtoMessage() {}
 
 func (x *VisitPageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_page_proto_msgTypes[25]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1757,7 +1967,7 @@ func (x *VisitPageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VisitPageResponse.ProtoReflect.Descriptor instead.
 func (*VisitPageResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{25}
+	return file_api_workspace_v1_page_proto_rawDescGZIP(), []int{29}
 }
 
 // Ancestor is the project, a folder or a page that contains the page.
@@ -1777,7 +1987,7 @@ type PageView_Ancestor struct {
 
 func (x *PageView_Ancestor) Reset() {
 	*x = PageView_Ancestor{}
-	mi := &file_api_workspace_v1_page_proto_msgTypes[26]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1789,7 +1999,7 @@ func (x *PageView_Ancestor) String() string {
 func (*PageView_Ancestor) ProtoMessage() {}
 
 func (x *PageView_Ancestor) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_page_proto_msgTypes[26]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1853,7 +2063,7 @@ type PageSharing_Person struct {
 
 func (x *PageSharing_Person) Reset() {
 	*x = PageSharing_Person{}
-	mi := &file_api_workspace_v1_page_proto_msgTypes[27]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1865,7 +2075,7 @@ func (x *PageSharing_Person) String() string {
 func (*PageSharing_Person) ProtoMessage() {}
 
 func (x *PageSharing_Person) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_page_proto_msgTypes[27]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1921,7 +2131,7 @@ type SharePageRequest_Person struct {
 
 func (x *SharePageRequest_Person) Reset() {
 	*x = SharePageRequest_Person{}
-	mi := &file_api_workspace_v1_page_proto_msgTypes[28]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1933,7 +2143,7 @@ func (x *SharePageRequest_Person) String() string {
 func (*SharePageRequest_Person) ProtoMessage() {}
 
 func (x *SharePageRequest_Person) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1_page_proto_msgTypes[28]
+	mi := &file_api_workspace_v1_page_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1967,10 +2177,10 @@ var File_api_workspace_v1_page_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_page_proto_rawDesc = "" +
 	"\n" +
-	"\x1bapi/workspace/v1/page.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"/\n" +
+	"\x1bapi/workspace/v1/page.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\"api/workspace/v1/publication.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"/\n" +
 	"\tPageOwner\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\x82\x05\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xc8\x05\n" +
 	"\bPageView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1990,7 +2200,8 @@ const file_api_workspace_v1_page_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x1a\xa1\x01\n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12D\n" +
+	"\vpublication\x18\r \x01(\v2\".api.workspace.v1.PublicationStateR\vpublication\x1a\xa1\x01\n" +
 	"\bAncestor\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1b\n" +
@@ -2143,7 +2354,18 @@ const file_api_workspace_v1_page_proto_rawDesc = "" +
 	"\x06Person\x12K\n" +
 	"\x02id\x18\x01 \x01(\tB;\xbaH8r624^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$R\x02id\x12k\n" +
 	"\vpermissions\x18\x02 \x03(\tBI\xbaHF\x92\x01C\x18\x01\"?r=R\tpage.viewR\fpage.commentR\tpage.editR\n" +
-	"page.shareR\vpage.deleteR\vpermissions\"k\n" +
+	"page.shareR\vpage.deleteR\vpermissions\"P\n" +
+	"\x12PublishPageRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\apage_id\x18\x02 \x01(\tR\x06pageId\"Q\n" +
+	"\x13WithdrawPageRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\apage_id\x18\x02 \x01(\tR\x06pageId\"Y\n" +
+	"\x1bListPagePublicationsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\apage_id\x18\x02 \x01(\tR\x06pageId\"X\n" +
+	"\x1cListPagePublicationsResponse\x128\n" +
+	"\x05items\x18\x01 \x03(\v2\".api.workspace.v1.PublicationEntryR\x05items\"k\n" +
 	"\x16ListRecentPagesRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12$\n" +
 	"\x05limit\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x182(\x01H\x00R\x05limit\x88\x01\x01B\b\n" +
@@ -2153,7 +2375,7 @@ const file_api_workspace_v1_page_proto_rawDesc = "" +
 	"\x10VisitPageRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\apage_id\x18\x02 \x01(\tR\x06pageId\"\x13\n" +
-	"\x11VisitPageResponse2\xaf\x10\n" +
+	"\x11VisitPageResponse2\xae\x14\n" +
 	"\vPageService\x12\x8b\x01\n" +
 	"\tListPages\x12\".api.workspace.v1.ListPagesRequest\x1a#.api.workspace.v1.ListPagesResponse\"5\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02)\x12'/api/v1/workspaces/{workspace_id}/pages\x12\x87\x01\n" +
 	"\n" +
@@ -2168,7 +2390,10 @@ const file_api_workspace_v1_page_proto_rawDesc = "" +
 	"ExportPage\x12#.api.workspace.v1.ExportPageRequest\x1a$.api.workspace.v1.ExportPageResponse\"F\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02:\x128/api/v1/workspaces/{workspace_id}/pages/{page_id}/export\x12\x92\x01\n" +
 	"\bMovePage\x12!.api.workspace.v1.MovePageRequest\x1a\x1a.api.workspace.v1.PageView\"G\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02;:\x01*\"6/api/v1/workspaces/{workspace_id}/pages/{page_id}/move\x12\xa1\x01\n" +
 	"\x0eGetPageSharing\x12'.api.workspace.v1.GetPageSharingRequest\x1a\x1d.api.workspace.v1.PageSharing\"G\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02;\x129/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing\x12\x9a\x01\n" +
-	"\tSharePage\x12\".api.workspace.v1.SharePageRequest\x1a\x1d.api.workspace.v1.PageSharing\"J\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02>:\x01*\x1a9/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing\x12\xa4\x01\n" +
+	"\tSharePage\x12\".api.workspace.v1.SharePageRequest\x1a\x1d.api.workspace.v1.PageSharing\"J\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02>:\x01*\x1a9/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing\x12\x98\x01\n" +
+	"\vPublishPage\x12$.api.workspace.v1.PublishPageRequest\x1a\x1a.api.workspace.v1.PageView\"G\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02;\"9/api/v1/workspaces/{workspace_id}/pages/{page_id}/publish\x12\x9b\x01\n" +
+	"\fWithdrawPage\x12%.api.workspace.v1.WithdrawPageRequest\x1a\x1a.api.workspace.v1.PageView\"H\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02<\":/api/v1/workspaces/{workspace_id}/pages/{page_id}/withdraw\x12\xc3\x01\n" +
+	"\x14ListPagePublications\x12-.api.workspace.v1.ListPagePublicationsRequest\x1a..api.workspace.v1.ListPagePublicationsResponse\"L\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02@\x12>/api/v1/workspaces/{workspace_id}/pages/{page_id}/publications\x12\xa4\x01\n" +
 	"\x0fListRecentPages\x12(.api.workspace.v1.ListRecentPagesRequest\x1a).api.workspace.v1.ListRecentPagesResponse\"<\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x020\x12./api/v1/workspaces/{workspace_id}/recent-pages\x12\x9c\x01\n" +
 	"\tVisitPage\x12\".api.workspace.v1.VisitPageRequest\x1a#.api.workspace.v1.VisitPageResponse\"F\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02:\x1a8/api/v1/workspaces/{workspace_id}/recent-pages/{page_id}B\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
@@ -2184,7 +2409,7 @@ func file_api_workspace_v1_page_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_page_proto_rawDescData
 }
 
-var file_api_workspace_v1_page_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_api_workspace_v1_page_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_api_workspace_v1_page_proto_goTypes = []any{
 	(*PageOwner)(nil),                      // 0: api.workspace.v1.PageOwner
 	(*PageView)(nil),                       // 1: api.workspace.v1.PageView
@@ -2208,66 +2433,80 @@ var file_api_workspace_v1_page_proto_goTypes = []any{
 	(*MovePageRequest)(nil),                // 19: api.workspace.v1.MovePageRequest
 	(*GetPageSharingRequest)(nil),          // 20: api.workspace.v1.GetPageSharingRequest
 	(*SharePageRequest)(nil),               // 21: api.workspace.v1.SharePageRequest
-	(*ListRecentPagesRequest)(nil),         // 22: api.workspace.v1.ListRecentPagesRequest
-	(*ListRecentPagesResponse)(nil),        // 23: api.workspace.v1.ListRecentPagesResponse
-	(*VisitPageRequest)(nil),               // 24: api.workspace.v1.VisitPageRequest
-	(*VisitPageResponse)(nil),              // 25: api.workspace.v1.VisitPageResponse
-	(*PageView_Ancestor)(nil),              // 26: api.workspace.v1.PageView.Ancestor
-	(*PageSharing_Person)(nil),             // 27: api.workspace.v1.PageSharing.Person
-	(*SharePageRequest_Person)(nil),        // 28: api.workspace.v1.SharePageRequest.Person
-	(*timestamppb.Timestamp)(nil),          // 29: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                // 30: google.protobuf.Struct
+	(*PublishPageRequest)(nil),             // 22: api.workspace.v1.PublishPageRequest
+	(*WithdrawPageRequest)(nil),            // 23: api.workspace.v1.WithdrawPageRequest
+	(*ListPagePublicationsRequest)(nil),    // 24: api.workspace.v1.ListPagePublicationsRequest
+	(*ListPagePublicationsResponse)(nil),   // 25: api.workspace.v1.ListPagePublicationsResponse
+	(*ListRecentPagesRequest)(nil),         // 26: api.workspace.v1.ListRecentPagesRequest
+	(*ListRecentPagesResponse)(nil),        // 27: api.workspace.v1.ListRecentPagesResponse
+	(*VisitPageRequest)(nil),               // 28: api.workspace.v1.VisitPageRequest
+	(*VisitPageResponse)(nil),              // 29: api.workspace.v1.VisitPageResponse
+	(*PageView_Ancestor)(nil),              // 30: api.workspace.v1.PageView.Ancestor
+	(*PageSharing_Person)(nil),             // 31: api.workspace.v1.PageSharing.Person
+	(*SharePageRequest_Person)(nil),        // 32: api.workspace.v1.SharePageRequest.Person
+	(*timestamppb.Timestamp)(nil),          // 33: google.protobuf.Timestamp
+	(*PublicationState)(nil),               // 34: api.workspace.v1.PublicationState
+	(*structpb.Struct)(nil),                // 35: google.protobuf.Struct
+	(*PublicationEntry)(nil),               // 36: api.workspace.v1.PublicationEntry
 }
 var file_api_workspace_v1_page_proto_depIdxs = []int32{
 	0,  // 0: api.workspace.v1.PageView.owner:type_name -> api.workspace.v1.PageOwner
-	26, // 1: api.workspace.v1.PageView.ancestors:type_name -> api.workspace.v1.PageView.Ancestor
-	29, // 2: api.workspace.v1.PageView.created_at:type_name -> google.protobuf.Timestamp
-	29, // 3: api.workspace.v1.PageView.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 4: api.workspace.v1.PageSharing.owner:type_name -> api.workspace.v1.PageOwner
-	27, // 5: api.workspace.v1.PageSharing.people:type_name -> api.workspace.v1.PageSharing.Person
-	29, // 6: api.workspace.v1.PageSharing.updated_at:type_name -> google.protobuf.Timestamp
-	1,  // 7: api.workspace.v1.RecentPage.page:type_name -> api.workspace.v1.PageView
-	29, // 8: api.workspace.v1.RecentPage.opened_at:type_name -> google.protobuf.Timestamp
-	1,  // 9: api.workspace.v1.ListPagesResponse.items:type_name -> api.workspace.v1.PageView
-	30, // 10: api.workspace.v1.PageContentView.content:type_name -> google.protobuf.Struct
-	13, // 11: api.workspace.v1.PageReferences.items:type_name -> api.workspace.v1.PageReference
-	16, // 12: api.workspace.v1.ListMentionableMembersResponse.items:type_name -> api.workspace.v1.MentionableMember
-	29, // 13: api.workspace.v1.UpdatePageRequest.updated_at:type_name -> google.protobuf.Timestamp
-	29, // 14: api.workspace.v1.MovePageRequest.updated_at:type_name -> google.protobuf.Timestamp
-	29, // 15: api.workspace.v1.SharePageRequest.updated_at:type_name -> google.protobuf.Timestamp
-	28, // 16: api.workspace.v1.SharePageRequest.people:type_name -> api.workspace.v1.SharePageRequest.Person
-	3,  // 17: api.workspace.v1.ListRecentPagesResponse.items:type_name -> api.workspace.v1.RecentPage
-	4,  // 18: api.workspace.v1.PageService.ListPages:input_type -> api.workspace.v1.ListPagesRequest
-	6,  // 19: api.workspace.v1.PageService.CreatePage:input_type -> api.workspace.v1.CreatePageRequest
-	7,  // 20: api.workspace.v1.PageService.GetPage:input_type -> api.workspace.v1.GetPageRequest
-	18, // 21: api.workspace.v1.PageService.UpdatePage:input_type -> api.workspace.v1.UpdatePageRequest
-	8,  // 22: api.workspace.v1.PageService.GetPageContent:input_type -> api.workspace.v1.GetPageContentRequest
-	12, // 23: api.workspace.v1.PageService.ListPageReferences:input_type -> api.workspace.v1.ListPageReferencesRequest
-	15, // 24: api.workspace.v1.PageService.ListMentionableMembers:input_type -> api.workspace.v1.ListMentionableMembersRequest
-	10, // 25: api.workspace.v1.PageService.ExportPage:input_type -> api.workspace.v1.ExportPageRequest
-	19, // 26: api.workspace.v1.PageService.MovePage:input_type -> api.workspace.v1.MovePageRequest
-	20, // 27: api.workspace.v1.PageService.GetPageSharing:input_type -> api.workspace.v1.GetPageSharingRequest
-	21, // 28: api.workspace.v1.PageService.SharePage:input_type -> api.workspace.v1.SharePageRequest
-	22, // 29: api.workspace.v1.PageService.ListRecentPages:input_type -> api.workspace.v1.ListRecentPagesRequest
-	24, // 30: api.workspace.v1.PageService.VisitPage:input_type -> api.workspace.v1.VisitPageRequest
-	5,  // 31: api.workspace.v1.PageService.ListPages:output_type -> api.workspace.v1.ListPagesResponse
-	1,  // 32: api.workspace.v1.PageService.CreatePage:output_type -> api.workspace.v1.PageView
-	1,  // 33: api.workspace.v1.PageService.GetPage:output_type -> api.workspace.v1.PageView
-	1,  // 34: api.workspace.v1.PageService.UpdatePage:output_type -> api.workspace.v1.PageView
-	9,  // 35: api.workspace.v1.PageService.GetPageContent:output_type -> api.workspace.v1.PageContentView
-	14, // 36: api.workspace.v1.PageService.ListPageReferences:output_type -> api.workspace.v1.PageReferences
-	17, // 37: api.workspace.v1.PageService.ListMentionableMembers:output_type -> api.workspace.v1.ListMentionableMembersResponse
-	11, // 38: api.workspace.v1.PageService.ExportPage:output_type -> api.workspace.v1.ExportPageResponse
-	1,  // 39: api.workspace.v1.PageService.MovePage:output_type -> api.workspace.v1.PageView
-	2,  // 40: api.workspace.v1.PageService.GetPageSharing:output_type -> api.workspace.v1.PageSharing
-	2,  // 41: api.workspace.v1.PageService.SharePage:output_type -> api.workspace.v1.PageSharing
-	23, // 42: api.workspace.v1.PageService.ListRecentPages:output_type -> api.workspace.v1.ListRecentPagesResponse
-	25, // 43: api.workspace.v1.PageService.VisitPage:output_type -> api.workspace.v1.VisitPageResponse
-	31, // [31:44] is the sub-list for method output_type
-	18, // [18:31] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	30, // 1: api.workspace.v1.PageView.ancestors:type_name -> api.workspace.v1.PageView.Ancestor
+	33, // 2: api.workspace.v1.PageView.created_at:type_name -> google.protobuf.Timestamp
+	33, // 3: api.workspace.v1.PageView.updated_at:type_name -> google.protobuf.Timestamp
+	34, // 4: api.workspace.v1.PageView.publication:type_name -> api.workspace.v1.PublicationState
+	0,  // 5: api.workspace.v1.PageSharing.owner:type_name -> api.workspace.v1.PageOwner
+	31, // 6: api.workspace.v1.PageSharing.people:type_name -> api.workspace.v1.PageSharing.Person
+	33, // 7: api.workspace.v1.PageSharing.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 8: api.workspace.v1.RecentPage.page:type_name -> api.workspace.v1.PageView
+	33, // 9: api.workspace.v1.RecentPage.opened_at:type_name -> google.protobuf.Timestamp
+	1,  // 10: api.workspace.v1.ListPagesResponse.items:type_name -> api.workspace.v1.PageView
+	35, // 11: api.workspace.v1.PageContentView.content:type_name -> google.protobuf.Struct
+	13, // 12: api.workspace.v1.PageReferences.items:type_name -> api.workspace.v1.PageReference
+	16, // 13: api.workspace.v1.ListMentionableMembersResponse.items:type_name -> api.workspace.v1.MentionableMember
+	33, // 14: api.workspace.v1.UpdatePageRequest.updated_at:type_name -> google.protobuf.Timestamp
+	33, // 15: api.workspace.v1.MovePageRequest.updated_at:type_name -> google.protobuf.Timestamp
+	33, // 16: api.workspace.v1.SharePageRequest.updated_at:type_name -> google.protobuf.Timestamp
+	32, // 17: api.workspace.v1.SharePageRequest.people:type_name -> api.workspace.v1.SharePageRequest.Person
+	36, // 18: api.workspace.v1.ListPagePublicationsResponse.items:type_name -> api.workspace.v1.PublicationEntry
+	3,  // 19: api.workspace.v1.ListRecentPagesResponse.items:type_name -> api.workspace.v1.RecentPage
+	4,  // 20: api.workspace.v1.PageService.ListPages:input_type -> api.workspace.v1.ListPagesRequest
+	6,  // 21: api.workspace.v1.PageService.CreatePage:input_type -> api.workspace.v1.CreatePageRequest
+	7,  // 22: api.workspace.v1.PageService.GetPage:input_type -> api.workspace.v1.GetPageRequest
+	18, // 23: api.workspace.v1.PageService.UpdatePage:input_type -> api.workspace.v1.UpdatePageRequest
+	8,  // 24: api.workspace.v1.PageService.GetPageContent:input_type -> api.workspace.v1.GetPageContentRequest
+	12, // 25: api.workspace.v1.PageService.ListPageReferences:input_type -> api.workspace.v1.ListPageReferencesRequest
+	15, // 26: api.workspace.v1.PageService.ListMentionableMembers:input_type -> api.workspace.v1.ListMentionableMembersRequest
+	10, // 27: api.workspace.v1.PageService.ExportPage:input_type -> api.workspace.v1.ExportPageRequest
+	19, // 28: api.workspace.v1.PageService.MovePage:input_type -> api.workspace.v1.MovePageRequest
+	20, // 29: api.workspace.v1.PageService.GetPageSharing:input_type -> api.workspace.v1.GetPageSharingRequest
+	21, // 30: api.workspace.v1.PageService.SharePage:input_type -> api.workspace.v1.SharePageRequest
+	22, // 31: api.workspace.v1.PageService.PublishPage:input_type -> api.workspace.v1.PublishPageRequest
+	23, // 32: api.workspace.v1.PageService.WithdrawPage:input_type -> api.workspace.v1.WithdrawPageRequest
+	24, // 33: api.workspace.v1.PageService.ListPagePublications:input_type -> api.workspace.v1.ListPagePublicationsRequest
+	26, // 34: api.workspace.v1.PageService.ListRecentPages:input_type -> api.workspace.v1.ListRecentPagesRequest
+	28, // 35: api.workspace.v1.PageService.VisitPage:input_type -> api.workspace.v1.VisitPageRequest
+	5,  // 36: api.workspace.v1.PageService.ListPages:output_type -> api.workspace.v1.ListPagesResponse
+	1,  // 37: api.workspace.v1.PageService.CreatePage:output_type -> api.workspace.v1.PageView
+	1,  // 38: api.workspace.v1.PageService.GetPage:output_type -> api.workspace.v1.PageView
+	1,  // 39: api.workspace.v1.PageService.UpdatePage:output_type -> api.workspace.v1.PageView
+	9,  // 40: api.workspace.v1.PageService.GetPageContent:output_type -> api.workspace.v1.PageContentView
+	14, // 41: api.workspace.v1.PageService.ListPageReferences:output_type -> api.workspace.v1.PageReferences
+	17, // 42: api.workspace.v1.PageService.ListMentionableMembers:output_type -> api.workspace.v1.ListMentionableMembersResponse
+	11, // 43: api.workspace.v1.PageService.ExportPage:output_type -> api.workspace.v1.ExportPageResponse
+	1,  // 44: api.workspace.v1.PageService.MovePage:output_type -> api.workspace.v1.PageView
+	2,  // 45: api.workspace.v1.PageService.GetPageSharing:output_type -> api.workspace.v1.PageSharing
+	2,  // 46: api.workspace.v1.PageService.SharePage:output_type -> api.workspace.v1.PageSharing
+	1,  // 47: api.workspace.v1.PageService.PublishPage:output_type -> api.workspace.v1.PageView
+	1,  // 48: api.workspace.v1.PageService.WithdrawPage:output_type -> api.workspace.v1.PageView
+	25, // 49: api.workspace.v1.PageService.ListPagePublications:output_type -> api.workspace.v1.ListPagePublicationsResponse
+	27, // 50: api.workspace.v1.PageService.ListRecentPages:output_type -> api.workspace.v1.ListRecentPagesResponse
+	29, // 51: api.workspace.v1.PageService.VisitPage:output_type -> api.workspace.v1.VisitPageResponse
+	36, // [36:52] is the sub-list for method output_type
+	20, // [20:36] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_page_proto_init() }
@@ -2275,6 +2514,7 @@ func file_api_workspace_v1_page_proto_init() {
 	if File_api_workspace_v1_page_proto != nil {
 		return
 	}
+	file_api_workspace_v1_publication_proto_init()
 	file_api_workspace_v1_page_proto_msgTypes[1].OneofWrappers = []any{}
 	file_api_workspace_v1_page_proto_msgTypes[2].OneofWrappers = []any{}
 	file_api_workspace_v1_page_proto_msgTypes[4].OneofWrappers = []any{}
@@ -2283,15 +2523,15 @@ func file_api_workspace_v1_page_proto_init() {
 	file_api_workspace_v1_page_proto_msgTypes[15].OneofWrappers = []any{}
 	file_api_workspace_v1_page_proto_msgTypes[18].OneofWrappers = []any{}
 	file_api_workspace_v1_page_proto_msgTypes[19].OneofWrappers = []any{}
-	file_api_workspace_v1_page_proto_msgTypes[22].OneofWrappers = []any{}
 	file_api_workspace_v1_page_proto_msgTypes[26].OneofWrappers = []any{}
+	file_api_workspace_v1_page_proto_msgTypes[30].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_page_proto_rawDesc), len(file_api_workspace_v1_page_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   29,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

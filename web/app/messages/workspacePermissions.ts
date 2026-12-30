@@ -64,6 +64,7 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       "intake.view": "Review intake requests",
       "intake.submit": "Submit intake requests",
       "intake.manage": "Manage intake forms",
+      "intake.triage": "Decide about intake requests",
       "trash.purge": "Delete permanently from the Trash",
     },
     groups: {
@@ -148,6 +149,7 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       "intake.view": "Meninjau permintaan masuk",
       "intake.submit": "Mengirim permintaan masuk",
       "intake.manage": "Mengelola formulir permintaan",
+      "intake.triage": "Memutuskan permintaan masuk",
       "trash.purge": "Menghapus permanen dari Sampah",
     },
     groups: {

@@ -26,6 +26,10 @@ export interface Command {
   isCurrent?: boolean;
   /** Tells apart what the label alone does not, for example the section of a screen. */
   hint?: string;
+  /** A current excerpt from a workspace search. */
+  snippet?: string;
+  /** A result of a search needs the API to look it up by ID before opening it. */
+  recheck?(): Promise<Command | undefined>;
   /**
    * Runs it with one press while nobody types, in lower case, such as `j` or `escape`. Users can turn
    * these keys off.

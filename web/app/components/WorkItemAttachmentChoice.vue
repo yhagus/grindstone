@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { attachmentMessages } from "~/messages/attachments";
 
-/** Lets the user choose files for the open work item, and says first which ones fit. */
+/** Lets the user choose files for an open work item, page or request, and says first which ones fit. */
 defineProps<{
-  limits: AttachmentLimits;
+  limits: FileLimits;
   /** Whether the user holds files over the section. */
   isDropTarget: boolean;
 }>();
@@ -55,7 +55,9 @@ function handleChoice(): void {
     </div>
     <ul :id="rulesId" class="space-y-1 text-xs text-muted-foreground">
       <li>{{ messages.add.largest(formatSize(limits.maxFileBytes)) }}</li>
-      <li>{{ messages.add.room(formatSize(limits.availableBytes)) }}</li>
+      <li v-if="limits.availableBytes !== undefined">
+        {{ messages.add.room(formatSize(limits.availableBytes)) }}
+      </li>
       <li class="wrap-anywhere">{{ messages.add.types(nameFileTypes(limits.allowedTypes)) }}</li>
     </ul>
   </div>

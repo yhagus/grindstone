@@ -74,7 +74,9 @@ async function accept(values: IntakeAcceptanceValues): Promise<void> {
 
 <template>
   <div ref="frame" class="max-w-xl space-y-5">
-    <p class="text-sm text-muted-foreground">{{ messages.acceptance.detail }}</p>
+    <p class="text-sm text-muted-foreground">
+      {{ request.isAnonymous ? messages.acceptance.detailAnonymous : messages.acceptance.detail }}
+    </p>
     <p v-if="lists?.length === 0" role="alert" class="text-sm">{{ messages.acceptance.noList }}</p>
     <SelectField
       v-else-if="lists"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { CircleAlert } from "@lucide/vue";
+import { CircleAlert, TriangleAlert } from "@lucide/vue";
 
+import { formPublicationMessages } from "~/messages/formPublication";
 import { intakeMessages } from "~/messages/intake";
 
 /**
@@ -15,8 +16,11 @@ const props = defineProps<{
   load: () => Promise<IntakeForm>;
   show: (current: IntakeForm) => Promise<void>;
 }>();
+/** The user wants to see who can use the form without an account. */
+const emit = defineEmits<{ accessChosen: [] }>();
 
 const messages = useMessages(intakeMessages);
+const publicationTexts = useMessages(formPublicationMessages);
 const { content, isEdited, contested, isContested, save, discard } = useRebasedEdit(
   () => readIntakeFormContent(props.form),
   rebaseIntakeForm,
@@ -27,6 +31,21 @@ const { refused, note, explain, clear } = useIntakeFormRefusals(() => content.va
 
 const unaskedIds = computed(() =>
   props.form.questions.filter(({ isAsked }) => !isAsked).map(({ id }) => id),
+);
+
+const publicationStatus = computed(() => readPublicationStatus(props.form.publication));
+/** Whether saving the changes closes the public link, because the user may not publish the form. */
+const closesLink = computed(
+  () =>
+    isEdited.value &&
+    !props.form.publication.canPublish &&
+    ["open", "switchedOff"].includes(publicationStatus.value),
+);
+/** Whether the public link worked before the user saved the form. */
+const wasLinkOpen = ref(false);
+const hasClosedLink = computed(
+  () =>
+    wasSaved.value && !isEdited.value && wasLinkOpen.value && publicationStatus.value === "closed",
 );
 
 /** Ends once the property has the state after that, also after a refusal. */
@@ -46,6 +65,7 @@ async function send(edits: Partial<IntakeFormContent>): Promise<void> {
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (!isEdited.value) return;
   wasSaved.value = false;
+  wasLinkOpen.value = props.form.publication.isOpen;
   await note(() => save(send));
   wasSaved.value = true;
 });
@@ -78,6 +98,10 @@ function handleDiscard(): void {
         <CircleAlert aria-hidden="true" />
         <AlertDescription>{{ problem }}</AlertDescription>
       </Alert>
+      <Alert v-if="closesLink" variant="warning" role="status">
+        <TriangleAlert aria-hidden="true" />
+        <AlertDescription>{{ publicationTexts.closesLink }}</AlertDescription>
+      </Alert>
       <EditControls
         :texts="messages.edit"
         :is-edited="isEdited"
@@ -85,6 +109,21 @@ function handleDiscard(): void {
         :is-submitting="isSubmitting"
         @discard="handleDiscard"
       />
+      <Alert v-if="hasClosedLink" variant="warning">
+        <TriangleAlert aria-hidden="true" />
+        <AlertDescription class="space-y-2">
+          <p>{{ publicationTexts.linkClosed }}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            class="touch-target"
+            @click="emit('accessChosen')"
+          >
+            {{ publicationTexts.showAccess }}
+          </Button>
+        </AlertDescription>
+      </Alert>
     </div>
   </form>
 </template>

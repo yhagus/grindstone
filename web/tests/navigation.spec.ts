@@ -408,7 +408,7 @@ test("offers only the screens that a role permits", async ({ page, request }) =>
   await submitSignInForm(page, await createUserWithPermission(request, "settings:read"));
   await expect(
     page.getByRole("navigation", { name: "Administration" }).getByRole("link"),
-  ).toHaveText(["Overview", "Authentication", "Public Sharing"]);
+  ).toHaveText(["Overview", "Authentication", "Public Sharing", "Background Jobs"]);
 });
 
 test("offers the creation of a workspace to those who may", async ({ page, request }) => {

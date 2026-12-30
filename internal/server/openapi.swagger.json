@@ -49,6 +49,10 @@
       "name": "PermissionService"
     },
     {
+      "name": "JobService",
+      "description": "JobService exposes delivery metadata only to installation Administrators."
+    },
+    {
       "name": "SettingsService",
       "description": "SettingsService holds what Administrators decide for the installation."
     },
@@ -1100,6 +1104,82 @@
         ],
         "tags": [
           "InvitationService"
+        ]
+      }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "operationId": "JobService_ListJobs",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListJobsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "JobService"
+        ]
+      }
+    },
+    "/api/v1/jobs/{id}": {
+      "post": {
+        "operationId": "JobService_ChangeJob",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChangeJobResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/JobServiceChangeJobBody"
+            }
+          }
+        ],
+        "tags": [
+          "JobService"
         ]
       }
     },
@@ -21108,6 +21188,21 @@
         "unestimatedCount"
       ]
     },
+    "JobServiceChangeJobBody": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "retry",
+            "cancel"
+          ]
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
     "ListAssignableMembersResponseMember": {
       "type": "object",
       "properties": {
@@ -27442,6 +27537,17 @@
         "format": "uuid"
       }
     },
+    "v1ChangeJobResponse": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
     "v1ChangePasswordRequest": {
       "type": "object",
       "properties": {
@@ -29962,6 +30068,95 @@
         "cancelled"
       ]
     },
+    "v1JobAttempt": {
+      "type": "object",
+      "properties": {
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "durationMs": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "result": {
+          "type": "string"
+        },
+        "manual": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "startedAt",
+        "durationMs",
+        "result",
+        "manual"
+      ]
+    },
+    "v1JobView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "scheduled",
+            "processing",
+            "completed",
+            "failed",
+            "expired",
+            "cancelled"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "availableAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "canCancel": {
+          "type": "boolean"
+        },
+        "canRetry": {
+          "type": "boolean"
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1JobAttempt"
+          }
+        },
+        "outcome": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "state",
+        "createdAt",
+        "updatedAt",
+        "availableAt",
+        "canCancel",
+        "canRetry",
+        "attempts",
+        "outcome"
+      ]
+    },
     "v1LabelView": {
       "type": "object",
       "properties": {
@@ -30423,6 +30618,34 @@
         "total",
         "page",
         "limit"
+      ]
+    },
+    "v1ListJobsResponse": {
+      "type": "object",
+      "properties": {
+        "counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": "Includes all states even when the page is filtered."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1JobView"
+          }
+        },
+        "hasMore": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "counts",
+        "items",
+        "hasMore"
       ]
     },
     "v1ListMembersResponse": {
@@ -38542,6 +38765,7 @@
             "ROLE_NAME_TAKEN",
             "ROLE_PROTECTED",
             "CONFLICT",
+            "JOB_CHANGED",
             "RATE_LIMITED",
             "INTERNAL_ERROR",
             "SERVICE_UNAVAILABLE"

@@ -22,6 +22,8 @@ type PageSnapshot interface {
 	VisitedPages(ctx context.Context, actor Actor, workspaceID string, limit int) ([]VisitedPage, error)
 	// PagePeople returns who is selected for the page itself, by name.
 	PagePeople(ctx context.Context, pageID string) ([]PagePerson, error)
+	// PublicationsOf returns every publication of the resource, the latest first.
+	PublicationsOf(ctx context.Context, workspaceID string, of PublishedResource) ([]Publication, error)
 }
 
 // VisitedPage is a page with the time when somebody last opened it.
@@ -55,6 +57,7 @@ type PageWriter interface {
 	ProjectReader
 	pagePlacer
 	pageStarter
+	publicationWriter
 	// PagePeople is that of PageSnapshot.
 	PagePeople(ctx context.Context, pageID string) ([]PagePerson, error)
 	// InsertPage adds p, last among the pages with the same parent.
@@ -80,7 +83,7 @@ type pagePlacer interface {
 // PageUsecase shows and changes the pages of a workspace. It returns NotFound to anyone who is
 // not a member and for a page that the actor may not view, and Forbidden where they may view
 // it without the permission they need. AccessState.DecideOnPage says who holds which. A
-// change in an archived project returns ProjectArchived.
+// change in an archived project returns ProjectArchived, except for Withdraw.
 type PageUsecase struct {
 	Repo    PageRepo
 	Catalog WorkspaceCatalog
@@ -266,6 +269,8 @@ type pageChange struct {
 	action AuditAction
 	// permission is what the change needs on the page.
 	permission string
+	// whenArchived allows the change in a project that is set aside.
+	whenArchived bool
 	// around are the IDs of projects, folders and pages whose records the change touches, and
 	// people the users that it stores, see peopleLocker.PeopleAround.
 	around, people []string
@@ -298,8 +303,10 @@ func (uc PageUsecase) change(ctx context.Context, actor Actor, workspaceID, id s
 			return err
 		}
 		c.details["project_id"] = page.ProjectID
-		if err := requireActiveProject(ctx, w, workspace.ID, page.ProjectID); err != nil {
-			return err
+		if !c.whenArchived {
+			if err := requireActiveProject(ctx, w, workspace.ID, page.ProjectID); err != nil {
+				return err
+			}
 		}
 		if err := c.apply(w, page, rights); err != nil {
 			return err

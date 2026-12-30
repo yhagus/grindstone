@@ -102,6 +102,8 @@ const (
 	ProjectChanged Failure = "PROJECT_CHANGED"
 	// ProjectArchived rejects a change in a project that is set aside.
 	ProjectArchived Failure = "PROJECT_ARCHIVED"
+	// PublicSharingDisabled rejects a publication while the installation lets nobody read without an account.
+	PublicSharingDisabled Failure = "PUBLIC_SHARING_DISABLED"
 	// TreeChanged rejects a change that started from an earlier state of a folder
 	// or list, and a place before something that the actor does not see there.
 	TreeChanged Failure = "TREE_CHANGED"

@@ -12,7 +12,7 @@ const messages = useMessages(intakeMessages);
 const common = useMessages(commonMessages);
 const answersId = useId();
 const hasUnsavedEdits = collectUnsavedEdits();
-const { request, isUnavailable, failure, reload, submit } = useIntakeRequest(
+const { request, isUnavailable, failure, reload, submit, triage, accept } = useIntakeRequest(
   props.workspace.id,
   String(useRoute().params.request),
 );
@@ -21,6 +21,11 @@ useHead({ title: () => request.value?.title });
 
 const intakePath = computed(() => toIntakePath(props.workspace.slug, props.project));
 const isReview = computed(() => props.project.permissions.includes("intake.view"));
+const profile = useLoadedProfile();
+const isAuthor = computed(() => {
+  const authorId = request.value?.submittedBy?.id;
+  return authorId !== undefined && authorId === profile.value?.id;
+});
 
 const heading = useTemplateRef("heading");
 /** Whether the user handed the request over just now, to be read out. */
@@ -47,7 +52,7 @@ async function handleSubmitted(): Promise<void> {
   </p>
   <div v-else class="space-y-8">
     <div class="space-y-3">
-      <IntakeRequestMark :is-submitted="request.submittedAt !== undefined" />
+      <IntakeRequestMark :request="request" />
       <h1
         ref="heading"
         tabindex="-1"
@@ -67,6 +72,15 @@ async function handleSubmitted(): Promise<void> {
         :is-review="isReview"
       />
     </div>
+    <IntakeReview
+      v-if="request.submittedAt"
+      :workspace="workspace"
+      :project="project"
+      :request="request"
+      :triage="triage"
+      :accept="accept"
+      :reload="reload"
+    />
     <section :aria-labelledby="answersId" class="space-y-4">
       <h2 :id="answersId" class="text-xl font-semibold">{{ messages.request.answers }}</h2>
       <IntakeAnswers :workspace-id="workspace.id" :answers="request.answers" />
@@ -79,6 +93,15 @@ async function handleSubmitted(): Promise<void> {
       :submit="submit"
       @submitted="handleSubmitted"
     />
+    <template v-if="request.submittedAt">
+      <IntakeDiscussion
+        :workspace-id="workspace.id"
+        :request="request"
+        :is-author="isAuthor"
+        :reload="reload"
+      />
+      <IntakeHistory :workspace-id="workspace.id" :request-id="request.id" />
+    </template>
     <LeaveConfirmation :is-edited="hasUnsavedEdits" :detail="common.leave.unsaved" />
   </div>
 </template>

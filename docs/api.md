@@ -1090,6 +1090,8 @@ the default. The paths follow `/api/v1/workspaces/{workspaceId}`.
 
 #### Cycles
 
+See [Analytics](analytics.md) for delivery charts and the work items behind their numbers.
+
 A cycle is a period for which a project plans work. The paths follow
 `/api/v1/workspaces/{workspaceId}/projects/{projectId}`.
 

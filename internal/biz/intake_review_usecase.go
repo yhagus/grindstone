@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 )
@@ -224,9 +225,12 @@ func (uc IntakeReviewUsecase) Accept(ctx context.Context, actor Actor, workspace
 		if !q.Status.Kind.leadsTo(TriageAccepted) {
 			return IntakeTransitionNotAllowed
 		}
-		n, err := acceptedItem(ctx, w, actor, p, q, a)
+		n, leftOut, err := acceptedItem(ctx, w, actor, p, q, a)
 		if err != nil {
 			return err
+		}
+		if len(leftOut) > 0 {
+			event.Details["left_out_fields"] = leftOut
 		}
 		item, err := uc.Items.create(ctx, w, actor, workspace.ID, n)
 		if err != nil {
@@ -246,38 +250,42 @@ func (uc IntakeReviewUsecase) Accept(ctx context.Context, actor Actor, workspace
 	return saved, !repeated, nil
 }
 
-// acceptedItem returns the work item that q becomes in the project, ready for WorkItemUsecase.create, or
-// what Accept says about the list and the custom fields.
-func acceptedItem(ctx context.Context, w IntakeReviewWriter, actor Actor, p Project, q IntakeRequest, a Acceptance) (NewWorkItem, error) {
+// acceptedItem returns the work item that q becomes in the project, ready for WorkItemUsecase.create, with the keys of the custom fields
+// whose answers a leaves out, in order. Otherwise it returns what Accept says about the list and the custom fields.
+func acceptedItem(ctx context.Context, w IntakeReviewWriter, actor Actor, p Project, q IntakeRequest, a Acceptance) (n NewWorkItem, leftOut []string, err error) {
 	unavailable := IntakeDestinationUnavailable
 	if a.ListID != "" {
 		unavailable = UncreatableDestination
 	}
 	d, err := findIntakeDestination(ctx, w, p, cmp.Or(a.ListID, q.Destination.ID))
 	if err != nil {
-		return NewWorkItem{}, err
+		return NewWorkItem{}, nil, err
 	}
 	if !d.found {
-		return NewWorkItem{}, unavailable
+		return NewWorkItem{}, nil, unavailable
 	}
 	state, err := w.ActorAccess(ctx, actor, p.WorkspaceID, d.list.ScopeID())
 	if err != nil {
-		return NewWorkItem{}, err
+		return NewWorkItem{}, nil, err
 	}
 	if at := state.Decide(actor.UserID, d.list.ScopeID()); !at.Reaches() || !at.Allows(CreateWorkItem) {
-		return NewWorkItem{}, unavailable
+		return NewWorkItem{}, nil, unavailable
 	}
 	defined, err := w.CustomFields(ctx, p.WorkspaceID)
 	if err != nil {
-		return NewWorkItem{}, err
+		return NewWorkItem{}, nil, err
 	}
 	values := map[string]FieldValue{}
 	for _, answer := range q.Answers {
 		// The request keeps the answer for a field that is deleted by now.
 		if field, found := fieldsByID(defined)[answer.Question.FieldID]; found && answer.Value != nil {
 			values[field.Key] = answer.Value
+			if chosen, named := a.CustomFields[field.Key]; named && chosen == nil {
+				leftOut = append(leftOut, field.Key)
+			}
 		}
 	}
+	slices.Sort(leftOut)
 	maps.Copy(values, a.CustomFields)
 	rights, refused := state.DecideOn(actor.UserID, newItemResource(actor, d.list)), RefusedValues{}
 	for _, field := range defined {
@@ -295,12 +303,12 @@ func acceptedItem(ctx context.Context, w IntakeReviewWriter, actor Actor, p Proj
 		}
 	}
 	if len(refused) > 0 {
-		return NewWorkItem{}, refused
+		return NewWorkItem{}, nil, refused
 	}
 	title := q.Title
 	replace(&title, a.Title)
-	n := NewWorkItem{ListID: d.list.ID, StatusID: a.StatusID, WorkItemValues: WorkItemValues{Title: &title, Description: a.Description, CustomFields: values}}
-	return n.canonicalized(), nil
+	n = NewWorkItem{ListID: d.list.ID, StatusID: a.StatusID, WorkItemValues: WorkItemValues{Title: &title, Description: a.Description, CustomFields: values}}
+	return n.canonicalized(), leftOut, nil
 }
 
 // Messages returns limit messages about the request with id after offset, the oldest first, and how many

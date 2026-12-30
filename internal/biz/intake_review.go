@@ -109,7 +109,13 @@ type ReachedIntakeRequest struct {
 	Next []TriageKind
 	// CanReply reports whether they can write in the discussion.
 	CanReply bool
+	// AnswerRights are what the user may do with the custom fields of the answers, by the ID of the field. It is nil for
+	// whoever does not decide about the request, and has no entry for a field that is deleted.
+	AnswerRights map[string]FieldRights
 }
+
+// FieldRights are what somebody may do with a custom field of a work item.
+type FieldRights struct{ View, Edit bool }
 
 // IntakeRequestReference names a request.
 type IntakeRequestReference struct{ ID, ProjectID, Title string }
@@ -155,9 +161,38 @@ func describeIntakeRequest(ctx context.Context, r intakeQueueReader, actor Actor
 	reviews, err := triages(ctx, r, actor, q)
 	if reviews {
 		reached.Next = triageTransitions[q.Status.Kind]
+		if reached.AnswerRights, err = q.answerRights(ctx, r, actor); err != nil {
+			return ReachedIntakeRequest{}, err
+		}
 	}
 	reached.CanReply = reviews || q.SubmittedBy.ID == actor.UserID
 	return reached, err
+}
+
+// answerRights returns the ReachedIntakeRequest.AnswerRights of the actor, who decides about q: those on a work item that they
+// create in the destination, or in the project when they do not reach that.
+func (q IntakeRequest) answerRights(ctx context.Context, r intakeQueueReader, actor Actor) (map[string]FieldRights, error) {
+	defined, err := r.CustomFields(ctx, q.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	state, err := r.ActorWorkspaceAccess(ctx, actor, q.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	// The scope of a project has its ID.
+	item := Resource{Kind: WorkItemResource, ScopeID: q.ProjectID, CreatorID: actor.UserID}
+	if state.Decide(actor.UserID, q.DestinationScopeID).Reaches() {
+		item.ScopeID, item.ListID = q.DestinationScopeID, q.Destination.ID
+	}
+	decision, fields, rights := state.DecideOn(actor.UserID, item), fieldsByID(defined), map[string]FieldRights{}
+	for _, answer := range q.Answers {
+		if field, found := fields[answer.Question.FieldID]; found {
+			rights[field.ID] = FieldRights{View: decision.Permits(Action{Permission: ViewWorkItemField, Target: field.Key}),
+				Edit: decision.Permits(Action{Permission: EditWorkItemField, Target: field.Key})}
+		}
+	}
+	return rights, nil
 }
 
 // triages reports whether the actor, who may read q, decides about it.
@@ -263,7 +298,8 @@ type Acceptance struct {
 	// StatusID and Description are those of a NewWorkItem.
 	StatusID, Description *string
 	// CustomFields are values by the key of a custom field. They count instead of the answers for the
-	// same fields, and nil leaves an answer out.
+	// same fields, and nil leaves an answer out. That is always a choice of the reviewer: without an entry an answer that they may
+	// not fill in stops the acceptance.
 	CustomFields map[string]FieldValue
 }
 

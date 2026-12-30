@@ -25,6 +25,7 @@ func testIntakeReview(t *testing.T) {
 	t.Run("acceptance", func(t *testing.T) { testIntakeAcceptance(t, a) })
 	t.Run("corrected acceptances", func(t *testing.T) { testCorrectedAcceptance(t, a) })
 	t.Run("refused acceptances", func(t *testing.T) { testRefusedAcceptance(t, a) })
+	t.Run("rights on the fields of answers", func(t *testing.T) { testAnsweredFieldRights(t, a) })
 	t.Run("a revoked destination", func(t *testing.T) { testRevokedDestination(t, a) })
 	t.Run("competing acceptances", func(t *testing.T) { testCompetingAcceptances(t, a) })
 	t.Run("a broken acceptance", func(t *testing.T) { testBrokenAcceptance(t, a) })
@@ -610,6 +611,66 @@ func testRefusedAcceptance(t *testing.T, a identityAdmin) {
 	if accepted, created, _ := s.accept(t, s.owner, q, `"customFields":{"needed":"Yes","severity":null}`, 200, ""); !created || accepted.WorkItem.Key != "REF-1" {
 		t.Errorf("accepted as %+v, want REF-1", accepted.WorkItem)
 	}
+}
+
+// testAnsweredFieldRights has reviewers with different rights on the custom fields of the answers read and accept a request.
+func testAnsweredFieldRights(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "answer-rights", "ANS")
+	severity, note := s.field(t, "severity", "Severity", "text", ""), s.field(t, "note", "Note", "text", "")
+	s.enable(t, "projects/"+s.project.ID, activation(severity, true, false, ""), activation(note, true, false, ""))
+	secret := s.folder(t, s.project, "Secret", "")
+	inSecret := s.team.list(t, s.project, "Hidden", secret.ID)
+	f, _ := s.addForm(t, s.owner, s.project.ID, "Report", inSecret.ID, asking(`{"fieldId":"`+severity.ID+`","label":"How bad"}`, `{"fieldId":"`+note.ID+`","label":"Remark"}`, `{"type":"text","label":"Else"}`), 201, "")
+	asked := answering(t, f, "How bad", `"Terrible"`, "Remark", `"Soon"`, "Else", `"No"`)
+	_, asker := s.member(t, "answer-rights-asker", s.role(t, "Asker", all("intake.submit")...))
+	q, _ := s.sendRequest(t, asker, f, "Broken", asked, 201, "")
+	reviewing := all("intake.view", "intake.triage", "folder.view", "work_item.view", "work_item.create")
+	editorOfNote := append(slices.Clone(reviewing), grant("view_field", "ALL", "severity"), grant("view_field", "ALL", "note"), grant("edit_field", "ALL", "note"))
+	partlyID, partly := s.member(t, "answer-rights-partly", s.role(t, "Partly", editorOfNote...))
+	_, hardly := s.member(t, "answer-rights-hardly", s.role(t, "Hardly", append(slices.Clone(reviewing), grant("view_field", "ALL", "title"))...))
+	_, onlooker := s.member(t, "answer-rights-onlooker", s.role(t, "Onlooker", append(all("intake.view"), grant("view_field", "ALL", ""))...))
+	requireRights := func(token, id string, want ...string) {
+		t.Helper()
+		got := []string{}
+		for _, answer := range s.readRequest(t, token, id, 200, "").Answers {
+			line := answer.Label
+			if answer.CanViewField != nil {
+				line += fmt.Sprintf(" view=%t", *answer.CanViewField)
+			}
+			if answer.CanEditField != nil {
+				line += fmt.Sprintf(" edit=%t", *answer.CanEditField)
+			}
+			got = append(got, line)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("the rights on the fields are %q, want %q", got, want)
+		}
+	}
+	requireRights(s.owner, q.ID, "How bad view=true edit=true", "Remark view=true edit=true", "Else")
+	requireRights(partly, q.ID, "How bad view=true edit=false", "Remark view=true edit=true", "Else")
+	requireRights(hardly, q.ID, "How bad view=false edit=false", "Remark view=false edit=false", "Else")
+	// Whoever does not decide learns nothing.
+	requireRights(onlooker, q.ID, "How bad", "Remark", "Else")
+	requireRights(asker, q.ID, "How bad", "Remark", "Else")
+
+	// The rights in the destination count, and those in the project for whoever does not reach it.
+	secret, _ = s.restrict(t, s.owner, secret, true, 200, "")
+	requireRights(partly, q.ID, "How bad view=true edit=false", "Remark view=true edit=true", "Else")
+	s.assign(t, secret.ID, partlyID, s.role(t, "Inside", reviewing...))
+	requireRights(partly, q.ID, "How bad view=false edit=false", "Remark view=false edit=false", "Else")
+	s.restrict(t, s.owner, secret, false, 200, "")
+	s.replace(t, s.owner, secret.ID, partlyID, nil, []workspaceRole{s.roles(t)["Inside"]}, 200, "")
+
+	// Nobody loses an answer without a decision, and the trail names it.
+	q = s.readRequest(t, partly, q.ID, 200, "")
+	_, _, b := s.accept(t, partly, q, "", 400, "VALIDATION_FAILED")
+	requireFields(t, b, "customFields.severity")
+	seen := a.audited(t)
+	accepted, _, _ := s.accept(t, partly, q, `"customFields":{"severity":null}`, 200, "")
+	if got := s.sourceRequest(t, s.owner, accepted.WorkItem.ID).values; len(got) != 1 || got["note"] != "Soon" {
+		t.Errorf("the custom fields are %v, want the note alone", got)
+	}
+	requireAudit(t, a, seen, "intake_request.accept", "success "+s.w.ID+` {"item_id": "`+accepted.WorkItem.ID+`", "request_id": "`+q.ID+`", "left_out_fields": ["severity"]}`)
 }
 
 // testRevokedDestination takes the destination away from a reviewer, by a role and by the Trash.

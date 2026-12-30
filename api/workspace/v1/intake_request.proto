@@ -97,6 +97,11 @@ message IntakeRequestView {
     bool is_required = 7;
     // Null for none.
     google.protobuf.Value value = 8;
+    // Whether the caller may view and fill in the custom field on a work item in the destination, or in the project when
+    // they do not reach that. Absent for a question of the form alone, once the field is deleted, and for a caller who does not
+    // decide about the request.
+    optional bool can_view_field = 9;
+    optional bool can_edit_field = 10;
   }
   // As in the IntakeRequestSummary.
   string id = 1;

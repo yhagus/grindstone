@@ -40,6 +40,9 @@ type Publication struct {
 	// PageAudience, for a view the nearest private project or restricted folder, and for a form its project
 	// while that is private. It is empty when the roles above did.
 	AudienceID string
+	// PlaceAudienceID is, for a page alone, the nearest private project or restricted folder of that moment, whatever
+	// AudienceID is. It is empty without one, and only for storing.
+	PlaceAudienceID string
 	// View is what somebody with the right to publish let the public see of a view. It is nil for anything
 	// else and once the publication is withdrawn. The data package compares it in Holds.
 	View *PublishedShape

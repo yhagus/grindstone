@@ -56,7 +56,8 @@ func (uc PageUsecase) Publish(ctx context.Context, actor Actor, workspaceID, id 
 			if !state.publishesPage(actor.UserID, page.PageAccess) {
 				return Forbidden
 			}
-			return publish(ctx, w, actor, Publication{WorkspaceID: page.WorkspaceID, Of: page.published(), AudienceID: page.audienceID()})
+			return publish(ctx, w, actor, Publication{WorkspaceID: page.WorkspaceID, Of: page.published(), AudienceID: page.audienceID(),
+				PlaceAudienceID: state.audienceOf(page.ScopeID)})
 		},
 	})
 }

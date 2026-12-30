@@ -730,7 +730,11 @@ What closes a link besides a withdrawal:
   published it under this audience. A choice to keep a page to some people counts more than an earlier one to show it to everybody. `isPublished`
   stays true and `isOpen` is false. The link works again if the page returns to roles or to that audience, and publishing it again withdraws the old
   link and makes a new one.
-- A move alone closes nothing, to another folder or project neither: the link belongs to the page. Below a private or restricted page the previous rule applies.
+- When the project becomes private, or the folder of the page or one above it restricted, the link is closed for the same reason, whatever the audience of the page is. It stays open
+  if that project or folder decided at the publication already: whoever published the page there meant it. The link works again without the restriction. A page that was published
+  before the server recorded this place, and that is in a private or restricted one now, has to be published again.
+- A move closes nothing by itself, to another folder or project neither: the link belongs to the page. Below a private or restricted page, or into a private project or restricted
+  folder, the previous rules apply.
 - A private or restricted page is closed once its owner is no longer a member, because there might be nobody left who could withdraw it.
 - An archived project stays readable, and so do its public pages. Nobody can publish there.
 - A publisher who loses the permission, leaves or has their account deleted leaves the publication as it is. `publishedBy` is absent then.

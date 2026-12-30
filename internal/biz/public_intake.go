@@ -47,6 +47,7 @@ type draftRequestReader interface {
 
 // PublicIntakeSnapshot reads published forms at one moment.
 type PublicIntakeSnapshot interface {
+	filePolicyReader
 	publicReader
 	intakeFormReader
 }
@@ -99,6 +100,10 @@ func (uc PublicIntakeUsecase) Form(ctx context.Context, token string) (shown Pub
 			return hideClosing(err)
 		}
 		questions, err := d.questions(ctx, f)
+		if err != nil {
+			return err
+		}
+		uc.Attachments.Limits, err = r.FileLimits(ctx, uc.Attachments.Limits)
 		if err != nil {
 			return err
 		}

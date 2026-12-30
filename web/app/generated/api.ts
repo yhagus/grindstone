@@ -644,6 +644,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/storage/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StorageService_QueueStorageCleanup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/storage/diagnostics": {
         parameters: {
             query?: never;
@@ -654,6 +670,22 @@ export interface paths {
         /** @description Whether the server can use the object storage, what the files of the installation take and which workspaces use most. Names no file. A store that is not ready is a status in a 200 reply, and its cause is in the log. The status is about the address of the server, not the one for browsers. */
         get: operations["StorageService_GetDiagnostics"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["StorageService_UpdateStoragePolicy"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6212,17 +6244,30 @@ export interface components {
             /** Format: int64 */
             bytes: number;
         };
+        GetDiagnosticsResponseProjectUsage: {
+            /** Format: uuid */
+            workspaceId: string;
+            workspaceName: string;
+            identifier: string;
+            /** Format: int64 */
+            usedBytes: number;
+        };
         GetDiagnosticsResponseStorageLimits: {
             /** Format: int64 */
             maxFileBytes: number;
             /** Format: int64 */
             workspaceQuotaBytes: number;
+            allowedTypes: string[];
         };
         /** @description Usage follows from the records of the database. */
         GetDiagnosticsResponseUsage: {
             complete: components["schemas"]["GetDiagnosticsResponseFiles"];
             pending: components["schemas"]["GetDiagnosticsResponseFiles"];
             reclaimable: components["schemas"]["GetDiagnosticsResponseFiles"];
+            abandoned: components["schemas"]["GetDiagnosticsResponseFiles"];
+            failed: components["schemas"]["GetDiagnosticsResponseFiles"];
+            /** Format: int64 */
+            expiredExports: number;
         };
         GetDiagnosticsResponseWorkspaceUsage: {
             /** Format: uuid */
@@ -9545,6 +9590,8 @@ export interface components {
             limits?: components["schemas"]["GetDiagnosticsResponseStorageLimits"];
             /** @description The ten that use most, the largest first. */
             workspaces: components["schemas"]["GetDiagnosticsResponseWorkspaceUsage"][];
+            /** @description Shared files count once in each project that uses them. */
+            projects: components["schemas"]["GetDiagnosticsResponseProjectUsage"][];
         };
         v1GrantConditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
         /** @description InboxCounts is how many unread notifications each view has. */
@@ -11094,6 +11141,9 @@ export interface components {
             /** @description The cursor for the rest of the group, with the same query and the value as group. Absent when nothing follows. */
             nextCursor?: string;
         };
+        v1QueueStorageCleanupResponse: {
+            queued: boolean;
+        };
         /** @description QuietHours is the part of each day in which no mail and no push message leaves at once. */
         v1QuietHours: {
             /** @description HH:MM in the time zone of the caller. */
@@ -12139,6 +12189,16 @@ export interface components {
         };
         v1UpdatePublicSharingRequest: {
             enabled: boolean;
+        };
+        v1UpdateStoragePolicyRequest: {
+            /** Format: int32 */
+            maxFileMb: number;
+            /** Format: int32 */
+            workspaceQuotaMb: number;
+            allowedTypes: string[];
+        };
+        v1UpdateStoragePolicyResponse: {
+            saved: boolean;
         };
         /** @description Change makes conditions the only ones of the role for the transition. */
         v1UpdateTransitionGrantsRequestChange: {
@@ -14486,6 +14546,35 @@ export interface operations {
             };
         };
     };
+    StorageService_QueueStorageCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1QueueStorageCleanupResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     StorageService_GetDiagnostics: {
         parameters: {
             query?: never;
@@ -14502,6 +14591,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1GetDiagnosticsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    StorageService_UpdateStoragePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1UpdateStoragePolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1UpdateStoragePolicyResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

@@ -23,11 +23,19 @@ const READY: Diagnostics = {
   status: "ready",
   checkedAt: "2026-12-28T11:05:00Z",
   usage: {
+    abandoned: { files: 1, bytes: 512 },
+    failed: { files: 0, bytes: 0 },
+    expiredExports: 1,
     complete: { files: 1234, bytes: 1_610_612_736 },
     pending: { files: 1, bytes: 2_097_152 },
     reclaimable: { files: 2, bytes: 512 },
   },
-  limits: { maxFileBytes: 104_857_600, workspaceQuotaBytes: 10_737_418_240 },
+  limits: {
+    allowedTypes: ["text/plain"],
+    maxFileBytes: 104_857_600,
+    workspaceQuotaBytes: 10_737_418_240,
+  },
+  projects: [],
   workspaces: [
     { id: "0198a5a0-0000-7000-8000-000000000001", name: "Cassini", usedBytes: 10_700_000_000 },
     { id: "0198a5a0-0000-7000-8000-000000000002", name: "Atlas", usedBytes: 8_053_063_680 },
@@ -38,6 +46,12 @@ const READY: Diagnostics = {
 const LANGUAGES = [
   {
     locale: "en-US",
+    projects: "Project usage",
+    types: "Allowed media types",
+    save: "Save limits",
+    saved: "Limits saved for new uploads.",
+    cleanup: "Run cleanup",
+    queued: "Cleanup queued. Check again to see the latest totals.",
     password: "Password",
     signIn: "Sign in",
     navigation: "Administration",
@@ -72,6 +86,12 @@ const LANGUAGES = [
   },
   {
     locale: "id-ID",
+    projects: "Pemakaian per proyek",
+    types: "Jenis media yang diizinkan",
+    save: "Simpan batas",
+    saved: "Batas disimpan untuk unggahan baru.",
+    cleanup: "Jalankan pembersihan",
+    queued: "Pembersihan masuk antrean. Periksa lagi untuk melihat jumlah terbaru.",
     password: "Kata sandi",
     signIn: "Masuk",
     navigation: "Administrasi",
@@ -148,6 +168,19 @@ for (const text of LANGUAGES) {
       await expect(amounts(page, text.usage)).toHaveCount(3);
       await expect(amounts(page, text.limits)).toHaveText([...text.limitAmounts]);
       await expect(part(page, text.workspaces)).toBeVisible();
+      await expect(part(page, text.projects)).toBeVisible();
+      const types = page.getByRole("textbox", { name: text.types });
+      await expect(types).toHaveValue(/text\/plain/);
+      // Other specs upload concurrently, so preserve the shared installation defaults.
+      await page.getByRole("button", { name: text.save }).click();
+      await expect(page.getByText(text.saved)).toBeVisible();
+      await page.getByRole("button", { name: text.cleanup }).click();
+      await expect(page.getByText(text.queued)).toBeVisible();
+      await page.setViewportSize({ width: 1280, height: 2100 });
+      await page.screenshot({
+        path: test.info().outputPath("storage-" + text.locale + ".png"),
+        fullPage: true,
+      });
     });
 
     test("puts the usage and the limits into words", async ({ page }) => {
@@ -271,7 +304,7 @@ test("shows an Administrator without the permission neither entry nor numbers", 
   );
   await expect(
     page.getByRole("navigation", { name: "Administration" }).getByRole("link"),
-  ).toHaveText(["Overview", "Authentication", "Public Sharing"]);
+  ).toHaveText(["Overview", "Authentication", "Public Sharing", "Background Jobs"]);
   await expect(page.getByRole("region")).toHaveCount(0);
 });
 
@@ -301,7 +334,13 @@ for (const theme of ["light", "dark"] as const) {
 
     for (const status of ["ready", "unreachable", "misconfigured", "not_configured"] as const) {
       await answerWith(page, { ...READY, status });
+      const checked = page.waitForResponse(DIAGNOSTICS_URL);
       await page.getByRole("button", { name: "Check again" }).press("Enter");
+      await checked;
+      await expect(page.getByRole("button", { name: "Check again" })).toHaveAttribute(
+        "aria-disabled",
+        "false",
+      );
       const label = status === "ready" ? ENGLISH.ready : ENGLISH.problems[status][0];
       await expect(part(page, "Status")).toContainText(label);
       expect(await findFaintParts(page, "main")).toEqual([]);

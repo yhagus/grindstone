@@ -3,6 +3,7 @@ syntax = "proto3";
 package api.storage.v1;
 
 import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -10,10 +11,38 @@ option go_package = "api/storage/v1;storagev1";
 
 // StorageService tells Administrators how the object storage of the installation is doing.
 service StorageService {
+  rpc QueueStorageCleanup(QueueStorageCleanupRequest) returns (QueueStorageCleanupResponse) {
+    option (google.api.http) = {post: "/api/v1/storage/cleanup"};
+    option (api.policy.v1.access) = {permission: "settings:update"};
+  }
+  rpc UpdateStoragePolicy(UpdateStoragePolicyRequest) returns (UpdateStoragePolicyResponse) {
+    option (google.api.http) = {put: "/api/v1/storage/policy" body: "*"};
+    option (api.policy.v1.access) = {permission: "settings:update"};
+  }
   rpc GetDiagnostics(GetDiagnosticsRequest) returns (GetDiagnosticsResponse) {
     option (google.api.http) = {get: "/api/v1/storage/diagnostics"};
     option (api.policy.v1.access) = {permission: "storage:read"};
   }
+}
+
+message UpdateStoragePolicyRequest {
+  int32 max_file_mb = 1 [(buf.validate.field).int32 = {gte: 1 lte: 5000}];
+  int32 workspace_quota_mb = 2 [(buf.validate.field).int32 = {gte: 1 lte: 1000000000}];
+  repeated string allowed_types = 3 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 256
+    unique: true
+    items: {string: {pattern: "^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$"}}
+  }];
+}
+
+message UpdateStoragePolicyResponse {
+  bool saved = 1;
+}
+
+message QueueStorageCleanupRequest {}
+message QueueStorageCleanupResponse {
+  bool queued = 1;
 }
 
 message GetDiagnosticsRequest {}
@@ -33,16 +62,28 @@ message GetDiagnosticsResponse {
     Files pending = 2;
     // What the next cleanup removes: complete files without an owner, and expired uploads.
     Files reclaimable = 3;
+    // Unconfirmed reservations that ended, including those still in the safety window.
+    Files abandoned = 4;
+    // Rejected transfers with an unexpected size or media type.
+    Files failed = 5;
+    double expired_exports = 6;
   }
   message StorageLimits {
     double max_file_bytes = 1;
     double workspace_quota_bytes = 2;
+    repeated string allowed_types = 3;
   }
   message WorkspaceUsage {
     string id = 1;
     string name = 2;
     // What counts for the quota: complete files and pending uploads.
     double used_bytes = 3;
+  }
+  message ProjectUsage {
+    string workspace_id = 1;
+    string workspace_name = 2;
+    string identifier = 3;
+    double used_bytes = 4;
   }
   string status = 1;
   // When the server asked the store.
@@ -52,4 +93,6 @@ message GetDiagnosticsResponse {
   optional StorageLimits limits = 4;
   // The ten that use most, the largest first.
   repeated WorkspaceUsage workspaces = 5;
+  // Shared files count once in each project that uses them.
+  repeated ProjectUsage projects = 6;
 }

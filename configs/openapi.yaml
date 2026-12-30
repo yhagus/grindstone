@@ -2686,14 +2686,22 @@ openapiOptions:
       option: {jsonSchema: {required: [title, values]}}
     - message: api.public.v1.ReadPublicViewResponse.Group
       option: {jsonSchema: {required: [value, count, items]}}
+    - message: api.storage.v1.UpdateStoragePolicyRequest
+      option: {jsonSchema: {required: [maxFileMb, workspaceQuotaMb, allowedTypes]}}
+    - message: api.storage.v1.UpdateStoragePolicyResponse
+      option: {jsonSchema: {required: [saved]}}
     - message: api.storage.v1.GetDiagnosticsResponse
-      option: {jsonSchema: {required: [status, checkedAt, usage, workspaces]}}
+      option: {jsonSchema: {required: [status, checkedAt, usage, workspaces, projects]}}
+    - message: api.storage.v1.QueueStorageCleanupResponse
+      option: {jsonSchema: {required: [queued]}}
+    - message: api.storage.v1.GetDiagnosticsResponse.ProjectUsage
+      option: {jsonSchema: {required: [workspaceId, workspaceName, identifier, usedBytes]}}
     - message: api.storage.v1.GetDiagnosticsResponse.Files
       option: {jsonSchema: {required: [files, bytes]}}
     - message: api.storage.v1.GetDiagnosticsResponse.Usage
-      option: {jsonSchema: {required: [complete, pending, reclaimable]}}
+      option: {jsonSchema: {required: [complete, pending, reclaimable, abandoned, failed, expiredExports]}}
     - message: api.storage.v1.GetDiagnosticsResponse.StorageLimits
-      option: {jsonSchema: {required: [maxFileBytes, workspaceQuotaBytes]}}
+      option: {jsonSchema: {required: [maxFileBytes, workspaceQuotaBytes, allowedTypes]}}
     - message: api.storage.v1.GetDiagnosticsResponse.WorkspaceUsage
       option: {jsonSchema: {required: [id, name, usedBytes]}}
     - message: api.settings.v1.UpdateAdmissionSettingsRequest
@@ -6352,6 +6360,12 @@ openapiOptions:
     - field: api.storage.v1.GetDiagnosticsResponse.Files.files
       option: *bytes
     - field: api.storage.v1.GetDiagnosticsResponse.Files.bytes
+      option: *bytes
+    - field: api.storage.v1.GetDiagnosticsResponse.Usage.expired_exports
+      option: *bytes
+    - field: api.storage.v1.GetDiagnosticsResponse.ProjectUsage.workspace_id
+      option: *uuid
+    - field: api.storage.v1.GetDiagnosticsResponse.ProjectUsage.used_bytes
       option: *bytes
     - field: api.storage.v1.GetDiagnosticsResponse.StorageLimits.max_file_bytes
       option: *bytes

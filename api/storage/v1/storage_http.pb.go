@@ -18,14 +18,58 @@ var _ = new(context.Context)
 const _ = http.SupportPackageIsVersion3
 
 const OperationStorageServiceGetDiagnostics = "/api.storage.v1.StorageService/GetDiagnostics"
+const OperationStorageServiceQueueStorageCleanup = "/api.storage.v1.StorageService/QueueStorageCleanup"
+const OperationStorageServiceUpdateStoragePolicy = "/api.storage.v1.StorageService/UpdateStoragePolicy"
 
 type StorageServiceHTTPServer interface {
 	GetDiagnostics(context.Context, *GetDiagnosticsRequest) (*GetDiagnosticsResponse, error)
+	QueueStorageCleanup(context.Context, *QueueStorageCleanupRequest) (*QueueStorageCleanupResponse, error)
+	UpdateStoragePolicy(context.Context, *UpdateStoragePolicyRequest) (*UpdateStoragePolicyResponse, error)
 }
 
 func RegisterStorageServiceHTTPServer(s *http.Server, srv StorageServiceHTTPServer) {
 	r := s.Route("/")
+	r.Handle("POST", "/api/v1/storage/cleanup", _StorageService_QueueStorageCleanup0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/storage/policy", _StorageService_UpdateStoragePolicy0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/storage/diagnostics", _StorageService_GetDiagnostics0_HTTP_Handler(srv))
+}
+
+func _StorageService_QueueStorageCleanup0_HTTP_Handler(srv StorageServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in QueueStorageCleanupRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationStorageServiceQueueStorageCleanup)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.QueueStorageCleanup(ctx, req.(*QueueStorageCleanupRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*QueueStorageCleanupResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _StorageService_UpdateStoragePolicy0_HTTP_Handler(srv StorageServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in UpdateStoragePolicyRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationStorageServiceUpdateStoragePolicy)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.UpdateStoragePolicy(ctx, req.(*UpdateStoragePolicyRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*UpdateStoragePolicyResponse)
+		return ctx.Result(200, reply)
+	}
 }
 
 func _StorageService_GetDiagnostics0_HTTP_Handler(srv StorageServiceHTTPServer) func(ctx http.Context) error {
@@ -49,6 +93,8 @@ func _StorageService_GetDiagnostics0_HTTP_Handler(srv StorageServiceHTTPServer) 
 
 type StorageServiceHTTPClient interface {
 	GetDiagnostics(ctx context.Context, req *GetDiagnosticsRequest, opts ...http.CallOption) (rsp *GetDiagnosticsResponse, err error)
+	QueueStorageCleanup(ctx context.Context, req *QueueStorageCleanupRequest, opts ...http.CallOption) (rsp *QueueStorageCleanupResponse, err error)
+	UpdateStoragePolicy(ctx context.Context, req *UpdateStoragePolicyRequest, opts ...http.CallOption) (rsp *UpdateStoragePolicyResponse, err error)
 }
 
 type StorageServiceHTTPClientImpl struct {
@@ -69,6 +115,39 @@ func (c *StorageServiceHTTPClientImpl) GetDiagnostics(ctx context.Context, in *G
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *StorageServiceHTTPClientImpl) QueueStorageCleanup(ctx context.Context, in *QueueStorageCleanupRequest, opts ...http.CallOption) (*QueueStorageCleanupResponse, error) {
+	var out QueueStorageCleanupResponse
+	pattern := "/api/v1/storage/cleanup"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationStorageServiceQueueStorageCleanup),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *StorageServiceHTTPClientImpl) UpdateStoragePolicy(ctx context.Context, in *UpdateStoragePolicyRequest, opts ...http.CallOption) (*UpdateStoragePolicyResponse, error) {
+	var out UpdateStoragePolicyResponse
+	pattern := "/api/v1/storage/policy"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationStorageServiceUpdateStoragePolicy),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

@@ -99,17 +99,20 @@ type FileCleaner struct {
 
 // Run looks for work every Interval until ctx is done, then returns nil.
 func (c *FileCleaner) Run(ctx context.Context) error {
-	repeat(ctx, c.Interval, c.Logger, "storage cleanup failed", func(ctx context.Context) error {
-		before := time.Now().UTC().Add(-reservationMargin)
-		unused := func(ctx context.Context, after string, limit int) ([]string, error) {
-			return c.Repo.UnusedFiles(ctx, before, after, limit)
-		}
-		if err := handAll(ctx, unusedBatch, unused, c.Queue.EnqueueReclaim); err != nil {
-			return err
-		}
-		return c.Queue.EnqueueSweep(ctx)
-	})
+	repeat(ctx, c.Interval, c.Logger, "storage cleanup failed", c.enqueue)
 	return nil
+}
+
+// enqueue runs one scheduling pass. The workers recheck eligibility before deleting.
+func (c *FileCleaner) enqueue(ctx context.Context) error {
+	before := time.Now().UTC().Add(-reservationMargin)
+	unused := func(ctx context.Context, after string, limit int) ([]string, error) {
+		return c.Repo.UnusedFiles(ctx, before, after, limit)
+	}
+	if err := handAll(ctx, unusedBatch, unused, c.Queue.EnqueueReclaim); err != nil {
+		return err
+	}
+	return c.Queue.EnqueueSweep(ctx)
 }
 
 // The names of the work of FileCleanup for a JobRecorder.

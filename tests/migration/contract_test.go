@@ -113,8 +113,9 @@ var (
 	fileTotal          = *object(map[string]shape{"files": integer, "bytes": integer})
 	storageDiagnostics = object(map[string]shape{
 		"status": oneOf("ready", "unreachable", "misconfigured", "not_configured"), "checkedAt": instant,
-		"usage":      *object(map[string]shape{"complete": fileTotal, "pending": fileTotal, "reclaimable": fileTotal}),
-		"limits?":    *object(map[string]shape{"maxFileBytes": integer, "workspaceQuotaBytes": integer}),
+		"usage":      *object(map[string]shape{"complete": fileTotal, "pending": fileTotal, "reclaimable": fileTotal, "failed": fileTotal, "abandoned": fileTotal, "expiredExports": integer}),
+		"limits?":    *object(map[string]shape{"maxFileBytes": integer, "workspaceQuotaBytes": integer, "allowedTypes": arrayOf(text)}),
+		"projects":   arrayOf(*object(map[string]shape{"workspaceId": id, "workspaceName": text, "identifier": text, "usedBytes": integer})),
 		"workspaces": arrayOf(*object(map[string]shape{"id": id, "name": text, "usedBytes": integer})),
 	})
 	invitationView = object(map[string]shape{
@@ -871,8 +872,10 @@ var operations = map[string]operation{
 			"createdAt": instant, "updatedAt": instant, "availableAt": instant, "canRetry": boolean, "canCancel": boolean, "outcome": text,
 			"attempts": arrayOf(*object(map[string]shape{"startedAt": instant, "durationMs": integer, "result": text, "manual": boolean})),
 		}))})},
-	"JobService_ChangeJob":          {method: "POST", path: "/api/v1/jobs/{id}", status: 200, request: object(map[string]shape{"action": oneOf("retry", "cancel")}), reply: object(map[string]shape{"state": text})},
-	"StorageService_GetDiagnostics": {method: "GET", path: "/api/v1/storage/diagnostics", status: 200, reply: storageDiagnostics},
+	"JobService_ChangeJob":               {method: "POST", path: "/api/v1/jobs/{id}", status: 200, request: object(map[string]shape{"action": oneOf("retry", "cancel")}), reply: object(map[string]shape{"state": text})},
+	"StorageService_QueueStorageCleanup": {method: "POST", path: "/api/v1/storage/cleanup", status: 200, reply: object(map[string]shape{"queued": boolean})},
+	"StorageService_UpdateStoragePolicy": {method: "PUT", path: "/api/v1/storage/policy", status: 200, request: object(map[string]shape{"maxFileMb": integer, "workspaceQuotaMb": integer, "allowedTypes": arrayOf(text)}), reply: object(map[string]shape{"saved": boolean})},
+	"StorageService_GetDiagnostics":      {method: "GET", path: "/api/v1/storage/diagnostics", status: 200, reply: storageDiagnostics},
 
 	"SettingsService_GetPublicSharing": {method: "GET", path: "/api/v1/settings/public-sharing", status: 200, reply: publicSharing},
 	"SettingsService_UpdatePublicSharing": {method: "PUT", path: "/api/v1/settings/public-sharing", status: 200, reply: publicSharing,
@@ -3074,6 +3077,11 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: []string{workspaceID[0], field(t, duplicate, "id")}})
 
 	// The workspace has files by now.
+	c.ok(t, "StorageService_QueueStorageCleanup", request{token: admin})
+	c.fail(t, "StorageService_QueueStorageCleanup", request{token: owner}, 403, "AUTH_FORBIDDEN")
+	policyBody := `{"maxFileMb":100,"workspaceQuotaMb":10240,"allowedTypes":["text/plain","image/png"]}`
+	c.ok(t, "StorageService_UpdateStoragePolicy", request{token: admin, body: policyBody})
+	c.fail(t, "StorageService_UpdateStoragePolicy", request{token: owner, body: policyBody}, 403, "AUTH_FORBIDDEN")
 	stored, _ := c.ok(t, "StorageService_GetDiagnostics", request{token: admin})
 	if used := stored.(map[string]any)["workspaces"].([]any); len(used) == 0 {
 		t.Error("the diagnostics name no workspace, so the shape of one stays unchecked")

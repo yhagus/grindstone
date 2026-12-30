@@ -103,6 +103,7 @@ const storageAnswerTimeout = 3 * time.Second
 
 // attachmentReader reads files.
 type attachmentReader interface {
+	filePolicyReader
 	// Attachments returns the complete files of the owner, the newest first.
 	Attachments(ctx context.Context, workspaceID string, owner AttachmentOwner) ([]Attachment, error)
 	// Attachment returns a file of the owner, also one that is not complete, or NotFound.
@@ -127,7 +128,7 @@ type attachmentWriter interface {
 	// is there without them.
 	CompleteFile(ctx context.Context, f StoredFile) error
 	// ExpireFile ends the reservation of the file at the moment at, unless it is complete.
-	ExpireFile(ctx context.Context, workspaceID, id string, at time.Time) error
+	ExpireFile(ctx context.Context, workspaceID, id string, at time.Time, failed bool) error
 }
 
 // StoredObject is an object as the storage describes it.
@@ -210,6 +211,10 @@ func (uc AttachmentUsecase) Attachments(ctx context.Context, actor Actor, worksp
 		if read.Addable, err = place.addable(ctx, r); err != nil || !read.Addable || uc.Files == nil {
 			return err
 		}
+		uc.Limits, err = r.FileLimits(ctx, uc.Limits)
+		if err != nil {
+			return err
+		}
 		available, err := uc.availableBytes(ctx, r, workspace.ID, time.Now())
 		read.Limits = &RemainingLimits{uc.Limits, available}
 		return err
@@ -277,6 +282,10 @@ func (uc AttachmentUsecase) reserve(ctx context.Context, sender fileSender, n Ne
 		}
 		// The wait for the lock is over, so the time is that of the reservation.
 		now := time.Now().UTC().Truncate(time.Microsecond)
+		uc.Limits, err = w.FileLimits(ctx, uc.Limits)
+		if err != nil {
+			return err
+		}
 		if err := uc.requireRoomFor(ctx, w, place, n.Content, now); err != nil {
 			return err
 		}
@@ -388,7 +397,7 @@ func (uc AttachmentUsecase) Cancel(ctx context.Context, actor Actor, workspaceID
 		if a.File.complete() {
 			return AttachmentComplete
 		}
-		return w.ExpireFile(ctx, place.WorkspaceID, a.File.ID, time.Now().UTC().Truncate(time.Microsecond))
+		return w.ExpireFile(ctx, place.WorkspaceID, a.File.ID, time.Now().UTC().Truncate(time.Microsecond), false)
 	})
 	if err != nil {
 		return err
@@ -576,7 +585,7 @@ func (uc AttachmentUsecase) settle(ctx context.Context, sender fileSender, a Att
 			return AttachmentExpired
 		}
 		if errors.Is(refusal, AttachmentMismatch) {
-			return w.ExpireFile(ctx, place.WorkspaceID, a.File.ID, now)
+			return w.ExpireFile(ctx, place.WorkspaceID, a.File.ID, now, true)
 		}
 		if refusal != nil {
 			return refusal

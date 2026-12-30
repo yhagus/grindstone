@@ -8,7 +8,7 @@ const messages = useMessages(publicationMessages);
 const publication = usePagePublication(props.tree.workspaceId, props.page.id);
 
 /** Why the user may not publish the page. `undefined` when they may. */
-const obstacle = computed(() => {
+const obstacle = computed((): string | undefined => {
   const { tree, page } = props;
   const texts = messages.value.kinds.page.obstacles;
   if (findArchivedProject(tree, page)) return texts.archived;
@@ -24,5 +24,9 @@ const obstacle = computed(() => {
 </script>
 
 <template>
-  <PublicationPanel :publication="publication" kind="page" :obstacle="obstacle" />
+  <PublicationPanel
+    :publication="publication"
+    kind="page"
+    :obstacles="obstacle ? [obstacle] : []"
+  />
 </template>

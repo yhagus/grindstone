@@ -43,6 +43,7 @@ const LANGUAGES = [
     actions: (name: string) => `Actions for the view ${name}`,
     rename: "Rename",
     duplicate: "Duplicate",
+    publicAccess: "Public access",
     share: "Share",
     unshare: "Stop sharing",
     delete: "Delete",
@@ -111,6 +112,7 @@ const LANGUAGES = [
     actions: (name: string) => `Tindakan untuk tampilan ${name}`,
     rename: "Ubah nama",
     duplicate: "Duplikat",
+    publicAccess: "Akses publik",
     share: "Bagikan",
     unshare: "Berhenti membagikan",
     delete: "Hapus",
@@ -495,7 +497,7 @@ for (const text of LANGUAGES) {
 
       // They may not change the view, but what they see and a view of their own.
       await other.getByRole("button", { name: text.actions("Statuses") }).click();
-      await expect(other.getByRole("menuitem")).toHaveText([text.duplicate]);
+      await expect(other.getByRole("menuitem")).toHaveText([text.duplicate, text.publicAccess]);
       await other.keyboard.press("Escape");
       await other.getByRole("button", { name: text.list, exact: true }).click();
       await expect(other.getByText(text.noticeReader)).toBeVisible();

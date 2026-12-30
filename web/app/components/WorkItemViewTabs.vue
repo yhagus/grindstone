@@ -12,7 +12,8 @@ const props = defineProps<{ view: OpenView }>();
 const emit = defineEmits<{ ask: [task: ViewTask] }>();
 
 const messages = useMessages(workItemViewMessages);
-const { views, open, linkTo, hasChanges, isMissing } = props.view;
+const { views, open, linkTo, hasChanges, isMissing, publication } = props.view;
+const { state: publicationState } = publication;
 const { listActions, problem, runAction } = useViewActions(props.view, (task) => emit("ask", task));
 
 const row = useTemplateRef("row");
@@ -71,7 +72,7 @@ const TAB_CLASS =
             </NuxtLink>
           </li>
           <li
-            v-for="{ id, name, layout, visibility } in views"
+            v-for="{ id, name, layout, visibility, publication: audience } in views"
             :key="id"
             :data-tab-id="id"
             :data-drop="mark?.tabId === id ? mark.side : undefined"
@@ -91,6 +92,11 @@ const TAB_CLASS =
                 <Users class="size-3 shrink-0" aria-hidden="true" />
                 <span class="sr-only">({{ messages.shared }})</span>
               </template>
+              <PublicationMark
+                v-if="audience.isPublished"
+                :status="readPublicationStatus(audience)"
+                is-compact
+              />
               <template v-if="hasChanges(id)">
                 <span class="size-1.5 shrink-0 rounded-full bg-theme" aria-hidden="true" />
                 <span class="sr-only">({{ messages.changed }})</span>
@@ -100,6 +106,10 @@ const TAB_CLASS =
         </ul>
       </nav>
       <div class="flex shrink-0 items-center">
+        <!-- On a phone, the picture in the tab stays, and the menu leads there. -->
+        <span class="mr-1 hidden sm:inline-flex">
+          <PublicationBadge :state="publicationState" @open="emit('ask', 'publish')" />
+        </span>
         <span v-if="open" ref="menuButton" class="inline-flex">
           <Button
             type="button"

@@ -47,3 +47,23 @@ func publicSharing(p biz.PublicSharing, err error) (*v1.PublicSharing, error) {
 	}
 	return &v1.PublicSharing{Enabled: p.Enabled, PublicationCount: int32(p.Publications)}, nil
 }
+
+func (s *SettingsService) GetGeneralSettings(ctx context.Context, _ *v1.GetGeneralSettingsRequest) (*v1.GeneralSettings, error) {
+	p, err := s.Settings.Repo.GeneralSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return generalSettings(p), nil
+}
+
+func (s *SettingsService) UpdateGeneralSettings(ctx context.Context, in *v1.UpdateGeneralSettingsRequest) (*v1.GeneralSettings, error) {
+	p := biz.GeneralSettings{EmailNotifications: in.GetEmailNotifications(), PushNotifications: in.GetPushNotifications(), TrashDays: in.TrashDays, VersionDays: in.VersionDays}
+	if err := s.Settings.UpdateGeneral(ctx, p); err != nil {
+		return nil, err
+	}
+	return generalSettings(p), nil
+}
+
+func generalSettings(p biz.GeneralSettings) *v1.GeneralSettings {
+	return &v1.GeneralSettings{EmailNotifications: p.EmailNotifications, PushNotifications: p.PushNotifications, TrashDays: p.TrashDays, VersionDays: p.VersionDays}
+}

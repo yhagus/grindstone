@@ -12,8 +12,9 @@ import (
 )
 
 type workspace struct {
-	ID, Name, OwnerID    string
-	CreatedAt, UpdatedAt time.Time
+	TrashRetentionDays, PageVersionRetentionDays int32
+	ID, Name, OwnerID                            string
+	CreatedAt, UpdatedAt                         time.Time
 }
 
 type workspaceMembership struct {
@@ -201,7 +202,12 @@ func (w workspaceWriter) LockAutomation(ctx context.Context, workspaceID, identi
 func (w workspaceWriter) InsertWorkspace(ctx context.Context, created biz.Workspace, membershipID string) (biz.Workspace, error) {
 	tx := w.tx.WithContext(ctx)
 	recordOf(tx).noteWorkspace(created.ID)
-	if err := tx.Create(&workspace{ID: created.ID, Name: created.Name, OwnerID: created.OwnerID}).Error; err != nil {
+	defaults, err := (&Store{db: tx}).GeneralSettings(ctx)
+	if err != nil {
+		return biz.Workspace{}, err
+	}
+	if err := tx.Create(&workspace{ID: created.ID, Name: created.Name, OwnerID: created.OwnerID,
+		TrashRetentionDays: defaults.TrashDays, PageVersionRetentionDays: defaults.VersionDays}).Error; err != nil {
 		return biz.Workspace{}, err
 	}
 	if err := tx.Create(&accessScope{ID: created.ID, WorkspaceID: created.ID, Kind: biz.WorkspaceScope}).Error; err != nil {

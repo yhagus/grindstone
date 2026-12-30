@@ -2628,6 +2628,10 @@ openapiOptions:
       option: {jsonSchema: {required: [action]}}
     - message: api.settings.v1.ChangeJobResponse
       option: {jsonSchema: {required: [state]}}
+    - message: api.settings.v1.GeneralSettings
+      option: {jsonSchema: {required: [emailNotifications, pushNotifications, trashDays, versionDays]}}
+    - message: api.settings.v1.UpdateGeneralSettingsRequest
+      option: {jsonSchema: {required: [emailNotifications, pushNotifications, trashDays, versionDays]}}
     - message: api.settings.v1.AdmissionSettings
       option: {jsonSchema: {required: [registrationMode, approvedDomains, localSignInEnabled]}}
     - message: api.settings.v1.PublicSharing

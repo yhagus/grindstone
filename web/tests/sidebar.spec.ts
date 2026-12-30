@@ -762,6 +762,7 @@ test("searches the screens of administration too", async ({ page, request }) => 
   await expect(linksOf(navigation, "Search results")).toHaveText([
     "Administrators",
     "Invitations",
+    "General Settings",
     "Public Sharing",
   ]);
   await expect(navigation.getByRole("button")).toHaveCount(0);

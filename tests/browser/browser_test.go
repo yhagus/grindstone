@@ -36,6 +36,8 @@ type group struct {
 // put the specs in a directory below it and add a group that selects it.
 var groups = []group{
 	{name: "jobs", specs: `web/tests/jobs/[^/]+\.spec\.ts$`, serve: (*app).serveJobs},
+	// Changes retention for every newly created workspace.
+	{name: "general", specs: `web/tests/general/[^/]+\.spec\.ts$`},
 	{name: "default", specs: `web/tests/[^/]+\.spec\.ts$`},
 	// These specs change who may register, so nothing else may run beside them.
 	{name: "admission", specs: `web/tests/admission/[^/]+\.spec\.ts$`},

@@ -1718,6 +1718,58 @@
         ]
       }
     },
+    "/api/v1/settings/general": {
+      "get": {
+        "operationId": "SettingsService_GetGeneralSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GeneralSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "SettingsService"
+        ]
+      },
+      "put": {
+        "operationId": "SettingsService_UpdateGeneralSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GeneralSettings"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateGeneralSettingsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "SettingsService"
+        ]
+      }
+    },
     "/api/v1/settings/public-sharing": {
       "get": {
         "description": "Whether anybody can read what members published without signing in. A new installation starts with it off.",
@@ -29241,6 +29293,32 @@
         "email"
       ]
     },
+    "v1GeneralSettings": {
+      "type": "object",
+      "properties": {
+        "emailNotifications": {
+          "type": "boolean"
+        },
+        "pushNotifications": {
+          "type": "boolean"
+        },
+        "trashDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "versionDays": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "Channel permissions apply to queued notifications too. Retention applies to new workspaces.",
+      "required": [
+        "emailNotifications",
+        "pushNotifications",
+        "trashDays",
+        "versionDays"
+      ]
+    },
     "v1GetAdmissionResponse": {
       "type": "object",
       "properties": {
@@ -36434,6 +36512,31 @@
         "registrationMode",
         "approvedDomains",
         "localSignInEnabled"
+      ]
+    },
+    "v1UpdateGeneralSettingsRequest": {
+      "type": "object",
+      "properties": {
+        "emailNotifications": {
+          "type": "boolean"
+        },
+        "pushNotifications": {
+          "type": "boolean"
+        },
+        "trashDays": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "versionDays": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "emailNotifications",
+        "pushNotifications",
+        "trashDays",
+        "versionDays"
       ]
     },
     "v1UpdatePreferencesRequest": {

@@ -118,3 +118,15 @@ func keepAdministrator(tx *gorm.DB, rule biz.VerificationRule, refusal error, ch
 	}
 	return nil
 }
+
+// GeneralSettings selects only product policy, including inside notification snapshots.
+func (s *Store) GeneralSettings(ctx context.Context) (biz.GeneralSettings, error) {
+	var p biz.GeneralSettings
+	err := s.db.WithContext(ctx).Table("installation_settings").Select("email_notifications,push_notifications,trash_days,version_days").Take(&p).Error
+	return p, err
+}
+
+func (s *Store) SaveGeneralSettings(ctx context.Context, p biz.GeneralSettings) error {
+	return s.db.WithContext(ctx).Exec("UPDATE installation_settings SET email_notifications = ?, push_notifications = ?, trash_days = ?, version_days = ?",
+		p.EmailNotifications, p.PushNotifications, p.TrashDays, p.VersionDays).Error
+}

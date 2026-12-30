@@ -304,7 +304,13 @@ test("shows an Administrator without the permission neither entry nor numbers", 
   );
   await expect(
     page.getByRole("navigation", { name: "Administration" }).getByRole("link"),
-  ).toHaveText(["Overview", "Authentication", "Public Sharing", "Background Jobs"]);
+  ).toHaveText([
+    "Overview",
+    "General Settings",
+    "Authentication",
+    "Public Sharing",
+    "Background Jobs",
+  ]);
   await expect(page.getByRole("region")).toHaveCount(0);
 });
 

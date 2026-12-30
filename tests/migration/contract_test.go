@@ -105,6 +105,7 @@ var (
 	userPage = object(map[string]shape{
 		"items": arrayOf(*userView), "total": integer, "page": integer, "limit": integer,
 	})
+	generalSettings   = object(map[string]shape{"emailNotifications": boolean, "pushNotifications": boolean, "trashDays": integer, "versionDays": integer})
 	publicSharing     = object(map[string]shape{"enabled": boolean, "publicationCount": integer})
 	admissionSettings = object(map[string]shape{
 		"registrationMode": oneOf("invitation_only", "open", "approved_domains"),
@@ -877,7 +878,9 @@ var operations = map[string]operation{
 	"StorageService_UpdateStoragePolicy": {method: "PUT", path: "/api/v1/storage/policy", status: 200, request: object(map[string]shape{"maxFileMb": integer, "workspaceQuotaMb": integer, "allowedTypes": arrayOf(text)}), reply: object(map[string]shape{"saved": boolean})},
 	"StorageService_GetDiagnostics":      {method: "GET", path: "/api/v1/storage/diagnostics", status: 200, reply: storageDiagnostics},
 
-	"SettingsService_GetPublicSharing": {method: "GET", path: "/api/v1/settings/public-sharing", status: 200, reply: publicSharing},
+	"SettingsService_GetGeneralSettings":    {method: "GET", path: "/api/v1/settings/general", status: 200, reply: generalSettings},
+	"SettingsService_UpdateGeneralSettings": {method: "PUT", path: "/api/v1/settings/general", status: 200, reply: generalSettings, request: generalSettings},
+	"SettingsService_GetPublicSharing":      {method: "GET", path: "/api/v1/settings/public-sharing", status: 200, reply: publicSharing},
 	"SettingsService_UpdatePublicSharing": {method: "PUT", path: "/api/v1/settings/public-sharing", status: 200, reply: publicSharing,
 		request: object(map[string]shape{"enabled": boolean})},
 	"SettingsService_GetAdmissionSettings": {method: "GET", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings},
@@ -1832,6 +1835,9 @@ func testResponses(t *testing.T, base, inbox string) {
 	admission := func(mode, domains string) request {
 		return request{token: admin, body: `{"registrationMode":"` + mode + `","approvedDomains":` + domains + `,"localSignInEnabled":true}`}
 	}
+	c.ok(t, "SettingsService_GetGeneralSettings", request{token: admin})
+	c.fail(t, "SettingsService_UpdateGeneralSettings", request{token: admin}, 400, "VALIDATION_FAILED", "emailNotifications", "pushNotifications", "trashDays", "versionDays")
+	c.ok(t, "SettingsService_UpdateGeneralSettings", request{token: admin, body: `{"emailNotifications":true,"pushNotifications":true,"trashDays":30,"versionDays":90}`})
 	c.ok(t, "SettingsService_GetAdmissionSettings", request{token: admin})
 	c.fail(t, "SettingsService_UpdateAdmissionSettings", request{token: admin}, 400, "VALIDATION_FAILED", "approvedDomains", "localSignInEnabled", "registrationMode")
 	c.ok(t, "SettingsService_UpdateAdmissionSettings", admission("approved_domains", `["other.test"]`))

@@ -201,6 +201,10 @@ func (n Notifier) Notify(ctx context.Context, source NotificationSource, eventKe
 		if err != nil {
 			return err
 		}
+		n.Channels, err = n.Channels.allowed(ctx, r)
+		if err != nil {
+			return err
+		}
 		sessions := map[string][]string{}
 		if n.Channels.push() {
 			if sessions, err = r.PushSessions(ctx, ids); err != nil {

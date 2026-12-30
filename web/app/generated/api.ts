@@ -626,6 +626,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/general": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SettingsService_GetGeneralSettings"];
+        put: operations["SettingsService_UpdateGeneralSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/public-sharing": {
         parameters: {
             query?: never;
@@ -9563,6 +9579,15 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        /** @description Channel permissions apply to queued notifications too. Retention applies to new workspaces. */
+        v1GeneralSettings: {
+            emailNotifications: boolean;
+            pushNotifications: boolean;
+            /** Format: int32 */
+            trashDays: number;
+            /** Format: int32 */
+            versionDays: number;
+        };
         v1GetAdmissionResponse: {
             /**
              * @description The value closed means that the installation has no administrator yet. A chosen mode that the mail configuration no longer supports shows as invitation_only.
@@ -12140,6 +12165,14 @@ export interface components {
             approvedDomains: components["schemas"]["v1EmailDomains"];
             localSignInEnabled: boolean;
         };
+        v1UpdateGeneralSettingsRequest: {
+            emailNotifications: boolean;
+            pushNotifications: boolean;
+            /** Format: int32 */
+            trashDays: number;
+            /** Format: int32 */
+            versionDays: number;
+        };
         v1UpdatePreferencesRequest: {
             /**
              * @description The colors of the interface. system follows the device.
@@ -14471,6 +14504,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1AdmissionSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SettingsService_GetGeneralSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1GeneralSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SettingsService_UpdateGeneralSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1UpdateGeneralSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1GeneralSettings"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

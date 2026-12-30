@@ -2,6 +2,18 @@
 
 Every setting, and how the parts of an installation behave. [Install, upgrade and recover a deployment](installation.md) has the steps to run one.
 
+## Live installation policy
+
+Open **System → General Settings** as an Administrator to allow email and
+browser notifications and choose [retention defaults for new workspaces](api.md#general-settings).
+The API and worker read the policy from PostgreSQL without a restart. Members
+can still work in their projects and use the inbox without either provider.
+
+**Authentication** controls registration and local sign-in. The API refuses a
+change that removes the last Administrator's sign-in route. **Public Sharing**
+controls whether published links work. **Storage** sets upload limits.
+Keep provider addresses, ports, credentials and keys in the deployment configuration.
+
 ## Configuration
 
 `configs/config.yaml` holds the defaults below. The process environment

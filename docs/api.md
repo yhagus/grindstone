@@ -310,6 +310,27 @@ Each protected request checks Redis and the database. An unavailable
 check returns `SERVICE_UNAVAILABLE`. Declare access on each RPC with
 `(api.policy.v1.access)`. Undeclared operations deny access.
 
+### General settings
+
+An Administrator reads the installation policy with `GET /api/v1/settings/general`
+(`settings:read`) and replaces it with `PUT` (`settings:update`). A fresh or
+upgraded installation starts with these values.
+
+```json
+{"emailNotifications":true,"pushNotifications":true,"trashDays":30,"versionDays":90}
+```
+
+- The notification switches allow members to use configured email and browser push
+  providers. They leave personal choices, the inbox, invitations, password recovery
+  and verification mail alone. Workers check again before sending, including for
+  daily digests. A delivery blocked at that check expires without sending.
+- New workspaces copy `trashDays` and `versionDays` for Trash and unnamed page
+  versions. Existing workspaces retain their own settings. Both values are
+  whole days from 1 through 3650.
+- Supply all four fields. A missing or invalid value returns 400
+  `VALIDATION_FAILED` and leaves the policy intact. The audit event
+  `settings.general_update` records only the four policy values in its details.
+
 ### Admission
 
 An installation admits nobody before the first seed and by invitation only after

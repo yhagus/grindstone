@@ -10,6 +10,14 @@ option go_package = "api/settings/v1;settingsv1";
 
 // SettingsService holds what Administrators decide for the installation.
 service SettingsService {
+  rpc GetGeneralSettings(GetGeneralSettingsRequest) returns (GeneralSettings) {
+    option (google.api.http) = {get: "/api/v1/settings/general"};
+    option (api.policy.v1.access) = {permission: "settings:read"};
+  }
+  rpc UpdateGeneralSettings(UpdateGeneralSettingsRequest) returns (GeneralSettings) {
+    option (google.api.http) = {put: "/api/v1/settings/general" body: "*"};
+    option (api.policy.v1.access) = {permission: "settings:update"};
+  }
   rpc GetAdmissionSettings(GetAdmissionSettingsRequest) returns (AdmissionSettings) {
     option (google.api.http) = {get: "/api/v1/settings/admission"};
     option (api.policy.v1.access) = {permission: "settings:read"};
@@ -67,4 +75,21 @@ message UpdateAdmissionSettingsRequest {
   }];
   EmailDomains approved_domains = 2 [(buf.validate.field).required = true];
   optional bool local_sign_in_enabled = 3 [(buf.validate.field).required = true];
+}
+
+message GetGeneralSettingsRequest {}
+
+// Channel permissions apply to queued notifications too. Retention applies to new workspaces.
+message GeneralSettings {
+  bool email_notifications = 1;
+  bool push_notifications = 2;
+  int32 trash_days = 3;
+  int32 version_days = 4;
+}
+
+message UpdateGeneralSettingsRequest {
+  optional bool email_notifications = 1 [(buf.validate.field).required = true];
+  optional bool push_notifications = 2 [(buf.validate.field).required = true];
+  int32 trash_days = 3 [(buf.validate.field).int32 = {gte: 1, lte: 3650}];
+  int32 version_days = 4 [(buf.validate.field).int32 = {gte: 1, lte: 3650}];
 }

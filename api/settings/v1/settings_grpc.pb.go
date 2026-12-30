@@ -19,6 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	SettingsService_GetGeneralSettings_FullMethodName      = "/api.settings.v1.SettingsService/GetGeneralSettings"
+	SettingsService_UpdateGeneralSettings_FullMethodName   = "/api.settings.v1.SettingsService/UpdateGeneralSettings"
 	SettingsService_GetAdmissionSettings_FullMethodName    = "/api.settings.v1.SettingsService/GetAdmissionSettings"
 	SettingsService_UpdateAdmissionSettings_FullMethodName = "/api.settings.v1.SettingsService/UpdateAdmissionSettings"
 	SettingsService_GetPublicSharing_FullMethodName        = "/api.settings.v1.SettingsService/GetPublicSharing"
@@ -31,6 +33,8 @@ const (
 //
 // SettingsService holds what Administrators decide for the installation.
 type SettingsServiceClient interface {
+	GetGeneralSettings(ctx context.Context, in *GetGeneralSettingsRequest, opts ...grpc.CallOption) (*GeneralSettings, error)
+	UpdateGeneralSettings(ctx context.Context, in *UpdateGeneralSettingsRequest, opts ...grpc.CallOption) (*GeneralSettings, error)
 	GetAdmissionSettings(ctx context.Context, in *GetAdmissionSettingsRequest, opts ...grpc.CallOption) (*AdmissionSettings, error)
 	UpdateAdmissionSettings(ctx context.Context, in *UpdateAdmissionSettingsRequest, opts ...grpc.CallOption) (*AdmissionSettings, error)
 	GetPublicSharing(ctx context.Context, in *GetPublicSharingRequest, opts ...grpc.CallOption) (*PublicSharing, error)
@@ -43,6 +47,26 @@ type settingsServiceClient struct {
 
 func NewSettingsServiceClient(cc grpc.ClientConnInterface) SettingsServiceClient {
 	return &settingsServiceClient{cc}
+}
+
+func (c *settingsServiceClient) GetGeneralSettings(ctx context.Context, in *GetGeneralSettingsRequest, opts ...grpc.CallOption) (*GeneralSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GeneralSettings)
+	err := c.cc.Invoke(ctx, SettingsService_GetGeneralSettings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *settingsServiceClient) UpdateGeneralSettings(ctx context.Context, in *UpdateGeneralSettingsRequest, opts ...grpc.CallOption) (*GeneralSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GeneralSettings)
+	err := c.cc.Invoke(ctx, SettingsService_UpdateGeneralSettings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *settingsServiceClient) GetAdmissionSettings(ctx context.Context, in *GetAdmissionSettingsRequest, opts ...grpc.CallOption) (*AdmissionSettings, error) {
@@ -91,6 +115,8 @@ func (c *settingsServiceClient) UpdatePublicSharing(ctx context.Context, in *Upd
 //
 // SettingsService holds what Administrators decide for the installation.
 type SettingsServiceServer interface {
+	GetGeneralSettings(context.Context, *GetGeneralSettingsRequest) (*GeneralSettings, error)
+	UpdateGeneralSettings(context.Context, *UpdateGeneralSettingsRequest) (*GeneralSettings, error)
 	GetAdmissionSettings(context.Context, *GetAdmissionSettingsRequest) (*AdmissionSettings, error)
 	UpdateAdmissionSettings(context.Context, *UpdateAdmissionSettingsRequest) (*AdmissionSettings, error)
 	GetPublicSharing(context.Context, *GetPublicSharingRequest) (*PublicSharing, error)
@@ -105,6 +131,12 @@ type SettingsServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedSettingsServiceServer struct{}
 
+func (UnimplementedSettingsServiceServer) GetGeneralSettings(context.Context, *GetGeneralSettingsRequest) (*GeneralSettings, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetGeneralSettings not implemented")
+}
+func (UnimplementedSettingsServiceServer) UpdateGeneralSettings(context.Context, *UpdateGeneralSettingsRequest) (*GeneralSettings, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateGeneralSettings not implemented")
+}
 func (UnimplementedSettingsServiceServer) GetAdmissionSettings(context.Context, *GetAdmissionSettingsRequest) (*AdmissionSettings, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetAdmissionSettings not implemented")
 }
@@ -136,6 +168,42 @@ func RegisterSettingsServiceServer(s grpc.ServiceRegistrar, srv SettingsServiceS
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&SettingsService_ServiceDesc, srv)
+}
+
+func _SettingsService_GetGeneralSettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetGeneralSettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SettingsServiceServer).GetGeneralSettings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SettingsService_GetGeneralSettings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SettingsServiceServer).GetGeneralSettings(ctx, req.(*GetGeneralSettingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SettingsService_UpdateGeneralSettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateGeneralSettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SettingsServiceServer).UpdateGeneralSettings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SettingsService_UpdateGeneralSettings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SettingsServiceServer).UpdateGeneralSettings(ctx, req.(*UpdateGeneralSettingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _SettingsService_GetAdmissionSettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -217,6 +285,14 @@ var SettingsService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "api.settings.v1.SettingsService",
 	HandlerType: (*SettingsServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "GetGeneralSettings",
+			Handler:    _SettingsService_GetGeneralSettings_Handler,
+		},
+		{
+			MethodName: "UpdateGeneralSettings",
+			Handler:    _SettingsService_UpdateGeneralSettings_Handler,
+		},
 		{
 			MethodName: "GetAdmissionSettings",
 			Handler:    _SettingsService_GetAdmissionSettings_Handler,

@@ -53,9 +53,13 @@ watch(
   { flush: "sync" },
 );
 
+/** Whether the acceptance is on its way. The fields are free again before the first refused one gets the focus. */
+const isSending = ref(false);
+
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (props.isLocked) return;
   const description = dropStaleReferences(content.value.description);
+  isSending.value = true;
   try {
     await props.send(
       toAcceptanceValues(props.listId, props.form, props.request, props.definedFields, {
@@ -67,6 +71,8 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
     // What the list takes, or what the user may set, can have changed.
     if (isVerdict(refusal)) await props.reloadForm();
     throw refusal;
+  } finally {
+    isSending.value = false;
   }
 });
 const {
@@ -123,7 +129,7 @@ function readCustomValue({ key }: CustomField): CustomFieldValue {
       <CircleAlert aria-hidden="true" />
       <AlertDescription>{{ problem }}</AlertDescription>
     </Alert>
-    <fieldset :disabled="isSubmitting" class="min-w-0 space-y-5">
+    <fieldset :disabled="isSending" class="min-w-0 space-y-5">
       <TextField
         :model-value="content.title"
         :label="itemTexts.fields.title"
@@ -157,7 +163,7 @@ function readCustomValue({ key }: CustomField): CustomFieldValue {
           :workspace-id="workspaceId"
           :list-id="listId"
           :error="errors.description"
-          :is-disabled="isSubmitting"
+          :is-disabled="isSending"
           @update:model-value="change({ description: $event })"
         />
         <p v-if="unplaced.length > 0" class="text-sm text-muted-foreground">

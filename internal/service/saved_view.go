@@ -66,6 +66,22 @@ func (s *SavedViewService) DeleteSavedView(ctx context.Context, in *v1.DeleteSav
 	return &v1.DeleteSavedViewResponse{}, nil
 }
 
+func (s *SavedViewService) PublishSavedView(ctx context.Context, in *v1.PublishSavedViewRequest) (*v1.SavedView, error) {
+	return savedViewReply(s.Views.Publish(ctx, CurrentActor(ctx), in.WorkspaceId, in.ViewId))
+}
+
+func (s *SavedViewService) WithdrawSavedView(ctx context.Context, in *v1.WithdrawSavedViewRequest) (*v1.SavedView, error) {
+	return savedViewReply(s.Views.Withdraw(ctx, CurrentActor(ctx), in.WorkspaceId, in.ViewId))
+}
+
+func (s *SavedViewService) ListSavedViewPublications(ctx context.Context, in *v1.ListSavedViewPublicationsRequest) (*v1.ListSavedViewPublicationsResponse, error) {
+	history, err := s.Views.Publications(ctx, CurrentActor(ctx), in.WorkspaceId, in.ViewId)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.ListSavedViewPublicationsResponse{Items: publicationEntries(history)}, nil
+}
+
 // viewPlace returns the place that a request names.
 func viewPlace(in interface {
 	GetProjectId() string
@@ -181,7 +197,8 @@ func savedViewReplies(views []biz.ReachedView, err error) (*v1.ListSavedViewsRes
 
 func savedViewView(v biz.ReachedView) *v1.SavedView {
 	out := &v1.SavedView{Id: v.ID, Name: v.Name, Visibility: personalView, ProjectId: v.Place.ProjectID, FolderId: v.Place.FolderID, ListId: v.Place.ListID, InMyWork: v.Place.MyWork,
-		Layout: string(v.Layout), Definition: savedViewDefinitionView(v.Definition), CanEdit: v.Editable, UpdatedAt: timestamppb.New(v.UpdatedAt)}
+		Layout: string(v.Layout), Definition: savedViewDefinitionView(v.Definition), CanEdit: v.Editable, UpdatedAt: timestamppb.New(v.UpdatedAt),
+		Publication: publicationState(v.Publication), PublicationProblems: v.PublicProblems}
 	if v.Shared {
 		out.Visibility = sharedView
 	}

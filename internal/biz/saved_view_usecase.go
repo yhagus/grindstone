@@ -29,31 +29,42 @@ type foundPlace struct {
 	// project is the one around a folder or list too. It is the zero value, which is active,
 	// for the workspace.
 	project Project
-	// manages is set when the actor may update the place.
-	manages bool
-	viewer  viewReader
+	// scopeID is the nearest scope that contains the place, or the place itself.
+	scopeID string
+	// manages is set when the actor may update the place, and publishes when they may publish its views.
+	manages, publishes bool
+	viewer             viewReader
+	// custom are all custom fields of the workspace, also those that the actor may not view.
+	custom []CustomField
+}
+
+// locate returns the project around the place, empty for the workspace and My Work, the nearest scope that
+// contains it, and what somebody needs there to update it. It returns NotFound for a folder or list that is not there.
+func (p ViewPlace) locate(ctx context.Context, r nodeReader, workspaceID string) (projectID, scopeID, permission string, err error) {
+	kind, id := FolderNode, p.FolderID
+	switch {
+	case p.ProjectID != "":
+		return p.ProjectID, p.ProjectID, UpdateProject, nil
+	case p.ListID != "":
+		kind, id = ListNode, p.ListID
+	case p.FolderID == "":
+		return "", workspaceID, UpdateWorkspace, nil
+	}
+	n, err := r.Node(ctx, workspaceID, kind, id)
+	if err != nil {
+		return "", "", "", err
+	}
+	return n.ProjectID, n.ScopeID(), kind.operations().update, nil
 }
 
 // findPlace returns NotFound unless the actor, a member, reaches the place.
 func findPlace(ctx context.Context, r viewPlaceReader, actor Actor, workspaceID string, place ViewPlace) (foundPlace, error) {
-	found := foundPlace{ViewPlace: place}
-	projectID, scopeID, permission := place.ProjectID, workspaceID, UpdateWorkspace
-	switch {
-	case place.ProjectID != "":
-		scopeID, permission = place.ProjectID, UpdateProject
-	case place.FolderID != "" || place.ListID != "":
-		kind, id := FolderNode, place.FolderID
-		if place.ListID != "" {
-			kind, id = ListNode, place.ListID
-		}
-		n, err := r.Node(ctx, workspaceID, kind, id)
-		if err != nil {
-			return foundPlace{}, err
-		}
-		projectID, scopeID, permission = n.ProjectID, n.ScopeID(), kind.operations().update
+	projectID, scopeID, permission, err := place.locate(ctx, r, workspaceID)
+	if err != nil {
+		return foundPlace{}, err
 	}
+	found := foundPlace{ViewPlace: place, scopeID: scopeID}
 	if projectID != "" {
-		var err error
 		if found.project, err = r.Project(ctx, workspaceID, projectID); err != nil {
 			return foundPlace{}, err
 		}
@@ -66,7 +77,7 @@ func findPlace(ctx context.Context, r viewPlaceReader, actor Actor, workspaceID 
 	if scopeID != workspaceID && !decision.Reaches() {
 		return foundPlace{}, NotFound
 	}
-	found.manages = decision.Allows(permission)
+	found.manages, found.publishes = decision.Allows(permission), decision.Allows(PublishView)
 	custom, err := r.CustomFields(ctx, workspaceID)
 	if err != nil {
 		return foundPlace{}, err
@@ -77,7 +88,7 @@ func findPlace(ctx context.Context, r viewPlaceReader, actor Actor, workspaceID 
 	}
 	// Whether a definition is valid depends neither on the time zone nor on the week.
 	viewer := queryViewer{userID: actor.UserID, access: state, fields: usableFields(state, actor.UserID, custom), now: time.Now().UTC()}
-	found.viewer = viewReader{queryViewer: viewer, kinds: kinds}
+	found.viewer, found.custom = viewReader{queryViewer: viewer, kinds: kinds}, custom
 	return found, nil
 }
 
@@ -87,12 +98,33 @@ func (p foundPlace) permits(v SavedView) bool {
 }
 
 // reached returns v, which is in p, as the actor finds it.
-func (p foundPlace) reached(v SavedView) ReachedView {
-	return ReachedView{SavedView: v, Problems: p.viewer.problems(v.Definition), Editable: p.permits(v)}
+func (p foundPlace) reached(ctx context.Context, r publicationReader, v SavedView) (ReachedView, error) {
+	found, err := p.reachedAll(ctx, r, []SavedView{v})
+	if err != nil {
+		return ReachedView{}, err
+	}
+	return found[0], nil
+}
+
+// reachedAll is reached for several views, in the same order.
+func (p foundPlace) reachedAll(ctx context.Context, r publicationReader, views []SavedView) ([]ReachedView, error) {
+	publications, err := p.publications(ctx, r, views)
+	if err != nil {
+		return nil, err
+	}
+	found := make([]ReachedView, len(views))
+	for i, v := range views {
+		found[i] = ReachedView{SavedView: v, Problems: p.viewer.problems(v.Definition), Editable: p.permits(v),
+			Publication: publications[v.ID], PublicProblems: v.publicProblems(p.viewer.fields)}
+	}
+	return found, nil
 }
 
 // views returns those that the actor finds in p, in their order.
-func (p foundPlace) views(ctx context.Context, r savedViewReader, workspaceID string) ([]ReachedView, error) {
+func (p foundPlace) views(ctx context.Context, r interface {
+	savedViewReader
+	publicationReader
+}, workspaceID string) ([]ReachedView, error) {
 	views, err := r.SavedViews(ctx, workspaceID, p.viewer.userID, p.ViewPlace)
 	if err != nil {
 		return nil, err
@@ -102,11 +134,7 @@ func (p foundPlace) views(ctx context.Context, r savedViewReader, workspaceID st
 		return nil, err
 	}
 	arrange(views, order)
-	found := make([]ReachedView, len(views))
-	for i, v := range views {
-		found[i] = p.reached(v)
-	}
-	return found, nil
+	return p.reachedAll(ctx, r, views)
 }
 
 // Views returns the views that the actor finds in the place, in their own order. Those that
@@ -149,8 +177,8 @@ func (uc SavedViewUsecase) View(ctx context.Context, actor Actor, workspaceID, i
 		if err != nil {
 			return err
 		}
-		found = p.reached(v)
-		return nil
+		found, err = p.reached(ctx, r, v)
+		return err
 	})
 	if err != nil {
 		return ReachedView{}, err
@@ -219,7 +247,10 @@ func (p foundPlace) insert(ctx context.Context, w SavedViewWriter, v SavedView) 
 		return ReachedView{}, err
 	}
 	saved, err := w.SavedView(ctx, v.WorkspaceID, p.viewer.userID, v.ID)
-	return p.reached(saved), err
+	if err != nil {
+		return ReachedView{}, err
+	}
+	return p.reached(ctx, w, saved)
 }
 
 // Duplicate adds a personal view of the actor that is like the one with id, for the same
@@ -289,7 +320,7 @@ func (patch SavedViewPatch) details(viewID string) map[string]any {
 // ends the sharing of somebody else's view does not find it any more. Update returns
 // SavedViewChanged when the view is no longer as the patch started from, ViewWithoutOwner, SharedMyWork,
 // UnstorableDefinition and RefusedDefinition, and ChoiceLimit when the place has no room for
-// one more shared view.
+// one more shared view. What becomes of a publication is up to foundPlace.republish.
 func (uc SavedViewUsecase) Update(ctx context.Context, actor Actor, workspaceID, id string, patch SavedViewPatch) (_ ReachedView, err error) {
 	id = strings.ToLower(id)
 	event := AuditEvent{Action: AuditSavedViewUpdate, TargetType: TargetWorkspace, TargetID: workspaceID, Details: patch.details(id)}
@@ -300,7 +331,7 @@ func (uc SavedViewUsecase) Update(ctx context.Context, actor Actor, workspaceID,
 		}
 	}()
 	var saved ReachedView
-	err = uc.change(ctx, actor, workspaceID, id, &concernsOthers, func(w SavedViewWriter, p foundPlace, v SavedView) error {
+	err = uc.change(ctx, actor, workspaceID, id, viewChange{shared: &concernsOthers, permits: foundPlace.permits, apply: func(w SavedViewWriter, p foundPlace, v SavedView) error {
 		if !sameRevision(patch.From, v.UpdatedAt) {
 			return SavedViewChanged
 		}
@@ -318,7 +349,19 @@ func (uc SavedViewUsecase) Update(ctx context.Context, actor Actor, workspaceID,
 		replace(&v.Shared, patch.Shared)
 		replace(&v.Layout, patch.Layout)
 		replace(&v.Definition, patch.Definition)
+		// Afterwards nothing tells whether the link worked.
+		published, err := w.Publications(ctx, v.WorkspaceID, ViewPublication, []string{v.ID})
+		if err != nil {
+			return err
+		}
 		if err := w.UpdateSavedView(ctx, v); err != nil {
+			return err
+		}
+		var former *Publication
+		if found, is := published[v.ID]; is {
+			former = &found
+		}
+		if err := p.republish(ctx, w, actor, v, former); err != nil {
 			return err
 		}
 		finder := actor.UserID
@@ -326,9 +369,12 @@ func (uc SavedViewUsecase) Update(ctx context.Context, actor Actor, workspaceID,
 			finder = v.OwnerID
 		}
 		stored, err := w.SavedView(ctx, v.WorkspaceID, finder, v.ID)
-		saved = p.reached(stored)
+		if err != nil {
+			return err
+		}
+		saved, err = p.reached(ctx, w, stored)
 		return err
-	})
+	}})
 	if err != nil {
 		return ReachedView{}, err
 	}
@@ -368,23 +414,29 @@ func (uc SavedViewUsecase) Delete(ctx context.Context, actor Actor, workspaceID,
 			uc.Audit.Result(ctx, event, err)
 		}
 	}()
-	return uc.change(ctx, actor, workspaceID, id, &concernsOthers, func(w SavedViewWriter, _ foundPlace, v SavedView) error {
+	return uc.change(ctx, actor, workspaceID, id, viewChange{shared: &concernsOthers, permits: foundPlace.permits, apply: func(w SavedViewWriter, _ foundPlace, v SavedView) error {
 		event.Details["name"] = v.Name
 		return w.DeleteSavedView(ctx, v)
-	})
+	}})
 }
 
-// change runs apply on the view with id, with its owner and the workspace locked, if the
-// actor may change it. It sets shared once it finds a shared view.
-func (uc SavedViewUsecase) change(ctx context.Context, actor Actor, workspaceID, id string, shared *bool, apply func(w SavedViewWriter, p foundPlace, v SavedView) error) error {
+// viewChange is what SavedViewUsecase.change does.
+type viewChange struct {
+	// shared is set once the view turns out to be a shared one.
+	shared *bool
+	// permits reports whether the actor may do it. They get Forbidden otherwise.
+	permits func(foundPlace, SavedView) bool
+	// whenArchived is set for what also works in an archived project.
+	whenArchived bool
+	apply        func(w SavedViewWriter, p foundPlace, v SavedView) error
+}
+
+// change makes c on the view with id, with those whom it names and the workspace locked.
+func (uc SavedViewUsecase) change(ctx context.Context, actor Actor, workspaceID, id string, c viewChange) error {
 	return uc.Repo.WithSavedViewTransaction(ctx, func(w SavedViewWriter) error {
-		ownerID, err := w.SavedViewOwner(ctx, workspaceID, id)
+		others, err := w.SavedViewPeople(ctx, workspaceID, id)
 		if err != nil {
 			return err
-		}
-		var others []string
-		if ownerID != "" {
-			others = append(others, ownerID)
 		}
 		workspace, err := LockForChange(ctx, w, actor, workspaceID, others...)
 		if err != nil {
@@ -398,14 +450,14 @@ func (uc SavedViewUsecase) change(ctx context.Context, actor Actor, workspaceID,
 		if err != nil {
 			return err
 		}
-		*shared = *shared || v.Shared
-		if !p.permits(v) {
+		*c.shared = *c.shared || v.Shared
+		if !c.permits(p, v) {
 			return Forbidden
 		}
-		if err := p.project.requireActive(); err != nil {
+		if err := p.project.requireActive(); err != nil && !c.whenArchived {
 			return err
 		}
-		return apply(w, p, v)
+		return c.apply(w, p, v)
 	})
 }
 

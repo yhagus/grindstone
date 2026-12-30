@@ -21,6 +21,15 @@ const (
 // ViewLayout is the way a view presents its work items.
 type ViewLayout string
 
+const (
+	ListLayout        ViewLayout = "list"
+	BoardLayout       ViewLayout = "board"
+	CalendarLayout    ViewLayout = "calendar"
+	SpreadsheetLayout ViewLayout = "spreadsheet"
+	GanttLayout       ViewLayout = "gantt"
+	TimelineLayout    ViewLayout = "timeline"
+)
+
 // SavedView is a tab over the work items of a place. It holds how to find and show them, and
 // gives nobody access to any.
 type SavedView struct {
@@ -103,6 +112,10 @@ type ReachedView struct {
 	Problems RefusedQuery
 	// Editable is set when the member may change and delete the view.
 	Editable bool
+	// Publication is who else can read it.
+	Publication PublicationState
+	// PublicProblems are the positions that keep the view from being public, see SavedView.publicProblems.
+	PublicProblems []string
 }
 
 // savedViewReader reads views. It does not ask whether their place is there or anybody
@@ -132,6 +145,8 @@ type SavedViewSnapshot interface {
 	memberWorkspaceReader
 	viewPlaceReader
 	savedViewReader
+	publicationReader
+	publicationHistoryReader
 }
 
 // SavedViewRepo stores views and how members arrange them.
@@ -145,10 +160,13 @@ type SavedViewWriter interface {
 	workspaceLocker
 	viewPlaceReader
 	savedViewReader
-	// SavedViewOwner returns the ID of the owner of the view with id, empty when there is no
-	// such view or owner. Lock them before the workspace, because the end of their account
-	// changes the view too.
-	SavedViewOwner(ctx context.Context, workspaceID, id string) (string, error)
+	publicationWriter
+	// AcceptPublishedShape stores View of p, which is not withdrawn. Its link stays.
+	AcceptPublishedShape(ctx context.Context, p Publication) error
+	// SavedViewPeople returns the IDs of the owner of the view with id and of those who published
+	// or withdrew it, none when there is no such view. Lock them before the workspace, because the end
+	// of their accounts changes the view and its publications too.
+	SavedViewPeople(ctx context.Context, workspaceID, id string) ([]string, error)
 	// IsMember reports whether the user is a member of the workspace.
 	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
 	// CountSavedViews returns how many shared views the place has, and how many personal ones

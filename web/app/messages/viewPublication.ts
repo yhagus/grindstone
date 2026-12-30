@@ -14,14 +14,12 @@ export const viewPublicationMessages = defineMessages({
         "This view shows archived work items, which cannot be public. Show the active ones, then save the view.",
       other:
         "This view uses something that cannot be public. Check its filter, order and groups, then save the view.",
-      /** The field can be public, but it is no column. Without that, the choice of the rows would tell what it holds. */
+      /** The view does not show the field, so the choice of the rows would tell what it holds. */
       noColumn: {
         filter: (field: string) =>
-          `The filter uses ${field}, which readers would not see. Add ${field} to the properties or take it out of the filter, then save the view.`,
+          `The filter uses ${field}, which readers would not see. Take it out of the filter, or add ${field} to the properties if it can be public, then save the view.`,
         sorts: (field: string) =>
-          `The order uses ${field}, which readers would not see. Add ${field} to the properties or take it out of the order, then save the view.`,
-        groupBy: (field: string) =>
-          `The groups use ${field}, which readers would not see. Choose other groups, then save the view.`,
+          `The order uses ${field}, which readers would not see. Take it out of the order, or add ${field} to the properties if it can be public, then save the view.`,
       },
       private: {
         filter: (field: string) =>
@@ -68,11 +66,9 @@ export const viewPublicationMessages = defineMessages({
         "Tampilan ini memakai sesuatu yang tidak dapat menjadi publik. Periksa filter, urutan, dan grupnya, lalu simpan tampilan ini.",
       noColumn: {
         filter: (field: string) =>
-          `Filter memakai ${field}, yang tidak akan dilihat pembaca. Tambahkan ${field} ke properti atau hapus dari filter, lalu simpan tampilan ini.`,
+          `Filter memakai ${field}, yang tidak akan dilihat pembaca. Hapus dari filter, atau tambahkan ${field} ke properti jika bidang itu dapat menjadi publik, lalu simpan tampilan ini.`,
         sorts: (field: string) =>
-          `Urutan memakai ${field}, yang tidak akan dilihat pembaca. Tambahkan ${field} ke properti atau hapus dari urutan, lalu simpan tampilan ini.`,
-        groupBy: (field: string) =>
-          `Grup memakai ${field}, yang tidak akan dilihat pembaca. Pilih grup lain, lalu simpan tampilan ini.`,
+          `Urutan memakai ${field}, yang tidak akan dilihat pembaca. Hapus dari urutan, atau tambahkan ${field} ke properti jika bidang itu dapat menjadi publik, lalu simpan tampilan ini.`,
       },
       private: {
         filter: (field: string) =>

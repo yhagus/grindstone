@@ -20,10 +20,11 @@ export function usePublicViewTexts(): {
   const { nameStandardField } = useWorkItemFieldNames();
   const { formatCalendarDate, formatDateTime } = useDates();
 
-  function describeText({ kind, currency }: PublicColumn, text: string): string {
+  function describeText({ kind, currency, isPercentage }: PublicColumn, text: string): string {
     if (kind === "date") return formatCalendarDate(text);
     if (kind === "moment") return formatDateTime(text);
     if (isEffect(text)) return statusTexts.value.effects[text];
+    if (isPercentage) return `${text}%`;
     return currency ? `${text} ${currency}` : text;
   }
   const describeFlag = (flag: boolean): string => filterTexts.value[flag ? "yes" : "no"];

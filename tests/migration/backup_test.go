@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -31,16 +32,7 @@ func TestBackup(t *testing.T) {
 	for key, value := range support.StartDatabase(t).Env {
 		t.Setenv(key, value)
 	}
-	redis, err := tc.Run(t.Context(), support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
-	tc.CleanupContainer(t, redis)
-	if err != nil {
-		t.Fatal(err)
-	}
-	endpoint, err := redis.Endpoint(t.Context(), "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("REDIS_ADDR", endpoint)
+	backupRedis(t)
 	t.Setenv("APP_ENV", "test")
 	t.Setenv("JWT_SECRET", "test-only-generated-project-migration-suite")
 	t.Setenv("OUTBOX_ENCRYPTION_KEY", "fff80767a763047985c08028be3f4c7a488a049aee555e67d098934c15933163")
@@ -51,16 +43,31 @@ func TestBackup(t *testing.T) {
 	}
 	store := startStorage(t)
 	gate := newStorageGate(t, store)
-	addr, _, _ := startServer(t, generousLimits...)
+	addr, _, stop := startServer(t, generousLimits...)
 	a := newRoleAdmin(t, addr)
 	p := a.newPageTeam(t, "backup-pages")
+	p.openEditor(t, a.base, p.owner, p.page).save(t, paragraph("first draft"))
 	p.nameVersion(t, p.owner, p.page, "Private draft", 201, "")
 	p.openEditor(t, a.base, p.owner, p.page).save(t, paragraph("later"))
 	s := a.newWorkplace(t, "backup-items", "KEEP")
 	item := s.newItem(t, s.list.ID, "Retained", "")
 	retained := s.attach(t, s.owner, item.ID, "before.txt", "original private bytes")
 	key := a.state.ObjectKey(t, retained.ID)
-	s.discard(t, s.owner, "work_item", item.ID)
+	deleted := s.discard(t, s.owner, "work_item", item.ID)
+	closed := s.active(t, s.project.ID, s.newItem(t, s.list.ID, "At closure", ""))
+	s.closeCycle(t, s.owner, s.project.ID, closed, "", 200, "")
+	uid, viewer := s.member(t, "backup-viewer", s.roles(t)["Member"])
+	s.member(t, "backup-denied")
+	s.newItem(t, s.list.ID, "Delivered", assignment("", uid))
+	completed := s.assignmentJob(t, "completed", "", 1)
+	s.requireInbox(t, viewer, "all", "assigned_item by backup-items on KEEP-3: created assignees")
+	stop()
+	api, _, _, _ := startRoleProcess(t, "", []string{"api"}, generousLimits...)
+	s.base = "http://" + api
+	old := s.signIn(t, "backup-items")
+	s.newItem(t, s.list.ID, "Pending", assignment("", uid))
+	pending := s.assignmentJob(t, "pending", "", 0)
+	s.requireInbox(t, viewer, "all", "assigned_item by backup-items on KEEP-3: created assignees")
 	dir := t.TempDir()
 	t.Setenv("BACKUP_DIR", dir)
 	t.Setenv("BACKUP_ENCRYPTION_KEY", "c351d11ca132d35194a269313e1b4652f3eba8a2b48cfa375bb0c99b7fcbcb6e")
@@ -78,7 +85,7 @@ func TestBackup(t *testing.T) {
 		t.Fatal("backup did not reach storage")
 	}
 	next := s.newItem(t, s.list.ID, "Concurrent", "")
-	s.attach(t, s.owner, next.ID, "after.txt", "later bytes")
+	later := s.attach(t, s.owner, next.ID, "after.txt", "later bytes")
 	resume()
 	if err := <-done; err != nil {
 		t.Fatalf("create: %v %s", err, output.String())
@@ -100,7 +107,7 @@ func TestBackup(t *testing.T) {
 		}
 	}
 
-	check := func(want string, fail bool, args ...string) string {
+	check := func(t *testing.T, want string, fail bool, args ...string) string {
 		t.Helper()
 		out, err := exec.CommandContext(t.Context(), binary, append([]string{"backup"}, args...)...).CombinedOutput()
 		if (err != nil) != fail || !strings.Contains(string(out), want) {
@@ -111,13 +118,14 @@ func TestBackup(t *testing.T) {
 	if _, err := store.Operator.DeleteObject(t.Context(), &s3.DeleteObjectInput{Bucket: &store.Bucket, Key: &key}); err != nil {
 		t.Fatal(err)
 	}
-	check("referenced object", true, "create")
+	check(t, "referenced object", true, "create")
 	if copies, err := os.ReadDir(dir); err != nil || len(copies) != 1 {
 		t.Fatal("failed capture left a partial backup")
 	}
+	source := os.Getenv("DB_ADDR")
 	t.Setenv("DB_ADDR", "offline.invalid:1")
-	listing := check(id, false, "list")
-	verified := check("verified", false, "verify", id)
+	listing := check(t, id, false, "list")
+	verified := check(t, "verified", false, "verify", id)
 	for _, out := range []string{listing, verified} {
 		for _, want := range []string{"recovery=", "application=dev", "schema=", "objects=1"} {
 			if !strings.Contains(out, want) {
@@ -127,12 +135,16 @@ func TestBackup(t *testing.T) {
 	}
 
 	t.Run("independent keys", func(t *testing.T) {
-		t.Setenv("OUTBOX_ENCRYPTION_KEY", strings.Repeat("ac", 32))
-		check("incorrect OUTBOX_ENCRYPTION_KEY", true, "verify", id)
+		t.Setenv("OUTBOX_ENCRYPTION_KEY", "")
+		check(t, "OUTBOX_ENCRYPTION_KEY", true, "restore", id)
+		t.Setenv("OUTBOX_ENCRYPTION_KEY", "fa490e51c1538cda50f88e78334c211ff49b7bae44f976fed9ea19ad1d98c926")
+		check(t, "incorrect OUTBOX_ENCRYPTION_KEY", true, "verify", id)
+		check(t, "incorrect OUTBOX_ENCRYPTION_KEY", true, "restore", id)
 		t.Setenv("BACKUP_ENCRYPTION_KEY", strings.Repeat("cb", 32))
-		check("incorrect BACKUP_ENCRYPTION_KEY", true, "verify", id)
+		check(t, "incorrect BACKUP_ENCRYPTION_KEY", true, "verify", id)
 		t.Setenv("BACKUP_ENCRYPTION_KEY", "")
-		check("BACKUP_ENCRYPTION_KEY", true, "verify", id)
+		check(t, "BACKUP_ENCRYPTION_KEY", true, "verify", id)
+		check(t, "BACKUP_ENCRYPTION_KEY", true, "restore", id)
 	})
 	path := filepath.Join(dir, id, "object-0")
 	encrypted, err := os.ReadFile(path)
@@ -142,7 +154,8 @@ func TestBackup(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	check("missing or unreadable object-0", true, "verify", id)
+	check(t, "missing or unreadable object-0", true, "verify", id)
+	check(t, "missing or unreadable object-0", true, "restore", id)
 	write := func(name string, data []byte) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(dir, id, name), data, 0600); err != nil {
@@ -150,7 +163,8 @@ func TestBackup(t *testing.T) {
 		}
 	}
 	write("object-0", encrypted[:len(encrypted)-1])
-	check("corrupt object-0", true, "verify", id)
+	check(t, "corrupt object-0", true, "verify", id)
+	check(t, "corrupt object-0", true, "restore", id)
 	write("object-0", encrypted)
 
 	// Inspect the portable manifest independently of the command and simulate
@@ -193,7 +207,94 @@ func TestBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 	write("manifest", aead.Seal(nil, nil, incompatible, []byte(id)))
-	check("incompatible schema", true, "verify", id)
+	check(t, "incompatible schema", true, "verify", id)
+	check(t, "incompatible schema", true, "restore", id)
+	write("manifest", []byte("broken"))
+	check(t, "corrupt manifest", true, "restore", id)
 	write("manifest", manifest)
-	check("verified", false, "verify", id)
+	check(t, "verified", false, "verify", id)
+	t.Setenv("DB_ADDR", source)
+	check(t, "nonempty database", true, "restore", id)
+	for key, value := range support.StartDatabase(t).Env {
+		t.Setenv(key, value)
+	}
+	check(t, "nonempty bucket", true, "restore", id)
+	s.requireDownload(t, s.owner, next.ID, later.ID, "later bytes")
+	startStorage(t)
+	check(t, "nonempty Redis", true, "restore", id)
+	backupRedis(t)
+	result := check(t, "restored", false, "restore", id)
+	t.Log(result)
+	if !strings.Contains(result, strings.TrimSpace(strings.TrimPrefix(verified, "verified "))) || !strings.Contains(result, "elapsed=") {
+		t.Fatal("missing restore report")
+	}
+	check(t, "nonempty database", true, "restore", id)
+	restored, _, _ := startServer(t, generousLimits...)
+	recovered := newRoleAdmin(t, restored)
+	authHTTP(t, recovered.base, "GET", "me", "", old.AccessToken, 401, "AUTH_UNAUTHENTICATED")
+	authHTTP(t, recovered.base, "POST", "refresh", `{"refreshToken":"`+old.RefreshToken+`"}`, "", 401, "AUTH_INVALID_REFRESH_TOKEN")
+	requireAdmission(t, recovered.base, recovered.token, invitationOnly, `{"registrationMode":"invitation_only","localSignInEnabled":true}`)
+	s.identityAdmin, p.identityAdmin = recovered, recovered
+	p.owner = recovered.signIn(t, "backup-pages").AccessToken
+	p.requireVersions(t, p.page, `named "Private draft" 1 by backup-pages: first draft`)
+	s.owner = recovered.signIn(t, "backup-items").AccessToken
+	s.requireResults(t, s.owner, s.project.ID, closed, "At closure Pending/Unstarted/not_started []")
+	apiHTTP(t, s.base, "GET", s.path("work-items/"+next.ID), "", s.owner, 404, "NOT_FOUND")
+	s.restore(t, s.owner, deleted, "", 204, "")
+	denied := recovered.signIn(t, "backup-denied").AccessToken
+	s.downloadLink(t, denied, item.ID, retained.ID, 404, "NOT_FOUND")
+	response, body := s.downloadLink(t, s.owner, item.ID, retained.ID, 200, "").get(t)
+	sum := sha256.Sum256([]byte(body))
+	if response.StatusCode != 200 || hex.EncodeToString(sum[:]) != "8723ec4c26762bf9a5c033268c77006efb820991e9f3f50c6a6d39b8b6ed98bc" {
+		t.Fatal("retained file checksum mismatch")
+	}
+	viewer = recovered.signIn(t, "backup-viewer").AccessToken
+	s.assignmentJob(t, "completed", pending, 1)
+	s.assignmentJob(t, "completed", completed, 1)
+	s.requireInbox(t, viewer, "all", "assigned_item by backup-items on KEEP-4: created assignees", "assigned_item by backup-items on KEEP-3: created assignees")
+}
+
+// The most recent work item change at each checkpoint is the assignment.
+// Follow those same job IDs after restore to catch even a deduplicated replay.
+func (s team) assignmentJob(t *testing.T, state, id string, attempts int) string {
+	t.Helper()
+	var found string
+	support.Poll(t, 30*time.Second, "an assignment job to become "+state, func() bool {
+		b, _ := apiHTTP(t, s.base, "GET", "jobs", "", s.token, 200, "")
+		page := decoded[struct {
+			Items []struct {
+				ID, Kind, State string
+				Attempts        []struct{ Result string }
+			}
+		}](t, b)
+		for _, job := range page.Items {
+			if job.Kind != "work_item.changed" || id != "" && id != job.ID {
+				continue
+			}
+			if job.State != state {
+				return false
+			}
+			if len(job.Attempts) != attempts || attempts == 1 && job.Attempts[0].Result != "completed" {
+				t.Fatalf("unexpected %s job attempts: %+v", state, job.Attempts)
+			}
+			found = job.ID
+			return true
+		}
+		return false
+	})
+	return found
+}
+
+func backupRedis(t *testing.T) {
+	t.Helper()
+	redis, err := tc.Run(t.Context(), support.Image(t, "redis"), tc.WithExposedPorts("6379/tcp"), tc.WithWaitStrategy(wait.ForLog("Ready to accept connections")))
+	tc.CleanupContainer(t, redis)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint, err := redis.Endpoint(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REDIS_ADDR", endpoint)
 }

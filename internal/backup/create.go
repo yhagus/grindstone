@@ -76,12 +76,12 @@ func (r *Repository) Create(ctx context.Context, cfg *conf.Config) (string, erro
 }
 
 func (r *Repository) dump(ctx context.Context, cfg *conf.Config, snapshot, dir, id string) (Part, error) {
-	host, port, err := net.SplitHostPort(cfg.DbAddr)
-	if err != nil {
-		return Part{}, errors.New("invalid DB_ADDR")
-	}
 	cmd := exec.CommandContext(ctx, "pg_dump", "--no-password", "--format=custom", "--snapshot="+snapshot)
-	cmd.Env = []string{"PGHOST=" + host, "PGPORT=" + port, "PGUSER=" + cfg.DbUser, "PGPASSWORD=" + cfg.DbPassword, "PGDATABASE=" + cfg.DbName, "PGSSLMODE=" + cfg.DbSslmode, "HOME=" + os.Getenv("HOME")}
+	env, err := postgresEnv(cfg)
+	if err != nil {
+		return Part{}, err
+	}
+	cmd.Env = env
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return Part{}, err
@@ -130,4 +130,12 @@ func (r *Repository) objects(ctx context.Context, tx *sql.Tx, store *storage.Sto
 		return nil, errors.New("incomplete object inventory")
 	}
 	return parts, nil
+}
+
+func postgresEnv(cfg *conf.Config) ([]string, error) {
+	host, port, err := net.SplitHostPort(cfg.DbAddr)
+	if err != nil {
+		return nil, errors.New("invalid DB_ADDR")
+	}
+	return []string{"PGHOST=" + host, "PGPORT=" + port, "PGUSER=" + cfg.DbUser, "PGPASSWORD=" + cfg.DbPassword, "PGDATABASE=" + cfg.DbName, "PGSSLMODE=" + cfg.DbSslmode, "HOME=" + os.Getenv("HOME")}, nil
 }

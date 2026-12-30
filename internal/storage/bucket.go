@@ -38,7 +38,7 @@ func (s *Store) InitBucket(ctx context.Context, origin string) (originSet bool, 
 	if err != nil && statusOf(err) != http.StatusNotImplemented {
 		return false, fmt.Errorf("set cross-origin rule: %w", err)
 	}
-	if err := s.checkPrivate(ctx); err != nil {
+	if err := s.CheckPrivate(ctx); err != nil {
 		return false, fmt.Errorf("check privacy: %w", err)
 	}
 	return originSet, nil
@@ -63,7 +63,7 @@ func (s *Store) createBucket(ctx context.Context) error {
 
 // blockPublicAccess overrides every policy and access list that would open the
 // bucket. Some stores lack this operation. They are accepted without a bucket
-// policy only: it can open a part of the bucket that checkPrivate does not see,
+// policy only: it can open a part of the bucket that CheckPrivate does not see,
 // and removing it is the operator's decision.
 func (s *Store) blockPublicAccess(ctx context.Context) error {
 	_, err := s.server.PutPublicAccessBlock(ctx, &s3.PutPublicAccessBlockInput{
@@ -96,9 +96,9 @@ func (s *Store) allowOrigin(ctx context.Context, origin string) error {
 	return err
 }
 
-// checkPrivate stores an object, tries to read it without credentials and
+// CheckPrivate stores an object, tries to read it without credentials and
 // removes it.
-func (s *Store) checkPrivate(ctx context.Context) (err error) {
+func (s *Store) CheckPrivate(ctx context.Context) (err error) {
 	key := "privacy-check-" + uuid.NewString()
 	if _, err := s.server.PutObject(ctx, &s3.PutObjectInput{Bucket: &s.bucket, Key: &key, Body: strings.NewReader("private")}); err != nil {
 		return err

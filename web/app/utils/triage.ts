@@ -1,12 +1,4 @@
-import {
-  CircleCheckBig,
-  CircleDot,
-  CircleHelp,
-  CircleX,
-  Clock,
-  Copy,
-  Inbox,
-} from "@lucide/vue";
+import { CircleCheckBig, CircleDot, CircleHelp, CircleX, Clock, Copy, Inbox } from "@lucide/vue";
 import type { Component } from "vue";
 
 import type { components } from "../generated/api";

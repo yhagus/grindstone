@@ -92,7 +92,8 @@ seed, and whether passwords work. It does not name the domains.
 
 ### Public sharing
 
-Members can publish [pages](#public-pages) and [boards and other saved views](#public-views) to readers without an account. Whether that works at all is a decision for the
+Members can publish [pages](#public-pages) and [boards and other saved views](#public-views) to readers without an account, and open [intake forms](#public-intake-forms) to
+their requests. Whether that works at all is a decision for the
 installation, which starts with it off, also after an upgrade. `GET` and `PUT /api/v1/settings/public-sharing` with `{"enabled": true}`
 need `settings:read` and `settings:update`, and the audit trail records each change:
 
@@ -104,7 +105,7 @@ need `settings:read` and `settings:update`, and the audit trail records each cha
   says how many these are, so ask for it before. It can be too high by views that name a [field](#custom-fields) that is gone, whose links stay closed.
 - Turning it off closes every public link for the next request and withdraws none. Links to files that readers got before end
   [by themselves](#attachments) within a minute.
-- Members use what they published as before in both cases.
+- Members use what they published as before in both cases. The intake for people who signed in does not depend on it.
 
 ### Invitations
 
@@ -759,7 +760,7 @@ of a client as well.
 
 `internal/biz/publication.go` is the mechanism for everything that can be published. `requirePublic` there checks both gates in the snapshot from which the
 reader gets their answer, and `publishedKinds` in `internal/data/publication.go` says when a link still leads to something. Another kind of resource needs a column in
-`publications`, an entry there, a permission and a reading of its own.
+`publications`, an entry there, a permission and a reading of its own. One that takes something from the public starts with `lockPublic`.
 
 #### Discussions of pages
 
@@ -1191,7 +1192,8 @@ paths of forms and of the queue follow `/api/v1/workspaces/{workspaceId}/project
 | `POST …/intake-forms/{formId}/archive` and `/unarchive` with `{"updatedAt": "<updatedAt>"}` | `intake.manage` | Closes the form, or opens it again |
 | `POST …/intake-forms/{formId}/requests` with `{"requestKey": "<UUID>", "title": "Sign-in fails", "answers": {"<question ID>": "Open the page"}, "withAttachments": false}` | `intake.submit` | Makes a request |
 | `POST …/intake-requests/{requestId}/submit` | `intake.submit`, for one's own request | Hands over a request that waited for its files |
-| `GET …/projects/{projectId}/intake-requests` | `intake.view`, or none with `?mine=true` and `?unsubmitted=true` | Lists the submitted requests, or one's own, the newest first. `formId` keeps those of one form, and `statuses`, which can come several times, those with one of these [statuses](#triage). `unsubmitted` lists one's own that still wait for their files |
+| `GET …/projects/{projectId}/intake-requests` | `intake.view`, or none with `?mine=true` and `?unsubmitted=true` | Lists the submitted requests, or one's own, the newest first. `query` keeps those with a text in the title, `formId` those of one form, and `statuses`, which can come several times, those with one of these [statuses](#triage). `unsubmitted` lists one's own that still wait for their files |
+| `POST …/intake-forms/{formId}/publish`, `POST …/intake-forms/{formId}/withdraw`, `GET …/intake-forms/{formId}/publications` | See [public intake forms](#public-intake-forms) | Lets people without an account send requests through the form, ends that, and lists both |
 | `GET …/intake-requests/{requestId}` | `intake.view`, or none for one's own request | Shows a request with its answers |
 | `…/intake-requests/{requestId}/attachments` and below | See the files below | The operations on [attachments](#attachments) |
 
@@ -1214,8 +1216,8 @@ paths of forms and of the queue follow `/api/v1/workspaces/{workspaceId}/project
   required question without an answer, an answer that does not fit and a question that the form does not ask answer 400 `VALIDATION_FAILED` on
   `answers.<question ID>`, all of them at once.
 - A request keeps the title, the answers, the questions with their options, the names of the form and the list and its author as they were. No later change of any of
-  these reaches it, and neither does its [review](#triage). An author always reads their own request, also after they lost `intake.submit`. A deleted account leaves the request without `submittedBy`,
-  and a purged list leaves its name without an `id`.
+  these reaches it, and neither does its [review](#triage). An author always reads their own request, also after they lost `intake.submit`. A deleted account leaves the request without `submittedBy`, which a request without an account
+  never had: `isAnonymous` tells the two apart. A purged list leaves its name without an `id`.
 - The client makes a `requestKey` for each request and repeats it with a retry, which answers the first request with 201 whatever else it says, also when
   both arrive at once. It counts for one person.
 
@@ -1230,6 +1232,67 @@ A form asks for files with `attachments`: `none`, `optional` or `required`. A re
 - Whoever may read a request may download its files. Adding one afterwards answers 403 `AUTH_FORBIDDEN`.
 - What the form said at the first step counts, but the form has to be open at the last one. A request that nobody submits within 24 hours goes with the
   [cleanup](operations.md#cleanup-of-the-object-storage). An installation without object storage answers `withAttachments` with 503 `SERVICE_UNAVAILABLE`.
+
+#### Public intake forms
+
+A published form takes requests from everybody who has its link, without an account. Both gates have to be open for each step: [public sharing](#public-sharing) in the
+installation, and the publication of this form. The paths for members follow `/api/v1/workspaces/{workspaceId}/projects/{projectId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `POST …/intake-forms/{formId}/publish` | `intake.publish`, and one of `intake.submit`, `intake.view` and `intake.manage` to find the form | Publishes the form and shows it. A form whose link works keeps it. Answers 409 `PUBLIC_SHARING_DISABLED` while the installation lets nobody in, and `PROJECT_ARCHIVED`, `INTAKE_FORM_ARCHIVED` or `INTAKE_DESTINATION_UNAVAILABLE` for a form that takes no requests |
+| `POST …/intake-forms/{formId}/withdraw` | `intake.publish` or `intake.manage` | Ends the link for good, also while public sharing is off and for an archived form or project. The requests stay |
+| `GET …/intake-forms/{formId}/publications` | Finding the form | Lists who published and withdrew it and when, the latest first |
+| `POST /api/v1/public/intake-forms/read` with `{"token": "<token>"}` | None | Shows the form |
+| `POST /api/v1/public/intake-forms/submit` with `{"token": "<token>", "requestKey": "<UUID>", "title": "Sign-in fails", "answers": {"<question ID>": "Open the page"}, "withAttachments": false}` | None | Makes a request |
+| `POST /api/v1/public/intake-forms/create-upload` with `{"token": "<token>", "draftToken": "<draftToken>", "name": "trace.txt", "contentType": "text/plain", "sizeBytes": 5}` | None | Reserves room for a file and answers with the link for its bytes |
+| `POST /api/v1/public/intake-forms/confirm-upload` with `{"token": "<token>", "draftToken": "<draftToken>", "id": "<upload ID>"}` | None | Adds the file to the request once its bytes are there |
+| `POST /api/v1/public/intake-forms/finish` with `{"token": "<token>", "draftToken": "<draftToken>", "requestKey": "<UUID>"}` | None | Submits a request that waited for its files |
+
+Every form tells its members in `publication` who else can use it, with the members of a [page](#public-pages). Publishing and withdrawing are [live updates](#live-updates). The presets Owner and
+Admin have `intake.publish`.
+
+**What people see.** The name and the description of the form, the questions that it asks now with their help, defaults and choices, and whether it takes files. The answer names neither the project nor the list,
+not even when the list is gone, and no custom field: a question that is for one has its type and what limits an answer, such as the options with their IDs and names, but no `fieldId`. Those options, the limits and the currency are as the
+field has them now, so look at them before you publish. Questions that are not asked now are left out without a trace.
+
+**What they learn of a request.** `{"isSubmitted": true}` and nothing else. No answer has an ID of a request, no operation reads one, the queue, a file or another form without an account, and there is no download link for a
+file, their own included. Nobody can ask them anything either, because nothing leads back to them: ask for an address in a question if you need one.
+
+- The answers follow the rules of [members](#intake), and so do the refusals about `title`, `answers.<question ID>` and `withAttachments`. A question that the form stopped asking answers like one that it never asked.
+- One submission makes one request, which reviewers find in the same private queue with `isAnonymous` and no `submittedBy`. They decide about it, discuss it among themselves and accept it like any other.
+- `requestKey` counts for one form. A repetition answers with the receipt of the first request and makes no other, as long as the link works. Make it up at random: until the request is submitted, it leads to the `draftToken`
+  for whoever also has the link.
+- Each operation asks for both gates in the transaction that stores something, with the switch, the publication and the form locked. A request from a page that was read before a withdrawal, or before the end of public sharing, is refused and leaves nothing.
+- Every refusal about the link is the same 404 `NOT_FOUND`: a token that nobody issued or that is for a page or a view, a withdrawn or closed form, public sharing that is off, and a `draftToken` that is unknown, spent or from another form.
+  All replies have `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
+
+**Files.** With `"withAttachments": true` the request waits, and the answer has `"isSubmitted": false` and a `draftToken`. This secret alone leads to the request, together with the link:
+
+1. `create-upload` answers with `url` and `headers` for one `PUT` request with the bytes. The link takes it for 5 minutes.
+2. `confirm-upload` checks what arrived. It fails like that of an [attachment](#attachments).
+3. `finish` submits the request and spends the `draftToken`. Repeat it with the same `requestKey` if the answer got lost.
+
+- `fileLimits` of the form has the limits: 10 files, and the size and the types of the installation. It is absent for a form without files, and while the installation has no object storage. `submit` answers `withAttachments` with 503
+  `SERVICE_UNAVAILABLE` then, and a form that requires a file cannot be used.
+- All files of anonymous requests in a workspace fill a quarter of its quota at most, also after the submission, so members can always add theirs. Beyond that `create-upload` answers 409 `ATTACHMENT_QUOTA_EXCEEDED`.
+- A link for an upload that somebody got before a withdrawal can still take bytes until it ends. They reach no request, because `confirm-upload` and `finish` answer 404, and the
+  [cleanup](operations.md#cleanup-of-the-object-storage) removes them. It also removes a request that nobody finished within 24 hours.
+
+**What closes a link.** `isPublished` stays true and `isOpen` is false, and the public sees the same 404 as after a withdrawal:
+
+- An archived form or project, a list in the [Trash](#trash) or purged, and a project in the Trash. The same link works again when that ends.
+- An edit by somebody without `intake.publish`: of the name, the description, a question, the files or the list. Otherwise they could ask the public for anything in the name of the publisher, or send its requests elsewhere. The link
+  works again when the form is as it was, and publishing it makes a new link. An edit by somebody who may publish the form goes public at once, unless the link was closed.
+- A project that became private since the publication, as with a [page](#public-pages).
+
+A publisher who loses the permission, leaves or has their account deleted leaves the publication as it is.
+
+**Abuse.** Each address can read `PUBLIC_THROTTLE_READ` times, call `submit` and `finish` `PUBLIC_THROTTLE_SUBMIT` times each, and `create-upload` and `confirm-upload` `PUBLIC_THROTTLE_UPLOAD` times each. Besides, one form takes
+`PUBLIC_THROTTLE_FORM` anonymous requests from everybody together, counted from what is stored, with those that wait for files and without repetitions. All answer 429 `RATE_LIMITED`. Members are not counted there, so nobody can keep them out. A request can have 1 MiB, also
+with 50 long answers. A larger one answers 400 `BAD_REQUEST`. There is no test that a person sends the requests, so withdraw a form that gets too many. Nobody can delete a request alone.
+
+`internal/biz/public_intake.go` has all of it. `lockPublic` in `internal/biz/publication.go` takes the place of `LockForChange` for whoever has no account.
 
 #### Triage
 

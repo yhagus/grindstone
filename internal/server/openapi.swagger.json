@@ -1016,6 +1016,7 @@
     },
     "/api/v1/public/intake-forms/confirm-upload": {
       "post": {
+        "description": "Completes an upload, after which the file belongs to the request. A repetition answers the same. Nobody without an account can read the file again. Answers 404 NOT_FOUND as the upload does, and for an id that is not of the request. Fails with 409 ATTACHMENT_NOT_UPLOADED, ATTACHMENT_MISMATCH or ATTACHMENT_EXPIRED, and with 503 SERVICE_UNAVAILABLE without object storage and while that does not answer.",
         "operationId": "PublicIntakeService_ConfirmPublicIntakeUpload",
         "responses": {
           "200": {
@@ -1035,7 +1036,7 @@
           {
             "name": "body",
             "in": "body",
-            "required": false,
+            "required": true,
             "schema": {
               "$ref": "#/definitions/v1ConfirmPublicIntakeUploadRequest"
             }
@@ -1043,11 +1044,13 @@
         ],
         "tags": [
           "PublicIntakeService"
-        ]
+        ],
+        "security": []
       }
     },
     "/api/v1/public/intake-forms/create-upload": {
       "post": {
+        "description": "Reserves room for a file of the request with the draftToken, and answers with a link that takes its bytes from the browser in one PUT request. Then confirm the upload. A request has 10 files at most, with those on their way. Answers 404 NOT_FOUND as the reading does, for an unknown draftToken and once the request is submitted. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE, with 409 ATTACHMENT_LIMIT, with 409 ATTACHMENT_QUOTA_EXCEEDED also when anonymous requests fill a quarter of the storage of the workspace, and with 503 SERVICE_UNAVAILABLE without object storage.",
         "operationId": "PublicIntakeService_CreatePublicIntakeUpload",
         "responses": {
           "200": {
@@ -1067,7 +1070,7 @@
           {
             "name": "body",
             "in": "body",
-            "required": false,
+            "required": true,
             "schema": {
               "$ref": "#/definitions/v1CreatePublicIntakeUploadRequest"
             }
@@ -1075,11 +1078,13 @@
         ],
         "tags": [
           "PublicIntakeService"
-        ]
+        ],
+        "security": []
       }
     },
     "/api/v1/public/intake-forms/finish": {
       "post": {
+        "description": "Submits a request that waited for its files, with those that are confirmed, and spends its draftToken. A repetition with the requestKey answers the same. Answers 404 NOT_FOUND as the reading does and for a draftToken that is not of the request, and fails with 409 INTAKE_ATTACHMENT_REQUIRED while a form that requires a file has none.",
         "operationId": "PublicIntakeService_FinishPublicIntakeRequest",
         "responses": {
           "200": {
@@ -1099,7 +1104,7 @@
           {
             "name": "body",
             "in": "body",
-            "required": false,
+            "required": true,
             "schema": {
               "$ref": "#/definitions/v1FinishPublicIntakeRequestRequest"
             }
@@ -1107,11 +1112,13 @@
         ],
         "tags": [
           "PublicIntakeService"
-        ]
+        ],
+        "security": []
       }
     },
     "/api/v1/public/intake-forms/read": {
       "post": {
+        "description": "Shows a published intake form to whoever has the token of its link: its name, its description, the questions that it asks now and whether requests have files. It names neither the project nor the list for which requests are meant, nor the custom fields behind the questions. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn or closed form, one that takes no requests, and while public sharing is off. Replies are never stored.",
         "operationId": "PublicIntakeService_ReadPublicIntakeForm",
         "responses": {
           "200": {
@@ -1131,7 +1138,7 @@
           {
             "name": "body",
             "in": "body",
-            "required": false,
+            "required": true,
             "schema": {
               "$ref": "#/definitions/v1ReadPublicIntakeFormRequest"
             }
@@ -1139,11 +1146,13 @@
         ],
         "tags": [
           "PublicIntakeService"
-        ]
+        ],
+        "security": []
       }
     },
     "/api/v1/public/intake-forms/submit": {
       "post": {
+        "description": "Makes an anonymous request through the form. Its answer is a receipt: nothing leads to the request afterwards. A second call with the requestKey changes nothing and answers with the receipt of the first request, whatever else it says. With withAttachments the request waits, and draftToken is the secret with which the files are sent and the request is finished; after 24 hours without that it is deleted. Answers 404 NOT_FOUND as the reading does, also when the link closed after the form was read, and stores nothing then. Fails with 400 VALIDATION_FAILED on answers.<question ID> and withAttachments as a request of a member does, with 409 INTAKE_ATTACHMENT_REQUIRED without withAttachments for a form that requires a file, with 503 SERVICE_UNAVAILABLE for files without object storage, and with 429 RATE_LIMITED when the address or the form took too many requests. A body can have 1 MiB, and a larger one fails with 400 BAD_REQUEST.",
         "operationId": "PublicIntakeService_SubmitPublicIntakeForm",
         "responses": {
           "200": {
@@ -1163,7 +1172,7 @@
           {
             "name": "body",
             "in": "body",
-            "required": false,
+            "required": true,
             "schema": {
               "$ref": "#/definitions/v1SubmitPublicIntakeFormRequest"
             }
@@ -1171,7 +1180,8 @@
         ],
         "tags": [
           "PublicIntakeService"
-        ]
+        ],
+        "security": []
       }
     },
     "/api/v1/public/pages/download-link": {
@@ -9111,6 +9121,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/publications": {
       "get": {
+        "description": "Lists who published and withdrew the form and when, the latest first. Needs what reading the form needs.",
         "operationId": "IntakeFormService_ListIntakeFormPublications",
         "responses": {
           "200": {
@@ -9131,19 +9142,22 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "projectId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "formId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -9153,6 +9167,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/publish": {
       "post": {
+        "description": "Lets everybody who has the link read the form and send requests through it without an account. Needs intake.publish in the project, besides one of intake.submit, intake.view and intake.manage. A form that is open already keeps its link, and one whose link was closed gets a new one. Fails with 409 PROJECT_ARCHIVED, INTAKE_FORM_ARCHIVED or INTAKE_DESTINATION_UNAVAILABLE for a form that takes no requests, and with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off.",
         "operationId": "IntakeFormService_PublishIntakeForm",
         "responses": {
           "200": {
@@ -9173,19 +9188,22 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "projectId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "formId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -9303,6 +9321,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/withdraw": {
       "post": {
+        "description": "Ends the link for good. Publishing the form again makes another one. The requests that came through it stay, and members go on using the form. Works also while public sharing is off and for an archived form or project, and changes nothing for a form that is not published. Needs intake.publish or intake.manage in the project.",
         "operationId": "IntakeFormService_WithdrawIntakeForm",
         "responses": {
           "200": {
@@ -9323,19 +9342,22 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "projectId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           {
             "name": "formId",
             "in": "path",
             "required": true,
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -9426,7 +9448,7 @@
           },
           {
             "name": "query",
-            "description": "Keeps the requests with this text in the title, in upper or lower case.",
+            "description": "Keeps the requests with this text anywhere in the title, in upper or lower case. Empty for all.",
             "in": "query",
             "required": false,
             "type": "string"
@@ -18540,6 +18562,7 @@
             "intake.submit",
             "intake.manage",
             "intake.triage",
+            "intake.publish",
             "automation.view",
             "automation.manage",
             "page.view",
@@ -20814,8 +20837,8 @@
           "format": "int32"
         },
         "maxFileBytes": {
-          "type": "number",
-          "format": "double",
+          "type": "integer",
+          "format": "int64",
           "description": "A whole number."
         },
         "allowedTypes": {
@@ -20826,17 +20849,37 @@
           "description": "Exact media types in lower case."
         }
       },
-      "description": "FileLimits are what each file has to respect."
+      "description": "FileLimits are what each file has to respect.",
+      "required": [
+        "maxFiles",
+        "maxFileBytes",
+        "allowedTypes"
+      ]
     },
     "ReadPublicIntakeFormResponseQuestion": {
       "type": "object",
       "properties": {
         "id": {
           "type": "string",
+          "format": "uuid",
           "description": "Names the question in answers."
         },
         "type": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "text",
+            "long_text",
+            "url",
+            "email",
+            "number",
+            "currency",
+            "percentage",
+            "date",
+            "date_time",
+            "checkbox",
+            "select",
+            "multi_select"
+          ]
         },
         "label": {
           "type": "string"
@@ -20853,7 +20896,7 @@
             "type": "object",
             "$ref": "#/definitions/v1ReadPublicIntakeFormResponseOption"
           },
-          "description": "Empty unless the type is select or multi_select."
+          "description": "The choices of a select or multi_select in their order. Empty for another type."
         },
         "currency": {
           "type": "string",
@@ -20872,10 +20915,20 @@
           "type": "string"
         },
         "defaultValue": {
-          "description": "The answer of a request that does not name the question. Null for none."
+          "description": "null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items.",
+          "x-nullable": true
         }
       },
-      "description": "Question is one that the form asks now."
+      "description": "Question is one that the form asks now.",
+      "required": [
+        "id",
+        "type",
+        "label",
+        "help",
+        "isRequired",
+        "options",
+        "defaultValue"
+      ]
     },
     "ReadPublicPageResponseAttachment": {
       "type": "object",
@@ -22284,6 +22337,7 @@
               "intake.submit",
               "intake.manage",
               "intake.triage",
+              "intake.publish",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -22462,6 +22516,7 @@
               "intake.submit",
               "intake.manage",
               "intake.triage",
+              "intake.publish",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -25578,37 +25633,51 @@
       "type": "object",
       "properties": {
         "token": {
-          "type": "string"
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
         },
         "draftToken": {
-          "type": "string"
+          "type": "string",
+          "description": "The draftToken of the request, which SubmitPublicIntakeForm answered with. Whoever has it and the token of the link can send files and finish the request."
         },
         "id": {
           "type": "string",
+          "format": "uuid",
           "description": "The id of the upload."
         }
-      }
+      },
+      "required": [
+        "token",
+        "draftToken",
+        "id"
+      ]
     },
     "v1ConfirmPublicIntakeUploadResponse": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "format": "uuid"
         },
         "name": {
           "type": "string"
         }
-      }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
     },
     "v1CreatePublicIntakeUploadRequest": {
       "type": "object",
       "properties": {
         "token": {
-          "type": "string"
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
         },
         "draftToken": {
           "type": "string",
-          "description": "Not validated either."
+          "description": "The draftToken of the request, which SubmitPublicIntakeForm answered with. Whoever has it and the token of the link can send files and finish the request."
         },
         "name": {
           "type": "string",
@@ -25618,16 +25687,24 @@
           "type": "string"
         },
         "sizeBytes": {
-          "type": "string",
+          "type": "integer",
           "format": "int64"
         }
-      }
+      },
+      "required": [
+        "token",
+        "draftToken",
+        "name",
+        "contentType",
+        "sizeBytes"
+      ]
     },
     "v1CreatePublicIntakeUploadResponse": {
       "type": "object",
       "properties": {
         "id": {
           "type": "string",
+          "format": "uuid",
           "description": "The upload to confirm."
         },
         "url": {
@@ -25651,7 +25728,14 @@
           "format": "date-time",
           "description": "When the reservation ends."
         }
-      }
+      },
+      "required": [
+        "id",
+        "url",
+        "headers",
+        "linkExpiresAt",
+        "expiresAt"
+      ]
     },
     "v1CreatePublicPageDownloadLinkRequest": {
       "type": "object",
@@ -26577,16 +26661,24 @@
       "type": "object",
       "properties": {
         "token": {
-          "type": "string"
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
         },
         "requestKey": {
           "type": "string",
-          "description": "That of the request, so that a retry finds it once the draft token is spent."
+          "format": "uuid",
+          "description": "The requestKey of the request."
         },
         "draftToken": {
-          "type": "string"
+          "type": "string",
+          "description": "The draftToken of the request, which SubmitPublicIntakeForm answered with. Whoever has it and the token of the link can send files and finish the request."
         }
-      }
+      },
+      "required": [
+        "token",
+        "requestKey",
+        "draftToken"
+      ]
     },
     "v1FinishPublicIntakeRequestResponse": {
       "type": "object",
@@ -26595,7 +26687,10 @@
           "type": "boolean",
           "description": "Always true."
         }
-      }
+      },
+      "required": [
+        "isSubmitted"
+      ]
     },
     "v1ForgotPasswordRequest": {
       "type": "object",
@@ -26881,7 +26976,8 @@
         "attachments",
         "isOpen",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "publication"
       ]
     },
     "v1IntakeForms": {
@@ -27146,7 +27242,7 @@
         },
         "submittedBy": {
           "$ref": "#/definitions/v1IntakeRequestSummaryPerson",
-          "description": "Absent once the account is deleted."
+          "description": "Absent for an anonymous request, and once the account is deleted."
         },
         "submittedAt": {
           "type": "string",
@@ -27168,7 +27264,7 @@
         },
         "isAnonymous": {
           "type": "boolean",
-          "description": "Whether somebody without an account made it through a published form."
+          "description": "Whether somebody without an account made the request through a published form. Nobody can ask them anything."
         }
       },
       "description": "IntakeRequestSummary is a request without its answers.",
@@ -27178,7 +27274,8 @@
         "title",
         "form",
         "status",
-        "updatedAt"
+        "updatedAt",
+        "isAnonymous"
       ]
     },
     "v1IntakeRequestSummaryPerson": {
@@ -27256,7 +27353,7 @@
         },
         "submittedBy": {
           "$ref": "#/definitions/v1IntakeRequestSummaryPerson",
-          "description": "Absent once the account is deleted."
+          "description": "Absent for an anonymous request, and once the account is deleted."
         },
         "submittedAt": {
           "type": "string",
@@ -27321,7 +27418,8 @@
           "description": "Whether the caller can write in the discussion."
         },
         "isAnonymous": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether somebody without an account made the request through a published form. Nobody can ask them anything."
         }
       },
       "description": "IntakeRequestView is a request as it was made, with the state of its review. Only that changes later.",
@@ -27335,7 +27433,8 @@
         "status",
         "updatedAt",
         "nextStatuses",
-        "canReply"
+        "canReply",
+        "isAnonymous"
       ]
     },
     "v1IntakeRequestViewItem": {
@@ -29207,6 +29306,7 @@
               "intake.submit",
               "intake.manage",
               "intake.triage",
+              "intake.publish",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -30446,6 +30546,7 @@
               "intake.submit",
               "intake.manage",
               "intake.triage",
+              "intake.publish",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -30607,7 +30708,7 @@
         },
         "isOpen": {
           "type": "boolean",
-          "description": "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left, and a view when somebody changed what readers get who may not publish it, or when a private project or restricted folder decides about it that did not at the publication. Publishing it again gives it a new link."
+          "description": "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left, and a view when somebody changed what readers get who may not publish it, or when a private project or restricted folder decides about it that did not at the publication. A published form is closed for the same two reasons, and while it takes no requests. Publishing it again gives it a new link."
         },
         "canPublish": {
           "type": "boolean",
@@ -30628,7 +30729,7 @@
         },
         "token": {
           "type": "string",
-          "description": "The secret that the public link has to carry. Whoever has it can read what is published. Absent unless canWithdraw is true."
+          "description": "The secret that the public link has to carry. Whoever has it can read what is published, and send requests through a form. Absent unless canWithdraw is true."
         }
       },
       "description": "PublicationState tells a member who else can open something that they may view.",
@@ -30735,9 +30836,12 @@
       "properties": {
         "token": {
           "type": "string",
-          "description": "Not validated, so that a malformed one answers like an unknown one."
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
         }
-      }
+      },
+      "required": [
+        "token"
+      ]
     },
     "v1ReadPublicIntakeFormResponse": {
       "type": "object",
@@ -30758,19 +30862,31 @@
         },
         "attachments": {
           "type": "string",
-          "description": "Whether requests have files: none, optional or required."
+          "enum": [
+            "none",
+            "optional",
+            "required"
+          ],
+          "description": "Whether requests have files. With required, one without a confirmed file is never submitted."
         },
         "fileLimits": {
           "$ref": "#/definitions/ReadPublicIntakeFormResponseFileLimits",
-          "description": "Absent when requests have no files, and while the installation takes none."
+          "description": "What each file has to respect. Absent for a form without files, and while the installation takes none."
         }
-      }
+      },
+      "required": [
+        "name",
+        "description",
+        "questions",
+        "attachments"
+      ]
     },
     "v1ReadPublicIntakeFormResponseOption": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "format": "uuid"
         },
         "name": {
           "type": "string"
@@ -30779,7 +30895,12 @@
           "type": "string"
         }
       },
-      "description": "Option is a choice of a select. An answer names it by its ID."
+      "description": "Option is a choice of a select. An answer names it by its ID.",
+      "required": [
+        "id",
+        "name",
+        "color"
+      ]
     },
     "v1ReadPublicPageRequest": {
       "type": "object",
@@ -32193,11 +32314,13 @@
       "type": "object",
       "properties": {
         "token": {
-          "type": "string"
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
         },
         "requestKey": {
           "type": "string",
-          "description": "Made at random by the client for this request and repeated with every retry."
+          "format": "uuid",
+          "description": "A UUID that the client makes up at random for the request and repeats with every retry. Until the request is submitted, it leads to its draftToken together with the token of the link."
         },
         "title": {
           "type": "string"
@@ -32207,26 +32330,34 @@
           "additionalProperties": {
             "x-nullable": true
           },
-          "description": "Values by the ID of a question."
+          "description": "Values by the ID of the question, in the form of its defaultValue. null is no answer, and a question that is left out gets its default."
         },
         "withAttachments": {
           "type": "boolean",
-          "description": "Whether files follow. The request then waits for FinishPublicIntakeRequest."
+          "description": "Whether files follow. The request then waits for them until it is finished. Defaults to false."
         }
-      }
+      },
+      "required": [
+        "token",
+        "requestKey",
+        "title"
+      ]
     },
     "v1SubmitPublicIntakeFormResponse": {
       "type": "object",
       "properties": {
         "isSubmitted": {
           "type": "boolean",
-          "description": "Whether the request arrived. It did not while it waits for its files."
+          "description": "Whether the request arrived. False while it waits for its files."
         },
         "draftToken": {
           "type": "string",
-          "description": "The secret with which the files are sent and the request is finished. Absent once it is submitted."
+          "description": "The secret for the files of the request. Absent once the request is submitted, which spends it."
         }
-      }
+      },
+      "required": [
+        "isSubmitted"
+      ]
     },
     "v1TextAttachment": {
       "type": "object",
@@ -34855,6 +34986,7 @@
             "intake.submit",
             "intake.manage",
             "intake.triage",
+            "intake.publish",
             "automation.view",
             "automation.manage",
             "page.view",
@@ -35023,6 +35155,7 @@
             "intake.submit",
             "intake.manage",
             "intake.triage",
+            "intake.publish",
             "automation.view",
             "automation.manage",
             "page.view",

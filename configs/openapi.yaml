@@ -270,6 +270,18 @@ openapiOptions:
           nobody sign in.
         responses:
           "201": {description: The account was created., schema: {jsonSchema: {ref: .api.auth.v1.UserView}}}
+    - method: api.workspace.v1.PersonalTokenService.IssuePersonalToken
+      option:
+        description: >-
+          Staff members receive a bearer secret once. Actions limit the member's current permissions
+          in this workspace. Choose projects.read, items.read, items.create, items.update,
+          comments.read or comments.create. Requires a future expiry.
+        responses:
+          "201": {description: Save the secret now., schema: {jsonSchema: {ref: .api.workspace.v1.IssuePersonalTokenResponse}}}
+    - method: api.workspace.v1.PersonalTokenService.ListPersonalTokens
+      option: {description: "Lists the member's tokens newest first with the five most recent calls per token."}
+    - method: api.workspace.v1.PersonalTokenService.RevokePersonalToken
+      option: {description: "Revokes the caller's token. Unknown or revoked tokens return 404 NOT_FOUND.", responses: *empty}
     - method: api.workspace.v1.WorkspaceService.CreateWorkspace
       option:
         description: >-
@@ -2650,6 +2662,16 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.TransferOwnershipRequest
       option: {jsonSchema: {required: [successorId]}}
+    - message: api.workspace.v1.IssuePersonalTokenRequest
+      option: {jsonSchema: {required: [name, expiresAt, actions]}}
+    - message: api.workspace.v1.IssuePersonalTokenResponse
+      option: {jsonSchema: {required: [token, secret]}}
+    - message: api.workspace.v1.PersonalTokenView
+      option: {jsonSchema: {required: [id, name, actions, createdAt, expiresAt, lastUsedAt, revokedAt, activity]}}
+    - message: api.workspace.v1.CredentialActivity
+      option: {jsonSchema: {required: [occurredAt, operation, outcome]}}
+    - message: api.workspace.v1.ListPersonalTokensResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.ListWorkspacesResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.InstallationWorkspaceView
@@ -4189,6 +4211,10 @@ openapiOptions:
       option: *nullable
     - field: api.invitation.v1.InvitationView.revoked_at
       option: *nullable
+    - field: api.workspace.v1.PersonalTokenView.last_used_at
+      option: *nullable
+    - field: api.workspace.v1.PersonalTokenView.revoked_at
+      option: *nullable
     - field: api.workspace.v1.WorkspaceInvitationView.accepted_at
       option: *nullable
     - field: api.workspace.v1.WorkspaceInvitationView.revoked_at
@@ -5016,6 +5042,16 @@ openapiOptions:
     - field: api.role.v1.UpdateRoleRequest.id
       option: *uuid
     - field: api.role.v1.DeleteRoleRequest.id
+      option: *uuid
+    - field: api.workspace.v1.PersonalTokenView.id
+      option: *uuid
+    - field: api.workspace.v1.IssuePersonalTokenRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPersonalTokensRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RevokePersonalTokenRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RevokePersonalTokenRequest.id
       option: *uuid
     - field: api.workspace.v1.WorkspaceView.id
       option: *uuid

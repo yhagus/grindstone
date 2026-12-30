@@ -2386,6 +2386,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/personal-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the member's tokens newest first with the five most recent calls per token. */
+        get: operations["PersonalTokenService_ListPersonalTokens"];
+        put?: never;
+        /** @description Staff members receive a bearer secret once. Actions limit the member's current permissions in this workspace. Choose projects.read, items.read, items.create, items.update, comments.read or comments.create. Requires a future expiry. */
+        post: operations["PersonalTokenService_IssuePersonalToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/personal-tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Revokes the caller's token. Unknown or revoked tokens return 404 NOT_FOUND. */
+        delete: operations["PersonalTokenService_RevokePersonalToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/project-addresses/{identifier}": {
         parameters: {
             query?: never;
@@ -6689,6 +6724,12 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        PersonalTokenServiceIssuePersonalTokenBody: {
+            name: string;
+            /** Format: date-time */
+            expiresAt: string;
+            actions: string[];
+        };
         PolicyStepNamedReviewer: {
             /** Format: uuid */
             id: string;
@@ -8888,6 +8929,12 @@ export interface components {
              */
             ownerEmail?: string;
         };
+        v1CredentialActivity: {
+            /** Format: date-time */
+            occurredAt: string;
+            operation: string;
+            outcome: string;
+        };
         /**
          * @description CustomFieldConfig is a configuration to store. The server refuses a member that the
          *     type does not have.
@@ -9575,6 +9622,10 @@ export interface components {
             invitation: components["schemas"]["v1InvitationView"];
             token: string;
         };
+        v1IssuePersonalTokenResponse: {
+            token: components["schemas"]["v1PersonalTokenView"];
+            secret: string;
+        };
         v1IssueWorkspaceInvitationRequestAssignment: {
             /** Format: uuid */
             scopeId: string;
@@ -9805,6 +9856,15 @@ export interface components {
             limit: number;
         };
         v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read" | "audit:export")[];
+        v1ListPersonalTokensResponse: {
+            items: components["schemas"]["v1PersonalTokenView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListProjectListsResponse: {
             items: components["schemas"]["v1NodeView"][];
             /** Format: int32 */
@@ -10563,6 +10623,21 @@ export interface components {
             identifier?: string;
         };
         v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read" | "audit:export")[];
+        v1PersonalTokenView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            actions: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            activity: components["schemas"]["v1CredentialActivity"][];
+        };
         v1Preferences: {
             /**
              * @description The colors of the interface. system follows the device.
@@ -18804,6 +18879,105 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["v1ListWorkspacePermissionsResponse"];
                 };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PersonalTokenService_ListPersonalTokens: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListPersonalTokensResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PersonalTokenService_IssuePersonalToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalTokenServiceIssuePersonalTokenBody"];
+            };
+        };
+        responses: {
+            /** @description Save the secret now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IssuePersonalTokenResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PersonalTokenService_RevokePersonalToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

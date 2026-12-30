@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ArrowLeftRight, BellRing, CircleUser, Keyboard, Settings2 } from "@lucide/vue";
+import { ArrowLeftRight, BellRing, CircleUser, KeyRound, Keyboard, Settings2 } from "@lucide/vue";
 
 import { buttonVariants } from "~/components/ui/button";
 import { commandMessages } from "~/messages/commands";
 import { dashboardMessages } from "~/messages/dashboards";
 import { navigationMessages } from "~/messages/navigation";
 import { notificationSettingsMessages } from "~/messages/notificationSettings";
+import { personalTokenMessages } from "~/messages/personalTokens";
 import { preferenceMessages } from "~/messages/preferences";
 
 /** What belongs to the signed-in user in the dashboard of `identity`, and the way to their other one. */
@@ -20,6 +21,7 @@ const dashboards = useMessages(dashboardMessages);
 const messages = useMessages(navigationMessages);
 const preferences = useMessages(preferenceMessages);
 const notifications = useMessages(notificationSettingsMessages);
+const tokens = useMessages(personalTokenMessages);
 const commands = useMessages(commandMessages);
 const openWorkspace = useOpenWorkspace();
 const { showDialog, useDialogModel } = useFrameDialogs();
@@ -99,6 +101,15 @@ watch(problem, (reason) => {
       >
         <BellRing aria-hidden="true" />
         {{ notifications.title }}
+      </NuxtLink>
+      <NuxtLink
+        v-if="openWorkspace"
+        :to="`/${openWorkspace.slug}/personal-tokens`"
+        :class="buttonVariants({ variant: 'ghost', class: ITEM_CLASS })"
+        @click="close"
+      >
+        <KeyRound aria-hidden="true" />
+        {{ tokens.title }}
       </NuxtLink>
       <Button
         variant="ghost"

@@ -185,6 +185,9 @@
       "description": "PageVersionService keeps earlier states of pages that people can compare and restore. A page\nthat the caller may not view, and its versions, are unknown to every operation."
     },
     {
+      "name": "PersonalTokenService"
+    },
+    {
       "name": "WorkflowService",
       "description": "WorkflowService manages the workflows that the projects and lists of a workspace\ncan use. TreeService tells which one a list has."
     },
@@ -7808,6 +7811,126 @@
         ],
         "tags": [
           "WorkspaceRoleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/personal-tokens": {
+      "get": {
+        "description": "Lists the member's tokens newest first with the five most recent calls per token.",
+        "operationId": "PersonalTokenService_ListPersonalTokens",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPersonalTokensResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "PersonalTokenService"
+        ]
+      },
+      "post": {
+        "description": "Staff members receive a bearer secret once. Actions limit the member's current permissions in this workspace. Choose projects.read, items.read, items.create, items.update, comments.read or comments.create. Requires a future expiry.",
+        "operationId": "PersonalTokenService_IssuePersonalToken",
+        "responses": {
+          "201": {
+            "description": "Save the secret now.",
+            "schema": {
+              "$ref": "#/definitions/v1IssuePersonalTokenResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PersonalTokenServiceIssuePersonalTokenBody"
+            }
+          }
+        ],
+        "tags": [
+          "PersonalTokenService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/personal-tokens/{id}": {
+      "delete": {
+        "description": "Revokes the caller's token. Unknown or revoked tokens return 404 NOT_FOUND.",
+        "operationId": "PersonalTokenService_RevokePersonalToken",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PersonalTokenService"
         ]
       }
     },
@@ -21563,6 +21686,29 @@
         "createdAt"
       ]
     },
+    "PersonalTokenServiceIssuePersonalTokenBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "expiresAt",
+        "actions"
+      ]
+    },
     "PolicyStepNamedReviewer": {
       "type": "object",
       "properties": {
@@ -27255,6 +27401,26 @@
         "slug"
       ]
     },
+    "v1CredentialActivity": {
+      "type": "object",
+      "properties": {
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "occurredAt",
+        "operation",
+        "outcome"
+      ]
+    },
     "v1CustomFieldConfig": {
       "type": "object",
       "properties": {
@@ -29085,6 +29251,21 @@
         "token"
       ]
     },
+    "v1IssuePersonalTokenResponse": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "$ref": "#/definitions/v1PersonalTokenView"
+        },
+        "secret": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "token",
+        "secret"
+      ]
+    },
     "v1IssueWorkspaceInvitationRequestAssignment": {
       "type": "object",
       "properties": {
@@ -29813,6 +29994,36 @@
           "audit:export"
         ]
       }
+    },
+    "v1ListPersonalTokensResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PersonalTokenView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
     },
     "v1ListProjectListsResponse": {
       "type": "object",
@@ -31953,6 +32164,59 @@
           "audit:export"
         ]
       }
+    },
+    "v1PersonalTokenView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastUsedAt": {
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true
+        },
+        "activity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1CredentialActivity"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "actions",
+        "createdAt",
+        "expiresAt",
+        "lastUsedAt",
+        "revokedAt",
+        "activity"
+      ]
     },
     "v1Preferences": {
       "type": "object",

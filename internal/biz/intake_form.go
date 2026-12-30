@@ -120,7 +120,7 @@ func (s AccessState) intakeProject(userID string, catalog WorkspaceCatalog, p Pr
 		return ReachedProject{}, false
 	}
 	permissions := slices.DeleteFunc(catalog.unconditional(decision, Resource{Kind: ProjectResource, ID: p.ID, ScopeID: p.ID}), func(name string) bool {
-		return name != TriageIntake && !slices.Contains(intakePermissions, name)
+		return name != TriageIntake && name != PublishIntake && !slices.Contains(intakePermissions, name)
 	})
 	return ReachedProject{Project: Project{ID: p.ID, WorkspaceID: p.WorkspaceID, Name: p.Name, Identifier: p.Identifier, Icon: p.Icon, Private: p.Private,
 		FeatureSettings: p.FeatureSettings, ArchivedAt: p.ArchivedAt, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}, Permissions: permissions, Limited: true}, true

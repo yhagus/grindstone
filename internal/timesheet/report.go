@@ -15,7 +15,7 @@ func (Renderer) Report(ctx context.Context, format string, report biz.ReportDocu
 	r := report.Result
 	number := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 	l := layout{title: "Report", at: report.GeneratedAt, facts: [][2]string{
-		{"Name", plain(report.Name)}, {"Measure", r.Measure}, {"From", r.From}, {"To", r.To},
+		{"Name", plain(report.Name)}, {"Measure", string(r.Measure)}, {"From", r.From}, {"To", r.To},
 		{"Unit", r.Unit}, {"Total", number(r.Total)}, {"Generated at", report.GeneratedAt.Format(momentLayout)},
 	}}
 	var series []column
@@ -27,7 +27,7 @@ func (Renderer) Report(ctx context.Context, format string, report biz.ReportDocu
 		l.facts = append(l.facts, [2]string{"Segment by", plain(r.SegmentBy)})
 		series = append(series, column{"Breakdown", 26})
 	}
-	if r.Measure != "count" {
+	if r.Measure != biz.CountMeasure {
 		series = append(series, column{"Label", 24}, column{"Series", 24})
 	}
 	series = append(series, column{"Value", 15})
@@ -39,7 +39,7 @@ func (Renderer) Report(ctx context.Context, format string, report biz.ReportDocu
 		if r.SegmentBy != "" {
 			cells = append(cells, text(group.Breakdown))
 		}
-		if r.Measure != "count" {
+		if r.Measure != biz.CountMeasure {
 			cells = append(cells, text(label), text(segment))
 		}
 		return append(cells, cell{text: number(value), number: &value})

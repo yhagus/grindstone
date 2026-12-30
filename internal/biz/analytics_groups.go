@@ -48,7 +48,7 @@ func (r *AnalyticsResult) grouped(ctx context.Context, reader AnalyticsReader, a
 	var rows []AnalyticsRow
 	for _, row := range r.Rows {
 		for _, g := range groups[row.ID] {
-			if r.Measure == "workload" && (q.GroupBy == AssigneesField && row.Segment != g.GroupKey || q.SegmentBy == AssigneesField && row.Segment != g.BreakdownKey) {
+			if r.Measure == WorkloadMeasure && (q.GroupBy == AssigneesField && row.Segment != g.GroupKey || q.SegmentBy == AssigneesField && row.Segment != g.BreakdownKey) {
 				continue
 			}
 			row.AnalyticsGroup = g
@@ -66,12 +66,12 @@ func (r *AnalyticsResult) grouped(ctx context.Context, reader AnalyticsReader, a
 			points = append(points, AnalyticsPoint{AnalyticsGroup: row.AnalyticsGroup, Label: row.Label, Segment: row.Segment})
 		}
 		points[len(points)-1].Value += row.Value
-		if (r.Measure == "burndown" || r.Measure == "burnup") && row.Label != r.To || r.Measure == "effort" && row.Segment == "estimated" {
+		if (r.Measure == BurndownMeasure || r.Measure == BurnupMeasure) && row.Label != r.To || r.Measure == EffortMeasure && row.Segment == "estimated" {
 			continue
 		}
 		r.Total += row.Value
 	}
-	if r.Measure == "effort" {
+	if r.Measure == EffortMeasure {
 		for _, point := range r.Points {
 			if point.Value == 0 && (point.Segment == "incompatible" || point.Segment == "estimation_disabled" || point.Segment == "tracking_disabled") {
 				points = append(points, point)

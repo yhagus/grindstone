@@ -14,16 +14,37 @@ const (
 	ReportProjectRequired Failure = "REPORT_PROJECT_REQUIRED"
 )
 
+// AnalyticsMeasure identifies the calculation in a report and its saved definition.
+type AnalyticsMeasure string
+
+const (
+	CountMeasure            AnalyticsMeasure = "count"
+	VelocityMeasure         AnalyticsMeasure = "velocity"
+	ThroughputMeasure       AnalyticsMeasure = "throughput"
+	BurndownMeasure         AnalyticsMeasure = "burndown"
+	BurnupMeasure           AnalyticsMeasure = "burnup"
+	ScopeChangesMeasure     AnalyticsMeasure = "scope_changes"
+	LeadTimeMeasure         AnalyticsMeasure = "lead_time"
+	CycleTimeMeasure        AnalyticsMeasure = "cycle_time"
+	AgingMeasure            AnalyticsMeasure = "aging"
+	BottlenecksMeasure      AnalyticsMeasure = "bottlenecks"
+	WorkloadMeasure         AnalyticsMeasure = "workload"
+	EffortMeasure           AnalyticsMeasure = "effort"
+	ApprovalDurationMeasure AnalyticsMeasure = "approval_duration"
+)
+
 // AnalyticsQuery is a measure with the caller's choice of records and inclusive local dates.
 type AnalyticsQuery struct {
-	Measure, ProjectID, CycleID, From, To, TimeZone string
-	GroupBy, SegmentBy                              string
-	Filter                                          *WorkItemExpression
+	Measure                                AnalyticsMeasure
+	ProjectID, CycleID, From, To, TimeZone string
+	GroupBy, SegmentBy                     string
+	Filter                                 *WorkItemExpression
 }
 
 // AnalyticsResult keeps each point and its contributions together.
 type AnalyticsResult struct {
-	Measure, Unit, From, To   string
+	Measure                   AnalyticsMeasure
+	Unit, From, To            string
 	GroupBy, SegmentBy        string
 	Closed                    bool
 	Total                     float64
@@ -123,13 +144,13 @@ func evaluateReportAt(ctx context.Context, r AnalyticsReader, actor Actor, works
 	var result AnalyticsResult
 	q.TimeZone = viewer.now.Location().String()
 	switch q.Measure {
-	case "count":
+	case CountMeasure:
 		result, err = countAnalytics(ctx, r, actor, workspace.ID, q, resolved, viewer.now)
-	case "velocity", "throughput", "burndown", "burnup", "scope_changes":
+	case VelocityMeasure, ThroughputMeasure, BurndownMeasure, BurnupMeasure, ScopeChangesMeasure:
 		result, err = deliveryAnalytics(ctx, r, actor, workspace.ID, q, resolved, viewer.now)
-	case "lead_time", "cycle_time", "aging", "bottlenecks", "workload":
+	case LeadTimeMeasure, CycleTimeMeasure, AgingMeasure, BottlenecksMeasure, WorkloadMeasure:
 		result, err = flowAnalytics(ctx, r, actor, workspace.ID, q, resolved, viewer.now)
-	case "effort", "approval_duration":
+	case EffortMeasure, ApprovalDurationMeasure:
 		result, err = teamAnalytics(ctx, r, actor, workspace.ID, q, resolved, viewer.now)
 	default:
 		return AnalyticsResult{}, UnknownMeasure

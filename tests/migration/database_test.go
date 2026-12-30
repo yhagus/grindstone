@@ -96,6 +96,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("flow analytics", testFlowAnalytics)
 	t.Run("team analytics", testTeamAnalytics)
 	t.Run("saved reports", testSavedReports)
+	t.Run("reporting dashboards", testReportingDashboards)
 	t.Run("modules", testModules)
 	t.Run("intake", testIntake)
 	t.Run("intake review", testIntakeReview)

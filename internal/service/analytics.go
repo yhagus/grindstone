@@ -9,6 +9,7 @@ import (
 
 type AnalyticsService struct {
 	v1.UnimplementedAnalyticsServiceServer
+	v1.UnimplementedReportingDashboardServiceServer
 	Analytics biz.AnalyticsUsecase
 }
 

@@ -205,6 +205,10 @@
       "description": "RelationshipService links the work items of a workspace."
     },
     {
+      "name": "ReportingDashboardService",
+      "description": "A reporting dashboard shares a layout. Each reader gets their own results."
+    },
+    {
       "name": "WorkItemDisplayService",
       "description": "WorkItemDisplayService keeps how each member likes to see the work items of a workspace."
     },
@@ -11390,6 +11394,192 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/reporting-dashboards": {
+      "get": {
+        "operationId": "ReportingDashboardService_ListDashboards",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListDashboardsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ReportingDashboardService"
+        ]
+      },
+      "post": {
+        "description": "Creates a personal, workspace or project dashboard. Project sharing needs projectId and access to the project. Each widget copies a personal saved report by reportId. Its width is one or two columns.",
+        "operationId": "ReportingDashboardService_CreateDashboard",
+        "responses": {
+          "201": {
+            "description": "The dashboard was created.",
+            "schema": {
+              "$ref": "#/definitions/v1DashboardSummary"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ReportingDashboardServiceCreateDashboardBody"
+            }
+          }
+        ],
+        "tags": [
+          "ReportingDashboardService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reporting-dashboards/{dashboardId}": {
+      "get": {
+        "description": "Recalculates each widget with the reader's current access. A widget without a usable source omits result. Private dashboards and projects outside the reader's reach return 404.",
+        "operationId": "ReportingDashboardService_GetDashboard",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DashboardView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "dashboardId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ReportingDashboardService"
+        ]
+      },
+      "delete": {
+        "operationId": "ReportingDashboardService_DeleteDashboard",
+        "responses": {
+          "204": {
+            "description": "The dashboard was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "dashboardId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ReportingDashboardService"
+        ]
+      },
+      "put": {
+        "description": "The owner replaces the audience and ordered layout. Keep a widget by widgetId, add by reportId or omit to remove. An older revision returns 409 DASHBOARD_CHANGED.",
+        "operationId": "ReportingDashboardService_ReplaceDashboard",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DashboardSummary"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "dashboardId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ReportingDashboardServiceReplaceDashboardBody"
+            }
+          }
+        ],
+        "tags": [
+          "ReportingDashboardService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/reports": {
       "get": {
         "operationId": "AnalyticsService_ListReports",
@@ -22095,6 +22285,75 @@
         "title"
       ]
     },
+    "ReportingDashboardServiceCreateDashboardBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "workspace",
+            "project"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WidgetPlacement"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "scope",
+        "widgets"
+      ]
+    },
+    "ReportingDashboardServiceReplaceDashboardBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "workspace",
+            "project"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WidgetPlacement"
+          }
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "name",
+        "scope",
+        "widgets",
+        "revision"
+      ]
+    },
     "RoleServiceUpdateRoleBody": {
       "type": "object",
       "properties": {
@@ -27039,6 +27298,99 @@
         "updatedAt"
       ]
     },
+    "v1DashboardSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "workspace",
+            "project"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "canEdit": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "scope",
+        "canEdit",
+        "revision"
+      ]
+    },
+    "v1DashboardView": {
+      "type": "object",
+      "properties": {
+        "dashboard": {
+          "$ref": "#/definitions/v1DashboardSummary"
+        },
+        "widgets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DashboardWidget"
+          }
+        }
+      },
+      "required": [
+        "dashboard",
+        "widgets"
+      ]
+    },
+    "v1DashboardWidget": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "presentation": {
+          "type": "string",
+          "enum": [
+            "table",
+            "bar",
+            "line",
+            "pie",
+            "number"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "result": {
+          "$ref": "#/definitions/v1AnalyticsResult",
+          "description": "Absent when a required field or the source is unavailable to the reader."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "presentation",
+        "width"
+      ]
+    },
     "v1EffectivePermissionsView": {
       "type": "object",
       "properties": {
@@ -28688,6 +29040,21 @@
         "total",
         "page",
         "limit"
+      ]
+    },
+    "v1ListDashboardsResponse": {
+      "type": "object",
+      "properties": {
+        "dashboards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DashboardSummary"
+          }
+        }
+      },
+      "required": [
+        "dashboards"
       ]
     },
     "v1ListFileExportsResponse": {
@@ -34641,6 +35008,27 @@
         "token"
       ]
     },
+    "v1WidgetPlacement": {
+      "type": "object",
+      "properties": {
+        "widgetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "width": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "Keep a widget from the same dashboard, or copy one of your saved reports.",
+      "required": [
+        "width"
+      ]
+    },
     "v1WorkItemActivity": {
       "type": "object",
       "properties": {
@@ -36491,6 +36879,7 @@
             "WORK_ITEM_DRAFT_USED",
             "WORK_ITEM_TEMPLATE_CHANGED",
             "SAVED_VIEW_CHANGED",
+            "DASHBOARD_CHANGED",
             "SAVED_VIEW_NOT_PUBLISHABLE",
             "AUTOMATION_RULE_CHANGED",
             "APPROVAL_CHANGED",

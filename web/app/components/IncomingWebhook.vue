@@ -16,7 +16,6 @@ const address = new URL(
 ).href;
 const key = ref("");
 const secret = ref("");
-const input = useTemplateRef("input");
 const { submit, error, isSubmitting } = useFormSubmission(async () => {
   const item = await unwrap(
     $api.GET("/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}", {
@@ -26,8 +25,6 @@ const { submit, error, isSubmitting } = useFormSubmission(async () => {
   const result = await unwrap($api.POST(path, { params, body: { itemId: item.id } }));
   secret.value = result.secret;
   emit("changed", { ...props.rule, incomingBound: true });
-  await nextTick();
-  input.value?.select();
 });
 async function revoke() {
   await unwrap($api.DELETE(path, { params }));
@@ -40,22 +37,14 @@ async function revoke() {
     <h2 class="text-base font-semibold">{{ messages.title }}</h2>
     <p>{{ messages.detail }}</p>
     <p v-if="!rule.enabled" role="status">{{ messages.paused }}</p>
-    <div v-if="secret" class="space-y-3">
-      <p role="status">{{ messages.warning }}</p>
-      <label class="grid gap-1"
-        >{{ messages.secret }}
-        <input
-          ref="input"
-          readonly
-          autocomplete="off"
-          spellcheck="false"
-          :value="secret"
-          class="touch-target rounded-md border border-input bg-background px-2 py-1 font-mono"
-          @focus="input?.select()"
-        />
-      </label>
-      <Button @click="secret = ''">{{ messages.save }}</Button>
-    </div>
+    <OneTimeSecret
+      v-if="secret"
+      :secret="secret"
+      :warning="messages.warning"
+      :label="messages.secret"
+      :dismiss-label="messages.save"
+      @dismiss="secret = ''"
+    />
     <template v-else-if="rule.incomingBound">
       <p role="status">{{ messages.active }}</p>
       <RowAction

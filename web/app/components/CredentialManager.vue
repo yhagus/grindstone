@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { CircleCheck, CircleOff, CircleX, Clock } from "@lucide/vue";
+
 import type { components } from "~/generated/api";
 import { personalTokenMessages, serviceAccountMessages } from "~/messages/personalTokens";
 
@@ -26,7 +28,6 @@ const personalPath = "/api/v1/workspaces/{workspaceId}/personal-tokens";
 const servicePath = "/api/v1/workspaces/{workspaceId}/service-accounts";
 const path = serviceAccount ? servicePath : personalPath;
 const list = useTemplateRef("list");
-const secretInput = useTemplateRef("secretInput");
 const name = ref("");
 const days = ref(30);
 const actions = ref<string[]>([]);
@@ -51,8 +52,6 @@ const { submit, error, isSubmitting } = useFormSubmission(async () => {
   name.value = "";
   actions.value = [];
   emit("issued");
-  await nextTick();
-  secretInput.value?.select();
   await list.value?.showFirstPage();
 });
 
@@ -80,22 +79,15 @@ function actionLabel(action: string): string {
         {{ messages.workspaceId }} <code class="wrap-anywhere">{{ workspace.id }}</code>
       </p>
     </header>
-    <section v-if="secret" class="space-y-3 rounded-lg border p-4">
-      <p role="status" class="font-medium">{{ messages.warning }}</p>
-      <label class="block space-y-1"
-        >{{ messages.secret }}
-        <input
-          ref="secretInput"
-          readonly
-          autocomplete="off"
-          spellcheck="false"
-          :value="secret"
-          class="block touch-target w-full rounded-md border border-input bg-background px-2 py-1 font-mono"
-          @focus="secretInput?.select()"
-        />
-      </label>
-      <Button @click="secret = ''">{{ messages.hide }}</Button>
-    </section>
+    <OneTimeSecret
+      v-if="secret"
+      class="rounded-lg border p-4"
+      :secret="secret"
+      :warning="messages.warning"
+      :label="messages.secret"
+      :dismiss-label="messages.hide"
+      @dismiss="secret = ''"
+    />
     <form v-else class="space-y-4" @submit.prevent="submit">
       <div class="grid items-end gap-4 sm:grid-cols-[2fr_1fr]">
         <TextField
@@ -156,14 +148,18 @@ function actionLabel(action: string): string {
           </div>
           <span
             v-if="token.revokedAt"
-            class="rounded-md bg-secondary px-2 py-1 text-xs font-medium"
-            >{{ messages.revoked }}</span
+            class="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs font-medium"
           >
+            <CircleOff aria-hidden="true" class="size-4" />
+            {{ messages.revoked }}
+          </span>
           <span
             v-else-if="Date.parse(token.expiresAt) <= Date.now()"
-            class="text-muted-foreground"
-            >{{ messages.expired }}</span
+            class="inline-flex items-center gap-1 text-muted-foreground"
           >
+            <Clock aria-hidden="true" class="size-4" />
+            {{ messages.expired }}
+          </span>
           <RowAction
             v-else-if="!secret"
             :label="messages.revoke"
@@ -191,9 +187,14 @@ function actionLabel(action: string): string {
                 formatDateTime(event.occurredAt)
               }}</time>
               <code class="wrap-anywhere">{{ event.operation.split("/").at(-1) }}</code>
-              <span :class="{ 'text-destructive': event.outcome !== 'success' }">{{
-                event.outcome === "success" ? messages.success : messages.failure
-              }}</span>
+              <span v-if="event.outcome === 'success'" class="inline-flex items-center gap-1">
+                <CircleCheck aria-hidden="true" class="size-4" />
+                {{ messages.success }}
+              </span>
+              <span v-else class="inline-flex items-center gap-1 text-destructive">
+                <CircleX aria-hidden="true" class="size-4" />
+                {{ messages.failure }}
+              </span>
             </li>
           </ul>
         </div>

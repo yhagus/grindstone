@@ -24,7 +24,6 @@ const {
 } = useQueryFieldChoices(workspaceId, {}, STANDARD_QUERY_FIELDS[0]);
 const list = useTemplateRef("list");
 const history = useTemplateRef("history");
-const secretInput = useTemplateRef("secretInput");
 const url = ref("");
 const projectId = ref("");
 const statusId = ref("");
@@ -47,11 +46,6 @@ function label(key: string) {
   const labels: Record<string, string> = { ...messages.value.choices, ...messages.value.states };
   return labels[key] ?? key;
 }
-async function reveal(value: string) {
-  secret.value = value;
-  await nextTick();
-  secretInput.value?.select();
-}
 const { submit, isSubmitting, error } = useFormSubmission(async () => {
   const body = {
     url: url.value,
@@ -65,14 +59,14 @@ const { submit, isSubmitting, error } = useFormSubmission(async () => {
   projectId.value = "";
   statusId.value = "";
   selected.value = "";
-  await reveal(result.secret);
+  secret.value = result.secret;
   await list.value?.showFirstPage();
 });
 async function rotate(id: string) {
   const result = await unwrap(
     $api.POST(`${path}/{id}/rotate`, { params: { path: { workspaceId, id } } }),
   );
-  await reveal(result.secret);
+  secret.value = result.secret;
 }
 async function disable(id: string, refresh: () => Promise<void>) {
   await unwrap($api.DELETE(`${path}/{id}`, { params: { path: { workspaceId, id } } }));
@@ -93,21 +87,15 @@ async function redeliver(id: string, eventId: string, reloadEvents: () => Promis
   <LoadFailure v-if="failure" :error="failure" @retry="reload" />
   <div v-else-if="can('workspace.update')" class="max-w-3xl space-y-6 text-sm">
     <PageHeading :title="messages.title" :detail="messages.detail" />
-    <section v-if="secret" class="space-y-3 rounded-lg border p-4">
-      <p role="status">{{ messages.warning }}</p>
-      <label class="grid gap-1"
-        >{{ messages.secret
-        }}<input
-          ref="secretInput"
-          readonly
-          autocomplete="off"
-          spellcheck="false"
-          :value="secret"
-          class="touch-target rounded-md border border-input bg-background px-2 py-1 font-mono"
-          @focus="secretInput?.select()"
-      /></label>
-      <Button @click="secret = ''">{{ messages.save }}</Button>
-    </section>
+    <OneTimeSecret
+      v-if="secret"
+      class="rounded-lg border p-4"
+      :secret="secret"
+      :warning="messages.warning"
+      :label="messages.secret"
+      :dismiss-label="messages.save"
+      @dismiss="secret = ''"
+    />
     <form v-else class="space-y-4" @submit.prevent="submit">
       <TextField
         v-model="url"

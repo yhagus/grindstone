@@ -3,6 +3,7 @@ import type { LocationQueryValue } from "vue-router";
 import type { components } from "../generated/api";
 import { fromLocalDateTime, readToday } from "./dates";
 import { HOURS_UNTIL_LATER, toMorning } from "./dayPresets";
+import { toIntakeRequestPath } from "./intake";
 import { hideReminderSource, toReminderSourceLink } from "./reminders";
 import { toWorkItemPath } from "./workItems";
 import { toNodePath } from "./workspaceTree";
@@ -59,8 +60,9 @@ export function readInboxView(
 /** Where the notification leads. `undefined` for one that is about nothing the user can open. */
 export function toNotificationSource(
   slug: string,
-  { item, page, comment, approval, reminder }: InboxNotification,
+  { item, page, comment, approval, reminder, intakeRequest }: InboxNotification,
 ): { path: string; query?: { comment: string } | { approval: string } } | undefined {
+  if (intakeRequest) return { path: toIntakeRequestPath(slug, intakeRequest) };
   if (!item && !page) return toReminderSourceLink(slug, reminder?.source);
   const path = item ? toWorkItemPath(slug, item.key) : page && toNodePath(slug, "page", page.id);
   if (!path) return undefined;

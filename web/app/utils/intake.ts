@@ -250,22 +250,8 @@ export function toDraftField(draft: QuestionDraft): CustomField {
   return toQuestionField({ ...draft, config }, id);
 }
 
-/** How many characters the API takes. */
-const LONGEST_LABEL = 200;
-const LONGEST_HELP = 2000;
-
-/** What is wrong with the texts of a question, by the names of the API. */
-function findInvalidTexts({ label, help }: QuestionDraft): string[] {
-  const labelLength = [...label.trim()].length;
-  return [
-    ...(labelLength === 0 || labelLength > LONGEST_LABEL ? ["label"] : []),
-    ...([...help.trim()].length > LONGEST_HELP ? ["help"] : []),
-  ];
-}
-
 /**
- * What the API refused in `draft`, by the path below it. Nothing once the user edited the question. For a text
- * that is missing or too long, the API names only the questions as a whole.
+ * What the API refused in `draft`, by the path below it. Nothing once the user edited the question.
  */
 export function findQuestionPaths(
   refused: RefusedForm | undefined,
@@ -274,12 +260,10 @@ export function findQuestionPaths(
   if (!refused) return [];
   const place = refused.content.questions.findIndex((sent) => isSame(sent, draft));
   if (place < 0) return [];
-  const invalidTexts = refused.paths.includes("questions") ? findInvalidTexts(draft) : [];
-  const named = refused.paths.flatMap((path) => {
+  return refused.paths.flatMap((path) => {
     const [, index, part] = /^questions\.(\d+)\.?(.*)$/.exec(path) ?? [];
     return Number(index) === place && part !== undefined ? [part] : [];
   });
-  return [...invalidTexts, ...named];
 }
 
 /** Values by the ID of the question. */
@@ -320,4 +304,12 @@ export function completeAnswers(
 /** The address of the intake of a project. */
 export function toIntakePath(slug: string, project: AddressedProject): string {
   return `${toProjectPath(slug, project)}/intake`;
+}
+
+/** The address of a request whose project is known only by its ID. The page of the project shows a better one. */
+export function toIntakeRequestPath(
+  slug: string,
+  { id, projectId }: Pick<IntakeRequest, "id" | "projectId">,
+): string {
+  return `${toIntakePath(slug, { id: projectId })}/requests/${id}`;
 }

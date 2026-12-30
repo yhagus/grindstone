@@ -1,38 +1,22 @@
 /**
- * The intake requests that the user started on this device in a project and that still wait for their files.
- * `undefined` until the API said what became of them.
+ * The intake requests that the user started in a project and that still wait for their files, the newest first.
+ * `undefined` until they are loaded.
  */
 export function useUnsubmittedRequests(
   workspaceId: string,
   projectId: string,
-): ComputedRef<readonly IntakeRequest[] | undefined> {
+): ComputedRef<readonly IntakeRequestSummary[] | undefined> {
   const { $api } = useNuxtApp();
-  const profile = useLoadedProfile();
-
-  const requestIds = computed(() =>
-    unsubmittedRequests.value
-      .filter((each) => each.workspaceId === workspaceId && each.projectId === projectId)
-      .filter(({ userId }) => userId === profile.value?.id)
-      .map(({ requestId }) => requestId),
-  );
-
-  async function find(requestId: string): Promise<IntakeRequest[]> {
-    const params = { path: { workspaceId, requestId } };
-    const path = "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}";
-    try {
-      const request = await unwrap($api.GET(path, { params }));
-      if (!request.submittedAt) return [request];
-      forgetUnsubmittedRequest(requestId);
-    } catch (failure) {
-      if (isRefusal(failure, "NOT_FOUND")) forgetUnsubmittedRequest(requestId);
-    }
-    return [];
-  }
-
-  const { data } = useAsyncData(
+  const path = "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-requests";
+  const { answer, reload } = useSharedAnswer(
     `workspace:${workspaceId}:project:${projectId}:unsubmitted-requests`,
-    async () => (await Promise.all(requestIds.value.map(find))).flat(),
-    { watch: [() => requestIds.value.join()] },
+    () =>
+      loadEveryPage((page) => {
+        const query = { ...page, unsubmitted: true };
+        return unwrap($api.GET(path, { params: { path: { workspaceId, projectId }, query } }));
+      }),
   );
-  return computed(() => data.value ?? undefined);
+  // Another tab or device can submit one, which only the author would hear of.
+  useReadOnReturn(reload);
+  return answer;
 }

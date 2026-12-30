@@ -111,6 +111,10 @@ export const inboxMessages = defineMessages({
         `${actor} rejected your request for approval: ${from} → ${to}`,
       approval_invalidated: (actor: string, from: string, to: string) =>
         `${actor} made an approval invalid that you were part of: ${from} → ${to}`,
+      intake_message: (actor: string) => `${actor} wrote about this intake request`,
+      /** The status can be a later one than that of the decision. */
+      intake_decided: (actor: string, status: string) =>
+        `${actor} decided about your intake request. Its status is now ${status}`,
     },
     following: {
       follow: "Follow",
@@ -227,6 +231,9 @@ export const inboxMessages = defineMessages({
         `${actor} menolak permintaan persetujuan Anda: ${from} → ${to}`,
       approval_invalidated: (actor: string, from: string, to: string) =>
         `${actor} membuat persetujuan yang melibatkan Anda tidak berlaku lagi: ${from} → ${to}`,
+      intake_message: (actor: string) => `${actor} menulis tentang permintaan masuk ini`,
+      intake_decided: (actor: string, status: string) =>
+        `${actor} memutuskan permintaan masuk Anda. Statusnya sekarang ${status}`,
     },
     following: {
       follow: "Ikuti",

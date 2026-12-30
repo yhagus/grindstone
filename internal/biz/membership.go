@@ -68,7 +68,7 @@ type memberChecker interface {
 
 // MembershipRepo stores who takes part in a workspace and who is invited.
 type MembershipRepo interface {
-	ServiceAccounts(ctx context.Context, workspaceID string, offset, limit int) ([]APICredential, int64, error)
+	ServiceAccounts(ctx context.Context, actor Actor, workspaceID string, offset, limit int) ([]APICredential, int64, error)
 	accessReader
 	memberWorkspaceReader
 	// Members returns limit members of the workspace after offset, by name, and

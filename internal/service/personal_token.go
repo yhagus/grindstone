@@ -24,9 +24,6 @@ func (s *PersonalTokenService) IssuePersonalToken(ctx context.Context, in *v1.Is
 
 func (s *PersonalTokenService) ListPersonalTokens(ctx context.Context, in *v1.ListPersonalTokensRequest) (*v1.ListPersonalTokensResponse, error) {
 	userID := Current(ctx).Profile.ID
-	if _, err := s.Tokens.Repo.MemberWorkspace(ctx, in.WorkspaceId, userID); err != nil {
-		return nil, err
-	}
 	page, limit := in.GetPage(), in.GetLimit()
 	tokens, count, err := s.Tokens.Repo.PersonalTokens(ctx, in.WorkspaceId, userID, int(page-1)*int(limit), int(limit))
 	if err != nil {

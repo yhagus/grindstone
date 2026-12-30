@@ -132,6 +132,7 @@ func (w workspaceWriter) DeleteCycle(ctx context.Context, c biz.Cycle) error {
 }
 
 func (w workspaceWriter) AllowParallelCycles(ctx context.Context, workspaceID, projectID string, allowed bool) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: workspaceID, EventGroup: "project", ResourceID: projectID, Action: "updated", ProjectID: projectID})
 	return w.tx.WithContext(ctx).Model(&project{}).Where("workspace_id = ? AND id = ?", workspaceID, projectID).
 		UpdateColumns(map[string]any{"allows_parallel_cycles": allowed, "updated_at": nextUpdate()}).Error
 }

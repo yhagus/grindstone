@@ -38,7 +38,7 @@ type WebhookRepo interface {
 	accessReader
 	WithWebhookTransaction(context.Context, func(WebhookWriter) error) error
 	WebhookEvents(ctx context.Context, actor Actor, workspaceID, id string, offset, limit int) ([]WebhookHistory, int64, error)
-	Webhooks(ctx context.Context, workspaceID string, offset, limit int) ([]Webhook, int64, error)
+	Webhooks(ctx context.Context, actor Actor, workspaceID string, offset, limit int) ([]Webhook, int64, error)
 }
 
 type WebhookUsecase struct {
@@ -88,10 +88,7 @@ func (uc WebhookUsecase) Create(ctx context.Context, actor Actor, h Webhook, add
 }
 
 func (uc WebhookUsecase) List(ctx context.Context, actor Actor, workspaceID string, offset, limit int) ([]Webhook, int64, error) {
-	if err := requirePermission(ctx, uc.Repo, actor, workspaceID, workspaceID, UpdateWorkspace); err != nil {
-		return nil, 0, err
-	}
-	return uc.Repo.Webhooks(ctx, workspaceID, offset, limit)
+	return uc.Repo.Webhooks(ctx, actor, workspaceID, offset, limit)
 }
 
 func (uc WebhookUsecase) Rotate(ctx context.Context, actor Actor, workspaceID, id string) (string, error) {
@@ -207,11 +204,11 @@ func (e WebhookEvent) requireVisible(ctx context.Context, r WebhookReader, actor
 		if err != nil {
 			return err
 		}
-		runs, _, err := reachedRuns(ctx, r, state, actor, workspace, RunQuery{RunID: e.ResourceID, Limit: 1})
+		runs, err := VisibleWebhookRuns(ctx, r, state, actor, workspace, []string{e.ResourceID})
 		if err != nil {
 			return err
 		}
-		if len(runs) != 1 || runs[0].Rule.Hidden || runs[0].State == RunWithheld {
+		if len(runs) != 1 {
 			return Forbidden
 		}
 	}
@@ -239,4 +236,50 @@ func (uc WebhookUsecase) Redeliver(ctx context.Context, actor Actor, workspaceID
 	})
 	uc.Audit.Result(ctx, AuditEvent{Action: "webhook.redeliver", TargetType: "webhook", TargetID: id, Details: map[string]any{"workspace_id": workspaceID, "event_id": eventID}}, err)
 	return err
+}
+
+// VisibleWebhookRuns applies the same rule, reference, filter and outcome
+// visibility as run history to a bounded set of candidate deliveries.
+func VisibleWebhookRuns(ctx context.Context, r AutomationSnapshot, state AccessState, actor Actor, workspace Workspace, ids []string) ([]string, error) {
+	runs, _, err := reachedRuns(ctx, r, state, actor, workspace, RunQuery{RunIDs: ids, Limit: len(ids)})
+	if err != nil {
+		return nil, err
+	}
+	var visible []string
+	for _, run := range runs {
+		if !run.Rule.Hidden && run.State != RunWithheld {
+			visible = append(visible, run.ID)
+		}
+	}
+	return visible, nil
+}
+
+// WebhookItemAccess describes the work item events visible in a scope for
+// each combination of the two conditional grants.
+type WebhookItemAccess struct {
+	ScopeID                               string
+	Created, Assigned, Status, OthersTime bool
+	ActivityView
+}
+
+func (s AccessState) WebhookItems(userID string, defined []CustomField) []WebhookItemAccess {
+	access := []WebhookItemAccess{}
+	for id := range s.Scopes {
+		for _, created := range []bool{false, true} {
+			for _, assigned := range []bool{false, true} {
+				item := Resource{Kind: WorkItemResource, ScopeID: id}
+				if created {
+					item.CreatorID = userID
+				}
+				if assigned {
+					item.AssigneeIDs = []string{userID}
+				}
+				d := s.DecideOn(userID, item)
+				if d.Allows(ViewWorkItem) {
+					access = append(access, WebhookItemAccess{ScopeID: id, Created: created, Assigned: assigned, Status: d.viewsItemField(StatusItemField), OthersTime: d.Allows(ViewOthersTime), ActivityView: d.activityView(defined)})
+				}
+			}
+		}
+	}
+	return access
 }

@@ -210,8 +210,11 @@ func (s *Store) AutomationRuns(ctx context.Context, actor biz.Actor, workspaceID
 		column, id = "item_id", q.ItemID
 	}
 	listed := func() *gorm.DB {
-		return db.Table("automation_runs AS run").Select("run.id, run.item_id, run.created_at, run.definition->'trigger'->>'field' AS field").
-			Where("run.workspace_id = ? AND run."+column+" = ?", workspaceID, id)
+		query := db.Table("automation_runs AS run").Select("run.id, run.item_id, run.created_at, run.definition->'trigger'->>'field' AS field").Where("run.workspace_id = ?", workspaceID)
+		if q.RunIDs != nil {
+			return query.Where("run.id = ANY(?::uuid[])", anyOf(q.RunIDs))
+		}
+		return query.Where("run."+column+" = ?", id)
 	}
 	var after []listedRun
 	if q.After != "" {

@@ -24,9 +24,13 @@ type CredentialActivity struct {
 	Operation, Outcome string
 }
 
-type PersonalTokenRepo interface {
-	memberWorkspaceReader
+type PersonalTokenWriter interface {
+	workspaceLocker
 	InsertPersonalToken(context.Context, APICredential, []byte) error
+}
+
+type PersonalTokenRepo interface {
+	WithPersonalTokenTransaction(context.Context, func(PersonalTokenWriter) error) error
 	UsePersonalToken(context.Context, []byte, bool) (APICredential, error)
 	RevokePersonalToken(ctx context.Context, workspaceID, userID, id string) error
 	PersonalTokens(ctx context.Context, workspaceID, userID string, offset, limit int) ([]APICredential, int64, error)
@@ -45,9 +49,6 @@ const (
 func (uc PersonalTokenUsecase) Issue(ctx context.Context, token APICredential) (_ APICredential, _ string, err error) {
 	event := AuditEvent{Action: "personal_token.issue", TargetType: PersonalTokenTarget, Details: map[string]any{"workspace_id": token.WorkspaceID, "actions": token.Actions}}
 	defer func() { uc.Audit.Result(ctx, event, err) }()
-	if _, err := uc.Repo.MemberWorkspace(ctx, token.WorkspaceID, token.UserID); err != nil {
-		return APICredential{}, "", err
-	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return APICredential{}, "", err
@@ -55,7 +56,16 @@ func (uc PersonalTokenUsecase) Issue(ctx context.Context, token APICredential) (
 	token.ID = id.String()
 	token.CreatedAt = time.Now().UTC()
 	secret, digest := NewOpaqueToken()
-	if err := uc.Repo.InsertPersonalToken(ctx, token, digest); err != nil {
+	err = uc.Repo.WithPersonalTokenTransaction(ctx, func(w PersonalTokenWriter) error {
+		actor := Actor{UserID: token.UserID, Identity: StaffIdentity}
+		workspace, err := LockForChange(ctx, w, actor, token.WorkspaceID)
+		if err != nil {
+			return err
+		}
+		token.WorkspaceID = workspace.ID
+		return w.InsertPersonalToken(ctx, token, digest)
+	})
+	if err != nil {
 		return APICredential{}, "", err
 	}
 	event.TargetID = token.ID

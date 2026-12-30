@@ -52,14 +52,7 @@ func (uc MembershipUsecase) IssueServiceAccount(ctx context.Context, actor Actor
 }
 
 func (uc MembershipUsecase) ServiceAccounts(ctx context.Context, actor Actor, workspaceID string, offset, limit int) ([]APICredential, int64, error) {
-	workspace, err := uc.Repo.MemberWorkspace(ctx, workspaceID, actor.UserID)
-	if err != nil {
-		return nil, 0, err
-	}
-	if err := requirePermission(ctx, uc.Repo, actor, workspace.ID, workspace.ID, InviteMembers); err != nil {
-		return nil, 0, err
-	}
-	return uc.Repo.ServiceAccounts(ctx, workspace.ID, offset, limit)
+	return uc.Repo.ServiceAccounts(ctx, actor, workspaceID, offset, limit)
 }
 
 func (uc MembershipUsecase) RevokeServiceAccount(ctx context.Context, actor Actor, workspaceID, id string) error {

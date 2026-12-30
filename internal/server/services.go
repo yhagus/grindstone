@@ -50,6 +50,7 @@ type Services struct {
 	RecurringWorkItems *service.RecurringWorkItemService
 	RelationshipKinds  *service.RelationshipKindService
 	EstimationScales   *service.EstimationScaleService
+	Analytics          *service.AnalyticsService
 	Progress           *service.ProgressService
 	Cycles             *service.CycleService
 	Modules            *service.ModuleService

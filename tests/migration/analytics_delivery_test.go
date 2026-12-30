@@ -13,13 +13,13 @@ type deliveryReport struct {
 	Closed                    bool
 	Total                     int
 	Points                    []struct {
-		Label, Segment string
-		Value          int
+		Label, Segment, Group, Breakdown string
+		Value                            int
 	}
 	Rows []struct {
-		ItemID, Key, Title, Label, Segment, At, Effect string
-		Carried                                        bool
-		Value                                          int
+		ItemID, Key, Title, Label, Segment, At, Effect, Group, Breakdown string
+		Carried                                                          bool
+		Value                                                            int
 	}
 }
 

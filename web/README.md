@@ -615,7 +615,7 @@ The templates of a project are in its settings. `<WorkItemTemplateSettings>` sho
 #### Triage
 
 - A [triage status](../docs/api.md#triage) has a fixed `kind`. Decide by the kind, and show its name and color with `<TriageStatusMark>`. `/atlas/settings/triage-statuses` changes them for those with `intake.manage`. It is an `EditableCatalog`, whose entries nobody adds or deletes.
-- `<IntakeReview>` offers what `nextStatuses` of the request names. `<IntakeDecisionForm>` takes what a decision needs, and `<IntakeAcceptance>` the list and the values for the work item. `app/utils/intakeAcceptance.ts` finds the place of each answer in the form of the list, and puts those without one into the description.
+- `<IntakeReview>` offers what `nextStatuses` of the request names. `<IntakeDecisionForm>` takes what a decision needs, and `<IntakeAcceptance>` the list and the values for the work item. `app/utils/intakeAcceptance.ts` finds the place of each answer in the form of the list, and puts those without one into the description. An answer for a field that the user may not view or fill in never goes there: `<IntakeKeptAnswers>` names it, and the acceptance sends `null` for it only once the user left it out.
 - A decision names the `updatedAt` of the request. When somebody else was faster, the open form stays with its input and a notice says what the status is now. The next attempt is about that state.
 - `<IntakeDiscussion>` and `<IntakeHistory>` show the same to reviewers and to the author.
 - The queue shows the requests with a kind in `OPEN_TRIAGE_KINDS` until the user chooses another status, which the address keeps as `?status=`.

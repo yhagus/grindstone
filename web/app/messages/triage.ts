@@ -141,6 +141,20 @@ export const triageMessages = defineMessages({
       descriptionHint:
         "The description starts with the answers for which this list has no field. You can change it.",
       loading: "Loading the fields of the list",
+      kept: {
+        title: "Answers that stay in the request",
+        detail:
+          "The work item does not get these answers. Whoever may read the request still finds them there.",
+        reasons: {
+          notViewable: "You may not view this field, so you cannot carry the answer over.",
+          notEditable: "You may not fill in this field, so you cannot carry the answer over.",
+          noDescription:
+            "This list has no field that takes the answer, and you may not write the description of the work item.",
+        },
+        leaveOut: (question: string) => `Leave out the answer to ${question}`,
+        undecided:
+          "The request is not accepted yet, because the work item would lose this answer. Leave it out, or ask somebody who may fill in the field to accept the request.",
+      },
       refused: "The request is not accepted yet. Correct the marked fields.",
       submit: "Accept and create work item",
       submitting: "Accepting the request",
@@ -301,6 +315,22 @@ export const triageMessages = defineMessages({
         "Deskripsi dimulai dengan jawaban yang tidak memiliki bidang di daftar ini. Anda dapat mengubahnya.",
       loading: "Memuat bidang daftar",
       refused: "Permintaan belum diterima. Perbaiki bidang yang ditandai.",
+      kept: {
+        title: "Jawaban yang tetap di permintaan",
+        detail:
+          "Item kerja tidak mendapat jawaban ini. Orang yang boleh membaca permintaannya tetap menemukannya di sana.",
+        reasons: {
+          notViewable:
+            "Anda tidak boleh melihat bidang ini, jadi Anda tidak dapat memindahkan jawabannya.",
+          notEditable:
+            "Anda tidak boleh mengisi bidang ini, jadi Anda tidak dapat memindahkan jawabannya.",
+          noDescription:
+            "Daftar ini tidak memiliki bidang untuk jawaban ini, dan Anda tidak boleh menulis deskripsi item kerjanya.",
+        },
+        leaveOut: (question) => `Jangan sertakan jawaban untuk ${question}`,
+        undecided:
+          "Permintaan belum diterima, karena item kerja akan kehilangan jawaban ini. Pilih untuk tidak menyertakannya, atau minta orang yang boleh mengisi bidang ini untuk menerima permintaannya.",
+      },
       submit: "Terima dan buat item kerja",
       submitting: "Menerima permintaan",
       done: (key) => `Permintaan diterima sebagai ${key}.`,

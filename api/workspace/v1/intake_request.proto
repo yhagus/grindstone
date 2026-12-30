@@ -43,6 +43,13 @@ message IntakeRequestSummary {
     string id = 1;
     string name = 2;
   }
+  // Status is the triage status of the request, as the workspace names it now.
+  message Status {
+    string id = 1;
+    string kind = 2;
+    string name = 3;
+    string color = 4;
+  }
   string id = 1;
   string project_id = 2;
   string title = 3;
@@ -53,9 +60,29 @@ message IntakeRequestSummary {
   optional Person submitted_by = 6;
   // Absent while the request waits for its files, which only its author sees.
   optional google.protobuf.Timestamp submitted_at = 7;
+  Status status = 8;
+  // Later after every change of the status.
+  google.protobuf.Timestamp updated_at = 9;
+  // Absent unless the request is snoozed until then.
+  optional google.protobuf.Timestamp snoozed_until = 10;
 }
-// IntakeRequestView is a request as it was made. Nothing changes it later.
+// IntakeRequestView is a request as it was made, with the state of its review. Only that changes later.
 message IntakeRequestView {
+  // Duplicate is what the request repeats. One of the two is there.
+  message Duplicate {
+    message Request {
+      string id = 1;
+      string project_id = 2;
+      string title = 3;
+    }
+    optional Request request = 1;
+    optional Item item = 2;
+  }
+  message Item {
+    string id = 1;
+    string key = 2;
+    string title = 3;
+  }
   // Answer is a question as it was asked, with what the author answered.
   message Answer {
     string question_id = 1;
@@ -81,6 +108,20 @@ message IntakeRequestView {
   repeated Answer answers = 8;
   // Whether the form asked for files: none, optional or required.
   string attachments = 9;
+  IntakeRequestSummary.Status status = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  optional google.protobuf.Timestamp snoozed_until = 12;
+  // Absent unless the request is a duplicate, and when the caller may not view what it repeats or that
+  // is deleted.
+  optional Duplicate duplicate_of = 13;
+  // The work item that the request became. Absent unless the request is accepted, and when the caller may
+  // not view the work item or that is deleted.
+  optional Item work_item = 14;
+  // The kinds of the statuses that the caller can give the request now. accepted is a decision of its
+  // own. Empty for a caller who does not decide about it, and once it is accepted.
+  repeated string next_statuses = 15;
+  // Whether the caller can write in the discussion.
+  bool can_reply = 16;
 }
 
 message CreateIntakeRequestRequest {
@@ -112,6 +153,16 @@ message ListIntakeRequestsRequest {
   optional bool mine = 4;
   optional int32 page = 5 [(buf.validate.field).int32.gte = 1];
   optional int32 limit = 6 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+  // Keeps the requests with a status of one of these kinds. Empty for all.
+  repeated string statuses = 7 [(buf.validate.field).repeated = {
+    unique: true
+    items: {
+      string: {in: ["submitted", "under_review", "needs_information", "snoozed", "duplicate", "rejected", "accepted"]}
+    }
+  }];
+  // Whether to list the requests of the caller that still wait for their files, instead of submitted
+  // ones.
+  optional bool unsubmitted = 8;
 }
 message ListIntakeRequestsResponse {
   // The newest first.

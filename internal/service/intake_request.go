@@ -26,8 +26,12 @@ func (s *IntakeRequestService) SubmitIntakeRequest(ctx context.Context, in *v1.S
 
 func (s *IntakeRequestService) ListIntakeRequests(ctx context.Context, in *v1.ListIntakeRequestsRequest) (*v1.ListIntakeRequestsResponse, error) {
 	page, limit := in.GetPage(), in.GetLimit()
+	query := biz.IntakeRequestQuery{FormID: in.GetFormId(), Unsubmitted: in.GetUnsubmitted(), Offset: int(page-1) * int(limit), Limit: int(limit)}
+	for _, kind := range in.Statuses {
+		query.Statuses = append(query.Statuses, biz.TriageKind(kind))
+	}
 	found, total, err := s.Requests.Requests(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.GetMine(),
-		biz.IntakeRequestQuery{FormID: in.GetFormId(), Offset: int(page-1) * int(limit), Limit: int(limit)})
+		query)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +48,8 @@ func (s *IntakeRequestService) GetIntakeRequest(ctx context.Context, in *v1.GetI
 
 func intakeRequestSummary(q biz.IntakeRequest) *v1.IntakeRequestSummary {
 	view := &v1.IntakeRequestSummary{Id: q.ID, ProjectId: q.ProjectID, Title: q.Title, Form: &v1.IntakeRequestSummary_Form{Id: q.Form.ID, Name: q.Form.Name},
-		Destination: intakeDestination(q.Destination)}
+		Destination: intakeDestination(q.Destination),
+		Status:      &v1.IntakeRequestSummary_Status{Id: q.Status.ID, Kind: string(q.Status.Kind), Name: q.Status.Name, Color: q.Status.Color}, UpdatedAt: timestamppb.New(q.UpdatedAt), SnoozedUntil: optionalTime(q.SnoozedUntil)}
 	if q.SubmittedBy.ID != "" {
 		view.SubmittedBy = &v1.IntakeRequestSummary_Person{Id: q.SubmittedBy.ID, Name: q.SubmittedBy.Name}
 	}
@@ -54,13 +59,23 @@ func intakeRequestSummary(q biz.IntakeRequest) *v1.IntakeRequestSummary {
 	return view
 }
 
-func intakeRequestReply(q biz.IntakeRequest, err error) (*v1.IntakeRequestView, error) {
+func intakeRequestReply(q biz.ReachedIntakeRequest, err error) (*v1.IntakeRequestView, error) {
 	if err != nil {
 		return nil, err
 	}
-	summary := intakeRequestSummary(q)
+	summary := intakeRequestSummary(q.IntakeRequest)
 	view := &v1.IntakeRequestView{Id: summary.Id, ProjectId: summary.ProjectId, Title: summary.Title, Form: summary.Form, Destination: summary.Destination,
-		SubmittedBy: summary.SubmittedBy, SubmittedAt: summary.SubmittedAt, Answers: make([]*v1.IntakeRequestView_Answer, len(q.Answers)), Attachments: string(q.Attachments)}
+		SubmittedBy: summary.SubmittedBy, SubmittedAt: summary.SubmittedAt, Answers: make([]*v1.IntakeRequestView_Answer, len(q.Answers)), Attachments: string(q.Attachments),
+		Status: summary.Status, UpdatedAt: summary.UpdatedAt, SnoozedUntil: summary.SnoozedUntil, WorkItem: intakeItem(q.WorkItem), NextStatuses: make([]string, len(q.Next)), CanReply: q.CanReply}
+	for i, kind := range q.Next {
+		view.NextStatuses[i] = string(kind)
+	}
+	if item := intakeItem(q.DuplicateItem); item != nil {
+		view.DuplicateOf = &v1.IntakeRequestView_Duplicate{Item: item}
+	}
+	if repeated := q.DuplicateRequest; repeated.ID != "" {
+		view.DuplicateOf = &v1.IntakeRequestView_Duplicate{Request: &v1.IntakeRequestView_Duplicate_Request{Id: repeated.ID, ProjectId: repeated.ProjectID, Title: repeated.Title}}
+	}
 	for i, a := range q.Answers {
 		value, err := fieldValueView(a.Value)
 		if err != nil {
@@ -70,4 +85,12 @@ func intakeRequestReply(q biz.IntakeRequest, err error) (*v1.IntakeRequestView, 
 			Config: fieldConfigView(a.Question.Config), Label: a.Question.Label, Help: a.Question.Help, IsRequired: a.Question.Required, Value: value}
 	}
 	return view, nil
+}
+
+// intakeItem returns nil for no work item.
+func intakeItem(i biz.ItemReference) *v1.IntakeRequestView_Item {
+	if i.ID == "" {
+		return nil
+	}
+	return &v1.IntakeRequestView_Item{Id: i.ID, Key: i.Key, Title: i.Title}
 }

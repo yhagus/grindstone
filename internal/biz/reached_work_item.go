@@ -37,6 +37,8 @@ type ReachedWorkItem struct {
 	schedule *SourceSchedule
 	// passage is the text of a page from which it was created, like source.
 	passage *SourcePassage
+	// request is the intake request that became the work item, like source.
+	request IntakeRequestReference
 }
 
 // DescribedPeople returns those whom the description mentions and who may view the work item
@@ -61,6 +63,10 @@ func (i ReachedWorkItem) Schedule() *SourceSchedule { return i.schedule }
 // SourcePassage returns the text of a page from which the work item was created, except in a list of
 // work items. It is nil without one, and while the user may not view the page.
 func (i ReachedWorkItem) SourcePassage() *SourcePassage { return i.passage }
+
+// SourceRequest returns the intake request that became the work item, except in a list of work items. It is
+// empty without one, and while the user may not read the request.
+func (i ReachedWorkItem) SourceRequest() IntakeRequestReference { return i.request }
 
 // Viewable reports whether the user may view the work item at all. Otherwise tell them
 // nothing about it but its ID and UpdatedAt, after a change that they could make.
@@ -222,6 +228,9 @@ func (i ReachedWorkItem) detailed(ctx context.Context, r itemDetailReader, actor
 		return ReachedWorkItem{}, err
 	}
 	if i.passage, err = i.sourcePassage(ctx, r, actor); err != nil {
+		return ReachedWorkItem{}, err
+	}
+	if i.request, err = i.sourceRequest(ctx, r, actor); err != nil {
 		return ReachedWorkItem{}, err
 	}
 	i.transitions, err = r.TransitionsFrom(ctx, i.WorkspaceID, []string{i.Status.ID})

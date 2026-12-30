@@ -55,7 +55,9 @@ func (s *ProjectService) FindProject(ctx context.Context, in *v1.FindProjectRequ
 		return nil, err
 	}
 	view := projectView(p)
-	view.WorkItemCount = new(int32(p.WorkItems))
+	if !p.Limited {
+		view.WorkItemCount = new(int32(p.WorkItems))
+	}
 	return view, nil
 }
 
@@ -104,16 +106,20 @@ func (s *ProjectService) UnarchiveProject(ctx context.Context, in *v1.UnarchiveP
 func projectView(p biz.ReachedProject) *v1.ProjectView {
 	out := &v1.ProjectView{Id: p.ID, Name: p.Name, Identifier: p.Identifier, Description: p.Description, Icon: p.Icon,
 		Visibility: p.Visibility(), LeadId: p.LeadID, DefaultAssigneeId: p.DefaultAssigneeID, TimeZone: p.TimeZone, WorkflowId: p.WorkflowID,
-		Features: featureViews(p.Project), Permissions: p.Permissions, TimeTracking: p.TimeTracking, CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt)}
+		Features: featureViews(p), IsLimited: p.Limited, Permissions: p.Permissions, TimeTracking: p.TimeTracking, CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt)}
 	if p.ArchivedAt != nil {
 		out.ArchivedAt = timestamppb.New(*p.ArchivedAt)
 	}
 	return out
 }
 
-func featureViews(p biz.Project) []*v1.ProjectView_Feature {
+// featureViews leaves out what somebody does not find who may only use the intake of the project.
+func featureViews(p biz.ReachedProject) []*v1.ProjectView_Feature {
 	var out []*v1.ProjectView_Feature
 	for _, f := range p.Features() {
+		if p.Limited && f.Key != biz.IntakeFeature {
+			continue
+		}
 		out = append(out, &v1.ProjectView_Feature{Key: f.Key, Enabled: f.Enabled, Available: f.Available})
 	}
 	return out

@@ -11,7 +11,7 @@ import (
 )
 
 // IntakeRequest is what somebody asked for through a form. It keeps its own copy of everything that
-// the form said, so nothing changes it after the submission.
+// the form said, so nothing changes that after the submission. IntakeReviewUsecase changes the rest.
 type IntakeRequest struct {
 	ID, WorkspaceID, ProjectID, Title string
 	// Form has the name of the form at the time of the request.
@@ -30,6 +30,17 @@ type IntakeRequest struct {
 	CreatedAt   time.Time
 	// SubmittedAt is nil while the author still sends files. Only they find the request until then.
 	SubmittedAt *time.Time
+	// Status is TriageSubmitted before the review, also without a submission.
+	Status TriageStatus
+	// UpdatedAt is later after every change of the status, so it tells two states of the review apart.
+	UpdatedAt time.Time
+	// SnoozedUntil is nil unless the status is TriageSnoozed.
+	SnoozedUntil *time.Time
+	// DuplicateRequestID and DuplicateItemID name what a TriageDuplicate repeats. One of them is set until
+	// that is purged.
+	DuplicateRequestID, DuplicateItemID string
+	// WorkItemID is the work item that a TriageAccepted request became, empty once that is purged.
+	WorkItemID string
 }
 
 func (q IntakeRequest) submitted() bool { return q.SubmittedAt != nil }
@@ -141,30 +152,31 @@ func showDestinations(ctx context.Context, r navigationReader, actor Actor, work
 }
 
 // readIntakeRequest is reachIntakeRequest for a reply.
-func readIntakeRequest(ctx context.Context, r intakeQueueReader, actor Actor, workspaceID, id string) (IntakeRequest, error) {
+func readIntakeRequest(ctx context.Context, r intakeQueueReader, actor Actor, workspaceID, id string) (ReachedIntakeRequest, error) {
 	q, err := reachIntakeRequest(ctx, r, actor, workspaceID, id)
 	if err != nil {
-		return IntakeRequest{}, err
+		return ReachedIntakeRequest{}, err
 	}
-	shown, err := showDestinations(ctx, r, actor, workspaceID, q)
-	if err != nil {
-		return IntakeRequest{}, err
-	}
-	return shown[0], nil
+	return describeIntakeRequest(ctx, r, actor, q)
 }
 
-// IntakeRequestQuery selects submitted requests of a project.
+// IntakeRequestQuery selects requests of a project.
 type IntakeRequestQuery struct {
 	// FormID and SubmittedBy are empty for any.
 	FormID, SubmittedBy string
-	Offset, Limit       int
+	// Statuses are the kinds of which the status is one, empty for any.
+	Statuses []TriageKind
+	// Unsubmitted chooses the requests that wait for their files, instead of the submitted ones.
+	Unsubmitted   bool
+	Offset, Limit int
 }
 
 // intakeQueueReader reads the requests of projects and what decides access to them.
 type intakeQueueReader interface {
 	intakeFormReader
 	intakeRequestReader
-	// IntakeRequests returns the submitted requests of the project that q selects, the newest first
+	itemReferenceReader
+	// IntakeRequests returns the requests of the project that q selects, the newest first
 	// and without their answers, and how many there are.
 	IntakeRequests(ctx context.Context, workspaceID, projectID string, q IntakeRequestQuery) ([]IntakeRequest, int, error)
 }

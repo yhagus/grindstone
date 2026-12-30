@@ -170,7 +170,7 @@ _Avoid_ Saved search
 
 **Intake Request** — A submission that retains its original details, submitter, attachments and discussion even after acceptance creates a work item.
 
-**Triage Status** — The stage of an intake request during review. The resulting work item follows its list's workflow.
+**Triage Status** — The stage of an intake request during review. A workspace names and orders one for each fixed kind, such as Snoozed or Accepted. The resulting work item follows its list's workflow.
 
 **Page** — A collaborative document for specifications, notes and decisions. A page can have child pages and keeps its permanent link when reorganized.
 

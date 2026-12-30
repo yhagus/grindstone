@@ -8,11 +8,12 @@ type workspaceSeeder interface {
 	categorySeeder
 	choiceSeeder
 	scaleSeeder
+	triageSeeder
 }
 
 // seedWorkspace adds the presets, the status categories, the work item types, priorities and
 // kinds of relationships and the estimation scales to the workspace, which is locked or new,
-// unless it received them before.
+// unless it received them before, and each triage status that it lacks.
 func seedWorkspace(ctx context.Context, w workspaceSeeder, workspace Workspace, catalog WorkspaceCatalog) error {
 	if workspace.PresetsSeededAt == nil {
 		if err := seedPresets(ctx, w, workspace, catalog); err != nil {
@@ -30,9 +31,11 @@ func seedWorkspace(ctx context.Context, w workspaceSeeder, workspace Workspace, 
 		}
 	}
 	if workspace.EstimationScalesSeededAt == nil {
-		return seedEstimationScales(ctx, w, workspace.ID)
+		if err := seedEstimationScales(ctx, w, workspace.ID); err != nil {
+			return err
+		}
 	}
-	return nil
+	return seedTriageStatuses(ctx, w, workspace.ID)
 }
 
 // WorkspaceSeedRepo finds the workspaces that are older than something that

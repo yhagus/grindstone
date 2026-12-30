@@ -278,7 +278,9 @@ openapiOptions:
       option:
         description: >-
           Returns the project with a current or former identifier, in any case. Compare its identifier to
-          recognize a former one. Answers 404 NOT_FOUND as the project itself does.
+          recognize a former one. Whoever does not reach the project but may use its intake gets it with isLimited: its name,
+          identifier, icon, visibility and dates, and of its features and permissions only those of intake. Answers 404 NOT_FOUND
+          to anybody else.
     - method: api.workspace.v1.ProjectService.UpdateProject
       option:
         description: >-
@@ -408,6 +410,22 @@ openapiOptions:
           Deletes a category. Needs workflow.manage. Fails with 409 STATUS_CATEGORY_IN_USE while a status of any workflow
           is in it.
         responses: *empty
+    - method: api.workspace.v1.TriageStatusService.ListTriageStatuses
+      option:
+        description: >-
+          Lists the seven triage statuses of a workspace in their order. There is one of each kind, and the kind alone says what a
+          status means. Answers 404 NOT_FOUND to anyone who is not a member.
+    - method: api.workspace.v1.TriageStatusService.UpdateTriageStatus
+      option:
+        description: >-
+          Changes the given fields. Needs intake.manage in the whole workspace. Fails with 409 TRIAGE_STATUS_CHANGED when the
+          status changed after the edit started, and with 409 TRIAGE_STATUS_NAME_TAKEN.
+    - method: api.workspace.v1.TriageStatusService.ArrangeTriageStatuses
+      option:
+        description: >-
+          Gives the statuses another order, which leaves their updatedAt as it is. Needs intake.manage in the whole workspace.
+          Fails with 409 TRIAGE_STATUS_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless
+          it names every status once.
     - method: api.workspace.v1.WorkItemTypeService.ListWorkItemTypes
       option:
         description: >-
@@ -1786,13 +1804,53 @@ openapiOptions:
       option:
         description: >-
           Lists the submitted requests of a project, the newest first and without their answers. Needs intake.view in the project, or
-          no permission with mine for the requests of the caller. Answers 403 AUTH_FORBIDDEN without the permission, and 404 NOT_FOUND
+          no permission with mine for the requests of the caller, and with unsubmitted for those of them that still wait for their files. Answers 403 AUTH_FORBIDDEN without the permission, and 404 NOT_FOUND
           to anyone who has nothing to do with the project.
     - method: api.workspace.v1.IntakeRequestService.GetIntakeRequest
       option:
         description: >-
           Shows a request with the questions as they were asked. Needs intake.view in its project, except for its author. Answers 404
           NOT_FOUND to everybody else, and to everybody but the author until it is submitted.
+    - method: api.workspace.v1.IntakeReviewService.TriageIntakeRequest
+      option:
+        description: >-
+          Gives a submitted request another status. submitted, under_review and needs_information lead to each other and to
+          snoozed, duplicate and rejected, and each of these three only back to under_review. An accepted request stays as it is.
+          nextStatuses of the request says what is possible now. needs_information takes the message as a question to the author,
+          which joins the discussion. Needs intake.triage in the project. Fails with 400 VALIDATION_FAILED on message without the
+          question or the reason of a rejection, on snoozedUntil, on duplicateRequestId for a request that the caller may not read
+          and on duplicateItemId for a work item that they may not view, with 409 INTAKE_REQUEST_CHANGED when the status changed
+          after the caller saw the request, with 409 INTAKE_TRANSITION_NOT_ALLOWED, with 409 INTAKE_DUPLICATE_CYCLE for the request
+          itself and one that repeats it, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.IntakeReviewService.AcceptIntakeRequest
+      option:
+        description: >-
+          Creates one work item from the request and marks the request as accepted, or does neither. The title, the list and the
+          answers for custom fields are those of the request unless the call names others, and the request keeps its own. An accepted
+          request never gets another work item: a repeated or competing call answers with the request and isCreated false. Needs
+          intake.triage in the project, work_item.create in the list and work_item.edit_field for each value. Fails with 409
+          INTAKE_REQUEST_CHANGED, with 409 INTAKE_TRANSITION_NOT_ALLOWED for a request that is snoozed, a duplicate or rejected,
+          with 409 INTAKE_DESTINATION_UNAVAILABLE when the destination is gone or the caller may not create work items there, with
+          400 VALIDATION_FAILED on listId for the same about a list that the call names, on statusId for a status in which no work
+          can start and on customFields.<key> for a value that is missing, that the field cannot hold or that the caller may not
+          set, with 409 LIST_WITHOUT_WORKFLOW and with 409 PROJECT_ARCHIVED. The request stays as it was then.
+    - method: api.workspace.v1.IntakeReviewService.ListIntakeMessages
+      option:
+        description: >-
+          Lists the discussion of a submitted request, the oldest message first, to whoever may read the request.
+    - method: api.workspace.v1.IntakeReviewService.CreateIntakeMessage
+      option:
+        description: >-
+          Adds a message to the discussion of a submitted request, whatever its status. Needs intake.triage in the project, except
+          for the author of the request. A message of the author while the request needs information is the answer and puts it under
+          review again. Nobody changes or deletes a message. Fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "201": {description: The message was added., schema: {jsonSchema: {ref: .api.workspace.v1.IntakeMessageView}}}
+    - method: api.workspace.v1.IntakeReviewService.ListIntakeHistory
+      option:
+        description: >-
+          Lists the changes of the status since the submission, the newest first, to whoever may read the request. It says nothing
+          about the work item of an accepted request, which has a history of its own.
     - method: api.workspace.v1.IntakeAttachmentService.ListIntakeAttachments
       option:
         description: >-
@@ -2088,7 +2146,9 @@ openapiOptions:
       option:
         description: >-
           Shows the projects, folders and lists of a workspace that the caller may see, archived projects included.
-          A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place.
+          A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. A project
+          whose intake alone the caller may use has pathOnly too, and besides its name, identifier, icon, visibility and dates, and
+          of its features and permissions those of intake.
           The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the
           caller may not view is left out, or has pathOnly when it leads to one that they may.
           Answers 404 NOT_FOUND to anyone who is not a member.
@@ -2393,7 +2453,7 @@ openapiOptions:
     - message: api.workspace.v1.ProjectView
       option:
         jsonSchema:
-          required: [id, name, identifier, description, icon, visibility, leadId, defaultAssigneeId, timeZone, workflowId, features, permissions, createdAt, updatedAt, timeTracking]
+          required: [id, name, identifier, description, icon, visibility, leadId, defaultAssigneeId, timeZone, workflowId, features, permissions, createdAt, updatedAt, timeTracking, isLimited]
     - message: api.workspace.v1.ProjectView.Feature
       option: {jsonSchema: {required: [key, enabled, available]}}
     - message: api.workspace.v1.ListProjectsResponse
@@ -2511,13 +2571,43 @@ openapiOptions:
     - message: api.workspace.v1.UnarchiveIntakeFormRequest
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.IntakeRequestSummary
-      option: {jsonSchema: {required: [id, projectId, title, form]}}
+      option: {jsonSchema: {required: [id, projectId, title, form, status, updatedAt]}}
     - message: api.workspace.v1.IntakeRequestSummary.Form
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.IntakeRequestSummary.Person
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.IntakeRequestView
-      option: {jsonSchema: {required: [id, projectId, title, form, answers, attachments]}}
+      option: {jsonSchema: {required: [id, projectId, title, form, answers, attachments, status, updatedAt, nextStatuses, canReply]}}
+    - message: api.workspace.v1.IntakeRequestSummary.Status
+      option: {jsonSchema: {required: [id, kind, name, color]}}
+    - message: api.workspace.v1.IntakeRequestView.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.IntakeRequestView.Duplicate.Request
+      option: {jsonSchema: {required: [id, projectId, title]}}
+    - message: api.workspace.v1.TriageIntakeRequestRequest
+      option: {jsonSchema: {required: [updatedAt, status]}}
+    - message: api.workspace.v1.AcceptIntakeRequestRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.AcceptIntakeRequestResponse
+      option: {jsonSchema: {required: [request, isCreated]}}
+    - message: api.workspace.v1.IntakeMessageView
+      option: {jsonSchema: {required: [id, body, isQuestion, createdAt]}}
+    - message: api.workspace.v1.ListIntakeMessagesResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.CreateIntakeMessageRequest
+      option: {jsonSchema: {required: [body]}}
+    - message: api.workspace.v1.IntakeHistoryEntry
+      option: {jsonSchema: {required: [id, kind, statusBefore, statusAfter, message, createdAt]}}
+    - message: api.workspace.v1.TriageStatusView
+      option: {jsonSchema: {required: [id, kind, name, color, updatedAt]}}
+    - message: api.workspace.v1.UpdateTriageStatusRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ArrangeTriageStatusesRequest
+      option: {jsonSchema: {required: [ids, expectedIds]}}
+    - message: api.workspace.v1.WorkItemView.SourceRequest
+      option: {jsonSchema: {required: [id, projectId, title]}}
+    - message: api.workspace.v1.Notification.IntakeRequest
+      option: {jsonSchema: {required: [id, projectId, title, statusKind, statusName]}}
     - message: api.workspace.v1.IntakeRequestView.Answer
       option: {jsonSchema: {required: [questionId, type, config, label, help, isRequired, value]}}
     - message: api.workspace.v1.CreateIntakeRequestRequest
@@ -3250,7 +3340,7 @@ openapiOptions:
       option: &workspacePermission
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
-          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, intake.view, intake.submit, intake.manage, automation.view, automation.manage, page.view, page.create,
+          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, intake.view, intake.submit, intake.manage, intake.triage, automation.view, automation.manage, page.view, page.create,
           page.comment, page.edit, page.share, page.delete, page.publish,
           comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, timesheet.export, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
@@ -4129,6 +4219,63 @@ openapiOptions:
       option: {description: "The list for which the request was made, with its name then. Absent for a caller who does not reach its place, and without an id once it is purged."}
     - field: api.workspace.v1.ListIntakeRequestsRequest.mine
       option: {description: Whether to list only the requests of the caller. Defaults to false.}
+    - field: api.workspace.v1.ListIntakeRequestsRequest.statuses
+      option: {description: Keeps the requests with a status of one of these kinds. Empty for all.}
+    - field: api.workspace.v1.ListIntakeRequestsRequest.unsubmitted
+      option: {description: "Whether to list the requests of the caller that still wait for their files, instead of submitted ones. Defaults to false."}
+    - field: api.workspace.v1.TriageStatusView.kind
+      option: &triageKind {description: "What the status means, whatever its name says.", enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected, accepted]}
+    - field: api.workspace.v1.IntakeRequestSummary.Status.kind
+      option: *triageKind
+    - field: api.workspace.v1.IntakeRequestView.next_statuses
+      option: {description: "The kinds that the caller can give the request now, where accepted is a decision of its own. Empty for a caller who does not decide about it.", enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected, accepted]}
+    - field: api.workspace.v1.IntakeHistoryEntry.status_before
+      option: {enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected, accepted]}
+    - field: api.workspace.v1.IntakeHistoryEntry.status_after
+      option: {enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected, accepted]}
+    - field: api.workspace.v1.Notification.IntakeRequest.status_kind
+      option: {enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected, accepted]}
+    - field: api.workspace.v1.TriageIntakeRequestRequest.status
+      option: {description: "The kind of the new status.", enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected]}
+    - field: api.workspace.v1.IntakeRequestSummary.updated_at
+      option: &reviewState {description: Later after every change of the status. Send it back with a decision exactly as received.}
+    - field: api.workspace.v1.IntakeRequestView.updated_at
+      option: *reviewState
+    - field: api.workspace.v1.TriageIntakeRequestRequest.updated_at
+      option: &reviewRevision {description: The updatedAt of the request that the caller saw. Send it exactly as received.}
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.updated_at
+      option: *reviewRevision
+    - field: api.workspace.v1.UpdateTriageStatusRequest.updated_at
+      option: {description: The updatedAt of the status that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.UpdateTriageStatusRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.UpdateTriageStatusRequest.color
+      option: *color
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.title
+      option: {description: The title of the work item. That of the request without it., minLength: 1, maxLength: 500}
+    - field: api.workspace.v1.CreateIntakeMessageRequest.body
+      option: {minLength: 1, maxLength: 20000}
+    - field: api.workspace.v1.IntakeRequestView.duplicate_of
+      option: {description: "What a duplicate repeats: a request or a work item. Absent for any other status, and when the caller may not see it or it is deleted."}
+    - field: api.workspace.v1.IntakeRequestView.work_item
+      option: {description: "The work item that an accepted request became. Absent for any other status, and when the caller may not view it or it is deleted."}
+    - field: api.workspace.v1.TriageIntakeRequestRequest.message
+      option: {description: "The question for needs_information, and otherwise the reason. The author of the request reads it. Required for needs_information and rejected.", minLength: 1, maxLength: 20000}
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.custom_fields
+      option: {description: "Values by the key of a custom field, which count instead of the answers for these fields. null leaves an answer out."}
+    - field: api.workspace.v1.WorkItemView.source_request
+      option: {description: "The intake request that became the work item. Absent for any other one, when the caller may not read the request, and in a list of work items."}
+    - field: api.workspace.v1.ListIntakeMessagesRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListIntakeMessagesRequest.limit
+      option: {description: Messages per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.IntakeHistoryEntry.kind
+      option:
+        description: >-
+          asked is a question to the author of the request and answered the reply to it. resumed is the end of a snooze by a
+          reviewer and expired the one at its time. reopened is the return of a duplicate or rejected request, and moved any other
+          change.
+        enum: [moved, asked, answered, snoozed, resumed, expired, marked_duplicate, rejected, reopened, accepted]
     - field: api.workspace.v1.ListIntakeRequestsRequest.page
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.workspace.v1.ListIntakeRequestsRequest.limit
@@ -4957,8 +5104,9 @@ openapiOptions:
           assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date
           of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the
           result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and
-          subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first.
-        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder, automation, approval_requested, approval_decided, approval_invalidated]
+          subscribed any other change of a work item that they follow, or news of the discussion of such a page. intake_message is a message about an intake request of
+          the caller or the answer about one that they reviewed, and intake_decided the decision about one of their own. An event that is several of these for one person arrives as the first.
+        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder, automation, approval_requested, approval_decided, approval_invalidated, intake_message, intake_decided]
     - field: api.workspace.v1.Notification.actor
       option: {description: "Absent once the account is deleted, and for what nobody or an automation rule did."}
     - field: api.workspace.v1.Notification.automation
@@ -6728,6 +6876,66 @@ openapiOptions:
     - field: api.workspace.v1.IntakeQuestionView.id
       option: *uuid
     - field: api.workspace.v1.IntakeQuestionView.field_id
+      option: *uuid
+    - field: api.workspace.v1.TriageStatusView.id
+      option: *uuid
+    - field: api.workspace.v1.TriageStatusIds.values
+      option: *uuid
+    - field: api.workspace.v1.ListTriageStatusesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTriageStatusRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTriageStatusRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.ArrangeTriageStatusesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestSummary.Status.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestView.Item.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestView.Duplicate.Request.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestView.Duplicate.Request.project_id
+      option: *uuid
+    - field: api.workspace.v1.IntakeMessageView.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeHistoryEntry.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceRequest.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.Notification.IntakeRequest.id
+      option: *uuid
+    - field: api.workspace.v1.Notification.IntakeRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.TriageIntakeRequestRequest.duplicate_request_id
+      option: *uuid
+    - field: api.workspace.v1.TriageIntakeRequestRequest.duplicate_item_id
+      option: *uuid
+    - field: api.workspace.v1.TriageIntakeRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.TriageIntakeRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeMessagesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeMessagesRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeMessageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeMessageRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeHistoryRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeHistoryRequest.request_id
       option: *uuid
     - field: api.workspace.v1.IntakeRequestSummary.id
       option: *uuid

@@ -71,6 +71,9 @@ async function handleSubmitted(): Promise<void> {
         :request="request"
         :is-review="isReview"
       />
+      <p v-if="request.isAnonymous" class="max-w-3xl text-sm text-muted-foreground">
+        {{ messages.request.anonymousDetail }}
+      </p>
     </div>
     <IntakeReview
       v-if="request.submittedAt"

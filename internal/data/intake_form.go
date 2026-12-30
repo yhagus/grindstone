@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"gorm.io/gorm"
@@ -62,6 +63,16 @@ func (s *Store) IntakeForm(ctx context.Context, workspaceID, projectID, id strin
 	return found[0], nil
 }
 
+// IntakeFormProject implements biz.IntakeFormReader.
+func (s *Store) IntakeFormProject(ctx context.Context, workspaceID, id string) (string, error) {
+	var row intakeForm
+	err := s.db.WithContext(ctx).Select("project_id").Where("workspace_id = ? AND id = ?", workspaceID, id).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", biz.NotFound
+	}
+	return row.ProjectID, err
+}
+
 // findIntakeForms returns the forms for which the condition on intake_forms holds, by name.
 func findIntakeForms(db *gorm.DB, condition string, args ...any) ([]biz.IntakeForm, error) {
 	var rows []intakeForm
@@ -114,6 +125,10 @@ func (w workspaceWriter) IntakeForms(ctx context.Context, workspaceID, projectID
 
 func (w workspaceWriter) IntakeForm(ctx context.Context, workspaceID, projectID, id string) (biz.IntakeForm, error) {
 	return (&Store{db: w.tx}).IntakeForm(ctx, workspaceID, projectID, id)
+}
+
+func (w workspaceWriter) IntakeFormProject(ctx context.Context, workspaceID, id string) (string, error) {
+	return (&Store{db: w.tx}).IntakeFormProject(ctx, workspaceID, id)
 }
 
 func (w workspaceWriter) InsertIntakeForm(ctx context.Context, f biz.IntakeForm) error {

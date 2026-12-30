@@ -54,6 +54,22 @@ func (s *IntakeFormService) UnarchiveIntakeForm(ctx context.Context, in *v1.Unar
 	return intakeFormReply(s.Forms.Unarchive(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.FormId, in.UpdatedAt.AsTime()))
 }
 
+func (s *IntakeFormService) PublishIntakeForm(ctx context.Context, in *v1.PublishIntakeFormRequest) (*v1.IntakeFormView, error) {
+	return intakeFormReply(s.Forms.Publish(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.FormId))
+}
+
+func (s *IntakeFormService) WithdrawIntakeForm(ctx context.Context, in *v1.WithdrawIntakeFormRequest) (*v1.IntakeFormView, error) {
+	return intakeFormReply(s.Forms.Withdraw(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.FormId))
+}
+
+func (s *IntakeFormService) ListIntakeFormPublications(ctx context.Context, in *v1.ListIntakeFormPublicationsRequest) (*v1.ListIntakeFormPublicationsResponse, error) {
+	history, err := s.Forms.Publications(ctx, CurrentActor(ctx), in.WorkspaceId, in.ProjectId, in.FormId)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.ListIntakeFormPublicationsResponse{Items: publicationEntries(history)}, nil
+}
+
 // intakeQuestions returns nil for questions that the request leaves out.
 func intakeQuestions(in *v1.IntakeQuestions) *[]biz.IntakeQuestion {
 	if in == nil {
@@ -76,7 +92,7 @@ func intakeFormReply(f biz.ReachedIntakeForm, err error) (*v1.IntakeFormView, er
 
 func intakeFormView(f biz.ReachedIntakeForm) (*v1.IntakeFormView, error) {
 	view := &v1.IntakeFormView{Id: f.ID, Name: f.Name, Description: f.Description, Destination: intakeDestination(f.Destination), Questions: make([]*v1.IntakeQuestionView, len(f.Shown)),
-		Attachments: string(f.Attachments), IsOpen: f.Open, CreatedAt: timestamppb.New(f.CreatedAt), UpdatedAt: timestamppb.New(f.UpdatedAt)}
+		Attachments: string(f.Attachments), IsOpen: f.Open, CreatedAt: timestamppb.New(f.CreatedAt), UpdatedAt: timestamppb.New(f.UpdatedAt), Publication: publicationState(f.Publication)}
 	if f.ArchivedAt != nil {
 		view.ArchivedAt = timestamppb.New(*f.ArchivedAt)
 	}

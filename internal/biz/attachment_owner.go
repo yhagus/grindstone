@@ -138,7 +138,7 @@ func (p attachmentPlace) requireSlot(ctx context.Context, r workspaceAccessReade
 	for _, count := range added {
 		total += count
 	}
-	if total >= maxAttachments {
+	if total >= maxAttachments || p.request.Anonymous && total >= maxPublicFiles {
 		return AttachmentLimit
 	}
 	if !p.discusses || total < maxDiscussionFiles {
@@ -181,24 +181,52 @@ func (p attachmentPlace) ownUpload(ctx context.Context, r attachmentReader, acto
 	return a, nil
 }
 
-// findUpload returns the attachment with id that the actor reserved for the owner, complete or
-// not. It returns NotFound unless they may view the owner, then what requireAttachable does, and NotFound for
-// an attachment of another owner or user.
-func findUpload(ctx context.Context, r attachmentPlaceReader, actor Actor, workspaceID string, owner AttachmentOwner, id string) (attachmentPlace, Attachment, error) {
-	place, err := findAttachmentPlace(ctx, r, actor, workspaceID, owner)
-	if err != nil {
-		return attachmentPlace{}, Attachment{}, err
+// findUpload returns the attachment with id that the actor reserved for p, complete or not. It returns what
+// requireAttachable does, and NotFound for an attachment of another owner or user.
+func (p attachmentPlace) findUpload(ctx context.Context, r attachmentPlaceReader, actor Actor, id string) (Attachment, error) {
+	if err := p.requireAttachable(ctx, r); err != nil {
+		return Attachment{}, err
 	}
-	if err := place.requireAttachable(ctx, r); err != nil {
-		return attachmentPlace{}, Attachment{}, err
+	return p.ownUpload(ctx, r, actor, id)
+}
+
+// fileSender is whoever sends a file, with the way to what they send it to. Both functions decide anew whether
+// that is still there for them, and return NotFound otherwise.
+type fileSender struct {
+	// actor is the zero value for somebody without an account.
+	actor Actor
+	// find returns the place in a snapshot.
+	find func(ctx context.Context, r AttachmentSnapshot) (attachmentPlace, error)
+	// lock returns it in a transaction, with the workspace and everything locked that lets them send the file.
+	lock func(ctx context.Context, w AttachmentWriter) (attachmentPlace, error)
+}
+
+// memberSender returns the actor as a sender of files to owner, whose ID is in lower case.
+func memberSender(actor Actor, workspaceID string, owner AttachmentOwner) fileSender {
+	return fileSender{
+		actor: actor,
+		find: func(ctx context.Context, r AttachmentSnapshot) (attachmentPlace, error) {
+			workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
+			if err != nil {
+				return attachmentPlace{}, err
+			}
+			return findAttachmentPlace(ctx, r, actor, workspace.ID, owner)
+		},
+		lock: func(ctx context.Context, w AttachmentWriter) (attachmentPlace, error) {
+			workspace, err := LockForChange(ctx, w, actor, workspaceID)
+			if err != nil {
+				return attachmentPlace{}, err
+			}
+			return findAttachmentPlace(ctx, w, actor, workspace.ID, owner)
+		},
 	}
-	a, err := place.ownUpload(ctx, r, actor, id)
-	return place, a, err
 }
 
 // AttachmentSnapshot reads files and what decides access to them at one moment.
 type AttachmentSnapshot interface {
 	attachmentPlaceReader
+	publicReader
+	draftRequestReader
 }
 
 // AttachmentWriter changes files inside one transaction, with the workspace locked. A file that
@@ -207,6 +235,8 @@ type AttachmentWriter interface {
 	WorkItemWriter
 	PageAccessReader
 	intakeRequestReader
+	publicLocker
+	draftRequestReader
 }
 
 // AttachmentRepo stores which files there are and what has them.

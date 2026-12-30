@@ -25,9 +25,14 @@ type IntakeRequest struct {
 	Answers            []IntakeAnswer
 	// Attachments is what the form said about files.
 	Attachments AttachmentRule
-	// SubmittedBy is empty once the account is deleted.
+	// SubmittedBy is empty once the account is deleted, and for an Anonymous request.
 	SubmittedBy NamedReference
-	CreatedAt   time.Time
+	// Anonymous is set when somebody without an account made the request through a published form.
+	Anonymous bool
+	// DraftToken is the secret of whoever makes an Anonymous request, and empty once it is submitted. They have no other way
+	// to name the request, so keep it out of the log and of every reply to members.
+	DraftToken string
+	CreatedAt  time.Time
 	// SubmittedAt is nil while the author still sends files. Only they find the request until then.
 	SubmittedAt *time.Time
 	// Status is TriageSubmitted before the review, also without a submission.
@@ -166,6 +171,8 @@ type IntakeRequestQuery struct {
 	FormID, SubmittedBy string
 	// Statuses are the kinds of which the status is one, empty for any.
 	Statuses []TriageKind
+	// Title is text that the title has, whatever the case, and empty for any title.
+	Title string
 	// Unsubmitted chooses the requests that wait for their files, instead of the submitted ones.
 	Unsubmitted   bool
 	Offset, Limit int

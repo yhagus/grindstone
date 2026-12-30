@@ -20,17 +20,23 @@ const _ = http.SupportPackageIsVersion3
 const OperationIntakeFormServiceArchiveIntakeForm = "/api.workspace.v1.IntakeFormService/ArchiveIntakeForm"
 const OperationIntakeFormServiceCreateIntakeForm = "/api.workspace.v1.IntakeFormService/CreateIntakeForm"
 const OperationIntakeFormServiceGetIntakeForm = "/api.workspace.v1.IntakeFormService/GetIntakeForm"
+const OperationIntakeFormServiceListIntakeFormPublications = "/api.workspace.v1.IntakeFormService/ListIntakeFormPublications"
 const OperationIntakeFormServiceListIntakeForms = "/api.workspace.v1.IntakeFormService/ListIntakeForms"
+const OperationIntakeFormServicePublishIntakeForm = "/api.workspace.v1.IntakeFormService/PublishIntakeForm"
 const OperationIntakeFormServiceUnarchiveIntakeForm = "/api.workspace.v1.IntakeFormService/UnarchiveIntakeForm"
 const OperationIntakeFormServiceUpdateIntakeForm = "/api.workspace.v1.IntakeFormService/UpdateIntakeForm"
+const OperationIntakeFormServiceWithdrawIntakeForm = "/api.workspace.v1.IntakeFormService/WithdrawIntakeForm"
 
 type IntakeFormServiceHTTPServer interface {
 	ArchiveIntakeForm(context.Context, *ArchiveIntakeFormRequest) (*IntakeFormView, error)
 	CreateIntakeForm(context.Context, *CreateIntakeFormRequest) (*IntakeFormView, error)
 	GetIntakeForm(context.Context, *GetIntakeFormRequest) (*IntakeFormView, error)
+	ListIntakeFormPublications(context.Context, *ListIntakeFormPublicationsRequest) (*ListIntakeFormPublicationsResponse, error)
 	ListIntakeForms(context.Context, *ListIntakeFormsRequest) (*IntakeForms, error)
+	PublishIntakeForm(context.Context, *PublishIntakeFormRequest) (*IntakeFormView, error)
 	UnarchiveIntakeForm(context.Context, *UnarchiveIntakeFormRequest) (*IntakeFormView, error)
 	UpdateIntakeForm(context.Context, *UpdateIntakeFormRequest) (*IntakeFormView, error)
+	WithdrawIntakeForm(context.Context, *WithdrawIntakeFormRequest) (*IntakeFormView, error)
 }
 
 func RegisterIntakeFormServiceHTTPServer(s *http.Server, srv IntakeFormServiceHTTPServer) {
@@ -41,6 +47,9 @@ func RegisterIntakeFormServiceHTTPServer(s *http.Server, srv IntakeFormServiceHT
 	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}", _IntakeFormService_UpdateIntakeForm0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/archive", _IntakeFormService_ArchiveIntakeForm0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/unarchive", _IntakeFormService_UnarchiveIntakeForm0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/publish", _IntakeFormService_PublishIntakeForm0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/withdraw", _IntakeFormService_WithdrawIntakeForm0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/publications", _IntakeFormService_ListIntakeFormPublications0_HTTP_Handler(srv))
 }
 
 func _IntakeFormService_ListIntakeForms0_HTTP_Handler(srv IntakeFormServiceHTTPServer) func(ctx http.Context) error {
@@ -175,13 +184,82 @@ func _IntakeFormService_UnarchiveIntakeForm0_HTTP_Handler(srv IntakeFormServiceH
 	}
 }
 
+func _IntakeFormService_PublishIntakeForm0_HTTP_Handler(srv IntakeFormServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in PublishIntakeFormRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationIntakeFormServicePublishIntakeForm)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.PublishIntakeForm(ctx, req.(*PublishIntakeFormRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*IntakeFormView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _IntakeFormService_WithdrawIntakeForm0_HTTP_Handler(srv IntakeFormServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in WithdrawIntakeFormRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationIntakeFormServiceWithdrawIntakeForm)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.WithdrawIntakeForm(ctx, req.(*WithdrawIntakeFormRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*IntakeFormView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _IntakeFormService_ListIntakeFormPublications0_HTTP_Handler(srv IntakeFormServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListIntakeFormPublicationsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationIntakeFormServiceListIntakeFormPublications)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListIntakeFormPublications(ctx, req.(*ListIntakeFormPublicationsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListIntakeFormPublicationsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 type IntakeFormServiceHTTPClient interface {
 	ArchiveIntakeForm(ctx context.Context, req *ArchiveIntakeFormRequest, opts ...http.CallOption) (rsp *IntakeFormView, err error)
 	CreateIntakeForm(ctx context.Context, req *CreateIntakeFormRequest, opts ...http.CallOption) (rsp *IntakeFormView, err error)
 	GetIntakeForm(ctx context.Context, req *GetIntakeFormRequest, opts ...http.CallOption) (rsp *IntakeFormView, err error)
+	ListIntakeFormPublications(ctx context.Context, req *ListIntakeFormPublicationsRequest, opts ...http.CallOption) (rsp *ListIntakeFormPublicationsResponse, err error)
 	ListIntakeForms(ctx context.Context, req *ListIntakeFormsRequest, opts ...http.CallOption) (rsp *IntakeForms, err error)
+	PublishIntakeForm(ctx context.Context, req *PublishIntakeFormRequest, opts ...http.CallOption) (rsp *IntakeFormView, err error)
 	UnarchiveIntakeForm(ctx context.Context, req *UnarchiveIntakeFormRequest, opts ...http.CallOption) (rsp *IntakeFormView, err error)
 	UpdateIntakeForm(ctx context.Context, req *UpdateIntakeFormRequest, opts ...http.CallOption) (rsp *IntakeFormView, err error)
+	WithdrawIntakeForm(ctx context.Context, req *WithdrawIntakeFormRequest, opts ...http.CallOption) (rsp *IntakeFormView, err error)
 }
 
 type IntakeFormServiceHTTPClientImpl struct {
@@ -242,6 +320,22 @@ func (c *IntakeFormServiceHTTPClientImpl) GetIntakeForm(ctx context.Context, in 
 	return &out, nil
 }
 
+func (c *IntakeFormServiceHTTPClientImpl) ListIntakeFormPublications(ctx context.Context, in *ListIntakeFormPublicationsRequest, opts ...http.CallOption) (*ListIntakeFormPublicationsResponse, error) {
+	var out ListIntakeFormPublicationsResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/publications"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationIntakeFormServiceListIntakeFormPublications),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *IntakeFormServiceHTTPClientImpl) ListIntakeForms(ctx context.Context, in *ListIntakeFormsRequest, opts ...http.CallOption) (*IntakeForms, error) {
 	var out IntakeForms
 	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms"
@@ -252,6 +346,22 @@ func (c *IntakeFormServiceHTTPClientImpl) ListIntakeForms(ctx context.Context, i
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *IntakeFormServiceHTTPClientImpl) PublishIntakeForm(ctx context.Context, in *PublishIntakeFormRequest, opts ...http.CallOption) (*IntakeFormView, error) {
+	var out IntakeFormView
+	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/publish"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationIntakeFormServicePublishIntakeForm),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -286,6 +396,22 @@ func (c *IntakeFormServiceHTTPClientImpl) UpdateIntakeForm(ctx context.Context, 
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "PATCH", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *IntakeFormServiceHTTPClientImpl) WithdrawIntakeForm(ctx context.Context, in *WithdrawIntakeFormRequest, opts ...http.CallOption) (*IntakeFormView, error) {
+	var out IntakeFormView
+	pattern := "/api/v1/workspaces/{workspace_id}/projects/{project_id}/intake-forms/{form_id}/withdraw"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationIntakeFormServiceWithdrawIntakeForm),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

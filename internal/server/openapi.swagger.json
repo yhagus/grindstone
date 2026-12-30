@@ -31,6 +31,10 @@
       "description": "InvitationService admits new Staff users to an installation without mail."
     },
     {
+      "name": "PublicIntakeService",
+      "description": "PublicIntakeService shows a published intake form to people without an account and takes their requests. It\nanswers with nothing that is in the queue, also not what the caller sent. Each operation asks again whether the link\nstill works, and whatever stands in the way, the answer is the same as for a token that nobody issued."
+    },
+    {
       "name": "PublicPageService",
       "description": "PublicPageService shows published pages to readers without an account. The token of the link comes in the\nbody, because addresses end up in logs. Whatever stands in the way of a reader, the answer is\nthe same as for a token that nobody issued."
     },
@@ -1007,6 +1011,166 @@
         },
         "tags": [
           "PermissionService"
+        ]
+      }
+    },
+    "/api/v1/public/intake-forms/confirm-upload": {
+      "post": {
+        "operationId": "PublicIntakeService_ConfirmPublicIntakeUpload",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmPublicIntakeUploadResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmPublicIntakeUploadRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicIntakeService"
+        ]
+      }
+    },
+    "/api/v1/public/intake-forms/create-upload": {
+      "post": {
+        "operationId": "PublicIntakeService_CreatePublicIntakeUpload",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreatePublicIntakeUploadResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/v1CreatePublicIntakeUploadRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicIntakeService"
+        ]
+      }
+    },
+    "/api/v1/public/intake-forms/finish": {
+      "post": {
+        "operationId": "PublicIntakeService_FinishPublicIntakeRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1FinishPublicIntakeRequestResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/v1FinishPublicIntakeRequestRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicIntakeService"
+        ]
+      }
+    },
+    "/api/v1/public/intake-forms/read": {
+      "post": {
+        "operationId": "PublicIntakeService_ReadPublicIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicIntakeFormResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicIntakeFormRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicIntakeService"
+        ]
+      }
+    },
+    "/api/v1/public/intake-forms/submit": {
+      "post": {
+        "operationId": "PublicIntakeService_SubmitPublicIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SubmitPublicIntakeFormResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/v1SubmitPublicIntakeFormRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicIntakeService"
         ]
       }
     },
@@ -8945,6 +9109,90 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/publications": {
+      "get": {
+        "operationId": "IntakeFormService_ListIntakeFormPublications",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListIntakeFormPublicationsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/publish": {
+      "post": {
+        "operationId": "IntakeFormService_PublishIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeFormView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/requests": {
       "post": {
         "description": "Makes a request through a form. It creates no work item. Needs intake.submit in the project. A question that answers leaves out gets its default, and null is no answer. A second call of the same person with the requestKey changes nothing and answers with the first request, whatever else it says. With withAttachments the request waits: its author alone sees it, sends the files and then calls submit, and after 24 hours without that it is deleted. Fails with 400 VALIDATION_FAILED on answers.<question ID> for a required question without an answer, an answer that the question cannot take and a question that the form does not ask, and on withAttachments for a form without files, with 409 INTAKE_ATTACHMENT_REQUIRED without withAttachments for a form that requires a file, with 409 INTAKE_FORM_ARCHIVED, INTAKE_DESTINATION_UNAVAILABLE or PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE for files without object storage.",
@@ -9053,6 +9301,48 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/withdraw": {
+      "post": {
+        "operationId": "IntakeFormService_WithdrawIntakeForm",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeFormView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "IntakeFormService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-requests": {
       "get": {
         "description": "Lists the submitted requests of a project, the newest first and without their answers. Needs intake.view in the project, or no permission with mine for the requests of the caller, and with unsubmitted for those of them that still wait for their files. Answers 403 AUTH_FORBIDDEN without the permission, and 404 NOT_FOUND to anyone who has nothing to do with the project.",
@@ -9133,6 +9423,13 @@
             "in": "query",
             "required": false,
             "type": "boolean"
+          },
+          {
+            "name": "query",
+            "description": "Keeps the requests with this text in the title, in upper or lower case.",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -20509,6 +20806,77 @@
         "$ref": "#/definitions/QueryWorkItemsResponseReference"
       }
     },
+    "ReadPublicIntakeFormResponseFileLimits": {
+      "type": "object",
+      "properties": {
+        "maxFiles": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "maxFileBytes": {
+          "type": "number",
+          "format": "double",
+          "description": "A whole number."
+        },
+        "allowedTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Exact media types in lower case."
+        }
+      },
+      "description": "FileLimits are what each file has to respect."
+    },
+    "ReadPublicIntakeFormResponseQuestion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Names the question in answers."
+        },
+        "type": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "help": {
+          "type": "string"
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReadPublicIntakeFormResponseOption"
+          },
+          "description": "Empty unless the type is select or multi_select."
+        },
+        "currency": {
+          "type": "string",
+          "description": "An ISO 4217 code, only for currency."
+        },
+        "decimals": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many decimals an answer can have, for number, currency and percentage."
+        },
+        "min": {
+          "type": "string",
+          "description": "The smallest and the largest answer of these types, as decimal strings."
+        },
+        "max": {
+          "type": "string"
+        },
+        "defaultValue": {
+          "description": "The answer of a request that does not name the question. Null for none."
+        }
+      },
+      "description": "Question is one that the form asks now."
+    },
     "ReadPublicPageResponseAttachment": {
       "type": "object",
       "properties": {
@@ -25206,6 +25574,85 @@
         "assignedAt"
       ]
     },
+    "v1ConfirmPublicIntakeUploadRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "draftToken": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "description": "The id of the upload."
+        }
+      }
+    },
+    "v1ConfirmPublicIntakeUploadResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1CreatePublicIntakeUploadRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "draftToken": {
+          "type": "string",
+          "description": "Not validated either."
+        },
+        "name": {
+          "type": "string",
+          "description": "Without control characters."
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "sizeBytes": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "v1CreatePublicIntakeUploadResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The upload to confirm."
+        },
+        "url": {
+          "type": "string",
+          "description": "Takes the bytes in one PUT request. Whoever has the link can use it."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What the request has to send besides its Content-Length."
+        },
+        "linkExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the transfer has to have started."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the reservation ends."
+        }
+      }
+    },
     "v1CreatePublicPageDownloadLinkRequest": {
       "type": "object",
       "properties": {
@@ -26126,6 +26573,30 @@
         "fields"
       ]
     },
+    "v1FinishPublicIntakeRequestRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "requestKey": {
+          "type": "string",
+          "description": "That of the request, so that a retry finds it once the draft token is spent."
+        },
+        "draftToken": {
+          "type": "string"
+        }
+      }
+    },
+    "v1FinishPublicIntakeRequestResponse": {
+      "type": "object",
+      "properties": {
+        "isSubmitted": {
+          "type": "boolean",
+          "description": "Always true."
+        }
+      }
+    },
     "v1ForgotPasswordRequest": {
       "type": "object",
       "properties": {
@@ -26396,6 +26867,10 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "publication": {
+          "$ref": "#/definitions/v1PublicationState",
+          "description": "Who can send requests through the form without an account."
         }
       },
       "required": [
@@ -26690,6 +27165,10 @@
           "type": "string",
           "format": "date-time",
           "description": "Absent unless the request is snoozed until then."
+        },
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "Whether somebody without an account made it through a published form."
         }
       },
       "description": "IntakeRequestSummary is a request without its answers.",
@@ -26840,6 +27319,9 @@
         "canReply": {
           "type": "boolean",
           "description": "Whether the caller can write in the discussion."
+        },
+        "isAnonymous": {
+          "type": "boolean"
         }
       },
       "description": "IntakeRequestView is a request as it was made, with the state of its review. Only that changes later.",
@@ -27350,6 +27832,14 @@
         "page",
         "limit"
       ]
+    },
+    "v1ListIntakeFormPublicationsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1PublicationEntry"
+      },
+      "description": "The latest first."
     },
     "v1ListIntakeMessagesResponse": {
       "type": "object",
@@ -30240,6 +30730,57 @@
         "until"
       ]
     },
+    "v1ReadPublicIntakeFormRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "Not validated, so that a malformed one answers like an unknown one."
+        }
+      }
+    },
+    "v1ReadPublicIntakeFormResponse": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ReadPublicIntakeFormResponseQuestion"
+          },
+          "description": "In their order."
+        },
+        "attachments": {
+          "type": "string",
+          "description": "Whether requests have files: none, optional or required."
+        },
+        "fileLimits": {
+          "$ref": "#/definitions/ReadPublicIntakeFormResponseFileLimits",
+          "description": "Absent when requests have no files, and while the installation takes none."
+        }
+      }
+    },
+    "v1ReadPublicIntakeFormResponseOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "description": "Option is a choice of a select. An answer names it by its ID."
+    },
     "v1ReadPublicPageRequest": {
       "type": "object",
       "properties": {
@@ -31646,6 +32187,45 @@
       "items": {
         "type": "object",
         "$ref": "#/definitions/v1StatusReplacement"
+      }
+    },
+    "v1SubmitPublicIntakeFormRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "requestKey": {
+          "type": "string",
+          "description": "Made at random by the client for this request and repeated with every retry."
+        },
+        "title": {
+          "type": "string"
+        },
+        "answers": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the ID of a question."
+        },
+        "withAttachments": {
+          "type": "boolean",
+          "description": "Whether files follow. The request then waits for FinishPublicIntakeRequest."
+        }
+      }
+    },
+    "v1SubmitPublicIntakeFormResponse": {
+      "type": "object",
+      "properties": {
+        "isSubmitted": {
+          "type": "boolean",
+          "description": "Whether the request arrived. It did not while it waits for its files."
+        },
+        "draftToken": {
+          "type": "string",
+          "description": "The secret with which the files are sent and the request is finished. Absent once it is submitted."
+        }
       }
     },
     "v1TextAttachment": {

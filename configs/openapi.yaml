@@ -2627,7 +2627,7 @@ openapiOptions:
     - message: api.settings.v1.ListJobsResponse
       option: {jsonSchema: {required: [counts, items, hasMore]}}
     - message: api.settings.v1.JobView
-      option: {jsonSchema: {required: [id, kind, state, createdAt, updatedAt, availableAt, canCancel, canRetry, attempts, outcome]}}
+      option: {jsonSchema: {required: [id, kind, state, createdAt, updatedAt, availableAt, canCancel, canRetry, attempts, outcome, previousAttempts]}}
     - message: api.settings.v1.JobAttempt
       option: {jsonSchema: {required: [startedAt, durationMs, result, manual]}}
     - message: api.settings.v1.ChangeJobRequest

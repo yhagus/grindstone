@@ -30473,7 +30473,8 @@
         "canCancel",
         "canRetry",
         "attempts",
-        "outcome"
+        "outcome",
+        "previousAttempts"
       ]
     },
     "v1LabelView": {

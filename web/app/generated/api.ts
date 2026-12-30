@@ -10041,7 +10041,7 @@ export interface components {
              * Format: int32
              * @description Earlier claims for which individual results were never recorded.
              */
-            previousAttempts?: number;
+            previousAttempts: number;
         };
         v1LabelView: {
             /** Format: uuid */

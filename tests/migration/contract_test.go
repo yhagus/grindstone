@@ -124,6 +124,8 @@ var (
 	invitationPage = object(map[string]shape{
 		"items": arrayOf(*invitationView), "total": integer, "page": integer, "limit": integer,
 	})
+	webhookView       = object(map[string]shape{"id": id, "origin": text, "groups": arrayOf(text), "projectId": text, "statusId": text, "enabled": boolean, "owned": boolean})
+	webhookEventView  = object(map[string]shape{"id": id, "group": text, "resourceId": id, "projectId": text, "statusId": text, "action": text, "state": text, "createdAt": instant})
 	personalTokenView = object(map[string]shape{
 		"id": id, "name": text, "actions": arrayOf(text), "createdAt": instant, "expiresAt": instant, "lastUsedAt": nullableInstant, "revokedAt": nullableInstant,
 		"activity": arrayOf(*object(map[string]shape{"occurredAt": instant, "operation": text, "outcome": text})),
@@ -883,6 +885,11 @@ var operations = map[string]operation{
 		reply: object(map[string]shape{"items": arrayOf(*personalTokenView), "total": integer, "page": integer, "limit": integer})},
 	"ServiceAccountService_RevokeServiceAccount": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/service-accounts/{id}", status: 204},
 
+	"WebhookService_CreateWebhook":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/webhooks", status: 201, request: object(map[string]shape{"url": text, "groups": arrayOf(text), "projectId?": text, "statusId?": text}), reply: object(map[string]shape{"id": id, "secret": text})},
+	"WebhookService_ListWebhooks":      {method: "GET", path: "/api/v1/workspaces/{workspaceId}/webhooks", status: 200, query: map[string]shape{"page": integer, "limit": integer}, reply: object(map[string]shape{"items": arrayOf(*webhookView), "total": integer, "page": integer, "limit": integer})},
+	"WebhookService_RotateWebhook":     {method: "POST", path: "/api/v1/workspaces/{workspaceId}/webhooks/{id}/rotate", status: 200, reply: object(map[string]shape{"id": id, "secret": text})},
+	"WebhookService_DisableWebhook":    {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/webhooks/{id}", status: 204},
+	"WebhookService_ListWebhookEvents": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/webhooks/{id}/events", status: 200, query: map[string]shape{"page": integer, "limit": integer}, reply: object(map[string]shape{"items": arrayOf(*webhookEventView), "total": integer, "page": integer, "limit": integer})},
 	"PersonalTokenService_IssuePersonalToken": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/personal-tokens", status: 201,
 		request: object(map[string]shape{"name": text, "actions": arrayOf(text), "expiresAt": instant}), reply: object(map[string]shape{"token": *personalTokenView, "secret": text})},
 	"PersonalTokenService_ListPersonalTokens": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/personal-tokens", status: 200, query: map[string]shape{"page": integer, "limit": integer},
@@ -1927,6 +1934,12 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkspaceService_CreateWorkspace", request{token: admin, body: `{"name":"Contract","slug":"other","ownerEmail":"nobody@example.test"}`}, 409, "WORKSPACE_OWNER_INELIGIBLE")
 	c.ok(t, "WorkspaceService_ListInstallationWorkspaces", request{token: admin, query: "?page=1&limit=1"})
 	owner, _ := login(member, reset)
+	receiver, _ := c.ok(t, "WebhookService_CreateWebhook", request{token: owner, params: workspaceID, body: `{"url":"https://receiver.example.test/notify","groups":["transition"]}`})
+	receiverID := []string{workspaceID[0], field(t, receiver, "id")}
+	c.ok(t, "WebhookService_ListWebhooks", request{token: owner, params: workspaceID})
+	c.ok(t, "WebhookService_ListWebhookEvents", request{token: owner, params: receiverID})
+	c.ok(t, "WebhookService_RotateWebhook", request{token: owner, params: receiverID})
+	c.ok(t, "WebhookService_DisableWebhook", request{token: owner, params: receiverID})
 	personal, _ := c.ok(t, "PersonalTokenService_IssuePersonalToken", request{token: owner, params: workspaceID, body: `{"name":"Build","actions":["items.read"],"expiresAt":"2099-01-01T00:00:00Z"}`})
 	c.ok(t, "PersonalTokenService_ListPersonalTokens", request{token: owner, params: workspaceID})
 	c.ok(t, "PersonalTokenService_RevokePersonalToken", request{token: owner, params: []string{workspaceID[0], field(t, personal.(map[string]any)["token"], "id")}})

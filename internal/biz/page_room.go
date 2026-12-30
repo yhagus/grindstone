@@ -674,7 +674,7 @@ func (r *pageRoom) store(ctx context.Context, s *PageSeat, update []byte) (store
 				return err
 			}
 		}
-		return w.AddPageUpdate(ctx, page.ID, PageUpdate{Revision: revision, Body: edit.Update, AuthorID: s.session.UserID})
+		return w.AddPageUpdate(ctx, page, PageUpdate{Revision: revision, Body: edit.Update, AuthorID: s.session.UserID})
 	})
 	if err != nil {
 		if touched {

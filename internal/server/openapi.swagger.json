@@ -251,6 +251,9 @@
       "description": "TriageStatusService names the stages of the review of intake requests in a workspace. There is\none status of each kind, so nobody adds or deletes any."
     },
     {
+      "name": "WebhookService"
+    },
+    {
       "name": "WorkItemDraftService",
       "description": "WorkItemDraftService keeps the work items that the caller has not created yet. Nobody\nelse can reach them."
     },
@@ -13417,6 +13420,218 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/webhooks": {
+      "get": {
+        "description": "Lists subscriptions with workspace.update. Only the origin of each receiver is returned.",
+        "operationId": "WebhookService_ListWebhooks",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWebhooksResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "WebhookService"
+        ]
+      },
+      "post": {
+        "description": "Creates an outgoing subscription with workspace.update. Supply an HTTP or HTTPS URL without user credentials, query or fragment. A status ID limits transitions only.",
+        "operationId": "WebhookService_CreateWebhook",
+        "responses": {
+          "201": {
+            "description": "Save the signing secret now.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateWebhookResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WebhookServiceCreateWebhookBody"
+            }
+          }
+        ],
+        "tags": [
+          "WebhookService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}": {
+      "delete": {
+        "description": "Permanently disables a subscription and cancels pending sends with workspace.update.",
+        "operationId": "WebhookService_DisableWebhook",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WebhookService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}/events": {
+      "get": {
+        "description": "Lists events visible to both the subscriber and the current manager, newest first.",
+        "operationId": "WebhookService_ListWebhookEvents",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListWebhookEventsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "WebhookService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}/rotate": {
+      "post": {
+        "description": "Replaces the signing secret of your active subscription. Save the new secret now.",
+        "operationId": "WebhookService_RotateWebhook",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RotateWebhookResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "WebhookService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}": {
       "get": {
         "summary": "FindWorkItem finds a work item by a current or former key.",
@@ -24399,6 +24614,30 @@
         "roles"
       ]
     },
+    "WebhookServiceCreateWebhookBody": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "statusId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "groups"
+      ]
+    },
     "WorkItemActivityActor": {
       "type": "object",
       "properties": {
@@ -27503,6 +27742,22 @@
         "email",
         "name",
         "password"
+      ]
+    },
+    "v1CreateWebhookResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "secret": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "secret"
       ]
     },
     "v1CreateWorkflowRequestStatus": {
@@ -30619,6 +30874,66 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1UserView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListWebhookEventsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WebhookEventView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListWebhooksResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WebhookView"
           }
         },
         "total": {
@@ -34014,6 +34329,22 @@
         "updatedAt"
       ]
     },
+    "v1RotateWebhookResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "secret": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "secret"
+      ]
+    },
     "v1SavePushSubscriptionRequest": {
       "type": "object",
       "properties": {
@@ -35943,6 +36274,87 @@
       },
       "required": [
         "token"
+      ]
+    },
+    "v1WebhookEventView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "group": {
+          "type": "string"
+        },
+        "resourceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "statusId": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "group",
+        "resourceId",
+        "projectId",
+        "statusId",
+        "action",
+        "state",
+        "createdAt"
+      ]
+    },
+    "v1WebhookView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "statusId": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "owned": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "origin",
+        "groups",
+        "projectId",
+        "statusId",
+        "enabled",
+        "owned"
       ]
     },
     "v1WidgetPlacement": {

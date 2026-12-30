@@ -40,6 +40,8 @@ var fieldFailures = []struct {
 	{biz.ReportCycleRequired, "cycleId", "Choose a cycle"},
 	{biz.ReportProjectRequired, "projectId", "Choose a project"},
 	{biz.UnknownTimeZone, "timeZone", "Unknown time zone"},
+	{biz.InvalidWebhookURL, "url", "Use HTTP or HTTPS without credentials, query or fragment"},
+	{biz.InvalidWebhookStatus, "statusId", "Choose a workspace status for transitions only"},
 	{biz.InvalidPushEndpoint, "endpoint", "Name the https address of the subscription"},
 	{biz.InvalidPushKeys, "keys", "Name the keys of the subscription"},
 	{biz.ProjectLeadIneligible, "leadId", "Name a member who can see the project"},

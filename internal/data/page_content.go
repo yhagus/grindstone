@@ -151,7 +151,9 @@ func (w workspaceWriter) ClaimPageClients(ctx context.Context, pageID, userID st
 }
 
 // AddPageUpdate implements biz.PageUpdateWriter.
-func (w workspaceWriter) AddPageUpdate(ctx context.Context, pageID string, u biz.PageUpdate) error {
+func (w workspaceWriter) AddPageUpdate(ctx context.Context, page biz.Page, u biz.PageUpdate) error {
+	pageID := page.ID
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: page.WorkspaceID, EventGroup: "page", PageID: pageID, ResourceID: pageID, Action: "edited"})
 	recordOf(w.tx).noteDocument(pageID, u.Revision)
 	tx := w.tx.WithContext(ctx)
 	if err := tx.Exec("INSERT INTO page_updates (page_id, revision, body) VALUES (?, ?, ?)", pageID, u.Revision, u.Body).Error; err != nil {

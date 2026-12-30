@@ -20,7 +20,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `DOCS_ENABLED` | on outside production | Serve `/docs` and `/openapi.json` |
 | `REQUEST_TIMEOUT` | `10s` | Deadline of each HTTP and gRPC request; the throttle's Redis call gets a quarter of it |
 | `JWT_SECRET` | required secret | Signs access tokens; 32 random bytes or more |
-| `OUTBOX_ENCRYPTION_KEY` | required secret | Encrypts pending events and what [public views](api.md#public-views) hand to readers for the next page; 32 random bytes as hex, kept across restarts |
+| `OUTBOX_ENCRYPTION_KEY` | required secret | Encrypts pending events, [webhook](api.md#outgoing-webhooks) addresses and signing keys, and what [public views](api.md#public-views) hand to readers for the next page; 32 random bytes as hex, kept across restarts |
 | `DB_ADDR` | `127.0.0.1:5432` | Database host:port |
 | `DB_USER` | `starter` | Database user |
 | `DB_NAME` | `starter` | Database name |
@@ -337,8 +337,8 @@ scale them separately. The API only records events: they stay pending until a
 worker runs. Mail and other critical events are committed to the
 `outbox_events` table with the business change, then a worker hands their IDs to
 Redis and handles them, so a Redis outage only delays them. Keep
-OUTBOX_ENCRYPTION_KEY stable: pending events encrypted with an old key are
-unreadable. Tune WORKER_CONCURRENCY and OUTBOX_DISPATCH_INTERVAL in
+`OUTBOX_ENCRYPTION_KEY` stable. Losing it makes both pending events and saved webhook
+addresses and signing keys unreadable. Recreate affected receivers if you lose the key. Tune WORKER_CONCURRENCY and OUTBOX_DISPATCH_INTERVAL in
 configs/config.yaml.
 
 An event gets five attempts, 10s apart and doubling. An attempt whose worker

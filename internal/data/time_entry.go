@@ -152,6 +152,7 @@ func (w workspaceWriter) OpenTimers(ctx context.Context, workspaceID, userID str
 }
 
 func (w workspaceWriter) InsertTimeEntry(ctx context.Context, e biz.TimeEntry) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: e.WorkspaceID, EventGroup: "time_entry", ResourceID: e.ID, Action: "created", ItemID: e.ItemID, PersonID: e.Person.ID})
 	tx := w.tx.WithContext(ctx)
 	recordOf(tx).noteTime(e.ItemID, e.Person.ID)
 	row := timeEntry{ID: e.ID, WorkspaceID: e.WorkspaceID, ItemID: e.ItemID, UserID: nullable(e.Person.ID), Description: e.Description,
@@ -174,6 +175,7 @@ func insertIntervals(tx *gorm.DB, e biz.TimeEntry) error {
 }
 
 func (w workspaceWriter) UpdateTimeEntry(ctx context.Context, e biz.TimeEntry) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: e.WorkspaceID, EventGroup: "time_entry", ResourceID: e.ID, Action: "updated", ItemID: e.ItemID, PersonID: e.Person.ID})
 	tx := w.tx.WithContext(ctx)
 	recordOf(tx).noteTime(e.ItemID, e.Person.ID)
 	if err := tx.Model(&timeEntry{}).Where("workspace_id = ? AND id = ?", e.WorkspaceID, e.ID).
@@ -187,6 +189,7 @@ func (w workspaceWriter) UpdateTimeEntry(ctx context.Context, e biz.TimeEntry) e
 }
 
 func (w workspaceWriter) DeleteTimeEntry(ctx context.Context, e biz.TimeEntry) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: e.WorkspaceID, EventGroup: "time_entry", ResourceID: e.ID, Action: "deleted", ItemID: e.ItemID, PersonID: e.Person.ID})
 	tx := w.tx.WithContext(ctx)
 	recordOf(tx).noteTime(e.ItemID, e.Person.ID)
 	return tx.Where("workspace_id = ? AND id = ?", e.WorkspaceID, e.ID).Delete(&timeEntry{}).Error

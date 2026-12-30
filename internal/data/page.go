@@ -293,6 +293,7 @@ func (w workspaceWriter) pageNeighbors(ctx context.Context, workspaceID string, 
 
 // InsertPage implements biz.PageWriter.
 func (w workspaceWriter) InsertPage(ctx context.Context, p biz.Page) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: p.WorkspaceID, EventGroup: "page", ResourceID: p.ID, Action: "created", ProjectID: p.ProjectID, PageID: p.ID})
 	neighbors, err := w.pageNeighbors(ctx, p.WorkspaceID, p.Place())
 	if err != nil {
 		return err
@@ -316,6 +317,7 @@ func (w workspaceWriter) InsertPage(ctx context.Context, p biz.Page) error {
 
 // UpdatePage implements biz.PageWriter.
 func (w workspaceWriter) UpdatePage(ctx context.Context, p biz.Page) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: p.WorkspaceID, EventGroup: "page", ResourceID: p.ID, Action: "updated", ProjectID: p.ProjectID, PageID: p.ID})
 	recordOf(w.tx).notePages(p.ID)
 	return w.tx.WithContext(ctx).Table("pages").Where("id = ?", p.ID).
 		UpdateColumns(map[string]any{"title": p.Title, "icon": p.Icon, "updated_at": nextUpdate()}).Error
@@ -323,6 +325,7 @@ func (w workspaceWriter) UpdatePage(ctx context.Context, p biz.Page) error {
 
 // PlacePage implements biz.PageWriter.
 func (w workspaceWriter) PlacePage(ctx context.Context, p biz.Page, siblings []string) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: p.WorkspaceID, EventGroup: "page", PageID: p.ID, ResourceID: p.ID, Action: "moved"})
 	if err := w.noteBranch(ctx, p.WorkspaceID, p.ID); err != nil {
 		return err
 	}
@@ -356,6 +359,7 @@ func (w workspaceWriter) PlacePage(ctx context.Context, p biz.Page, siblings []s
 
 // SetPageAudience implements biz.PageWriter.
 func (w workspaceWriter) SetPageAudience(ctx context.Context, p biz.Page) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: p.WorkspaceID, EventGroup: "page", PageID: p.ID, ResourceID: p.ID, Action: "visibility_changed"})
 	if err := w.noteBranch(ctx, p.WorkspaceID, p.ID); err != nil {
 		return err
 	}

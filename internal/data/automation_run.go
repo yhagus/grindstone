@@ -162,6 +162,7 @@ func (w workspaceWriter) InsertRuns(ctx context.Context, runs []biz.AutomationRu
 			State: r.State, Reason: r.Reason, CreatedAt: now}
 		if r.State != biz.RunPending {
 			rows[i].FinishedAt = &now
+			noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: r.WorkspaceID, EventGroup: "automation", ResourceID: r.ID, Action: string(r.State), ItemID: r.ItemID})
 		}
 		noteRun(w.tx, r)
 	}
@@ -179,6 +180,7 @@ func (w workspaceWriter) SaveActionResult(ctx context.Context, r biz.AutomationR
 }
 
 func (w workspaceWriter) FinishRun(ctx context.Context, r biz.AutomationRun) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: r.WorkspaceID, EventGroup: "automation", ResourceID: r.ID, Action: string(r.State), ItemID: r.ItemID})
 	noteRun(w.tx, r)
 	return w.tx.WithContext(ctx).Model(&automationRun{}).Where("id = ?", r.ID).
 		UpdateColumns(map[string]any{"state": r.State, "reason": r.Reason, "finished_at": time.Now().UTC()}).Error

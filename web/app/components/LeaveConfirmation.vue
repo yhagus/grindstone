@@ -47,11 +47,16 @@ watch(isAsking, (isStillAsking) => {
   if (!isStillAsking) answer(false);
 });
 
+/** Whether the route guard closes the page, because its user is not signed in any more or uses another dashboard. */
+function isClosedByGuard({ meta }: RouteLocationNormalized): boolean {
+  // A page without a dashboard is open to everybody.
+  if (meta.dashboard === undefined) return false;
+  if (!isSignedIn.value) return true;
+  return activeIdentity.value !== undefined && activeIdentity.value !== meta.dashboard;
+}
+
 async function confirmLeaving(from: RouteLocationNormalized): Promise<boolean> {
-  // The route guard closes the page then.
-  const isIdentityChanged =
-    activeIdentity.value !== undefined && activeIdentity.value !== from.meta.dashboard;
-  if (!props.isEdited || !isSignedIn.value || isIdentityChanged) return true;
+  if (!props.isEdited || isClosedByGuard(from)) return true;
 
   if (props.finishSaving) {
     await props.finishSaving();

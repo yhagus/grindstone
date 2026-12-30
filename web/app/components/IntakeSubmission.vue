@@ -17,8 +17,7 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(intakeMessages);
-const { describeApiError } = useApiErrorMessages();
-const { describeIntakeRefusal } = useIntakeRefusals();
+const { describeSubmissionRefusal } = useIntakeRefusals();
 const openFromHere = useNavigationFromHere();
 const filesId = useId();
 const uncertaintyId = useId();
@@ -67,15 +66,7 @@ const titleError = computed(() =>
 const problem = computed(() => {
   if (!error.value || titleError.value) return undefined;
   if (isUncertain.value) return undefined;
-  if (isRefusal(error.value, "SERVICE_UNAVAILABLE")) return messages.value.refused.withoutStorage;
-  if (!isRefusal(error.value, "VALIDATION_FAILED")) {
-    return describeIntakeRefusal(error.value) ?? describeApiError(error.value);
-  }
-  const isAnswerShown = props.form.questions.some(({ id }) =>
-    refused.value?.questionIds.includes(id),
-  );
-  const { answersRefused, formChanged } = messages.value.submission;
-  return isAnswerShown ? answersRefused : formChanged;
+  return describeSubmissionRefusal(error.value, refused.value, props.form.questions);
 });
 const buttonText = computed(() => {
   const { submitting, sendAgain, continueToFiles, submit: submitText } = messages.value.submission;

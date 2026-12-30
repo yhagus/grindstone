@@ -14746,7 +14746,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/work-items": {
       "get": {
-        "description": "Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones, unless archived asks for them alone. A project or list that the caller does not reach holds nothing for them.",
+        "description": "Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones, unless archived asks for them alone. Filters by project, folder (including descendants) and list intersect. Send nextCursor as cursor with the same filters and no page to continue. A changed filter or a page above one with a cursor returns 400 VALIDATION_FAILED.",
         "operationId": "WorkItemService_ListWorkItems",
         "responses": {
           "200": {
@@ -14811,6 +14811,21 @@
             "in": "query",
             "required": false,
             "type": "boolean"
+          },
+          {
+            "name": "folderId",
+            "description": "Includes lists in descendant folders.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "cursor",
+            "description": "next_cursor of the previous response with the same filters. Omit page when using a cursor.",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -30275,6 +30290,10 @@
         "limit": {
           "type": "integer",
           "format": "int32"
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent on the last page."
         }
       },
       "required": [

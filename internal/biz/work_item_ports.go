@@ -61,9 +61,6 @@ type WorkItemSnapshot interface {
 	// WorkItemAt returns the work item with a current or former key, whose identifier is
 	// written in capitals, or NotFound.
 	WorkItemAt(ctx context.Context, workspaceID, identifier string, number int) (WorkItem, error)
-	// VisibleWorkItems returns limit of the work items that match and that the actor may
-	// view after offset, the newest first, and how many there are.
-	VisibleWorkItems(ctx context.Context, actor Actor, workspaceID string, matching WorkItemFilter, offset, limit int) ([]WorkItem, int, error)
 	activityReader
 }
 

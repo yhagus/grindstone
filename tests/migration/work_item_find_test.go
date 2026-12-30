@@ -13,6 +13,7 @@ func testFoundWorkItems(t *testing.T) {
 	addr, _, _ := startServer(t, generousLimits...)
 	a := newRoleAdmin(t, addr)
 	t.Run("keys", func(t *testing.T) { testItemKeys(t, a) })
+	t.Run("folder cursor", func(t *testing.T) { testFolderCursor(t, a) })
 	t.Run("the list", func(t *testing.T) { testItemList(t, a) })
 	t.Run("what a reader finds", func(t *testing.T) { testVisibleItems(t, a) })
 	t.Run("the Trash", func(t *testing.T) { testTrashedWorkItems(t, a) })
@@ -50,6 +51,39 @@ func testItemKeys(t *testing.T, a identityAdmin) {
 	s.patch(t, s.owner, p, `"identifier":"ATL"`, 200, "")
 	if got := s.itemAt(t, s.owner, "new-1", 200, ""); got.Key != "ATL-1" {
 		t.Errorf("the key is %s, want ATL-1 again", got.Key)
+	}
+}
+
+func testFolderCursor(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "item-folder-cursor", "ATL")
+	parent := s.folder(t, s.project, "Parent", "")
+	folder := s.folder(t, s.project, "Moved", parent.ID)
+	destination := s.folder(t, s.project, "Destination", "")
+	list := s.team.list(t, s.project, "Tasks", folder.ID)
+	first := s.newItem(t, list.ID, "Review design", "")
+	s.newItem(t, list.ID, "Review changes", "")
+	s.newItem(t, list.ID, "Deploy", "")
+	s.newItem(t, s.list.ID, "Review outside", "")
+	path := s.path("work-items?limit=1&query=review&folderId=" + folder.ID)
+	b, _ := apiHTTP(t, a.base, "GET", path, "", s.owner, 200, "")
+	page := decoded[itemMatches](t, b)
+	if !slices.Equal(titles(page.Items), []string{"Review changes"}) || page.Total != 2 || page.NextCursor == nil {
+		t.Fatalf("first page is %s, want Review changes of two and a cursor", b)
+	}
+	cursor := "&cursor=" + *page.NextCursor
+	s.move(t, s.owner, folder, destination.ID, "", 200, "")
+	if got := s.readItem(t, s.owner, first.ID); got.Title != "Review design" || got.Key != "ATL-1" {
+		t.Errorf("the original address returns %s %s, want ATL-1 Review design", got.Key, got.Title)
+	}
+	s.newItem(t, list.ID, "Review again", "")
+	b, _ = apiHTTP(t, a.base, "GET", path+cursor, "", s.owner, 200, "")
+	last := decoded[itemMatches](t, b)
+	if !slices.Equal(titles(last.Items), []string{"Review design"}) || last.Total != 3 || last.NextCursor != nil {
+		t.Errorf("last page is %s, want Review design of three and no cursor", b)
+	}
+	for _, query := range []string{path + cursor + "&page=2", path + "&cursor=bad", s.path("work-items?limit=1" + cursor)} {
+		b, _ := apiHTTP(t, a.base, "GET", query, "", s.owner, 400, "VALIDATION_FAILED")
+		requireField(t, b, "cursor")
 	}
 }
 

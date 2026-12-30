@@ -1192,7 +1192,8 @@ openapiOptions:
       option:
         description: >-
           Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others.
-          Leaves out archived ones, unless archived asks for them alone. A project or list that the caller does not reach holds nothing for them.
+          Leaves out archived ones, unless archived asks for them alone. Filters by project, folder (including descendants) and list intersect.
+          Send nextCursor as cursor with the same filters and no page to continue. A changed filter or a page above one with a cursor returns 400 VALIDATION_FAILED.
     - method: api.workspace.v1.WorkItemService.QueryWorkItems
       option:
         description: >-
@@ -6321,6 +6322,8 @@ openapiOptions:
     - field: api.workspace.v1.ListWorkItemsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ListWorkItemsRequest.folder_id
       option: *uuid
     - field: api.workspace.v1.ListWorkItemsRequest.list_id
       option: *uuid

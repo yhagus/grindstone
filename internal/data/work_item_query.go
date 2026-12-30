@@ -424,7 +424,7 @@ func (s *Store) MatchingWorkItems(ctx context.Context, actor biz.Actor, workspac
 		page = page.Where(clause.Expr{SQL: "(" + where.sql + ")", Vars: where.args})
 	}
 	var rows []placedItem
-	if err := page.Order(order.by).Limit(asked.Limit + 1).Scan(&rows).Error; err != nil || len(rows) == 0 {
+	if err := page.Order(order.by).Offset(asked.Offset).Limit(asked.Limit + 1).Scan(&rows).Error; err != nil || len(rows) == 0 {
 		return nil, nil, err
 	}
 	rows, next, err := firstItems(rows, asked.Limit)

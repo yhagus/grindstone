@@ -107,6 +107,8 @@ type ResolvedQuery struct {
 	ReachedScopes []string
 	// After is where the former page ended, nil for the first page.
 	After *ItemPosition
+	// Offset supports numbered pages of the simple list without a cursor.
+	Offset int
 	// Limit is how many work items to return. Below 1 there are none.
 	Limit int
 	// Fields are the custom fields whose values the work items need.

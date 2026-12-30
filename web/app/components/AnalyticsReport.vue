@@ -15,6 +15,13 @@ const { formatCalendarDate, formatDateTime } = useDates();
 const { formatDuration } = useDurations();
 const elapsed = computed(() => props.result.unit === "seconds");
 const isEffort = computed(() => props.result.measure === "effort");
+const singleCount = computed(
+  () =>
+    props.presentation === "number" &&
+    props.result.measure === "count" &&
+    !props.result.groupBy &&
+    !props.result.segmentBy,
+);
 const notices = computed(() =>
   isEffort.value
     ? props.result.points.flatMap(({ label, segment }) => {
@@ -152,7 +159,7 @@ const summary = computed(() => {
         {{ messages.sharing }}
       </p>
       <button
-        v-if="presentation === 'number'"
+        v-if="presentation === 'number' && !singleCount"
         type="button"
         class="touch-target w-full rounded-lg border p-4 text-left hover:bg-muted aria-pressed:bg-muted"
         :aria-pressed="selectedIndex === -1"
@@ -164,6 +171,7 @@ const summary = computed(() => {
         }}</strong>
       </button>
       <AnalyticsSeries
+        v-if="!singleCount"
         :presentation="presentation"
         :points="series"
         :selected="selectedIndex"

@@ -1345,7 +1345,11 @@ status. So nobody adds or deletes any. The seed gives them only to a workspace t
 Accepting a request creates exactly one work item, as an ordinary creation by the reviewer with all its rules, and gives the request the status `accepted`. Either both happen or neither does:
 
 - The work item gets the title, the list and the answers for [custom fields](#custom-fields) from the request. The call can name a `title`, a `listId` of the project, a `statusId`, a
-  `description` and `customFields` by key, which count instead. `null` leaves an answer out. The request keeps what its author wrote. Answers to questions without a field go nowhere by themselves, so a client offers them for the description.
+  `description` and `customFields` by key, which count instead. `null` leaves an answer out. That is always a decision of the reviewer, which the audit trail
+  keeps: an answer for a field that they may not fill in, or that the list goes without, stops the acceptance until the call names it. The request keeps what its author wrote. Answers to questions without a field go nowhere by themselves, so a client offers them for the description.
+- Each answer for a custom field tells whoever decides about the request, in `canViewField` and `canEditField`, whether they may view and fill in the field in the destination, or in the project when
+  they do not reach that. Offer to leave out what they may not fill in, and do not put it into the description unasked: it can be public to more people there. Another list can give other rights, which its
+  [fields](#custom-fields) and the acceptance itself tell. Others do not get the two members, and neither does a question without a field or with one that is deleted.
 - A repeated or competing call answers with the accepted request and `"isCreated": false`, whatever else it says. `workItem` shows the work item to whoever may view it.
 - A failure names what to change and leaves the request as it was: 409 `INTAKE_DESTINATION_UNAVAILABLE` when the list of the request is gone or the reviewer may not create work items there, 400 `VALIDATION_FAILED` on
   `listId` for the same about a list that the call names, on `statusId`, and on `customFields.<key>` for a value that is missing, that the field no longer takes, that the list has no field for or that the
@@ -1654,7 +1658,7 @@ its link. Both gates have to be open for each request: [public sharing](#public-
 | `POST /api/v1/public/views/read` with `{"token": "<token>"}` | None | Shows the view with its work items |
 
 Every view tells its members in `publication` who else can read it, with the members of a [page](#public-pages). `publicationProblems` names what keeps the view from
-being public, whoever asks. Publishing and withdrawing are [live updates](#live-updates) of the views. The presets Owner and Admin have `view.publish`.
+being public, whoever asks, and `publicColumns` the columns that readers will get, the title first. Publishing and withdrawing are [live updates](#live-updates) of the views. The presets Owner and Admin have `view.publish`.
 
 **Fields.** Readers see the title and the columns of the view, as far as this table allows them. Any other column is left out without a trace, and does not stop a publication.
 A view without a choice of its own shows `status`, `type`, `priority`, `due_date` and, unless it is of one list, `list`. The field of the groups is a column too, and so are
@@ -1707,7 +1711,8 @@ A reader gets:
 ```json
 {
   "name": "Roadmap", "layout": "board", "groupBy": "status", "total": 2,
-  "columns": [{"key": "title", "kind": "text"}, {"key": "status", "kind": "choice"}, {"key": "cost", "kind": "number", "name": "Cost", "currency": "IDR"}],
+  "columns": [{"key": "title", "kind": "text", "isPercentage": false}, {"key": "status", "kind": "choice", "isPercentage": false},
+    {"key": "cost", "kind": "number", "name": "Cost", "currency": "IDR", "isPercentage": false}],
   "options": {"columnWidths": {}},
   "groups": [{"value": "<opaque>", "choice": {"name": "Pending", "color": "#8b8d98", "effect": "not_started"}, "count": 2, "nextCursor": "<cursor>",
     "items": [{"title": "Offline mode", "values": {"status": {"choices": [{"name": "Pending", "color": "#8b8d98", "effect": "not_started"}]}, "cost": {"text": "12.5", "choices": []}}}]}],
@@ -1715,12 +1720,13 @@ A reader gets:
 }
 ```
 
-- `kind` is `text`, `choice`, `date`, `moment`, `number` or `flag`. A value has `choices`, a `text` or a `flag`. A work item without a value in a column has no entry in `values`.
+- `kind` is `text`, `choice`, `date`, `moment`, `number` or `flag`. An amount of money has a `currency`, and `isPercentage` says that 40 means 40 %. A value has `choices`, a `text` or a `flag`. A work item without a value in a column has no entry in `values`.
 - A view with groups answers with the first 20 work items of each of the first 50 groups and with the number of the others, and one without groups with the first 50 `items`. `"group"` with the
   `value` of a group shows 50 `items` of it alone, and `"cursor"` with a `nextCursor` goes on, for a group together with its `group`. Any other member of the request fails with 400
   `VALIDATION_FAILED`, whatever the token is. Relative dates are in UTC with weeks from Monday, because the reader has no say in them.
-- There is no filter in the answer, and no ID of a work item. The `value` of a group is an ID for `group` alone. A cursor holds where the page ended: values of the
-  sorted columns and the ID of the last work item, which gives access to nothing and tells when somebody created it.
+- There is no filter in the answer, and no ID of a work item. Where members get an ID, the `value` of a group is text that only the server can read, and so is every cursor.
+  Both mean something for this publication alone and stay the same between two answers. They need the
+  [`OUTBOX_ENCRYPTION_KEY`](operations.md#configuration) of the server, so with another key a reader starts again.
 - Every refusal is the same 404 `NOT_FOUND`: a token that nobody issued or that belongs to a page, a withdrawn or closed view, public sharing that is off, and a `group` or `cursor` that the view does not
   have now. Read the view from the start after one. All replies have `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and each address can read `PUBLIC_THROTTLE_READ` times.
 - A view has no files, so no operation gives a download link for its token, before or after a withdrawal: the one of [public pages](#public-pages) answers 404.

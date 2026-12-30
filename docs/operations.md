@@ -20,7 +20,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `DOCS_ENABLED` | on outside production | Serve `/docs` and `/openapi.json` |
 | `REQUEST_TIMEOUT` | `10s` | Deadline of each HTTP and gRPC request; the throttle's Redis call gets a quarter of it |
 | `JWT_SECRET` | required secret | Signs access tokens; 32 random bytes or more |
-| `OUTBOX_ENCRYPTION_KEY` | required secret | Encrypts pending events; 32 random bytes as hex, kept across restarts |
+| `OUTBOX_ENCRYPTION_KEY` | required secret | Encrypts pending events and what [public views](api.md#public-views) hand to readers for the next page; 32 random bytes as hex, kept across restarts |
 | `DB_ADDR` | `127.0.0.1:5432` | Database host:port |
 | `DB_USER` | `starter` | Database user |
 | `DB_NAME` | `starter` | Database name |

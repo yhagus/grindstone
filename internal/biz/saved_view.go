@@ -116,6 +116,8 @@ type ReachedView struct {
 	Publication PublicationState
 	// PublicProblems are the positions that keep the view from being public, see SavedView.publicProblems.
 	PublicProblems []string
+	// PublicColumns are the keys of SavedView.publicColumns.
+	PublicColumns []string
 }
 
 // savedViewReader reads views. It does not ask whether their place is there or anybody

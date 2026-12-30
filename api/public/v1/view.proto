@@ -37,6 +37,8 @@ message ReadPublicViewResponse {
     optional string name = 3;
     // The ISO 4217 code of an amount of money.
     optional string currency = 4;
+    // Whether the numbers are percentages.
+    bool is_percentage = 5;
   }
   // Options are the settings of the layout. What nobody chose is absent.
   message Options {
@@ -65,7 +67,7 @@ message ReadPublicViewResponse {
     map<string, Value> values = 2;
   }
   message Group {
-    // For the group of a request. A date, true or false, an effect, an opaque ID, or empty for no value.
+    // For the group of a request. A date, true or false, an effect, a text that only the server can read, or empty for no value.
     string value = 1;
     // Absent for a value that says everything itself.
     optional Choice choice = 2;
@@ -86,5 +88,6 @@ message ReadPublicViewResponse {
   repeated Group groups = 7;
   // A page of the view without groups, or of the group that the request names.
   repeated Item items = 8;
+  // Only the server can read a cursor.
   optional string next_cursor = 9;
 }

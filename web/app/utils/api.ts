@@ -9,6 +9,9 @@ export type ApiClient = Client<paths>;
 
 type ErrorResponse = components["schemas"]["ErrorResponse"];
 
+/** The status of a request that something refused for its size, with whatever answer. */
+export const PAYLOAD_TOO_LARGE = 413;
+
 /** The API's own codes, and one for an answer that came from something else, such as a proxy. */
 export type ApiErrorCode = ErrorResponse["errorCode"] | "UNEXPECTED_RESPONSE";
 
@@ -74,8 +77,12 @@ export function isVerdict(failure: unknown): failure is ApiError {
   );
 }
 
-/** Whether the API answered that it cannot handle a request now, for want of the storage or of patience. */
+/**
+ * Whether nothing handled the request: the API cannot now, for want of the storage or of patience, or it is too large
+ * for the API or a proxy.
+ */
 export function isTurnedAway(error: unknown): boolean {
+  if (error instanceof ApiError && error.status === PAYLOAD_TOO_LARGE) return true;
   return isRefusal(error, "SERVICE_UNAVAILABLE") || isRefusal(error, "RATE_LIMITED");
 }
 

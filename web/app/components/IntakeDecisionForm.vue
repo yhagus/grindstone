@@ -35,9 +35,13 @@ const isQuestion = computed(() => props.kind === "needs_information");
 const isMessageNeeded = computed(() => isQuestion.value || props.kind === "rejected");
 const texts = computed(() => {
   const { decision } = messages.value;
-  if (isQuestion.value) return { label: decision.question, hint: decision.questionHint };
+  const { isAnonymous } = props.request;
+  if (isQuestion.value) {
+    const hint = isAnonymous ? decision.questionHintAnonymous : decision.questionHint;
+    return { label: decision.question, hint };
+  }
   const label = isMessageNeeded.value ? decision.reason : decision.reasonOptional;
-  return { label, hint: decision.reasonHint };
+  return { label, hint: isAnonymous ? decision.reasonHintAnonymous : decision.reasonHint };
 });
 const sendLabel = computed(() => {
   const { send } = messages.value.decision;

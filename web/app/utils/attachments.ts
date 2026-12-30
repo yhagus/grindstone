@@ -6,6 +6,10 @@ export type Attachment = components["schemas"]["v1AttachmentView"];
 /** What the next file has to respect. */
 export type AttachmentLimits = components["schemas"]["AttachmentsLimits"];
 
+/** The same where nobody says how much room is left. */
+export type FileLimits = Omit<AttachmentLimits, "availableBytes"> &
+  Partial<Pick<AttachmentLimits, "availableBytes">>;
+
 /** Why a file cannot be attached, as far as this is known without asking the API. */
 export type FileRefusal =
   | { kind: "type" | "empty" | "name" }
@@ -43,13 +47,13 @@ const FILE_EXTENSIONS: Partial<Record<string, readonly [string, ...string[]]>> =
 };
 
 /** Checks a file before any request. `availableBytes` of `limits` leaves out what is on its way. */
-export function checkFile(file: File, limits: AttachmentLimits): FileCheck {
+export function checkFile(file: File, limits: FileLimits): FileCheck {
   const contentType = findContentType(file, limits.allowedTypes);
   if (!contentType) return { refusal: { kind: "type" } };
   if (file.size === 0) return { refusal: { kind: "empty" } };
   if (file.size > limits.maxFileBytes)
     return { refusal: { kind: "size", limit: limits.maxFileBytes } };
-  if (file.size > limits.availableBytes)
+  if (limits.availableBytes !== undefined && file.size > limits.availableBytes)
     return { refusal: { kind: "room", limit: limits.availableBytes } };
   // The API counts characters, not UTF-16 units.
   if ([...file.name].length > LONGEST_NAME) return { refusal: { kind: "name" } };

@@ -23,6 +23,7 @@ export const intakeMessages = defineMessages({
     titleOf: (project: string) => `Intake of ${project}`,
     back: "Back to the intake",
     deletedPerson: "Deleted user",
+    anonymous: "Anonymous",
     notPermitted:
       "You do not have permission to submit or review requests in this project. Ask somebody who manages its roles for access.",
     states: { waiting: "Waiting for files" },
@@ -76,6 +77,8 @@ export const intakeMessages = defineMessages({
     request: {
       loading: "Loading the request",
       author: "Submitted by",
+      anonymousDetail:
+        "Somebody sent this without an account, through the public link of the form. They hear nothing of what happens here and cannot answer.",
       submittedAt: "Submitted on",
       form: "Form",
       destination: "Intended for",
@@ -207,6 +210,7 @@ export const intakeMessages = defineMessages({
     titleOf: (project) => `Permintaan masuk ${project}`,
     back: "Kembali ke permintaan masuk",
     deletedPerson: "Pengguna yang dihapus",
+    anonymous: "Anonim",
     notPermitted:
       "Anda tidak memiliki izin untuk mengirim atau meninjau permintaan di proyek ini. Minta akses kepada orang yang mengelola perannya.",
     states: { waiting: "Menunggu berkas" },
@@ -262,6 +266,8 @@ export const intakeMessages = defineMessages({
     request: {
       loading: "Memuat permintaan",
       author: "Dikirim oleh",
+      anonymousDetail:
+        "Seseorang mengirim ini tanpa akun, melalui tautan publik formulir. Orang itu tidak diberi tahu apa pun yang terjadi di sini dan tidak dapat menjawab.",
       submittedAt: "Dikirim pada",
       form: "Formulir",
       destination: "Ditujukan untuk",

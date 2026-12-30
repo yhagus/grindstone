@@ -86,9 +86,13 @@ export const triageMessages = defineMessages({
       question: "Question",
       questionHint:
         "The author of the request gets this question and answers it in the discussion.",
+      questionHintAnonymous:
+        "Nobody gets this question, because the request came without an account. It stays in the discussion for the team.",
       reason: "Reason",
       reasonOptional: "Reason (optional)",
       reasonHint: "The author of the request sees this reason in the history.",
+      reasonHintAnonymous:
+        "Only the team sees this reason in the history. Whoever sent the request without an account does not hear of it.",
       questionMissing: "Enter a question.",
       reasonMissing: "Enter a reason.",
       tooLong: "Use at most 20,000 characters.",
@@ -123,6 +127,8 @@ export const triageMessages = defineMessages({
     acceptance: {
       detail:
         "This creates one work item. The request keeps its answers, files and discussion, and its author sees that it is accepted.",
+      detailAnonymous:
+        "This creates one work item. The request keeps its answers, files and discussion. Whoever sent it without an account does not hear of it.",
       list: "List",
       chooseList: "Choose a list",
       noList:
@@ -155,6 +161,8 @@ export const triageMessages = defineMessages({
       answer: "Your answer",
       asksYou: "The team needs information from you. Your answer sends the request back to them.",
       reviewerHint: "The author of the request reads this too.",
+      anonymousHint:
+        "Only the team reads this, because the request came without an account and nobody can answer it.",
       authorHint: "The team that reviews the request reads this.",
       missing: "Enter a message.",
       send: "Send message",
@@ -239,9 +247,13 @@ export const triageMessages = defineMessages({
     decision: {
       question: "Pertanyaan",
       questionHint: "Pengirim permintaan menerima pertanyaan ini dan menjawabnya di diskusi.",
+      questionHintAnonymous:
+        "Tidak ada yang menerima pertanyaan ini, karena permintaannya dikirim tanpa akun. Pertanyaan ini tersimpan di diskusi untuk tim.",
       reason: "Alasan",
       reasonOptional: "Alasan (opsional)",
       reasonHint: "Pengirim permintaan melihat alasan ini di riwayat.",
+      reasonHintAnonymous:
+        "Hanya tim yang melihat alasan ini di riwayat. Orang yang mengirim permintaan tanpa akun tidak diberi tahu.",
       questionMissing: "Masukkan pertanyaan.",
       reasonMissing: "Masukkan alasan.",
       tooLong: "Gunakan paling banyak 20.000 karakter.",
@@ -275,6 +287,8 @@ export const triageMessages = defineMessages({
     acceptance: {
       detail:
         "Ini membuat satu item kerja. Jawaban, berkas, dan diskusi permintaan tetap ada, dan pengirimnya melihat bahwa permintaannya diterima.",
+      detailAnonymous:
+        "Ini membuat satu item kerja. Jawaban, berkas, dan diskusi permintaan tetap ada. Orang yang mengirimnya tanpa akun tidak diberi tahu.",
       list: "Daftar",
       chooseList: "Pilih daftar",
       noList:
@@ -307,6 +321,8 @@ export const triageMessages = defineMessages({
       asksYou:
         "Tim memerlukan informasi dari Anda. Jawaban Anda mengembalikan permintaan ini kepada mereka.",
       reviewerHint: "Pengirim permintaan juga membaca ini.",
+      anonymousHint:
+        "Hanya tim yang membaca ini, karena permintaannya dikirim tanpa akun dan tidak ada yang dapat menjawabnya.",
       authorHint: "Tim yang meninjau permintaan membaca ini.",
       missing: "Masukkan pesan.",
       send: "Kirim pesan",

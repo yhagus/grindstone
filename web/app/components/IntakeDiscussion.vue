@@ -39,6 +39,11 @@ watch(body, (typed) => {
 const isAnswer = computed(
   () => props.isAuthor && props.request.status.kind === "needs_information",
 );
+const hint = computed(() => {
+  const { authorHint, anonymousHint, reviewerHint } = messages.value.discussion;
+  if (props.isAuthor) return authorHint;
+  return props.request.isAnonymous ? anonymousHint : reviewerHint;
+});
 const isTooLong = computed(() => countCharacters(body.value) > MOST_INTAKE_MESSAGE_CHARACTERS);
 const bodyError = computed(() => {
   if (isTooLong.value) return messages.value.decision.tooLong;
@@ -118,7 +123,7 @@ function nameAuthor({ author }: IntakeMessage): string {
         v-model="body"
         name="message"
         :label="isAnswer ? messages.discussion.answer : messages.discussion.ownMessage"
-        :hint="isAuthor ? messages.discussion.authorHint : messages.discussion.reviewerHint"
+        :hint="hint"
         :error="bodyError"
       />
       <Button

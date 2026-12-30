@@ -3,7 +3,9 @@ import { Archive } from "@lucide/vue";
 
 import type { components } from "~/generated/api";
 import { commonMessages } from "~/messages/common";
+import { formPublicationMessages } from "~/messages/formPublication";
 import { intakeMessages } from "~/messages/intake";
+import { publicationMessages } from "~/messages/publications";
 
 const props = defineProps<{
   workspace: components["schemas"]["v1WorkspaceView"];
@@ -12,6 +14,9 @@ const props = defineProps<{
 
 const messages = useMessages(intakeMessages);
 const common = useMessages(commonMessages);
+const publicationTexts = useMessages(publicationMessages);
+const formPublicationTexts = useMessages(formPublicationMessages);
+const { showDialog } = useFrameDialogs();
 const { formatDate } = useDates();
 const { describeIntakeRefusal } = useIntakeRefusals();
 const hasUnsavedEdits = collectUnsavedEdits();
@@ -22,7 +27,14 @@ useHead({ title: () => form.value?.name });
 
 const intakePath = computed(() => toIntakePath(props.workspace.slug, props.project));
 const canManage = computed(() => props.project.permissions.includes("intake.manage"));
+const canOpen = computed(() => mayOpenIntakeForms(props.project.permissions));
 const canChange = computed(() => canManage.value && !props.project.archivedAt);
+
+/** Whether to ask before the form is archived, because that also closes its public link. */
+const archiveQuestion = computed(() => {
+  if (!form.value?.publication.isOpen) return undefined;
+  return formPublicationTexts.value.archiveQuestion(form.value.name);
+});
 
 const heading = useTemplateRef("heading");
 /** What the user did last with the form, to be read out. */
@@ -51,9 +63,9 @@ async function setArchived(isArchived: boolean): Promise<void> {
 
 <template>
   <IntakeUnavailable
-    v-if="isUnavailable || !canManage"
-    :title="canManage ? messages.unavailable.form : messages.forms.title"
-    :detail="canManage ? messages.unavailable.detail : messages.forms.notPermitted"
+    v-if="isUnavailable || !canOpen"
+    :title="canOpen ? messages.unavailable.form : messages.forms.title"
+    :detail="canOpen ? messages.unavailable.detail : messages.forms.notPermitted"
     :intake-path="intakePath"
   />
   <LoadFailure v-else-if="failure" :error="failure" @retry="reload" />
@@ -69,6 +81,7 @@ async function setArchived(isArchived: boolean): Promise<void> {
       >
         {{ form.name }}
       </h1>
+      <PublicationBadge :state="form.publication" @open="showDialog('intake-form')" />
       <p role="status" :class="notice ? 'text-sm wrap-anywhere' : 'sr-only'">{{ notice }}</p>
       <!-- It belongs to the page. Only what happens while it is open is an alert. -->
       <Alert v-if="form.archivedAt" role="note">
@@ -88,13 +101,27 @@ async function setArchived(isArchived: boolean): Promise<void> {
           />
         </AlertDescription>
       </Alert>
-      <RowAction
-        v-else-if="canChange"
-        :label="messages.archive.submit"
-        :subject="form.name"
-        :run="() => setArchived(true)"
-        :explain="describeIntakeRefusal"
-      />
+      <p v-if="!canManage" class="text-sm">{{ formPublicationTexts.onlyPublishing }}</p>
+      <div class="flex flex-wrap items-start gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          class="touch-target"
+          aria-haspopup="dialog"
+          @click="showDialog('intake-form')"
+        >
+          {{ publicationTexts.action }}
+        </Button>
+        <RowAction
+          v-if="canChange && !form.archivedAt"
+          :label="messages.archive.submit"
+          :subject="form.name"
+          :question="archiveQuestion"
+          :run="() => setArchived(true)"
+          :explain="describeIntakeRefusal"
+        />
+      </div>
     </div>
     <!-- An open edit stays when somebody else archives the form, so that nobody loses what they typed. -->
     <IntakeFormEditor
@@ -105,6 +132,13 @@ async function setArchived(isArchived: boolean): Promise<void> {
       :change="change"
       :load="load"
       :show="show"
+      @access-chosen="showDialog('intake-form')"
+    />
+    <IntakeFormPublicationDialog
+      :workspace-id="workspace.id"
+      :project="project"
+      :form="form"
+      :is-edited="hasUnsavedEdits"
     />
     <LeaveConfirmation :is-edited="hasUnsavedEdits" :detail="common.leave.unsaved" />
   </div>

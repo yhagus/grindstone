@@ -58,6 +58,7 @@ const problem = computed(() => {
     <AttachmentPanel
       :attachments="attachments"
       :reload-owner="reload"
+      :unnamed-person="request.isAnonymous ? messages.anonymous : undefined"
       @waiting="waitingCount = $event"
     />
     <form v-if="!isSubmitted" class="space-y-4" novalidate @submit.prevent="handOver">

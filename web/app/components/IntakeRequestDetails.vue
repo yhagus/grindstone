@@ -16,6 +16,10 @@ const messages = useMessages(intakeMessages);
 const triageTexts = useMessages(triageMessages);
 const { formatDateTime } = useDates();
 
+const author = computed(() => {
+  const { anonymous, deletedPerson } = messages.value;
+  return props.request.isAnonymous ? anonymous : (props.request.submittedBy?.name ?? deletedPerson);
+});
 const destination = computed(() => {
   const { destination: list } = props.request;
   const { closedDestination, deletedDestination } = messages.value.request;
@@ -59,7 +63,7 @@ const rows = computed(() => {
 <template>
   <dl class="grid max-w-xl gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
     <dt class="text-muted-foreground max-sm:-mb-2">{{ messages.request.author }}</dt>
-    <dd class="wrap-anywhere">{{ request.submittedBy?.name ?? messages.deletedPerson }}</dd>
+    <dd class="wrap-anywhere">{{ author }}</dd>
     <template v-if="request.submittedAt">
       <dt class="text-muted-foreground max-sm:-mb-2">{{ messages.request.submittedAt }}</dt>
       <dd>

@@ -9,10 +9,11 @@ import (
 )
 
 type fileExport struct {
-	ID, Format, State, Failure string
-	SizeBytes                  int
-	CreatedAt, ExpiresAt       time.Time
-	GeneratedAt                *time.Time
+	ID, Format, State, Failure                  string
+	ReportID, DashboardID, WidgetID, ScheduleID string
+	SizeBytes                                   int
+	CreatedAt, ExpiresAt                        time.Time
+	GeneratedAt                                 *time.Time
 }
 
 type exportRoute struct{ base, path, token string }

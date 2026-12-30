@@ -534,8 +534,11 @@ var (
 		"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text, "project": *timesheetProjectView, "seconds": integer, "recordedSeconds": integer,
 			"estimate?": *object(map[string]shape{"label": text, "unit?": estimationUnit, "seconds?": integer, "differenceSeconds?": integer})})),
 	})
-	fileExportView = object(map[string]shape{
-		"id": id, "format": oneOf("csv", "xlsx", "json"), "state": oneOf("pending", "ready", "failed"), "failure?": oneOf("TOO_LARGE", "ACCESS_LOST", "GENERATION_FAILED"),
+	reportFrequency    = oneOf("daily", "weekly")
+	reportWeekday      = oneOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+	reportScheduleView = object(map[string]shape{"id": id, "reportId?": id, "widgetId?": id, "dashboardId?": id, "format": timesheetFormat, "frequency": reportFrequency, "weekday?": reportWeekday, "timeOfDay": text, "timeZone": text, "paused": boolean, "nextAt?": instant})
+	fileExportView     = object(map[string]shape{
+		"id": id, "format": oneOf("csv", "xlsx", "json", "pdf"), "scheduleId?": id, "reportId?": id, "widgetId?": id, "dashboardId?": id, "state": oneOf("pending", "ready", "failed"), "failure?": oneOf("TOO_LARGE", "ACCESS_LOST", "GENERATION_FAILED"),
 		"sizeBytes?": integer, "generatedAt?": instant, "createdAt": instant, "expiresAt": instant,
 	})
 	timesheetExportView = object(map[string]shape{
@@ -1384,7 +1387,16 @@ var operations = map[string]operation{
 	"WorkItemTemplateService_DeleteWorkItemTemplate": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}", status: 204},
 	"TimesheetService_GetTimesheet": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/timesheet", status: 200, reply: timesheetView,
 		query: map[string]shape{"from": text, "to": text, "projectId": id, "personId": id, "timeZone": text}},
-	"FileExportService_ListAuditExports": {method: "GET", path: "/api/v1/audit-exports", status: 200, reply: new(arrayOf(*fileExportView))},
+	"FileExportService_ListReportSchedules": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/report-schedules", status: 200, reply: object(map[string]shape{"schedules": arrayOf(*reportScheduleView)})},
+	"FileExportService_CreateReportSchedule": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/report-schedules", status: 201, reply: reportScheduleView,
+		request: object(map[string]shape{"format": timesheetFormat, "reportId?": id, "dashboardId?": id, "widgetId?": id, "frequency": reportFrequency, "weekday?": reportWeekday, "timeOfDay": text, "timeZone?": text})},
+	"FileExportService_UpdateReportSchedule": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/report-schedules/{scheduleId}", status: 200, request: object(map[string]shape{"paused": boolean}), reply: reportScheduleView},
+	"FileExportService_DeleteReportSchedule": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/report-schedules/{scheduleId}", status: 204},
+	"FileExportService_ListReportExports":    {method: "GET", path: "/api/v1/workspaces/{workspaceId}/report-exports", status: 200, reply: new(arrayOf(*fileExportView))},
+	"FileExportService_CreateReportExport": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/report-exports", status: 201, reply: fileExportView,
+		request: object(map[string]shape{"format": timesheetFormat, "reportId?": id, "dashboardId?": id, "widgetId?": id})},
+	"FileExportService_CreateReportDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/report-exports/{exportId}/download-link", status: 200, reply: attachmentDownload},
+	"FileExportService_ListAuditExports":         {method: "GET", path: "/api/v1/audit-exports", status: 200, reply: new(arrayOf(*fileExportView))},
 	"FileExportService_CreateAuditExport": {method: "POST", path: "/api/v1/audit-exports", status: 201, reply: fileExportView,
 		request: object(map[string]shape{"format": oneOf("csv", "json"), "from?": text, "to?": text})},
 	"FileExportService_CreateAuditDownloadLink": {method: "POST", path: "/api/v1/audit-exports/{exportId}/download-link", status: 200, reply: attachmentDownload},
@@ -2333,6 +2345,18 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "ReportingDashboardService_ReplaceDashboard", request{token: owner, params: dashboardID, body: `{"name":"Review","scope":"project","projectId":"` + januaryID[1] + `","widgets":[],"revision":1}`})
 	c.fail(t, "ReportingDashboardService_ReplaceDashboard", request{token: owner, params: dashboardID, body: `{"name":"Editing","scope":"workspace","widgets":[],"revision":1}`}, 409, "DASHBOARD_CHANGED")
 	c.ok(t, "ReportingDashboardService_DeleteDashboard", request{token: owner, params: dashboardID})
+	c.fail(t, "FileExportService_CreateReportExport", request{token: owner, params: workspaceID, body: `{"format":"json","reportId":"` + reportID[1] + `"}`}, 400, "VALIDATION_FAILED", "format")
+	reportFile, _ := c.ok(t, "FileExportService_CreateReportExport", request{token: owner, params: workspaceID, body: `{"format":"csv","reportId":"` + reportID[1] + `"}`})
+	support.Poll(t, generationLimit, "the saved report", func() bool {
+		history, _ := c.ok(t, "FileExportService_ListReportExports", request{token: owner, params: workspaceID})
+		return field(t, history.([]any)[0], "state") == "ready"
+	})
+	c.ok(t, "FileExportService_CreateReportDownloadLink", request{token: owner, params: []string{workspaceID[0], field(t, reportFile, "id")}})
+	scheduled, _ := c.ok(t, "FileExportService_CreateReportSchedule", request{token: owner, params: workspaceID, body: `{"format":"xlsx","frequency":"daily","timeOfDay":"10:30","reportId":"` + reportID[1] + `"}`})
+	c.ok(t, "FileExportService_ListReportSchedules", request{token: owner, params: workspaceID})
+	reportScheduleID := []string{workspaceID[0], field(t, scheduled, "id")}
+	c.ok(t, "FileExportService_UpdateReportSchedule", request{token: owner, params: reportScheduleID, body: `{"paused":true}`})
+	c.ok(t, "FileExportService_DeleteReportSchedule", request{token: owner, params: reportScheduleID})
 	c.ok(t, "AnalyticsService_DeleteReport", request{token: owner, params: reportID})
 	c.fail(t, "AnalyticsService_RunAnalytics", request{token: owner, params: workspaceID, body: `{"measure":"unknown"}`}, 400, "VALIDATION_FAILED", "measure")
 	c.fail(t, "CycleService_StartCycle", request{token: owner, params: januaryID}, 409, "CYCLE_NOT_PLANNED")

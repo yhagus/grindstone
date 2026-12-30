@@ -3,6 +3,7 @@ import { analyticsMessages } from "~/messages/analytics";
 
 const props = defineProps<{
   workspaceId: string;
+  canExport: boolean;
   workspaceSlug: string;
   reportId: string;
   projects: Record<string, string>;
@@ -58,6 +59,12 @@ const details = computed(() => {
       <span class="rounded-md bg-muted px-2 py-1 text-xs font-medium">{{
         messages.formats[view.report.presentation]
       }}</span>
+      <ReportExportDialog
+        v-if="canExport"
+        :workspace-id="workspaceId"
+        :name="view.report.name"
+        :report="{ reportId }"
+      />
     </div>
     <WorkItemFilterSummary
       v-if="filter"

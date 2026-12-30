@@ -50,13 +50,22 @@ const exportHistory = "user_id = ? AND kind = ? AND workspace_id IS NOT DISTINCT
 
 func (s *Store) FileExports(ctx context.Context, scope biz.ExportScope, now time.Time) ([]biz.FileExport, error) {
 	var rows []fileExport
-	err := s.db.WithContext(ctx).Omit("definition").Where(exportHistory, scope.UserID, scope.Kind, nullable(scope.WorkspaceID)).Where("expires_at > ?", now).Order("id DESC").Find(&rows).Error
+	db := s.db.WithContext(ctx)
+	if scope.Kind != biz.ReportFiles {
+		db = db.Omit("definition")
+	}
+	err := db.Where(exportHistory, scope.UserID, scope.Kind, nullable(scope.WorkspaceID)).Where("expires_at > ?", now).Order("id DESC").Find(&rows).Error
 	if err != nil {
 		return nil, err
 	}
 	out := make([]biz.FileExport, len(rows))
 	for i, row := range rows {
 		out[i] = row.entity()
+		if scope.Kind == biz.ReportFiles {
+			if err := json.Unmarshal([]byte(row.Definition), &out[i].Definition); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return out, nil
 }
@@ -75,13 +84,17 @@ func (s *Store) FileExport(ctx context.Context, id string) (biz.FileExport, erro
 	return e, err
 }
 
-func (s *Store) ExportContents(ctx context.Context, id string) ([]biz.ExportedItem, error) {
+func (s *Store) ExportContents(ctx context.Context, e biz.FileExport) (biz.ExportManifest, error) {
 	var row struct{ Manifest string }
-	if err := s.db.WithContext(ctx).Table("file_export_contents").Where("export_id = ?", id).Take(&row).Error; err != nil {
-		return nil, err
+	if err := s.db.WithContext(ctx).Table("file_export_contents").Where("export_id = ?", e.ID).Take(&row).Error; err != nil {
+		return biz.ExportManifest{}, err
 	}
-	var contents []biz.ExportedItem
-	err := json.Unmarshal([]byte(row.Manifest), &contents)
+	var contents biz.ExportManifest
+	var target any = &contents.Items
+	if e.Kind == biz.ReportFiles {
+		target = &contents.ReportDigest
+	}
+	err := json.Unmarshal([]byte(row.Manifest), target)
 	return contents, err
 }
 
@@ -97,8 +110,14 @@ func (w fileExportWriter) InsertFileExport(ctx context.Context, e biz.FileExport
 	return db.Exec("DELETE FROM file_exports WHERE id IN (SELECT id FROM file_exports WHERE "+exportHistory+" ORDER BY id DESC OFFSET ?)", e.UserID, e.Kind, nullable(e.WorkspaceID), keep).Error
 }
 
-func (s *Store) CompleteFileExport(ctx context.Context, e biz.FileExport, contents []biz.ExportedItem) (bool, error) {
-	manifest, err := json.Marshal(contents)
+func (s *Store) CompleteFileExport(ctx context.Context, e biz.FileExport, contents biz.ExportManifest) (bool, error) {
+	// Existing work item manifests are JSON arrays. A report stores only the
+	// fingerprint of its visible result, never a second copy of the data.
+	var evidence any = contents.Items
+	if e.Kind == biz.ReportFiles {
+		evidence = contents.ReportDigest
+	}
+	manifest, err := json.Marshal(evidence)
 	if err != nil {
 		return false, err
 	}
@@ -115,8 +134,16 @@ func (s *Store) CompleteFileExport(ctx context.Context, e biz.FileExport, conten
 	return completed && err == nil, err
 }
 
-func (s *Store) FailFileExport(ctx context.Context, id string, failure biz.ExportFailure) error {
-	return s.db.WithContext(ctx).Exec("UPDATE file_exports SET state='failed',failure=? WHERE id=? AND state='pending'", failure, id).Error
+// Only the worker that settled the pending request can pause its schedule.
+// A lost permission must not fill the owner's history with daily failures.
+func (s *Store) FailFileExport(ctx context.Context, e biz.FileExport, failure biz.ExportFailure) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		failed := tx.Exec("UPDATE file_exports SET state='failed',failure=? WHERE id=? AND state='pending'", failure, e.ID)
+		if failed.Error != nil || failed.RowsAffected == 0 || failure != biz.ExportAccessLost || e.Definition.ScheduleID == "" {
+			return failed.Error
+		}
+		return tx.Exec("UPDATE report_schedules SET next_at = NULL WHERE workspace_id = ? AND user_id = ? AND id = ?", e.WorkspaceID, e.UserID, e.Definition.ScheduleID).Error
+	})
 }
 
 // ExpiredExports includes pending and failed exports that have no object.

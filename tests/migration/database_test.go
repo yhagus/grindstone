@@ -139,6 +139,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("occurrences", testOccurrences)
 	t.Run("timesheets", testTimesheets)
 	t.Run("file exports", testFileExports)
+	t.Run("report exports", testReportExports)
 	t.Run("saved views", testSavedViews)
 	t.Run("workspace search", testWorkspaceSearch)
 	t.Run("automation rules", testAutomationRules)

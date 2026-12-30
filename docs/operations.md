@@ -344,8 +344,24 @@ configs/config.yaml.
 An event gets five attempts, 10s apart and doubling. An attempt whose worker
 crashed counts too, and its event is due again after five minutes. An event
 that gives up ends in the state `failed` with a reason in `last_error`, and the
-worker logs `outbox event failed`. Finished events lose their content at once
-and are deleted after seven days.
+worker logs `outbox event failed`. In **Administrator → Background Jobs**,
+filter by state and expand a job to see delivery attempts. A scheduled event
+waits for its next delivery time. A pending event awaits handoff or pickup.
+Processing means a worker holds the claim. A lost claim's duration runs to the
+time another worker recovered it. History starts at migration 62.
+
+Cancel a pending job only before its first claim. Jobs with separate run
+records such as automations, webhooks and exports must finish through their
+own handlers and cannot be cancelled here. Resolve the cause of a
+failure before retrying. The dashboard offers one new series of attempts for
+exhausted inbox notifications, which use the same event ID to prevent duplicates.
+Only those retryable failures keep their encrypted inputs. Other terminal jobs
+erase their inputs at once. The dispatcher removes finished jobs and their
+history after seven days. Mail and external deliveries can be ambiguous after
+a crash and have no manual retry here. Use the subscription for webhook redelivery.
+
+The dashboard covers durable outbox events. For periodic housekeeping such as
+storage sweeps and page upkeep, see the worker logs and job metrics below.
 
 [Outgoing webhooks](api.md#outgoing-webhooks) need no additional service.
 A worker transfers committed `webhook_events` into the outbox, one job per

@@ -451,6 +451,21 @@ identities, so a disabled Administrator does not regain them. The former schema
 cannot disable an account, so users with both identities disabled can sign in
 again, without those roles.
 
+#### Background jobs
+
+With an active Administrator identity and `settings:read`, `GET /api/v1/jobs`
+lists 25 durable outbox jobs per page, newest first. Use `page` from 1 and
+optionally filter by `state` (`scheduled`, `pending`, `processing`, `completed`,
+`failed`, `expired` or `cancelled`). Counts cover all retained jobs. Absent
+states count as zero. Attempt results are safe codes, with the start time,
+duration in milliseconds and a marker for the first manually retried attempt.
+
+With `settings:update`, send `{"action":"cancel"}` or `{"action":"retry"}`
+to `POST /api/v1/jobs/{id}` when `canCancel` or `canRetry` allows it.
+The response gives the resulting state. The server checks eligibility again
+on write. A stale or ineligible action returns 409 `JOB_CHANGED`.
+See [background processing](operations.md#background-processing) for retention and eligibility.
+
 #### Managing identities and sessions
 
 An Administrator manages other users with these operations. A Staff session gets

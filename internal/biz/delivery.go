@@ -52,8 +52,7 @@ type OutboxClaim struct {
 	Now, Until time.Time
 }
 
-// OutboxFinish records the outcome of a claimed attempt. Every state but
-// OutboxPending erases the payload. A pending outcome retries at RetryAt.
+// OutboxFinish records the outcome of a claimed attempt. A pending outcome retries at RetryAt.
 type OutboxFinish struct {
 	State   OutboxState
 	RetryAt time.Time
@@ -61,7 +60,9 @@ type OutboxFinish struct {
 	Error string
 	// ReturnAttempt takes back the attempt the claim counted.
 	ReturnAttempt bool
-	At            time.Time
+	// KeepPayload preserves encrypted inputs for one safe manual retry.
+	KeepPayload bool
+	At          time.Time
 }
 
 // OutboxRepo persists outbox delivery state. Implementations must make
@@ -193,6 +194,8 @@ type OutboxWorker struct {
 	Outbox *Outbox
 	// Handlers holds the consumer of each event kind.
 	Handlers map[string]OutboxHandler
+	// Retryable contains handlers that deduplicate on the event ID and leave no terminal failure to undo.
+	Retryable map[string]OutboxHandler
 	// GiveUps holds, for the kinds that need one, what records the failure of an event once no
 	// attempt is left, even when the last worker was killed. The event ends only after it
 	// succeeded. Optional.
@@ -306,5 +309,5 @@ func (w *OutboxWorker) giveUp(ctx context.Context, e OutboxEvent) OutboxFinish {
 			return OutboxFinish{State: OutboxPending, Error: "attempts_exhausted", RetryAt: time.Now().UTC().Add(FirstRetryDelay << (MaxDeliveryAttempts - 1))}
 		}
 	}
-	return OutboxFinish{State: OutboxFailed, Error: "attempts_exhausted"}
+	return OutboxFinish{State: OutboxFailed, Error: "attempts_exhausted", KeepPayload: w.Retryable[e.Kind] != nil}
 }

@@ -1,5 +1,6 @@
 import {
   Building2,
+  ListChecks,
   FileDown,
   Fingerprint,
   Globe,
@@ -110,6 +111,13 @@ export const ADMINISTRATION_SECTIONS: DestinationSection[] = [
         label: defineMessages({ en: "Storage", id: "Penyimpanan" }),
         icon: HardDrive,
         visibleTo: "storage:read",
+      },
+      {
+        id: "jobs",
+        path: "/admin/jobs",
+        label: defineMessages({ en: "Background Jobs", id: "Tugas Latar Belakang" }),
+        icon: ListChecks,
+        visibleTo: "settings:read",
       },
       {
         id: "audit-exports",

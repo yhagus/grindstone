@@ -341,7 +341,7 @@ func describe(err error) problem {
 		p.Status, p.Message = 403, "Forbidden"
 	case biz.NotFound:
 		p.Status, p.Message = 404, "Not found"
-	case biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.LastAdministrator, biz.RoleProtected,
+	case biz.JobChanged, biz.EmailTaken, biz.RoleNameTaken, biz.CannotDeleteSelf, biz.LastAdministrator, biz.RoleProtected,
 		biz.RegistrationModeUnavailable, biz.SignInProviderRequired, biz.InvitationUnavailable, biz.PushUnavailable,
 		biz.WorkspaceChanged, biz.WorkspaceOwnerIneligible, biz.WorkspaceSlugReserved, biz.WorkspaceSlugTaken,
 		biz.WorkspaceOwnerProtected, biz.WorkspaceMemberExists, biz.WorkspaceInvitationClosed,

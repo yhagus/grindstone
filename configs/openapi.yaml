@@ -2618,6 +2618,16 @@ openapiOptions:
       option: {jsonSchema: {required: [sidebarWidth, collapsed, collapsedGroups, hiddenSections, sectionOrder, favorites, expandedBranches]}}
     - message: api.workspace.v1.Favorite
       option: {jsonSchema: {required: [type, id]}}
+    - message: api.settings.v1.ListJobsResponse
+      option: {jsonSchema: {required: [counts, items, hasMore]}}
+    - message: api.settings.v1.JobView
+      option: {jsonSchema: {required: [id, kind, state, createdAt, updatedAt, availableAt, canCancel, canRetry, attempts, outcome]}}
+    - message: api.settings.v1.JobAttempt
+      option: {jsonSchema: {required: [startedAt, durationMs, result, manual]}}
+    - message: api.settings.v1.ChangeJobRequest
+      option: {jsonSchema: {required: [action]}}
+    - message: api.settings.v1.ChangeJobResponse
+      option: {jsonSchema: {required: [state]}}
     - message: api.settings.v1.AdmissionSettings
       option: {jsonSchema: {required: [registrationMode, approvedDomains, localSignInEnabled]}}
     - message: api.settings.v1.PublicSharing
@@ -4087,6 +4097,14 @@ openapiOptions:
       option: {format: uuid}
     - field: api.public.v1.ReadPublicPageResponse.Attachment.size_bytes
       option: {type: [INTEGER], format: int64}
+    - field: api.settings.v1.JobView.state
+      option: {enum: [pending, scheduled, processing, completed, failed, expired, cancelled]}
+    - field: api.settings.v1.ChangeJobRequest.id
+      option: {format: uuid}
+    - field: api.settings.v1.ChangeJobRequest.action
+      option: {enum: [retry, cancel]}
+    - field: api.settings.v1.JobView.id
+      option: {format: uuid}
     - field: api.settings.v1.PublicSharing.publication_count
       option: {description: "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view whose filter names an option that is gone."}
     - field: api.workspace.v1.PageView.permissions

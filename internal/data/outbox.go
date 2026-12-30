@@ -107,6 +107,8 @@ func (s *Store) FinishOutboxEvent(ctx context.Context, id, token string, f biz.O
 	}
 	if f.State == biz.OutboxPending {
 		changes["available_at"] = f.RetryAt
+	} else if f.KeepPayload {
+		changes["payload"] = gorm.Expr("CASE WHEN retried_at IS NULL THEN payload END")
 	} else {
 		changes["payload"] = nil
 	}

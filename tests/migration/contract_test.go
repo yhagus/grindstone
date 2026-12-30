@@ -765,7 +765,7 @@ var (
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
 			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS", "WORK_ITEM_EDITS_REFUSED",
 			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
-			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
+			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "JOB_CHANGED", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
 		"message": text,
@@ -865,6 +865,13 @@ var operations = map[string]operation{
 	"RoleService_DeleteRole":            {method: "DELETE", path: "/api/v1/roles/{id}", status: 204},
 	"PermissionService_ListPermissions": {method: "GET", path: "/api/v1/permissions", status: 200, reply: &permissions},
 
+	"JobService_ListJobs": {method: "GET", path: "/api/v1/jobs", status: 200, query: map[string]shape{"state": text, "page": integer},
+		reply: object(map[string]shape{"counts": mapOf(integer), "hasMore": boolean, "items": arrayOf(*object(map[string]shape{
+			"id": id, "kind": text, "state": oneOf("pending", "scheduled", "processing", "completed", "failed", "expired", "cancelled"),
+			"createdAt": instant, "updatedAt": instant, "availableAt": instant, "canRetry": boolean, "canCancel": boolean, "outcome": text,
+			"attempts": arrayOf(*object(map[string]shape{"startedAt": instant, "durationMs": integer, "result": text, "manual": boolean})),
+		}))})},
+	"JobService_ChangeJob":          {method: "POST", path: "/api/v1/jobs/{id}", status: 200, request: object(map[string]shape{"action": oneOf("retry", "cancel")}), reply: object(map[string]shape{"state": text})},
 	"StorageService_GetDiagnostics": {method: "GET", path: "/api/v1/storage/diagnostics", status: 200, reply: storageDiagnostics},
 
 	"SettingsService_GetPublicSharing": {method: "GET", path: "/api/v1/settings/public-sharing", status: 200, reply: publicSharing},
@@ -2583,6 +2590,12 @@ func testResponses(t *testing.T, base, inbox string) {
 		t.Fatal(err)
 	}
 	state := support.OpenState(t, cfg)
+	job := uuid.NewString()
+	state.QueueJob(t, job)
+	c.ok(t, "JobService_ListJobs", request{token: admin, query: "?state=pending"})
+	cancelJob := request{token: admin, params: []string{job}, body: `{"action":"cancel"}`}
+	c.ok(t, "JobService_ChangeJob", cancelJob)
+	c.fail(t, "JobService_ChangeJob", cancelJob, 409, "JOB_CHANGED")
 	occurring := func(scheduleID []string) any {
 		t.Helper()
 		state.MakeOccurrenceDue(t, scheduleID[1])

@@ -115,6 +115,61 @@ func TestBackup(t *testing.T) {
 		}
 		return string(out)
 	}
+	t.Run("rotation", func(t *testing.T) {
+		local, remote := t.TempDir(), t.TempDir()
+		t.Setenv("BACKUP_DIR", local)
+		t.Setenv("BACKUP_REMOTE_DIR", remote)
+		t.Setenv("BACKUP_RETENTION", "24h")
+		first := strings.TrimSpace(check(t, "", false, "rotate"))
+		t.Run("offline verification", func(t *testing.T) {
+			t.Setenv("DB_ADDR", "offline.invalid:1")
+			t.Setenv("BACKUP_DIR", remote)
+			check(t, "objects=2", false, "verify", first)
+			parts, err := os.ReadDir(filepath.Join(remote, first))
+			if err != nil || len(parts) != 4 {
+				t.Fatalf("want only the manifest, database and two objects, got %v %v", parts, err)
+			}
+			t.Setenv("BACKUP_ENCRYPTION_KEY", "")
+			check(t, "BACKUP_ENCRYPTION_KEY", true, "verify", first)
+		})
+		second := strings.TrimSpace(check(t, "", false, "rotate"))
+		t.Setenv("BACKUP_RETENTION", "1ns")
+		retry := strings.TrimSpace(check(t, "", false, "create"))
+		t.Run("missing mount", func(t *testing.T) {
+			missing := filepath.Join(t.TempDir(), "offline")
+			t.Setenv("BACKUP_REMOTE_DIR", missing)
+			check(t, "BACKUP_REMOTE_DIR", true, "transfer", retry)
+			if _, err := os.Stat(missing); !os.IsNotExist(err) {
+				t.Fatal("created a fallback repository")
+			}
+			t.Setenv("BACKUP_REMOTE_DIR", local)
+			check(t, "BACKUP_REMOTE_DIR", true, "transfer", retry)
+		})
+		// Limit writes only in the transfer process. The PostgreSQL dump exceeds
+		// this limit, so the destination runs out of space during the copy.
+		cmd := exec.CommandContext(t.Context(), "sh", "-c", `ulimit -f 32 || exit 2; exec "$@"`, "sh", binary, "backup", "transfer", retry)
+		if out, err := cmd.CombinedOutput(); err == nil || !bytes.Contains(out, []byte("database")) {
+			t.Fatalf("expected interrupted database transfer: %v %s", err, out)
+		}
+		check(t, "verified", false, "verify", first)
+		check(t, "verified", false, "verify", second)
+		t.Run("preserved", func(t *testing.T) {
+			t.Setenv("BACKUP_DIR", remote)
+			check(t, "verified", false, "verify", first)
+			check(t, "verified", false, "verify", second)
+			if strings.Contains(check(t, first, false, "list"), retry) {
+				t.Fatal("published interrupted copy")
+			}
+		})
+		check(t, retry, false, "transfer", retry)
+		for _, dir := range []string{local, remote} {
+			t.Setenv("BACKUP_DIR", dir)
+			check(t, "verified", false, "verify", retry)
+			if listing := check(t, retry, false, "list"); strings.Count(listing, "recovery=") != 1 {
+				t.Fatalf("expected only the newly verified recovery point, got %s", listing)
+			}
+		}
+	})
 	if _, err := store.Operator.DeleteObject(t.Context(), &s3.DeleteObjectInput{Bucket: &store.Bucket, Key: &key}); err != nil {
 		t.Fatal(err)
 	}

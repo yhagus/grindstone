@@ -43,10 +43,14 @@ const details = computed(() => {
 });
 </script>
 <template>
-  <div v-if="failure" class="space-y-2">
-    <p class="text-sm text-destructive">{{ messages.unavailable }}</p>
-    <LoadFailure :error="failure" @retry="reload()" />
-  </div>
+  <p
+    v-if="isAccessRefused(failure) || isRefusal(failure, 'VALIDATION_FAILED')"
+    role="alert"
+    class="text-sm text-destructive"
+  >
+    {{ messages.unavailable }}
+  </p>
+  <LoadFailure v-else-if="failure" :error="failure" @retry="reload()" />
   <p v-else-if="!view" role="status">{{ messages.loading }}</p>
   <div v-else class="space-y-4">
     <div class="flex flex-wrap items-center gap-2 text-sm">

@@ -4,10 +4,12 @@ import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { createUser } from "./support/accounts";
 import type { Account } from "./support/accounts";
 import { chooseFiles, saveFile, textFile, TRANSFERS } from "./support/attachments";
+import { COMMAND_LANGUAGES, runCommand } from "./support/commands";
 import { findFaintParts } from "./support/contrast";
 import { changeIntakeForm, countWorkItems, createIntakeForm, readQueue } from "./support/intake";
 import type { IntakePlace } from "./support/intake";
 import { smallTargets } from "./support/navigation";
+import { savePreferences } from "./support/preferences";
 import { submitSignInForm } from "./support/signIn";
 import { createList, createWorkplace } from "./support/workItems";
 import { addMemberWith, assignRoles, readRole } from "./support/workspaceRoles";
@@ -57,6 +59,7 @@ const LANGUAGES = [
     done: "Request submitted",
     openRequest: "Open your request",
     another: "Submit another request",
+    addFiles: "Add files",
     continueToFiles: "Continue to files",
     uncertain: /^No answer arrived/,
     sendAgain: "Send again",
@@ -123,6 +126,7 @@ const LANGUAGES = [
     done: "Permintaan terkirim",
     openRequest: "Buka permintaan Anda",
     another: "Kirim permintaan lain",
+    addFiles: "Tambah berkas",
     continueToFiles: "Lanjut ke berkas",
     uncertain: /^Tidak ada jawaban/,
     sendAgain: "Kirim lagi",
@@ -224,8 +228,10 @@ for (const text of LANGUAGES) {
       await createIntakeForm(request, place, { name: "Question", listId: place.otherListId });
       const submitter = await addSubmitter(request, place);
 
-      await signInAndOpen(page, place.owner, text, `/${place.workspace.slug}/projects/ATL`);
-      await page.getByRole("main").getByRole("navigation").getByText(text.intake).click();
+      await signInAndOpen(page, place.owner, text, `/${place.workspace.slug}`);
+      const commandText = COMMAND_LANGUAGES.find(({ locale }) => locale === text.locale);
+      await runCommand(page, text.intake, commandText);
+      await expect(page).toHaveURL(place.intakePath);
       await page.getByRole("link", { name: text.forms, exact: true }).click();
       await page.getByRole("link", { name: text.createForm }).click();
       await page.getByLabel(text.name, { exact: true }).fill("Bug report");
@@ -502,24 +508,45 @@ test("stays readable in the dark theme and usable by touch on a phone", async ({
   });
   const context = await browser.newContext({
     locale: text.locale,
-    colorScheme: "dark",
     hasTouch: true,
     isMobile: true,
     viewport: { width: 390, height: 844 },
   });
   const page = await context.newPage();
+  await savePreferences(request, place.owner, { theme: "dark" });
   await signInAndOpen(page, place.owner, text, `${place.intakePath}/submit/${form.id}`);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-  for (const path of [`submit/${form.id}`, `forms/${form.id}`, "submit", "forms"]) {
-    await page.goto(`${place.intakePath}/${path}`);
-    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByRole("main").getByText("Bug report").first()).toBeVisible();
+  async function expectUsable(): Promise<void> {
+    // After a navigation, the main part has the focus, which shows no ring there.
+    await page.keyboard.press("Tab");
     expect(await smallTargets(page, "main")).toEqual([]);
     expect(await findFaintParts(page, "main")).toEqual([]);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBe(0);
+  }
+
+  await page.getByLabel(text.title, { exact: true }).fill("Sign-in fails");
+  await page.getByRole("button", { name: text.submit }).tap();
+  await expect(page.getByText(text.answerMissing)).toBeVisible();
+  await expectUsable();
+  await page.getByLabel(text.steps).fill("Open the page");
+  await page.getByLabel(text.addFiles).tap();
+  await page.getByRole("button", { name: text.continueToFiles }).tap();
+  await expect(page.getByRole("button", { name: text.choose })).toBeVisible();
+  await expectUsable();
+  await page.goto(`${place.intakePath}/forms/${form.id}`);
+  await page.getByRole("button", { name: text.edit("Steps") }).tap();
+  await expect(page.getByRole("textbox", { name: text.question, exact: true })).toBeVisible();
+  await expectUsable();
+
+  for (const path of ["submit", "forms"]) {
+    await page.goto(`${place.intakePath}/${path}`);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("main").getByText("Bug report").first()).toBeVisible();
+    await expectUsable();
   }
   await context.close();
 });

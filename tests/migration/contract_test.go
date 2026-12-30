@@ -877,6 +877,12 @@ var operations = map[string]operation{
 	"InvitationService_AcceptInvitation": {method: "POST", path: "/api/v1/auth/invitations/accept", public: true, status: 201, reply: userView,
 		request: object(map[string]shape{"token": text, "name": text, "password": text})},
 
+	"ServiceAccountService_IssueServiceAccount": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/service-accounts", status: 201,
+		request: object(map[string]shape{"name": text, "actions": arrayOf(text), "expiresAt": instant, "assignments": arrayOf(*object(map[string]shape{"scopeId": id, "roleIds": arrayOf(id)}))}), reply: object(map[string]shape{"token": *personalTokenView, "secret": text})},
+	"ServiceAccountService_ListServiceAccounts": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/service-accounts", status: 200, query: map[string]shape{"page": integer, "limit": integer},
+		reply: object(map[string]shape{"items": arrayOf(*personalTokenView), "total": integer, "page": integer, "limit": integer})},
+	"ServiceAccountService_RevokeServiceAccount": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/service-accounts/{id}", status: 204},
+
 	"PersonalTokenService_IssuePersonalToken": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/personal-tokens", status: 201,
 		request: object(map[string]shape{"name": text, "actions": arrayOf(text), "expiresAt": instant}), reply: object(map[string]shape{"token": *personalTokenView, "secret": text})},
 	"PersonalTokenService_ListPersonalTokens": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/personal-tokens", status: 200, query: map[string]shape{"page": integer, "limit": integer},
@@ -2984,6 +2990,9 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", newRole, 409, "ROLE_NAME_TAKEN")
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "grants", "name")
 	inviterID := []string{workspaceID[0], field(t, inviter, "id")}
+	machine, _ := c.ok(t, "ServiceAccountService_IssueServiceAccount", request{token: owner, params: workspaceID, body: `{"name":"Build","actions":["items.read"],"expiresAt":"2099-01-01T00:00:00Z","assignments":[{"scopeId":"` + workspaceID[0] + `","roleIds":["` + inviterID[1] + `"]}]}`})
+	c.ok(t, "ServiceAccountService_ListServiceAccounts", request{token: owner, params: workspaceID})
+	c.ok(t, "ServiceAccountService_RevokeServiceAccount", request{token: owner, params: []string{workspaceID[0], field(t, machine.(map[string]any)["token"], "id")}})
 	c.ok(t, "WorkspaceRoleService_GetWorkspaceRole", request{token: owner, params: inviterID})
 	duplicate, _ := c.ok(t, "WorkspaceRoleService_DuplicateWorkspaceRole", request{token: owner, params: inviterID, body: `{"name":"Copy"}`})
 	edit := request{token: owner, params: inviterID, body: `{"updatedAt":"` + field(t, inviter, "updatedAt") + `","description":"Invites"}`}

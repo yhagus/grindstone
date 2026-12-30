@@ -70,3 +70,30 @@ export const personalTokenMessages = defineMessages({
     workspaceId: "ID ruang kerja",
   },
 });
+
+export const serviceAccountMessages = defineMessages({
+  en: {
+    ...personalTokenMessages.en,
+    title: "Service accounts",
+    detail: (name: string) =>
+      `Choose roles and allowed actions for a tool in ${name}. It can use the API but can’t sign in to the dashboard.`,
+    name: "Account name",
+    issue: "Create service account",
+    empty: "No service accounts in this workspace.",
+    list: "Workspace service accounts",
+    roles: "Roles across the workspace",
+    denied: "You need permission to invite members to manage service accounts.",
+  },
+  id: {
+    ...personalTokenMessages.id,
+    title: "Akun layanan",
+    detail: (name: string) =>
+      `Pilih peran dan tindakan yang diizinkan untuk alat di ${name}. Alat dapat menggunakan API tetapi tidak bisa masuk ke dasbor.`,
+    name: "Nama akun",
+    issue: "Buat akun layanan",
+    empty: "Belum ada akun layanan di ruang kerja ini.",
+    list: "Akun layanan ruang kerja",
+    roles: "Peran di seluruh ruang kerja",
+    denied: "Anda perlu izin mengundang anggota untuk mengelola akun layanan.",
+  },
+});

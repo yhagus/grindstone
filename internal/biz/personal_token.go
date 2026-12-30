@@ -27,7 +27,7 @@ type CredentialActivity struct {
 type PersonalTokenRepo interface {
 	memberWorkspaceReader
 	InsertPersonalToken(context.Context, APICredential, []byte) error
-	UsePersonalToken(context.Context, []byte) (APICredential, error)
+	UsePersonalToken(context.Context, []byte, bool) (APICredential, error)
 	RevokePersonalToken(ctx context.Context, workspaceID, userID, id string) error
 	PersonalTokens(ctx context.Context, workspaceID, userID string, offset, limit int) ([]APICredential, int64, error)
 }
@@ -70,9 +70,9 @@ func (uc PersonalTokenUsecase) Revoke(ctx context.Context, workspaceID, userID, 
 
 // Authenticate accepts only a live credential. A successful authentication
 // counts as use even if the requested action is subsequently refused.
-func (uc PersonalTokenUsecase) Authenticate(ctx context.Context, secret string) (APICredential, error) {
+func (uc PersonalTokenUsecase) Authenticate(ctx context.Context, secret string, serviceAccount bool) (APICredential, error) {
 	digest := sha256.Sum256([]byte(secret))
-	return uc.Repo.UsePersonalToken(ctx, digest[:])
+	return uc.Repo.UsePersonalToken(ctx, digest[:], serviceAccount)
 }
 
 func (c APICredential) Allows(workspaceID, action string) bool {

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
+
 	"grindstone/internal/biz"
 )
 
@@ -23,14 +25,14 @@ func (s *Store) InsertPersonalToken(ctx context.Context, t biz.APICredential, di
 	return s.db.WithContext(ctx).Create(&personalToken{ID: t.ID, WorkspaceID: t.WorkspaceID, UserID: t.UserID, Name: t.Name, Actions: strings.Join(t.Actions, ","), CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt, Digest: digest}).Error
 }
 
-func (s *Store) UsePersonalToken(ctx context.Context, digest []byte) (biz.APICredential, error) {
+func (s *Store) UsePersonalToken(ctx context.Context, digest []byte, serviceAccount bool) (biz.APICredential, error) {
 	var row personalToken
 	// Use the same clock as issuance, validation and audit even when PostgreSQL runs remotely.
 	now := time.Now().UTC()
 	result := s.db.WithContext(ctx).Raw(`UPDATE personal_tokens t SET last_used_at = GREATEST(t.last_used_at, ?::timestamptz)
-    FROM user_identities i WHERE t.user_id = i.user_id AND i.identity_type = 'staff' AND i.enabled
+    FROM user_identities i JOIN users u ON u.id = i.user_id WHERE u.noninteractive = ? AND t.user_id = i.user_id AND i.identity_type = 'staff' AND i.enabled
       AND t.digest = ? AND t.revoked_at IS NULL AND t.expires_at > ?
-    RETURNING t.id, t.workspace_id, t.user_id, t.actions, t.expires_at`, now, digest, now).Scan(&row)
+    RETURNING t.id, t.workspace_id, t.user_id, t.actions, t.expires_at`, now, serviceAccount, digest, now).Scan(&row)
 	if result.Error != nil {
 		return biz.APICredential{}, result.Error
 	}
@@ -52,8 +54,16 @@ func (s *Store) RevokePersonalToken(ctx context.Context, workspaceID, userID, id
 }
 
 func (s *Store) PersonalTokens(ctx context.Context, workspaceID, userID string, offset, limit int) ([]biz.APICredential, int64, error) {
-	db := s.db.WithContext(ctx)
-	q := db.Model(&personalToken{}).Where("workspace_id=? AND user_id=?", workspaceID, userID)
+	q := s.db.WithContext(ctx).Model(&personalToken{}).Where("workspace_id=? AND user_id=?", workspaceID, userID)
+	return s.credentials(ctx, q, biz.PersonalTokenTarget, offset, limit)
+}
+
+func (s *Store) ServiceAccounts(ctx context.Context, workspaceID string, offset, limit int) ([]biz.APICredential, int64, error) {
+	q := s.db.WithContext(ctx).Model(&personalToken{}).Where("workspace_id=? AND user_id IN (SELECT id FROM users WHERE noninteractive)", workspaceID)
+	return s.credentials(ctx, q, biz.ServiceAccountTarget, offset, limit)
+}
+
+func (s *Store) credentials(ctx context.Context, q *gorm.DB, target string, offset, limit int) ([]biz.APICredential, int64, error) {
 	var count int64
 	if err := q.Count(&count).Error; err != nil {
 		return nil, 0, err
@@ -68,7 +78,7 @@ func (s *Store) PersonalTokens(ctx context.Context, workspaceID, userID string, 
 		tokens[i] = row.credential()
 		ids[i] = row.ID
 	}
-	activity, err := s.CredentialActivity(ctx, biz.PersonalTokenTarget, ids)
+	activity, err := s.CredentialActivity(ctx, target, ids)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -102,4 +112,24 @@ func (s *Store) CredentialActivity(ctx context.Context, targetType string, ids [
 		activity[event.TargetID] = append(activity[event.TargetID], biz.CredentialActivity{OccurredAt: event.OccurredAt, Operation: event.Operation, Outcome: event.Outcome})
 	}
 	return activity, nil
+}
+
+// Keep a reserved, non-deliverable address for member views. No sign-in provider,
+// password or installation roles are attached to this principal.
+func (w workspaceWriter) InsertServiceAccount(ctx context.Context, t biz.APICredential, digest []byte) error {
+	tx := w.tx.WithContext(ctx)
+	if err := tx.Exec("INSERT INTO users(id,name,email,password_digest,noninteractive) VALUES (?,?,?,'',true)", t.ID, t.Name, t.ID+"@service.invalid").Error; err != nil {
+		return err
+	}
+	if err := ensureIdentity(tx, t.ID, biz.StaffIdentity); err != nil {
+		return err
+	}
+	if _, err := w.AddMember(ctx, t.ID, t.WorkspaceID, t.ID); err != nil {
+		return err
+	}
+	return (&Store{db: tx}).InsertPersonalToken(ctx, t, digest)
+}
+
+func (w workspaceWriter) RevokeServiceAccount(ctx context.Context, workspaceID, id string) error {
+	return (&Store{db: w.tx.Where("user_id IN (SELECT id FROM users WHERE noninteractive)")}).RevokePersonalToken(ctx, workspaceID, id, id)
 }

@@ -100,8 +100,13 @@ func (w workspaceWriter) LockStaff(ctx context.Context, id string) (bool, error)
 	return eligible, err
 }
 
+func (w workspaceWriter) LockSuccessor(ctx context.Context, id string) (bool, error) {
+	_, eligible, err := lockStaff(w.tx.WithContext(ctx), "KEY SHARE", "id = ? AND NOT noninteractive", id)
+	return eligible, err
+}
+
 func (w workspaceWriter) LockStaffByEmail(ctx context.Context, email string) (string, bool, error) {
-	return lockStaff(w.tx.WithContext(ctx), "KEY SHARE", "email = ?", email)
+	return lockStaff(w.tx.WithContext(ctx), "KEY SHARE", "email = ? AND NOT noninteractive", email)
 }
 
 // lockStaff finds the user that matches the condition and reports whether they

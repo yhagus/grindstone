@@ -39,12 +39,18 @@ func authorize(auth *biz.AuthUsecase, tokens biz.PersonalTokenUsecase) middlewar
 			if !ok || !strings.EqualFold(scheme, "Bearer") || raw == "" {
 				return nil, biz.Unauthenticated
 			}
-			if secret, ok := strings.CutPrefix(raw, biz.PersonalTokenPrefix); ok {
-				token, err := tokens.Authenticate(ctx, secret)
+			secret, personal := strings.CutPrefix(raw, biz.PersonalTokenPrefix)
+			target := biz.PersonalTokenTarget
+			if !personal {
+				secret, _ = strings.CutPrefix(raw, biz.ServiceAccountPrefix)
+				target = biz.ServiceAccountTarget
+			}
+			if secret != raw {
+				token, err := tokens.Authenticate(ctx, secret, !personal)
 				if err != nil {
 					return nil, err
 				}
-				return credentialRequest(ctx, req, next, token, biz.PersonalTokenTarget, tr.Operation(), access, auth.Audit)
+				return credentialRequest(ctx, req, next, token, target, tr.Operation(), access, auth.Audit)
 			}
 			id, err := auth.Authenticate(ctx, raw)
 			if err != nil {

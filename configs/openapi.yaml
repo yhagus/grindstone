@@ -270,6 +270,18 @@ openapiOptions:
           nobody sign in.
         responses:
           "201": {description: The account was created., schema: {jsonSchema: {ref: .api.auth.v1.UserView}}}
+    - method: api.workspace.v1.ServiceAccountService.IssueServiceAccount
+      option:
+        description: >-
+          Requires membership.invite and assignment authority in each scope. The secret appears once. Actions limit the service account’s current permissions
+          in this workspace. Choose projects.read, items.read, items.create, items.update,
+          comments.read or comments.create. Requires a future expiry.
+        responses:
+          "201": {description: Save the secret now., schema: {jsonSchema: {ref: .api.workspace.v1.IssueServiceAccountResponse}}}
+    - method: api.workspace.v1.ServiceAccountService.ListServiceAccounts
+      option: {description: "Lists the workspace service accounts for members with membership.invite newest first with the five most recent calls per token."}
+    - method: api.workspace.v1.ServiceAccountService.RevokeServiceAccount
+      option: {description: "Revokes a service credential with membership.invite. Unknown or revoked tokens return 404 NOT_FOUND.", responses: *empty}
     - method: api.workspace.v1.PersonalTokenService.IssuePersonalToken
       option:
         description: >-
@@ -2662,6 +2674,10 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.TransferOwnershipRequest
       option: {jsonSchema: {required: [successorId]}}
+    - message: api.workspace.v1.IssueServiceAccountRequest
+      option: {jsonSchema: {required: [name, expiresAt, actions, assignments]}}
+    - message: api.workspace.v1.IssueServiceAccountResponse
+      option: {jsonSchema: {required: [token, secret]}}
     - message: api.workspace.v1.IssuePersonalTokenRequest
       option: {jsonSchema: {required: [name, expiresAt, actions]}}
     - message: api.workspace.v1.IssuePersonalTokenResponse
@@ -2670,6 +2686,8 @@ openapiOptions:
       option: {jsonSchema: {required: [id, name, actions, createdAt, expiresAt, lastUsedAt, revokedAt, activity]}}
     - message: api.workspace.v1.CredentialActivity
       option: {jsonSchema: {required: [occurredAt, operation, outcome]}}
+    - message: api.workspace.v1.ListServiceAccountsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.ListPersonalTokensResponse
       option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.ListWorkspacesResponse
@@ -5044,6 +5062,14 @@ openapiOptions:
     - field: api.role.v1.DeleteRoleRequest.id
       option: *uuid
     - field: api.workspace.v1.PersonalTokenView.id
+      option: *uuid
+    - field: api.workspace.v1.IssueServiceAccountRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListServiceAccountsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RevokeServiceAccountRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RevokeServiceAccountRequest.id
       option: *uuid
     - field: api.workspace.v1.IssuePersonalTokenRequest.workspace_id
       option: *uuid

@@ -68,6 +68,7 @@ type memberChecker interface {
 
 // MembershipRepo stores who takes part in a workspace and who is invited.
 type MembershipRepo interface {
+	ServiceAccounts(ctx context.Context, workspaceID string, offset, limit int) ([]APICredential, int64, error)
 	accessReader
 	memberWorkspaceReader
 	// Members returns limit members of the workspace after offset, by name, and
@@ -84,6 +85,8 @@ type MembershipRepo interface {
 
 // MembershipWriter changes members and invitations inside one transaction.
 type MembershipWriter interface {
+	InsertServiceAccount(context.Context, APICredential, []byte) error
+	RevokeServiceAccount(ctx context.Context, workspaceID, id string) error
 	workspaceLocker
 	ReferenceKeeper
 	workspaceAccessReader

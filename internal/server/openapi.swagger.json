@@ -224,6 +224,9 @@
       "description": "SearchService finds what the caller can open in one workspace."
     },
     {
+      "name": "ServiceAccountService"
+    },
+    {
       "name": "StatusCategoryService",
       "description": "StatusCategoryService manages the categories that group the statuses of a\nworkspace for its reports."
     },
@@ -12504,6 +12507,126 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/service-accounts": {
+      "get": {
+        "description": "Lists the workspace service accounts for members with membership.invite newest first with the five most recent calls per token.",
+        "operationId": "ServiceAccountService_ListServiceAccounts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListServiceAccountsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ServiceAccountService"
+        ]
+      },
+      "post": {
+        "description": "Requires membership.invite and assignment authority in each scope. The secret appears once. Actions limit the service account’s current permissions in this workspace. Choose projects.read, items.read, items.create, items.update, comments.read or comments.create. Requires a future expiry.",
+        "operationId": "ServiceAccountService_IssueServiceAccount",
+        "responses": {
+          "201": {
+            "description": "Save the secret now.",
+            "schema": {
+              "$ref": "#/definitions/v1IssueServiceAccountResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ServiceAccountServiceIssueServiceAccountBody"
+            }
+          }
+        ],
+        "tags": [
+          "ServiceAccountService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/service-accounts/{id}": {
+      "delete": {
+        "description": "Revokes a service credential with membership.invite. Unknown or revoked tokens return 404 NOT_FOUND.",
+        "operationId": "ServiceAccountService_RevokeServiceAccount",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ServiceAccountService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/status-categories": {
       "get": {
         "description": "Lists all status categories of a workspace in their order, at most 100. The flags alone decide how the work in a category counts, and effect says it in one word. Answers 404 NOT_FOUND to anyone who is not a member.",
@@ -23133,6 +23256,37 @@
         }
       }
     },
+    "ServiceAccountServiceIssueServiceAccountBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assignments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1IssueWorkspaceInvitationRequestAssignment"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "expiresAt",
+        "actions",
+        "assignments"
+      ]
+    },
     "SourcePagePassage": {
       "type": "object",
       "properties": {
@@ -29266,6 +29420,21 @@
         "secret"
       ]
     },
+    "v1IssueServiceAccountResponse": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "$ref": "#/definitions/v1PersonalTokenView"
+        },
+        "secret": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "token",
+        "secret"
+      ]
+    },
     "v1IssueWorkspaceInvitationRequestAssignment": {
       "type": "object",
       "properties": {
@@ -30229,6 +30398,36 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1ScopeAssignmentView"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListServiceAccountsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PersonalTokenView"
           }
         },
         "total": {

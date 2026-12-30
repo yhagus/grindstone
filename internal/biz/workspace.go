@@ -104,6 +104,8 @@ type WorkspaceWriter interface {
 	// hold it.
 	UnassignRole(ctx context.Context, to RoleHolder, roleID string) error
 
+	// LockSuccessor requires an interactive Staff account.
+	LockSuccessor(ctx context.Context, id string) (bool, error)
 	// LockStaffByEmail is LockStaff for the user with that address, whose ID it
 	// returns.
 	LockStaffByEmail(ctx context.Context, email string) (id string, eligible bool, err error)
@@ -255,7 +257,7 @@ func (uc WorkspaceUsecase) Transfer(ctx context.Context, actor Actor, id, succes
 		if before.OwnerID != actor.UserID {
 			return Forbidden
 		}
-		eligible, err := w.LockStaff(ctx, successorID)
+		eligible, err := w.LockSuccessor(ctx, successorID)
 		if err != nil {
 			return err
 		}

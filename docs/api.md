@@ -84,6 +84,35 @@ Valid attempts count even when access was denied. Use DELETE on
 already revoked or someone else's token). Expired and revoked secrets receive
 401 `AUTH_UNAUTHENTICATED` on the next protected request.
 
+### Service accounts
+
+Open **Members → Service accounts** in a workspace. To create one, select at least
+one role at workspace, project or folder scope and at least one action from the
+[personal token list](#personal-access-tokens). No role is selected by default.
+The manager needs `membership.invite` in the workspace and `membership.assign_roles`
+at every selected scope. The same delegation limits apply as for invitations.
+An excessive assignment rejects the whole request with 403 `DELEGATION_EXCEEDED`.
+
+```http
+POST /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/service-accounts
+
+{"name":"Release tracker","actions":["items.read"],"expiresAt":"2031-01-01T00:00:00Z",
+ "assignments":[{"scopeId":"0193f0a1-0000-7000-8000-000000000002","roleIds":["0193f0a1-0000-7000-8000-000000000003"]}]}
+```
+
+Save the bearer `secret` from the 201 reply immediately. The safe `token.id` also
+identifies this member in role assignments. Adjust the roles there as needed.
+Requests use the account's current roles and selected actions, including normal
+field and workflow checks. The account has no sign-in provider, password recovery,
+dashboard or ownership rights. Its address ending in `@service.invalid` is a label.
+
+Managers with `membership.invite` can GET the collection (200, `page` and `limit`)
+for last use and the latest five outcomes. DELETE `service-accounts/{id}` revokes
+its only credential (204, or 404 for an unknown or already revoked credential).
+Expired and revoked credentials return 401 on the next protected request. Revocation
+keeps the member for attribution. Removing the member deletes its credential.
+The audit trail records issuance, use and revocation under `service_account`.
+
 ### Reading collections
 
 ```http

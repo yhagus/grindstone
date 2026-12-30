@@ -3621,6 +3621,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/service-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the workspace service accounts for members with membership.invite newest first with the five most recent calls per token. */
+        get: operations["ServiceAccountService_ListServiceAccounts"];
+        put?: never;
+        /** @description Requires membership.invite and assignment authority in each scope. The secret appears once. Actions limit the service account’s current permissions in this workspace. Choose projects.read, items.read, items.create, items.update, comments.read or comments.create. Requires a future expiry. */
+        post: operations["ServiceAccountService_IssueServiceAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/service-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Revokes a service credential with membership.invite. Unknown or revoked tokens return 404 NOT_FOUND. */
+        delete: operations["ServiceAccountService_RevokeServiceAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/status-categories": {
         parameters: {
             query?: never;
@@ -7298,6 +7333,13 @@ export interface components {
              */
             recentIds?: string[];
         };
+        ServiceAccountServiceIssueServiceAccountBody: {
+            name: string;
+            /** Format: date-time */
+            expiresAt: string;
+            actions: string[];
+            assignments: components["schemas"]["v1IssueWorkspaceInvitationRequestAssignment"][];
+        };
         SourcePagePassage: {
             /** Format: uuid */
             id: string;
@@ -9626,6 +9668,10 @@ export interface components {
             token: components["schemas"]["v1PersonalTokenView"];
             secret: string;
         };
+        v1IssueServiceAccountResponse: {
+            token: components["schemas"]["v1PersonalTokenView"];
+            secret: string;
+        };
         v1IssueWorkspaceInvitationRequestAssignment: {
             /** Format: uuid */
             scopeId: string;
@@ -9918,6 +9964,15 @@ export interface components {
         v1ListSavedViewsResponse: components["schemas"]["v1SavedView"][];
         v1ListScopeAssignmentsResponse: {
             items: components["schemas"]["v1ScopeAssignmentView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListServiceAccountsResponse: {
+            items: components["schemas"]["v1PersonalTokenView"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -22490,6 +22545,105 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["v1SearchWorkspaceResponse"];
                 };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ServiceAccountService_ListServiceAccounts: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListServiceAccountsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ServiceAccountService_IssueServiceAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceAccountServiceIssueServiceAccountBody"];
+            };
+        };
+        responses: {
+            /** @description Save the secret now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IssueServiceAccountResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ServiceAccountService_RevokeServiceAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

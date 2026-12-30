@@ -50,14 +50,14 @@ func (row user) entity() biz.User {
 
 func (s *Store) Credentials(ctx context.Context, email string) (biz.User, error) {
 	var u user
-	err := s.db.WithContext(ctx).Table("users").Where("email = ?", email).Limit(1).Find(&u).Error
+	err := s.db.WithContext(ctx).Table("users").Where("email = ? AND NOT noninteractive", email).Limit(1).Find(&u).Error
 	return u.entity(), err
 }
 
 func (s *Store) Profile(ctx context.Context, id string) (biz.Profile, error) {
 	db := s.db.WithContext(ctx)
 	var u user
-	if err := db.Omit("password_digest").Where("id = ?", id).Take(&u).Error; err != nil {
+	if err := db.Omit("password_digest").Where("id = ? AND NOT noninteractive", id).Take(&u).Error; err != nil {
 		return biz.Profile{}, userError(err)
 	}
 	profiles, err := loadProfiles(db, []user{u})

@@ -102,6 +102,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("intake review", testIntakeReview)
 	t.Run("work items", testWorkItems)
 	t.Run("personal tokens", testPersonalTokens)
+	t.Run("service accounts", testServiceAccounts)
 	t.Run("work item edits", testWorkItemEdits)
 	t.Run("edits of several work items", testWorkItemBulkEdits)
 	t.Run("work item fields", testWorkItemFields)

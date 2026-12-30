@@ -55,6 +55,9 @@ async function changeEverything(
 
 for (const text of INBOX_LANGUAGES) {
   test.describe(`with a browser in ${text.locale}`, () => {
+    // Several people take many steps here, and the workers deliver in between.
+    test.slow();
+
     test("two recipients follow a work item and clear what arrives on their own", async ({
       browser,
       request,

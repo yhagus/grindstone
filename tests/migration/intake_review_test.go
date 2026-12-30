@@ -614,12 +614,12 @@ func testRefusedAcceptance(t *testing.T, a identityAdmin) {
 
 // testRevokedDestination takes the destination away from a reviewer, by a role and by the Trash.
 func testRevokedDestination(t *testing.T, a identityAdmin) {
-	s := a.newIntakeTeam(t, "revoking", "REV")
+	s := a.newIntakeTeam(t, "accept-revoking", "REV")
 	secret := s.folder(t, s.project, "Secret", "")
 	inSecret := s.team.list(t, s.project, "Hidden", secret.ID)
 	f, _ := s.addForm(t, s.owner, s.project.ID, "Quiet", inSecret.ID, "", 201, "")
 	q, _ := s.sendRequest(t, s.asker, f, "Quiet request", "", 201, "")
-	reviewerID, reviewer := s.member(t, "revoking-reviewer", s.roles(t)["Admin"])
+	reviewerID, reviewer := s.member(t, "accept-revoking-reviewer", s.roles(t)["Admin"])
 	q = s.readRequest(t, reviewer, q.ID, 200, "")
 	if q.Destination == nil {
 		t.Fatal("the reviewer does not know the destination")
@@ -659,8 +659,8 @@ func testRevokedDestination(t *testing.T, a identityAdmin) {
 
 // testCompetingAcceptances lets two reviewers accept one request at the same moment.
 func testCompetingAcceptances(t *testing.T, a identityAdmin) {
-	s := a.newIntakeTeam(t, "racing", "WIN")
-	_, second := s.member(t, "racing-second", s.roles(t)["Admin"])
+	s := a.newIntakeTeam(t, "accept-racing", "WIN")
+	_, second := s.member(t, "accept-racing-second", s.roles(t)["Admin"])
 	q := s.asked(t, "Once")
 	release := s.state.HoldRow(t, "workspaces", s.w.ID)
 	type result struct {
@@ -726,7 +726,7 @@ func testBrokenAcceptance(t *testing.T, a identityAdmin) {
 
 // testEndOfAcceptedItem deletes the work item, the project and the list behind a request.
 func testEndOfAcceptedItem(t *testing.T, a identityAdmin) {
-	s := a.newIntakeTeam(t, "ending", "END")
+	s := a.newIntakeTeam(t, "accept-ending", "END")
 	q := s.asked(t, "Short-lived")
 	accepted, _, _ := s.accept(t, s.owner, q, "", 200, "")
 	require := func(when string, linked bool) {

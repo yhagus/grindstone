@@ -348,7 +348,7 @@ func describe(err error) problem {
 		biz.ModuleChanged, biz.ModuleArchived, biz.CommentChanged, biz.ReminderDelivered,
 		biz.TimeEntryChanged, biz.TimeTrackingDisabled, biz.TimerAlreadyOpen, biz.TimerAlreadyRunning, biz.TimerNotRunning, biz.TimerNotPaused, biz.TimerNotStopped, biz.RecurringItemChanged, biz.RecurringItemPaused,
 		biz.TimesheetTooLarge, biz.TimesheetExportLimit, biz.TimesheetExportNotReady, biz.TimesheetExportOutdated,
-		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.AutomationRuleChanged, biz.ApprovalChanged, biz.ApprovalOpen, biz.ApprovalStepNotOpen, biz.ApprovalDecided, biz.ApprovalOutOfReach, biz.ApprovalAlreadyMet, biz.StatusEffectMismatch,
+		biz.LabelChanged, biz.LabelNameTaken, biz.WorkItemChanged, biz.ListWithoutWorkflow, biz.WorkItemDraftChanged, biz.WorkItemDraftUsed, biz.WorkItemTemplateChanged, biz.SavedViewChanged, biz.SavedViewNotPublishable, biz.AutomationRuleChanged, biz.ApprovalChanged, biz.ApprovalOpen, biz.ApprovalStepNotOpen, biz.ApprovalDecided, biz.ApprovalOutOfReach, biz.ApprovalAlreadyMet, biz.StatusEffectMismatch,
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems, biz.WorkItemEditsRefused,
 		biz.AttachmentQuotaExceeded, biz.AttachmentLimit, biz.AttachmentNotUploaded, biz.AttachmentMismatch, biz.AttachmentExpired, biz.AttachmentComplete,

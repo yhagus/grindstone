@@ -92,6 +92,16 @@ openapiOptions:
           seconds at most, and a transfer that started by then may finish, also after the page is withdrawn. Answers 404 NOT_FOUND for
           any other file and as the reading of the page does, and fails with 503 SERVICE_UNAVAILABLE without object storage, while
           that does not answer and when it lacks the bytes.
+    - method: api.public.v1.PublicViewService.ReadPublicView
+      option:
+        security: *public
+        description: >-
+          Shows a published board or other saved view to whoever has the token of its link: its name and layout, the fields that it shows as far as
+          they can be public, and its work items in their groups with their numbers. It names no person, no project and no work item that is
+          hidden below the place of the view, and none of them counts. Without group it answers with the start of each of the first 50 groups, or with the first
+          page of a view without groups. A nextCursor leads to the next page, together with the value of the group that it came from. There is nothing else to ask for: the view decides.
+          Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn, deleted or closed view, while public sharing is off,
+          and for a group or cursor that the view does not have now. Replies are never stored.
     - method: api.storage.v1.StorageService.GetDiagnostics
       option:
         description: >-
@@ -1267,7 +1277,9 @@ openapiOptions:
           list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds
           it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation.
           Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED
-          on visibility to make a view personal whose owner left the workspace, or to share one in My Work.
+          on visibility to make a view personal whose owner left the workspace, or to share one in My Work. The public link of a view goes on after a
+          change of its layout or definition by somebody who may publish it, and is closed after one by anybody else until the view is
+          as it was or published again. To make a view personal withdraws it.
     - method: api.workspace.v1.SavedViewService.DuplicateSavedView
       option:
         description: >-
@@ -1280,6 +1292,22 @@ openapiOptions:
         description: Deletes a view for everybody. Needs what a change of the view does, and fails with 409 PROJECT_ARCHIVED.
         responses:
           "204": {description: The view was deleted.}
+    - method: api.workspace.v1.SavedViewService.PublishSavedView
+      option:
+        description: >-
+          Lets everybody who has the link read the work items of the view, with the fields that it shows as far as they can be public. Needs view.publish at the place
+          of the view, the right to change the view, and the right to view all that readers get, also below the place. A view that is open already keeps its
+          link, and one whose link was closed gets a new one. Fails with 409 SAVED_VIEW_NOT_PUBLISHABLE while publicationProblems has
+          any position, with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.SavedViewService.WithdrawSavedView
+      option:
+        description: >-
+          Ends the link for good. Publishing the view again makes another one. Works also while public sharing is off and in an archived
+          project, and changes nothing for a view that is not published. Needs view.publish at the place of the view, or the right to change the view.
+    - method: api.workspace.v1.SavedViewService.ListSavedViewPublications
+      option:
+        description: >-
+          Lists who published and withdrew the view and when, the latest first. Answers 404 NOT_FOUND for a view that the caller does not find.
     - method: api.workspace.v1.AutomationService.ListAutomationRules
       option:
         description: >-
@@ -2410,6 +2438,22 @@ openapiOptions:
       option: {jsonSchema: {required: [token, attachmentId]}}
     - message: api.public.v1.CreatePublicPageDownloadLinkResponse
       option: {jsonSchema: {required: [url, expiresAt]}}
+    - message: api.public.v1.ReadPublicViewRequest
+      option: {jsonSchema: {required: [token]}}
+    - message: api.public.v1.ReadPublicViewResponse
+      option: {jsonSchema: {required: [name, layout, columns, groupBy, options, total, groups, items]}}
+    - message: api.public.v1.ReadPublicViewResponse.Column
+      option: {jsonSchema: {required: [key, kind]}}
+    - message: api.public.v1.ReadPublicViewResponse.Options
+      option: {jsonSchema: {required: [columnWidths]}}
+    - message: api.public.v1.ReadPublicViewResponse.Choice
+      option: {jsonSchema: {required: [name]}}
+    - message: api.public.v1.ReadPublicViewResponse.Value
+      option: {jsonSchema: {required: [choices]}}
+    - message: api.public.v1.ReadPublicViewResponse.Item
+      option: {jsonSchema: {required: [title, values]}}
+    - message: api.public.v1.ReadPublicViewResponse.Group
+      option: {jsonSchema: {required: [value, count, items]}}
     - message: api.storage.v1.GetDiagnosticsResponse
       option: {jsonSchema: {required: [status, checkedAt, usage, workspaces]}}
     - message: api.storage.v1.GetDiagnosticsResponse.Files
@@ -2863,7 +2907,7 @@ openapiOptions:
     - message: api.workspace.v1.UpdateWorkItemDraftRequest
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.SavedView
-      option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, inMyWork, layout, definition, problems, canEdit, updatedAt]}}
+      option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, inMyWork, layout, definition, problems, canEdit, updatedAt, publication, publicationProblems]}}
     - message: api.workspace.v1.CreateSavedViewRequest
       option: {jsonSchema: {required: [name, layout]}}
     - message: api.workspace.v1.SavedViewOptions.DrawnLink
@@ -3341,7 +3385,7 @@ openapiOptions:
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, intake.view, intake.submit, intake.manage, intake.triage, automation.view, automation.manage, page.view, page.create,
-          page.comment, page.edit, page.share, page.delete, page.publish,
+          page.comment, page.edit, page.share, page.delete, page.publish, view.publish,
           comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, timesheet.export, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
@@ -3652,7 +3696,7 @@ openapiOptions:
     - field: api.workspace.v1.PublicationState.is_published
       option: {description: "Whether somebody published it and nobody withdrew it since. The link can be closed all the same."}
     - field: api.workspace.v1.PublicationState.is_open
-      option: {description: "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left. Publishing it again gives it a new link."}
+      option: {description: "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left, and a view when somebody changed what readers get who may not publish it, or when a private project or restricted folder decides about it that did not at the publication. Publishing it again gives it a new link."}
     - field: api.workspace.v1.PublicationState.can_publish
       option: {description: "Whether the caller has the right to publish it. It does not tell whether public sharing is on."}
     - field: api.workspace.v1.PublicationState.can_withdraw
@@ -3662,7 +3706,7 @@ openapiOptions:
     - field: api.workspace.v1.PublicationState.published_by
       option: {description: "Absent unless it is published, and once the account is deleted."}
     - field: api.workspace.v1.PublicationState.token
-      option: {description: "The secret that the public link has to carry. Whoever has it can read the page. Absent unless canWithdraw is true."}
+      option: {description: "The secret that the public link has to carry. Whoever has it can read what is published. Absent unless canWithdraw is true."}
     - field: api.workspace.v1.PublicationEntry.action
       option: {enum: [published, withdrawn]}
     - field: api.workspace.v1.PublicationEntry.by
@@ -3673,6 +3717,54 @@ openapiOptions:
       option: *publicToken
     - field: api.public.v1.CreatePublicPageDownloadLinkRequest.attachment_id
       option: {description: The attachmentId of a node of the content.}
+    - field: api.public.v1.ReadPublicViewRequest.token
+      option: *publicToken
+    - field: api.public.v1.ReadPublicViewRequest.group
+      option: {description: "The value of one of the groups, to read a page of it alone. Empty for the work items without a value."}
+    - field: api.public.v1.ReadPublicViewRequest.cursor
+      option: {description: "A nextCursor of this view, with the group that it came from. It ends with the next change of what the view finds."}
+    - field: api.public.v1.ReadPublicViewResponse.layout
+      option: {enum: [list, board, calendar, spreadsheet, gantt, timeline]}
+    - field: api.public.v1.ReadPublicViewResponse.columns
+      option: {description: "The fields that readers see, the title first. A field that the view shows to members and that cannot be public is not among them, without a trace."}
+    - field: api.public.v1.ReadPublicViewResponse.group_by
+      option: {description: "The key of one of the columns. Empty for no groups. A board without a choice has those of the status."}
+    - field: api.public.v1.ReadPublicViewResponse.total
+      option: {description: "Counts each work item of all groups and pages once."}
+    - field: api.public.v1.ReadPublicViewResponse.items
+      option: {description: "A page of the view without groups, or of the group that the request names."}
+    - field: api.public.v1.ReadPublicViewResponse.next_cursor
+      option: {description: Absent on the last page.}
+    - field: api.public.v1.ReadPublicViewResponse.Column.key
+      option: {description: "title, status, status.effect, type, priority, estimate, labels, start_date, due_date, list, created_at or the key of a custom field."}
+    - field: api.public.v1.ReadPublicViewResponse.Column.kind
+      option: {enum: [text, choice, date, moment, number, flag]}
+    - field: api.public.v1.ReadPublicViewResponse.Column.name
+      option: {description: Only of a custom field.}
+    - field: api.public.v1.ReadPublicViewResponse.Column.currency
+      option: {description: The ISO 4217 code of an amount of money.}
+    - field: api.public.v1.ReadPublicViewResponse.Options.scale
+      option: {description: "The period of a calendar, gantt or timeline, as in the options of the view.", enum: [day, week, month, quarter]}
+    - field: api.public.v1.ReadPublicViewResponse.Options.column_widths
+      option: {description: "The widths in pixels of the columns of a spreadsheet, by their keys."}
+    - field: api.public.v1.ReadPublicViewResponse.Choice.color
+      option: {description: Absent for a list and an estimate.}
+    - field: api.public.v1.ReadPublicViewResponse.Choice.effect
+      option: {description: Only of a status., enum: [not_started, in_progress, completed, cancelled]}
+    - field: api.public.v1.ReadPublicViewResponse.Value.text
+      option: {description: "A date as YYYY-MM-DD, a moment in RFC 3339, a decimal number, or the effect of a status."}
+    - field: api.public.v1.ReadPublicViewResponse.Value.flag
+      option: {description: Only of a checkbox.}
+    - field: api.public.v1.ReadPublicViewResponse.Item.values
+      option: {description: "By the key of the column. What the work item lacks is not there."}
+    - field: api.public.v1.ReadPublicViewResponse.Group.value
+      option: {description: "Names the group in a request: a date, true or false, an effect, an opaque ID, or empty for no value."}
+    - field: api.public.v1.ReadPublicViewResponse.Group.choice
+      option: {description: Absent for a value that says everything itself.}
+    - field: api.public.v1.ReadPublicViewResponse.Group.items
+      option: {description: "The first ones, in the first 50 groups. Empty when the request names a group."}
+    - field: api.public.v1.ReadPublicViewResponse.Group.next_cursor
+      option: {description: Absent when no work item follows.}
     - field: api.public.v1.ReadPublicPageResponse.content
       option: {description: "The document in the JSON form of the editor. A mention, pageReference or workItemReference has no id, and an image, video or file that the reader cannot download no attachmentId."}
     - field: api.public.v1.ReadPublicPageResponse.Attachment.id
@@ -3680,7 +3772,7 @@ openapiOptions:
     - field: api.public.v1.ReadPublicPageResponse.Attachment.size_bytes
       option: {type: [INTEGER], format: int64}
     - field: api.settings.v1.PublicSharing.publication_count
-      option: {description: "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason."}
+      option: {description: "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view that names a field that is gone."}
     - field: api.workspace.v1.PageView.permissions
       option: &pagePermission {enum: [page.view, page.create, page.comment, page.edit, page.share, page.delete]}
     - field: api.workspace.v1.Tree.Page.permissions
@@ -5992,6 +6084,8 @@ openapiOptions:
       option: {description: "The place is at most one of projectId, folderId and listId, and the workspace when all are empty."}
     - field: api.workspace.v1.SavedView.problems
       option: {description: "The positions that the caller cannot use now, such as definition.filter.all.0.condition.field."}
+    - field: api.workspace.v1.SavedView.publication_problems
+      option: {description: "The positions that keep the view from being public now, whoever asks: visibility, place, or one in the definition such as definition.sorts.0.field. A link that is there is closed while there are any."}
     - field: api.workspace.v1.SavedViewDefinition.group_by
       option: {description: "The key of a field of choices, people, dates or a checkbox. Empty for no groups."}
     - field: api.workspace.v1.SavedViewDefinition.my_work
@@ -7040,6 +7134,18 @@ openapiOptions:
     - field: api.workspace.v1.ListPagePublicationsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ListPagePublicationsRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.PublishSavedViewRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PublishSavedViewRequest.view_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawSavedViewRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawSavedViewRequest.view_id
+      option: *uuid
+    - field: api.workspace.v1.ListSavedViewPublicationsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListSavedViewPublicationsRequest.view_id
       option: *uuid
     - field: api.workspace.v1.PageSharing.Person.id
       option: *uuid

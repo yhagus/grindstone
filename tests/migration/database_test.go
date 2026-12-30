@@ -122,6 +122,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("page discussions", testPageDiscussions)
 	t.Run("page export", testPageExports)
 	t.Run("publications", testPublications)
+	t.Run("view publications", testViewPublications)
 	t.Run("sub-items", testSubItems)
 	t.Run("work item moves", testWorkItemMoves)
 	t.Run("archived work items", testArchivedWorkItems)

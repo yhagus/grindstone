@@ -22,8 +22,7 @@ type PageSnapshot interface {
 	VisitedPages(ctx context.Context, actor Actor, workspaceID string, limit int) ([]VisitedPage, error)
 	// PagePeople returns who is selected for the page itself, by name.
 	PagePeople(ctx context.Context, pageID string) ([]PagePerson, error)
-	// PublicationsOf returns every publication of the resource, the latest first.
-	PublicationsOf(ctx context.Context, workspaceID string, of PublishedResource) ([]Publication, error)
+	publicationHistoryReader
 }
 
 // VisitedPage is a page with the time when somebody last opened it.

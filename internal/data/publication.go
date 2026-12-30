@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"gorm.io/gorm"
@@ -16,10 +17,24 @@ import (
 // A page has to be out of the Trash. Where a private or restricted page decides who may open it, that has to be the
 // same one as at the publication: the choice to keep a page to some people counts more than an earlier one
 // to open it. Its owner has to be a member still, because nobody else might be able to end the link.
+//
+// A saved view has to be shared, out of the Trash with its place, and still find and show what was published, whoever
+// changed it. Its options only say how to draw that. Where a private project or restricted folder decides who may
+// open its place, that has to be the same one as at the publication, as for a page.
 var publishedKinds = map[biz.PublicationKind]struct{ column, holds string }{
 	biz.PagePublication: {"page_id", `EXISTS (SELECT FROM pages LEFT JOIN pages AS audience ON audience.id = pages.audience_id
 		WHERE pages.id = publications.page_id AND pages.deletion_id IS NULL AND (audience.id IS NULL OR audience.id = publications.audience_id
 			AND EXISTS (SELECT FROM workspace_memberships WHERE workspace_id = audience.workspace_id AND user_id = audience.owner_id)))`},
+	biz.ViewPublication: {"view_id", `EXISTS (SELECT FROM saved_views AS view LEFT JOIN project_nodes AS node ON node.id = view.node_id
+		JOIN access_scopes AS place ON place.id = COALESCE(CASE node.kind WHEN 'folder' THEN node.id ELSE COALESCE(node.parent_id, node.project_id) END, view.project_id)
+		WHERE view.id = publications.view_id AND view.personal_to IS NULL AND node.deletion_id IS NULL AND NOT place.trashed
+			AND view.layout = publications.view_layout AND view.definition - 'options' = publications.view_definition
+			AND NOT EXISTS (WITH RECURSIVE above AS (
+					SELECT place.id, place.parent_id, place.restricted
+					UNION ALL
+					SELECT outer_scope.id, outer_scope.parent_id, outer_scope.restricted FROM access_scopes AS outer_scope
+					JOIN above ON outer_scope.id = above.parent_id WHERE NOT above.restricted
+				) SELECT FROM above WHERE above.restricted AND above.id IS DISTINCT FROM publications.audience_id))`},
 }
 
 // publication is a row of publications without its resource, whose column depends on the kind.
@@ -96,7 +111,7 @@ func (s *Store) Publications(ctx context.Context, workspaceID string, kind biz.P
 	return published, err
 }
 
-// PublicationsOf implements biz.PageSnapshot.
+// PublicationsOf implements biz.PageSnapshot and biz.SavedViewSnapshot.
 func (s *Store) PublicationsOf(ctx context.Context, workspaceID string, of biz.PublishedResource) ([]biz.Publication, error) {
 	return findPublications(s.db.WithContext(ctx), of.Kind, "publications.workspace_id = ? AND publications."+publishedKinds[of.Kind].column+" = ?", workspaceID, of.ID)
 }
@@ -118,6 +133,39 @@ func (s *Store) WithPublicPageSnapshot(ctx context.Context, fn func(biz.PublicPa
 	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
 }
 
+// WithPublicViewSnapshot implements biz.PublicViewRepo.
+func (s *Store) WithPublicViewSnapshot(ctx context.Context, fn func(biz.PublicViewSnapshot) error) error {
+	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
+}
+
+// namedChoices has the table of each standard field for PublicChoices, called "choice", with the columns that say what
+// a value is called.
+var namedChoices = map[string]struct{ table, columns string }{
+	biz.StatusItemField: {"workflow_statuses AS choice JOIN status_categories AS category ON category.id = choice.category_id",
+		"choice.name, choice.color, " + categoryEffect + " AS effect"},
+	biz.TypeItemField:     {"work_item_types AS choice", "choice.name, choice.color"},
+	biz.PriorityItemField: {"work_item_priorities AS choice", "choice.name, choice.color"},
+	biz.EstimateField:     {"estimation_values AS choice", "choice.label AS name"},
+	biz.LabelsField:       {"project_labels AS choice", "choice.name, choice.color"},
+	biz.ListField:         {"project_nodes AS choice", "choice.name"},
+}
+
+// PublicChoices implements biz.PublicViewSnapshot.
+func (s *Store) PublicChoices(ctx context.Context, workspaceID, field string, ids []string) (map[string]biz.PublicChoice, error) {
+	from := namedChoices[field]
+	var rows []struct {
+		ID     string
+		Choice biz.PublicChoice `gorm:"embedded"`
+	}
+	err := s.db.WithContext(ctx).Table(from.table).Select("choice.id, "+from.columns).
+		Where("choice.workspace_id = ? AND choice.id = ANY(?::uuid[])", workspaceID, anyOf(ids)).Scan(&rows).Error
+	choices := make(map[string]biz.PublicChoice, len(rows))
+	for _, row := range rows {
+		choices[row.ID] = row.Choice
+	}
+	return choices, err
+}
+
 func (w workspaceWriter) PublicSharing(ctx context.Context) (bool, error) {
 	return (&Store{db: w.tx}).PublicSharing(ctx)
 }
@@ -126,23 +174,48 @@ func (w workspaceWriter) Publications(ctx context.Context, workspaceID string, k
 	return (&Store{db: w.tx}).Publications(ctx, workspaceID, kind, ids)
 }
 
-// InsertPublication implements biz.PageWriter.
+// InsertPublication implements biz.PageWriter and biz.SavedViewWriter.
 func (w workspaceWriter) InsertPublication(ctx context.Context, p biz.Publication) error {
-	w.notePublication(p.Of)
-	return w.tx.WithContext(ctx).Table("publications").Create(map[string]any{"id": p.ID, "workspace_id": p.WorkspaceID, publishedKinds[p.Of.Kind].column: p.Of.ID,
-		"audience_id": nullable(p.AudienceID), "token": p.Token, "published_by": p.PublishedBy.ID, "published_at": p.PublishedAt}).Error
+	row := map[string]any{"id": p.ID, "workspace_id": p.WorkspaceID, publishedKinds[p.Of.Kind].column: p.Of.ID,
+		"audience_id": nullable(p.AudienceID), "token": p.Token, "published_by": p.PublishedBy.ID, "published_at": p.PublishedAt}
+	if p.View != nil {
+		definition, err := json.Marshal(p.View.Definition)
+		if err != nil {
+			return err
+		}
+		row["view_layout"], row["view_definition"] = p.View.Layout, string(definition)
+	}
+	if err := w.tx.WithContext(ctx).Table("publications").Create(row).Error; err != nil {
+		return err
+	}
+	return w.notePublication(ctx, p.Of)
 }
 
-// WithdrawPublication implements biz.PageWriter.
-func (w workspaceWriter) WithdrawPublication(ctx context.Context, p biz.Publication) error {
-	w.notePublication(p.Of)
+// AcceptPublishedShape implements biz.SavedViewWriter. The change of the view announces itself.
+func (w workspaceWriter) AcceptPublishedShape(ctx context.Context, p biz.Publication) error {
+	definition, err := json.Marshal(p.View.Definition)
+	if err != nil {
+		return err
+	}
 	return w.tx.WithContext(ctx).Table("publications").Where("id = ?", p.ID).
-		UpdateColumns(map[string]any{"token": nil, "withdrawn_by": p.WithdrawnBy.ID, "withdrawn_at": p.WithdrawnAt}).Error
+		UpdateColumns(map[string]any{"view_layout": p.View.Layout, "view_definition": string(definition)}).Error
+}
+
+// WithdrawPublication implements biz.PageWriter and biz.SavedViewWriter.
+func (w workspaceWriter) WithdrawPublication(ctx context.Context, p biz.Publication) error {
+	err := w.tx.WithContext(ctx).Table("publications").Where("id = ?", p.ID).
+		UpdateColumns(map[string]any{"token": nil, "view_layout": nil, "view_definition": nil, "withdrawn_by": p.WithdrawnBy.ID, "withdrawn_at": p.WithdrawnAt}).Error
+	if err != nil {
+		return err
+	}
+	return w.notePublication(ctx, p.Of)
 }
 
 // notePublication names what the transaction publishes or withdraws, because its viewers see that.
-func (w workspaceWriter) notePublication(of biz.PublishedResource) {
-	if of.Kind == biz.PagePublication {
-		recordOf(w.tx).notePages(of.ID)
+func (w workspaceWriter) notePublication(ctx context.Context, of biz.PublishedResource) error {
+	if of.Kind == biz.ViewPublication {
+		return noteSharedView(w.tx.WithContext(ctx), of.ID)
 	}
+	recordOf(w.tx).notePages(of.ID)
+	return nil
 }

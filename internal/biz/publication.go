@@ -11,8 +11,12 @@ import (
 // and an entry in publishedKinds in the data package, which says when a link leads to it.
 type PublicationKind string
 
-// PagePublication is the publication of one page.
-const PagePublication PublicationKind = "page"
+const (
+	// PagePublication is the publication of one page.
+	PagePublication PublicationKind = "page"
+	// ViewPublication is the publication of one saved view, whatever its layout is.
+	ViewPublication PublicationKind = "view"
+)
 
 // PublishedResource names something that members can publish.
 type PublishedResource struct {
@@ -30,17 +34,29 @@ type Publication struct {
 	// Token is the secret in the link, and empty after the withdrawal. Whoever has it can read the resource, so keep it
 	// out of the log and of the audit trail.
 	Token string
-	// AudienceID is the page that decided at that moment who may open the published one, see PageAudience.
-	// It is empty when the roles did, and for anything but a page.
+	// AudienceID is what decided at that moment who may open the resource. For a page it is the one of its
+	// PageAudience, and for a view the nearest private project or restricted folder. It is empty when
+	// the roles above did.
 	AudienceID string
+	// View is what somebody with the right to publish let the public see of a view. It is nil for anything
+	// else and once the publication is withdrawn. The data package compares it in Holds.
+	View *PublishedShape
 	// PublishedBy and WithdrawnBy are empty once the accounts are deleted.
 	PublishedBy, WithdrawnBy NamedReference
 	PublishedAt              time.Time
 	// WithdrawnAt is nil while the publication is there.
 	WithdrawnAt *time.Time
 	// Holds reports whether the resource can still be read through the publication, apart from
-	// public sharing. A resource in the Trash cannot.
+	// public sharing. A resource in the Trash cannot, and neither can a view that somebody changed
+	// who may not publish it.
 	Holds bool
+}
+
+// PublishedShape is the part of a SavedView that decides what readers get.
+type PublishedShape struct {
+	Layout ViewLayout
+	// Definition has no Options, which only say how to draw the columns.
+	Definition SavedViewDefinition
 }
 
 // sharingReader reads the switch of the installation.
@@ -63,6 +79,12 @@ type publicationWriter interface {
 	InsertPublication(ctx context.Context, p Publication) error
 	// WithdrawPublication stores WithdrawnBy and WithdrawnAt of p and forgets its token.
 	WithdrawPublication(ctx context.Context, p Publication) error
+}
+
+// publicationHistoryReader reads what was ever published.
+type publicationHistoryReader interface {
+	// PublicationsOf returns every publication of one resource, the latest first.
+	PublicationsOf(ctx context.Context, workspaceID string, of PublishedResource) ([]Publication, error)
 }
 
 // PublicationState is what somebody who may view a resource knows about its publication.

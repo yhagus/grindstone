@@ -35,6 +35,10 @@
       "description": "PublicPageService shows published pages to readers without an account. The token of the link comes in the\nbody, because addresses end up in logs. Whatever stands in the way of a reader, the answer is\nthe same as for a token that nobody issued."
     },
     {
+      "name": "PublicViewService",
+      "description": "PublicViewService shows published boards and other saved views to readers without an account, as\nPublicPageService does with pages. A view has no files, so nothing here leads to a download."
+    },
+    {
       "name": "RoleService"
     },
     {
@@ -1070,6 +1074,41 @@
         ],
         "tags": [
           "PublicPageService"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/public/views/read": {
+      "post": {
+        "description": "Shows a published board or other saved view to whoever has the token of its link: its name and layout, the fields that it shows as far as they can be public, and its work items in their groups with their numbers. It names no person, no project and no work item that is hidden below the place of the view, and none of them counts. Without group it answers with the start of each of the first 50 groups, or with the first page of a view without groups. A nextCursor leads to the next page, together with the value of the group that it came from. There is nothing else to ask for: the view decides. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn, deleted or closed view, while public sharing is off, and for a group or cursor that the view does not have now. Replies are never stored.",
+        "operationId": "PublicViewService_ReadPublicView",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicViewResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Nothing here is validated, so that whatever is wrong answers like an unknown token.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicViewRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicViewService"
         ],
         "security": []
       }
@@ -13296,7 +13335,7 @@
         ]
       },
       "patch": {
-        "description": "Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace, or to share one in My Work.",
+        "description": "Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace, or to share one in My Work. The public link of a view goes on after a change of its layout or definition by somebody who may publish it, and is closed after one by anybody else until the view is as it was or published again. To make a view personal withdraws it.",
         "operationId": "SavedViewService_UpdateSavedView",
         "responses": {
           "200": {
@@ -13382,6 +13421,125 @@
             "schema": {
               "$ref": "#/definitions/SavedViewServiceDuplicateSavedViewBody"
             }
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/publications": {
+      "get": {
+        "description": "Lists who published and withdrew the view and when, the latest first. Answers 404 NOT_FOUND for a view that the caller does not find.",
+        "operationId": "SavedViewService_ListSavedViewPublications",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSavedViewPublicationsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/publish": {
+      "post": {
+        "summary": "PublishSavedView lets everybody who has the link read the work items of the view, while public sharing is on.",
+        "description": "Lets everybody who has the link read the work items of the view, with the fields that it shows as far as they can be public. Needs view.publish at the place of the view, the right to change the view, and the right to view all that readers get, also below the place. A view that is open already keeps its link, and one whose link was closed gets a new one. Fails with 409 SAVED_VIEW_NOT_PUBLISHABLE while publicationProblems has any position, with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "SavedViewService_PublishSavedView",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "SavedViewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/withdraw": {
+      "post": {
+        "summary": "WithdrawSavedView ends the link for good.",
+        "description": "Ends the link for good. Publishing the view again makes another one. Works also while public sharing is off and in an archived project, and changes nothing for a view that is not published. Needs view.publish at the place of the view, or the right to change the view.",
+        "operationId": "SavedViewService_WithdrawSavedView",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SavedView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
           }
         ],
         "tags": [
@@ -18094,6 +18252,7 @@
             "page.share",
             "page.delete",
             "page.publish",
+            "view.publish",
             "comment.create",
             "comment.moderate",
             "time_entry.create",
@@ -20378,6 +20537,93 @@
         "sizeBytes"
       ]
     },
+    "ReadPublicViewResponseChoice": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string",
+          "description": "Absent for a list and an estimate."
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "not_started",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ],
+          "description": "Only of a status."
+        }
+      },
+      "description": "Choice is one of the values that somebody defined, such as a status or a label.",
+      "required": [
+        "name"
+      ]
+    },
+    "ReadPublicViewResponseColumn": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "title, status, status.effect, type, priority, estimate, labels, start_date, due_date, list, created_at or the key of a custom field."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "text",
+            "choice",
+            "date",
+            "moment",
+            "number",
+            "flag"
+          ],
+          "description": "What the values are: text, choice, date, moment, number or flag."
+        },
+        "name": {
+          "type": "string",
+          "description": "Only of a custom field."
+        },
+        "currency": {
+          "type": "string",
+          "description": "The ISO 4217 code of an amount of money."
+        }
+      },
+      "description": "Column is a field that the view shows.",
+      "required": [
+        "key",
+        "kind"
+      ]
+    },
+    "ReadPublicViewResponseOptions": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month",
+            "quarter"
+          ],
+          "description": "The period of a calendar, gantt or timeline, as in the options of the view."
+        },
+        "columnWidths": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": "The widths in pixels of the columns of a spreadsheet, by their keys."
+        }
+      },
+      "description": "Options are the settings of the layout. What nobody chose is absent.",
+      "required": [
+        "columnWidths"
+      ]
+    },
     "ReceivedInvitationViewWorkspace": {
       "type": "object",
       "properties": {
@@ -21679,6 +21925,7 @@
               "page.share",
               "page.delete",
               "page.publish",
+              "view.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -21856,6 +22103,7 @@
               "page.share",
               "page.delete",
               "page.publish",
+              "view.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -27554,6 +27802,13 @@
         "$ref": "#/definitions/v1RoleView"
       }
     },
+    "v1ListSavedViewPublicationsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1PublicationEntry"
+      }
+    },
     "v1ListSavedViewsResponse": {
       "type": "array",
       "items": {
@@ -28471,6 +28726,7 @@
               "page.share",
               "page.delete",
               "page.publish",
+              "view.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -29709,6 +29965,7 @@
               "page.share",
               "page.delete",
               "page.publish",
+              "view.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -29796,7 +30053,7 @@
         "publicationCount": {
           "type": "integer",
           "format": "int32",
-          "description": "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason."
+          "description": "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view that names a field that is gone."
         }
       },
       "description": "PublicSharing says whether anybody can read what members published without signing in.",
@@ -29860,7 +30117,7 @@
         },
         "isOpen": {
           "type": "boolean",
-          "description": "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left. Publishing it again gives it a new link."
+          "description": "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left, and a view when somebody changed what readers get who may not publish it, or when a private project or restricted folder decides about it that did not at the publication. Publishing it again gives it a new link."
         },
         "canPublish": {
           "type": "boolean",
@@ -29881,7 +30138,7 @@
         },
         "token": {
           "type": "string",
-          "description": "The secret that the public link has to carry. Whoever has it can read the page. Absent unless canWithdraw is true."
+          "description": "The secret that the public link has to carry. Whoever has it can read what is published. Absent unless canWithdraw is true."
         }
       },
       "description": "PublicationState tells a member who else can open something that they may view.",
@@ -30020,6 +30277,172 @@
         "title",
         "content",
         "attachments"
+      ]
+    },
+    "v1ReadPublicViewRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
+        },
+        "group": {
+          "type": "string",
+          "description": "The value of one of the groups, to read a page of it alone. Empty for the work items without a value."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "A nextCursor of this view, with the group that it came from. It ends with the next change of what the view finds."
+        }
+      },
+      "description": "Nothing here is validated, so that whatever is wrong answers like an unknown token.",
+      "required": [
+        "token"
+      ]
+    },
+    "v1ReadPublicViewResponse": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "list",
+            "board",
+            "calendar",
+            "spreadsheet",
+            "gantt",
+            "timeline"
+          ]
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ReadPublicViewResponseColumn"
+          },
+          "description": "The fields that readers see, the title first. A field that the view shows to members and that cannot be public is not among them, without a trace."
+        },
+        "groupBy": {
+          "type": "string",
+          "description": "The key of one of the columns. Empty for no groups. A board without a choice has those of the status."
+        },
+        "options": {
+          "$ref": "#/definitions/ReadPublicViewResponseOptions"
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Counts each work item of all groups and pages once."
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReadPublicViewResponseGroup"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReadPublicViewResponseItem"
+          },
+          "description": "A page of the view without groups, or of the group that the request names."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent on the last page."
+        }
+      },
+      "required": [
+        "name",
+        "layout",
+        "columns",
+        "groupBy",
+        "options",
+        "total",
+        "groups",
+        "items"
+      ]
+    },
+    "v1ReadPublicViewResponseGroup": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Names the group in a request: a date, true or false, an effect, an opaque ID, or empty for no value."
+        },
+        "choice": {
+          "$ref": "#/definitions/ReadPublicViewResponseChoice",
+          "description": "Absent for a value that says everything itself."
+        },
+        "count": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReadPublicViewResponseItem"
+          },
+          "description": "The first ones, in the first 50 groups. Empty when the request names a group."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Absent when no work item follows."
+        }
+      },
+      "required": [
+        "value",
+        "count",
+        "items"
+      ]
+    },
+    "v1ReadPublicViewResponseItem": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/v1ReadPublicViewResponseValue"
+          },
+          "description": "By the key of the column. What the work item lacks is not there."
+        }
+      },
+      "required": [
+        "title",
+        "values"
+      ]
+    },
+    "v1ReadPublicViewResponseValue": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "A date as YYYY-MM-DD, a moment in RFC 3339, a decimal number, or the effect of a status."
+        },
+        "flag": {
+          "type": "boolean",
+          "description": "Only of a checkbox."
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ReadPublicViewResponseChoice"
+          }
+        }
+      },
+      "description": "Value has text for a date, moment or number and for status.effect, flag for a flag, and choices otherwise.",
+      "required": [
+        "choices"
       ]
     },
     "v1ReceivedInvitationView": {
@@ -30782,6 +31205,17 @@
         "inMyWork": {
           "type": "boolean",
           "description": "Whether the place is My Work of the caller, instead of any above."
+        },
+        "publication": {
+          "$ref": "#/definitions/v1PublicationState",
+          "description": "Who else can read it."
+        },
+        "publicationProblems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The positions that keep the view from being public now, whoever asks: visibility, place, or one in the definition such as definition.sorts.0.field. A link that is there is closed while there are any."
         }
       },
       "required": [
@@ -30796,7 +31230,9 @@
         "definition",
         "problems",
         "canEdit",
-        "updatedAt"
+        "updatedAt",
+        "publication",
+        "publicationProblems"
       ]
     },
     "v1SavedViewDefinition": {
@@ -33848,6 +34284,7 @@
             "page.share",
             "page.delete",
             "page.publish",
+            "view.publish",
             "comment.create",
             "comment.moderate",
             "time_entry.create",
@@ -34015,6 +34452,7 @@
             "page.share",
             "page.delete",
             "page.publish",
+            "view.publish",
             "comment.create",
             "comment.moderate",
             "time_entry.create",
@@ -34286,6 +34724,7 @@
             "WORK_ITEM_DRAFT_USED",
             "WORK_ITEM_TEMPLATE_CHANGED",
             "SAVED_VIEW_CHANGED",
+            "SAVED_VIEW_NOT_PUBLISHABLE",
             "AUTOMATION_RULE_CHANGED",
             "APPROVAL_CHANGED",
             "APPROVAL_OPEN",

@@ -291,6 +291,8 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				WHERE concerned.request_id IN (SELECT id FROM intake_requests WHERE workspace_id = @workspace AND project_id IN (SELECT id FROM project)) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.id FROM (
 					SELECT owner_id AS id, project_id, node_id FROM saved_views WHERE workspace_id = @workspace
+					UNION ALL SELECT unnest(ARRAY[published_by, withdrawn_by]), project_id, node_id FROM publications
+						JOIN saved_views AS view ON view.id = publications.view_id WHERE publications.workspace_id = @workspace
 					UNION ALL SELECT user_id, project_id, node_id FROM saved_view_orders WHERE workspace_id = @workspace
 				) AS concerned
 				WHERE (concerned.project_id IN (SELECT id FROM project) OR concerned.node_id IN (SELECT id FROM project_nodes WHERE project_id IN (SELECT id FROM project)))

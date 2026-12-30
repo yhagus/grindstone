@@ -177,7 +177,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "intake.triage", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "page.publish", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "intake.triage", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "page.publish", "view.publish", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -234,10 +234,11 @@ var (
 	pageVisibility       = oneOf("inherited", "private", "restricted")
 	pageOwner            = *object(map[string]shape{"id": id, "name": text})
 	publicationPerson    = *object(map[string]shape{"id": id, "name": text})
-	pageView             = object(map[string]shape{
-		"publication": *object(map[string]shape{"isSharingEnabled": boolean, "isPublished": boolean, "isOpen": boolean, "canPublish": boolean, "canWithdraw": boolean,
-			"publishedAt?": instant, "publishedBy?": publicationPerson, "token?": text}),
-		"id": id, "projectId": id, "parentKind": pagePlace, "parentId": id, "title": text, "icon": text, "visibility": pageVisibility, "owner?": pageOwner,
+	publicationState     = object(map[string]shape{"isSharingEnabled": boolean, "isPublished": boolean, "isOpen": boolean, "canPublish": boolean, "canWithdraw": boolean,
+		"publishedAt?": instant, "publishedBy?": publicationPerson, "token?": text})
+	publicationHistory = arrayOf(*object(map[string]shape{"action": oneOf("published", "withdrawn"), "at": instant, "by?": publicationPerson}))
+	pageView           = object(map[string]shape{
+		"publication": *publicationState, "id": id, "projectId": id, "parentKind": pagePlace, "parentId": id, "title": text, "icon": text, "visibility": pageVisibility, "owner?": pageOwner,
 		"permissions": arrayOf(pagePermission), "createdAt": instant, "updatedAt": instant,
 		"ancestors": arrayOf(*object(map[string]shape{"id": id, "kind": pagePlace, "pathOnly": boolean, "name?": text, "identifier?": text})),
 	})
@@ -600,8 +601,10 @@ var (
 	savedViewView       = object(map[string]shape{
 		"id": id, "name": text, "visibility": savedViewVisibility, "owner?": *object(map[string]shape{"id": id, "name": text}), "projectId": text, "folderId": text, "listId": text,
 		"inMyWork": boolean, "layout": savedViewLayout, "problems": arrayOf(text), "canEdit": boolean, "updatedAt": instant,
-		"definition": *savedViewDefinition,
+		"definition": *savedViewDefinition, "publication": *publicationState, "publicationProblems": arrayOf(text),
 	})
+	publicChoiceView = *object(map[string]shape{"name": text, "color?": text, "effect?": oneOf("not_started", "in_progress", "completed", "cancelled")})
+	publicItemView   = *object(map[string]shape{"title": text, "values": mapOf(*object(map[string]shape{"text?": text, "flag?": boolean, "choices": arrayOf(publicChoiceView)}))})
 	// Each member can be left out, in a request alone.
 	savedViewDefinition = object(map[string]shape{
 		"query?": text, "archived?": boolean, "filter?": *workItemExpression, "groupBy?": text, "properties?": arrayOf(text), "myWork?": myWorkGroup,
@@ -729,7 +732,7 @@ var (
 			"INTAKE_REQUEST_CHANGED", "INTAKE_TRANSITION_NOT_ALLOWED", "INTAKE_DUPLICATE_CYCLE", "TRIAGE_STATUS_CHANGED", "TRIAGE_STATUS_NAME_TAKEN",
 			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
 			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED", "RECURRING_WORK_ITEM_CHANGED", "RECURRING_WORK_ITEM_PAUSED", "TIMESHEET_TOO_LARGE", "TIMESHEET_EXPORT_LIMIT", "TIMESHEET_EXPORT_NOT_READY", "TIMESHEET_EXPORT_OUTDATED",
-			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED", "AUTOMATION_RULE_CHANGED", "APPROVAL_CHANGED", "APPROVAL_OPEN", "APPROVAL_STEP_NOT_OPEN", "APPROVAL_ALREADY_DECIDED", "APPROVAL_OUT_OF_REACH", "APPROVAL_ALREADY_MET",
+			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED", "SAVED_VIEW_NOT_PUBLISHABLE", "AUTOMATION_RULE_CHANGED", "APPROVAL_CHANGED", "APPROVAL_OPEN", "APPROVAL_STEP_NOT_OPEN", "APPROVAL_ALREADY_DECIDED", "APPROVAL_OUT_OF_REACH", "APPROVAL_ALREADY_MET",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
@@ -939,7 +942,7 @@ var operations = map[string]operation{
 	"PageService_PublishPage":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/publish", status: 200, reply: pageView},
 	"PageService_WithdrawPage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/withdraw", status: 200, reply: pageView},
 	"PageService_ListPagePublications": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/publications", status: 200,
-		reply: new(arrayOf(*object(map[string]shape{"action": oneOf("published", "withdrawn"), "at": instant, "by?": publicationPerson})))},
+		reply: &publicationHistory},
 	"PublicPageService_ReadPublicPage": {method: "POST", path: "/api/v1/public/pages/read", public: true, status: 200,
 		reply: object(map[string]shape{"title": text, "content": mapOf(anyValue),
 			"attachments": arrayOf(*object(map[string]shape{"id": id, "name": text, "contentType": text, "sizeBytes": integer}))}),
@@ -1272,7 +1275,17 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "visibility?": savedViewVisibility, "layout?": savedViewLayout, "definition?": *savedViewDefinition})},
 	"SavedViewService_DuplicateSavedView": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/duplicate", status: 201, reply: savedViewView,
 		request: object(map[string]shape{"name?": text})},
-	"SavedViewService_DeleteSavedView": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}", status: 204},
+	"SavedViewService_DeleteSavedView":   {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}", status: 204},
+	"SavedViewService_PublishSavedView":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/publish", status: 200, reply: savedViewView},
+	"SavedViewService_WithdrawSavedView": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/withdraw", status: 200, reply: savedViewView},
+	"SavedViewService_ListSavedViewPublications": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/publications", status: 200,
+		reply: &publicationHistory},
+	"PublicViewService_ReadPublicView": {method: "POST", path: "/api/v1/public/views/read", public: true, status: 200,
+		reply: object(map[string]shape{"name": text, "layout": savedViewLayout, "groupBy": text, "total": integer, "items": arrayOf(publicItemView), "nextCursor?": text,
+			"columns": arrayOf(*object(map[string]shape{"key": text, "kind": oneOf("text", "choice", "date", "moment", "number", "flag"), "name?": text, "currency?": text})),
+			"options": *object(map[string]shape{"scale?": oneOf("day", "week", "month", "quarter"), "columnWidths": mapOf(integer)}),
+			"groups":  arrayOf(*object(map[string]shape{"value": text, "choice?": publicChoiceView, "count": integer, "items": arrayOf(publicItemView), "nextCursor?": text}))}),
+		request: object(map[string]shape{"token": text, "group?": text, "cursor?": text})},
 	"AutomationService_ListAutomationRules": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/automation-rules", status: 200, reply: new(arrayOf(*automationRuleView)),
 		query: map[string]shape{"projectId": id, "folderId": id, "listId": id}},
 	"AutomationService_CreateAutomationRule": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/automation-rules", status: 201, reply: automationRuleView,
@@ -2478,6 +2491,20 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "SavedViewService_GetSavedView", request{token: owner, params: viewID})
 	c.ok(t, "SavedViewService_DuplicateSavedView", request{token: owner, params: viewID, body: `{"name":"Copy"}`})
 	c.ok(t, "SavedViewService_ReplaceSavedViewOrder", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","ids":["` + viewID[1] + `"]}`})
+	c.fail(t, "SavedViewService_PublishSavedView", request{token: owner, params: viewID}, 409, "SAVED_VIEW_NOT_PUBLISHABLE")
+	board, _ := c.ok(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: `{"listId":"` + itemListID[1] + `","name":"Board","visibility":"shared","layout":"board","definition":{"options":{"calendar":{"scale":"week"}}}}`})
+	boardID := request{token: owner, params: []string{workspaceID[0], field(t, board, "id")}}
+	c.fail(t, "SavedViewService_PublishSavedView", boardID, 409, "PUBLIC_SHARING_DISABLED")
+	c.ok(t, "SettingsService_UpdatePublicSharing", request{token: admin, body: `{"enabled":true}`})
+	published, _ := c.ok(t, "SavedViewService_PublishSavedView", boardID)
+	viewToken := `{"token":"` + field(t, published.(map[string]any)["publication"], "token") + `"`
+	c.ok(t, "PublicViewService_ReadPublicView", request{body: viewToken + "}"})
+	c.fail(t, "PublicViewService_ReadPublicView", request{body: viewToken + `,"group":"x","cursor":"x"}`}, 404, "NOT_FOUND")
+	c.fail(t, "PublicViewService_ReadPublicView", request{}, 404, "NOT_FOUND")
+	c.ok(t, "SavedViewService_WithdrawSavedView", boardID)
+	c.ok(t, "SavedViewService_ListSavedViewPublications", boardID)
+	c.fail(t, "SavedViewService_ListSavedViewPublications", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "SettingsService_UpdatePublicSharing", request{token: admin, body: `{"enabled":false}`})
 	reshaping := request{token: owner, params: viewID, body: changing(view, `"name":"Ours","visibility":"personal","layout":"list","definition":{}`)}
 	c.ok(t, "SavedViewService_UpdateSavedView", reshaping)
 	c.fail(t, "SavedViewService_UpdateSavedView", reshaping, 409, "SAVED_VIEW_CHANGED")

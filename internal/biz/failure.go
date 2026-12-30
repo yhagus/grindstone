@@ -588,6 +588,9 @@ const (
 	WorkItemTemplateChanged Failure = "WORK_ITEM_TEMPLATE_CHANGED"
 	// SavedViewChanged rejects an edit of a saved view that changed after the edit started.
 	SavedViewChanged Failure = "SAVED_VIEW_CHANGED"
+	// SavedViewNotPublishable rejects the publication of a view that readers without an account cannot have, for
+	// the reasons in ReachedView.PublicProblems.
+	SavedViewNotPublishable Failure = "SAVED_VIEW_NOT_PUBLISHABLE"
 	// AutomationRuleChanged rejects an edit of an automation rule that changed after the edit
 	// started.
 	AutomationRuleChanged Failure = "AUTOMATION_RULE_CHANGED"

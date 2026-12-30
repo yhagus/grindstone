@@ -188,8 +188,8 @@ var tableEffects = map[string]tableEffect{
 	"page_visits": noEffect,
 
 	"pages": pageEffect, "page_people": pageEffect,
-	// notePublication names what a publication is about.
-	"publications": pageEffect,
+	// notePublication describes these.
+	"publications": noEffect,
 	// noteDocument describes what is on a page. The rest nobody sees.
 	// The writers of versions name the page in the record.
 	"page_versions": noEffect, "page_replacements": noEffect, "page_late_updates": noEffect,

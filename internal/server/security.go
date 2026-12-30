@@ -61,6 +61,7 @@ var endpointLimits = map[string]func(*conf.Throttle) *conf.Limit{
 	"/api.auth.v1.AuthService/ResetPassword":                        (*conf.Throttle).GetPasswordReset,
 	publicv1.OperationPublicPageServiceReadPublicPage:               (*conf.Throttle).GetPublicRead,
 	publicv1.OperationPublicPageServiceCreatePublicPageDownloadLink: (*conf.Throttle).GetPublicRead,
+	publicv1.OperationPublicViewServiceReadPublicView:               (*conf.Throttle).GetPublicRead,
 }
 
 // Probes stay reachable so orchestrators can observe an overloaded instance.

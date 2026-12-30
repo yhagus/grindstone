@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	validatev1 "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"buf.build/go/protovalidate"
 	"github.com/go-kratos/kratos/v3/middleware"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
@@ -115,22 +116,7 @@ func validate(next middleware.Handler) middleware.Handler {
 			}
 
 			for _, v := range ve.Violations {
-				var path []string
-				desc := msg.ProtoReflect().Descriptor()
-				for _, el := range v.Proto.GetField().GetElements() {
-					fd := desc.Fields().ByNumber(protoreflect.FieldNumber(el.GetFieldNumber()))
-					if fd == nil {
-						break
-					}
-					path = append(path, fd.JSONName())
-					desc = fd.Message()
-					if desc == nil || listWrapper(desc) {
-						break
-					}
-					if el.HasIndex() {
-						path = append(path, strconv.FormatUint(el.GetIndex(), 10))
-					}
-				}
+				path := fieldPath(msg.ProtoReflect().Descriptor(), v.Proto.GetField().GetElements())
 				failures.add(strings.Join(path, "."), v.Proto.GetMessage())
 			}
 		}
@@ -139,6 +125,33 @@ func validate(next middleware.Handler) middleware.Handler {
 		}
 		return next(ctx, req)
 	}
+}
+
+// positionedLists are the list wrappers whose entries a refusal names one by one. Any other is refused as a
+// whole.
+var positionedLists = []protoreflect.FullName{"api.workspace.v1.IntakeQuestions"}
+
+// fieldPath returns the path of a field in a request that starts with desc, as a client writes it. A list
+// wrapper is a bare array there.
+func fieldPath(desc protoreflect.MessageDescriptor, elements []*validatev1.FieldPathElement) []string {
+	var path []string
+	for _, el := range elements {
+		fd := desc.Fields().ByNumber(protoreflect.FieldNumber(el.GetFieldNumber()))
+		if fd == nil {
+			break
+		}
+		if !listWrapper(desc) {
+			path = append(path, fd.JSONName())
+		}
+		desc = fd.Message()
+		if desc == nil || listWrapper(desc) && !slices.Contains(positionedLists, desc.FullName()) {
+			break
+		}
+		if el.HasIndex() {
+			path = append(path, strconv.FormatUint(el.GetIndex(), 10))
+		}
+	}
+	return path
 }
 
 // A single repeated values field gives updates native list presence in Protobuf.
@@ -170,7 +183,7 @@ func normalize(msg protoreflect.Message) {
 			switch fd.Name() {
 			case "email", "owner_email":
 				msg.Set(fd, protoreflect.ValueOfString(strings.ToLower(strings.TrimSpace(value.String()))))
-			case "name", "inverse_name", "list_name", "label", "title", "description", "body", "search", "query":
+			case "name", "inverse_name", "list_name", "label", "title", "description", "body", "message", "search", "query":
 				msg.Set(fd, protoreflect.ValueOfString(strings.TrimSpace(value.String())))
 			}
 		}

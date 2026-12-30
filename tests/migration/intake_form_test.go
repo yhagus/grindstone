@@ -72,6 +72,7 @@ func testIntake(t *testing.T) {
 	t.Setenv("STORAGE_CLEANUP_INTERVAL", "1s")
 	addr, _, _ := startServer(t, generousLimits...)
 	a := newRoleAdmin(t, addr)
+	t.Run("triage statuses", func(t *testing.T) { testTriageStatuses(t, a) })
 	t.Run("forms", func(t *testing.T) { testIntakeForms(t, a) })
 	t.Run("refused forms", func(t *testing.T) { testRefusedIntakeForms(t, a) })
 	t.Run("custom fields of forms", func(t *testing.T) { testIntakeFormFields(t, a) })
@@ -242,8 +243,10 @@ func testRefusedIntakeForms(t *testing.T, a identityAdmin) {
 	text := `{"type":"text","label":"Fine"}`
 	for _, c := range []struct{ name, question, field string }{
 		{"neither a type nor a field", `{"label":"What"}`, "questions.1.type"},
-		{"another type", `{"type":"users","label":"Who"}`, "questions"},
-		{"no label", `{"type":"text","label":" "}`, "questions"},
+		{"another type", `{"type":"users","label":"Who"}`, "questions.1.type"},
+		{"no label", `{"type":"text","label":" "}`, "questions.1.label"},
+		{"too long a label", `{"type":"text","label":"` + strings.Repeat("a", 201) + `"}`, "questions.1.label"},
+		{"too long a help", `{"type":"text","label":"What","help":"` + strings.Repeat("a", 2001) + `"}`, "questions.1.help"},
 		{"a select without options", `{"type":"select","label":"Which"}`, "questions.1.config.options"},
 		{"options with one name", `{"type":"select","label":"Which","config":{"options":[{"name":"A","color":"#ff0000"},{"name":"A","color":"#ff0000"}]}}`, "questions.1.config.options.1.name"},
 		{"a default that is no number", `{"type":"number","label":"How many","defaultValue":"many"}`, "questions.1.defaultValue"},

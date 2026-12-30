@@ -107,6 +107,20 @@ type intakeFormReader interface {
 // intakePermissions are those that let somebody find the forms of a project.
 var intakePermissions = []string{SubmitIntake, ViewIntake, ManageIntake}
 
+// intakeProject returns what the user learns of p, which they do not reach, when they may use its intake: what
+// names it and what they may do there. Whoever finds the forms of a project needs that much to come to them.
+func (s AccessState) intakeProject(userID string, catalog WorkspaceCatalog, p Project) (_ ReachedProject, uses bool) {
+	decision := s.Decide(userID, p.ID)
+	if !slices.ContainsFunc(intakePermissions, decision.Allows) {
+		return ReachedProject{}, false
+	}
+	permissions := slices.DeleteFunc(catalog.unconditional(decision, Resource{Kind: ProjectResource, ID: p.ID, ScopeID: p.ID}), func(name string) bool {
+		return name != TriageIntake && !slices.Contains(intakePermissions, name)
+	})
+	return ReachedProject{Project: Project{ID: p.ID, WorkspaceID: p.WorkspaceID, Name: p.Name, Identifier: p.Identifier, Icon: p.Icon, Private: p.Private,
+		FeatureSettings: p.FeatureSettings, ArchivedAt: p.ArchivedAt, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}, Permissions: permissions, Limited: true}, true
+}
+
 // requireIntake returns the decision for the actor in the project. It returns NotFound unless they
 // reach the project or hold one of intakePermissions there, and Forbidden unless they hold one of
 // permissions.

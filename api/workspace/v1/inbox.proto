@@ -79,6 +79,15 @@ message Notification {
     // Whether the caller can decide in the step now.
     bool can_decide = 7;
   }
+  // IntakeRequest is an intake request as it is now.
+  message IntakeRequest {
+    string id = 1;
+    string project_id = 2;
+    string title = 3;
+    // The kind and the name of its triage status.
+    string status_kind = 4;
+    string status_name = 5;
+  }
   string id = 1;
   string kind = 2;
   // Absent once the account is deleted, and for what nobody or an automation rule did.
@@ -104,10 +113,12 @@ message Notification {
   optional AutomationSource automation = 15;
   // Absent unless the kind is approval_requested, approval_decided or approval_invalidated.
   optional Approval approval = 16;
+  // Absent unless the kind is intake_message or intake_decided.
+  optional IntakeRequest intake_request = 17;
 }
 
 // InboxEntry is the notifications of a view that belong together: those about one thread, or
-// the others about one work item or page. An approval request and a reminder have an entry of their own.
+// the others about one work item or page. An approval request, an intake request and a reminder have an entry of their own.
 message InboxEntry {
   string group_key = 1;
   int32 count = 2;

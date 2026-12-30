@@ -40,7 +40,8 @@ type WorkspaceTree struct {
 }
 
 // TreeProject is a project in a WorkspaceTree. With PathOnly, which is
-// NavigationScope.PathOnly, only its ID is set.
+// NavigationScope.PathOnly, only its ID is set, unless it is Limited, which
+// AccessState.intakeProject describes.
 type TreeProject struct {
 	ReachedProject
 	PathOnly bool
@@ -217,9 +218,13 @@ func (t actorTree) whole() WorkspaceTree {
 	var tree WorkspaceTree
 	var paths []TreeProject
 	for _, p := range t.projects {
-		switch _, found := t.scopes[p.ID]; {
+		_, found := t.scopes[p.ID]
+		limited, usesIntake := t.access.intakeProject(t.actorID, t.catalog, p)
+		switch {
 		case t.reaches(p.ID):
 			tree.Projects = append(tree.Projects, TreeProject{ReachedProject: ReachedProject{Project: p, Permissions: t.permissions(p.ID)}, Lists: len(t.lists(p.ID))})
+		case usesIntake:
+			paths = append(paths, TreeProject{ReachedProject: limited, PathOnly: true})
 		case found:
 			paths = append(paths, TreeProject{ReachedProject: ReachedProject{Project: Project{ID: p.ID}}, PathOnly: true})
 		}

@@ -69,8 +69,8 @@ func TestIntakeUpgrade(t *testing.T) {
 	migrate("up")
 	requireTables("after the second upgrade", true)
 	migrateAll(t, migration)
-	for name, want := range map[string][]string{"Owner": {"intake.manage", "intake.submit", "intake.view"}, "Admin": nil, "Member": nil, "Guest": nil, "Reviewer": nil,
-		"Untouched Admin": {"intake.manage", "intake.submit", "intake.view"}, "Untouched Member": {"intake.submit"}, "Untouched Guest": nil} {
+	for name, want := range map[string][]string{"Owner": {"intake.manage", "intake.submit", "intake.triage", "intake.view"}, "Admin": nil, "Member": nil, "Guest": nil, "Reviewer": nil,
+		"Untouched Admin": {"intake.manage", "intake.submit", "intake.triage", "intake.view"}, "Untouched Member": {"intake.submit"}, "Untouched Guest": nil} {
 		requireHeld("after the second upgrade", name, want...)
 	}
 

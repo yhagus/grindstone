@@ -24,6 +24,7 @@ type Services struct {
 	PageVersions       *service.PageVersionService
 	Trash              *service.TrashService
 	StatusCategories   *service.StatusCategoryService
+	TriageStatuses     *service.TriageStatusService
 	WorkItemTypes      *service.WorkItemTypeService
 	WorkItemPriorities *service.WorkItemPriorityService
 	Relationships      *service.RelationshipService
@@ -51,6 +52,7 @@ type Services struct {
 	Modules            *service.ModuleService
 	IntakeForms        *service.IntakeFormService
 	IntakeRequests     *service.IntakeRequestService
+	IntakeReviews      *service.IntakeReviewService
 	IntakeAttachments  *service.IntakeAttachmentService
 	ProjectWorkItems   *service.ProjectWorkItemService
 	CustomFields       *service.CustomFieldService

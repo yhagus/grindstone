@@ -39,7 +39,7 @@ type NewIntakeRequest struct {
 // Otherwise it returns, in this order, NotFound and Forbidden, ProjectArchived, IntakeFormArchived,
 // IntakeDestinationUnavailable, RefusedAnswers, UnwantedAttachments, IntakeAttachmentRequired for a
 // form that requires a file unless some follow, and Unavailable for files without object storage.
-func (uc IntakeRequestUsecase) Create(ctx context.Context, actor Actor, workspaceID, projectID, formID string, n NewIntakeRequest) (saved IntakeRequest, err error) {
+func (uc IntakeRequestUsecase) Create(ctx context.Context, actor Actor, workspaceID, projectID, formID string, n NewIntakeRequest) (saved ReachedIntakeRequest, err error) {
 	event := AuditEvent{Action: AuditIntakeRequestCreate, TargetType: TargetWorkspace, TargetID: workspaceID,
 		Details: map[string]any{"project_id": strings.ToLower(projectID), "form_id": strings.ToLower(formID), "with_attachments": n.WithAttachments}}
 	repeated := false
@@ -50,7 +50,7 @@ func (uc IntakeRequestUsecase) Create(ctx context.Context, actor Actor, workspac
 	}()
 	id, err := uuid.NewV7()
 	if err != nil {
-		return IntakeRequest{}, err
+		return ReachedIntakeRequest{}, err
 	}
 	err = uc.Repo.WithIntakeRequestTransaction(ctx, func(w IntakeRequestWriter) error {
 		workspace, err := LockForChange(ctx, w, actor, workspaceID)
@@ -72,6 +72,7 @@ func (uc IntakeRequestUsecase) Create(ctx context.Context, actor Actor, workspac
 			return err
 		}
 		q.ID, q.CreatedAt = id.String(), time.Now().UTC().Truncate(time.Microsecond)
+		q.UpdatedAt = q.CreatedAt
 		if !n.WithAttachments {
 			q.SubmittedAt = &q.CreatedAt
 		}
@@ -82,7 +83,7 @@ func (uc IntakeRequestUsecase) Create(ctx context.Context, actor Actor, workspac
 		return err
 	})
 	if err != nil {
-		return IntakeRequest{}, err
+		return ReachedIntakeRequest{}, err
 	}
 	event.Details["request_id"] = saved.ID
 	return saved, nil
@@ -123,7 +124,7 @@ func (uc IntakeRequestUsecase) compose(ctx context.Context, r intakeQueueReader,
 		return IntakeRequest{}, err
 	}
 	q := IntakeRequest{WorkspaceID: workspaceID, ProjectID: p.ID, Title: n.Title, Form: NamedReference{f.ID, f.Name}, Destination: NamedReference{d.list.ID, d.list.Name},
-		DestinationScopeID: d.list.ScopeID(), Answers: answers, Attachments: f.Attachments, SubmittedBy: NamedReference{ID: actor.UserID}}
+		DestinationScopeID: d.list.ScopeID(), Answers: answers, Attachments: f.Attachments, SubmittedBy: NamedReference{ID: actor.UserID}, Status: TriageStatus{Kind: TriageSubmitted}}
 	if err := q.requireFiles(n.WithAttachments); err != nil {
 		return IntakeRequest{}, err
 	}
@@ -137,7 +138,7 @@ func (uc IntakeRequestUsecase) compose(ctx context.Context, r intakeQueueReader,
 // one afterwards. A submitted request stays as it is and is returned again. Submit returns, in this
 // order, NotFound for the request of anybody else, Forbidden without SubmitIntake, ProjectArchived,
 // IntakeFormArchived, IntakeDestinationUnavailable and IntakeAttachmentRequired.
-func (uc IntakeRequestUsecase) Submit(ctx context.Context, actor Actor, workspaceID, id string) (saved IntakeRequest, err error) {
+func (uc IntakeRequestUsecase) Submit(ctx context.Context, actor Actor, workspaceID, id string) (saved ReachedIntakeRequest, err error) {
 	event := AuditEvent{Action: AuditIntakeRequestSubmit, TargetType: TargetWorkspace, TargetID: workspaceID, Details: map[string]any{"request_id": strings.ToLower(id)}}
 	repeated := false
 	defer func() {
@@ -170,7 +171,7 @@ func (uc IntakeRequestUsecase) Submit(ctx context.Context, actor Actor, workspac
 		return err
 	})
 	if err != nil {
-		return IntakeRequest{}, err
+		return ReachedIntakeRequest{}, err
 	}
 	return saved, nil
 }
@@ -212,12 +213,13 @@ func requireSubmittable(ctx context.Context, w IntakeRequestWriter, actor Actor,
 	return err
 }
 
-// Requests returns the submitted requests of the project that query selects, the newest first and
-// without their answers, and how many there are. With mine they are those of the actor, who needs no
-// permission for that, and otherwise it needs ViewIntake. It returns NotFound for somebody who has
+// Requests returns the requests of the project that query selects, the newest first and
+// without their answers, and how many there are. With mine, and those that are not submitted in any case,
+// they are those of the actor, who needs no permission for that, and otherwise it needs ViewIntake. It returns NotFound for somebody who has
 // nothing to do with the project.
 func (uc IntakeRequestUsecase) Requests(ctx context.Context, actor Actor, workspaceID, projectID string, mine bool, query IntakeRequestQuery) (found []IntakeRequest, total int, err error) {
 	query.FormID = strings.ToLower(query.FormID)
+	mine = mine || query.Unsubmitted
 	if mine {
 		query.SubmittedBy = actor.UserID
 	}
@@ -246,13 +248,13 @@ func (uc IntakeRequestUsecase) Requests(ctx context.Context, actor Actor, worksp
 }
 
 // Request returns the request with id as reachIntakeRequest finds it.
-func (uc IntakeRequestUsecase) Request(ctx context.Context, actor Actor, workspaceID, id string) (found IntakeRequest, err error) {
+func (uc IntakeRequestUsecase) Request(ctx context.Context, actor Actor, workspaceID, id string) (found ReachedIntakeRequest, err error) {
 	err = readAsMember(ctx, uc.Repo.WithIntakeRequestReader, actor, workspaceID, func(r IntakeRequestReader, workspaceID string) error {
 		found, err = readIntakeRequest(ctx, r, actor, workspaceID, id)
 		return err
 	})
 	if err != nil {
-		return IntakeRequest{}, err
+		return ReachedIntakeRequest{}, err
 	}
 	return found, nil
 }

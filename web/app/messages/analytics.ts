@@ -12,6 +12,9 @@ export const analyticsMessages = defineMessages({
     dates: "Change dates",
     loading: "Loading report",
     live: "Live cycle",
+    projectLive: "Project history",
+    days: (value: number) => (value === 1 ? "1 day" : `${value} days`),
+    totalTime: (time: string) => `${time} in total`,
     closed: "At closure",
     chart: "Report chart",
     details: "Supporting work items",
@@ -25,6 +28,10 @@ export const analyticsMessages = defineMessages({
       scope_changes: "Scope changes",
       velocity: "Velocity",
       throughput: "Throughput",
+      lead_time: "Lead time",
+      cycle_time: "Cycle time",
+      aging: "Aging",
+      bottlenecks: "Status bottlenecks",
     },
     descriptions: {
       burndown: "Open work at the end of each day. Cancelled items are excluded.",
@@ -33,6 +40,11 @@ export const analyticsMessages = defineMessages({
       velocity: "Work complete and still in scope at the end of the period.",
       throughput:
         "Work delivered during the period and still complete at the end, by completion date.",
+      lead_time: "Time from creation to completion, by completion date.",
+      cycle_time: "Time from first entering work in progress to completion, by completion date.",
+      aging: "Age of work still open at the end of the period, by creation date.",
+      bottlenecks:
+        "Time spent in each open status during the period for work still open at the end.",
     },
     items: (value: number) => (value === 1 ? "1 work item" : `${value} work items`),
     changes: (value: number) => (value === 1 ? "1 change" : `${value} changes`),
@@ -50,6 +62,9 @@ export const analyticsMessages = defineMessages({
     dates: "Ubah tanggal",
     loading: "Memuat laporan",
     live: "Siklus aktif",
+    projectLive: "Riwayat proyek",
+    days: (value: number) => `${value} hari`,
+    totalTime: (time: string) => `Total ${time}`,
     closed: "Saat penutupan",
     chart: "Grafik laporan",
     details: "Item kerja pendukung",
@@ -63,6 +78,10 @@ export const analyticsMessages = defineMessages({
       scope_changes: "Perubahan cakupan",
       velocity: "Kecepatan per siklus",
       throughput: "Hasil per hari",
+      lead_time: "Waktu sejak pembuatan",
+      cycle_time: "Waktu sejak mulai",
+      aging: "Usia item terbuka",
+      bottlenecks: "Hambatan per status",
     },
     descriptions: {
       burndown:
@@ -73,6 +92,12 @@ export const analyticsMessages = defineMessages({
       velocity: "Pekerjaan yang selesai dan masih dalam cakupan pada akhir periode.",
       throughput:
         "Pekerjaan yang selesai selama periode dan tetap selesai pada akhirnya, menurut tanggal penyelesaian.",
+      lead_time: "Waktu dari pembuatan hingga selesai, menurut tanggal penyelesaian.",
+      cycle_time:
+        "Waktu dari pertama kali dikerjakan hingga selesai, menurut tanggal penyelesaian.",
+      aging: "Usia item yang masih terbuka pada akhir periode, menurut tanggal pembuatan.",
+      bottlenecks:
+        "Waktu dalam setiap status terbuka selama periode untuk item yang masih terbuka pada akhir periode.",
     },
     items: (value: number) => `${value} item kerja`,
     changes: (value: number) => `${value} perubahan`,

@@ -9,6 +9,7 @@ import (
 
 const (
 	UnknownMeasure        Failure = "UNKNOWN_MEASURE"
+	UnexpectedReportCycle Failure = "UNEXPECTED_REPORT_CYCLE"
 	ReportCycleRequired   Failure = "REPORT_CYCLE_REQUIRED"
 	ReportProjectRequired Failure = "REPORT_PROJECT_REQUIRED"
 )
@@ -46,6 +47,7 @@ type AnalyticsReader interface {
 	WorkItemSnapshot
 	cycleReader
 	AnalyticsPlaces(ctx context.Context, actor Actor, workspaceID, projectID, cycleID string) ([]AnalyticsPlace, error)
+	FlowItems(ctx context.Context, actor Actor, workspaceID string, query ResolvedQuery, before time.Time) ([]FlowItem, error)
 	DeliveryItems(ctx context.Context, actor Actor, cycle Cycle, query ResolvedQuery) ([]DeliveryItem, error)
 }
 
@@ -78,6 +80,8 @@ func (uc AnalyticsUsecase) Run(ctx context.Context, actor Actor, workspaceID str
 		switch q.Measure {
 		case "velocity", "throughput", "burndown", "burnup", "scope_changes":
 			result, err = deliveryAnalytics(ctx, r, actor, workspace.ID, q, resolved, viewer.now)
+		case "lead_time", "cycle_time", "aging", "bottlenecks":
+			result, err = flowAnalytics(ctx, r, actor, workspace.ID, q, resolved, viewer.now)
 		default:
 			return UnknownMeasure
 		}

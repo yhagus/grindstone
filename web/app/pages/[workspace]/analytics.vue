@@ -6,6 +6,9 @@ const props = defineProps<{ workspace: components["schemas"]["v1WorkspaceView"] 
 const messages = useMessages(analyticsMessages);
 const { tree, failure, reload } = useWorkspaceTree();
 const measure = ref<keyof typeof analyticsMessages.en.measures>("burndown");
+const needsCycle = computed(() =>
+  ["burndown", "burnup", "scope_changes", "velocity", "throughput"].includes(measure.value),
+);
 const projectId = ref("");
 const projects = computed(() =>
   Object.fromEntries(
@@ -49,12 +52,22 @@ useHead({ title: () => messages.value.title });
         />
       </div>
       <AnalyticsDelivery
+        v-if="needsCycle"
         :key="projectId"
         :workspace-id="props.workspace.id"
         :workspace-slug="workspace.slug"
         :project-id="projectId"
         :measure="measure"
       />
+      <template v-else>
+        <p class="text-sm text-muted-foreground">{{ messages.descriptions[measure] }}</p>
+        <AnalyticsSelection
+          :key="projectId"
+          :workspace-id="props.workspace.id"
+          :workspace-slug="workspace.slug"
+          :query="{ projectId, measure }"
+        />
+      </template>
     </template>
   </div>
 </template>

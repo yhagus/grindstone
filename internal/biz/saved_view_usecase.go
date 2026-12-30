@@ -33,7 +33,9 @@ type foundPlace struct {
 	scopeID string
 	// manages is set when the actor may update the place, and publishes when they may publish its views.
 	manages, publishes bool
-	viewer             viewReader
+	// opened are the scopes that a publication of a view in the place opens. They are missing unless the actor publishes.
+	opened []string
+	viewer viewReader
 	// custom are all custom fields of the workspace, also those that the actor may not view.
 	custom []CustomField
 }
@@ -78,6 +80,12 @@ func findPlace(ctx context.Context, r viewPlaceReader, actor Actor, workspaceID 
 		return foundPlace{}, NotFound
 	}
 	found.manages, found.publishes = decision.Allows(permission), decision.Allows(PublishView)
+	if found.publishes {
+		found.opened = []string{scopeID}
+		if place.ListID == "" {
+			found.opened = state.inheriting(scopeID)
+		}
+	}
 	custom, err := r.CustomFields(ctx, workspaceID)
 	if err != nil {
 		return foundPlace{}, err

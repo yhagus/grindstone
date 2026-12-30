@@ -136,11 +136,7 @@ func (p foundPlace) mayPublish(v SavedView) bool {
 		return false
 	}
 	given := anonymousReader("", p.scopeID, "", v.publicColumns(allQueryFields(p.custom))).Draft
-	reached := []string{p.scopeID}
-	if v.Place.ListID == "" {
-		reached = p.viewer.access.inheriting(p.scopeID)
-	}
-	for _, scopeID := range reached {
+	for _, scopeID := range p.opened {
 		held := p.viewer.access.Decide(p.viewer.userID, scopeID)
 		for _, g := range given.Grants {
 			if !held.Permits(Action{Permission: g.Permission, Target: g.Target}) {

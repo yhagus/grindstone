@@ -603,6 +603,15 @@ The templates of a project are in its settings. `<WorkItemTemplateSettings>` sho
 - The page of an archived module is read-only until somebody with `module.manage` restores it. An open form stays when somebody else archives the module, so that its input is not lost.
 - Modules use `<PlannedItems>`, a `PlanningProject` and `isOpenToPart` as [cycles](#cycles) do.
 
+### Intake
+
+- `/atlas/projects/WEB/intake` is the first of its pages that the user can use: the queue for those with `intake.view`, the forms to fill in for those with `intake.submit`, or the management of the forms. The others are at `/submit` and `/forms` below it, and `/requests/<id>` shows one request to its author and to reviewers.
+- Somebody who may use only the intake finds it at the ID of the project, such as `/atlas/projects/<id>/intake`. `isOpenToIntake` in the page's meta allows this, and `useIntakeProject()` asks the API what they may do there. No tree and no list leads to it, so somebody has to send them the link.
+- `useIntakeSubmission()` keeps an open form, with the key of its request, in the storage of the tab until the user leaves it. After a request without an answer, the form stays locked until the same request was sent again, so that there is never a second one.
+- A request with files goes on at its own page, where `<IntakeRequestFiles>` adds them and hands it over. The API names such a request in no list, so `app/utils/unsubmittedIntake.ts` notes its IDs on the device for the page with the forms.
+- `<IntakeQuestionInputs>` takes the answers, `<IntakeAnswers>` shows them and `<IntakeRequestDetails>` says who made a request and for what. None of them makes a request about intake. `toQuestionField()` presents a question as a custom field, so that they share its inputs and texts.
+- `<AttachmentPanel>` lists, sends and downloads the files of any `OwnerAttachments`. Work items use it too.
+
 ### Custom fields
 
 `/atlas/custom-fields` holds the fields that the workspace defines. Every member may read them, and those with `field.manage` change them and find the page in the navigation. It is a [catalog](#catalogs), `useCustomFields(workspaceId)`. The form suggests a free key from the name. `RESERVED_KEYS` in `app/utils/customFields.ts` repeats the keys that the API keeps for itself. The key and the type are fixed once the field exists.

@@ -74,6 +74,11 @@ export function isVerdict(failure: unknown): failure is ApiError {
   );
 }
 
+/** Whether the API answered that it cannot handle a request now, for want of the storage or of patience. */
+export function isTurnedAway(error: unknown): boolean {
+  return isRefusal(error, "SERVICE_UNAVAILABLE") || isRefusal(error, "RATE_LIMITED");
+}
+
 /**
  * The answer to a request about something that a page may show already. When the API gives no verdict,
  * that is still what `readKnown` returns, so that the open page stays.

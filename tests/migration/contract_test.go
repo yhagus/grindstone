@@ -124,6 +124,10 @@ var (
 	invitationPage = object(map[string]shape{
 		"items": arrayOf(*invitationView), "total": integer, "page": integer, "limit": integer,
 	})
+	personalTokenView = object(map[string]shape{
+		"id": id, "name": text, "actions": arrayOf(text), "createdAt": instant, "expiresAt": instant, "lastUsedAt": nullableInstant, "revokedAt": nullableInstant,
+		"activity": arrayOf(*object(map[string]shape{"occurredAt": instant, "operation": text, "outcome": text})),
+	})
 	workspaceView = object(map[string]shape{
 		"id": id, "name": text, "slug": text, "ownerId": id, "createdAt": instant, "updatedAt": instant,
 	})
@@ -872,6 +876,12 @@ var operations = map[string]operation{
 	"InvitationService_RevokeInvitation": {method: "DELETE", path: "/api/v1/invitations/{id}", status: 204},
 	"InvitationService_AcceptInvitation": {method: "POST", path: "/api/v1/auth/invitations/accept", public: true, status: 201, reply: userView,
 		request: object(map[string]shape{"token": text, "name": text, "password": text})},
+
+	"PersonalTokenService_IssuePersonalToken": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/personal-tokens", status: 201,
+		request: object(map[string]shape{"name": text, "actions": arrayOf(text), "expiresAt": instant}), reply: object(map[string]shape{"token": *personalTokenView, "secret": text})},
+	"PersonalTokenService_ListPersonalTokens": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/personal-tokens", status: 200, query: map[string]shape{"page": integer, "limit": integer},
+		reply: object(map[string]shape{"items": arrayOf(*personalTokenView), "total": integer, "page": integer, "limit": integer})},
+	"PersonalTokenService_RevokePersonalToken": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/personal-tokens/{id}", status: 204},
 
 	"WorkspaceService_CreateWorkspace": {method: "POST", path: "/api/v1/workspaces", status: 201, reply: workspaceView,
 		request: object(map[string]shape{"name": text, "slug": text, "ownerEmail?": email})},
@@ -1911,6 +1921,9 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkspaceService_CreateWorkspace", request{token: admin, body: `{"name":"Contract","slug":"other","ownerEmail":"nobody@example.test"}`}, 409, "WORKSPACE_OWNER_INELIGIBLE")
 	c.ok(t, "WorkspaceService_ListInstallationWorkspaces", request{token: admin, query: "?page=1&limit=1"})
 	owner, _ := login(member, reset)
+	personal, _ := c.ok(t, "PersonalTokenService_IssuePersonalToken", request{token: owner, params: workspaceID, body: `{"name":"Build","actions":["items.read"],"expiresAt":"2099-01-01T00:00:00Z"}`})
+	c.ok(t, "PersonalTokenService_ListPersonalTokens", request{token: owner, params: workspaceID})
+	c.ok(t, "PersonalTokenService_RevokePersonalToken", request{token: owner, params: []string{workspaceID[0], field(t, personal.(map[string]any)["token"], "id")}})
 	c.ok(t, "WorkspaceService_ListWorkspaces", request{token: owner, query: "?page=1&limit=1"})
 	c.ok(t, "WorkspaceService_GetWorkspace", request{token: owner, params: workspaceID})
 	c.fail(t, "WorkspaceService_GetWorkspace", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")

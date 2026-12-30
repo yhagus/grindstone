@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+service PersonalTokenService {
+  rpc IssuePersonalToken(IssuePersonalTokenRequest) returns (IssuePersonalTokenResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/personal-tokens" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListPersonalTokens(ListPersonalTokensRequest) returns (ListPersonalTokensResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/personal-tokens"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc RevokePersonalToken(RevokePersonalTokenRequest) returns (RevokePersonalTokenResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/personal-tokens/{id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message IssuePersonalTokenRequest {
+  string workspace_id = 1;
+  string name = 2 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  google.protobuf.Timestamp expires_at = 3 [(buf.validate.field).required = true, (buf.validate.field).timestamp.gt_now = true];
+  repeated string actions = 4 [(buf.validate.field).repeated = {
+    min_items: 1
+    unique: true
+    items: {
+      string: {in: ["projects.read", "items.read", "items.create", "items.update", "comments.read", "comments.create"]}
+    }
+  }];
+}
+message IssuePersonalTokenResponse {
+  PersonalTokenView token = 1;
+  string secret = 2;
+}
+message ListPersonalTokensRequest {
+  string workspace_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListPersonalTokensResponse {
+  repeated PersonalTokenView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message PersonalTokenView {
+  string id = 1;
+  string name = 2;
+  repeated string actions = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  google.protobuf.Timestamp last_used_at = 6;
+  google.protobuf.Timestamp revoked_at = 7;
+  repeated CredentialActivity activity = 8;
+}
+message CredentialActivity {
+  google.protobuf.Timestamp occurred_at = 1;
+  string operation = 2;
+  string outcome = 3;
+}
+message RevokePersonalTokenRequest {
+  string workspace_id = 1;
+  string id = 2;
+}
+message RevokePersonalTokenResponse {}

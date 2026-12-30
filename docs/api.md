@@ -46,6 +46,44 @@ A successful PATCH returns 200. On 409 `WORK_ITEM_CHANGED`, read the item again 
 deciding whether to retry. The API enforces the same field grants and transition
 requirements as the dashboard. These operations work with every webhook disabled.
 
+### Personal access tokens
+
+Open the account menu inside a workspace and select **Personal access tokens**. A Staff
+session can also issue a token directly. Keep the workspace ID for the tool.
+
+```http
+POST /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/personal-tokens
+
+{"name":"Release tracker","actions":["projects.read","items.read"],"expiresAt":"2031-01-01T00:00:00Z"}
+```
+
+The 201 reply contains `token` with a safe ID and `secret` shown once. Save the secret
+privately and send it as `Authorization: Bearer <secret>`. An empty selection, unknown
+action or past expiry fails with 400 `VALIDATION_FAILED`.
+
+| Action | Operations in this workspace |
+| --- | --- |
+| `projects.read` | List, get and find projects |
+| `items.read` | List, query, get and find work items, list sub-items and activity |
+| `items.create` | Create a work item |
+| `items.update` | Update one work item, including workflow transitions |
+| `comments.read` | List and get work item threads and list replies |
+| `comments.create` | Add a work item comment or reply |
+
+These actions place limits on the member's current rights. A write can return the
+resulting record with its visible fields. The token cannot manage roles, start a
+dashboard session or issue credentials. Other workspaces and operations outside
+its selection return 403 `AUTH_FORBIDDEN`. The usual visibility, field and workflow
+checks still apply. Losing membership removes the credentials permanently.
+
+With the same Staff session, GET the collection for a 200 page of your tokens in
+this workspace, newest first. Each row includes `lastUsedAt` (null until first
+authentication) and up to five recent operations with their times and outcomes.
+Valid attempts count even when access was denied. Use DELETE on
+`personal-tokens/{id}` to revoke a token (204, or 404 `NOT_FOUND` for an unknown,
+already revoked or someone else's token). Expired and revoked secrets receive
+401 `AUTH_UNAUTHENTICATED` on the next protected request.
+
 ### Reading collections
 
 ```http

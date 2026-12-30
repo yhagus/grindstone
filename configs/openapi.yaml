@@ -2988,6 +2988,10 @@ openapiOptions:
       option: {jsonSchema: {required: [id, listId, templateId, values, updatedAt]}}
     - message: api.workspace.v1.UpdateWorkItemDraftRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.SearchResult
+      option: {jsonSchema: {required: [id, kind, title, key, snippet, projectId, itemId, pageId, folderId, listId, inMyWork, memberPosition]}}
+    - message: api.workspace.v1.SearchWorkspaceResponse
+      option: {jsonSchema: {required: [results, total]}}
     - message: api.workspace.v1.SavedView
       option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, inMyWork, layout, definition, problems, canEdit, updatedAt, publication, publicationProblems, publicColumns]}}
     - message: api.workspace.v1.CreateSavedViewRequest
@@ -6212,6 +6216,14 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.DeleteWorkItemDraftRequest.draft_id
       option: *uuid
+    - field: api.workspace.v1.SearchWorkspaceRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.SearchWorkspaceRequest.recent_ids
+      option: *uuid
+    - field: api.workspace.v1.SearchResult.id
+      option: *uuid
+    - field: api.workspace.v1.SearchResult.kind
+      option: {enum: [project, folder, list, work_item, page, comment, member, cycle, module, view]}
     - field: api.workspace.v1.SavedView.id
       option: *uuid
     - field: api.workspace.v1.SavedView.owner

@@ -1282,6 +1282,12 @@ var operations = map[string]operation{
 	"WorkItemDraftService_UpdateWorkItemDraft": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}", status: 200, reply: workItemDraftView,
 		request: object(map[string]shape{"updatedAt": instant, "listId?": text, "templateId?": text, "values?": *savedItemValues})},
 	"WorkItemDraftService_DeleteWorkItemDraft": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}", status: 204},
+	"SearchService_SearchWorkspace": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/search", status: 200,
+		request: object(map[string]shape{"query?": text, "recentIds?": arrayOf(id)}),
+		reply: object(map[string]shape{"total": integer, "results": arrayOf(*object(map[string]shape{
+			"id": id, "kind": oneOf("project", "folder", "list", "work_item", "page", "comment", "member", "cycle", "module", "view"),
+			"title": text, "key": text, "snippet": text, "projectId": text, "itemId": text, "pageId": text, "folderId": text, "listId": text, "inMyWork": boolean, "memberPosition": integer,
+		}))})},
 	"SavedViewService_ListSavedViews": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-views", status: 200, reply: new(arrayOf(*savedViewView)),
 		query: map[string]shape{"projectId": id, "folderId": id, "listId": id, "inMyWork": boolean}},
 	"SavedViewService_CreateSavedView": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-views", status: 201, reply: savedViewView,
@@ -2499,6 +2505,8 @@ func testResponses(t *testing.T, base, inbox string) {
 			"gantt":{"scale":"day","links":[{"kindId":"` + kindID[1] + `","first":"outward"}]},"timeline":{"scale":"quarter"}}}}`
 	}
 	view, _ := c.ok(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `",`)})
+	c.ok(t, "SearchService_SearchWorkspace", request{token: owner, params: workspaceID, body: `{"query":"Mine"}`})
+	c.fail(t, "SearchService_SearchWorkspace", request{token: owner, params: workspaceID, body: `{"query":"` + strings.Repeat("x", 201) + `"}`}, 400, "VALIDATION_FAILED", "query")
 	c.fail(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `","projectId":"` + itemProjectID[1] + `",`)}, 400, "VALIDATION_FAILED", "folderId", "listId", "projectId")
 	const selection = `{"name":"Late","layout":"calendar","inMyWork":true,"definition":{"myWork":"overdue"}}`
 	c.ok(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: selection})

@@ -3374,6 +3374,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SearchWorkspace matches an exact key, including a former one, or a phrase
+         *     whose last word may still be incomplete. Returns up to 30 matches.
+         */
+        post: operations["SearchService_SearchWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/status-categories": {
         parameters: {
             query?: never;
@@ -6901,6 +6921,14 @@ export interface components {
             /** @enum {string} */
             layout?: "list" | "board" | "calendar" | "spreadsheet" | "gantt" | "timeline";
             definition?: components["schemas"]["v1SavedViewDefinition"];
+        };
+        SearchServiceSearchWorkspaceBody: {
+            query?: string;
+            /**
+             * @description With an empty query, recheck these results and return the ones still
+             *     visible in the given order. No terms or excerpts need to be kept.
+             */
+            recentIds?: string[];
         };
         SourcePagePassage: {
             /** Format: uuid */
@@ -10752,6 +10780,39 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
+        };
+        v1SearchResult: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description project, folder, list, work_item, page, comment, member, cycle, module or view.
+             * @enum {string}
+             */
+            kind: "project" | "folder" | "list" | "work_item" | "page" | "comment" | "member" | "cycle" | "module" | "view";
+            title: string;
+            /** @description Current key of a work item or project. */
+            key: string;
+            /** @description Plain text from a page or comment. */
+            snippet: string;
+            /** @description The project of a cycle, module or project view. */
+            projectId: string;
+            /** @description The subject of a comment. */
+            itemId: string;
+            pageId: string;
+            /** @description Other places that can hold a view. */
+            folderId: string;
+            listId: string;
+            inMyWork: boolean;
+            /**
+             * Format: int32
+             * @description One-based position in the workspace member list. Zero for other kinds.
+             */
+            memberPosition: number;
+        };
+        v1SearchWorkspaceResponse: {
+            results: components["schemas"]["v1SearchResult"][];
+            /** Format: int32 */
+            total: number;
         };
         v1SectionNames: string[];
         v1SelectIdentityRequest: {
@@ -21081,6 +21142,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1ScopeAssignmentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SearchService_SearchWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SearchServiceSearchWorkspaceBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SearchWorkspaceResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

@@ -66,7 +66,8 @@ const LANGUAGES = [
 ];
 type Text = (typeof LANGUAGES)[number];
 
-// Every spec of the run shares one policy. The others need open registration.
+// Every spec of the run shares one policy, so these run in turn. The others need open registration.
+test.describe.configure({ mode: "default" });
 test.beforeEach(({ request }) => replaceAdmission(request, OPEN_REGISTRATION));
 test.afterEach(({ request }) => replaceAdmission(request, OPEN_REGISTRATION));
 

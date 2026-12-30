@@ -18,27 +18,11 @@ func (d Decision) withdrawsIntake() bool { return d.publishesIntake() || d.Allow
 // formPublications returns what somebody with the decision d in the project of forms knows about their publications, by the
 // ID of the form.
 func (d Decision) formPublications(ctx context.Context, r publicationReader, workspaceID string, forms []IntakeForm) (map[string]PublicationState, error) {
-	enabled, err := r.PublicSharing(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]string, len(forms))
+	resources := make([]publishable, len(forms))
 	for i, f := range forms {
-		ids[i] = f.ID
+		resources[i] = publishable{ID: f.ID, MayPublish: d.publishesIntake(), MayWithdraw: d.withdrawsIntake()}
 	}
-	published, err := r.Publications(ctx, workspaceID, FormPublication, ids)
-	if err != nil {
-		return nil, err
-	}
-	states := make(map[string]PublicationState, len(forms))
-	for _, id := range ids {
-		var current *Publication
-		if found, is := published[id]; is {
-			current = &found
-		}
-		states[id] = newPublicationState(enabled, current, d.publishesIntake(), d.withdrawsIntake())
-	}
-	return states, nil
+	return publicationStates(ctx, r, workspaceID, FormPublication, resources)
 }
 
 // republishForm decides what the change of f, which is stored already, means for former, its publication. A link that
@@ -120,7 +104,7 @@ func (uc IntakeFormUsecase) Publications(ctx context.Context, actor Actor, works
 		if err != nil {
 			return err
 		}
-		publications, err := r.PublicationsOf(ctx, workspaceID, f.published())
+		publications, err := r.PublicationsOf(ctx, workspaceID, f.published(), maxPublicationHistory)
 		history = publicationHistory(publications)
 		return err
 	})

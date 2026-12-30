@@ -130,7 +130,7 @@ type NotificationReader interface {
 	Page(ctx context.Context, workspaceID, id string) (Page, error)
 	intakeRequestReader
 	// IntakeReviewers returns the users who took part in the review of the request, its author included.
-	IntakeReviewers(ctx context.Context, requestID string) ([]string, error)
+	IntakeReviewers(ctx context.Context, workspaceID, requestID string) ([]string, error)
 	textReferenceReader
 	customFieldReader
 	notificationSettingsReader

@@ -162,8 +162,8 @@ func (s *Store) Publications(ctx context.Context, workspaceID string, kind biz.P
 }
 
 // PublicationsOf implements biz.PageSnapshot and biz.SavedViewSnapshot.
-func (s *Store) PublicationsOf(ctx context.Context, workspaceID string, of biz.PublishedResource) ([]biz.Publication, error) {
-	return findPublications(s.db.WithContext(ctx), of.Kind, "publications.workspace_id = ? AND publications."+publishedKinds[of.Kind].column+" = ?", workspaceID, of.ID)
+func (s *Store) PublicationsOf(ctx context.Context, workspaceID string, of biz.PublishedResource, limit int) ([]biz.Publication, error) {
+	return findPublications(s.db.WithContext(ctx).Limit(limit), of.Kind, "publications.workspace_id = ? AND publications."+publishedKinds[of.Kind].column+" = ?", workspaceID, of.ID)
 }
 
 // PublicationWithToken implements the check of links in biz.PublicPageSnapshot.

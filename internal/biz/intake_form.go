@@ -14,12 +14,18 @@ import (
 // count, and a restored one always has room.
 const maxActiveIntakeForms = 200
 
+// maxListedIntakeForms is how many forms a list has. Restored ones can exceed maxActiveIntakeForms.
+const maxListedIntakeForms = 500
+
 // AttachmentRule says whether the requests through a form have files.
 type AttachmentRule string
 
 const (
-	NoAttachments       AttachmentRule = "none"
+	// NoAttachments takes no files.
+	NoAttachments AttachmentRule = "none"
+	// OptionalAttachments takes files.
 	OptionalAttachments AttachmentRule = "optional"
+	// RequiredAttachments takes no request without a file.
 	RequiredAttachments AttachmentRule = "required"
 )
 
@@ -100,13 +106,16 @@ type intakeFormReader interface {
 	fieldPlaceReader
 	navigationReader
 	publicationReader
-	// IntakeForms returns the forms of the project by name. They are the archived ones, or all
-	// others.
-	IntakeForms(ctx context.Context, workspaceID, projectID string, archived bool) ([]IntakeForm, error)
+	// IntakeForms returns up to limit forms of the project by name. They are those that were archived last, or
+	// the newest of all others.
+	IntakeForms(ctx context.Context, workspaceID, projectID string, archived bool, limit int) ([]IntakeForm, error)
 	// IntakeForm returns the form with id of the project, or NotFound.
 	IntakeForm(ctx context.Context, workspaceID, projectID, id string) (IntakeForm, error)
 	// IntakeFormProject returns the ID of the project of the form with id, or NotFound.
 	IntakeFormProject(ctx context.Context, workspaceID, id string) (string, error)
+	// ProjectLists returns the lists of the project with ids that are not in the Trash, in any order.
+	ProjectLists(ctx context.Context, workspaceID, projectID string, ids []string) ([]Node, error)
+	placedActivationReader
 }
 
 // intakePermissions are those that let somebody find the forms of a project.
@@ -170,11 +179,46 @@ func findIntakeDestination(ctx context.Context, r fieldPlaceReader, p Project, l
 	if err != nil {
 		return intakeDestination{}, err
 	}
+	return newIntakeDestination(place.list, activations), nil
+}
+
+// newIntakeDestination returns the destination that list is with the entries that count there.
+func newIntakeDestination(list Node, activations placedActivations) intakeDestination {
 	fields := map[string]bool{}
 	for _, c := range activations.effective() {
 		fields[c.Field.ID] = c.Enabled
 	}
-	return intakeDestination{list: place.list, found: true, fields: fields}, nil
+	return intakeDestination{list: list, found: true, fields: fields}
+}
+
+// intakeDestinations returns the destinations of forms of the project, by the ID of the list, as far as the forms ask for the
+// fields there. It leaves out a list that findIntakeDestination does not find.
+func intakeDestinations(ctx context.Context, r intakeFormReader, p Project, forms []IntakeForm) (map[string]intakeDestination, error) {
+	var listIDs, fieldIDs []string
+	for _, f := range forms {
+		listIDs = append(listIDs, named(f.ListID)...)
+		for _, q := range f.Questions {
+			fieldIDs = append(fieldIDs, named(q.FieldID)...)
+		}
+	}
+	if len(listIDs) == 0 {
+		return nil, nil
+	}
+	lists, err := r.ProjectLists(ctx, p.WorkspaceID, p.ID, canonicalIDs(listIDs))
+	if err != nil {
+		return nil, err
+	}
+	activations := map[string][]FieldActivation{}
+	if len(fieldIDs) > 0 {
+		if activations, err = r.FieldActivationsAt(ctx, p.WorkspaceID, canonicalIDs(append(listIDs, p.ID)), canonicalIDs(fieldIDs)); err != nil {
+			return nil, err
+		}
+	}
+	destinations := make(map[string]intakeDestination, len(lists))
+	for _, list := range lists {
+		destinations[list.ID] = newIntakeDestination(list, placedActivations{project: activations[p.ID], list: activations[list.ID]})
+	}
+	return destinations, nil
 }
 
 // asks reports whether a form with the destination asks q.
@@ -223,16 +267,13 @@ func reachIntakeForms(ctx context.Context, r intakeFormReader, actor Actor, p Pr
 		return nil, err
 	}
 	reviews := rights.Allows(ViewIntake) || rights.Allows(ManageIntake)
-	destinations := map[string]intakeDestination{}
+	destinations, err := intakeDestinations(ctx, r, p, forms)
+	if err != nil {
+		return nil, err
+	}
 	reached := make([]ReachedIntakeForm, len(forms))
 	for i, f := range forms {
-		d, read := destinations[f.ListID]
-		if !read {
-			if d, err = findIntakeDestination(ctx, r, p, f.ListID); err != nil {
-				return nil, err
-			}
-			destinations[f.ListID] = d
-		}
+		d := destinations[f.ListID]
 		reached[i] = ReachedIntakeForm{IntakeForm: f, Open: d.found && f.ArchivedAt == nil && p.requireActive() == nil, Publication: publications[f.ID]}
 		if d.found && state.Decide(actor.UserID, d.list.ScopeID()).Reaches() {
 			reached[i].Destination = NamedReference{d.list.ID, d.list.Name}
@@ -392,6 +433,8 @@ type IntakeFormWriter interface {
 	publicationWriter
 	// AcceptPublishedForm stores that p, which is one of a form, lets the public have the form as it is now.
 	AcceptPublishedForm(ctx context.Context, p Publication) error
+	// CountIntakeForms returns how many forms of the project are not archived.
+	CountIntakeForms(ctx context.Context, workspaceID, projectID string) (int, error)
 	// InsertIntakeForm stores f, which is not archived.
 	InsertIntakeForm(ctx context.Context, f IntakeForm) error
 	// UpdateIntakeForm stores everything about f but its archiving and makes its UpdatedAt later.

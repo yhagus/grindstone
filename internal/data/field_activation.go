@@ -78,7 +78,7 @@ func (row fieldActivation) entity() (biz.FieldActivation, error) {
 	return biz.FieldActivation{ID: row.ID, FieldID: row.FieldID, Enabled: row.IsEnabled, Required: row.IsRequired, Default: value}, err
 }
 
-// FieldActivationsAt implements biz.WorkItemSnapshot.
+// FieldActivationsAt implements biz.WorkItemSnapshot and biz.IntakeFormReader.
 func (s *Store) FieldActivationsAt(ctx context.Context, workspaceID string, placeIDs, fieldIDs []string) (map[string][]biz.FieldActivation, error) {
 	var rows []fieldActivation
 	err := s.db.WithContext(ctx).Where("workspace_id = ? AND field_id = ANY(?::uuid[]) AND COALESCE(list_id, project_id) = ANY(?::uuid[])", workspaceID, anyOf(fieldIDs), anyOf(placeIDs)).
@@ -96,6 +96,10 @@ func (s *Store) FieldActivationsAt(ctx context.Context, workspaceID string, plac
 		entries[place] = append(entries[place], entry)
 	}
 	return entries, nil
+}
+
+func (w workspaceWriter) FieldActivationsAt(ctx context.Context, workspaceID string, placeIDs, fieldIDs []string) (map[string][]biz.FieldActivation, error) {
+	return (&Store{db: w.tx}).FieldActivationsAt(ctx, workspaceID, placeIDs, fieldIDs)
 }
 
 func (w workspaceWriter) FieldActivations(ctx context.Context, workspaceID, projectID, listID string) ([]biz.FieldActivation, error) {

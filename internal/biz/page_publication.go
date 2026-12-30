@@ -5,27 +5,11 @@ import "context"
 // pagePublications returns what somebody knows about the publications of pages that they may view, by the ID of
 // the page. s covers the scopes of the pages.
 func (s AccessState) pagePublications(ctx context.Context, r publicationReader, userID, workspaceID string, pages []Page) (map[string]PublicationState, error) {
-	enabled, err := r.PublicSharing(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]string, len(pages))
+	resources := make([]publishable, len(pages))
 	for i, p := range pages {
-		ids[i] = p.ID
+		resources[i] = publishable{ID: p.ID, MayPublish: s.publishesPage(userID, p.PageAccess), MayWithdraw: s.withdrawsPage(userID, p.PageAccess)}
 	}
-	published, err := r.Publications(ctx, workspaceID, PagePublication, ids)
-	if err != nil {
-		return nil, err
-	}
-	states := make(map[string]PublicationState, len(pages))
-	for _, p := range pages {
-		var current *Publication
-		if found, is := published[p.ID]; is {
-			current = &found
-		}
-		states[p.ID] = newPublicationState(enabled, current, s.publishesPage(userID, p.PageAccess), s.withdrawsPage(userID, p.PageAccess))
-	}
-	return states, nil
+	return publicationStates(ctx, r, workspaceID, PagePublication, resources)
 }
 
 // publishesPage reports whether the user, who may view the page, may publish it. That always needs PublishPage at
@@ -88,7 +72,7 @@ func (uc PageUsecase) Publications(ctx context.Context, actor Actor, workspaceID
 		if err != nil {
 			return err
 		}
-		publications, err := r.PublicationsOf(ctx, page.WorkspaceID, page.published())
+		publications, err := r.PublicationsOf(ctx, page.WorkspaceID, page.published(), maxPublicationHistory)
 		history = publicationHistory(publications)
 		return err
 	})

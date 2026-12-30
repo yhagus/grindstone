@@ -7,8 +7,15 @@ import (
 	"github.com/google/uuid"
 )
 
-// PublicationKind tells what somebody published. A new kind needs a column in the table publications
-// and an entry in publishedKinds in the data package, which says when a link leads to it.
+// PublicationKind tells what somebody published. A new kind needs
+//
+//   - a column in the table publications and an entry in publishedKinds in the data package, which says when a link leads to it.
+//     What it lets the public see needs columns too if others than the publishers can change it, as InsertPublication,
+//     WithdrawPublication and the Accept methods there store it.
+//   - a case in notePublication there, so that open views learn of it.
+//   - a permission in the catalog, the rules about who holds it for publicationStates, and the calls of publish and withdraw
+//     with their audit events.
+//   - a reading of its own that begins with requirePublic, or with lockPublic if it takes something, and its public operations.
 type PublicationKind string
 
 const (
@@ -86,10 +93,13 @@ type publicationWriter interface {
 	WithdrawPublication(ctx context.Context, p Publication) error
 }
 
+// maxPublicationHistory is how many publications of a resource a history tells about.
+const maxPublicationHistory = 100
+
 // publicationHistoryReader reads what was ever published.
 type publicationHistoryReader interface {
-	// PublicationsOf returns every publication of one resource, the latest first.
-	PublicationsOf(ctx context.Context, workspaceID string, of PublishedResource) ([]Publication, error)
+	// PublicationsOf returns the last limit publications of one resource, the latest first.
+	PublicationsOf(ctx context.Context, workspaceID string, of PublishedResource, limit int) ([]Publication, error)
 }
 
 // PublicationState is what somebody who may view a resource knows about its publication.
@@ -119,6 +129,41 @@ func newPublicationState(sharing bool, current *Publication, mayPublish, mayWith
 		state.Current = &shown
 	}
 	return state
+}
+
+// publishable is a resource for publicationStates, as somebody finds it.
+type publishable struct {
+	ID string
+	// MayPublish and MayWithdraw are the rights of whoever asks.
+	MayPublish, MayWithdraw bool
+	// Closed is set when something keeps readers out that Publication.Holds does not know.
+	Closed bool
+}
+
+// publicationStates returns what somebody knows about the publications of resources of one kind, by the ID of the resource.
+func publicationStates(ctx context.Context, r publicationReader, workspaceID string, kind PublicationKind, resources []publishable) (map[string]PublicationState, error) {
+	enabled, err := r.PublicSharing(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(resources))
+	for i, resource := range resources {
+		ids[i] = resource.ID
+	}
+	published, err := r.Publications(ctx, workspaceID, kind, ids)
+	if err != nil {
+		return nil, err
+	}
+	states := make(map[string]PublicationState, len(resources))
+	for _, resource := range resources {
+		var current *Publication
+		if found, is := published[resource.ID]; is {
+			found.Holds = found.Holds && !resource.Closed
+			current = &found
+		}
+		states[resource.ID] = newPublicationState(enabled, current, resource.MayPublish, resource.MayWithdraw)
+	}
+	return states, nil
 }
 
 // publish makes a publication of p.Of in p.WorkspaceID by the actor, who has the right to. One
@@ -176,7 +221,9 @@ func withdraw(ctx context.Context, w publicationWriter, actor Actor, workspaceID
 type PublicationAction string
 
 const (
+	// Published is the start of a publication.
 	Published PublicationAction = "published"
+	// Withdrawn is its end, by hand or by another publication of the same resource.
 	Withdrawn PublicationAction = "withdrawn"
 )
 

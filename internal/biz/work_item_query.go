@@ -154,9 +154,7 @@ type workItemQueryReader interface {
 	// CountPersonalWorkItems returns for each of groups, by its place, how many work items it
 	// matches of those that MatchingWorkItems finds for a Personal query without an Expression.
 	CountPersonalWorkItems(ctx context.Context, actor Actor, workspaceID string, groups []ResolvedExpression) ([]int, error)
-	// FieldActivationsAt returns what the projects and lists with placeIDs decide about the
-	// custom fields, by the ID of the place, each in their order.
-	FieldActivationsAt(ctx context.Context, workspaceID string, placeIDs, fieldIDs []string) (map[string][]FieldActivation, error)
+	placedActivationReader
 }
 
 // Query returns limit of the work items that match q after cursor, which is empty for the

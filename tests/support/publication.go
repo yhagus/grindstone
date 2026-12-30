@@ -21,3 +21,11 @@ func (s *State) ForgetFormFields(t *testing.T) {
 		FROM jsonb_array_elements(form_shape->'questions') WITH ORDINALITY AS asked(question, place)))
 		WHERE jsonb_typeof(form_shape->'questions') = 'array'`)
 }
+
+// RepeatWithdrawnPublication adds n older copies of the last withdrawn publication of a page.
+func (s *State) RepeatWithdrawnPublication(t *testing.T, pageID string, n int) {
+	t.Helper()
+	s.exec(t, `INSERT INTO publications (id, workspace_id, page_id, published_at, withdrawn_at)
+		SELECT gen_random_uuid(), workspace_id, page_id, published_at - make_interval(hours => copy), withdrawn_at - make_interval(hours => copy)
+		FROM (SELECT * FROM publications WHERE page_id = $1 AND withdrawn_at IS NOT NULL ORDER BY published_at DESC LIMIT 1) AS last, generate_series(1, $2::int) AS copy`, pageID, n)
+}

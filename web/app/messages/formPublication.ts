@@ -12,6 +12,8 @@ export const formPublicationMessages = defineMessages({
       optional: "They can send files with a request.",
       required: "They have to send at least one file with a request.",
     },
+    fieldChanges:
+      "The link closes when the choices or limits of a custom field that the form asks for change, whoever changes them, or when the list no longer uses the field.",
     unsaved: "Your changes that are not saved yet are not published.",
     obstacles: {
       projectArchived: "The project of this form is archived. Nothing in it can be published.",
@@ -38,6 +40,8 @@ export const formPublicationMessages = defineMessages({
       optional: "Mereka dapat mengirim berkas bersama permintaan.",
       required: "Mereka harus mengirim minimal satu berkas bersama permintaan.",
     },
+    fieldChanges:
+      "Tautan tertutup jika pilihan atau batas bidang khusus yang ditanyakan formulir ini berubah, siapa pun yang mengubahnya, atau jika daftarnya tidak lagi memakai bidang itu.",
     unsaved: "Perubahan Anda yang belum disimpan tidak ikut diterbitkan.",
     obstacles: {
       projectArchived:

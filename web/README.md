@@ -609,7 +609,7 @@ The templates of a project are in its settings. `<WorkItemTemplateSettings>` sho
 - Somebody who may use only the intake finds the project in the tree as a path with its name, and nothing below it but the intake. The API answers the address of the project with `isLimited`, and `[identifier].vue` then opens only the pages with `isOpenToIntake` in their meta. The author of a request who has no permission left opens it at the ID of the project, where `useIntakeProject()` asks what they may do.
 - `useIntakeSubmission()` keeps an open form with `useIntakeDraft()`, with the key of its request, in the storage of the tab until the user leaves it. After a request without an answer, the form stays locked until the same request was sent again, so that there is never a second one.
 - A request with files goes on at its own page, where `<IntakeRequestFiles>` adds them and hands it over. Until then, `useUnsubmittedRequests()` lists it for its author beside the forms.
-- `<IntakeQuestionInputs>` takes the answers, `<IntakeAnswers>` shows them and `<IntakeRequestDetails>` says who made a request and for what. None of them makes a request about intake. `toQuestionField()` presents a question as a custom field, so that they share its inputs and texts.
+- `<IntakeSubmissionFields>` holds the title and the questions for members and the public alike. `<IntakeQuestionInputs>` takes the answers, `<IntakeAnswers>` shows them and `<IntakeRequestDetails>` says who made a request and for what. None of them makes a request about intake. `toQuestionField()` presents a question as a custom field, so that they share its inputs and texts.
 - `<AttachmentPanel>` lists, sends and downloads the files of any `OwnerAttachments`. Work items use it too.
 
 #### Triage

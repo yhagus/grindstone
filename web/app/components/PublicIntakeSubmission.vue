@@ -15,7 +15,7 @@ const publicTexts = useMessages(publicFormMessages);
 const { describeSubmissionRefusal } = useIntakeRefusals();
 const describeAnswer = useAnswerTexts();
 const uncertaintyId = useId();
-const titleField = useTemplateRef("titleField");
+const fields = useTemplateRef("fields");
 const doneHeading = useTemplateRef("doneHeading");
 
 const {
@@ -57,7 +57,7 @@ async function handleRetry(file: PublicIntakeFile): Promise<void> {
 /** The button that led here is gone, and the first field is where the user goes on. */
 async function focusTitle(): Promise<void> {
   await nextTick();
-  titleField.value?.querySelector("input")?.focus();
+  fields.value?.focusTitle();
 }
 async function handleChange(): Promise<void> {
   error.value = undefined;
@@ -69,17 +69,13 @@ async function handleAnother(): Promise<void> {
   await focusTitle();
 }
 
-const titleError = computed(() =>
-  rejectedFields(error.value).includes("title")
-    ? messages.value.submission.titleInvalid
-    : undefined,
-);
+const isTitleRefused = computed(() => rejectedFields(error.value).includes("title"));
 const problem = computed(() => {
   const { value: end } = outcome;
   if (end === "fileNotSent" || end === "filesLost" || end === "draftGone") {
     return publicTexts.value[end];
   }
-  if (!error.value || titleError.value) return undefined;
+  if (!error.value || isTitleRefused.value) return undefined;
   if (isRefusal(error.value, "RATE_LIMITED")) return publicTexts.value.rateLimited;
   // Something in between, such as a proxy, can refuse the size with its own answer.
   const isTooLarge = error.value instanceof ApiError && error.value.status === PAYLOAD_TOO_LARGE;
@@ -127,23 +123,16 @@ const entries = computed(() => [
   <!-- The API validates the fields, so the browser's own messages are turned off. -->
   <form v-else class="max-w-xl space-y-6" novalidate @submit.prevent="submit">
     <!-- What the API has already, or may have, stays the same until the request is complete. -->
-    <fieldset
-      :disabled="isBusy || isUncertain || hasSentAnswers"
-      class="space-y-5 disabled:opacity-60"
-    >
-      <legend class="sr-only">{{ form.name }}</legend>
-      <div ref="titleField">
-        <TextField
-          v-model="title"
-          :label="messages.submission.title"
-          name="request-title"
-          autocomplete="off"
-          :hint="messages.submission.titleHint"
-          :error="titleError"
-        />
-      </div>
-      <IntakeQuestionInputs v-model="answers" :questions="questions" :refused="refused" />
-    </fieldset>
+    <IntakeSubmissionFields
+      ref="fields"
+      v-model:title="title"
+      v-model:answers="answers"
+      :form-name="form.name"
+      :questions="questions"
+      :refused="refused"
+      :is-title-refused="isTitleRefused"
+      :is-locked="isBusy || isUncertain || hasSentAnswers"
+    />
     <div v-if="hasSentAnswers && !isBusy && !isUncertain" class="space-y-2 text-sm">
       <p>{{ publicTexts.answersSent }}</p>
       <Button type="button" variant="outline" size="sm" class="touch-target" @click="handleChange">

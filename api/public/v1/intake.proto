@@ -88,7 +88,7 @@ message SubmitPublicIntakeFormRequest {
   string token = 1;
   // Made at random by the client for this request and repeated with every retry.
   string request_key = 2 [(buf.validate.field).string.uuid = true];
-  string title = 3 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  string title = 3 [(buf.validate.field).string = {min_len: 1 max_len: 500 pattern: "^[^\\x00]*$"}];
   // Values by the ID of a question.
   map<string, google.protobuf.Value> answers = 4 [(buf.validate.field).map = {
     max_pairs: 50

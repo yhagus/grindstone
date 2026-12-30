@@ -133,7 +133,7 @@ message CreateIntakeRequestRequest {
   string form_id = 3;
   // Made by the client for this request and repeated with every retry.
   string request_key = 4 [(buf.validate.field).string.uuid = true];
-  string title = 5 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  string title = 5 [(buf.validate.field).string = {min_len: 1 max_len: 500 pattern: "^[^\\x00]*$"}];
   // Values by the ID of a question.
   map<string, google.protobuf.Value> answers = 6 [(buf.validate.field).map = {
     max_pairs: 50
@@ -167,7 +167,7 @@ message ListIntakeRequestsRequest {
   // ones.
   optional bool unsubmitted = 8;
   // Keeps the requests with this text in the title, in upper or lower case.
-  optional string query = 9 [(buf.validate.field).string.max_len = 200];
+  optional string query = 9 [(buf.validate.field).string = {max_len: 200 pattern: "^[^\\x00]*$"}];
 }
 message ListIntakeRequestsResponse {
   // The newest first.

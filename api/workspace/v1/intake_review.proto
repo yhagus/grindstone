@@ -60,13 +60,13 @@ message AcceptIntakeRequestRequest {
   // updated_at of the IntakeRequestView that the decision started from.
   google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
   // The title of the work item. Without it that of the request.
-  optional string title = 4 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  optional string title = 4 [(buf.validate.field).string = {min_len: 1 max_len: 500 pattern: "^[^\\x00]*$"}];
   // Another list of the project. Without it the destination of the request.
   optional string list_id = 5 [(buf.validate.field).string.uuid = true];
   // As in CreateWorkItemRequest.
   optional string status_id = 6 [(buf.validate.field).string.uuid = true];
   // As in CreateWorkItemRequest.
-  optional string description = 7 [(buf.validate.field).string.max_len = 50000];
+  optional string description = 7 [(buf.validate.field).string = {max_len: 50000 pattern: "^[^\\x00]*$"}];
   // Values by the key of a custom field, which count instead of the answers for these fields. Null
   // leaves an answer out.
   map<string, google.protobuf.Value> custom_fields = 8 [(buf.validate.field).map = {

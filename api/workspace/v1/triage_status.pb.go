@@ -389,13 +389,14 @@ const file_api_workspace_v1_triage_status_proto_rawDesc = "" +
 	"\x0eTriageStatuses\x128\n" +
 	"\x05items\x18\x01 \x03(\v2\".api.workspace.v1.TriageStatusViewR\x05items\">\n" +
 	"\x19ListTriageStatusesRequest\x12!\n" +
-	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\x87\x02\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\x93\x02\n" +
 	"\x19UpdateTriageStatusRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
 	"\tstatus_id\x18\x02 \x01(\tR\bstatusId\x12A\n" +
 	"\n" +
-	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x12\"\n" +
-	"\x04name\x18\x04 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dH\x00R\x04name\x88\x01\x01\x120\n" +
+	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tupdatedAt\x12.\n" +
+	"\x04name\x18\x04 \x01(\tB\x15\xbaH\x12r\x10\x10\x01\x18d2\n" +
+	"^[^\\x00]*$H\x00R\x04name\x88\x01\x01\x120\n" +
 	"\x05color\x18\x05 \x01(\tB\x15\xbaH\x12r\x102\x0e^#[0-9a-f]{6}$H\x01R\x05color\x88\x01\x01B\a\n" +
 	"\x05_nameB\b\n" +
 	"\x06_color\"<\n" +

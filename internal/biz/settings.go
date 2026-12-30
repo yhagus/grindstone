@@ -74,6 +74,10 @@ func requireLocalSignIn(ctx context.Context, admission AdmissionReader) error {
 // SettingsRepo keeps the settings of the installation.
 type SettingsRepo interface {
 	AdmissionReader
+	sharingReader
+	SavePublicSharing(ctx context.Context, enabled bool) error
+	// CountPublications returns how many publications let readers in while public sharing is on.
+	CountPublications(ctx context.Context) (int, error)
 	// SaveAdmission replaces the policy. It returns SignInProviderRequired
 	// when p turns local sign-in off and no active Administrator could sign in
 	// through another provider. An active one has the verified address that
@@ -105,4 +109,33 @@ func (uc SettingsUsecase) UpdateAdmission(ctx context.Context, p AdmissionPolicy
 		return RegistrationModeUnavailable
 	}
 	return uc.Repo.SaveAdmission(ctx, p, uc.Verification)
+}
+
+// PublicSharing says whether anybody can read what members published.
+type PublicSharing struct {
+	Enabled bool
+	// Publications is how many links work while it is on.
+	Publications int
+}
+
+// PublicSharing returns the switch and what depends on it.
+func (uc SettingsUsecase) PublicSharing(ctx context.Context) (PublicSharing, error) {
+	enabled, err := uc.Repo.PublicSharing(ctx)
+	if err != nil {
+		return PublicSharing{}, err
+	}
+	publications, err := uc.Repo.CountPublications(ctx)
+	return PublicSharing{Enabled: enabled, Publications: publications}, err
+}
+
+// UpdatePublicSharing turns public sharing on or off, auditing the outcome. It publishes and withdraws nothing: the
+// links that were there before work again once it is back on.
+func (uc SettingsUsecase) UpdatePublicSharing(ctx context.Context, enabled bool) (_ PublicSharing, err error) {
+	event := AuditEvent{Action: AuditPublicSharingUpdate, TargetType: TargetSettings, TargetID: "public_sharing", Details: map[string]any{"enabled": enabled}}
+	err = uc.Repo.SavePublicSharing(ctx, enabled)
+	uc.Audit.Result(ctx, event, err)
+	if err != nil {
+		return PublicSharing{}, err
+	}
+	return uc.PublicSharing(ctx)
 }

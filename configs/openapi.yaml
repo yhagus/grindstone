@@ -69,6 +69,29 @@ openapiOptions:
           Replaces all admission settings. Fails with 409 REGISTRATION_MODE_UNAVAILABLE when the
           mail configuration does not support the mode, and 409 SIGN_IN_PROVIDER_REQUIRED when no
           active Administrator could sign in without a password. Sessions stay when local sign-in ends.
+    - method: api.settings.v1.SettingsService.GetPublicSharing
+      option: {description: Whether anybody can read what members published without signing in. A new installation starts with it off.}
+    - method: api.settings.v1.SettingsService.UpdatePublicSharing
+      option:
+        description: >-
+          Turns public sharing on or off for the whole installation. Off closes every public link at once, for the next request.
+          On publishes nothing by itself, but the links that members did not withdraw work again: publicationCount tells how many.
+    - method: api.public.v1.PublicPageService.ReadPublicPage
+      option:
+        security: *public
+        description: >-
+          Shows a published page to whoever has the token of its link: the title, the present content and the files in it. It names nothing
+          around the page and no person. In the content, only the files that the reader can download have an ID; mentions, pages, work items
+          and other files have none and are not available. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn or
+          deleted page, one that the installation or its audience closes, and while public sharing is off. Replies are never stored.
+    - method: api.public.v1.PublicPageService.CreatePublicPageDownloadLink
+      option:
+        security: *public
+        description: >-
+          Answers with a link for the bytes of a file that the published page shows now, under its name. The link takes requests for 60
+          seconds at most, and a transfer that started by then may finish, also after the page is withdrawn. Answers 404 NOT_FOUND for
+          any other file and as the reading of the page does, and fails with 503 SERVICE_UNAVAILABLE without object storage, while
+          that does not answer and when it lacks the bytes.
     - method: api.storage.v1.StorageService.GetDiagnostics
       option:
         description: >-
@@ -1637,6 +1660,24 @@ openapiOptions:
         produces: [text/markdown; charset=utf-8, application/pdf]
         responses:
           "200": {description: The file., schema: {jsonSchema: {type: [STRING], format: binary}}}
+    - method: api.workspace.v1.PageService.PublishPage
+      option:
+        description: >-
+          Lets everybody who has the link read the page, its title and the files in it, without what is above, beside or below it. Needs
+          page.view and page.publish. Where a private or restricted page decides who may open it, only the owner of that page can. A page that is
+          open already keeps its link, and one whose link a changed audience closed gets a new one. Fails with 409
+          PUBLIC_SHARING_DISABLED while the installation has public sharing off, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageService.WithdrawPage
+      option:
+        description: >-
+          Ends the link for good. Publishing the page again makes another one. Works also while public sharing is off and in an archived
+          project, and changes nothing for a page that is not published. Needs page.view and page.publish, or to be the owner of the page
+          or of the private or restricted page that decides who may open it.
+    - method: api.workspace.v1.PageService.ListPagePublications
+      option:
+        description: >-
+          Lists who published and withdrew the page and when, the latest first. Needs page.view. Answers 404 NOT_FOUND for a page that the
+          caller may not view.
     - method: api.workspace.v1.PageAttachmentService.ListPageAttachments
       option:
         description: >-
@@ -2295,6 +2336,20 @@ openapiOptions:
       option: {jsonSchema: {required: [type, id]}}
     - message: api.settings.v1.AdmissionSettings
       option: {jsonSchema: {required: [registrationMode, approvedDomains, localSignInEnabled]}}
+    - message: api.settings.v1.PublicSharing
+      option: {jsonSchema: {required: [enabled, publicationCount]}}
+    - message: api.settings.v1.UpdatePublicSharingRequest
+      option: {jsonSchema: {required: [enabled]}}
+    - message: api.public.v1.ReadPublicPageRequest
+      option: {jsonSchema: {required: [token]}}
+    - message: api.public.v1.ReadPublicPageResponse
+      option: {jsonSchema: {required: [title, content, attachments]}}
+    - message: api.public.v1.ReadPublicPageResponse.Attachment
+      option: {jsonSchema: {required: [id, name, contentType, sizeBytes]}}
+    - message: api.public.v1.CreatePublicPageDownloadLinkRequest
+      option: {jsonSchema: {required: [token, attachmentId]}}
+    - message: api.public.v1.CreatePublicPageDownloadLinkResponse
+      option: {jsonSchema: {required: [url, expiresAt]}}
     - message: api.storage.v1.GetDiagnosticsResponse
       option: {jsonSchema: {required: [status, checkedAt, usage, workspaces]}}
     - message: api.storage.v1.GetDiagnosticsResponse.Files
@@ -3072,7 +3127,13 @@ openapiOptions:
       option: {jsonSchema: {required: [retentionDays]}}
     - message: api.workspace.v1.PageView
       option:
-        jsonSchema: {required: [id, projectId, parentKind, parentId, title, icon, visibility, permissions, ancestors, createdAt, updatedAt]}
+        jsonSchema: {required: [id, projectId, parentKind, parentId, title, icon, visibility, permissions, ancestors, createdAt, updatedAt, publication]}
+    - message: api.workspace.v1.PublicationState
+      option: {jsonSchema: {required: [isSharingEnabled, isPublished, isOpen, canPublish, canWithdraw]}}
+    - message: api.workspace.v1.PublicationPerson
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.PublicationEntry
+      option: {jsonSchema: {required: [action, at]}}
     - message: api.workspace.v1.PageView.Ancestor
       option: {jsonSchema: {required: [id, kind, pathOnly]}}
     - message: api.workspace.v1.PageSharing
@@ -3190,7 +3251,7 @@ openapiOptions:
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
           list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, intake.view, intake.submit, intake.manage, automation.view, automation.manage, page.view, page.create,
-          page.comment, page.edit, page.share, page.delete,
+          page.comment, page.edit, page.share, page.delete, page.publish,
           comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, timesheet.export, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
@@ -3496,6 +3557,40 @@ openapiOptions:
       option: &pageChange {enum: [unchanged, added, removed, changed]}
     - field: api.workspace.v1.PageTextChange.change
       option: *pageChange
+    - field: api.workspace.v1.PublicationState.is_sharing_enabled
+      option: {description: "Whether the installation lets anybody read without signing in. Only its Administrators change that."}
+    - field: api.workspace.v1.PublicationState.is_published
+      option: {description: "Whether somebody published it and nobody withdrew it since. The link can be closed all the same."}
+    - field: api.workspace.v1.PublicationState.is_open
+      option: {description: "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left. Publishing it again gives it a new link."}
+    - field: api.workspace.v1.PublicationState.can_publish
+      option: {description: "Whether the caller has the right to publish it. It does not tell whether public sharing is on."}
+    - field: api.workspace.v1.PublicationState.can_withdraw
+      option: {description: "Whether it is published and the caller has the right to withdraw it."}
+    - field: api.workspace.v1.PublicationState.published_at
+      option: {description: Absent unless it is published.}
+    - field: api.workspace.v1.PublicationState.published_by
+      option: {description: "Absent unless it is published, and once the account is deleted."}
+    - field: api.workspace.v1.PublicationState.token
+      option: {description: "The secret that the public link has to carry. Whoever has it can read the page. Absent unless canWithdraw is true."}
+    - field: api.workspace.v1.PublicationEntry.action
+      option: {enum: [published, withdrawn]}
+    - field: api.workspace.v1.PublicationEntry.by
+      option: {description: Absent once the account is deleted.}
+    - field: api.public.v1.ReadPublicPageRequest.token
+      option: &publicToken {description: "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."}
+    - field: api.public.v1.CreatePublicPageDownloadLinkRequest.token
+      option: *publicToken
+    - field: api.public.v1.CreatePublicPageDownloadLinkRequest.attachment_id
+      option: {description: The attachmentId of a node of the content.}
+    - field: api.public.v1.ReadPublicPageResponse.content
+      option: {description: "The document in the JSON form of the editor. A mention, pageReference or workItemReference has no id, and an image, video or file that the reader cannot download no attachmentId."}
+    - field: api.public.v1.ReadPublicPageResponse.Attachment.id
+      option: {format: uuid}
+    - field: api.public.v1.ReadPublicPageResponse.Attachment.size_bytes
+      option: {type: [INTEGER], format: int64}
+    - field: api.settings.v1.PublicSharing.publication_count
+      option: {description: "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason."}
     - field: api.workspace.v1.PageView.permissions
       option: &pagePermission {enum: [page.view, page.create, page.comment, page.edit, page.share, page.delete]}
     - field: api.workspace.v1.Tree.Page.permissions
@@ -6723,6 +6818,20 @@ openapiOptions:
     - field: api.workspace.v1.PageView.Ancestor.id
       option: *uuid
     - field: api.workspace.v1.PageOwner.id
+      option: *uuid
+    - field: api.workspace.v1.PublicationPerson.id
+      option: *uuid
+    - field: api.workspace.v1.PublishPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PublishPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ListPagePublicationsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPagePublicationsRequest.page_id
       option: *uuid
     - field: api.workspace.v1.PageSharing.Person.id
       option: *uuid

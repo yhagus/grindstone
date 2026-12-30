@@ -18,6 +18,7 @@ import (
 	authv1 "grindstone/api/auth/v1"
 	healthv1 "grindstone/api/health/v1"
 	invitationv1 "grindstone/api/invitation/v1"
+	publicv1 "grindstone/api/public/v1"
 	rolev1 "grindstone/api/role/v1"
 	settingsv1 "grindstone/api/settings/v1"
 	storagev1 "grindstone/api/storage/v1"
@@ -52,6 +53,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterProjectServiceHTTPServer(srv, services.Projects)
 	workspacev1.RegisterTreeServiceHTTPServer(srv, services.Trees)
 	workspacev1.RegisterPageServiceHTTPServer(srv, services.Pages)
+	publicv1.RegisterPublicPageServiceHTTPServer(srv, services.PublicPages)
 	workspacev1.RegisterPageAttachmentServiceHTTPServer(srv, services.PageAttachments)
 	workspacev1.RegisterPageTemplateServiceHTTPServer(srv, services.PageTemplates)
 	workspacev1.RegisterPageVersionServiceHTTPServer(srv, services.PageVersions)

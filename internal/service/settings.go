@@ -32,3 +32,18 @@ func (s *SettingsService) UpdateAdmissionSettings(ctx context.Context, in *v1.Up
 func admissionSettings(p biz.AdmissionPolicy) *v1.AdmissionSettings {
 	return &v1.AdmissionSettings{RegistrationMode: string(p.Mode), ApprovedDomains: p.ApprovedDomains, LocalSignInEnabled: p.LocalSignInEnabled}
 }
+
+func (s *SettingsService) GetPublicSharing(ctx context.Context, _ *v1.GetPublicSharingRequest) (*v1.PublicSharing, error) {
+	return publicSharing(s.Settings.PublicSharing(ctx))
+}
+
+func (s *SettingsService) UpdatePublicSharing(ctx context.Context, in *v1.UpdatePublicSharingRequest) (*v1.PublicSharing, error) {
+	return publicSharing(s.Settings.UpdatePublicSharing(ctx, in.GetEnabled()))
+}
+
+func publicSharing(p biz.PublicSharing, err error) (*v1.PublicSharing, error) {
+	if err != nil {
+		return nil, err
+	}
+	return &v1.PublicSharing{Enabled: p.Enabled, PublicationCount: int32(p.Publications)}, nil
+}

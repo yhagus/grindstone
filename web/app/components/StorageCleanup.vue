@@ -43,8 +43,10 @@ const states = ["failed", "abandoned"] as const;
       <Button type="submit" variant="outline" class="touch-target" :disabled="isSubmitting">{{
         text.run
       }}</Button>
-      <p v-if="queued" role="status">{{ text.queued }}</p>
-      <p v-if="error" role="alert" class="text-destructive">{{ describeApiError(error) }}</p>
+      <ActionFeedback
+        :success="queued ? text.queued : undefined"
+        :error="error ? describeApiError(error) : undefined"
+      />
     </form>
   </section>
 </template>

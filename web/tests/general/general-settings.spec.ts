@@ -56,7 +56,9 @@ for (const text of [
           await page.getByLabel(text.trash).fill("14");
           await page.getByLabel(text.versions).fill("45");
           await page.getByRole("button", { name: text.save }).click();
-          await expect(page.getByText(text.saved)).toBeVisible();
+          await expect(
+            page.getByRole("status").filter({ hasText: text.saved }).locator("svg"),
+          ).toBeVisible();
           await page.screenshot({
             path: test.info().outputPath("general-" + text.locale + ".png"),
             fullPage: true,

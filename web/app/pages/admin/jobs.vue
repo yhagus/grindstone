@@ -67,6 +67,11 @@ function filter(next?: State) {
   success.value = undefined;
   error.value = undefined;
 }
+function jobKind(kind: string) {
+  const labels = messages.value.maintenance;
+  return Object.hasOwn(labels, kind) ? `${labels[kind as keyof typeof labels]} (${kind})` : kind;
+}
+
 function outcome(code: string) {
   const labels = messages.value.result;
   return Object.hasOwn(labels, code) ? labels[code as keyof typeof labels] : labels.unknown;
@@ -124,10 +129,16 @@ async function change(job: Job, action: "cancel" | "retry") {
           <span class="tabular-nums">{{ jobs.counts[value] ?? 0 }}</span></Button
         >
       </div>
-      <p v-if="error" role="alert" class="text-sm text-destructive">
-        {{ isRefusal(error, "JOB_CHANGED") ? messages.changed : describeApiError(error) }}
-      </p>
-      <p v-if="success" role="status" class="text-sm text-success">{{ messages[success] }}</p>
+      <ActionFeedback
+        :error="
+          error
+            ? isRefusal(error, 'JOB_CHANGED')
+              ? messages.changed
+              : describeApiError(error)
+            : undefined
+        "
+        :success="success ? messages[success] : undefined"
+      />
       <p v-if="!jobs.items.length" class="text-muted-foreground">{{ messages.empty }}</p>
       <div v-else class="divide-y border-y">
         <article v-for="job in jobs.items" :key="job.id" class="space-y-2 py-3 text-sm">
@@ -142,7 +153,7 @@ async function change(job: Job, action: "cancel" | "retry") {
                 messages.states[job.state]
               }}</span
             >
-            <span class="font-medium wrap-anywhere">{{ job.kind }}</span>
+            <span class="font-medium wrap-anywhere">{{ jobKind(job.kind) }}</span>
             <code class="text-xs wrap-anywhere text-muted-foreground">{{ job.id }}</code>
             <Button
               v-if="canChange && job.canCancel"
@@ -171,17 +182,23 @@ async function change(job: Job, action: "cancel" | "retry") {
             >
             <span v-if="job.outcome">{{ outcome(job.outcome) }}</span>
           </div>
-          <details v-if="job.attempts.length">
+          <details v-if="job.previousAttempts || job.attempts.length">
             <summary class="touch-target w-fit cursor-pointer text-xs font-medium">
-              {{ messages.attempts }} ({{ job.attempts.length }})
+              {{ messages.attempts }} ({{ job.previousAttempts + job.attempts.length }})
             </summary>
-            <ol class="mt-1 divide-y rounded-md bg-secondary px-3 text-xs tabular-nums">
+            <p v-if="job.previousAttempts" class="mt-1 text-xs text-muted-foreground">
+              {{ messages.unavailable }} ({{ job.previousAttempts }})
+            </p>
+            <ol
+              v-if="job.attempts.length"
+              class="mt-1 divide-y rounded-md bg-secondary px-3 text-xs tabular-nums"
+            >
               <li
                 v-for="(attempt, index) in job.attempts"
                 :key="index"
                 class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2"
               >
-                <span>{{ index + 1 }}</span>
+                <span>{{ job.previousAttempts + index + 1 }}</span>
                 <time :datetime="attempt.startedAt" :title="attempt.startedAt">{{
                   formatDateTime(attempt.startedAt)
                 }}</time>

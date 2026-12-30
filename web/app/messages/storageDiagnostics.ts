@@ -78,8 +78,8 @@ export const storageDiagnosticsMessages = defineMessages({
       workspaceQuota: "Quota of each workspace",
     },
     workspaces: {
-      title: "Largest workspaces",
-      detail: "At most ten, the largest first. Pending uploads count too.",
+      title: "Workspace usage",
+      detail: "Workspaces are listed by storage used, including pending uploads.",
       empty: "No workspace holds files yet.",
       share: (percentage: string) => `${percentage} of the quota`,
       smallShare: "less than 1% of the quota",
@@ -168,8 +168,9 @@ export const storageDiagnosticsMessages = defineMessages({
       workspaceQuota: "Kuota setiap ruang kerja",
     },
     workspaces: {
-      title: "Ruang kerja terbesar",
-      detail: "Paling banyak sepuluh, dimulai dari yang terbesar. Unggahan tertunda ikut dihitung.",
+      title: "Pemakaian per ruang kerja",
+      detail:
+        "Ruang kerja diurutkan berdasarkan pemakaian penyimpanan, termasuk unggahan tertunda.",
       empty: "Belum ada ruang kerja yang menyimpan berkas.",
       share: (percentage) => `${percentage} dari kuota`,
       smallShare: "kurang dari 1% dari kuota",

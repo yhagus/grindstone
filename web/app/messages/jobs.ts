@@ -1,11 +1,18 @@
 export const jobMessages = defineMessages({
   en: {
     title: "Background Jobs",
-    detail: "Inspect outbox deliveries and their attempts. Finished jobs stay here for seven days.",
+    detail: "Inspect deliveries and maintenance tasks. Finished jobs stay here for seven days.",
     refresh: "Refresh",
     loading: "Loading jobs",
     empty: "No jobs match this view.",
     all: "All",
+    maintenance: {
+      "trash.purge": "Purge expired items from Trash",
+      "page.upkeep": "Apply page updates",
+      "page.versions": "Maintain page versions",
+      "storage.reclaim": "Reclaim file storage",
+      "storage.sweep": "Remove orphaned files",
+    },
     states: {
       pending: "Pending",
       scheduled: "Scheduled",
@@ -17,6 +24,7 @@ export const jobMessages = defineMessages({
     },
     result: {
       send_failed: "Delivery failed",
+      maintenance_failed: "Maintenance failed",
       attempts_exhausted: "Attempt limit reached",
       interrupted: "Interrupted",
       lost: "Worker claim lost",
@@ -35,6 +43,7 @@ export const jobMessages = defineMessages({
     scheduled: "Due",
     manual: "Manual retry",
     attempts: "Attempts",
+    unavailable: "Details unavailable for earlier attempts",
     cancel: "Cancel job",
     retry: "Retry job",
     keep: "Keep job",
@@ -49,11 +58,18 @@ export const jobMessages = defineMessages({
   id: {
     title: "Tugas Latar Belakang",
     detail:
-      "Periksa pengiriman dari kotak keluar dan riwayat percobaannya. Tugas yang selesai tersimpan selama tujuh hari.",
+      "Periksa pengiriman dan tugas pemeliharaan. Tugas yang selesai tersimpan selama tujuh hari.",
     refresh: "Muat ulang",
     loading: "Memuat tugas",
     empty: "Tidak ada tugas yang sesuai.",
     all: "Semua",
+    maintenance: {
+      "trash.purge": "Hapus isi Sampah yang kedaluwarsa",
+      "page.upkeep": "Terapkan pembaruan halaman",
+      "page.versions": "Kelola versi halaman",
+      "storage.reclaim": "Kosongkan ruang penyimpanan berkas",
+      "storage.sweep": "Hapus berkas tanpa pemilik",
+    },
     states: {
       pending: "Menunggu",
       scheduled: "Terjadwal",
@@ -65,6 +81,7 @@ export const jobMessages = defineMessages({
     },
     result: {
       send_failed: "Pengiriman gagal",
+      maintenance_failed: "Pemeliharaan gagal",
       attempts_exhausted: "Batas percobaan tercapai",
       interrupted: "Terhenti",
       lost: "Proses terputus",
@@ -83,6 +100,7 @@ export const jobMessages = defineMessages({
     scheduled: "Jadwal",
     manual: "Percobaan manual",
     attempts: "Percobaan",
+    unavailable: "Rincian percobaan sebelumnya tidak tersedia",
     cancel: "Batalkan tugas",
     retry: "Coba lagi",
     keep: "Pertahankan tugas",

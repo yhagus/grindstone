@@ -76,10 +76,16 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
     </fieldset>
     <div class="flex flex-wrap items-center gap-3">
       <Button class="touch-target" type="submit" :disabled="isSubmitting">{{ text.save }}</Button>
-      <p v-if="saved" role="status">{{ text.saved }}</p>
-      <p v-if="error" role="alert" class="text-destructive">
-        {{ isRefusal(error, "VALIDATION_FAILED") ? text.invalid : describeApiError(error) }}
-      </p>
+      <ActionFeedback
+        :success="saved ? text.saved : undefined"
+        :error="
+          error
+            ? isRefusal(error, 'VALIDATION_FAILED')
+              ? text.invalid
+              : describeApiError(error)
+            : undefined
+        "
+      />
     </div>
   </form>
 </template>

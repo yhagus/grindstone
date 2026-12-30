@@ -34,7 +34,7 @@ const dependencies = computed(() => {
     { name: "PostgreSQL", ready: system.value?.database },
     { name: "Redis", ready: system.value?.redis },
   ];
-  if (store.value) result.push({ name: "RustFS", ready: store.value.status === "ready" });
+  if (canReadStorage.value) result.push({ name: "RustFS", ready: store.value?.status === "ready" });
   return result;
 });
 const activity = computed(() => {
@@ -48,7 +48,10 @@ const states = ["pending", "processing", "scheduled", "failed"] as const;
 
 <template>
   <div class="space-y-3 text-sm">
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div
+      class="flex flex-wrap items-center justify-between gap-2"
+      :class="{ 'max-sm:flex-col max-sm:items-start': overview }"
+    >
       <h2 v-if="overview" class="text-base font-semibold">
         <NuxtLink
           to="/admin/health"
@@ -59,6 +62,7 @@ const states = ["pending", "processing", "scheduled", "failed"] as const;
       <p v-if="system" class="text-muted-foreground">
         {{ storage.status.checked(formatDateTime(system.checkedAt)) }}
       </p>
+      <p v-else-if="!error" role="status" class="text-muted-foreground">{{ messages.loading }}</p>
       <Button
         v-if="!overview"
         variant="outline"
@@ -69,16 +73,18 @@ const states = ["pending", "processing", "scheduled", "failed"] as const;
       >
     </div>
     <LoadFailure v-if="error" :error="error.cause" @retry="refresh()" />
-    <p v-else-if="!system" role="status">{{ messages.loading }}</p>
     <template v-else>
-      <dl class="grid gap-x-6 border-y sm:grid-cols-2">
+      <!-- Reserve the rows while the checks run so the profile stays in place. -->
+      <dl :aria-busy="!system" class="grid gap-x-6 border-y sm:grid-cols-2">
         <div class="flex justify-between gap-3 py-2">
           <dt>{{ messages.version }}</dt>
-          <dd class="font-mono">{{ system.version }}</dd>
+          <dd class="font-mono">{{ system?.version ?? "…" }}</dd>
         </div>
         <div v-for="item in dependencies" :key="item.name" class="flex justify-between gap-3 py-2">
           <dt>{{ item.name }}</dt>
+          <dd v-if="!system">…</dd>
           <dd
+            v-else
             class="flex items-center gap-1 font-medium"
             :class="item.ready ? 'text-success' : 'text-destructive'"
           >
@@ -96,19 +102,20 @@ const states = ["pending", "processing", "scheduled", "failed"] as const;
             }}
           </dd>
         </div>
-        <div v-if="store" class="flex justify-between gap-3 py-2">
+        <div v-if="canReadStorage" class="flex justify-between gap-3 py-2">
           <dt>{{ messages.files }}</dt>
-          <dd>{{ formatSize(store.usage.complete.bytes) }}</dd>
+          <dd>{{ store ? formatSize(store.usage.complete.bytes) : "…" }}</dd>
         </div>
-        <div v-if="store" class="flex justify-between gap-3 py-2">
+        <div v-if="canReadStorage" class="flex justify-between gap-3 py-2">
           <dt>{{ messages.reserved }}</dt>
-          <dd>{{ formatSize(store.usage.pending.bytes) }}</dd>
+          <dd>{{ store ? formatSize(store.usage.pending.bytes) : "…" }}</dd>
         </div>
       </dl>
       <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
         <h2 class="font-semibold">{{ messages.activity }}</h2>
-        <span>{{ messages.active }} · {{ system.consumers ?? "—" }}</span>
+        <span v-if="system">{{ messages.active }} · {{ system.consumers ?? "—" }}</span>
         <span
+          v-if="system"
           role="status"
           class="flex items-center gap-1 font-medium"
           :class="system.consumers ? 'text-success' : 'text-destructive'"
@@ -120,7 +127,10 @@ const states = ["pending", "processing", "scheduled", "failed"] as const;
           />{{ activity }}
         </span>
       </div>
-      <dl v-if="!overview" class="grid grid-cols-2 gap-3 rounded-lg bg-muted p-3 sm:grid-cols-4">
+      <dl
+        v-if="system && !overview"
+        class="grid grid-cols-2 gap-3 rounded-lg bg-muted p-3 sm:grid-cols-4"
+      >
         <div v-for="state in states" :key="state">
           <dt class="text-muted-foreground">{{ jobs.states[state] }}</dt>
           <dd class="mt-1 text-base font-semibold tabular-nums">{{ system[state] }}</dd>

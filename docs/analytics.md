@@ -39,6 +39,26 @@ Every measure accepts two different optional keys from `groupFields`. Groups and
 
 A work item contributes once per combination of visible values. With two assignees, the example counts it twice, once in each person's group. Without grouping it counts once. Workload already counts each assignment, so grouping workload by assignee keeps that count. A numerical summary uses the same total as the other presentations, including only the last day for burnup and burndown and only recorded time for effort.
 
+## Reporting dashboards
+
+In **Analytics**, choose **Reporting dashboards**, then **New dashboard**. Enter a name, choose the audience and add saved reports as widgets. **Only me** is the default. **Project members** shares with people who can open that project. **Workspace members** shares with all its members. The audience controls who can open the dashboard. Each widget keeps the projects and filters of its report.
+
+Use **Edit dashboard** to change the audience, add or remove widgets or rearrange them. Drag a widget by its grip onto another widget, or use **Move earlier** and **Move later**. The width button switches between one and two columns. You can click or tap these controls, or focus them with Tab and press Enter or Space. Choose **Save dashboard** to keep the layout. On a narrow screen the widgets stack in the same order. Reopen the dashboard from the list or share its address with another member of the audience.
+
+Only the creator can edit or delete a dashboard. Each widget copies a report definition when added, so deleting the saved report leaves existing widgets intact. A dashboard shares its name and layout. Every reader gets their own totals, groupings and supporting rows, calculated together with current permissions. A widget that needs a hidden field shows **Report unavailable**. Its response leaves the widget name blank and omits the result. No dashboard response includes the owner's query, filter operands or saved report ID.
+
+These operations use the same workspace prefix as saved reports.
+
+| Request | Result |
+| --- | --- |
+| `GET /reporting-dashboards` | List the caller's personal dashboards and the shared dashboards they can open. |
+| `POST /reporting-dashboards` | Create a dashboard with a `name`, a `scope` of `personal`, `workspace` or `project`, and up to 12 ordered `widgets`. Only project dashboards require and accept `projectId`. A member can own up to 100 dashboards per workspace. |
+| `GET /reporting-dashboards/{dashboard_id}` | Return the dashboard summary with `canEdit` and `revision`, plus the widgets, their widths and the reader's fresh results. A dashboard outside the caller's reach returns 404. |
+| `PUT /reporting-dashboards/{dashboard_id}` | Send the full layout and audience with the last read `revision`. A stale edit returns 409 `DASHBOARD_CHANGED`. |
+| `DELETE /reporting-dashboards/{dashboard_id}` | Remove the dashboard and its widgets. The creator's saved reports stay available. |
+
+Each entry in `widgets` has a `width` of 1 or 2. Specify `reportId` for a new copy or `widgetId` to keep an existing widget of that dashboard. Reordering and resizing keep the widget ID. Leaving a widget out removes it.
+
 ## Cycle reports
 
 | Measure | What the number means |

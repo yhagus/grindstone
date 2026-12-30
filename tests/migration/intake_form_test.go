@@ -75,6 +75,7 @@ func testIntake(t *testing.T) {
 	t.Run("triage statuses", func(t *testing.T) { testTriageStatuses(t, a) })
 	t.Run("forms", func(t *testing.T) { testIntakeForms(t, a) })
 	t.Run("refused forms", func(t *testing.T) { testRefusedIntakeForms(t, a) })
+	t.Run("text that cannot be stored", func(t *testing.T) { testUnstorableIntakeText(t, a) })
 	t.Run("custom fields of forms", func(t *testing.T) { testIntakeFormFields(t, a) })
 	t.Run("who may use forms", func(t *testing.T) { testIntakeFormAuthority(t, a) })
 	t.Run("a bug report", func(t *testing.T) { testBugReport(t, a) })
@@ -372,4 +373,36 @@ func testIntakeFormAuthority(t *testing.T, a identityAdmin) {
 	if !slices.Contains(s.readProject(t, p).Permissions, "intake.manage") {
 		t.Error("the project does not tell its owner that they may manage forms")
 	}
+}
+
+// testUnstorableIntakeText sends a NUL, for which PostgreSQL has no place, in every text of the intake that a member writes.
+func testUnstorableIntakeText(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "intake-nul", "NUL")
+	f := s.newForm(t, "Report", "none", `{"type":"text","label":"What"}`)
+	q, _ := s.sendRequest(t, s.owner, f, "Broken", "", 201, "")
+	const nul = `"a\u0000b"`
+	forms, request := s.formPath(s.project.ID, ""), s.requestPath(q.ID, "")
+	stated := `"updatedAt":"` + written(f.UpdatedAt) + `",`
+	for _, c := range []struct{ name, method, path, body, field string }{
+		{"the name of a form", "POST", forms, `"listId":"` + s.list.ID + `","name":` + nul, "name"},
+		{"the description of a form", "POST", forms, `"listId":"` + s.list.ID + `","name":"Form","description":` + nul, "description"},
+		{"a label", "POST", forms, `"listId":"` + s.list.ID + `","name":"Form",` + asking(`{"type":"text","label":`+nul+`}`), "questions.0.label"},
+		{"a help", "POST", forms, `"listId":"` + s.list.ID + `","name":"Form",` + asking(`{"type":"text","label":"What","help":`+nul+`}`), "questions.0.help"},
+		{"a default", "POST", forms, `"listId":"` + s.list.ID + `","name":"Form",` + asking(`{"type":"text","label":"What","defaultValue":`+nul+`}`), "questions.0.defaultValue"},
+		{"an option", "POST", forms, `"listId":"` + s.list.ID + `","name":"Form",` + asking(`{"type":"select","label":"What","config":{"options":[{"name":`+nul+`,"color":"#ff0000"}]}}`), "questions.0.config.options.0.name"},
+		{"another name of a form", "PATCH", forms + "/" + f.ID, stated + `"name":` + nul, "name"},
+		{"another description of a form", "PATCH", forms + "/" + f.ID, stated + `"description":` + nul, "description"},
+		{"a title", "POST", forms + "/" + f.ID + "/requests", `"requestKey":"` + unknownID + `","title":` + nul, "title"},
+		{"an answer", "POST", forms + "/" + f.ID + "/requests", `"requestKey":"` + unknownID + `","title":"Broken",` + answering(t, f, "What", nul), "answers." + f.Questions[0].ID},
+		{"the title of a work item", "POST", request + "/accept", `"updatedAt":"` + written(q.UpdatedAt) + `","title":` + nul, "title"},
+		{"the description of a work item", "POST", request + "/accept", `"updatedAt":"` + written(q.UpdatedAt) + `","description":` + nul, "description"},
+		{"the name of a triage status", "PATCH", s.path("triage-statuses/" + q.Status.ID), `"updatedAt":"` + written(q.UpdatedAt) + `","name":` + nul, "name"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b, _ := apiHTTP(t, a.base, c.method, c.path, "{"+c.body+"}", s.owner, 400, "VALIDATION_FAILED")
+			requireFields(t, b, c.field)
+		})
+	}
+	b, _ := apiHTTP(t, a.base, "GET", s.path("projects/"+s.project.ID+"/intake-requests?query=a%00b"), "", s.owner, 400, "VALIDATION_FAILED")
+	requireFields(t, b, "query")
 }

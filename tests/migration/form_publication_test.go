@@ -293,6 +293,8 @@ func testAnonymousAnswers(t *testing.T, a identityAdmin) {
 		{"the question of another form", "Refused", `"answers":{"` + f.Questions[0].ID + `":"Yes","` + other.Questions[0].ID + `":"Yes"}`, []string{"answers." + other.Questions[0].ID}},
 		{"files for a form without", "Refused", answering(t, f, "What", `"Yes"`) + `,"withAttachments":true`, []string{"withAttachments"}},
 		{"no title", " ", answering(t, f, "What", `"Yes"`), []string{"title"}},
+		{"a title that cannot be stored", `a\u0000b`, answering(t, f, "What", `"Yes"`), []string{"title"}},
+		{"an answer that cannot be stored", "Refused", answering(t, f, "What", `"a\u0000b"`), []string{what}},
 		{"a long title", strings.Repeat("a", 501), answering(t, f, "What", `"Yes"`), []string{"title"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -391,6 +393,8 @@ func testAnonymousFiles(t *testing.T, a identityAdmin) (secrets []string, signed
 	}
 	uploading(t, a.base, link, draft.DraftToken, "a.exe", "application/x-msdownload", 5, 400, "ATTACHMENT_TYPE_NOT_ALLOWED")
 	uploading(t, a.base, link, draft.DraftToken, "a.txt", "text/plain", 104857601, 400, "ATTACHMENT_TOO_LARGE")
+	refused := callPublicForm(t, a.base, "create-upload", link, `"draftToken":"`+draft.DraftToken+`",`+strings.Trim(attachmentBody("a\x00b.txt", "text/plain", 5), "{}"), 400, "VALIDATION_FAILED")
+	requireFields(t, refused, "name")
 	finishing(t, a.base, link, draft.DraftToken, key, 409, "INTAKE_ATTACHMENT_REQUIRED")
 	u := uploading(t, a.base, link, draft.DraftToken, "crash.log", "text/plain", 5, 200, "")
 	confirming(t, a.base, link, draft.DraftToken, u.ID, 409, "ATTACHMENT_NOT_UPLOADED")

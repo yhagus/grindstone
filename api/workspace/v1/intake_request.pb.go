@@ -1260,16 +1260,16 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\x0e_snoozed_untilB\x0f\n" +
 	"\r_duplicate_ofB\f\n" +
 	"\n" +
-	"_work_item\"\xc3\x03\n" +
+	"_work_item\"\xcf\x03\n" +
 	"\x1aCreateIntakeRequestRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x17\n" +
 	"\aform_id\x18\x03 \x01(\tR\x06formId\x12)\n" +
 	"\vrequest_key\x18\x04 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\n" +
-	"requestKey\x12 \n" +
-	"\x05title\x18\x05 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xf4\x03R\x05title\x12d\n" +
+	"requestKey\x12,\n" +
+	"\x05title\x18\x05 \x01(\tB\x16\xbaH\x13r\x11\x10\x01\x18\xf4\x032\n" +
+	"^[^\\x00]*$R\x05title\x12d\n" +
 	"\aanswers\x18\x06 \x03(\v29.api.workspace.v1.CreateIntakeRequestRequest.AnswersEntryB\x0f\xbaH\f\x9a\x01\t\x102\"\x05r\x03\xb0\x01\x01R\aanswers\x12.\n" +
 	"\x10with_attachments\x18\a \x01(\bH\x00R\x0fwithAttachments\x88\x01\x01\x1aR\n" +
 	"\fAnswersEntry\x12\x10\n" +
@@ -1279,7 +1279,7 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\x1aSubmitIntakeRequestRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x02 \x01(\tR\trequestId\"\xf2\x03\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\"\xfe\x03\n" +
 	"\x19ListIntakeRequestsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -1289,8 +1289,9 @@ const file_api_workspace_v1_intake_request_proto_rawDesc = "" +
 	"\x04page\x18\x05 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01H\x02R\x04page\x88\x01\x01\x12$\n" +
 	"\x05limit\x18\x06 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x03R\x05limit\x88\x01\x01\x12|\n" +
 	"\bstatuses\x18\a \x03(\tB`\xbaH]\x92\x01Z\x18\x01\"VrTR\tsubmittedR\funder_reviewR\x11needs_informationR\asnoozedR\tduplicateR\brejectedR\bacceptedR\bstatuses\x12%\n" +
-	"\vunsubmitted\x18\b \x01(\bH\x04R\vunsubmitted\x88\x01\x01\x12#\n" +
-	"\x05query\x18\t \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01H\x05R\x05query\x88\x01\x01B\n" +
+	"\vunsubmitted\x18\b \x01(\bH\x04R\vunsubmitted\x88\x01\x01\x12/\n" +
+	"\x05query\x18\t \x01(\tB\x14\xbaH\x11r\x0f\x18\xc8\x012\n" +
+	"^[^\\x00]*$H\x05R\x05query\x88\x01\x01B\n" +
 	"\n" +
 	"\b_form_idB\a\n" +
 	"\x05_mineB\a\n" +

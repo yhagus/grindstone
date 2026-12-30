@@ -92,24 +92,10 @@ func (s workplace) requireFormPublication(t *testing.T, token string, f intakeFo
 	}
 }
 
-// requireFormPublications compares who published and withdrew a form, the latest first.
+// requireFormPublications is requirePublicationHistory for a form.
 func (s workplace) requireFormPublications(t *testing.T, token string, f intakeForm, want ...string) {
 	t.Helper()
-	b, _ := apiHTTP(t, s.base, "GET", s.formPath(s.project.ID, "/"+f.ID+"/publications"), "", token, 200, "")
-	got := []string{}
-	for _, e := range decoded[[]struct {
-		Action string
-		By     *struct{ Name string }
-	}](t, b) {
-		line := e.Action
-		if e.By != nil {
-			line += " by " + e.By.Name
-		}
-		got = append(got, line)
-	}
-	if !slices.Equal(got, append([]string{}, want...)) {
-		t.Errorf("the history is %q, want %q", got, want)
-	}
+	s.requirePublicationHistory(t, token, "projects/"+s.project.ID+"/intake-forms/"+f.ID, want...)
 }
 
 // testFormPublications opens intake forms to people without an account, on a server of its own, and leaves public sharing off.

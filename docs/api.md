@@ -707,7 +707,7 @@ installation, and the publication of this page.
 | --- | --- | --- |
 | `POST …/pages/{pageId}/publish` | `page.view` and `page.publish` | Publishes the page and shows it. A page whose link works keeps it. Answers 409 `PUBLIC_SHARING_DISABLED` while the installation lets nobody in |
 | `POST …/pages/{pageId}/withdraw` | `page.view` and `page.publish`, or being its owner | Ends the link for good, also while public sharing is off and in an archived project |
-| `GET …/pages/{pageId}/publications` | `page.view` | Lists who published and withdrew it and when, the latest first |
+| `GET …/pages/{pageId}/publications` | `page.view` | Lists who published and withdrew it and when, the latest first, for the last 100 publications |
 | `POST /api/v1/public/pages/read` with `{"token": "<token>"}` | None | Shows the page: `title`, `content` and `attachments` |
 | `POST /api/v1/public/pages/download-link` with `{"token": "<token>", "attachmentId": "<ID>"}` | None | Answers with a link to a file, like that of an [attachment](#attachments) |
 
@@ -1208,7 +1208,8 @@ paths of forms and of the queue follow `/api/v1/workspaces/{workspaceId}/project
   restricted folder. A manager chooses among the lists of the project that they reach. Any other list answers 400 `VALIDATION_FAILED` on `listId`.
 - A form is open while neither it nor the project is archived and its list is there. `isOpen` tells. A request through a closed form answers 409
   `INTAKE_FORM_ARCHIVED`, `PROJECT_ARCHIVED` or, while the list is in the [Trash](#trash) and after its purge, `INTAKE_DESTINATION_UNAVAILABLE`.
-  Another `listId` opens the last kind again. A project has up to 200 forms that are not archived.
+  Another `listId` opens the last kind again. A project has up to 200 forms that are not archived. A list shows up to 500
+  forms, the archived ones those that were archived last.
 - A form has up to 50 questions. One is of the form alone, with the `type` `text`, `long_text`, `select`, `number` or `date` and a `config`
   like that of a [custom field](#custom-fields). Or it has the `fieldId` of a custom field that the list has, once per form, and takes the type and
   the configuration from there. A field about people or work items cannot be asked, because its choices would show what the
@@ -1246,7 +1247,7 @@ installation, and the publication of this form. The paths for members follow `/a
 | --- | --- | --- |
 | `POST …/intake-forms/{formId}/publish` | `intake.publish`, and one of `intake.submit`, `intake.view` and `intake.manage` to find the form | Publishes the form and shows it. A form whose link works keeps it. Answers 409 `PUBLIC_SHARING_DISABLED` while the installation lets nobody in, and `PROJECT_ARCHIVED`, `INTAKE_FORM_ARCHIVED` or `INTAKE_DESTINATION_UNAVAILABLE` for a form that takes no requests |
 | `POST …/intake-forms/{formId}/withdraw` | `intake.publish` or `intake.manage` | Ends the link for good, also while public sharing is off and for an archived form or project. The requests stay |
-| `GET …/intake-forms/{formId}/publications` | Finding the form | Lists who published and withdrew it and when, the latest first |
+| `GET …/intake-forms/{formId}/publications` | Finding the form | Lists who published and withdrew it and when, as for a [page](#public-pages) |
 | `POST /api/v1/public/intake-forms/read` with `{"token": "<token>"}` | None | Shows the form |
 | `POST /api/v1/public/intake-forms/submit` with `{"token": "<token>", "requestKey": "<UUID>", "title": "Sign-in fails", "answers": {"<question ID>": "Open the page"}, "withAttachments": false}` | None | Makes a request |
 | `POST /api/v1/public/intake-forms/create-upload` with `{"token": "<token>", "draftToken": "<draftToken>", "name": "trace.txt", "contentType": "text/plain", "sizeBytes": 5}` | None | Reserves room for a file and answers with the link for its bytes |
@@ -1313,7 +1314,7 @@ Reviewers decide about submitted requests, and discuss them with their authors. 
 | `PUT …/triage-statuses/order` with `{"ids": ["<status ID>"], "expectedIds": ["<status ID>"]}` | `intake.manage` in the whole workspace | Orders them. Both lists name every status once |
 | `POST …/triage` with `{"updatedAt": "<updatedAt>", "status": "needs_information", "message": "Which browser?"}` | `intake.triage` | Gives the request another status |
 | `POST …/accept` with `{"updatedAt": "<updatedAt>"}` | `intake.triage`, and those of the [creation](#work-items) in the list | Creates the work item |
-| `GET …/messages`, `GET …/history` | Reading the request | Lists the discussion, the oldest message first, or the changes of the status, the newest first |
+| `GET …/messages`, `GET …/history` | Reading the request | Lists the discussion, the oldest message first, or the last 200 changes of the status, the newest first |
 | `POST …/messages` with `{"body": "Firefox"}` | `intake.triage`, or none for the author of the request | Adds a message |
 
 Owner and Admin start with `intake.triage`. It says nothing about reading, so a reviewer needs `intake.view` too.
@@ -1654,7 +1655,7 @@ its link. Both gates have to be open for each request: [public sharing](#public-
 | --- | --- | --- |
 | `POST …/work-item-views/{viewId}/publish` | `view.publish` at the place, the right to change the view, and to view everything that readers get | Publishes the view and shows it. A view whose link works keeps it. Answers 409 `SAVED_VIEW_NOT_PUBLISHABLE` while `publicationProblems` has a position, and 409 `PUBLIC_SHARING_DISABLED` while the installation lets nobody in |
 | `POST …/work-item-views/{viewId}/withdraw` | `view.publish` at the place, or the right to change the view | Ends the link for good, also while public sharing is off and in an archived project |
-| `GET …/work-item-views/{viewId}/publications` | Finding the view | Lists who published and withdrew it and when, the latest first |
+| `GET …/work-item-views/{viewId}/publications` | Finding the view | Lists who published and withdrew it and when, as for a [page](#public-pages) |
 | `POST /api/v1/public/views/read` with `{"token": "<token>"}` | None | Shows the view with its work items |
 
 Every view tells its members in `publication` who else can read it, with the members of a [page](#public-pages). `publicationProblems` names what keeps the view from

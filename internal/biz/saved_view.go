@@ -22,12 +22,18 @@ const (
 type ViewLayout string
 
 const (
-	ListLayout        ViewLayout = "list"
-	BoardLayout       ViewLayout = "board"
-	CalendarLayout    ViewLayout = "calendar"
+	// ListLayout has a row for each work item.
+	ListLayout ViewLayout = "list"
+	// BoardLayout has a column of cards for each group. Without a choice they are those of the status.
+	BoardLayout ViewLayout = "board"
+	// CalendarLayout puts work items on their dates.
+	CalendarLayout ViewLayout = "calendar"
+	// SpreadsheetLayout has a cell for each field.
 	SpreadsheetLayout ViewLayout = "spreadsheet"
-	GanttLayout       ViewLayout = "gantt"
-	TimelineLayout    ViewLayout = "timeline"
+	// GanttLayout draws bars from the start dates to the due dates, and relationships between them.
+	GanttLayout ViewLayout = "gantt"
+	// TimelineLayout draws bars like GanttLayout, without relationships.
+	TimelineLayout ViewLayout = "timeline"
 )
 
 // SavedView is a tab over the work items of a place. It holds how to find and show them, and

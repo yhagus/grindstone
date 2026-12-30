@@ -34,6 +34,7 @@ func testIntakeReview(t *testing.T) {
 	t.Run("open views", func(t *testing.T) { testReviewInOpenViews(t, a) })
 	t.Run("unsubmitted requests", func(t *testing.T) { testUnsubmittedRequests(t, a) })
 	t.Run("the way to the intake", func(t *testing.T) { testWayToIntake(t, a) })
+	t.Run("a long history", func(t *testing.T) { testLongIntakeHistory(t, a) })
 	t.Run("interrupted ends of snoozes", func(t *testing.T) { testSnoozeRestart(t, a) })
 }
 
@@ -402,6 +403,8 @@ func testIntakeSnoozes(t *testing.T, a identityAdmin) {
 	}
 	s.archive(t, s.owner, p, false, 200, "")
 	s.awaitAwake(t, q.ID)
+	s.requireAuditedWaking(t, awake.ID)
+	s.requireAuditedWaking(t, q.ID)
 	s.requireReviewed(t, s.asker, q.ID, "expired snoozed under_review", "snoozed under_review snoozed by snoozing until 2040-02-01T00:00:00Z",
 		"resumed snoozed under_review by snoozing", "snoozed submitted snoozed by snoozing until 2040-01-01T02:00:00Z: After the release")
 	accepted, created, _ := s.accept(t, s.owner, s.readRequest(t, s.owner, q.ID, 200, ""), "", 200, "")
@@ -414,6 +417,25 @@ func testIntakeSnoozes(t *testing.T, a identityAdmin) {
 func (s team) awaitAwake(t *testing.T, id string) {
 	t.Helper()
 	support.Poll(t, 30*time.Second, "the end of the snooze", func() bool { return s.readRequest(t, s.owner, id, 200, "").Status.Kind == "under_review" })
+}
+
+// requireAuditedWaking requires one entry in the audit trail about the end of the snooze of the request, in nobody's name.
+func (s team) requireAuditedWaking(t *testing.T, id string) {
+	t.Helper()
+	recorded := func() []string {
+		var found []string
+		for _, e := range s.state.AuditEvents(t, time.Time{}) {
+			if e.Action == "intake_request.wake" && strings.Contains(e.Details, id) {
+				found = append(found, e.Outcome+" "+e.Actor+e.Session+" "+e.Details)
+			}
+		}
+		return found
+	}
+	// The entry follows the change.
+	support.Poll(t, 10*time.Second, "the audit of the end of the snooze", func() bool { return len(recorded()) > 0 })
+	if got, want := recorded(), []string{`success  {"request_id": "` + id + `"}`}; !slices.Equal(got, want) {
+		t.Errorf("audited %q, want %q", got, want)
+	}
 }
 
 // testSnoozeRestart ends a server while it ends a snooze, and lets two others take over.
@@ -433,6 +455,7 @@ func testSnoozeRestart(t *testing.T, a identityAdmin) {
 	s.state.AwaitBlocked(t, 3) // PostgreSQL does not notice the end of the first one before the lock is free.
 	release()
 	s.awaitAwake(t, q.ID)
+	s.requireAuditedWaking(t, q.ID)
 	stopOther()
 	s.requireReviewed(t, s.owner, q.ID, "expired snoozed under_review", "snoozed submitted snoozed by waking until 2040-01-01T00:00:00Z")
 }
@@ -935,4 +958,15 @@ func testWayToIntake(t *testing.T, a identityAdmin) {
 	}](t, b); got.ID != private.ID || got.IsLimited {
 		t.Errorf("the owner finds %s, want the whole project", b)
 	}
+}
+
+// testLongIntakeHistory reads a history that is longer than one reply.
+func testLongIntakeHistory(t *testing.T, a identityAdmin) {
+	s := a.newIntakeTeam(t, "long-history", "LONG")
+	q := s.asked(t, "Moved")
+	q, _ = s.triage(t, s.owner, q, "under_review", "", 200, "")
+	s.triage(t, s.owner, q, "rejected", `"message":"No"`, 200, "")
+	a.state.RepeatIntakeEvents(t, q.ID, 200)
+	want := append([]string{"rejected under_review rejected by long-history: No", "moved submitted under_review by long-history"}, slices.Repeat([]string{"moved submitted under_review: Older"}, 198)...)
+	s.requireReviewed(t, s.owner, q.ID, want...)
 }

@@ -150,24 +150,10 @@ func (s team) requirePublicColumns(t *testing.T, v itemTab, want string) {
 	}
 }
 
+// requireTabPublications is requirePublicationHistory for a view.
 func (s team) requireTabPublications(t *testing.T, token string, v itemTab, want ...string) {
 	t.Helper()
-	b, _ := apiHTTP(t, s.base, "GET", s.path("work-item-views/"+v.ID+"/publications"), "", token, 200, "")
-	got := []string{}
-	for _, e := range decoded[[]struct {
-		Action string
-		At     time.Time
-		By     *person
-	}](t, b) {
-		line := e.Action
-		if e.By != nil {
-			line += " by " + e.By.Name
-		}
-		got = append(got, line)
-	}
-	if !slices.Equal(got, append([]string{}, want...)) {
-		t.Errorf("the history is %q, want %q", got, want)
-	}
+	s.requirePublicationHistory(t, token, "work-item-views/"+v.ID, want...)
 }
 
 func requirePublicGroups(t *testing.T, v publicView, total int, want ...string) {

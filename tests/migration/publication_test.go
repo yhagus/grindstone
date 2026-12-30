@@ -101,15 +101,15 @@ func (s team) requirePublication(t *testing.T, token string, p wikiPage, want st
 	return got
 }
 
-// requirePublications compares who published and withdrew a page, the latest first.
-func (s team) requirePublications(t *testing.T, token string, p wikiPage, want ...string) {
+// requirePublicationHistory compares who published and withdrew what has the path below the workspace, the latest first.
+func (s team) requirePublicationHistory(t *testing.T, token, resource string, want ...string) {
 	t.Helper()
-	b, _ := apiHTTP(t, s.base, "GET", s.path("pages/"+p.ID+"/publications"), "", token, 200, "")
+	b, _ := apiHTTP(t, s.base, "GET", s.path(resource+"/publications"), "", token, 200, "")
 	got := []string{}
 	for _, e := range decoded[[]struct {
 		Action string
 		At     time.Time
-		By     *struct{ ID, Name string }
+		By     *person
 	}](t, b) {
 		line := e.Action
 		if e.By != nil {
@@ -123,6 +123,12 @@ func (s team) requirePublications(t *testing.T, token string, p wikiPage, want .
 	if !slices.Equal(got, append([]string{}, want...)) {
 		t.Errorf("the history is %q, want %q", got, want)
 	}
+}
+
+// requirePublications is requirePublicationHistory for a page.
+func (s team) requirePublications(t *testing.T, token string, p wikiPage, want ...string) {
+	t.Helper()
+	s.requirePublicationHistory(t, token, "pages/"+p.ID, want...)
 }
 
 type publicPage struct {
@@ -255,6 +261,12 @@ func testPublishedPage(t *testing.T, a identityAdmin) []string {
 	s.unpublish(t, s.owner, s.page, 200, "")
 	a.allowPublic(t, true, 0)
 	requireClosed(t, a.base, second)
+	// A history ends somewhere.
+	a.state.RepeatWithdrawnPublication(t, s.page.ID, 100)
+	b, _ := apiHTTP(t, a.base, "GET", s.path("pages/"+s.page.ID+"/publications"), "", s.owner, 200, "")
+	if got := len(decoded[[]struct{}](t, b)); got != 200 {
+		t.Errorf("the history has %d entries, want both of the last 100 publications", got)
+	}
 	return []string{first, second}
 }
 

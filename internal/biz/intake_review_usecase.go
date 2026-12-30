@@ -328,14 +328,14 @@ func (uc IntakeReviewUsecase) Messages(ctx context.Context, actor Actor, workspa
 	return found, total, nil
 }
 
-// History returns what happened to the request with id since its submission, the newest first.
+// History returns what happened to the request with id since its submission, the newest first and no more than maxIntakeHistory entries.
 func (uc IntakeReviewUsecase) History(ctx context.Context, actor Actor, workspaceID, id string) (found []IntakeEvent, err error) {
 	err = readAsMember(ctx, uc.Repo.WithIntakeReviewReader, actor, workspaceID, func(r IntakeReviewReader, workspaceID string) error {
 		q, err := reachSubmittedRequest(ctx, r, actor, workspaceID, id)
 		if err != nil {
 			return err
 		}
-		found, err = r.IntakeEvents(ctx, workspaceID, q.ID)
+		found, err = r.IntakeEvents(ctx, workspaceID, q.ID, maxIntakeHistory)
 		return err
 	})
 	if err != nil {
@@ -347,8 +347,9 @@ func (uc IntakeReviewUsecase) History(ctx context.Context, actor Actor, workspac
 // endSnooze puts the request with id under review again if its snooze is over.
 //
 // Any number of callers can run at once and stop at any point. Everything is in one transaction with the
-// workspace locked, and whoever comes later finds the request awake.
+// workspace locked, and whoever comes later finds the request awake. The audit trail names nobody for it.
 func (uc IntakeReviewUsecase) endSnooze(ctx context.Context, id string) error {
+	wokenIn := ""
 	err := uc.Repo.WithIntakeReviewTransaction(ctx, func(w IntakeReviewWriter) error {
 		workspaceID, err := w.IntakeRequestWorkspace(ctx, id)
 		if err != nil {
@@ -369,11 +370,15 @@ func (uc IntakeReviewUsecase) endSnooze(ctx context.Context, id string) error {
 			return err
 		}
 		q.SnoozedUntil = nil
+		wokenIn = workspaceID
 		return uc.move(ctx, w, q, TriageUnderReview, IntakeEvent{Kind: IntakeExpired})
 	})
 	if errors.Is(err, NotFound) || errors.Is(err, ProjectArchived) {
 		// It is deleted or its project set aside meanwhile. When that returns, a later round finds it again.
 		return nil
+	}
+	if err == nil && wokenIn != "" {
+		uc.Audit.Result(ctx, reviewEvent(AuditIntakeRequestWake, wokenIn, id), nil)
 	}
 	return err
 }

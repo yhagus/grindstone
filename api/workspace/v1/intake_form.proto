@@ -97,7 +97,8 @@ message IntakeQuestionView {
   // Whether the question is asked. It is not while the destination goes without the field.
   bool is_asked = 9;
 }
-// IntakeForms are those of a project that the caller finds, by name.
+// IntakeForms are those of a project that the caller finds, by name. A list has up to 500, the archived ones those that were
+// archived last.
 message IntakeForms { repeated IntakeFormView items = 1; }
 
 message ListIntakeFormsRequest {

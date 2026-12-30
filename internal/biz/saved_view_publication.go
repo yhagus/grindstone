@@ -178,29 +178,11 @@ func (s AccessState) audienceOf(scopeID string) string {
 
 // publications returns what the actor knows about the publications of views, which are in p, by the ID of the view.
 func (p foundPlace) publications(ctx context.Context, r publicationReader, views []SavedView) (map[string]PublicationState, error) {
-	enabled, err := r.PublicSharing(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]string, len(views))
+	fields, resources := allQueryFields(p.custom), make([]publishable, len(views))
 	for i, v := range views {
-		ids[i] = v.ID
+		resources[i] = publishable{ID: v.ID, MayPublish: p.mayPublish(v), MayWithdraw: p.mayWithdraw(v), Closed: len(v.publicProblems(fields)) > 0}
 	}
-	published, err := r.Publications(ctx, p.viewer.access.WorkspaceID, ViewPublication, ids)
-	if err != nil {
-		return nil, err
-	}
-	fields := allQueryFields(p.custom)
-	states := make(map[string]PublicationState, len(views))
-	for _, v := range views {
-		var current *Publication
-		if found, is := published[v.ID]; is {
-			found.Holds = found.Holds && len(v.publicProblems(fields)) == 0
-			current = &found
-		}
-		states[v.ID] = newPublicationState(enabled, current, p.mayPublish(v), p.mayWithdraw(v))
-	}
-	return states, nil
+	return publicationStates(ctx, r, p.viewer.access.WorkspaceID, ViewPublication, resources)
 }
 
 // republish decides what the change of v, which is stored already, means for its publication. A view that becomes personal
@@ -280,7 +262,7 @@ func (uc SavedViewUsecase) Publications(ctx context.Context, actor Actor, worksp
 		if _, err := findPlace(ctx, r, actor, workspace.ID, v.Place); err != nil {
 			return err
 		}
-		publications, err := r.PublicationsOf(ctx, workspace.ID, v.published())
+		publications, err := r.PublicationsOf(ctx, workspace.ID, v.published(), maxPublicationHistory)
 		history = publicationHistory(publications)
 		return err
 	})

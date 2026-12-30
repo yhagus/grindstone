@@ -674,7 +674,7 @@ func (x *IntakeHistoryEntry) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-// IntakeHistory is the whole history of a request, the newest first.
+// IntakeHistory is the history of a request, the newest first and no more than the last 200 entries.
 type IntakeHistory struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*IntakeHistoryEntry  `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`

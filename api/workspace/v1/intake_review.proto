@@ -124,7 +124,7 @@ message IntakeHistoryEntry {
   optional google.protobuf.Timestamp snoozed_until = 7;
   google.protobuf.Timestamp created_at = 8;
 }
-// IntakeHistory is the whole history of a request, the newest first.
+// IntakeHistory is the history of a request, the newest first and no more than the last 200 entries.
 message IntakeHistory { repeated IntakeHistoryEntry items = 1; }
 message ListIntakeHistoryRequest {
   string workspace_id = 1;

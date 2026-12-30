@@ -327,7 +327,8 @@ func (x *IntakeQuestionView) GetIsAsked() bool {
 	return false
 }
 
-// IntakeForms are those of a project that the caller finds, by name.
+// IntakeForms are those of a project that the caller finds, by name. A list has up to 500, the archived ones those that were
+// archived last.
 type IntakeForms struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*IntakeFormView      `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`

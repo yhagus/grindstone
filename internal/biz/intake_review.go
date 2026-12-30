@@ -67,6 +67,9 @@ func eventBetween(from, to TriageKind) IntakeEventKind {
 	}
 }
 
+// maxIntakeHistory is how many entries of a history a reader gets.
+const maxIntakeHistory = 200
+
 // IntakeEvent is an entry in the history of a request. That tells about its review alone: the work
 // item of an accepted request has a history of its own.
 type IntakeEvent struct {
@@ -309,8 +312,8 @@ type IntakeReviewReader interface {
 	// IntakeMessages returns limit messages about the request after offset, the oldest first, and how
 	// many there are.
 	IntakeMessages(ctx context.Context, workspaceID, requestID string, offset, limit int) ([]IntakeMessage, int, error)
-	// IntakeEvents returns the history of the request, the newest first.
-	IntakeEvents(ctx context.Context, workspaceID, requestID string) ([]IntakeEvent, error)
+	// IntakeEvents returns the last limit entries in the history of the request, the newest first.
+	IntakeEvents(ctx context.Context, workspaceID, requestID string, limit int) ([]IntakeEvent, error)
 }
 
 // IntakeReviewWriter changes the review of requests inside one transaction, with the workspace locked.

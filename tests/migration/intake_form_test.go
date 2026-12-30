@@ -76,6 +76,7 @@ func testIntake(t *testing.T) {
 	t.Run("forms", func(t *testing.T) { testIntakeForms(t, a) })
 	t.Run("refused forms", func(t *testing.T) { testRefusedIntakeForms(t, a) })
 	t.Run("text that cannot be stored", func(t *testing.T) { testUnstorableIntakeText(t, a) })
+	t.Run("many forms", func(t *testing.T) { testManyIntakeForms(t, a) })
 	t.Run("custom fields of forms", func(t *testing.T) { testIntakeFormFields(t, a) })
 	t.Run("who may use forms", func(t *testing.T) { testIntakeFormAuthority(t, a) })
 	t.Run("a bug report", func(t *testing.T) { testBugReport(t, a) })
@@ -405,4 +406,37 @@ func testUnstorableIntakeText(t *testing.T, a identityAdmin) {
 	}
 	b, _ := apiHTTP(t, a.base, "GET", s.path("projects/"+s.project.ID+"/intake-requests?query=a%00b"), "", s.owner, 400, "VALIDATION_FAILED")
 	requireFields(t, b, "query")
+}
+
+// testManyIntakeForms lists forms for several lists with questions about the same field, and more archived ones than fit.
+func testManyIntakeForms(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "intake-many", "MANY")
+	severity := s.field(t, "severity", "Severity", "text", "")
+	s.enable(t, "projects/"+s.project.ID, activation(severity, true, false, ""))
+	other, closed := s.team.list(t, s.project, "Other", ""), s.team.list(t, s.project, "Closed", "")
+	question := asking(`{"fieldId":"` + severity.ID + `","label":"How bad"}`)
+	for name, list := range map[string]string{"A": s.list.ID, "B": other.ID, "C": closed.ID, "D": s.list.ID} {
+		s.addForm(t, s.owner, s.project.ID, name, list, question, 201, "")
+	}
+	s.enable(t, "lists/"+other.ID, activation(severity, false, false, ""))
+	s.discard(t, s.owner, "list", closed.ID)
+	b, _ := apiHTTP(t, a.base, "GET", s.formPath(s.project.ID, ""), "", s.owner, 200, "")
+	var got []string
+	for _, f := range decoded[[]intakeForm](t, b) {
+		got = append(got, f.String()+": "+strings.Join(f.asks(), ", "))
+	}
+	if want := []string{"A to List: How bad text null", "B to Other: How bad text null not asked", "C closed: How bad text null not asked", "D to List: How bad text null"}; !slices.Equal(got, want) {
+		t.Errorf("the forms are %q, want %q", got, want)
+	}
+
+	last := s.newForm(t, "Last", "none")
+	s.shelveForm(t, s.owner, s.project.ID, last, true, 200, "")
+	a.state.RepeatArchivedForm(t, last.ID, 500)
+	b, _ = apiHTTP(t, a.base, "GET", s.formPath(s.project.ID, "?archived=true"), "", s.owner, 200, "")
+	archived := decoded[[]intakeForm](t, b)
+	if len(archived) != 500 || archived[0].Name != "Copy 0001" || archived[498].Name != "Copy 0499" || archived[499].Name != "Last" {
+		t.Errorf("the project lists %d archived forms from %s to %s, want 500 without the oldest", len(archived), archived[0].Name, archived[len(archived)-1].Name)
+	}
+	// They take no room from a new one.
+	s.newForm(t, "New", "none")
 }

@@ -5804,6 +5804,10 @@ export interface components {
             isRequired: boolean;
             /** @description null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items. */
             value: unknown;
+            /** @description Whether the caller may view the custom field on a work item in the destination, or in the project when they do not reach that. Absent for a question of the form alone, once the field is deleted, and for a caller who does not decide about the request. */
+            canViewField?: boolean;
+            /** @description The same for filling in the field, without which the acceptance needs null for it. */
+            canEditField?: boolean;
         };
         /** @description Duplicate is what the request repeats. One of the two is there. */
         IntakeRequestViewDuplicate: {
@@ -6603,6 +6607,8 @@ export interface components {
             name?: string;
             /** @description The ISO 4217 code of an amount of money. */
             currency?: string;
+            /** @description Whether the numbers are percentages, so that 40 means 40 %. */
+            isPercentage: boolean;
         };
         /** @description Options are the settings of the layout. What nobody chose is absent. */
         ReadPublicViewResponseOptions: {
@@ -10201,7 +10207,7 @@ export interface components {
             enabled: boolean;
             /**
              * Format: int32
-             * @description How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view that names a field that is gone.
+             * @description How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view whose filter names an option that is gone.
              */
             publicationCount: number;
         };
@@ -10340,7 +10346,7 @@ export interface components {
             nextCursor?: string;
         };
         v1ReadPublicViewResponseGroup: {
-            /** @description Names the group in a request: a date, true or false, an effect, an opaque ID, or empty for no value. */
+            /** @description Names the group in a request: a date, true or false, an effect, a text that only the server can read, or empty for no value. It stays the same for one publication. */
             value: string;
             choice?: components["schemas"]["ReadPublicViewResponseChoice"];
             /** Format: int32 */
@@ -10662,6 +10668,8 @@ export interface components {
             publication: components["schemas"]["v1PublicationState"];
             /** @description The positions that keep the view from being public now, whoever asks: visibility, place, or one in the definition such as definition.sorts.0.field. A link that is there is closed while there are any. */
             publicationProblems: string[];
+            /** @description The keys of the columns that readers without an account see once the view is published, the title first. The other columns are left out for them. */
+            publicColumns: string[];
         };
         /**
          * @description SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show

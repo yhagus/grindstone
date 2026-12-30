@@ -391,6 +391,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/views/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Shows a published board or other saved view to whoever has the token of its link: its name and layout, the fields that it shows as far as they can be public, and its work items in their groups with their numbers. It names no person, no project and no work item that is hidden below the place of the view, and none of them counts. Without group it answers with the start of each of the first 50 groups, or with the first page of a view without groups. A nextCursor leads to the next page, together with the value of the group that it came from. There is nothing else to ask for: the view decides. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn, deleted or closed view, while public sharing is off, and for a group or cursor that the view does not have now. Replies are never stored. */
+        post: operations["PublicViewService_ReadPublicView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -3866,7 +3883,7 @@ export interface paths {
         delete: operations["SavedViewService_DeleteSavedView"];
         options?: never;
         head?: never;
-        /** @description Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace, or to share one in My Work. */
+        /** @description Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace, or to share one in My Work. The public link of a view goes on after a change of its layout or definition by somebody who may publish it, and is closed after one by anybody else until the view is as it was or published again. To make a view personal withdraws it. */
         patch: operations["SavedViewService_UpdateSavedView"];
         trace?: never;
     };
@@ -3884,6 +3901,63 @@ export interface paths {
          * @description Adds a personal view of the caller to the same place, which is like the first one and independent of it. Whoever finds a view may duplicate it. Fails with 400 VALIDATION_FAILED on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.
          */
         post: operations["SavedViewService_DuplicateSavedView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists who published and withdrew the view and when, the latest first. Answers 404 NOT_FOUND for a view that the caller does not find. */
+        get: operations["SavedViewService_ListSavedViewPublications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PublishSavedView lets everybody who has the link read the work items of the view, while public sharing is on.
+         * @description Lets everybody who has the link read the work items of the view, with the fields that it shows as far as they can be public. Needs view.publish at the place of the view, the right to change the view, and the right to view all that readers get, also below the place. A view that is open already keeps its link, and one whose link was closed gets a new one. Fails with 409 SAVED_VIEW_NOT_PUBLISHABLE while publicationProblems has any position, with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off, and with 409 PROJECT_ARCHIVED.
+         */
+        post: operations["SavedViewService_PublishSavedView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * WithdrawSavedView ends the link for good.
+         * @description Ends the link for good. Publishing the view again makes another one. Works also while public sharing is off and in an archived project, and changes nothing for a view that is not published. Needs view.publish at the place of the view, or the right to change the view.
+         */
+        post: operations["SavedViewService_WithdrawSavedView"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5388,7 +5462,7 @@ export interface components {
         };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -6330,6 +6404,43 @@ export interface components {
              */
             sizeBytes: number;
         };
+        /** @description Choice is one of the values that somebody defined, such as a status or a label. */
+        ReadPublicViewResponseChoice: {
+            name: string;
+            /** @description Absent for a list and an estimate. */
+            color?: string;
+            /**
+             * @description Only of a status.
+             * @enum {string}
+             */
+            effect?: "not_started" | "in_progress" | "completed" | "cancelled";
+        };
+        /** @description Column is a field that the view shows. */
+        ReadPublicViewResponseColumn: {
+            /** @description title, status, status.effect, type, priority, estimate, labels, start_date, due_date, list, created_at or the key of a custom field. */
+            key: string;
+            /**
+             * @description What the values are: text, choice, date, moment, number or flag.
+             * @enum {string}
+             */
+            kind: "text" | "choice" | "date" | "moment" | "number" | "flag";
+            /** @description Only of a custom field. */
+            name?: string;
+            /** @description The ISO 4217 code of an amount of money. */
+            currency?: string;
+        };
+        /** @description Options are the settings of the layout. What nobody chose is absent. */
+        ReadPublicViewResponseOptions: {
+            /**
+             * @description The period of a calendar, gantt or timeline, as in the options of the view.
+             * @enum {string}
+             */
+            scale?: "day" | "week" | "month" | "quarter";
+            /** @description The widths in pixels of the columns of a spreadsheet, by their keys. */
+            columnWidths: {
+                [key: string]: number;
+            };
+        };
         ReceivedInvitationViewWorkspace: {
             /** Format: uuid */
             id: string;
@@ -6832,7 +6943,7 @@ export interface components {
             restricted?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth. Absent for a list.
@@ -6877,7 +6988,7 @@ export interface components {
             archivedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth.
@@ -9037,6 +9148,7 @@ export interface components {
             nextCursor?: string;
         };
         v1ListRolesResponse: components["schemas"]["v1RoleView"][];
+        v1ListSavedViewPublicationsResponse: components["schemas"]["v1PublicationEntry"][];
         /** @description In the order of the caller. Those that they did not arrange come last, the oldest first. */
         v1ListSavedViewsResponse: components["schemas"]["v1SavedView"][];
         v1ListScopeAssignmentsResponse: {
@@ -9361,7 +9473,7 @@ export interface components {
              * @description What the caller may do there without a condition. For a list, in the folder
              *     or project it is in.
              */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /** @description From the project down to the parent. */
             ancestors: components["schemas"]["v1NodeViewAncestor"][];
             /** Format: date-time */
@@ -9811,7 +9923,7 @@ export interface components {
             /** @description In the order of the project. */
             features: components["schemas"]["ProjectViewFeature"][];
             /** @description What the caller may do in the project without a condition. */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: date-time
              * @description Absent unless the project is archived.
@@ -9842,7 +9954,7 @@ export interface components {
             enabled: boolean;
             /**
              * Format: int32
-             * @description How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason.
+             * @description How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view that names a field that is gone.
              */
             publicationCount: number;
         };
@@ -9866,7 +9978,7 @@ export interface components {
             isSharingEnabled: boolean;
             /** @description Whether somebody published it and nobody withdrew it since. The link can be closed all the same. */
             isPublished: boolean;
-            /** @description Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left. Publishing it again gives it a new link. */
+            /** @description Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left, and a view when somebody changed what readers get who may not publish it, or when a private project or restricted folder decides about it that did not at the publication. Publishing it again gives it a new link. */
             isOpen: boolean;
             /** @description Whether the caller has the right to publish it. It does not tell whether public sharing is on. */
             canPublish: boolean;
@@ -9878,7 +9990,7 @@ export interface components {
              */
             publishedAt?: string;
             publishedBy?: components["schemas"]["v1PublicationPerson"];
-            /** @description The secret that the public link has to carry. Whoever has it can read the page. Absent unless canWithdraw is true. */
+            /** @description The secret that the public link has to carry. Whoever has it can read what is published. Absent unless canWithdraw is true. */
             token?: string;
         };
         /**
@@ -9927,6 +10039,61 @@ export interface components {
                 [key: string]: unknown;
             };
             attachments: components["schemas"]["ReadPublicPageResponseAttachment"][];
+        };
+        /** @description Nothing here is validated, so that whatever is wrong answers like an unknown token. */
+        v1ReadPublicViewRequest: {
+            /** @description The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs. */
+            token: string;
+            /** @description The value of one of the groups, to read a page of it alone. Empty for the work items without a value. */
+            group?: string;
+            /** @description A nextCursor of this view, with the group that it came from. It ends with the next change of what the view finds. */
+            cursor?: string;
+        };
+        v1ReadPublicViewResponse: {
+            name: string;
+            /** @enum {string} */
+            layout: "list" | "board" | "calendar" | "spreadsheet" | "gantt" | "timeline";
+            /** @description The fields that readers see, the title first. A field that the view shows to members and that cannot be public is not among them, without a trace. */
+            columns: components["schemas"]["ReadPublicViewResponseColumn"][];
+            /** @description The key of one of the columns. Empty for no groups. A board without a choice has those of the status. */
+            groupBy: string;
+            options: components["schemas"]["ReadPublicViewResponseOptions"];
+            /**
+             * Format: int32
+             * @description Counts each work item of all groups and pages once.
+             */
+            total: number;
+            groups: components["schemas"]["v1ReadPublicViewResponseGroup"][];
+            /** @description A page of the view without groups, or of the group that the request names. */
+            items: components["schemas"]["v1ReadPublicViewResponseItem"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
+        };
+        v1ReadPublicViewResponseGroup: {
+            /** @description Names the group in a request: a date, true or false, an effect, an opaque ID, or empty for no value. */
+            value: string;
+            choice?: components["schemas"]["ReadPublicViewResponseChoice"];
+            /** Format: int32 */
+            count: number;
+            /** @description The first ones, in the first 50 groups. Empty when the request names a group. */
+            items: components["schemas"]["v1ReadPublicViewResponseItem"][];
+            /** @description Absent when no work item follows. */
+            nextCursor?: string;
+        };
+        v1ReadPublicViewResponseItem: {
+            title: string;
+            /** @description By the key of the column. What the work item lacks is not there. */
+            values: {
+                [key: string]: components["schemas"]["v1ReadPublicViewResponseValue"];
+            };
+        };
+        /** @description Value has text for a date, moment or number and for status.effect, flag for a flag, and choices otherwise. */
+        v1ReadPublicViewResponseValue: {
+            /** @description A date as YYYY-MM-DD, a moment in RFC 3339, a decimal number, or the effect of a status. */
+            text?: string;
+            /** @description Only of a checkbox. */
+            flag?: boolean;
+            choices: components["schemas"]["ReadPublicViewResponseChoice"][];
         };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
@@ -10222,6 +10389,9 @@ export interface components {
             updatedAt: string;
             /** @description Whether the place is My Work of the caller, instead of any above. */
             inMyWork: boolean;
+            publication: components["schemas"]["v1PublicationState"];
+            /** @description The positions that keep the view from being public now, whoever asks: visibility, place, or one in the definition such as definition.sorts.0.field. A link that is there is closed while there are any. */
+            publicationProblems: string[];
         };
         /**
          * @description SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show
@@ -11329,7 +11499,7 @@ export interface components {
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -11373,7 +11543,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -11419,7 +11589,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "PUBLIC_SHARING_DISABLED" | "TREE_CHANGED" | "PAGE_CHANGED" | "PAGE_OWNER_EXCLUDED" | "PAGE_HIDDEN_SUB_PAGES" | "PAGE_TEMPLATE_CHANGED" | "PAGE_VERSION_NAMED" | "PAGE_VERSION_UNUSABLE" | "PAGE_EXPORT_TOO_LARGE" | "PAGE_EXPORT_BUSY" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "INTAKE_FORM_CHANGED" | "INTAKE_FORM_ARCHIVED" | "INTAKE_DESTINATION_UNAVAILABLE" | "INTAKE_ATTACHMENT_REQUIRED" | "INTAKE_REQUEST_CHANGED" | "INTAKE_TRANSITION_NOT_ALLOWED" | "INTAKE_DUPLICATE_CYCLE" | "TRIAGE_STATUS_CHANGED" | "TRIAGE_STATUS_NAME_TAKEN" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "TIME_ENTRY_CHANGED" | "TIME_TRACKING_DISABLED" | "TIMER_ALREADY_OPEN" | "TIMER_ALREADY_RUNNING" | "TIMER_NOT_RUNNING" | "TIMER_NOT_PAUSED" | "TIMER_NOT_STOPPED" | "RECURRING_WORK_ITEM_CHANGED" | "RECURRING_WORK_ITEM_PAUSED" | "TIMESHEET_TOO_LARGE" | "TIMESHEET_EXPORT_LIMIT" | "TIMESHEET_EXPORT_NOT_READY" | "TIMESHEET_EXPORT_OUTDATED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "AUTOMATION_RULE_CHANGED" | "APPROVAL_CHANGED" | "APPROVAL_OPEN" | "APPROVAL_STEP_NOT_OPEN" | "APPROVAL_ALREADY_DECIDED" | "APPROVAL_OUT_OF_REACH" | "APPROVAL_ALREADY_MET" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "PUBLIC_SHARING_DISABLED" | "TREE_CHANGED" | "PAGE_CHANGED" | "PAGE_OWNER_EXCLUDED" | "PAGE_HIDDEN_SUB_PAGES" | "PAGE_TEMPLATE_CHANGED" | "PAGE_VERSION_NAMED" | "PAGE_VERSION_UNUSABLE" | "PAGE_EXPORT_TOO_LARGE" | "PAGE_EXPORT_BUSY" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "INTAKE_FORM_CHANGED" | "INTAKE_FORM_ARCHIVED" | "INTAKE_DESTINATION_UNAVAILABLE" | "INTAKE_ATTACHMENT_REQUIRED" | "INTAKE_REQUEST_CHANGED" | "INTAKE_TRANSITION_NOT_ALLOWED" | "INTAKE_DUPLICATE_CYCLE" | "TRIAGE_STATUS_CHANGED" | "TRIAGE_STATUS_NAME_TAKEN" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "TIME_ENTRY_CHANGED" | "TIME_TRACKING_DISABLED" | "TIMER_ALREADY_OPEN" | "TIMER_ALREADY_RUNNING" | "TIMER_NOT_RUNNING" | "TIMER_NOT_PAUSED" | "TIMER_NOT_STOPPED" | "RECURRING_WORK_ITEM_CHANGED" | "RECURRING_WORK_ITEM_PAUSED" | "TIMESHEET_TOO_LARGE" | "TIMESHEET_EXPORT_LIMIT" | "TIMESHEET_EXPORT_NOT_READY" | "TIMESHEET_EXPORT_OUTDATED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "SAVED_VIEW_NOT_PUBLISHABLE" | "AUTOMATION_RULE_CHANGED" | "APPROVAL_CHANGED" | "APPROVAL_OPEN" | "APPROVAL_STEP_NOT_OPEN" | "APPROVAL_ALREADY_DECIDED" | "APPROVAL_OUT_OF_REACH" | "APPROVAL_ALREADY_MET" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -12371,6 +12541,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1ReadPublicPageResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PublicViewService_ReadPublicView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Nothing here is validated, so that whatever is wrong answers like an unknown token. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1ReadPublicViewRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ReadPublicViewResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -22124,6 +22328,102 @@ export interface operations {
         responses: {
             /** @description The copy was created. */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SavedView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_ListSavedViewPublications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListSavedViewPublicationsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_PublishSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SavedView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_WithdrawSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -134,6 +134,7 @@ func TestDatabase(t *testing.T) {
 	t.Run("recurring work items", testRecurringWorkItems)
 	t.Run("occurrences", testOccurrences)
 	t.Run("timesheets", testTimesheets)
+	t.Run("file exports", testFileExports)
 	t.Run("saved views", testSavedViews)
 	t.Run("workspace search", testWorkspaceSearch)
 	t.Run("automation rules", testAutomationRules)

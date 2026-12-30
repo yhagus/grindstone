@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "api/workspace/v1/attachment.proto";
+import "api/workspace/v1/work_item.proto";
+import "api/workspace/v1/work_item_expression.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+// FileExportService prepares private files for the person who asks.
+service FileExportService {
+  rpc ListAuditExports(ListAuditExportsRequest) returns (ListFileExportsResponse) {
+    option (google.api.http) = {get: "/api/v1/audit-exports"};
+    option (api.policy.v1.access) = {permission: "audit:export"};
+  }
+  rpc CreateAuditExport(CreateAuditExportRequest) returns (FileExportView) {
+    option (google.api.http) = {post: "/api/v1/audit-exports" body: "*"};
+    option (api.policy.v1.access) = {permission: "audit:export"};
+  }
+  rpc CreateAuditDownloadLink(CreateAuditDownloadLinkRequest) returns (AttachmentDownload) {
+    option (google.api.http) = {post: "/api/v1/audit-exports/{export_id}/download-link"};
+    option (api.policy.v1.access) = {permission: "audit:export"};
+  }
+  rpc ListWorkItemExports(ListWorkItemExportsRequest) returns (ListFileExportsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/work-item-exports"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateWorkItemExport(CreateWorkItemExportRequest) returns (FileExportView) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-exports" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateWorkItemDownloadLink(CreateWorkItemDownloadLinkRequest) returns (AttachmentDownload) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/work-item-exports/{export_id}/download-link"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message FileExportView {
+  string id = 1;
+  string format = 2;
+  string state = 3;
+  optional string failure = 4;
+  optional double size_bytes = 5;
+  optional google.protobuf.Timestamp generated_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp expires_at = 8;
+}
+message ListFileExportsResponse {
+  repeated FileExportView items = 1;
+}
+message ListWorkItemExportsRequest {
+  string workspace_id = 1;
+}
+message CreateWorkItemExportRequest {
+  string workspace_id = 1;
+  string format = 2 [(buf.validate.field).string = {in: ["csv", "xlsx", "json"]}];
+  // The selection and order of QueryWorkItems, across all pages.
+  optional string project_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string folder_id = 4 [(buf.validate.field).string.uuid = true];
+  optional string list_id = 5 [(buf.validate.field).string.uuid = true];
+  optional string query = 6 [(buf.validate.field).string.max_len = 200];
+  optional bool archived = 7;
+  optional WorkItemExpression filter = 8;
+  repeated QueryWorkItemsRequest.Sort sorts = 9 [(buf.validate.field).repeated.max_items = 3];
+  optional string time_zone = 10 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^([A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*)?$"
+    not_in: ["Local", "Factory"]
+  }];
+  optional string my_work = 11 [(buf.validate.field).string = {in: ["today", "overdue", "upcoming", "no_due_date", "created", "subscribed", "delegated", "completed"]}];
+}
+message CreateWorkItemDownloadLinkRequest {
+  string workspace_id = 1;
+  string export_id = 2;
+}
+
+message ListAuditExportsRequest {}
+message CreateAuditExportRequest {
+  string format = 1 [(buf.validate.field).string = {in: ["csv", "json"]}];
+  // Inclusive UTC calendar dates. Omit either endpoint to leave it open.
+  optional string from = 2 [(buf.validate.field).string.len = 10];
+  optional string to = 3 [(buf.validate.field).string.len = 10];
+}
+message CreateAuditDownloadLinkRequest {
+  string export_id = 1;
+}

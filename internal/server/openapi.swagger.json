@@ -30657,7 +30657,7 @@
         "publicationCount": {
           "type": "integer",
           "format": "int32",
-          "description": "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view that names a field that is gone."
+          "description": "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view whose filter names an option that is gone."
         }
       },
       "description": "PublicSharing says whether anybody can read what members published without signing in.",

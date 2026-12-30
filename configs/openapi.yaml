@@ -3856,7 +3856,7 @@ openapiOptions:
     - field: api.public.v1.ReadPublicPageResponse.Attachment.size_bytes
       option: {type: [INTEGER], format: int64}
     - field: api.settings.v1.PublicSharing.publication_count
-      option: {description: "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view that names a field that is gone."}
+      option: {description: "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view whose filter names an option that is gone."}
     - field: api.workspace.v1.PageView.permissions
       option: &pagePermission {enum: [page.view, page.create, page.comment, page.edit, page.share, page.delete]}
     - field: api.workspace.v1.Tree.Page.permissions

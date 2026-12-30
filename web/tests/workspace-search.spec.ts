@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-import { createUser } from "./support/accounts";
+import { asUser, createUser } from "./support/accounts";
 import { openLive } from "./support/boards";
 import { COMMAND_LANGUAGES, openCommands, runCommand } from "./support/commands";
+import { apiUrl } from "./support/environment";
 import { planWork } from "./support/projects";
 import { closePage, createPublishingPlace, pathOf } from "./support/publications";
 import { changeWorkItem } from "./support/workItems";
@@ -105,6 +106,24 @@ for (const text of COMMAND_LANGUAGES) {
       await writer.context().close();
 
       const { page } = await openLive(browser, place.member, `/${place.workspace.slug}`, text);
+      // Saving confirms the edit. The worker extracts the text for both searches afterwards.
+      await asUser(request, place.member, async (headers) => {
+        const pages = `${apiUrl}/api/v1/workspaces/${place.workspace.id}/pages`;
+        await expect
+          .poll(
+            async () => {
+              const response = await request.get(pages, {
+                headers,
+                params: { query: "Keputusan" },
+              });
+              expect(response.status()).toBe(200);
+              return response.json();
+            },
+            { timeout: 15_000 },
+          )
+          .toMatchObject({ total: 1, items: [{ title: "Release notes" }] });
+      });
+
       const palette = await openCommands(page, text);
       const input = palette.getByRole("combobox");
       await input.fill("rapat hari");
@@ -114,7 +133,20 @@ for (const text of COMMAND_LANGUAGES) {
       await expect(page).toHaveURL(pathOf(place, place.page));
       await openCommands(page, text);
       await expect(result).toBeVisible();
+      await expect(palette).not.toContainText("Keputusan");
+      await input.fill("rapat hari");
+      await expect(result).toContainText("Keputusan rapat hari ini");
       await closePage(request, place, place.page);
+      await expect(result).toHaveCount(0);
+      await expect(palette.getByText(/No command matches|Tidak ada perintah/)).toBeVisible();
+      await expect(palette).not.toContainText("Keputusan");
+      const recent = page.waitForResponse(
+        (response) =>
+          response.url().endsWith(`/workspaces/${place.workspace.id}/search`) &&
+          response.request().method() === "POST",
+      );
+      await input.clear();
+      expect(await (await recent).json()).toEqual({ total: 0, results: [] });
       await expect(result).toHaveCount(0);
       await input.fill("Release not");
       await expect(palette.getByText(/No command matches|Tidak ada perintah/)).toBeVisible();

@@ -67,18 +67,19 @@ func (uc ProjectUsecase) Projects(ctx context.Context, actor Actor, workspaceID 
 func (uc ProjectUsecase) Project(ctx context.Context, actor Actor, workspaceID, id string) (ReachedProject, error) {
 	return uc.find(ctx, actor, workspaceID, func(r ProjectSnapshot, workspaceID string) (Project, error) {
 		return r.Project(ctx, workspaceID, id)
-	})
+	}, false)
 }
 
 // ProjectAt returns the project with the current or former identifier, in any
-// case.
+// case. Somebody who does not reach it but may use its intake gets it Limited.
 func (uc ProjectUsecase) ProjectAt(ctx context.Context, actor Actor, workspaceID, identifier string) (ReachedProject, error) {
 	return uc.find(ctx, actor, workspaceID, func(r ProjectSnapshot, workspaceID string) (Project, error) {
 		return r.ProjectAt(ctx, workspaceID, strings.ToUpper(identifier))
-	})
+	}, true)
 }
 
-func (uc ProjectUsecase) find(ctx context.Context, actor Actor, workspaceID string, take func(r ProjectSnapshot, workspaceID string) (Project, error)) (found ReachedProject, err error) {
+// find returns the project that take reads. With forIntake it finds one for its intake too.
+func (uc ProjectUsecase) find(ctx context.Context, actor Actor, workspaceID string, take func(r ProjectSnapshot, workspaceID string) (Project, error), forIntake bool) (found ReachedProject, err error) {
 	err = uc.Repo.WithProjectSnapshot(ctx, func(r ProjectSnapshot) error {
 		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
 		if err != nil {
@@ -88,9 +89,17 @@ func (uc ProjectUsecase) find(ctx context.Context, actor Actor, workspaceID stri
 		if err != nil {
 			return err
 		}
-		decision, err := requireReached(ctx, r, actor, workspace.ID, p.ID)
+		state, err := r.ActorAccess(ctx, actor, workspace.ID, p.ID)
 		if err != nil {
 			return err
+		}
+		decision := state.Decide(actor.UserID, p.ID)
+		if !decision.Reaches() {
+			usesIntake := false
+			if found, usesIntake = state.intakeProject(actor.UserID, uc.Catalog, p); !usesIntake || !forIntake {
+				return NotFound
+			}
+			return nil
 		}
 		found = uc.reached(p, decision)
 		found.WorkItems, err = r.CountVisibleWorkItems(ctx, actor, workspace.ID, p.ID)

@@ -148,6 +148,14 @@ var fieldFailures = []struct {
 	{biz.MisplacedExclusion, "listId", "Name a place below that of the rule"},
 	{biz.UnknownTransition, "transitionId", "Name a transition of the workflow"},
 	{biz.UnavailableDestination, "listId", "Name a list of the project that you can open"},
+	{biz.UncreatableDestination, "listId", "Name a list of the project in which you may create work items"},
+	{biz.MissingIntakeMessage, "message", "Say what is missing, or why you reject the request"},
+	{biz.MisplacedIntakeSnooze, "snoozedUntil", "Name the end of a snooze, and none for another status"},
+	{biz.MisplacedIntakeDuplicate, "duplicateRequestId", "Name either a request or a work item for a duplicate, and none for another status"},
+	{biz.MisplacedIntakeDuplicate, "duplicateItemId", "Name either a request or a work item for a duplicate, and none for another status"},
+	{biz.UnavailableDuplicateRequest, "duplicateRequestId", "Name another request that you can read"},
+	{biz.UnavailableDuplicateItem, "duplicateItemId", "Name a work item that you can see"},
+	{biz.IncompleteTriageOrder, "ids", "Name every status once"},
 	{biz.UnwantedAttachments, "withAttachments", "The form asks for no files"},
 	{biz.UnknownIntakeQuestion, "id", "Name a question of the form once, or leave the ID out for a new one"},
 	{biz.AmbiguousIntakeQuestion, "type", "Name a type, or a field and neither a type nor a config"},
@@ -233,6 +241,7 @@ func asViolations(err error) error {
 var valueFailures = map[biz.Failure]string{
 	biz.FieldValueRequired: "Fill in this field",
 	biz.InvalidFieldValue:  "Name a value that the field can hold here",
+	biz.Forbidden:          "You may not fill in this field. Send null to leave it out",
 }
 
 // answerFailures are what the client is told about an answer in an intake request.
@@ -335,6 +344,7 @@ func describe(err error) problem {
 		biz.EstimationScaleChanged, biz.EstimationScaleNameTaken, biz.EstimationScaleInUse, biz.EstimationValueInUse,
 		biz.CycleChanged, biz.CyclesOverlap, biz.CycleAlreadyActive, biz.CycleNotPlanned, biz.CycleClosed, biz.CycleNotActive, biz.CycleNotClosed, biz.CycleAlreadyTransferred, biz.WorkItemInActiveCycle, biz.ParallelCyclesInUse,
 		biz.IntakeFormChanged, biz.IntakeFormArchived, biz.IntakeDestinationUnavailable, biz.IntakeAttachmentRequired,
+		biz.IntakeRequestChanged, biz.IntakeTransitionNotAllowed, biz.IntakeDuplicateCycle, biz.TriageStatusChanged, biz.TriageStatusNameTaken,
 		biz.ModuleChanged, biz.ModuleArchived, biz.CommentChanged, biz.ReminderDelivered,
 		biz.TimeEntryChanged, biz.TimeTrackingDisabled, biz.TimerAlreadyOpen, biz.TimerAlreadyRunning, biz.TimerNotRunning, biz.TimerNotPaused, biz.TimerNotStopped, biz.RecurringItemChanged, biz.RecurringItemPaused,
 		biz.TimesheetTooLarge, biz.TimesheetExportLimit, biz.TimesheetExportNotReady, biz.TimesheetExportOutdated,

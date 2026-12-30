@@ -39,12 +39,12 @@ var (
 	memberGrants = all("approval.request", "attachment.create", "comment.create", "folder.create", "folder.update", "folder.view", "intake.submit", "list.create", "list.update", "page.comment", "page.create", "page.edit", "page.view", "time_entry.create", "work_item.archive", "work_item.create",
 		"work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items", "work_item.view", "work_item.view_field")
 	adminPresetGrants = all("approval.request", "attachment.create", "automation.manage", "automation.view", "comment.create", "comment.moderate", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
-		"intake.manage", "intake.submit", "intake.view", "list.create", "list.delete", "list.update",
+		"intake.manage", "intake.submit", "intake.triage", "intake.view", "list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.comment", "page.create", "page.delete", "page.edit", "page.publish", "page.share", "page.view",
 		"project.create", "project.delete", "project.update", "recurring_work_item.manage", "time_entry.create", "time_entry.edit_others", "time_entry.view_others", "timesheet.export", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.update")
 	ownerGrants = all("approval.request", "attachment.create", "automation.manage", "automation.view", "comment.create", "comment.moderate", "cycle.manage", "field.manage", "folder.create", "folder.delete", "folder.update", "folder.view",
-		"intake.manage", "intake.submit", "intake.view", "list.create", "list.delete", "list.update",
+		"intake.manage", "intake.submit", "intake.triage", "intake.view", "list.create", "list.delete", "list.update",
 		"membership.assign_roles", "membership.invite", "membership.remove", "module.manage", "page.comment", "page.create", "page.delete", "page.edit", "page.publish", "page.share", "page.view",
 		"project.create", "project.delete", "project.update", "recurring_work_item.manage", "time_entry.create", "time_entry.edit_others", "time_entry.view_others", "timesheet.export", "trash.purge", "work_item.archive", "work_item.configure", "work_item.create", "work_item.delete", "work_item.edit_field", "work_item.edit_relationships", "work_item.edit_sub_items",
 		"work_item.view", "work_item.view_field", "workflow.manage", "workspace.manage_roles", "workspace.update")
@@ -322,6 +322,7 @@ func testWorkspaceCatalog(t *testing.T, a identityAdmin) {
 		{"intake.view", "intake", always, "NONE", true},
 		{"intake.submit", "intake", always, "NONE", true},
 		{"intake.manage", "intake", always, "NONE", true},
+		{"intake.triage", "intake", always, "NONE", true},
 		{"automation.view", "automation", always, "NONE", true},
 		{"automation.manage", "automation", always, "NONE", true},
 		{"page.view", "page", always, "NONE", true},

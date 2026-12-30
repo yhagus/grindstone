@@ -78,6 +78,9 @@ type ReachedProject struct {
 	// WorkItems counts those in the project that the user may view and that are not
 	// archived. Only ProjectUsecase.Project and ProjectAt set it.
 	WorkItems int
+	// Limited is set for somebody who does not reach the project but may use its intake. Then only
+	// what names the project is there, and Permissions are those of intake.
+	Limited bool
 }
 
 // ProjectReader reads the projects of a workspace. One in the Trash does not exist

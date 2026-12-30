@@ -21,7 +21,17 @@ type intakeRequest struct {
 	Destination                       *intakeDestination
 	SubmittedBy                       *person
 	SubmittedAt                       *time.Time
-	Answers                           []struct {
+	Status                            struct{ ID, Kind, Name, Color string }
+	UpdatedAt                         time.Time
+	SnoozedUntil                      *time.Time
+	DuplicateOf                       *struct {
+		Request *struct{ ID, ProjectID, Title string }
+		Item    *struct{ ID, Key, Title string }
+	}
+	WorkItem     *struct{ ID, Key, Title string }
+	NextStatuses []string
+	CanReply     bool
+	Answers      []struct {
 		QuestionID, Type, Label string
 		FieldID                 *string
 		Config                  questionConfig

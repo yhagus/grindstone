@@ -255,6 +255,56 @@ func testLockOrder(t *testing.T) {
 			s.requireTrash(t, s.owner)
 		}
 	})
+	// The user reviewed the requests of somebody else and has nothing else in the project. The purge of a work item
+	// changes the requests that name it, also those of their author in another order.
+	t.Run("the end of an account and a purge of what it reviewed", func(t *testing.T) {
+		for i, deletionFirst := range []bool{false, true} {
+			for _, purges := range []string{"project", "work_item"} {
+				s := a.newIntakeTeam(t, fmt.Sprintf("purged-review-%d-%s", i, purges[:4]), "JUDGE")
+				name := fmt.Sprintf("purged-judge-%d-%s", i, purges[:4])
+				id, token := s.member(t, name, s.roles(t)["Admin"])
+				first, second := s.asked(t, "One"), s.asked(t, "Two")
+				first, _ = s.triage(t, token, first, "needs_information", `"message":"Which?"`, 200, "")
+				s.reply(t, s.asker, first.ID, "This", 201, "")
+				accepted, _, _ := s.accept(t, s.owner, s.readRequest(t, s.owner, first.ID, 200, ""), "", 200, "")
+				s.triage(t, token, second, "duplicate", `"duplicateItemId":"`+accepted.WorkItem.ID+`"`, 200, "")
+				s.settle(t)
+				target := map[string]string{"project": s.project.ID, "work_item": accepted.WorkItem.ID}[purges]
+				ended := map[string]string{"project": id, "work_item": s.askerID}[purges]
+				purge := request("DELETE", s.path("trash/"+s.discard(t, s.owner, purges, target)), "", s.owner, 204)
+				end := request("DELETE", "users/"+ended, "", a.token, 204)
+				if deletionFirst {
+					meet(t, "users", ended, end, purge)
+				} else {
+					meet(t, "users", ended, purge, end)
+				}
+				s.requireTrash(t, s.owner)
+			}
+		}
+	})
+	// Whoever is faster, the other waits: the end of an account, and its question or its acceptance.
+	t.Run("the end of an account and what it decides", func(t *testing.T) {
+		for i, deletionFirst := range []bool{false, true} {
+			for j, rest := range []string{"triage", "accept", "messages"} {
+				s := a.newIntakeTeam(t, fmt.Sprintf("racing-review-%d-%d", i, j), "HASTE")
+				id, token := s.member(t, fmt.Sprintf("racing-judge-%d-%d", i, j), s.roles(t)["Admin"])
+				q := s.asked(t, "One")
+				body := map[string]string{"triage": `{"updatedAt":"` + written(q.UpdatedAt) + `","status":"needs_information","message":"Which?"}`,
+					"accept": `{"updatedAt":"` + written(q.UpdatedAt) + `"}`, "messages": `{"body":"Hello"}`}[rest]
+				status := map[string]int{"triage": 200, "accept": 200, "messages": 201}[rest]
+				if deletionFirst {
+					status = 403
+				}
+				decision, end := request("POST", s.requestPath(q.ID, "/"+rest), body, token, status), request("DELETE", "users/"+id, "", a.token, 204)
+				if deletionFirst {
+					meet(t, "users", id, end, decision)
+				} else {
+					meet(t, "users", id, decision, end)
+				}
+				s.readRequest(t, s.owner, q.ID, 200, "")
+			}
+		}
+	})
 	// The user published a page of somebody else and withdrew it once, and has nothing else in the project.
 	t.Run("the end of an account and a purge of what it published", func(t *testing.T) {
 		a.allowPublic(t, true, 0)

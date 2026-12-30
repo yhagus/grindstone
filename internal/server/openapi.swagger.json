@@ -125,6 +125,10 @@
       "description": "IntakeRequestService takes requests through the forms of a project and shows them for review."
     },
     {
+      "name": "IntakeReviewService",
+      "description": "IntakeReviewService decides about intake requests and holds the discussion between the reviewers\nand the author."
+    },
+    {
       "name": "WorkspaceService",
       "description": "WorkspaceService creates workspaces and shows them to their members."
     },
@@ -211,6 +215,10 @@
     {
       "name": "TreeService",
       "description": "TreeService arranges the projects of a workspace into folders and lists, and\nshows each to those who may see its content."
+    },
+    {
+      "name": "TriageStatusService",
+      "description": "TriageStatusService names the stages of the review of intake requests in a workspace. There is\none status of each kind, so nobody adds or deletes any."
     },
     {
       "name": "WorkItemDraftService",
@@ -3197,6 +3205,53 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/accept": {
+      "post": {
+        "description": "Creates one work item from the request and marks the request as accepted, or does neither. The title, the list and the answers for custom fields are those of the request unless the call names others, and the request keeps its own. An accepted request never gets another work item: a repeated or competing call answers with the request and isCreated false. Needs intake.triage in the project, work_item.create in the list and work_item.edit_field for each value. Fails with 409 INTAKE_REQUEST_CHANGED, with 409 INTAKE_TRANSITION_NOT_ALLOWED for a request that is snoozed, a duplicate or rejected, with 409 INTAKE_DESTINATION_UNAVAILABLE when the destination is gone or the caller may not create work items there, with 400 VALIDATION_FAILED on listId for the same about a list that the call names, on statusId for a status in which no work can start and on customFields.<key> for a value that is missing, that the field cannot hold or that the caller may not set, with 409 LIST_WITHOUT_WORKFLOW and with 409 PROJECT_ARCHIVED. The request stays as it was then.",
+        "operationId": "IntakeReviewService_AcceptIntakeRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptIntakeRequestResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeReviewServiceAcceptIntakeRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeReviewService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments": {
       "get": {
         "description": "Lists the completed files of an intake request, the newest first, to whoever may read the request. limits tell what the next upload has to respect, and are absent unless canAdd is true and the installation has object storage.",
@@ -3462,6 +3517,145 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/history": {
+      "get": {
+        "description": "Lists the changes of the status since the submission, the newest first, to whoever may read the request. It says nothing about the work item of an accepted request, which has a history of its own.",
+        "operationId": "IntakeReviewService_ListIntakeHistory",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeHistory"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "IntakeReviewService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/messages": {
+      "get": {
+        "description": "Lists the discussion of a submitted request, the oldest message first, to whoever may read the request.",
+        "operationId": "IntakeReviewService_ListIntakeMessages",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListIntakeMessagesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "page",
+            "description": "Page number from 1. Defaults to 1.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "limit",
+            "description": "Messages per page from 1 to 100. Defaults to 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "IntakeReviewService"
+        ]
+      },
+      "post": {
+        "description": "Adds a message to the discussion of a submitted request, whatever its status. Needs intake.triage in the project, except for the author of the request. A message of the author while the request needs information is the answer and puts it under review again. Nobody changes or deletes a message. Fails with 409 PROJECT_ARCHIVED.",
+        "operationId": "IntakeReviewService_CreateIntakeMessage",
+        "responses": {
+          "201": {
+            "description": "The message was added.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeMessageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeReviewServiceCreateIntakeMessageBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeReviewService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/submit": {
       "post": {
         "description": "Hands a request over for review with its confirmed files. Nobody can add another one afterwards. A submitted request stays as it is and is the answer again. Needs intake.submit, and answers 404 NOT_FOUND for the request of somebody else. Fails with 409 INTAKE_ATTACHMENT_REQUIRED while a form that requires a file has none, and with 409 INTAKE_FORM_ARCHIVED, INTAKE_DESTINATION_UNAVAILABLE or PROJECT_ARCHIVED.",
@@ -3498,6 +3692,53 @@
         ],
         "tags": [
           "IntakeRequestService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/triage": {
+      "post": {
+        "description": "Gives a submitted request another status. submitted, under_review and needs_information lead to each other and to snoozed, duplicate and rejected, and each of these three only back to under_review. An accepted request stays as it is. nextStatuses of the request says what is possible now. needs_information takes the message as a question to the author, which joins the discussion. Needs intake.triage in the project. Fails with 400 VALIDATION_FAILED on message without the question or the reason of a rejection, on snoozedUntil, on duplicateRequestId for a request that the caller may not read and on duplicateItemId for a work item that they may not view, with 409 INTAKE_REQUEST_CHANGED when the status changed after the caller saw the request, with 409 INTAKE_TRANSITION_NOT_ALLOWED, with 409 INTAKE_DUPLICATE_CYCLE for the request itself and one that repeats it, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "IntakeReviewService_TriageIntakeRequest",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1IntakeRequestView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IntakeReviewServiceTriageIntakeRequestBody"
+            }
+          }
+        ],
+        "tags": [
+          "IntakeReviewService"
         ]
       }
     },
@@ -7217,7 +7458,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/project-addresses/{identifier}": {
       "get": {
-        "description": "Returns the project with a current or former identifier, in any case. Compare its identifier to recognize a former one. Answers 404 NOT_FOUND as the project itself does.",
+        "description": "Returns the project with a current or former identifier, in any case. Compare its identifier to recognize a former one. Whoever does not reach the project but may use its intake gets it with isLimited: its name, identifier, icon, visibility and dates, and of its features and permissions only those of intake. Answers 404 NOT_FOUND to anybody else.",
         "operationId": "ProjectService_FindProject",
         "responses": {
           "200": {
@@ -8775,7 +9016,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-requests": {
       "get": {
-        "description": "Lists the submitted requests of a project, the newest first and without their answers. Needs intake.view in the project, or no permission with mine for the requests of the caller. Answers 403 AUTH_FORBIDDEN without the permission, and 404 NOT_FOUND to anyone who has nothing to do with the project.",
+        "description": "Lists the submitted requests of a project, the newest first and without their answers. Needs intake.view in the project, or no permission with mine for the requests of the caller, and with unsubmitted for those of them that still wait for their files. Answers 403 AUTH_FORBIDDEN without the permission, and 404 NOT_FOUND to anyone who has nothing to do with the project.",
         "operationId": "IntakeRequestService_ListIntakeRequests",
         "responses": {
           "200": {
@@ -8835,6 +9076,24 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "statuses",
+            "description": "Keeps the requests with a status of one of these kinds. Empty for all.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "unsubmitted",
+            "description": "Whether to list the requests of the caller that still wait for their files, instead of submitted ones. Defaults to false.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "tags": [
@@ -11636,7 +11895,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/tree": {
       "get": {
-        "description": "Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the caller may not view is left out, or has pathOnly when it leads to one that they may. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "description": "Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. A project whose intake alone the caller may use has pathOnly too, and besides its name, identifier, icon, visibility and dates, and of its features and permissions those of intake. The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the caller may not view is left out, or has pathOnly when it leads to one that they may. Answers 404 NOT_FOUND to anyone who is not a member.",
         "operationId": "TreeService_GetTree",
         "responses": {
           "200": {
@@ -11663,6 +11922,125 @@
         ],
         "tags": [
           "TreeService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/triage-statuses": {
+      "get": {
+        "description": "Lists the seven triage statuses of a workspace in their order. There is one of each kind, and the kind alone says what a status means. Answers 404 NOT_FOUND to anyone who is not a member.",
+        "operationId": "TriageStatusService_ListTriageStatuses",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriageStatuses"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "TriageStatusService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/triage-statuses/order": {
+      "put": {
+        "description": "Gives the statuses another order, which leaves their updatedAt as it is. Needs intake.manage in the whole workspace. Fails with 409 TRIAGE_STATUS_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless it names every status once.",
+        "operationId": "TriageStatusService_ArrangeTriageStatuses",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriageStatuses"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TriageStatusServiceArrangeTriageStatusesBody"
+            }
+          }
+        ],
+        "tags": [
+          "TriageStatusService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/triage-statuses/{statusId}": {
+      "patch": {
+        "description": "Changes the given fields. Needs intake.manage in the whole workspace. Fails with 409 TRIAGE_STATUS_CHANGED when the status changed after the edit started, and with 409 TRIAGE_STATUS_NAME_TAKEN.",
+        "operationId": "TriageStatusService_UpdateTriageStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriageStatusView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "statusId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TriageStatusServiceUpdateTriageStatusBody"
+            }
+          }
+        ],
+        "tags": [
+          "TriageStatusService"
         ]
       }
     },
@@ -17655,6 +18033,27 @@
         "name"
       ]
     },
+    "DuplicateRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "title"
+      ]
+    },
     "EffectivePermissionsViewPermission": {
       "type": "object",
       "properties": {
@@ -17685,6 +18084,7 @@
             "intake.view",
             "intake.submit",
             "intake.manage",
+            "intake.triage",
             "automation.view",
             "automation.manage",
             "page.view",
@@ -18259,6 +18659,117 @@
         "value"
       ]
     },
+    "IntakeRequestViewDuplicate": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/definitions/DuplicateRequest"
+        },
+        "item": {
+          "$ref": "#/definitions/v1IntakeRequestViewItem"
+        }
+      },
+      "description": "Duplicate is what the request repeats. One of the two is there."
+    },
+    "IntakeReviewServiceAcceptIntakeRequestBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the request that the caller saw. Send it exactly as received."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the work item. That of the request without it.",
+          "maxLength": 500,
+          "minLength": 1
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Another list of the project. Without it the destination of the request."
+        },
+        "statusId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "As in CreateWorkItemRequest."
+        },
+        "description": {
+          "type": "string",
+          "description": "As in CreateWorkItemRequest."
+        },
+        "customFields": {
+          "type": "object",
+          "additionalProperties": {
+            "x-nullable": true
+          },
+          "description": "Values by the key of a custom field, which count instead of the answers for these fields. null leaves an answer out."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "IntakeReviewServiceCreateIntakeMessageBody": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "maxLength": 20000,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "body"
+      ]
+    },
+    "IntakeReviewServiceTriageIntakeRequestBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the request that the caller saw. Send it exactly as received."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected"
+          ],
+          "description": "The kind of the new status."
+        },
+        "message": {
+          "type": "string",
+          "description": "The question for needs_information, and otherwise the reason. The author of the request reads it. Required for needs_information and rejected.",
+          "maxLength": 20000,
+          "minLength": 1
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the snooze ends. Required for snoozed and refused for another status."
+        },
+        "duplicateRequestId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "What the request repeats: another request or a work item that the caller may see. One of the two is\nrequired for duplicate, and both are refused for another status."
+        },
+        "duplicateItemId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "updatedAt",
+        "status"
+      ]
+    },
     "InvalidationMaterialChange": {
       "type": "object",
       "properties": {
@@ -18701,6 +19212,46 @@
         "fromStatus",
         "toStatus",
         "canDecide"
+      ]
+    },
+    "NotificationIntakeRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        },
+        "statusKind": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected",
+            "accepted"
+          ],
+          "description": "The kind and the name of its triage status."
+        },
+        "statusName": {
+          "type": "string"
+        }
+      },
+      "description": "IntakeRequest is an intake request as it is now.",
+      "required": [
+        "id",
+        "projectId",
+        "title",
+        "statusKind",
+        "statusName"
       ]
     },
     "NotificationNotifiedPage": {
@@ -21118,6 +21669,7 @@
               "intake.view",
               "intake.submit",
               "intake.manage",
+              "intake.triage",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -21294,6 +21846,7 @@
               "intake.view",
               "intake.submit",
               "intake.manage",
+              "intake.triage",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -21335,7 +21888,7 @@
             "type": "object",
             "$ref": "#/definitions/ProjectViewFeature"
           },
-          "description": "In the order of the project. Empty for a path."
+          "description": "In the order of the project. Empty for a path without intake."
         },
         "visibility": {
           "type": "string",
@@ -21517,6 +22070,46 @@
         "impactRevision": {
           "type": "string",
           "description": "That of the WorkflowImpact that the caller saw."
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
+    "TriageStatusServiceArrangeTriageStatusesBody": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "$ref": "#/definitions/v1TriageStatusIds",
+          "description": "Every status once, in the new order."
+        },
+        "expectedIds": {
+          "$ref": "#/definitions/v1TriageStatusIds",
+          "description": "The order that the change started from."
+        }
+      },
+      "required": [
+        "ids",
+        "expectedIds"
+      ]
+    },
+    "TriageStatusServiceUpdateTriageStatusBody": {
+      "type": "object",
+      "properties": {
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The updatedAt of the status that the edit started from. Send it exactly as received."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "description": "Red, green and blue in lower-case hexadecimal digits, such as #30a46c.",
+          "pattern": "^#[0-9a-f]{6}$"
         }
       },
       "required": [
@@ -22631,6 +23224,28 @@
         "threadId"
       ]
     },
+    "WorkItemViewSourceRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "description": "SourceRequest is an intake request that was accepted as the work item.",
+      "required": [
+        "id",
+        "projectId",
+        "title"
+      ]
+    },
     "WorkItemViewSourceSchedule": {
       "type": "object",
       "properties": {
@@ -23152,6 +23767,22 @@
       },
       "required": [
         "updatedAt"
+      ]
+    },
+    "v1AcceptIntakeRequestResponse": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/definitions/v1IntakeRequestView"
+        },
+        "isCreated": {
+          "type": "boolean",
+          "description": "Whether this call created the work item. False when the request was accepted before."
+        }
+      },
+      "required": [
+        "request",
+        "isCreated"
       ]
     },
     "v1AcceptInvitationRequest": {
@@ -25412,7 +26043,7 @@
           "description": "The latest 5 of them, the newest first."
         }
       },
-      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item or page. An approval request and a reminder have an entry of their own.",
+      "description": "InboxEntry is the notifications of a view that belong together: those about one thread, or\nthe others about one work item or page. An approval request, an intake request and a reminder have an entry of their own.",
       "required": [
         "groupKey",
         "count",
@@ -25536,6 +26167,120 @@
         "type": "object",
         "$ref": "#/definitions/v1IntakeFormView"
       }
+    },
+    "v1IntakeHistory": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1IntakeHistoryEntry"
+      }
+    },
+    "v1IntakeHistoryEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "moved",
+            "asked",
+            "answered",
+            "snoozed",
+            "resumed",
+            "expired",
+            "marked_duplicate",
+            "rejected",
+            "reopened",
+            "accepted"
+          ],
+          "description": "asked is a question to the author of the request and answered the reply to it. resumed is the end of a snooze by a reviewer and expired the one at its time. reopened is the return of a duplicate or rejected request, and moved any other change."
+        },
+        "statusBefore": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected",
+            "accepted"
+          ],
+          "description": "The kinds of the statuses."
+        },
+        "statusAfter": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected",
+            "accepted"
+          ]
+        },
+        "actor": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent for the end of a snooze and once the account is deleted."
+        },
+        "message": {
+          "type": "string",
+          "description": "The question or the reason. Empty for none."
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the kind is snoozed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "IntakeHistoryEntry is a change of the status of a request after its submission.",
+      "required": [
+        "id",
+        "kind",
+        "statusBefore",
+        "statusAfter",
+        "message",
+        "createdAt"
+      ]
+    },
+    "v1IntakeMessageView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "author": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent once the account is deleted."
+        },
+        "body": {
+          "type": "string"
+        },
+        "isQuestion": {
+          "type": "boolean",
+          "description": "Whether the reviewer asked the author of the request for information with it."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "IntakeMessageView is a part of the discussion of a request. Nobody changes or deletes it.",
+      "required": [
+        "id",
+        "body",
+        "isQuestion",
+        "createdAt"
+      ]
     },
     "v1IntakeQuestion": {
       "type": "object",
@@ -25684,6 +26429,19 @@
           "type": "string",
           "format": "date-time",
           "description": "Absent while the request waits for its files, which only its author sees."
+        },
+        "status": {
+          "$ref": "#/definitions/v1IntakeRequestSummaryStatus"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Later after every change of the status. Send it back with a decision exactly as received."
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless the request is snoozed until then."
         }
       },
       "description": "IntakeRequestSummary is a request without its answers.",
@@ -25691,7 +26449,9 @@
         "id",
         "projectId",
         "title",
-        "form"
+        "form",
+        "status",
+        "updatedAt"
       ]
     },
     "v1IntakeRequestSummaryPerson": {
@@ -25708,6 +26468,41 @@
       "required": [
         "id",
         "name"
+      ]
+    },
+    "v1IntakeRequestSummaryStatus": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected",
+            "accepted"
+          ],
+          "description": "What the status means, whatever its name says."
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "description": "Status is the triage status of the request, as the workspace names it now.",
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "color"
       ]
     },
     "v1IntakeRequestView": {
@@ -25757,16 +26552,80 @@
             "required"
           ],
           "description": "Whether requests have files. With required, one without a confirmed file is never submitted."
+        },
+        "status": {
+          "$ref": "#/definitions/v1IntakeRequestSummaryStatus"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Later after every change of the status. Send it back with a decision exactly as received."
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "duplicateOf": {
+          "$ref": "#/definitions/IntakeRequestViewDuplicate",
+          "description": "What a duplicate repeats: a request or a work item. Absent for any other status, and when the caller may not see it or it is deleted."
+        },
+        "workItem": {
+          "$ref": "#/definitions/v1IntakeRequestViewItem",
+          "description": "The work item that an accepted request became. Absent for any other status, and when the caller may not view it or it is deleted."
+        },
+        "nextStatuses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "under_review",
+              "needs_information",
+              "snoozed",
+              "duplicate",
+              "rejected",
+              "accepted"
+            ]
+          },
+          "description": "The kinds that the caller can give the request now, where accepted is a decision of its own. Empty for a caller who does not decide about it."
+        },
+        "canReply": {
+          "type": "boolean",
+          "description": "Whether the caller can write in the discussion."
         }
       },
-      "description": "IntakeRequestView is a request as it was made. Nothing changes it later.",
+      "description": "IntakeRequestView is a request as it was made, with the state of its review. Only that changes later.",
       "required": [
         "id",
         "projectId",
         "title",
         "form",
         "answers",
-        "attachments"
+        "attachments",
+        "status",
+        "updatedAt",
+        "nextStatuses",
+        "canReply"
+      ]
+    },
+    "v1IntakeRequestViewItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "title"
       ]
     },
     "v1InvitationView": {
@@ -26223,6 +27082,37 @@
             "type": "object",
             "$ref": "#/definitions/v1InstallationWorkspaceView"
           }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "v1ListIntakeMessagesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1IntakeMessageView"
+          },
+          "description": "The oldest first."
         },
         "total": {
           "type": "integer",
@@ -27571,6 +28461,7 @@
               "intake.view",
               "intake.submit",
               "intake.manage",
+              "intake.triage",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -27692,9 +28583,11 @@
             "automation",
             "approval_requested",
             "approval_decided",
-            "approval_invalidated"
+            "approval_invalidated",
+            "intake_message",
+            "intake_decided"
           ],
-          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first."
+          "description": "assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. intake_message is a message about an intake request of the caller or the answer about one that they reviewed, and intake_decided the decision about one of their own. An event that is several of these for one person arrives as the first."
         },
         "actor": {
           "$ref": "#/definitions/v1WorkItemViewPerson",
@@ -27750,6 +28643,10 @@
         "approval": {
           "$ref": "#/definitions/NotificationApproval",
           "description": "The submission of the approval request as it is now. Absent for every other kind."
+        },
+        "intakeRequest": {
+          "$ref": "#/definitions/NotificationIntakeRequest",
+          "description": "Absent unless the kind is intake_message or intake_decided."
         }
       },
       "description": "Notification tells one recipient about one event.",
@@ -28802,6 +29699,7 @@
               "intake.view",
               "intake.submit",
               "intake.manage",
+              "intake.triage",
               "automation.view",
               "automation.manage",
               "page.view",
@@ -28858,6 +29756,10 @@
         "timeTracking": {
           "type": "boolean",
           "description": "Whether people record the time that they spend on the work items."
+        },
+        "isLimited": {
+          "type": "boolean",
+          "description": "Whether the caller finds nothing but the intake of the project. The description, people, workflow and\ncounts are left out then, and features and permissions name only those of intake."
         }
       },
       "required": [
@@ -28875,7 +29777,8 @@
         "permissions",
         "createdAt",
         "updatedAt",
-        "timeTracking"
+        "timeTracking",
+        "isLimited"
       ]
     },
     "v1PropertyKeys": {
@@ -31047,12 +31950,65 @@
           "description": "Each below what contains it, and those with the same parent in their order."
         }
       },
-      "description": "Tree holds what the caller finds in a workspace. A project, folder or page that only\nleads to something they may see is a path, without the optional fields.",
+      "description": "Tree holds what the caller finds in a workspace. A project, folder or page that only\nleads to something they may see is a path, without the optional fields. The path to a project whose\nintake they may use has everything but list_count all the same, and what it\nlists as permissions and features is only that of intake.",
       "required": [
         "projects",
         "nodes",
         "pages"
       ]
+    },
+    "v1TriageStatusIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "v1TriageStatusView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "under_review",
+            "needs_information",
+            "snoozed",
+            "duplicate",
+            "rejected",
+            "accepted"
+          ],
+          "description": "What the status means, whatever its name says."
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "color",
+        "updatedAt"
+      ]
+    },
+    "v1TriageStatuses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1TriageStatusView"
+      }
     },
     "v1UpdateAdmissionSettingsRequest": {
       "type": "object",
@@ -32439,6 +33395,10 @@
         "sourceSchedule": {
           "$ref": "#/definitions/WorkItemViewSourceSchedule",
           "description": "The recurring work item that created the work item, and the date for which. Its id is absent once it is deleted, and without recurring_work_item.manage at its list."
+        },
+        "sourceRequest": {
+          "$ref": "#/definitions/WorkItemViewSourceRequest",
+          "description": "The intake request that became the work item. Absent for any other one, when the caller may not read the request, and in a list of work items."
         }
       },
       "description": "WorkItemView leaves out every field that the caller may not view. Whoever changed a work\nitem that they may not view, or no longer, gets only its id and updated_at.",
@@ -32878,6 +33838,7 @@
             "intake.view",
             "intake.submit",
             "intake.manage",
+            "intake.triage",
             "automation.view",
             "automation.manage",
             "page.view",
@@ -33044,6 +34005,7 @@
             "intake.view",
             "intake.submit",
             "intake.manage",
+            "intake.triage",
             "automation.view",
             "automation.manage",
             "page.view",
@@ -33294,6 +34256,11 @@
             "INTAKE_FORM_ARCHIVED",
             "INTAKE_DESTINATION_UNAVAILABLE",
             "INTAKE_ATTACHMENT_REQUIRED",
+            "INTAKE_REQUEST_CHANGED",
+            "INTAKE_TRANSITION_NOT_ALLOWED",
+            "INTAKE_DUPLICATE_CYCLE",
+            "TRIAGE_STATUS_CHANGED",
+            "TRIAGE_STATUS_NAME_TAKEN",
             "MODULE_CHANGED",
             "MODULE_ARCHIVED",
             "COMMENT_CHANGED",

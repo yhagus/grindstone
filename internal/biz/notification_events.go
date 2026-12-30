@@ -21,6 +21,7 @@ func (n Notifier) Handlers() map[string]OutboxHandler {
 		ApprovalOpenedEvent:      handlerOf(n.approvalOpened),
 		ApprovalDecidedEvent:     handlerOf(n.approvalDecided),
 		ApprovalInvalidatedEvent: handlerOf(n.approvalInvalidated),
+		IntakeReviewedEvent:      handlerOf(n.intakeReviewed),
 		// Its notifications went with the comment.
 		CommentDeletedEvent: func(context.Context, OutboxEvent) error { return nil },
 	}
@@ -340,4 +341,34 @@ func (n Notifier) pageMentioned(ctx context.Context, eventID string, about PageM
 		return err
 	}
 	return n.Notify(ctx, NotificationSource{WorkspaceID: page.WorkspaceID, Subject: page.subject(), ActorID: about.ActorID}, eventID, claims)
+}
+
+// intakeReviewed tells the author of a request what the reviewers wrote or decided, and those reviewers who
+// took part before what the author wrote. The other changes of status are news only for the queue.
+func (n Notifier) intakeReviewed(ctx context.Context, eventID string, about intakeReviewPayload) error {
+	kind := IntakeDecidedNotification
+	switch about.Kind {
+	case IntakeAsked, IntakeAnswered, intakeMessaged:
+		kind = IntakeMessageNotification
+	case IntakeMarkedDuplicate, IntakeRejected, IntakeReopened, IntakeAccepted:
+	default:
+		return nil
+	}
+	var q IntakeRequest
+	var reviewers []string
+	err := n.Repo.WithNotificationSnapshot(ctx, func(r NotificationReader) (err error) {
+		if q, err = r.IntakeRequest(ctx, about.WorkspaceID, about.RequestID); err != nil {
+			return err
+		}
+		reviewers, err = r.IntakeReviewers(ctx, q.ID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	told := named(q.SubmittedBy.ID)
+	if about.ActorID == q.SubmittedBy.ID {
+		told = without(reviewers, told)
+	}
+	return n.Notify(ctx, NotificationSource{WorkspaceID: q.WorkspaceID, RequestID: q.ID, ActorID: about.ActorID}, eventID, claimsOf(kind, told))
 }

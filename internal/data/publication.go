@@ -12,11 +12,19 @@ import (
 )
 
 // publishedFormShape is what the public sees of the intake form "form" and where its requests go. A form that says anything else than
-// at its publication is not what somebody with the right to publish let out.
+// at its publication is not what somebody with the right to publish let out. A question about a custom field also says what it takes from
+// there: whether the list has the field, as biz.intakeDestination.asks decides, and then its type and configuration.
 const publishedFormShape = `jsonb_build_object('name', form.name, 'description', form.description, 'list', form.list_id, 'attachments', form.attachments, 'questions',
 	(SELECT jsonb_agg(jsonb_build_object('id', question.id, 'field', question.field_id, 'type', question.type, 'config', question.config, 'label', question.label, 'help', question.help,
-			'required', question.is_required, 'default', question.default_value) ORDER BY question.position)
-		FROM intake_questions AS question WHERE question.form_id = form.id))`
+			'required', question.is_required, 'default', question.default_value) || CASE
+				WHEN question.field_id IS NULL THEN '{}'
+				WHEN COALESCE(of_list.is_enabled, of_project.is_enabled, false) THEN jsonb_build_object('asked', true, 'type', field.type, 'config', field.config)
+				ELSE jsonb_build_object('asked', false) END ORDER BY question.position)
+		FROM intake_questions AS question
+		LEFT JOIN custom_fields AS field ON field.id = question.field_id
+		LEFT JOIN field_activations AS of_project ON of_project.project_id = form.project_id AND of_project.list_id IS NULL AND of_project.field_id = question.field_id
+		LEFT JOIN field_activations AS of_list ON of_list.project_id = form.project_id AND of_list.list_id = form.list_id AND of_list.field_id = question.field_id
+		WHERE question.form_id = form.id))`
 
 // openSince returns the condition under which no private project or restricted folder decides who may reach the scope, except
 // the one that did when somebody published: the choice to keep a place to some people counts more than an earlier one to open

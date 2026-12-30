@@ -91,7 +91,7 @@ message GetDiagnosticsResponse {
   Usage usage = 3;
   // Absent in an installation without object storage.
   optional StorageLimits limits = 4;
-  // The ten that use most, the largest first.
+  // Every workspace using storage, largest first.
   repeated WorkspaceUsage workspaces = 5;
   // Shared files count once in each project that uses them.
   repeated ProjectUsage projects = 6;

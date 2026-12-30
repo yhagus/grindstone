@@ -297,7 +297,7 @@ ends with an error unless the storage is ready. Both name workspaces, but no fil
 | `usage.expiredExports` | Expired export records, including those that never produced a file |
 | `projects` | Used bytes by workspace and current project identifier. Each project counts a shared file once. Workspace templates and ownerless files need no project |
 | `limits` | Allowed media types, the largest file and the quota of each workspace. Absent without the storage keys |
-| `workspaces` | The ten that use most of their quota in bytes, with `id`, `name` and `usedBytes` |
+| `workspaces` | Every workspace using storage, largest first, with `id`, `name` and `usedBytes` |
 
 The numbers come from PostgreSQL, so an outage of the store does not change them. The server asks the store once
 and waits three seconds at most:
@@ -390,7 +390,8 @@ worker logs `outbox event failed`. In **Administrator → Background Jobs**,
 filter by state and expand a job to see delivery attempts. A scheduled event
 waits for its next delivery time. A pending event awaits handoff or pickup.
 Processing means a worker holds the claim. A lost claim's duration runs to the
-time another worker recovered it. History starts at migration 62.
+time another worker recovered it. Individual attempt results start at migration 62. The dashboard also
+shows the number of earlier attempts retained in the delivery counter.
 
 Cancel a pending job only before its first claim. Jobs with separate run
 records such as automations, webhooks and exports must finish through their
@@ -402,8 +403,12 @@ erase their inputs at once. The dispatcher removes finished jobs and their
 history after seven days. Mail and external deliveries can be ambiguous after
 a crash and have no manual retry here. Use the subscription for webhook redelivery.
 
-The dashboard covers durable outbox events. For periodic housekeeping such as
-storage sweeps and page upkeep, see the worker logs and job metrics below.
+Background Jobs and System Health include trash purges, file reclamation,
+storage sweeps, page upkeep and page version maintenance once a worker starts
+them. These jobs carry no manual controls. The queue retries failed attempts
+automatically and the dashboard groups them by task ID. If a worker disappears,
+its attempt shows as lost when the next attempt starts or its deadline passes.
+Maintenance history follows the same seven-day retention as delivery history.
 
 [Outgoing webhooks](api.md#outgoing-webhooks) need no additional service.
 A worker transfers committed `webhook_events` into the outbox, one job per

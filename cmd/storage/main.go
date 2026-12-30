@@ -110,11 +110,11 @@ func printDiagnosis(d biz.StorageDiagnosis) {
 		fmt.Printf("Largest file allowed: %d bytes\n", d.Limits.MaxFileBytes)
 		fmt.Printf("Quota per workspace: %d bytes\n", d.Limits.WorkspaceQuotaBytes)
 	}
-	if len(d.Usage.Largest) == 0 {
+	if len(d.Usage.Workspaces) == 0 {
 		return
 	}
-	fmt.Println("Workspaces that use most:")
-	for _, w := range d.Usage.Largest {
+	fmt.Println("Usage by workspace:")
+	for _, w := range d.Usage.Workspaces {
 		// Quoted, because members choose the name.
 		fmt.Printf("  %s %d bytes %q\n", w.ID, w.UsedBytes, w.Name)
 	}

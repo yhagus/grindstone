@@ -309,7 +309,7 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	versions := &biz.PageVersionKeeper{Repo: store, Contents: contents, Policy: policy, Logger: logger, Jobs: jobs}
 	versioner := &biz.PageVersionDispatcher{Repo: store, Queue: queue, Policy: policy, Logger: logger,
 		Interval: time.Duration(cfg.PageVersionIntervalSeconds) * time.Second}
-	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge, SettlePage: upkeep.Settle, KeepVersions: versions.Keep}, []server.Dispatcher{dispatcher, hooks, cleaner, reminders, occurrences, snoozes, notifications, keeper, versioner}
+	tasks, dispatchers := data.QueueTasks{History: store, Deliver: deliveries.Deliver, Purge: expiry.Purge, SettlePage: upkeep.Settle, KeepVersions: versions.Keep}, []server.Dispatcher{dispatcher, hooks, cleaner, reminders, occurrences, snoozes, notifications, keeper, versioner}
 	if cfg.ValidateStorage() == nil {
 		objects := storage.New(cfg)
 		generator := &biz.TimesheetGenerator{Repo: store, Files: objects, Renderer: timesheet.Renderer{}, MaxRows: int(cfg.TimesheetMaxRows), Logger: logger}

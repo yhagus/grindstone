@@ -272,6 +272,11 @@ operator environment on their private Compose network so the internal service na
 Pass the API's production environment for creation, including `APP_ENV=production`, the database
 and RustFS settings and the exact `OUTBOX_ENCRYPTION_KEY` the API and queue share.
 
+Creation checks that this key authenticates every encrypted outbox payload,
+webhook address and signing key in the database snapshot. A mismatch stops
+creation and rotation before either repository changes. When none of those
+records exist, only the fingerprint of the supplied key can be checked on recovery.
+
 Generate another 32 random bytes as 64 hexadecimal characters in your secret manager for
 `BACKUP_ENCRYPTION_KEY`. Inject it into the operator process only. Keep an independent recovery
 copy of each key away from the staging and destination hosts. Record which secret versions

@@ -20,9 +20,6 @@ const (
 	StorageNotConfigured StorageStatus = "not_configured"
 )
 
-// largestWorkspaces is how many workspaces the diagnostics name.
-const largestWorkspaces = 10
-
 // FileTotal counts files and adds up their sizes.
 type FileTotal struct{ Files, Bytes int64 }
 
@@ -49,16 +46,16 @@ type StorageUsage struct {
 	Abandoned, Failed FileTotal
 	ExpiredExports    int64
 	Projects          []ProjectUsage
-	// Largest holds the workspaces that use most, the largest first.
-	Largest []WorkspaceUsage
+	// Workspaces includes all occupied quotas, the largest first.
+	Workspaces []WorkspaceUsage
 }
 
 // StorageUsageReader adds up the records of files.
 type StorageUsageReader interface {
 	filePolicyReader
 	// StorageUsage returns the usage at the moment at, with the files that are unused by
-	// expiredBefore and up to largest workspaces.
-	StorageUsage(ctx context.Context, at, expiredBefore time.Time, largest int) (StorageUsage, error)
+	// expiredBefore and every workspace occupying storage.
+	StorageUsage(ctx context.Context, at, expiredBefore time.Time) (StorageUsage, error)
 }
 
 // StorageChecker asks the object storage whether it works.
@@ -91,7 +88,7 @@ type StorageDiagnosticsUsecase struct {
 // ready is a status and no error.
 func (uc StorageDiagnosticsUsecase) Diagnose(ctx context.Context) (StorageDiagnosis, error) {
 	now := time.Now().UTC()
-	usage, err := uc.Usage.StorageUsage(ctx, now, now.Add(-reservationMargin), largestWorkspaces)
+	usage, err := uc.Usage.StorageUsage(ctx, now, now.Add(-reservationMargin))
 	if err != nil {
 		return StorageDiagnosis{}, err
 	}

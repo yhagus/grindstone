@@ -489,11 +489,14 @@ Staff cannot use either endpoint.
 #### Background jobs
 
 With an active Administrator identity and `settings:read`, `GET /api/v1/jobs`
-lists 25 durable outbox jobs per page, newest first. Use `page` from 1 and
+lists 25 outbox and maintenance jobs per page, newest first. Use `page` from 1 and
 optionally filter by `state` (`scheduled`, `pending`, `processing`, `completed`,
 `failed`, `expired` or `cancelled`). Counts cover all retained jobs. Absent
 states count as zero. Attempt results are safe codes, with the start time,
 duration in milliseconds and a marker for the first manually retried attempt.
+`previousAttempts` counts earlier attempts without individual results. The first
+listed attempt is numbered one higher. Maintenance jobs appear when a worker
+starts them. The queue controls their retries and neither manual action applies.
 
 With `settings:update`, send `{"action":"cancel"}` or `{"action":"retry"}`
 to `POST /api/v1/jobs/{id}` when `canCancel` or `canRetry` allows it.

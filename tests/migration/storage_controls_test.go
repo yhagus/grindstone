@@ -1,7 +1,9 @@
 package migration_test
 
 import (
+	"net/http"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +20,7 @@ func TestStorageControls(t *testing.T) {
 		}
 	}
 	store := startStorage(t)
+	gate := newStorageGate(t, store)
 	t.Setenv("STORAGE_CLEANUP_INTERVAL", "24h")
 	addr, _, stop := startServer(t, generousLimits...)
 	defer stop()
@@ -25,9 +28,19 @@ func TestStorageControls(t *testing.T) {
 	s := a.newWorkplace(t, "controlled", "SPACE")
 	item := s.newItem(t, s.list.ID, "Private", "")
 	first := s.reserve(t, s.owner, item.ID, "before.txt", 5, 201, "")
+	a.allowPublic(t, true, 0)
+	link := s.publishForm(t, s.owner, s.newForm(t, "Report", "optional"), 200, "")
+	form, _ := readPublicForm(t, a.base, link)
+	if got := form.FileLimits; got == nil || got.MaxFileBytes != 104857600 || !slices.Contains(got.AllowedTypes, "image/png") {
+		t.Fatalf("default public upload policy = %+v", got)
+	}
 	const policy = `{"maxFileMb":1,"workspaceQuotaMb":1,"allowedTypes":["text/plain"]}`
 	apiHTTP(t, a.base, "PUT", "storage/policy", policy, s.owner, 403, "AUTH_FORBIDDEN")
 	apiHTTP(t, a.base, "PUT", "storage/policy", policy, a.token, 200, "")
+	form, _ = readPublicForm(t, a.base, link)
+	if got := form.FileLimits; got == nil || got.MaxFileBytes != 1048576 || len(got.AllowedTypes) != 1 || got.AllowedTypes[0] != "text/plain" {
+		t.Fatalf("updated public upload policy = %+v", got)
+	}
 	apiHTTP(t, a.base, "PUT", "storage/policy", `{"maxFileMb":3,"workspaceQuotaMb":5,"allowedTypes":["image/*"]}`, a.token, 400, "VALIDATION_FAILED")
 	apiHTTP(t, s.base, "POST", s.path("work-items/"+item.ID+"/attachments"), attachmentBody("photo.png", "image/png", 5), s.owner, 400, "ATTACHMENT_TYPE_NOT_ALLOWED")
 	s.reserve(t, s.owner, item.ID, "large.txt", 1048577, 400, "ATTACHMENT_TOO_LARGE")
@@ -65,8 +78,18 @@ func TestStorageControls(t *testing.T) {
 			t.Errorf("diagnostics missing %s in %s", want, before)
 		}
 	}
-	for range 2 {
+	held, resume := gate.hold(t, func(r *http.Request) bool { return r.Method == "GET" && r.URL.Query().Has("list-type") })
+	defer resume()
+	for run := range 2 {
 		apiHTTP(t, a.base, "POST", "storage/cleanup", "", a.token, 200, "")
+		if run == 0 {
+			select {
+			case <-held:
+			case <-time.After(reclaimLimit):
+				t.Fatal("cleanup never started")
+			}
+			a.checkSweep(t, resume)
+		}
 		support.Poll(t, reclaimLimit, "only retained files remain", func() bool {
 			after := a.diagnostics(t)
 			return strings.Contains(after, `"failed":{"bytes":0,"files":0}`) &&
@@ -78,4 +101,49 @@ func TestStorageControls(t *testing.T) {
 	}
 	s.restore(t, s.owner, deletion, "", 204, "")
 	s.requireDownload(t, s.owner, item.ID, first.ID, "hello")
+}
+
+func (a identityAdmin) checkSweep(t *testing.T, resume func()) {
+	t.Helper()
+	type job struct {
+		ID, Kind            string
+		CanRetry, CanCancel bool
+		Attempts            []struct{ Result string }
+	}
+	jobs := func(state string) []job {
+		raw, _ := apiHTTP(t, a.base, "GET", "jobs?state="+state, "", a.token, 200, "")
+		page := decoded[struct {
+			Counts map[string]int
+			Items  []job
+		}](t, raw)
+		if page.Counts[state] != len(page.Items) {
+			t.Fatalf("job counts = %+v", page.Counts)
+		}
+		return page.Items
+	}
+	var id string
+	for _, j := range jobs("processing") {
+		if j.Kind == "storage.sweep" && !j.CanRetry && !j.CanCancel && len(j.Attempts) == 1 && j.Attempts[0].Result == "processing" {
+			id = j.ID
+		}
+	}
+	if id == "" {
+		t.Error("no running sweep in Background Jobs")
+		resume()
+		return
+	}
+	raw, _ := apiHTTP(t, a.base, "GET", "system-health", "", a.token, 200, "")
+	if decoded[struct{ Processing int }](t, raw).Processing < 1 {
+		t.Error("running sweep absent from health")
+	}
+	apiHTTP(t, a.base, "POST", "jobs/"+id, `{"action":"cancel"}`, a.token, 409, "JOB_CHANGED")
+	resume()
+	support.Poll(t, reclaimLimit, "completed sweep", func() bool {
+		for _, j := range jobs("completed") {
+			if j.ID == id && len(j.Attempts) == 1 && j.Attempts[0].Result == "completed" && !j.CanRetry && !j.CanCancel {
+				return true
+			}
+		}
+		return false
+	})
 }

@@ -9655,7 +9655,7 @@ export interface components {
             checkedAt: string;
             usage: components["schemas"]["GetDiagnosticsResponseUsage"];
             limits?: components["schemas"]["GetDiagnosticsResponseStorageLimits"];
-            /** @description The ten that use most, the largest first. */
+            /** @description Every workspace using storage, largest first. */
             workspaces: components["schemas"]["GetDiagnosticsResponseWorkspaceUsage"][];
             /** @description Shared files count once in each project that uses them. */
             projects: components["schemas"]["GetDiagnosticsResponseProjectUsage"][];
@@ -10037,6 +10037,11 @@ export interface components {
             canRetry: boolean;
             attempts: components["schemas"]["v1JobAttempt"][];
             outcome: string;
+            /**
+             * Format: int32
+             * @description Earlier claims for which individual results were never recorded.
+             */
+            previousAttempts?: number;
         };
         v1LabelView: {
             /** Format: uuid */

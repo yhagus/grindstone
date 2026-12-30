@@ -875,7 +875,7 @@ var operations = map[string]operation{
 	"JobService_ListJobs": {method: "GET", path: "/api/v1/jobs", status: 200, query: map[string]shape{"state": text, "page": integer},
 		reply: object(map[string]shape{"counts": mapOf(integer), "hasMore": boolean, "items": arrayOf(*object(map[string]shape{
 			"id": id, "kind": text, "state": oneOf("pending", "scheduled", "processing", "completed", "failed", "expired", "cancelled"),
-			"createdAt": instant, "updatedAt": instant, "availableAt": instant, "canRetry": boolean, "canCancel": boolean, "outcome": text,
+			"createdAt": instant, "updatedAt": instant, "availableAt": instant, "canRetry": boolean, "canCancel": boolean, "outcome": text, "previousAttempts": integer,
 			"attempts": arrayOf(*object(map[string]shape{"startedAt": instant, "durationMs": integer, "result": text, "manual": boolean})),
 		}))})},
 	"JobService_ChangeJob":               {method: "POST", path: "/api/v1/jobs/{id}", status: 200, request: object(map[string]shape{"action": oneOf("retry", "cancel")}), reply: object(map[string]shape{"state": text})},

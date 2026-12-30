@@ -132,6 +132,17 @@ func TestBackup(t *testing.T) {
 			t.Setenv("BACKUP_ENCRYPTION_KEY", "")
 			check(t, "BACKUP_ENCRYPTION_KEY", true, "verify", first)
 		})
+		t.Run("wrong source key cannot replace a good copy", func(t *testing.T) {
+			t.Setenv("OUTBOX_ENCRYPTION_KEY", "fa490e51c1538cda50f88e78334c211ff49b7bae44f976fed9ea19ad1d98c926")
+			t.Setenv("BACKUP_RETENTION", "1ns")
+			check(t, "OUTBOX_ENCRYPTION_KEY", true, "rotate")
+			for _, repository := range []string{local, remote} {
+				t.Setenv("BACKUP_DIR", repository)
+				if listing := check(t, first, false, "list"); strings.Count(listing, "recovery=") != 1 {
+					t.Fatalf("rotation changed the repository: %s", listing)
+				}
+			}
+		})
 		second := strings.TrimSpace(check(t, "", false, "rotate"))
 		t.Setenv("BACKUP_RETENTION", "1ns")
 		retry := strings.TrimSpace(check(t, "", false, "create"))

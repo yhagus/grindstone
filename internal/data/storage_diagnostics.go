@@ -18,7 +18,7 @@ func fileTotal(query *gorm.DB) (biz.FileTotal, error) {
 
 // StorageUsage implements biz.StorageUsageReader. It reads one snapshot, so the numbers belong
 // together.
-func (s *Store) StorageUsage(ctx context.Context, at, expiredBefore time.Time, largest int) (biz.StorageUsage, error) {
+func (s *Store) StorageUsage(ctx context.Context, at, expiredBefore time.Time) (biz.StorageUsage, error) {
 	var usage biz.StorageUsage
 	err := s.WithAccessSnapshot(ctx, func(tx *gorm.DB, _ *Store) error {
 		var err error
@@ -47,7 +47,7 @@ func (s *Store) StorageUsage(ctx context.Context, at, expiredBefore time.Time, l
 		return occupying(tx.Model(&storedFile{}), "stored_files", at).
 			Joins("JOIN workspaces ON workspaces.id = stored_files.workspace_id").
 			Select("workspaces.id, workspaces.name, SUM(stored_files.size_bytes)::bigint AS used_bytes").
-			Group("workspaces.id").Order("used_bytes DESC, workspaces.id").Limit(largest).Scan(&usage.Largest).Error
+			Group("workspaces.id").Order("used_bytes DESC, workspaces.id").Scan(&usage.Workspaces).Error
 	})
 	return usage, err
 }

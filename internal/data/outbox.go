@@ -141,7 +141,10 @@ func (s *Store) OutboxBacklog(ctx context.Context, now time.Time) (biz.OutboxBac
 			count(*) FILTER (WHERE state = 'queued') AS queued,
 			count(*) FILTER (WHERE state = 'processing') AS processing,
 			count(*) FILTER (WHERE state = 'failed') AS failed
-		FROM outbox_events`, sql.Named("now", now)).Scan(&row).Error
+		FROM (
+			SELECT state, available_at FROM outbox_events
+			UNION ALL SELECT state, created_at FROM maintenance_jobs
+		) jobs`, sql.Named("now", now)).Scan(&row).Error
 	if err != nil {
 		return biz.OutboxBacklog{}, err
 	}
@@ -153,5 +156,9 @@ func (s *Store) OutboxBacklog(ctx context.Context, now time.Time) (biz.OutboxBac
 }
 
 func (s *Store) PurgeOutboxEvents(ctx context.Context, cutoff time.Time) error {
+	if err := s.db.WithContext(ctx).Exec(`DELETE FROM maintenance_attempts WHERE task_id IN
+		(SELECT id FROM maintenance_jobs WHERE state <> 'processing' AND updated_at < ?)`, cutoff).Error; err != nil {
+		return err
+	}
 	return s.db.WithContext(ctx).Where("NOT ("+unfinished+") AND updated_at < ?", cutoff).Delete(&outboxEvent{}).Error
 }

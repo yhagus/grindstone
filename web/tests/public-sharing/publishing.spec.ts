@@ -4,12 +4,13 @@ import type { Browser, Page, Request } from "@playwright/test";
 import { saveFile } from "../support/attachments";
 import { findFaintParts } from "../support/contrast";
 import { administrator, apiUrl } from "../support/environment";
-import type { Credentials } from "../support/environment";
-import { PHONE, smallTargets } from "../support/navigation";
-import { savePreferences } from "../support/preferences";
+import { DESKTOP, PHONE, smallTargets } from "../support/navigation";
+import { expectTheme, savePreferences, setDeviceTheme } from "../support/preferences";
 import {
   closePage,
+  countPublications,
   createPublishingPlace,
+  expectSpaceBelowDescription,
   openPublicAccess,
   pathOf,
   publicAccessOf,
@@ -19,7 +20,7 @@ import {
   writeText,
 } from "../support/publications";
 import type { PublicationText, PublishingPlace } from "../support/publications";
-import { submitSignInForm } from "../support/signIn";
+import { openAs } from "../support/signIn";
 import { assignRoles, readRole } from "../support/workspaceRoles";
 
 const [ENGLISH] = PUBLICATION_LANGUAGES;
@@ -28,24 +29,6 @@ const [ENGLISH] = PUBLICATION_LANGUAGES;
 test.describe.configure({ mode: "default" });
 test.beforeEach(({ request }) => setPublicSharing(request, false));
 test.afterEach(({ request }) => setPublicSharing(request, false));
-
-/** Opens `path` in a browser of its own, signed in when there is an account. */
-async function openAs(
-  browser: Browser,
-  path: string,
-  text: PublicationText = ENGLISH,
-  account?: Credentials,
-): Promise<Page> {
-  const context = await browser.newContext({ locale: text.locale });
-  const page = await context.newPage();
-  if (account) {
-    await page.goto(`/login?redirect=${path}`);
-    await submitSignInForm(page, account, text);
-  } else {
-    await page.goto(path);
-  }
-  return page;
-}
 
 /** Turns the switch on its page, and expects that it says what this does first. */
 async function turnSwitch(
@@ -88,6 +71,7 @@ for (const text of PUBLICATION_LANGUAGES) {
   test(`publishes and withdraws one page in ${text.locale}`, async ({ browser, request }) => {
     test.setTimeout(120_000);
     const place = await createPublishingPlace(request);
+    const othersCount = await countPublications(request);
     const path = pathOf(place, place.page);
     const owner = await openAs(browser, path, text, place.owner);
     await writeText(owner, place);
@@ -102,7 +86,7 @@ for (const text of PUBLICATION_LANGUAGES) {
     await owner.keyboard.press("Escape");
 
     // The switch alone publishes nothing.
-    await turnSwitch(settings, text, { effect: text.opensNone, outcome: text.turnedOn });
+    await turnSwitch(settings, text, { effect: text.opens(othersCount), outcome: text.turnedOn });
     await openPublicAccess(owner, text);
     await expect(dialog.getByText(text.membersOnly)).toBeVisible();
     await expect(link).toHaveCount(0);
@@ -135,6 +119,8 @@ for (const text of PUBLICATION_LANGUAGES) {
     await expect(content).toContainText(`Version two is ready. See ${text.unavailablePage}.`);
     await expect(content).not.toContainText("Launch budget");
     await expect(content).not.toContainText("salaries.txt");
+    const image = content.getByRole("img", { name: "Plan of the release" });
+    await expect.poll(() => image.evaluate(isDrawn)).toBe(true);
     const file = content.getByRole("button", { name: /notes\.txt/ });
     const saved = await saveFile(reader, file);
     expect(saved.bytes.toString()).toBe("Shown to everybody");
@@ -159,8 +145,11 @@ for (const text of PUBLICATION_LANGUAGES) {
     await reader.goto(secondLink);
     await expect(reader.getByRole("heading", { name: "Release notes" })).toBeVisible();
 
-    await turnSwitch(settings, text, { effect: text.closesOne, outcome: text.turnedOff });
-    await expect(settings.getByText(text.opensOne)).toBeVisible();
+    await turnSwitch(settings, text, {
+      effect: text.closes(othersCount + 1),
+      outcome: text.turnedOff,
+    });
+    await expect(settings.getByText(text.opens(othersCount + 1))).toBeVisible();
     await reader.reload();
     await expect(reader.getByRole("heading", { name: text.notFound })).toBeVisible();
     await member.reload();
@@ -206,6 +195,7 @@ test("shows a visitor and a member the same, and asks the API for nothing else",
   const apiRequests = watchApi(reader);
   await reader.goto(link);
   await expect(reader.getByRole("button", { name: /notes\.txt/ })).toBeVisible();
+  await expect(reader.getByRole("img", { name: "Plan of the release" })).toBeVisible();
 
   expect(pathsOf(apiRequests)).toContain("public/pages/read");
   expect(pathsOf(apiRequests).filter((path) => !path.startsWith("public/"))).toEqual([]);
@@ -228,6 +218,7 @@ test("shows a visitor and a member the same, and asks the API for nothing else",
   await member.goto(link);
   await member.reload();
   await expect(member.getByRole("button", { name: /notes\.txt/ })).toBeVisible();
+  await expect(member.getByRole("img", { name: "Plan of the release" })).toBeVisible();
   expect(await member.getByRole("article").innerText()).toBe(shownToVisitor);
   expect(pathsOf(memberRequests).filter((path) => path.startsWith("workspaces"))).toEqual([]);
   const reading = memberRequests.find((sent) => sent.url().endsWith("/public/pages/read"));
@@ -278,6 +269,7 @@ test("says who decides about a private page and closes its link", async ({ brows
   const owner = await openAs(browser, pathOf(place, place.page), ENGLISH, place.owner);
   await owner.getByRole("button", { name: "Public link closed. Show public access" }).click();
   const { dialog } = publicAccessOf(owner);
+  await expect(dialog).toContainText("its project or folder was made private or restricted");
   await dialog.getByRole("button", { name: "Publish again" }).click();
   await dialog.getByRole("button", { name: ENGLISH.submitPublish }).click();
   await expect(dialog.getByText(ENGLISH.everybody)).toBeVisible();
@@ -365,16 +357,35 @@ for (const theme of ["light", "dark"] as const) {
     const page = await openAs(browser, pathOf(place, place.page), ENGLISH, place.owner);
     await page.setViewportSize(PHONE);
     await page.getByRole("button", { name: ENGLISH.badge }).press("Enter");
-    await expect(publicAccessOf(page).history).toHaveCount(1);
+    const { dialog, history, withdraw } = publicAccessOf(page);
+    await expect(history).toHaveCount(1);
+    await expectTheme(page, theme);
     expect(await findFaintParts(page, "[role=dialog]")).toEqual([]);
     expect(await smallTargets(page, "[role=dialog]")).toEqual([]);
     expect(await isTooWide(page, "[data-slot=dialog-body]")).toBe(false);
 
-    await page.goto(link);
-    await expect(page.getByRole("button", { name: /notes\.txt/ })).toBeVisible();
-    expect(await findFaintParts(page, "main")).toEqual([]);
-    expect(await isTooWide(page, "html")).toBe(false);
+    for (const size of [PHONE, DESKTOP]) {
+      await page.setViewportSize(size);
+      await expectSpaceBelowDescription(dialog);
+      await withdraw.click();
+      await expectSpaceBelowDescription(dialog);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+    }
+
+    const reader = await openAs(browser, "/login");
+    await setDeviceTheme(reader, theme);
+    await reader.setViewportSize(PHONE);
+    await reader.goto(link);
+    await expect(reader.getByRole("button", { name: /notes\.txt/ })).toBeVisible();
+    await expectTheme(reader, theme);
+    expect(await findFaintParts(reader, "main")).toEqual([]);
+    expect(await isTooWide(reader, "html")).toBe(false);
   });
+}
+
+/** Whether the browser got the image and could read it. */
+function isDrawn(image: SVGElement | HTMLElement): boolean {
+  return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
 }
 
 function isTooWide(page: Page, selector: string): Promise<boolean> {

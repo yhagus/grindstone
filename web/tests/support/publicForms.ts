@@ -4,11 +4,23 @@ import type { APIRequestContext, Page } from "@playwright/test";
 import { asUser, createUser } from "./accounts";
 import type { Account } from "./accounts";
 import { apiUrl, webUrl } from "./environment";
-import { createIntakeForm } from "./intake";
+import { createIntakeForm, findFieldId } from "./intake";
 import type { IntakeForm, IntakePlace } from "./intake";
 import { createWorkplace } from "./workItems";
 import { assignRoles, readRole } from "./workspaceRoles";
 import { addMember, createWorkspace } from "./workspaces";
+
+const SEVERITY = {
+  key: "severity",
+  name: "Severity",
+  type: "select",
+  config: {
+    options: [
+      { name: "Blocking", color: "#c62a2f" },
+      { name: "Minor", color: "#646464" },
+    ],
+  },
+} as const;
 
 /** A project with a form to publish, whose list "Design" and other form "Salaries" the public must not learn of. */
 export interface PublicFormPlace extends IntakePlace {
@@ -30,8 +42,15 @@ export async function createPublicFormPlace(
   await addMember(request, workspace, owner, member);
   const role = await readRole(request, workspace, owner, "Member");
   await assignRoles(request, workspace, owner, member, [role]);
-  const { projectId, listId } = await createWorkplace(request, workspace, owner, [], () => []);
+  const { projectId, listId } = await createWorkplace(
+    request,
+    workspace,
+    owner,
+    [SEVERITY],
+    () => [],
+  );
   const place = { workspace, owner, projectId };
+  const fieldId = await findFieldId(request, place, SEVERITY.key);
   await createIntakeForm(request, place, { name: "Salaries", listId });
   const form = await createIntakeForm(request, place, {
     name: "Bug report",
@@ -40,16 +59,7 @@ export async function createPublicFormPlace(
     attachments,
     questions: [
       { type: "long_text", label: "Steps", isRequired: true, help: "One step on each line." },
-      {
-        type: "select",
-        label: "Severity",
-        config: {
-          options: [
-            { name: "Blocking", color: "#c62a2f" },
-            { name: "Minor", color: "#646464" },
-          ],
-        },
-      },
+      { fieldId, label: "Severity" },
     ],
   });
   const intakePath = `/${workspace.slug}/projects/ATL/intake`;

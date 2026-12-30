@@ -55,7 +55,7 @@ export const publicationMessages = defineMessages({
           switchedOff:
             "Only members can read this page. It is published, but its link lets nobody in while public sharing is turned off for the installation. The link works again once an administrator turns it on.",
           closed:
-            "Only members can read this page. It is published, but its link lets nobody in: since then, this page or one above it was made private or restricted, or its owner left the workspace. Publishing it again makes a new link.",
+            "Only members can read this page. It is published, but its link lets nobody in: since then, this page or one above it was made private or restricted, its project or folder was made private or restricted, or its owner left the workspace. Publishing it again makes a new link.",
         },
         confirmPublish: {
           title: "Publish this page?",
@@ -91,7 +91,7 @@ export const publicationMessages = defineMessages({
           switchedOff:
             "Only members can read this view. It is published, but its link lets nobody in while public sharing is turned off for the installation. The link works again once an administrator turns it on.",
           closed:
-            "Only members can read this view. It is published, but its link lets nobody in: since then, somebody who may not publish it changed the view, it uses something that cannot be public, or its place was restricted. Publishing it again makes a new link.",
+            "Only members can read this view. It is published, but its link lets nobody in: since then, somebody who may not publish it changed the view, it uses something that cannot be public, a custom field that it shows was deleted, or its project or folder was made private or restricted. Publishing it again makes a new link.",
         },
         confirmPublish: {
           title: "Publish this view?",
@@ -119,7 +119,7 @@ export const publicationMessages = defineMessages({
           switchedOff:
             "Only members can use this form. It is published, but its link lets nobody in while public sharing is turned off for the installation. The link works again once an administrator turns it on.",
           closed:
-            "The public cannot use this form. It is published, but its link lets nobody in: since then, the form or its project was archived, its list is no longer available, the project was made private, or somebody who may not publish the form changed it. The link works again once that is undone. Publishing it again makes a new link.",
+            "The public cannot use this form. It is published, but its link lets nobody in: since then, the form or its project was archived, its list is no longer available, the project was made private, a custom field that it asks for changed, or somebody who may not publish the form changed it. The link works again once that is undone. Publishing it again makes a new link.",
         },
         confirmPublish: {
           title: "Publish this form?",
@@ -217,7 +217,7 @@ export const publicationMessages = defineMessages({
           switchedOff:
             "Hanya anggota yang dapat membaca halaman ini. Halaman ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun selama berbagi ke publik dinonaktifkan untuk instalasi. Tautan berfungsi lagi setelah administrator mengaktifkannya.",
           closed:
-            "Hanya anggota yang dapat membaca halaman ini. Halaman ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun: sejak itu, halaman ini atau halaman di atasnya dijadikan pribadi atau terbatas, atau pemiliknya keluar dari ruang kerja. Menerbitkannya lagi membuat tautan baru.",
+            "Hanya anggota yang dapat membaca halaman ini. Halaman ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun: sejak itu, halaman ini atau halaman di atasnya dijadikan pribadi atau terbatas, proyek atau foldernya dijadikan pribadi atau terbatas, atau pemiliknya keluar dari ruang kerja. Menerbitkannya lagi membuat tautan baru.",
         },
         confirmPublish: {
           title: "Terbitkan halaman ini?",
@@ -257,7 +257,7 @@ export const publicationMessages = defineMessages({
           switchedOff:
             "Hanya anggota yang dapat membaca tampilan ini. Tampilan ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun selama berbagi ke publik dinonaktifkan untuk instalasi. Tautan berfungsi lagi setelah administrator mengaktifkannya.",
           closed:
-            "Hanya anggota yang dapat membaca tampilan ini. Tampilan ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun: sejak itu, seseorang yang tidak boleh menerbitkannya mengubah tampilan ini, tampilan ini memakai sesuatu yang tidak dapat menjadi publik, atau tempatnya dibatasi. Menerbitkannya lagi membuat tautan baru.",
+            "Hanya anggota yang dapat membaca tampilan ini. Tampilan ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun: sejak itu, seseorang yang tidak boleh menerbitkannya mengubah tampilan ini, tampilan ini memakai sesuatu yang tidak dapat menjadi publik, bidang khusus yang ditampilkannya dihapus, atau proyek atau foldernya dijadikan pribadi atau terbatas. Menerbitkannya lagi membuat tautan baru.",
         },
         confirmPublish: {
           title: "Terbitkan tampilan ini?",
@@ -286,7 +286,7 @@ export const publicationMessages = defineMessages({
           switchedOff:
             "Hanya anggota yang dapat memakai formulir ini. Formulir ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun selama berbagi ke publik dinonaktifkan untuk instalasi. Tautan berfungsi lagi setelah administrator mengaktifkannya.",
           closed:
-            "Publik tidak dapat memakai formulir ini. Formulir ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun: sejak itu, formulir atau proyeknya diarsipkan, daftarnya tidak lagi tersedia, proyeknya dijadikan pribadi, atau seseorang yang tidak boleh menerbitkannya mengubah formulir ini. Tautan berfungsi lagi setelah hal itu dibatalkan. Menerbitkannya lagi membuat tautan baru.",
+            "Publik tidak dapat memakai formulir ini. Formulir ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun: sejak itu, formulir atau proyeknya diarsipkan, daftarnya tidak lagi tersedia, proyeknya dijadikan pribadi, bidang khusus yang ditanyakannya berubah, atau seseorang yang tidak boleh menerbitkannya mengubah formulir ini. Tautan berfungsi lagi setelah hal itu dibatalkan. Menerbitkannya lagi membuat tautan baru.",
         },
         confirmPublish: {
           title: "Terbitkan formulir ini?",

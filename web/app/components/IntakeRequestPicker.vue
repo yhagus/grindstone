@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { triageMessages } from "~/messages/triage";
 
-/** Chooses a submitted request of the project other than `leftOutId`. The model is its ID, and empty for none. */
+/**
+ * Chooses a submitted request other than `leftOutId`, from the project or another one whose intake the user may view.
+ * The model is its ID, and empty for none.
+ */
 const props = defineProps<{
   workspaceId: string;
   projectId: string;
@@ -12,9 +15,23 @@ const model = defineModel<string>({ required: true });
 
 const messages = useMessages(triageMessages);
 const { formatDate } = useDates();
+const { tree } = useWorkspaceTree();
+const { nameEntry } = useTreeNames();
+
+const searchedId = ref(props.projectId);
+const projectNames = computed(() => {
+  const projects = tree.value?.projects ?? [];
+  const viewable = projects.filter(({ permissions }) => permissions.includes("intake.view"));
+  return Object.fromEntries(viewable.map((project) => [project.id, nameEntry(project)]));
+});
+// The user can lose the right in the other project meanwhile.
+watch(projectNames, (names) => {
+  if (!(searchedId.value in names)) searchedId.value = props.projectId;
+});
+
 const { text, matches, total, failure, reload } = useIntakeRequestSearch(
   props.workspaceId,
-  props.projectId,
+  searchedId,
   props.leftOutId,
 );
 const chosenTitle = ref("");
@@ -38,6 +55,12 @@ function choose({ id, title }: IntakeRequestSummary): void {
     <p role="status" :class="model ? 'wrap-anywhere' : 'sr-only'">
       {{ model ? messages.requests.chosen(chosenTitle) : "" }}
     </p>
+    <SelectField
+      v-if="Object.keys(projectNames).length > 1"
+      v-model="searchedId"
+      :name="messages.requests.project"
+      :options="projectNames"
+    />
     <TextField
       v-model="text"
       type="search"

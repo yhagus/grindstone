@@ -62,7 +62,7 @@ func deliveryAnalytics(ctx context.Context, r AnalyticsReader, actor Actor, work
 	report := AnalyticsResult{Measure: q.Measure, Unit: "items", From: period.From, To: period.To, Closed: c.Snapshot != nil}
 	start := *c.StartedAt
 	end := days[len(days)-1].End
-	if q.Measure == "velocity" {
+	if q.Measure == VelocityMeasure {
 		report.Points = []AnalyticsPoint{{Label: c.Name}}
 		for _, item := range items {
 			status, ok := item.statusBefore(end, now)
@@ -74,7 +74,7 @@ func deliveryAnalytics(ctx context.Context, r AnalyticsReader, actor Actor, work
 		return report, nil
 	}
 	for _, day := range days {
-		if q.Measure == "scope_changes" {
+		if q.Measure == ScopeChangesMeasure {
 			report.scopeChanges(items, day, start)
 			continue
 		}
@@ -82,7 +82,7 @@ func deliveryAnalytics(ctx context.Context, r AnalyticsReader, actor Actor, work
 		if day.End.After(start) && !day.Start.After(now) {
 			for _, item := range items {
 				at := day.End
-				if q.Measure == "throughput" {
+				if q.Measure == ThroughputMeasure {
 					at = end
 				}
 				status, ok := item.statusBefore(at, now)
@@ -90,15 +90,15 @@ func deliveryAnalytics(ctx context.Context, r AnalyticsReader, actor Actor, work
 					continue
 				}
 				switch q.Measure {
-				case "burndown":
+				case BurndownMeasure:
 					if status.Effect != EffectInProgress && status.Effect != EffectNotStarted {
 						continue
 					}
-				case "burnup":
+				case BurnupMeasure:
 					if status.Effect != EffectCompleted {
 						continue
 					}
-				case "throughput":
+				case ThroughputMeasure:
 					if status.Effect != EffectCompleted || status.At.Before(start) || !day.contains(status.At) {
 						continue
 					}
@@ -107,7 +107,7 @@ func deliveryAnalytics(ctx context.Context, r AnalyticsReader, actor Actor, work
 			}
 		}
 		latest := report.Points[len(report.Points)-1].Value
-		if q.Measure == "throughput" {
+		if q.Measure == ThroughputMeasure {
 			report.Total += latest
 		} else {
 			report.Total = latest

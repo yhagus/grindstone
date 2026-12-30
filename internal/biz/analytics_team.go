@@ -64,7 +64,7 @@ func teamAnalytics(ctx context.Context, r AnalyticsReader, actor Actor, workspac
 	}
 	first, last := days[0], days[len(days)-1]
 	report := AnalyticsResult{Measure: q.Measure, Unit: "seconds", From: first.Date, To: last.Date}
-	if q.Measure == "approval_duration" {
+	if q.Measure == ApprovalDurationMeasure {
 		steps, err := r.DecidedSteps(ctx, actor, workspaceID, resolved, first.Start, last.End)
 		if err != nil {
 			return AnalyticsResult{}, err

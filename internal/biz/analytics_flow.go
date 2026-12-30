@@ -42,7 +42,7 @@ func flowAnalytics(ctx context.Context, r AnalyticsReader, actor Actor, workspac
 	}
 	first, last := days[0], days[len(days)-1]
 	report := AnalyticsResult{Measure: q.Measure, Unit: "seconds", From: first.Date, To: last.Date}
-	workload := q.Measure == "workload"
+	workload := q.Measure == WorkloadMeasure
 	if workload {
 		report.Unit = "assignments"
 	}
@@ -71,10 +71,10 @@ func flowAnalytics(ctx context.Context, r AnalyticsReader, actor Actor, workspac
 			item.addCompletion(&report, first.Start)
 		case EffectNotStarted, EffectInProgress:
 			switch q.Measure {
-			case "aging":
+			case AgingMeasure:
 				label := item.CreatedAt.In(now.Location()).Format(time.DateOnly)
 				report.Rows = append(report.Rows, item.duration(label, end, final.Effect, end.Sub(item.CreatedAt)))
-			case "bottlenecks":
+			case BottlenecksMeasure:
 				item.addBottlenecks(&report, first.Start, end)
 			}
 		}
@@ -103,11 +103,11 @@ func (i FlowItem) milestones() (started, completed time.Time) {
 }
 
 func (i FlowItem) addCompletion(report *AnalyticsResult, from time.Time) {
-	if report.Measure != "lead_time" && report.Measure != "cycle_time" {
+	if report.Measure != LeadTimeMeasure && report.Measure != CycleTimeMeasure {
 		return
 	}
 	started, completed := i.milestones()
-	if report.Measure == "lead_time" {
+	if report.Measure == LeadTimeMeasure {
 		started = i.CreatedAt
 	}
 	if started.IsZero() || completed.Before(from) {

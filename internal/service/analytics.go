@@ -23,7 +23,7 @@ func (s *AnalyticsService) RunAnalytics(ctx context.Context, in *v1.RunAnalytics
 }
 
 func analyticsView(result biz.AnalyticsResult) *v1.AnalyticsResult {
-	out := &v1.AnalyticsResult{Measure: result.Measure, Unit: result.Unit, From: result.From, To: result.To, Closed: result.Closed, Total: result.Total, FilterFields: result.FilterFields, GroupFields: result.GroupFields, GroupBy: result.GroupBy, SegmentBy: result.SegmentBy}
+	out := &v1.AnalyticsResult{Measure: string(result.Measure), Unit: result.Unit, From: result.From, To: result.To, Closed: result.Closed, Total: result.Total, FilterFields: result.FilterFields, GroupFields: result.GroupFields, GroupBy: result.GroupBy, SegmentBy: result.SegmentBy}
 	for _, p := range result.Points {
 		out.Points = append(out.Points, &v1.AnalyticsResult_Point{Label: p.Label, Segment: p.Segment, Value: p.Value, Group: p.Group, GroupKey: p.GroupKey, Breakdown: p.Breakdown, BreakdownKey: p.BreakdownKey})
 	}
@@ -44,7 +44,7 @@ func analyticsQuery(in interface {
 	GetSegmentBy() string
 	GetFilter() *v1.WorkItemExpression
 }) biz.AnalyticsQuery {
-	q := biz.AnalyticsQuery{Measure: in.GetMeasure(), ProjectID: in.GetProjectId(), CycleID: in.GetCycleId(), From: in.GetFrom(), To: in.GetTo(), TimeZone: in.GetTimeZone(), GroupBy: in.GetGroupBy(), SegmentBy: in.GetSegmentBy()}
+	q := biz.AnalyticsQuery{Measure: biz.AnalyticsMeasure(in.GetMeasure()), ProjectID: in.GetProjectId(), CycleID: in.GetCycleId(), From: in.GetFrom(), To: in.GetTo(), TimeZone: in.GetTimeZone(), GroupBy: in.GetGroupBy(), SegmentBy: in.GetSegmentBy()}
 	if in.GetFilter() != nil {
 		q.Filter = new(workItemExpression(in.GetFilter()))
 	}
@@ -52,7 +52,7 @@ func analyticsQuery(in interface {
 }
 
 func reportQueryView(q biz.AnalyticsQuery) *v1.ReportQuery {
-	out := &v1.ReportQuery{Measure: q.Measure, ProjectId: optional(q.ProjectID), CycleId: optional(q.CycleID), From: optional(q.From), To: optional(q.To), TimeZone: optional(q.TimeZone), GroupBy: optional(q.GroupBy), SegmentBy: optional(q.SegmentBy)}
+	out := &v1.ReportQuery{Measure: string(q.Measure), ProjectId: optional(q.ProjectID), CycleId: optional(q.CycleID), From: optional(q.From), To: optional(q.To), TimeZone: optional(q.TimeZone), GroupBy: optional(q.GroupBy), SegmentBy: optional(q.SegmentBy)}
 	if q.Filter != nil {
 		out.Filter = workItemExpressionView(*q.Filter)
 	}

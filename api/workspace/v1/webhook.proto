@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package api.workspace.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/workspace/v1;workspacev1";
+
+service WebhookService {
+  rpc CreateWebhook(CreateWebhookRequest) returns (CreateWebhookResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/webhooks" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListWebhooks(ListWebhooksRequest) returns (ListWebhooksResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/webhooks"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc RotateWebhook(RotateWebhookRequest) returns (RotateWebhookResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/webhooks/{id}/rotate"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DisableWebhook(DisableWebhookRequest) returns (DisableWebhookResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/webhooks/{id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc ListWebhookEvents(ListWebhookEventsRequest) returns (ListWebhookEventsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/webhooks/{id}/events"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+}
+
+message CreateWebhookRequest {
+  string workspace_id = 1;
+  string url = 2 [(buf.validate.field).string = {min_len: 1 max_len: 2048}];
+  repeated string groups = 3 [(buf.validate.field).repeated = {
+    min_items: 1
+    unique: true
+    items: {
+      string: {in: ["work_item", "transition", "approval", "comment", "project", "cycle", "page", "membership", "time_entry", "automation"]}
+    }
+  }];
+  optional string project_id = 4 [(buf.validate.field).string.uuid = true];
+  optional string status_id = 5 [(buf.validate.field).string.uuid = true];
+}
+message CreateWebhookResponse {
+  string id = 1;
+  string secret = 2;
+}
+message ListWebhooksRequest {
+  string workspace_id = 1;
+  optional int32 page = 2 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 3 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListWebhooksResponse {
+  repeated WebhookView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message WebhookView {
+  string id = 1;
+  string origin = 2;
+  repeated string groups = 3;
+  string project_id = 4;
+  string status_id = 5;
+  bool enabled = 6;
+  bool owned = 7;
+}
+message RotateWebhookRequest {
+  string workspace_id = 1;
+  string id = 2;
+}
+message RotateWebhookResponse {
+  string id = 1;
+  string secret = 2;
+}
+message DisableWebhookRequest {
+  string workspace_id = 1;
+  string id = 2;
+}
+message DisableWebhookResponse {}
+message ListWebhookEventsRequest {
+  string workspace_id = 1;
+  string id = 2;
+  optional int32 page = 3 [(buf.validate.field).int32.gte = 1];
+  optional int32 limit = 4 [(buf.validate.field).int32 = {gte: 1 lte: 100}];
+}
+message ListWebhookEventsResponse {
+  repeated WebhookEventView items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+message WebhookEventView {
+  string id = 1;
+  string group = 2;
+  string resource_id = 3;
+  string project_id = 4;
+  string status_id = 5;
+  string action = 6;
+  string state = 7;
+  google.protobuf.Timestamp created_at = 8;
+}

@@ -91,7 +91,7 @@ type PageUpdateWriter interface {
 	ClaimPageClients(ctx context.Context, pageID, userID string, clients []uint64) (bool, error)
 	// AddPageUpdate stores the next update and announces it to every replica of the API once
 	// the transaction is committed. Call it with the document locked.
-	AddPageUpdate(ctx context.Context, pageID string, u PageUpdate) error
+	AddPageUpdate(ctx context.Context, page Page, u PageUpdate) error
 	// AddPageReplacement stores what PageRecoverer needs. Call it with the document locked.
 	AddPageReplacement(ctx context.Context, pageID string, r PageReplacement) error
 }
@@ -220,7 +220,7 @@ func (c PageContents) Write(ctx context.Context, w PageUpdateWriter, page Page, 
 			return PageContent{}, errForeignClient
 		}
 		revision++
-		if err := w.AddPageUpdate(ctx, page.ID, PageUpdate{Revision: revision, Body: edit.Update}); err != nil {
+		if err := w.AddPageUpdate(ctx, page, PageUpdate{Revision: revision, Body: edit.Update}); err != nil {
 			return PageContent{}, err
 		}
 		if edit.Removed {

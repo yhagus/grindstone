@@ -113,6 +113,56 @@ Expired and revoked credentials return 401 on the next protected request. Revoca
 keeps the member for attribution. Removing the member deletes its credential.
 The audit trail records issuance, use and revocation under `service_account`.
 
+### Outgoing webhooks
+
+Open **Members → Outgoing webhooks** as a Staff member with `workspace.update`.
+Under `/api/v1/workspaces/{workspaceId}`, POST to `webhooks` with the receiver URL
+and one or more distinct event groups. For example, to follow Atlas entering
+Ready to Test, use the project ID and the destination status ID from its workflow.
+
+```http
+POST /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/webhooks
+
+{"url":"https://receiver.example.test/events","groups":["transition"],
+ "projectId":"0193f0a1-0000-7000-8000-000000000002",
+ "statusId":"0193f0a1-0000-7000-8000-000000000003"}
+```
+
+Save the `id` and signing `secret` from the 201 reply. The subscriber can POST to
+`webhooks/{id}/rotate` to replace the key immediately (200, also shown once).
+The server encrypts the address and signing key with `OUTBOX_ENCRYPTION_KEY`.
+An HTTP or HTTPS URL containing credentials, a query or a fragment returns
+400 `INVALID_WEBHOOK_URL`. A status outside this workspace or supplied without
+`transition` returns 400 `INVALID_WEBHOOK_STATUS`.
+
+| Group | Change | Resource ID |
+| --- | --- | --- |
+| `work_item` | Work item activity, including creation and visible edits | Work item |
+| `transition` | Status change, including a replacement | Work item |
+| `approval` | Request, decision outcome, withdrawal or invalidation | Work item |
+| `comment` | New or edited comment, thread change or removal | Comment |
+| `project` | Creation or settings change | Project |
+| `cycle` | Creation, edit, start, closure or deletion | Cycle |
+| `page` | Creation, title or content edit, move or visibility change | Page |
+| `membership` | Member joins or leaves | User |
+| `time_entry` | Manual entry or timer created, edited or deleted | Time entry |
+| `automation` | Run finishes, fails or skips | Run |
+
+Omit `projectId` to include all visible projects and workspace membership.
+A project filter excludes membership. The optional `statusId` filters only
+transitions. Each matching change commits with its pending event. The subscriber
+must still have workspace management authority and access to the resource.
+Hidden field edits alone produce no event. Titles, comments, descriptions,
+credentials and automation details stay out of event history.
+
+GET `webhooks` for URL origins, filter IDs and enabled state. GET
+`webhooks/{id}/events` for stable event IDs, group, resource, action, state and
+time. Both return 200 with `items`, `total`, `page` and `limit`, newest first.
+History counts only events both the subscriber and current reader may still
+see. DELETE `webhooks/{id}` permanently disables the receiver and cancels
+pending events (204). Removing the subscriber removes the subscription.
+A missing subscription returns 404. A member without `workspace.update` gets 403.
+
 ### Reading collections
 
 ```http

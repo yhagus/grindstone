@@ -155,6 +155,7 @@ func (w workspaceWriter) InsertScope(ctx context.Context, workspaceID string, s 
 }
 
 func (w workspaceWriter) InsertProject(ctx context.Context, p biz.Project) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: p.WorkspaceID, EventGroup: "project", ResourceID: p.ID, Action: "created", ProjectID: p.ID})
 	tx := w.tx.WithContext(ctx)
 	row := project{ID: p.ID, WorkspaceID: p.WorkspaceID, Name: p.Name, Description: p.Description, Icon: p.Icon, TimeZone: p.TimeZone,
 		LeadID: nullable(p.LeadID), DefaultAssigneeID: nullable(p.DefaultAssigneeID), WorkflowID: nullable(p.WorkflowID), CreatedBy: nullable(p.CreatedBy),
@@ -166,6 +167,7 @@ func (w workspaceWriter) InsertProject(ctx context.Context, p biz.Project) error
 }
 
 func (w workspaceWriter) UpdateProject(ctx context.Context, p biz.Project) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: p.WorkspaceID, EventGroup: "project", ResourceID: p.ID, Action: "updated", ProjectID: p.ID})
 	tx := w.tx.WithContext(ctx)
 	if err := moveToIdentifier(tx, p); err != nil {
 		return err

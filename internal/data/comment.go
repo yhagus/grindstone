@@ -198,6 +198,7 @@ func (w workspaceWriter) PeopleAroundComment(ctx context.Context, workspaceID, i
 }
 
 func (w workspaceWriter) InsertComment(ctx context.Context, c biz.Comment) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "comment", ResourceID: c.ID, Action: "created", ItemID: c.ItemID, PageID: c.PageID})
 	tx := w.tx.WithContext(ctx)
 	recordOf(tx).noteDiscussion(c.Subject)
 	row := workItemComment{ID: c.ID, WorkspaceID: c.WorkspaceID, ItemID: nullable(c.ItemID), PageID: nullable(c.PageID), AuthorID: nullable(c.Author.ID), AutomationRunID: nullable(c.Automation.RunID), Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
@@ -221,14 +222,17 @@ func (w workspaceWriter) updateComment(ctx context.Context, c biz.Comment, chang
 }
 
 func (w workspaceWriter) UpdateCommentBody(ctx context.Context, c biz.Comment) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "comment", ResourceID: c.ID, Action: "updated", ItemID: c.ItemID, PageID: c.PageID})
 	return w.updateComment(ctx, c, map[string]any{"body": c.Body, "updated_at": nextUpdate()})
 }
 
 func (w workspaceWriter) UpdateCommentThread(ctx context.Context, c biz.Comment) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "comment", ResourceID: c.ID, Action: "thread_updated", ItemID: c.ItemID, PageID: c.PageID})
 	return w.updateComment(ctx, c, map[string]any{"pinned_at": c.PinnedAt, "resolved_at": c.ResolvedAt, "resolved_by": nullable(c.ResolvedBy.ID)})
 }
 
 func (w workspaceWriter) EmptyComment(ctx context.Context, c biz.Comment) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "comment", ResourceID: c.ID, Action: "deleted", ItemID: c.ItemID, PageID: c.PageID})
 	if err := w.tx.WithContext(ctx).Where("comment_id = ?", c.ID).Delete(&commentReaction{}).Error; err != nil {
 		return err
 	}
@@ -253,6 +257,7 @@ func (w workspaceWriter) dropNotifications(ctx context.Context, c biz.Comment) e
 }
 
 func (w workspaceWriter) DeleteComment(ctx context.Context, c biz.Comment) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "comment", ResourceID: c.ID, Action: "deleted", ItemID: c.ItemID, PageID: c.PageID})
 	if err := w.dropNotifications(ctx, c); err != nil {
 		return err
 	}

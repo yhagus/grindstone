@@ -102,15 +102,18 @@ func (w workspaceWriter) Cycle(ctx context.Context, workspaceID, projectID, id s
 }
 
 func (w workspaceWriter) InsertCycle(ctx context.Context, c biz.Cycle) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "cycle", ResourceID: c.ID, Action: "created", ProjectID: c.ProjectID})
 	return w.tx.WithContext(ctx).Create(&cycle{ID: c.ID, WorkspaceID: c.WorkspaceID, ProjectID: c.ProjectID, Name: c.Name, Description: c.Description,
 		OwnerID: nullable(c.Owner.ID), StartDate: c.StartDate, EndDate: c.EndDate, State: c.State}).Error
 }
 
 func (w workspaceWriter) UpdateCycle(ctx context.Context, c biz.Cycle) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "cycle", ResourceID: c.ID, Action: "updated", ProjectID: c.ProjectID})
 	return w.changeCycle(ctx, c, map[string]any{"name": c.Name, "description": c.Description, "owner_id": nullable(c.Owner.ID), "start_date": c.StartDate, "end_date": c.EndDate})
 }
 
 func (w workspaceWriter) StartCycle(ctx context.Context, c biz.Cycle, at time.Time) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "cycle", ResourceID: c.ID, Action: "started", ProjectID: c.ProjectID})
 	// What came or left before the start has no later time than it, even when the clock of another
 	// server was ahead, because the scope changes compare them.
 	return w.changeCycle(ctx, c, map[string]any{"state": biz.CycleActive,
@@ -124,6 +127,7 @@ func (w workspaceWriter) changeCycle(ctx context.Context, c biz.Cycle, changes m
 }
 
 func (w workspaceWriter) DeleteCycle(ctx context.Context, c biz.Cycle) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "cycle", ResourceID: c.ID, Action: "deleted", ProjectID: c.ProjectID})
 	return w.tx.WithContext(ctx).Where("workspace_id = ? AND id = ?", c.WorkspaceID, c.ID).Delete(&cycle{}).Error
 }
 

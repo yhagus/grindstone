@@ -96,9 +96,23 @@ type workItemActivity struct {
 	Fields, Changes string
 }
 
+func noteItemWebhook(tx *gorm.DB, a biz.WorkItemActivity) {
+	group := "work_item"
+	switch a.Kind {
+	case biz.ItemTransitioned, biz.StatusReplaced:
+		group = "transition"
+	case biz.ApprovalRequested, biz.ApprovalGranted, biz.ApprovalRejected, biz.ApprovalWithdrawn, biz.ApprovalInvalidated:
+		group = "approval"
+	case biz.ItemCommented, biz.CommentDeleted, biz.ThreadResolved, biz.ThreadReopened, biz.CommentAssigned, biz.CommentUnassigned, biz.CommentAssignmentCompleted, biz.CommentAssignmentReopened, biz.CommentConverted:
+		return
+	}
+	noteWebhook(tx, biz.WebhookEvent{WorkspaceID: a.WorkspaceID, EventGroup: group, ResourceID: a.ItemID, ItemID: a.ItemID, ActivityID: a.ID, Action: string(a.Kind)})
+}
+
 func (w workspaceWriter) InsertActivities(ctx context.Context, activities []biz.WorkItemActivity) error {
 	rows := make([]workItemActivity, len(activities))
 	for n, a := range activities {
+		noteItemWebhook(w.tx, a)
 		fields, documents := make([]string, len(a.Changes)), make([]changeDocument, len(a.Changes))
 		for i, c := range a.Changes {
 			fields[i], documents[i] = c.Identity(), changeDocument{Field: c.Field, FieldID: c.FieldID, Before: changeValue(c.Before), After: changeValue(c.After)}
@@ -207,6 +221,6 @@ func (w workspaceWriter) ReplaceStatuses(ctx context.Context, m biz.StatusMappin
 			RETURNING work_items.id, mapped.*
 		)`+insertActivities("moved", fields, changes), map[string]any{"statuses": string(document), "at": m.At, "workspace": m.WorkspaceID, "lists": anyOf(m.ListIDs),
 		"kind": biz.StatusReplaced, "actor": m.ActorID, "field": biz.StatusItemField}).Scan(&recorded).Error
-	noteActivities(tx, recorded)
+	noteActivities(tx, recorded, m.WorkspaceID, biz.StatusReplaced)
 	return recorded, err
 }

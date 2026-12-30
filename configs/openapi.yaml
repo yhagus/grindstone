@@ -282,6 +282,24 @@ openapiOptions:
       option: {description: "Lists the workspace service accounts for members with membership.invite newest first with the five most recent calls per token."}
     - method: api.workspace.v1.ServiceAccountService.RevokeServiceAccount
       option: {description: "Revokes a service credential with membership.invite. Unknown or revoked tokens return 404 NOT_FOUND.", responses: *empty}
+    - method: api.workspace.v1.WebhookService.CreateWebhook
+      option:
+        description: Creates an outgoing subscription with workspace.update. Supply an HTTP or HTTPS URL without user credentials, query or fragment. A status ID limits transitions only.
+        responses:
+          "201": {description: Save the signing secret now., schema: {jsonSchema: {ref: .api.workspace.v1.CreateWebhookResponse}}}
+    - method: api.workspace.v1.WebhookService.ListWebhooks
+      option:
+        description: Lists subscriptions with workspace.update. Only the origin of each receiver is returned.
+    - method: api.workspace.v1.WebhookService.RotateWebhook
+      option:
+        description: Replaces the signing secret of your active subscription. Save the new secret now.
+    - method: api.workspace.v1.WebhookService.DisableWebhook
+      option:
+        description: Permanently disables a subscription and cancels pending sends with workspace.update.
+        responses: *empty
+    - method: api.workspace.v1.WebhookService.ListWebhookEvents
+      option:
+        description: Lists events visible to both the subscriber and the current manager, newest first.
     - method: api.workspace.v1.PersonalTokenService.IssuePersonalToken
       option:
         description: >-
@@ -2678,6 +2696,20 @@ openapiOptions:
       option: {jsonSchema: {required: [name, expiresAt, actions, assignments]}}
     - message: api.workspace.v1.IssueServiceAccountResponse
       option: {jsonSchema: {required: [token, secret]}}
+    - message: api.workspace.v1.WebhookView
+      option: {jsonSchema: {required: [id, origin, groups, projectId, statusId, enabled, owned]}}
+    - message: api.workspace.v1.WebhookEventView
+      option: {jsonSchema: {required: [id, group, resourceId, projectId, statusId, action, state, createdAt]}}
+    - message: api.workspace.v1.CreateWebhookRequest
+      option: {jsonSchema: {required: [url, groups]}}
+    - message: api.workspace.v1.CreateWebhookResponse
+      option: {jsonSchema: {required: [id, secret]}}
+    - message: api.workspace.v1.ListWebhooksResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.RotateWebhookResponse
+      option: {jsonSchema: {required: [id, secret]}}
+    - message: api.workspace.v1.ListWebhookEventsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
     - message: api.workspace.v1.IssuePersonalTokenRequest
       option: {jsonSchema: {required: [name, expiresAt, actions]}}
     - message: api.workspace.v1.IssuePersonalTokenResponse
@@ -5060,6 +5092,32 @@ openapiOptions:
     - field: api.role.v1.UpdateRoleRequest.id
       option: *uuid
     - field: api.role.v1.DeleteRoleRequest.id
+      option: *uuid
+    - field: api.workspace.v1.WebhookView.id
+      option: *uuid
+    - field: api.workspace.v1.WebhookEventView.id
+      option: *uuid
+    - field: api.workspace.v1.WebhookEventView.resource_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWebhookRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateWebhookResponse.id
+      option: *uuid
+    - field: api.workspace.v1.ListWebhooksRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RotateWebhookRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RotateWebhookRequest.id
+      option: *uuid
+    - field: api.workspace.v1.RotateWebhookResponse.id
+      option: *uuid
+    - field: api.workspace.v1.DisableWebhookRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DisableWebhookRequest.id
+      option: *uuid
+    - field: api.workspace.v1.ListWebhookEventsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListWebhookEventsRequest.id
       option: *uuid
     - field: api.workspace.v1.PersonalTokenView.id
       option: *uuid

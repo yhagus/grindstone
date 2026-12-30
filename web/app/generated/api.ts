@@ -3938,6 +3938,75 @@ export interface paths {
         patch: operations["TriageStatusService_UpdateTriageStatus"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists subscriptions with workspace.update. Only the origin of each receiver is returned. */
+        get: operations["WebhookService_ListWebhooks"];
+        put?: never;
+        /** @description Creates an outgoing subscription with workspace.update. Supply an HTTP or HTTPS URL without user credentials, query or fragment. A status ID limits transitions only. */
+        post: operations["WebhookService_CreateWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Permanently disables a subscription and cancels pending sends with workspace.update. */
+        delete: operations["WebhookService_DisableWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists events visible to both the subscriber and the current manager, newest first. */
+        get: operations["WebhookService_ListWebhookEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Replaces the signing secret of your active subscription. Save the new secret now. */
+        post: operations["WebhookService_RotateWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}": {
         parameters: {
             query?: never;
@@ -7734,6 +7803,12 @@ export interface components {
             enabled: boolean;
             roles: components["schemas"]["v1UserViewRole"][];
         };
+        WebhookServiceCreateWebhookBody: {
+            url: string;
+            groups: string[];
+            projectId?: string;
+            statusId?: string;
+        };
         /** @description Actor is who made a change: a user, or the automation identity of a rule. */
         WorkItemActivityActor: {
             /** @enum {string} */
@@ -8954,6 +9029,11 @@ export interface components {
             roleIds?: components["schemas"]["v1RoleIds"];
             emailVerified?: boolean;
         };
+        v1CreateWebhookResponse: {
+            /** Format: uuid */
+            id: string;
+            secret: string;
+        };
         v1CreateWorkflowRequestStatus: {
             name: string;
             /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
@@ -10046,6 +10126,24 @@ export interface components {
         v1ListUserSessionsResponse: components["schemas"]["v1SessionView"][];
         v1ListUsersResponse: {
             items: components["schemas"]["v1UserView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListWebhookEventsResponse: {
+            items: components["schemas"]["v1WebhookEventView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListWebhooksResponse: {
+            items: components["schemas"]["v1WebhookView"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -11263,6 +11361,11 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        v1RotateWebhookResponse: {
+            /** Format: uuid */
+            id: string;
+            secret: string;
+        };
         /**
          * @description SavePushSubscriptionRequest has the endpoint and the keys of PushSubscription.toJSON() in a
          *     browser, and no other member of it.
@@ -11987,6 +12090,29 @@ export interface components {
         };
         v1VerifyEmailRequest: {
             token: string;
+        };
+        v1WebhookEventView: {
+            /** Format: uuid */
+            id: string;
+            group: string;
+            /** Format: uuid */
+            resourceId: string;
+            projectId: string;
+            statusId: string;
+            action: string;
+            state: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        v1WebhookView: {
+            /** Format: uuid */
+            id: string;
+            origin: string;
+            groups: string[];
+            projectId: string;
+            statusId: string;
+            enabled: boolean;
+            owned: boolean;
         };
         /** @description Keep a widget from the same dashboard, or copy one of your saved reports. */
         v1WidgetPlacement: {
@@ -23313,6 +23439,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1TriageStatusView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_ListWebhooks: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWebhooksResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_CreateWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookServiceCreateWebhookBody"];
+            };
+        };
+        responses: {
+            /** @description Save the signing secret now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CreateWebhookResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_DisableWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_ListWebhookEvents: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWebhookEventsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_RotateWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RotateWebhookResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

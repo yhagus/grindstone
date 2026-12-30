@@ -555,22 +555,37 @@ func testEditedPublicViews(t *testing.T, a identityAdmin) {
 	v, _ = s.editTab(t, s.owner, v, `"definition":{"properties":["priority","stage"],"groupBy":"stage"}`, 200, "")
 	last := s.publishTab(t, s.owner, v, 200, "")
 
-	// A field that is gone from the definition closes it, until a publisher repairs it.
+	// A custom field that is gone closes it, also after the repair of the view.
 	s.enable(t, "projects/"+s.project.ID)
 	s.undefine(t, s.owner, stage.ID, 204, "")
 	requireNoView(t, a.base, last)
 	s.requireTabPublication(t, s.owner, v, closed, "definition.groupBy")
 	v, _ = s.editTab(t, s.owner, v, `"definition":{"properties":["priority","stage"]}`, 200, "")
-	view, _ = readPublicView(t, a.base, last)
-	if view.columns() != "title priority status" {
+	requireNoView(t, a.base, last)
+	last = s.publishTab(t, s.owner, v, 200, "")
+	if view, _ = readPublicView(t, a.base, last); view.columns() != "title priority status" {
 		t.Errorf("the columns are %s, want title priority status", view.columns())
 	}
 	s.requireTabPublication(t, s.owner, v, open)
+	// Another field with the same key is not the one that somebody published, or no field at all.
+	pay := s.field(t, "stage", "Pay", "number", "")
+	requireNoView(t, a.base, last)
+	s.requireTabPublication(t, s.owner, v, closed)
+	last = s.publishTab(t, s.owner, v, 200, "")
+	if view, _ = readPublicView(t, a.base, last); view.columns() != "title priority stage status" {
+		t.Errorf("the columns are %s, want title priority stage status", view.columns())
+	}
+	s.undefine(t, s.owner, pay.ID, 204, "")
+	requireNoView(t, a.base, last)
+	s.field(t, "stage", "Salary", "number", "")
+	requireNoView(t, a.base, last)
+	last = s.publishTab(t, s.owner, v, 200, "")
 
 	// The owner of a view that is personal again would be the only one who could withdraw it.
 	v, _ = s.editTab(t, s.owner, v, `"visibility":"personal"`, 200, "")
 	requireNoView(t, a.base, last)
-	s.requireTabPublications(t, s.owner, v, "withdrawn by public-edits", "published by public-edits", "withdrawn by public-edits", "published by public-edits", "withdrawn by public-edits", "published by public-edits")
+	history := slices.Repeat([]string{"withdrawn by public-edits", "published by public-edits"}, 6)
+	s.requireTabPublications(t, s.owner, v, history...)
 	v, _ = s.editTab(t, s.owner, v, `"visibility":"shared"`, 200, "")
 	requireNoView(t, a.base, last)
 	s.requireTabPublication(t, s.owner, v, "sharing may-publish")

@@ -24,7 +24,8 @@ func TestPublicationScopeUpgrade(t *testing.T) {
 	var s workplace
 	var inside wikiPage
 	var report, plain intakeForm
-	var openLink, insideLink, reportLink, plainLink string
+	var impact itemTab
+	var openLink, insideLink, reportLink, plainLink, impactLink, itemsLink string
 	func() {
 		a, stop := serve()
 		defer stop()
@@ -39,6 +40,9 @@ func TestPublicationScopeUpgrade(t *testing.T) {
 		s.enable(t, "projects/"+s.project.ID, activation(severity, true, false, ""))
 		report, plain = s.newForm(t, "Report", "none", `{"fieldId":"`+severity.ID+`","label":"How bad"}`), s.newForm(t, "Plain", "none", `{"type":"text","label":"What"}`)
 		reportLink, plainLink = s.publishForm(t, s.owner, report, 200, ""), s.publishForm(t, s.owner, plain, 200, "")
+		in := `"projectId":"` + s.project.ID + `","visibility":"shared"`
+		impact = s.newTab(t, s.owner, "Impact", in+`,"definition":{"properties":["status","severity"]}`)
+		impactLink, itemsLink = s.publishTab(t, s.owner, impact, 200, ""), s.publishTab(t, s.owner, s.newTab(t, s.owner, "Items", in), 200, "")
 	}()
 	rollBack()
 	migrate("down")
@@ -56,4 +60,7 @@ func TestPublicationScopeUpgrade(t *testing.T) {
 	readPublicForm(t, a.base, plainLink)
 	requireNoForm(t, a.base, reportLink)
 	readPublicForm(t, a.base, s.publishForm(t, s.owner, report, 200, ""))
+	readPublicView(t, a.base, itemsLink)
+	requireNoView(t, a.base, impactLink)
+	readPublicView(t, a.base, s.publishTab(t, s.owner, impact, 200, ""))
 }

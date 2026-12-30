@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -25,6 +26,21 @@ const publishedFormShape = `jsonb_build_object('name', form.name, 'description',
 		LEFT JOIN field_activations AS of_project ON of_project.project_id = form.project_id AND of_project.list_id IS NULL AND of_project.field_id = question.field_id
 		LEFT JOIN field_activations AS of_list ON of_list.project_id = form.project_id AND of_list.list_id = form.list_id AND of_list.field_id = question.field_id
 		WHERE question.form_id = form.id))`
+
+// publicFieldTypes are those of biz.PublicFieldTypes as a list of SQL strings.
+var publicFieldTypes = func() string {
+	types := make([]string, len(biz.PublicFieldTypes))
+	for i, t := range biz.PublicFieldTypes {
+		types[i] = "'" + string(t) + "'"
+	}
+	return strings.Join(types, ", ")
+}()
+
+// publishedViewFields are the IDs of the custom fields that the public sees through the saved view "view", NULL for none. The view names them
+// by keys, and after the end of a field another one can have its key.
+var publishedViewFields = `(SELECT jsonb_agg(field.id ORDER BY field.id) FROM custom_fields AS field
+	WHERE field.workspace_id = view.workspace_id AND field.type IN (` + publicFieldTypes + `)
+		AND (jsonb_exists(view.definition->'properties', field.key) OR field.key = view.definition->>'groupBy'))`
 
 // openSince returns the condition under which no private project or restricted folder decides who may reach the scope, except
 // the one that did when somebody published: the choice to keep a place to some people counts more than an earlier one to open
@@ -49,7 +65,7 @@ func openSince(scope, audience string) string {
 // place_audience_id is closed in a place that is private or restricted now, because nothing tells since when that is.
 //
 // A saved view has to be shared, out of the Trash with its place, and still find and show what was published, whoever
-// changed it. Its options only say how to draw that.
+// changed it, with the same custom fields. Its options only say how to draw that.
 //
 // An intake form has to take requests, as biz.ReachedIntakeForm says with Open, and to be what was published. Its place is
 // the project, whatever the folder of the list is.
@@ -62,6 +78,7 @@ var publishedKinds = map[biz.PublicationKind]struct{ column, holds string }{
 		JOIN access_scopes AS place ON place.id = COALESCE(CASE node.kind WHEN 'folder' THEN node.id ELSE COALESCE(node.parent_id, node.project_id) END, view.project_id)
 		WHERE view.id = publications.view_id AND view.personal_to IS NULL AND node.deletion_id IS NULL AND NOT place.trashed
 			AND view.layout = publications.view_layout AND view.definition - 'options' = publications.view_definition
+			AND ` + publishedViewFields + ` IS NOT DISTINCT FROM publications.view_fields
 			AND ` + openSince("place.id", "publications.audience_id") + `)`},
 	biz.FormPublication: {"form_id", `EXISTS (SELECT FROM intake_forms AS form JOIN projects AS project ON project.id = form.project_id
 		JOIN project_nodes AS list ON list.id = form.list_id JOIN access_scopes AS place ON place.id = COALESCE(list.parent_id, list.project_id)
@@ -217,6 +234,7 @@ func (w workspaceWriter) InsertPublication(ctx context.Context, p biz.Publicatio
 			return err
 		}
 		row["view_layout"], row["view_definition"] = p.View.Layout, string(definition)
+		row["view_fields"] = fieldsOfView(p)
 	}
 	if p.Of.Kind == biz.FormPublication {
 		row["form_shape"] = shapeOfForm(p)
@@ -225,6 +243,11 @@ func (w workspaceWriter) InsertPublication(ctx context.Context, p biz.Publicatio
 		return err
 	}
 	return w.notePublication(ctx, p.Of)
+}
+
+// fieldsOfView reads the publishedViewFields of the view that p publishes.
+func fieldsOfView(p biz.Publication) clause.Expr {
+	return gorm.Expr("(SELECT "+publishedViewFields+" FROM saved_views AS view WHERE view.id = ?)", p.Of.ID)
 }
 
 // shapeOfForm reads the publishedFormShape of the form that p publishes.
@@ -244,13 +267,13 @@ func (w workspaceWriter) AcceptPublishedShape(ctx context.Context, p biz.Publica
 		return err
 	}
 	return w.tx.WithContext(ctx).Table("publications").Where("id = ?", p.ID).
-		UpdateColumns(map[string]any{"view_layout": p.View.Layout, "view_definition": string(definition)}).Error
+		UpdateColumns(map[string]any{"view_layout": p.View.Layout, "view_definition": string(definition), "view_fields": fieldsOfView(p)}).Error
 }
 
 // WithdrawPublication implements biz.PageWriter and biz.SavedViewWriter.
 func (w workspaceWriter) WithdrawPublication(ctx context.Context, p biz.Publication) error {
 	err := w.tx.WithContext(ctx).Table("publications").Where("id = ?", p.ID).
-		UpdateColumns(map[string]any{"token": nil, "view_layout": nil, "view_definition": nil, "form_shape": nil, "withdrawn_by": p.WithdrawnBy.ID, "withdrawn_at": p.WithdrawnAt}).Error
+		UpdateColumns(map[string]any{"token": nil, "view_layout": nil, "view_definition": nil, "view_fields": nil, "form_shape": nil, "withdrawn_by": p.WithdrawnBy.ID, "withdrawn_at": p.WithdrawnAt}).Error
 	if err != nil {
 		return err
 	}

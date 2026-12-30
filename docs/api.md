@@ -1690,7 +1690,8 @@ Who can change what readers see later:
 - After a change of `layout` or `definition` the link goes on if whoever made it could publish the view as it is now. A change by anybody else closes it, whatever it is, so an edit without
   `view.publish` never shows more. `isPublished` stays true and `isOpen` is false. The link works again when the view is as it was, and publishing the view makes a new link. `options` only
   say how to draw the columns and close nothing.
-- A definition that cannot be public closes the link too, also when a custom field in it is deleted.
+- A definition that cannot be public closes the link too, and so does the deletion of a custom field that readers see. That one is for good: another field can get the key of the
+  former one and has other values, so publish the view again. A view with custom fields from before the server compared them needs that too.
 - To make the view personal withdraws it, because only its owner would find it then. Sharing it again publishes nothing. A copy is a view of its own, and to delete a view ends its link and its history.
 
 What else closes a link, as for a [page](#public-pages):
@@ -1724,7 +1725,7 @@ A reader gets:
   have now. Read the view from the start after one. All replies have `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and each address can read `PUBLIC_THROTTLE_READ` times.
 - A view has no files, so no operation gives a download link for its token, before or after a withdrawal: the one of [public pages](#public-pages) answers 404.
 
-`internal/biz/saved_view_publication.go` has the fields and the rules about them, and `internal/biz/public_view.go` the reading. A new field stays hidden until somebody adds it to `publicFields` or `publicFieldTypes`.
+`internal/biz/saved_view_publication.go` has the fields and the rules about them, and `internal/biz/public_view.go` the reading. A new field stays hidden until somebody adds it to `publicFields` or `PublicFieldTypes`.
 
 #### Automation rules
 

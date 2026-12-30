@@ -130,6 +130,7 @@ func testFormPublications(t *testing.T) {
 	t.Run("abandoned requests", func(t *testing.T) { testAbandonedAnonymousRequests(t, a, store) })
 	t.Run("rights", func(t *testing.T) { testFormPublishingRights(t, a) })
 	t.Run("edits", func(t *testing.T) { testPublishedFormEdits(t, a) })
+	t.Run("fields behind questions", func(t *testing.T) { testPublishedFormFields(t, a) })
 	t.Run("lifecycle", func(t *testing.T) { testPublishedFormLifecycle(t, a) })
 	t.Run("review", func(t *testing.T) { testAnonymousReview(t, a) })
 	t.Run("found titles", func(t *testing.T) { testFoundRequests(t, a) })
@@ -577,6 +578,68 @@ func testPublishedFormEdits(t *testing.T, a identityAdmin) {
 		t.Errorf("the new link shows %+v, want the form as it is", got)
 	}
 	s.requireFormPublications(t, s.owner, f, "published by form-edits", "withdrawn by form-edits", "published by form-edits")
+	s.withdrawForm(t, s.owner, f, 200, "")
+}
+
+// testPublishedFormFields changes the custom fields that a published form asks for.
+func testPublishedFormFields(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "form-fields", "FIELDS")
+	severity := s.field(t, "severity", "Severity", "select", `{"options":[{"name":"High","color":"#ff0000"}]}`)
+	budget := s.field(t, "budget", "Budget", "currency", `{"currency":"IDR","max":"1000"}`)
+	hidden := s.field(t, "hidden", "Hidden", "select", `{"options":[{"name":"One","color":"#ff0000"}]}`)
+	project, list := "projects/"+s.project.ID, "lists/"+s.list.ID
+	s.enable(t, project, activation(severity, true, false, ""), activation(budget, true, false, ""), activation(hidden, true, false, ""))
+	f := s.newForm(t, "Report", "none", `{"fieldId":"`+severity.ID+`","label":"How bad"}`, `{"fieldId":"`+budget.ID+`","label":"Worth"}`, `{"fieldId":"`+hidden.ID+`","label":"Later"}`)
+	s.enable(t, list, activation(hidden, false, false, ""))
+	link := s.publishForm(t, s.owner, f, 200, "")
+	_, definer := s.member(t, "form-fields-definer", s.role(t, "Definer", all("field.manage")...))
+	high := severity.option(t, "High")
+
+	// What nobody is asked, and what the form does not show, changes nothing for the public.
+	hidden, _ = s.redefine(t, definer, hidden, `"config":{"options":[{"name":"Two","color":"#00ff00"}]}`, 200, "")
+	severity, _ = s.redefine(t, definer, severity, `"name":"Impact","description":"For the team"`, 200, "")
+	readPublicForm(t, a.base, link)
+
+	const (
+		one   = `"color":"#ff0000"}]}`
+		money = `"config":{"currency":`
+	)
+	kept := `"config":{"options":[{"id":"` + high + `","name":"High",`
+	for _, c := range []struct {
+		name         string
+		field        *customField
+		change, undo string
+	}{
+		{"another option", &severity, kept + `"color":"#ff0000"},{"name":"Your password","color":"#00ff00"}]}`, kept + one},
+		{"another name of an option", &severity, `"config":{"options":[{"id":"` + high + `","name":"Your password",` + one, kept + one},
+		{"another currency", &budget, money + `"USD","max":"1000"}`, money + `"IDR","max":"1000"}`},
+		{"another limit", &budget, money + `"IDR","max":"5"}`, money + `"IDR","max":"1000"}`},
+	} {
+		*c.field, _ = s.redefine(t, definer, *c.field, c.change, 200, "")
+		requireNoForm(t, a.base, link)
+		s.requireFormPublication(t, s.owner, f, "sharing published may-publish may-withdraw token dated by form-fields")
+		*c.field, _ = s.redefine(t, definer, *c.field, c.undo, 200, "")
+		if got, _ := readPublicForm(t, a.base, link); len(got.Questions) != 2 {
+			t.Errorf("after the end of %s the public form asks %d questions, want 2", c.name, len(got.Questions))
+		}
+	}
+	// Neither does anybody add or take away a question without a decision about the public.
+	s.enable(t, list)
+	requireNoForm(t, a.base, link)
+	s.enable(t, list, activation(hidden, false, false, ""), activation(budget, false, false, ""))
+	requireNoForm(t, a.base, link)
+	s.enable(t, list, activation(hidden, false, false, ""))
+	readPublicForm(t, a.base, link)
+	s.enable(t, project, activation(severity, true, true, ""), activation(budget, true, false, ""))
+	readPublicForm(t, a.base, link)
+
+	// Whoever may publish has to say so too.
+	severity, _ = s.redefine(t, s.owner, severity, kept+`"color":"#ff0000"},{"name":"Low","color":"#00ff00"}]}`, 200, "")
+	requireNoForm(t, a.base, link)
+	second := s.publishForm(t, s.owner, f, 200, "")
+	if got, _ := readPublicForm(t, a.base, second); len(got.Questions[0].Options) != 2 {
+		t.Errorf("the new link shows %+v, want both options", got.Questions[0].Options)
+	}
 	s.withdrawForm(t, s.owner, f, 200, "")
 }
 

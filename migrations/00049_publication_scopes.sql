@@ -5,5 +5,9 @@
 ALTER TABLE publications ADD COLUMN place_audience_id uuid;
 ALTER TABLE publications ADD CONSTRAINT publications_place_audience_check CHECK (place_audience_id IS NULL OR page_id IS NOT NULL);
 
+-- form_shape also says from now on what each question takes from its custom field. Nobody knows what these said when
+-- somebody published the form, so the link to a form with such a question is closed until it is published again. A migration that
+-- changes the type or the config of custom_fields has to rewrite form_shape too.
+
 -- +goose Down
 ALTER TABLE publications DROP COLUMN place_audience_id;

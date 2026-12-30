@@ -1257,8 +1257,8 @@ Every form tells its members in `publication` who else can use it, with the memb
 Admin have `intake.publish`.
 
 **What people see.** The name and the description of the form, the questions that it asks now with their help, defaults and choices, and whether it takes files. The answer names neither the project nor the list,
-not even when the list is gone, and no custom field: a question that is for one has its type and what limits an answer, such as the options with their IDs and names, but no `fieldId`. Those options, the limits and the currency are as the
-field has them now, so look at them before you publish. Questions that are not asked now are left out without a trace.
+not even when the list is gone, and no custom field: a question that is for one has its type and what limits an answer, such as the options with their IDs and names, but no `fieldId`. The publication covers those options, the limits and the currency
+too, so look at them before you publish. Questions that are not asked now are left out without a trace.
 
 **What they learn of a request.** `{"isSubmitted": true}` and nothing else. No answer has an ID of a request, no operation reads one, the queue, a file or another form without an account, and there is no download link for a
 file, their own included. Nobody can ask them anything either, because nothing leads back to them: ask for an address in a question if you need one.
@@ -1288,6 +1288,9 @@ file, their own included. Nobody can ask them anything either, because nothing l
 - An archived form or project, a list in the [Trash](#trash) or purged, and a project in the Trash. The same link works again when that ends.
 - An edit by somebody without `intake.publish`: of the name, the description, a question, the files or the list. Otherwise they could ask the public for anything in the name of the publisher, or send its requests elsewhere. The link
   works again when the form is as it was, and publishing it makes a new link. An edit by somebody who may publish the form goes public at once, unless the link was closed.
+- A change of the options, the limits or the currency of a custom field that the form asks for, and one of the project or the list that begins or ends the use of such a field. Whoever makes it
+  need not know of the form, so this closes the link even if they may publish. It works again when the field is as it was, and publishing the form makes a new link. The name and the
+  description of a field, and one that is not asked, change nothing. A form with such questions from before the server compared this has to be published again.
 - A project that became private since the publication, as with a [page](#public-pages).
 
 A publisher who loses the permission, leaves or has their account deleted leaves the publication as it is.

@@ -218,10 +218,14 @@ func (q *itemQuery) ofGroup(f biz.QueryField, value string) (fragment, error) {
 // entries joins an item with each of its values in c, the column of f, as "entry.value". An
 // item without a value has one entry, which is NULL.
 func (c queryColumn) entries(f biz.QueryField) string {
+	return c.entriesAs(f, "entry")
+}
+
+func (c queryColumn) entriesAs(f biz.QueryField, alias string) string {
 	if f.Several {
-		return "LEFT JOIN LATERAL unnest(item." + c.name + ") AS entry(value) ON true"
+		return "LEFT JOIN LATERAL unnest(item." + c.name + ") AS " + alias + "(value) ON true"
 	}
-	return "CROSS JOIN LATERAL (SELECT item." + c.name + ") AS entry(value)"
+	return "CROSS JOIN LATERAL (SELECT item." + c.name + ") AS " + alias + "(value)"
 }
 
 // wanted returns the condition that the expression and the schedule of asked put on an item.

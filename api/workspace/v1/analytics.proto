@@ -18,6 +18,22 @@ service AnalyticsService {
     };
     option (api.policy.v1.access) = {staff: true};
   }
+  rpc ListReports(ListReportsRequest) returns (ListReportsResponse) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/reports"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc CreateReport(CreateReportRequest) returns (ReportSummary) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/reports" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc GetReport(GetReportRequest) returns (ReportView) {
+    option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/reports/{report_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc DeleteReport(DeleteReportRequest) returns (DeleteReportResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/reports/{report_id}"};
+    option (api.policy.v1.access) = {staff: true};
+  }
 }
 
 message RunAnalyticsRequest {
@@ -34,6 +50,8 @@ message RunAnalyticsRequest {
     not_in: ["Local", "Factory"]
   }];
   optional WorkItemExpression filter = 8;
+  optional string group_by = 9;
+  optional string segment_by = 10;
 }
 
 message AnalyticsResult {
@@ -41,8 +59,12 @@ message AnalyticsResult {
     string label = 1;
     string segment = 2;
     double value = 3;
+    string group = 4;
+    string group_key = 5;
+    string breakdown = 6;
+    string breakdown_key = 7;
   }
-  // A contribution to the point with this label and segment.
+  // The label, segment and both dimension keys identify the corresponding point.
   message Row {
     string item_id = 1;
     string key = 2;
@@ -53,6 +75,10 @@ message AnalyticsResult {
     string at = 7;
     string effect = 8;
     bool carried = 9;
+    string group = 10;
+    string group_key = 11;
+    string breakdown = 12;
+    string breakdown_key = 13;
   }
   string measure = 1;
   string unit = 2;
@@ -65,4 +91,63 @@ message AnalyticsResult {
   // Field keys available for this selection under the caller's current grants.
   repeated string filter_fields = 9;
   repeated string group_fields = 10;
+  string group_by = 11;
+  string segment_by = 12;
 }
+
+
+message ReportQuery {
+  string measure = 1 [(buf.validate.field).string.min_len = 1];
+  optional string project_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string cycle_id = 3 [(buf.validate.field).string.uuid = true];
+  // Inclusive dates in the viewer's time zone.
+  optional string from = 4;
+  optional string to = 5;
+  optional string time_zone = 6 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^([A-Z][A-Za-z0-9+_-]*(/[A-Z][A-Za-z0-9+_-]*)*)?$"
+    not_in: ["Local", "Factory"]
+  }];
+  optional WorkItemExpression filter = 7;
+  optional string group_by = 8;
+  optional string segment_by = 9;
+}
+
+message ReportSummary {
+  string id = 1;
+  string name = 2;
+  string presentation = 3;
+}
+
+message ReportView {
+  ReportSummary report = 1;
+  ReportQuery query = 2;
+  AnalyticsResult result = 3;
+}
+
+message CreateReportRequest {
+  string workspace_id = 1;
+  string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "^[^\\x00]*$"
+  }];
+  string presentation = 3 [(buf.validate.field).string = {in: ["table", "bar", "line", "pie", "number"]}];
+  ReportQuery query = 4 [(buf.validate.field).required = true];
+}
+
+message ListReportsRequest {
+  string workspace_id = 1;
+}
+message ListReportsResponse {
+  repeated ReportSummary reports = 1;
+}
+message GetReportRequest {
+  string workspace_id = 1;
+  string report_id = 2;
+}
+message DeleteReportRequest {
+  string workspace_id = 1;
+  string report_id = 2;
+}
+message DeleteReportResponse {}

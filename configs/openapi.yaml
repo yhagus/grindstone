@@ -902,10 +902,22 @@ openapiOptions:
     - method: api.workspace.v1.AnalyticsService.RunAnalytics
       option:
         description: >-
-          Calculates burndown, burnup, scope_changes, velocity or throughput for a started cycle.
-          Provide projectId and cycleId. The dates are inclusive in the viewer's time zone, up to 366 days.
+          Calculates count, flow or team measures, or a delivery measure for a started cycle.
+          Only delivery measures take cycleId and require projectId. The dates are inclusive in the viewer's time zone, up to 366 days.
           Each point comes with the work items behind it. Closed cycles use the effects at closure.
-          Only records and filter fields visible to the caller count.
+          Only records and filter, grouping and segment fields visible to the caller count.
+    - method: api.workspace.v1.AnalyticsService.CreateReport
+      option:
+        description: Saves a personal definition after checking the requested fields.
+        responses:
+          "201": {description: The report was saved., schema: {jsonSchema: {ref: .api.workspace.v1.ReportSummary}}}
+    - method: api.workspace.v1.AnalyticsService.GetReport
+      option:
+        description: Checks access again and evaluates a personal report. A hidden field returns a validation error without the definition or results.
+    - method: api.workspace.v1.AnalyticsService.DeleteReport
+      option:
+        responses:
+          "204": {description: The report was deleted.}
     - method: api.workspace.v1.ProgressService.GetProjectProgress
       option:
         description: >-
@@ -2661,14 +2673,24 @@ openapiOptions:
       option: {jsonSchema: {required: [name, kind, values]}}
     - message: api.workspace.v1.UpdateEstimationScaleRequest
       option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ReportQuery
+      option: {jsonSchema: {required: [measure]}}
+    - message: api.workspace.v1.CreateReportRequest
+      option: {jsonSchema: {required: [name, presentation, query]}}
+    - message: api.workspace.v1.ListReportsResponse
+      option: {jsonSchema: {required: [reports]}}
+    - message: api.workspace.v1.ReportSummary
+      option: {jsonSchema: {required: [id, name, presentation]}}
+    - message: api.workspace.v1.ReportView
+      option: {jsonSchema: {required: [report, query, result]}}
     - message: api.workspace.v1.RunAnalyticsRequest
       option: {jsonSchema: {required: [measure]}}
     - message: api.workspace.v1.AnalyticsResult
-      option: {jsonSchema: {required: [measure, unit, from, to, closed, total, points, rows, filterFields, groupFields]}}
+      option: {jsonSchema: {required: [measure, unit, from, to, closed, total, points, rows, filterFields, groupFields, groupBy, segmentBy]}}
     - message: api.workspace.v1.AnalyticsResult.Point
-      option: {jsonSchema: {required: [label, segment, value]}}
+      option: {jsonSchema: {required: [label, segment, value, group, groupKey, breakdown, breakdownKey]}}
     - message: api.workspace.v1.AnalyticsResult.Row
-      option: {jsonSchema: {required: [itemId, key, title, label, segment, value, at, effect, carried]}}
+      option: {jsonSchema: {required: [itemId, key, title, label, segment, value, at, effect, carried, group, groupKey, breakdown, breakdownKey]}}
     - message: api.workspace.v1.ItemProgress
       option: {jsonSchema: {required: [total, notStarted, inProgress, completed, cancelled]}}
     - message: api.workspace.v1.ItemProgress.Estimates
@@ -4986,6 +5008,28 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.SelectEstimationScaleRequest.project_id
       option: *uuid
+    - field: api.workspace.v1.ReportQuery.project_id
+      option: *uuid
+    - field: api.workspace.v1.ReportQuery.cycle_id
+      option: *uuid
+    - field: api.workspace.v1.ReportSummary.id
+      option: *uuid
+    - field: api.workspace.v1.GetReportRequest.report_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteReportRequest.report_id
+      option: *uuid
+    - field: api.workspace.v1.ListReportsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetReportRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteReportRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReportSummary.presentation
+      option: &reportPresentation {enum: [table, bar, line, pie, number]}
+    - field: api.workspace.v1.CreateReportRequest.presentation
+      option: *reportPresentation
     - field: api.workspace.v1.RunAnalyticsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.RunAnalyticsRequest.project_id

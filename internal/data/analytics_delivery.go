@@ -25,15 +25,15 @@ const deliveryMemberships = `(SELECT jsonb_agg(jsonb_build_object('added', m.add
 // A moved or archived work item still counts for its former cycle. For a closed one,
 // apply today's rights to the snapshot. A filter on its title, assignees or effect sees
 // the same values as the closure.
-func cycleAnalyticsAccess(c biz.Cycle) func(*itemQuery) {
+func cycleAnalyticsAccess(cycleID string, closed bool) func(*itemQuery) {
 	return func(q *itemQuery) {
 		q.access.Fields[biz.CyclesField] = "true"
-		if c.Snapshot == nil {
+		if !closed {
 			return
 		}
 		q.access.Where = ""
 		q.access.InTrash = true
-		q.access.Args["cycle"] = c.ID
+		q.access.Args["cycle"] = cycleID
 		q.access.Table = `(SELECT current_item.*, frozen.effect AS frozen_effect, frozen.title AS frozen_title, frozen.assignees AS frozen_assignees
             FROM (` + placedWorkItems + `) AS current_item JOIN cycle_snapshot_items AS frozen ON frozen.item_id = current_item.id WHERE frozen.cycle_id = @cycle)`
 		if col, ok := q.columns["title"]; ok {
@@ -52,7 +52,7 @@ func (s *Store) DeliveryItems(ctx context.Context, actor biz.Actor, c biz.Cycle,
 	db := s.db.WithContext(ctx)
 	// Membership in this cycle determines the project even for work that since moved away.
 	query.ProjectID = ""
-	visible, err := analyticsItems(db, actor, c.WorkspaceID, query, cycleAnalyticsAccess(c))
+	visible, err := analyticsItems(db, actor, c.WorkspaceID, query, cycleAnalyticsAccess(c.ID, c.Snapshot != nil))
 	if err != nil {
 		return nil, err
 	}

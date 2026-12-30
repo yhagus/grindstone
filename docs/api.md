@@ -1088,9 +1088,13 @@ the default. The paths follow `/api/v1/workspaces/{workspaceId}`.
   ones, and those whose estimate the caller may not view. It is absent when that leaves nothing to tell or the project does not
   estimate. Only a scale with amounts has a `total` and a `completed` sum.
 
-#### Cycles
+#### Analytics and saved reports
 
-See [Analytics](analytics.md) for delivery charts and the work items behind their numbers.
+Staff members run queries with `POST …/analytics` and save or list their own definitions at `…/reports` in a workspace.
+`GET …/reports/{reportId}` checks current access before returning the definition and result.
+See [Analytics](analytics.md) for the measures, date windows, grouping and supporting work items.
+
+#### Cycles
 
 A cycle is a period for which a project plans work. The paths follow
 `/api/v1/workspaces/{workspaceId}/projects/{projectId}`.

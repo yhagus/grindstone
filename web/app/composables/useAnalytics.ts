@@ -3,8 +3,10 @@ import type { components } from "~/generated/api";
 export type AnalyticsQuery = components["schemas"]["AnalyticsServiceRunAnalyticsBody"];
 export type AnalyticsResult = components["schemas"]["v1AnalyticsResult"];
 
-interface LoadedAnalytics {
-  result: Readonly<ShallowRef<AnalyticsResult | undefined>>;
+export type ReportPresentation = components["schemas"]["v1ReportSummary"]["presentation"];
+
+interface LoadedAnalytics<Answer> {
+  result: Readonly<ShallowRef<Answer | undefined>>;
   failure: Readonly<ShallowRef<unknown>>;
   reload(): Promise<boolean>;
 }
@@ -13,24 +15,36 @@ interface LoadedAnalytics {
 export function useAnalytics(
   workspaceId: string,
   readQuery: () => AnalyticsQuery,
-): LoadedAnalytics {
-  const { $api, $live } = useNuxtApp();
+): LoadedAnalytics<AnalyticsResult> {
+  const { $api } = useNuxtApp();
+  return useAnalyticsReading(workspaceId, readQuery, () =>
+    unwrap(
+      $api.POST("/api/v1/workspaces/{workspaceId}/analytics", {
+        params: { path: { workspaceId } },
+        body: { ...readQuery(), timeZone: readDeviceTimeZone() },
+      }),
+    ),
+  );
+}
+
+/** Saved and unsaved results lose their rows immediately on a live invalidation. */
+export function useAnalyticsReading<Answer>(
+  workspaceId: string,
+  selection: () => unknown,
+  request: () => Promise<Answer>,
+): LoadedAnalytics<Answer> {
+  const { $live } = useNuxtApp();
   const { preferences } = usePreferences();
   const {
     state: result,
     failure,
     load,
     clear,
-  } = usePagedReading<AnalyticsResult>({
+  } = usePagedReading<Answer>({
     async read(_previous, noteRequests) {
       await $live.untilSubscribed(workspaceId);
       noteRequests(1);
-      return unwrap(
-        $api.POST("/api/v1/workspaces/{workspaceId}/analytics", {
-          params: { path: { workspaceId } },
-          body: { ...readQuery(), timeZone: readDeviceTimeZone() },
-        }),
-      );
+      return request();
     },
   });
   const reading = createLiveReading(load, () => 1);
@@ -46,7 +60,7 @@ export function useAnalytics(
   });
   onScopeDispose(onTabReturn(refresh));
   watch(
-    [readQuery, () => preferences.value.timeZone, () => preferences.value.firstWeekday],
+    [selection, () => preferences.value.timeZone, () => preferences.value.firstWeekday],
     () => {
       clear();
       void load();

@@ -428,6 +428,12 @@ var (
 	workItemDisplay = object(map[string]shape{"presentation": oneOf("panel", "modal", "page"), "propertyOrder": arrayOf(text), "collapsedSections": arrayOf(text)})
 	workItemPage    = object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "page": integer, "limit": integer})
 	// A node contains nodes.
+	reportPresentation = oneOf("table", "bar", "line", "pie", "number")
+	reportSummary      = object(map[string]shape{"id": id, "name": text, "presentation": reportPresentation})
+	reportQuery        = object(map[string]shape{"measure": text, "projectId?": id, "cycleId?": id, "from?": text, "to?": text, "timeZone?": text, "filter?": *workItemExpression, "groupBy?": text, "segmentBy?": text})
+	analyticsResult    = object(map[string]shape{"measure": text, "unit": text, "from": text, "to": text, "closed": boolean, "total": decimalNumber, "filterFields": arrayOf(text), "groupFields": arrayOf(text), "groupBy": text, "segmentBy": text,
+		"points": arrayOf(*object(map[string]shape{"label": text, "segment": text, "value": decimalNumber, "group": text, "groupKey": text, "breakdown": text, "breakdownKey": text})),
+		"rows":   arrayOf(*object(map[string]shape{"itemId": id, "key": text, "title": text, "label": text, "segment": text, "value": decimalNumber, "at": text, "effect": text, "carried": boolean, "group": text, "groupKey": text, "breakdown": text, "breakdownKey": text}))})
 	workItemExpression = object(map[string]shape{
 		"all?": arrayOf(shape{again: "v1WorkItemExpression"}), "any?": arrayOf(shape{again: "v1WorkItemExpression"}),
 		"condition?": *object(map[string]shape{
@@ -1123,11 +1129,11 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "restricted": boolean, "typeIds?": arrayOf(id)})},
 	"ProjectWorkItemService_SelectEstimationScale": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/estimation", status: 200, reply: workItemSettings,
 		request: object(map[string]shape{"updatedAt": instant, "scaleId": text})},
-	"AnalyticsService_RunAnalytics": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/analytics", status: 200,
-		request: object(map[string]shape{"measure": text, "projectId?": id, "cycleId?": id, "from?": text, "to?": text, "timeZone?": text, "filter?": *workItemExpression}),
-		reply: object(map[string]shape{"measure": text, "unit": text, "from": text, "to": text, "closed": boolean, "total": decimalNumber, "filterFields": arrayOf(text), "groupFields": arrayOf(text),
-			"points": arrayOf(*object(map[string]shape{"label": text, "segment": text, "value": decimalNumber})),
-			"rows":   arrayOf(*object(map[string]shape{"itemId": id, "key": text, "title": text, "label": text, "segment": text, "value": decimalNumber, "at": text, "effect": text, "carried": boolean}))})},
+	"AnalyticsService_RunAnalytics":      {method: "POST", path: "/api/v1/workspaces/{workspaceId}/analytics", status: 200, request: reportQuery, reply: analyticsResult},
+	"AnalyticsService_ListReports":       {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reports", status: 200, reply: object(map[string]shape{"reports": arrayOf(*reportSummary)})},
+	"AnalyticsService_CreateReport":      {method: "POST", path: "/api/v1/workspaces/{workspaceId}/reports", status: 201, request: object(map[string]shape{"name": text, "presentation": reportPresentation, "query": *reportQuery}), reply: reportSummary},
+	"AnalyticsService_GetReport":         {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reports/{reportId}", status: 200, reply: object(map[string]shape{"report": *reportSummary, "query": *reportQuery, "result": *analyticsResult})},
+	"AnalyticsService_DeleteReport":      {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/reports/{reportId}", status: 204},
 	"ProgressService_GetProjectProgress": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/progress", status: 200, reply: itemProgress},
 	"CycleService_ListCycles":            {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles", status: 200, reply: new(arrayOf(*cycleView))},
 	"CycleService_CreateCycle": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles", status: 201, reply: cycleView,
@@ -2307,6 +2313,11 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "CycleService_AddCycleItems", request{token: owner, params: januaryID}, 400, "VALIDATION_FAILED", "itemIds")
 	c.ok(t, "CycleService_StartCycle", request{token: owner, params: januaryID})
 	c.ok(t, "AnalyticsService_RunAnalytics", request{token: owner, params: workspaceID, body: `{"projectId":"` + januaryID[1] + `","cycleId":"` + januaryID[2] + `","measure":"burndown"}`})
+	savedReport, _ := c.ok(t, "AnalyticsService_CreateReport", request{token: owner, params: workspaceID, body: `{"name":"Volume","presentation":"number","query":{"measure":"count","groupBy":"status"}}`})
+	c.ok(t, "AnalyticsService_ListReports", request{token: owner, params: workspaceID})
+	reportID := append(slices.Clone(workspaceID), field(t, savedReport, "id"))
+	c.ok(t, "AnalyticsService_GetReport", request{token: owner, params: reportID})
+	c.ok(t, "AnalyticsService_DeleteReport", request{token: owner, params: reportID})
 	c.fail(t, "AnalyticsService_RunAnalytics", request{token: owner, params: workspaceID, body: `{"measure":"unknown"}`}, 400, "VALIDATION_FAILED", "measure")
 	c.fail(t, "CycleService_StartCycle", request{token: owner, params: januaryID}, 409, "CYCLE_NOT_PLANNED")
 	c.fail(t, "CycleService_DeleteCycle", request{token: owner, params: januaryID}, 409, "CYCLE_NOT_PLANNED")

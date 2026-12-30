@@ -197,7 +197,7 @@ func testOwnerPreview(t *testing.T, a identityAdmin) {
 }
 
 func testPreviewAuthority(t *testing.T, a identityAdmin) {
-	s := a.newTeam(t, "asking")
+	s := a.newTeam(t, "preview-authority")
 	project := a.state.InsertScope(t, s.w.ID, s.w.ID, "project", false)
 	sibling := a.state.InsertScope(t, s.w.ID, s.w.ID, "project", false)
 	manager := s.role(t, "Manager", all("membership.assign_roles")...)

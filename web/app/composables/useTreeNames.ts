@@ -20,7 +20,7 @@ export function useTreeNames(): TreeNames {
   const { tree: openTree } = useWorkspaceTree();
 
   function nameEntry(entry: TreeEntry): string {
-    return entry.isPathOnly ? messages.value.kinds[entry.kind] : entry.name;
+    return entry.name ?? messages.value.kinds[entry.kind];
   }
 
   function namePlace(tree: WorkspaceTree, entry: TreeEntry): string {
@@ -33,7 +33,7 @@ export function useTreeNames(): TreeNames {
     nameScope({ kind, id }) {
       if (!openTree.value) return messages.value.unnamed[kind];
       const entry = openTree.value.find(id);
-      if (!entry || entry.isPathOnly) return messages.value.closed[kind];
+      if (!entry?.name) return messages.value.closed[kind];
       return namePlace(openTree.value, entry);
     },
     nameDestination(tree, destination) {

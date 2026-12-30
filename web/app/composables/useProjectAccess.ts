@@ -30,7 +30,8 @@ export function useProjectAccess(
     () => {
       if (!project.value || !tree.value) return undefined;
       const entry = tree.value.find(project.value.id);
-      return entry?.isPathOnly === false ? entry.updatedAt : "closed";
+      if (!entry) return "closed";
+      return entry.isPathOnly ? "path" : entry.updatedAt;
     },
     (revision) => {
       if (revision && revision !== project.value?.updatedAt) check();

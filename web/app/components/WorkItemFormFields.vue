@@ -25,6 +25,7 @@ const entered = defineModel<Partial<NewWorkItem>>("entered", { required: true })
 const { $api } = useNuxtApp();
 const messages = useMessages(workItemMessages);
 const { describeApiError } = useApiErrorMessages();
+const describeMissingFields = useMissingFieldTexts();
 
 const { content, edits, isEdited, discard } = useRebasedEdit(() =>
   startWorkItem(props.form, props.given),
@@ -160,27 +161,13 @@ const problem = computed(() => {
   }
   if (rejectedFields(error.value).includes("parentId")) return parentGone;
   const isExplainedBeside = isExplained.value || customFieldKeys.value.length > 0;
-  return describeMissingFields() ?? (isExplainedBeside ? undefined : describeApiError(error.value));
+  const missing = describeMissingFields(error.value, props.form, customFieldKeys.value);
+  return missing ?? (isExplainedBeside ? undefined : describeApiError(error.value));
 });
 
 const customFields = computed(() =>
   props.form.fields.map(toFormField).filter(({ field }) => canSet(toCustomFieldPath(field.key))),
 );
-
-/** The list can require custom fields that the user may not fill in, or not even view. */
-function describeMissingFields(): string | undefined {
-  const { requiredFields, hiddenFields } = messages.value.create;
-  const isAnyHidden =
-    rejectedFields(error.value).includes("customFields") ||
-    customFieldKeys.value.some((key) => !props.form.fields.some(({ field }) => field.key === key));
-  if (isAnyHidden) return hiddenFields;
-  const missing = props.form.fields.filter(
-    ({ field }) =>
-      customFieldKeys.value.includes(field.key) && !canSet(toCustomFieldPath(field.key)),
-  );
-  if (missing.length === 0) return undefined;
-  return requiredFields(missing.map(({ field }) => field.name).join(", "));
-}
 
 const statuses = computed(() => nameChoices(props.form.statuses));
 const types = computed(() => nameChoices(props.form.types));

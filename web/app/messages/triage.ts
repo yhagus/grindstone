@@ -181,10 +181,8 @@ export const triageMessages = defineMessages({
       accepted: (actor: string) => `${actor} accepted the request`,
     },
     refused: {
-      changed:
-        "Somebody changed this request in the meantime. Load the page again, then try again.",
-      destination:
-        "The list for which this request was meant is not available. Choose another one.",
+      changed: (status: string) =>
+        `Somebody changed this request in the meantime, so nothing was changed now. Its status is now ${status}.`,
     },
   },
   id: {
@@ -335,9 +333,8 @@ export const triageMessages = defineMessages({
       accepted: (actor) => `${actor} menerima permintaan`,
     },
     refused: {
-      changed:
-        "Seseorang mengubah permintaan ini sementara itu. Muat ulang halaman, lalu coba lagi.",
-      destination: "Daftar tujuan permintaan ini tidak tersedia. Pilih daftar lain.",
+      changed: (status) =>
+        `Seseorang mengubah permintaan ini sementara itu, jadi tidak ada yang diubah sekarang. Statusnya sekarang ${status}.`,
     },
   },
 });

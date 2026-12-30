@@ -64,6 +64,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterWorkItemTypeServiceHTTPServer(srv, services.WorkItemTypes)
 	workspacev1.RegisterWorkItemPriorityServiceHTTPServer(srv, services.WorkItemPriorities)
 	workspacev1.RegisterEstimationScaleServiceHTTPServer(srv, services.EstimationScales)
+	workspacev1.RegisterAnalyticsServiceHTTPServer(srv, services.Analytics)
 	workspacev1.RegisterProgressServiceHTTPServer(srv, services.Progress)
 	workspacev1.RegisterCycleServiceHTTPServer(srv, services.Cycles)
 	workspacev1.RegisterModuleServiceHTTPServer(srv, services.Modules)

@@ -73,7 +73,7 @@ func (f Favorite) openTo(member favoriteAccess) bool {
 	switch f.Type {
 	case FavoriteDestination:
 		switch f.ID {
-		case "home", "inbox", "my-work", "work-items", "projects", "timesheets", "members", "access", "trash":
+		case "home", "inbox", "my-work", "work-items", "projects", "timesheets", "analytics", "members", "access", "trash":
 			return true
 		case "roles":
 			return state.readsRoles(userID)

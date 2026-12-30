@@ -57,6 +57,10 @@
       "description": "StorageService tells Administrators how the object storage of the installation is doing."
     },
     {
+      "name": "AnalyticsService",
+      "description": "AnalyticsService evaluates a report for the caller in a single read snapshot."
+    },
+    {
       "name": "CustomFieldService",
       "description": "CustomFieldService shows and changes the custom fields that a workspace defines."
     },
@@ -2145,6 +2149,46 @@
         ],
         "tags": [
           "WorkspaceService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/analytics": {
+      "post": {
+        "description": "Calculates burndown, burnup, scope_changes, velocity or throughput for a started cycle. Provide projectId and cycleId. The dates are inclusive in the viewer's time zone, up to 366 days. Each point comes with the work items behind it. Closed cycles use the effects at closure. Only records and filter fields visible to the caller count.",
+        "operationId": "AnalyticsService_RunAnalytics",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AnalyticsResult"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AnalyticsServiceRunAnalyticsBody"
+            }
+          }
+        ],
+        "tags": [
+          "AnalyticsService"
         ]
       }
     },
@@ -17380,6 +17424,58 @@
     }
   },
   "definitions": {
+    "AnalyticsResultPoint": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "label",
+        "segment",
+        "value"
+      ]
+    },
+    "AnalyticsServiceRunAnalyticsBody": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "cycleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "from": {
+          "type": "string",
+          "description": "Inclusive dates in the viewer's time zone."
+        },
+        "to": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression"
+        }
+      },
+      "required": [
+        "measure"
+      ]
+    },
     "ApprovalPolicyMaterialField": {
       "type": "object",
       "properties": {
@@ -22122,26 +22218,6 @@
         "time"
       ]
     },
-    "TimesheetRow": {
-      "type": "object",
-      "properties": {
-        "person": {
-          "$ref": "#/definitions/v1WorkItemViewPerson",
-          "description": "Absent for deleted accounts, which share a row in each project."
-        },
-        "project": {
-          "$ref": "#/definitions/v1TimesheetProject"
-        },
-        "time": {
-          "$ref": "#/definitions/v1WorkedTime"
-        }
-      },
-      "description": "Row is the time of one person in one project.",
-      "required": [
-        "project",
-        "time"
-      ]
-    },
     "TimesheetServiceCreateTimesheetExportBody": {
       "type": "object",
       "properties": {
@@ -24519,6 +24595,115 @@
         "registrationMode",
         "approvedDomains",
         "localSignInEnabled"
+      ]
+    },
+    "v1AnalyticsResult": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "total": {
+          "type": "number",
+          "format": "double"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/AnalyticsResultPoint"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AnalyticsResultRow"
+          }
+        },
+        "filterFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Field keys available for this selection under the caller's current grants."
+        },
+        "groupFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "measure",
+        "unit",
+        "from",
+        "to",
+        "closed",
+        "total",
+        "points",
+        "rows",
+        "filterFields",
+        "groupFields"
+      ]
+    },
+    "v1AnalyticsResultRow": {
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        },
+        "at": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "carried": {
+          "type": "boolean"
+        }
+      },
+      "description": "A contribution to the point with this label and segment.",
+      "required": [
+        "itemId",
+        "key",
+        "title",
+        "label",
+        "segment",
+        "value",
+        "at",
+        "effect",
+        "carried"
       ]
     },
     "v1ApprovalPolicy": {
@@ -32575,7 +32760,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/TimesheetRow"
+            "$ref": "#/definitions/v1TimesheetRow"
           },
           "description": "By person and project."
         },
@@ -32748,6 +32933,26 @@
       "required": [
         "id",
         "name"
+      ]
+    },
+    "v1TimesheetRow": {
+      "type": "object",
+      "properties": {
+        "person": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent for deleted accounts, which share a row in each project."
+        },
+        "project": {
+          "$ref": "#/definitions/v1TimesheetProject"
+        },
+        "time": {
+          "$ref": "#/definitions/v1WorkedTime"
+        }
+      },
+      "description": "Row is the time of one person in one project.",
+      "required": [
+        "project",
+        "time"
       ]
     },
     "v1TokenPair": {

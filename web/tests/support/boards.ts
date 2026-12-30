@@ -90,6 +90,9 @@ function isInMiddle(shown: Element): boolean {
  * the Board has scrolled the column to the middle.
  */
 export async function dragByTouch(page: Page, title: string, column: string): Promise<void> {
+  // A card takes the finger once it knows where it can go, and then has the button for its moves.
+  const move = cardOf(page, title).getByRole("button", { name: /^(Move|Pindahkan) / });
+  await expect(move).toBeVisible();
   await cardOf(page, title).scrollIntoViewIfNeeded();
   const start = await centerOf(cardOf(page, title));
   const width = page.viewportSize()?.width ?? 0;

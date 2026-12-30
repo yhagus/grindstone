@@ -13,6 +13,12 @@ type Schemas = components["schemas"];
 type Workspace = Schemas["v1WorkspaceView"];
 type PageView = Schemas["v1PageView"];
 
+/** A PNG image of one pixel. */
+const IMAGE = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 const SETTINGS_URL = `${apiUrl}/api/v1/settings/public-sharing`;
 
 /** Turns public sharing on or off as the administrator. Only specs in `tests/public-sharing` may do this. */
@@ -26,6 +32,28 @@ export async function setPublicSharing(
   });
 }
 
+/** How many publications the installation has. Other specs leave theirs behind. */
+export async function countPublications(request: APIRequestContext): Promise<number> {
+  return asAdministrator(request, async (headers) => {
+    const settings = await request.get(SETTINGS_URL, { headers });
+    expect(settings.status()).toBe(200);
+    const { publicationCount }: Schemas["v1PublicSharing"] = await settings.json();
+    return publicationCount;
+  });
+}
+
+/** The least distance in pixels between what a dialog says about itself and what follows. */
+const LEAST_DIALOG_GAP = 16;
+
+/** Expects that the first heading in `dialog` keeps its distance from the description above it. */
+export async function expectSpaceBelowDescription(dialog: Locator): Promise<void> {
+  const description = await dialog.locator("[data-slot=dialog-description]").boundingBox();
+  const heading = await dialog.getByRole("heading", { level: 3 }).first().boundingBox();
+  if (!description || !heading) throw new Error("The dialog has no description or no heading.");
+  const gap = heading.y - (description.y + description.height);
+  expect(gap).toBeGreaterThanOrEqual(LEAST_DIALOG_GAP);
+}
+
 /** A page that names what its readers must not learn, in the project of a workspace with a member. */
 export interface PublishingPlace {
   workspace: Workspace;
@@ -33,7 +61,7 @@ export interface PublishingPlace {
   /** Somebody with the role Member, which does not let them publish. */
   member: Account;
   projectId: string;
-  /** "Release notes", which shows notes.txt. It also has salaries.txt, which is not in its text. */
+  /** "Release notes", which shows notes.txt and the image plan.png. It also has salaries.txt, which is not in its text. */
   page: PageView;
   /** "Launch budget", below that page. */
   subpage: PageView;
@@ -58,10 +86,15 @@ export async function createPublishingPlace(request: APIRequestContext): Promise
       expect(creation.status(), await creation.text()).toBe(201);
       return creation.json();
     }
-    async function attach(pageId: string, name: string, content: string): Promise<string> {
+    async function attach(
+      pageId: string,
+      name: string,
+      content: string | Buffer,
+      contentType = "text/plain",
+    ): Promise<string> {
       const link = await create<Schemas["v1AttachmentUpload"]>(`pages/${pageId}/attachments`, {
         name,
-        contentType: "text/plain",
+        contentType,
         sizeBytes: content.length,
       });
       const transfer = await request.put(link.url, { headers: link.headers, data: content });
@@ -83,9 +116,11 @@ export async function createPublishingPlace(request: APIRequestContext): Promise
     });
     const notesId = await attach(page.id, "notes.txt", "Shown to everybody");
     await attach(page.id, "salaries.txt", "Shown to nobody");
+    const imageId = await attach(page.id, "plan.png", IMAGE, "image/png");
     const html = [
       `<p>Version two is ready. See <span data-page-id="${subpage.id}">x</span>.</p>`,
       `<div data-page-file data-attachment="${notesId}"></div>`,
+      `<div data-page-image data-attachment="${imageId}" data-alt="Plan of the release"></div>`,
     ].join("");
     return { workspace, owner, member, projectId, page, subpage, html };
   });
@@ -161,10 +196,15 @@ export const PUBLICATION_LANGUAGES = [
     save: "Save changes",
     turnedOn: "Public sharing is on.",
     turnedOff: "Public sharing is off.",
-    opensNone: "No link opens when you turn it on, because nothing is published.",
-    opensOne: "Turning it on opens 1 link that is published already.",
-    closesOne:
-      "Turning it off closes 1 open link at once. Nothing is withdrawn, so turning it on again opens them again.",
+    opens: (count: number) =>
+      [
+        "No link opens when you turn it on, because nothing is published.",
+        "Turning it on opens 1 link that is published already.",
+      ][count] ?? `Turning it on opens ${count} links that are published already.`,
+    closes: (count: number) =>
+      count === 1
+        ? "Turning it off closes 1 open link at once. Nothing is withdrawn, so turning it on again opens them again."
+        : `Turning it off closes ${count} open links at once. Nothing is withdrawn, so turning it on again opens them again.`,
     membersOnly: "Only members of this workspace who may open this page can read it.",
     switchedOff:
       "Public sharing is turned off for this installation. Only an administrator can turn it on.",
@@ -199,11 +239,12 @@ export const PUBLICATION_LANGUAGES = [
     save: "Simpan perubahan",
     turnedOn: "Berbagi ke publik aktif.",
     turnedOff: "Berbagi ke publik nonaktif.",
-    opensNone:
-      "Tidak ada tautan yang terbuka jika Anda mengaktifkannya, karena belum ada yang diterbitkan.",
-    opensOne: "Mengaktifkannya membuka 1 tautan yang sudah diterbitkan.",
-    closesOne:
-      "Menonaktifkannya langsung menutup 1 tautan yang terbuka. Tidak ada yang ditarik, jadi tautan itu terbuka lagi jika Anda mengaktifkannya kembali.",
+    opens: (count: number) =>
+      count === 0
+        ? "Tidak ada tautan yang terbuka jika Anda mengaktifkannya, karena belum ada yang diterbitkan."
+        : `Mengaktifkannya membuka ${count} tautan yang sudah diterbitkan.`,
+    closes: (count: number) =>
+      `Menonaktifkannya langsung menutup ${count} tautan yang terbuka. Tidak ada yang ditarik, jadi tautan itu terbuka lagi jika Anda mengaktifkannya kembali.`,
     membersOnly:
       "Hanya anggota ruang kerja ini yang boleh membuka halaman ini yang dapat membacanya.",
     switchedOff:

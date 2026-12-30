@@ -60,6 +60,22 @@ export async function saveNavigation(
   });
 }
 
+/** The background of the page in each theme. */
+const BACKGROUNDS = { light: "rgb(255, 255, 255)", dark: "rgb(17, 17, 17)" };
+
+/** Gives every page that `page` opens from now on this theme, as visitors choose it for their device. */
+export async function setDeviceTheme(page: Page, theme: "light" | "dark"): Promise<void> {
+  await page.addInitScript((chosen) => {
+    localStorage.setItem("preferences", JSON.stringify({ theme: chosen }));
+  }, theme);
+}
+
+/** Expects that the open page has the theme. Without this, a measured contrast can be that of another one. */
+export async function expectTheme(page: Page, theme: "light" | "dark"): Promise<void> {
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+  await expect(page.locator("body")).toHaveCSS("background-color", BACKGROUNDS[theme]);
+}
+
 /** Opens the preferences from the menu of the signed-in user, in either language. */
 export async function openPreferences(page: Page): Promise<Locator> {
   await openUserMenu(page);

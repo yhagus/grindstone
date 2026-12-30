@@ -60,6 +60,9 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       "approval.request": "Request approvals",
       "automation.view": "See automation rules",
       "automation.manage": "Manage automation rules",
+      "intake.view": "Review intake requests",
+      "intake.submit": "Submit intake requests",
+      "intake.manage": "Manage intake forms",
       "trash.purge": "Delete permanently from the Trash",
     },
     groups: {
@@ -81,6 +84,7 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       workflow: "Workflows",
       approval: "Approvals",
       automation: "Automation",
+      intake: "Intake",
       trash: "Trash",
     },
     conditions: {
@@ -139,6 +143,9 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       "approval.request": "Meminta persetujuan",
       "automation.view": "Melihat aturan otomatisasi",
       "automation.manage": "Mengelola aturan otomatisasi",
+      "intake.view": "Meninjau permintaan masuk",
+      "intake.submit": "Mengirim permintaan masuk",
+      "intake.manage": "Mengelola formulir permintaan",
       "trash.purge": "Menghapus permanen dari Sampah",
     },
     groups: {
@@ -160,6 +167,7 @@ export const workspacePermissionMessages = defineMessages<PermissionMessages>({
       workflow: "Alur kerja",
       approval: "Persetujuan",
       automation: "Otomatisasi",
+      intake: "Permintaan masuk",
       trash: "Sampah",
     },
     conditions: {

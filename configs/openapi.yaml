@@ -92,6 +92,47 @@ openapiOptions:
           seconds at most, and a transfer that started by then may finish, also after the page is withdrawn. Answers 404 NOT_FOUND for
           any other file and as the reading of the page does, and fails with 503 SERVICE_UNAVAILABLE without object storage, while
           that does not answer and when it lacks the bytes.
+    - method: api.public.v1.PublicIntakeService.ReadPublicIntakeForm
+      option:
+        security: *public
+        description: >-
+          Shows a published intake form to whoever has the token of its link: its name, its description, the questions that it asks now and
+          whether requests have files. It names neither the project nor the list for which requests are meant, nor the custom fields behind the
+          questions. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn or closed form, one that takes no requests, and while public
+          sharing is off. Replies are never stored.
+    - method: api.public.v1.PublicIntakeService.SubmitPublicIntakeForm
+      option:
+        security: *public
+        description: >-
+          Makes an anonymous request through the form. Its answer is a receipt: nothing leads to the request afterwards. A second call with the
+          requestKey changes nothing and answers with the receipt of the first request, whatever else it says. With withAttachments the request waits, and
+          draftToken is the secret with which the files are sent and the request is finished; after 24 hours without that it is deleted. Answers 404 NOT_FOUND as the reading does,
+          also when the link closed after the form was read, and stores nothing then. Fails with 400 VALIDATION_FAILED on
+          answers.<question ID> and withAttachments as a request of a member does, with 409 INTAKE_ATTACHMENT_REQUIRED without withAttachments for a form that requires a file,
+          with 503 SERVICE_UNAVAILABLE for files without object storage, and with 429 RATE_LIMITED when the address or the form
+          took too many requests. A body can have 1 MiB, and a larger one fails with 400 BAD_REQUEST.
+    - method: api.public.v1.PublicIntakeService.CreatePublicIntakeUpload
+      option:
+        security: *public
+        description: >-
+          Reserves room for a file of the request with the draftToken, and answers with a link that takes its bytes from the browser in one PUT request. Then
+          confirm the upload. A request has 10 files at most, with those on their way. Answers 404 NOT_FOUND as the reading does, for an unknown draftToken and once the request is
+          submitted. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE, with 409 ATTACHMENT_LIMIT, with 409 ATTACHMENT_QUOTA_EXCEEDED also when anonymous
+          requests fill a quarter of the storage of the workspace, and with 503 SERVICE_UNAVAILABLE without object storage.
+    - method: api.public.v1.PublicIntakeService.ConfirmPublicIntakeUpload
+      option:
+        security: *public
+        description: >-
+          Completes an upload, after which the file belongs to the request. A repetition answers the same. Nobody without an account can read the file again. Answers 404
+          NOT_FOUND as the upload does, and for an id that is not of the request. Fails with 409 ATTACHMENT_NOT_UPLOADED, ATTACHMENT_MISMATCH or
+          ATTACHMENT_EXPIRED, and with 503 SERVICE_UNAVAILABLE without object storage and while that does not answer.
+    - method: api.public.v1.PublicIntakeService.FinishPublicIntakeRequest
+      option:
+        security: *public
+        description: >-
+          Submits a request that waited for its files, with those that are confirmed, and spends its draftToken. A repetition with the
+          requestKey answers the same. Answers 404 NOT_FOUND as the reading does and for a draftToken that is not of the request, and fails with 409 INTAKE_ATTACHMENT_REQUIRED while a form
+          that requires a file has none.
     - method: api.public.v1.PublicViewService.ReadPublicView
       option:
         security: *public
@@ -1808,6 +1849,21 @@ openapiOptions:
         description: >-
           Lets the form take requests again. One that is not archived stays as it is. Needs intake.manage in the project. Fails with
           409 INTAKE_FORM_CHANGED when the form changed after the edit started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.IntakeFormService.PublishIntakeForm
+      option:
+        description: >-
+          Lets everybody who has the link read the form and send requests through it without an account. Needs intake.publish in the project, besides
+          one of intake.submit, intake.view and intake.manage. A form that is open already keeps its link, and one whose link was closed gets
+          a new one. Fails with 409 PROJECT_ARCHIVED, INTAKE_FORM_ARCHIVED or INTAKE_DESTINATION_UNAVAILABLE for a form that takes no requests, and
+          with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off.
+    - method: api.workspace.v1.IntakeFormService.WithdrawIntakeForm
+      option:
+        description: >-
+          Ends the link for good. Publishing the form again makes another one. The requests that came through it stay, and members go on using the form. Works also while
+          public sharing is off and for an archived form or project, and changes nothing for a form that is not published. Needs intake.publish or intake.manage in the project.
+    - method: api.workspace.v1.IntakeFormService.ListIntakeFormPublications
+      option:
+        description: Lists who published and withdrew the form and when, the latest first. Needs what reading the form needs.
     - method: api.workspace.v1.IntakeRequestService.CreateIntakeRequest
       option:
         description: >-
@@ -2438,6 +2494,32 @@ openapiOptions:
       option: {jsonSchema: {required: [token, attachmentId]}}
     - message: api.public.v1.CreatePublicPageDownloadLinkResponse
       option: {jsonSchema: {required: [url, expiresAt]}}
+    - message: api.public.v1.ReadPublicIntakeFormRequest
+      option: {jsonSchema: {required: [token]}}
+    - message: api.public.v1.ReadPublicIntakeFormResponse
+      option: {jsonSchema: {required: [name, description, questions, attachments]}}
+    - message: api.public.v1.ReadPublicIntakeFormResponse.Question
+      option: {jsonSchema: {required: [id, type, label, help, isRequired, options, defaultValue]}}
+    - message: api.public.v1.ReadPublicIntakeFormResponse.Option
+      option: {jsonSchema: {required: [id, name, color]}}
+    - message: api.public.v1.ReadPublicIntakeFormResponse.FileLimits
+      option: {jsonSchema: {required: [maxFiles, maxFileBytes, allowedTypes]}}
+    - message: api.public.v1.SubmitPublicIntakeFormRequest
+      option: {jsonSchema: {required: [token, requestKey, title]}}
+    - message: api.public.v1.SubmitPublicIntakeFormResponse
+      option: {jsonSchema: {required: [isSubmitted]}}
+    - message: api.public.v1.CreatePublicIntakeUploadRequest
+      option: {jsonSchema: {required: [token, draftToken, name, contentType, sizeBytes]}}
+    - message: api.public.v1.CreatePublicIntakeUploadResponse
+      option: {jsonSchema: {required: [id, url, headers, linkExpiresAt, expiresAt]}}
+    - message: api.public.v1.ConfirmPublicIntakeUploadRequest
+      option: {jsonSchema: {required: [token, draftToken, id]}}
+    - message: api.public.v1.ConfirmPublicIntakeUploadResponse
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.public.v1.FinishPublicIntakeRequestRequest
+      option: {jsonSchema: {required: [token, requestKey, draftToken]}}
+    - message: api.public.v1.FinishPublicIntakeRequestResponse
+      option: {jsonSchema: {required: [isSubmitted]}}
     - message: api.public.v1.ReadPublicViewRequest
       option: {jsonSchema: {required: [token]}}
     - message: api.public.v1.ReadPublicViewResponse
@@ -2599,7 +2681,7 @@ openapiOptions:
     - message: api.workspace.v1.WorkItemView.Cycle
       option: {jsonSchema: {required: [id, name, state]}}
     - message: api.workspace.v1.IntakeFormView
-      option: {jsonSchema: {required: [id, name, description, questions, attachments, isOpen, createdAt, updatedAt]}}
+      option: {jsonSchema: {required: [id, name, description, questions, attachments, isOpen, createdAt, updatedAt, publication]}}
     - message: api.workspace.v1.IntakeDestination
       option: {jsonSchema: {required: [name]}}
     - message: api.workspace.v1.IntakeQuestionView
@@ -2615,13 +2697,13 @@ openapiOptions:
     - message: api.workspace.v1.UnarchiveIntakeFormRequest
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.IntakeRequestSummary
-      option: {jsonSchema: {required: [id, projectId, title, form, status, updatedAt]}}
+      option: {jsonSchema: {required: [id, projectId, title, form, status, updatedAt, isAnonymous]}}
     - message: api.workspace.v1.IntakeRequestSummary.Form
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.IntakeRequestSummary.Person
       option: {jsonSchema: {required: [id, name]}}
     - message: api.workspace.v1.IntakeRequestView
-      option: {jsonSchema: {required: [id, projectId, title, form, answers, attachments, status, updatedAt, nextStatuses, canReply]}}
+      option: {jsonSchema: {required: [id, projectId, title, form, answers, attachments, status, updatedAt, nextStatuses, canReply, isAnonymous]}}
     - message: api.workspace.v1.IntakeRequestSummary.Status
       option: {jsonSchema: {required: [id, kind, name, color]}}
     - message: api.workspace.v1.IntakeRequestView.Item
@@ -3384,7 +3466,7 @@ openapiOptions:
       option: &workspacePermission
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
-          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, intake.view, intake.submit, intake.manage, intake.triage, automation.view, automation.manage, page.view, page.create,
+          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, intake.view, intake.submit, intake.manage, intake.triage, intake.publish, automation.view, automation.manage, page.view, page.create,
           page.comment, page.edit, page.share, page.delete, page.publish, view.publish,
           comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, timesheet.export, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
@@ -3696,7 +3778,7 @@ openapiOptions:
     - field: api.workspace.v1.PublicationState.is_published
       option: {description: "Whether somebody published it and nobody withdrew it since. The link can be closed all the same."}
     - field: api.workspace.v1.PublicationState.is_open
-      option: {description: "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left, and a view when somebody changed what readers get who may not publish it, or when a private project or restricted folder decides about it that did not at the publication. Publishing it again gives it a new link."}
+      option: {description: "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left, and a view when somebody changed what readers get who may not publish it, or when a private project or restricted folder decides about it that did not at the publication. A published form is closed for the same two reasons, and while it takes no requests. Publishing it again gives it a new link."}
     - field: api.workspace.v1.PublicationState.can_publish
       option: {description: "Whether the caller has the right to publish it. It does not tell whether public sharing is on."}
     - field: api.workspace.v1.PublicationState.can_withdraw
@@ -3706,7 +3788,7 @@ openapiOptions:
     - field: api.workspace.v1.PublicationState.published_by
       option: {description: "Absent unless it is published, and once the account is deleted."}
     - field: api.workspace.v1.PublicationState.token
-      option: {description: "The secret that the public link has to carry. Whoever has it can read what is published. Absent unless canWithdraw is true."}
+      option: {description: "The secret that the public link has to carry. Whoever has it can read what is published, and send requests through a form. Absent unless canWithdraw is true."}
     - field: api.workspace.v1.PublicationEntry.action
       option: {enum: [published, withdrawn]}
     - field: api.workspace.v1.PublicationEntry.by
@@ -4302,11 +4384,19 @@ openapiOptions:
     - field: api.workspace.v1.IntakeRequestView.submitted_at
       option: {description: "Absent while the request waits for its files, which only its author sees."}
     - field: api.workspace.v1.IntakeRequestSummary.submitted_by
-      option: {description: Absent once the account is deleted.}
+      option: {description: "Absent for an anonymous request, and once the account is deleted."}
+    - field: api.workspace.v1.IntakeRequestSummary.is_anonymous
+      option: &isAnonymous {description: Whether somebody without an account made the request through a published form. Nobody can ask them anything.}
+    - field: api.workspace.v1.IntakeRequestView.is_anonymous
+      option: *isAnonymous
+    - field: api.workspace.v1.ListIntakeRequestsRequest.query
+      option: {description: "Keeps the requests with this text anywhere in the title, in upper or lower case. Empty for all."}
+    - field: api.workspace.v1.IntakeFormView.publication
+      option: {description: Who can send requests through the form without an account.}
     - field: api.workspace.v1.IntakeRequestSummary.destination
       option: {description: "The list for which the request was made, with its name then. Absent for a caller who does not reach its place, and without an id once it is purged."}
     - field: api.workspace.v1.IntakeRequestView.submitted_by
-      option: {description: Absent once the account is deleted.}
+      option: {description: "Absent for an anonymous request, and once the account is deleted."}
     - field: api.workspace.v1.IntakeRequestView.destination
       option: {description: "The list for which the request was made, with its name then. Absent for a caller who does not reach its place, and without an id once it is purged."}
     - field: api.workspace.v1.ListIntakeRequestsRequest.mine
@@ -4368,6 +4458,50 @@ openapiOptions:
           reviewer and expired the one at its time. reopened is the return of a duplicate or rejected request, and moved any other
           change.
         enum: [moved, asked, answered, snoozed, resumed, expired, marked_duplicate, rejected, reopened, accepted]
+    - field: api.public.v1.ReadPublicIntakeFormRequest.token
+      option: *publicToken
+    - field: api.public.v1.SubmitPublicIntakeFormRequest.token
+      option: *publicToken
+    - field: api.public.v1.CreatePublicIntakeUploadRequest.token
+      option: *publicToken
+    - field: api.public.v1.ConfirmPublicIntakeUploadRequest.token
+      option: *publicToken
+    - field: api.public.v1.FinishPublicIntakeRequestRequest.token
+      option: *publicToken
+    - field: api.public.v1.CreatePublicIntakeUploadRequest.draft_token
+      option: &draftToken {description: "The draftToken of the request, which SubmitPublicIntakeForm answered with. Whoever has it and the token of the link can send files and finish the request."}
+    - field: api.public.v1.ConfirmPublicIntakeUploadRequest.draft_token
+      option: *draftToken
+    - field: api.public.v1.FinishPublicIntakeRequestRequest.draft_token
+      option: *draftToken
+    - field: api.public.v1.SubmitPublicIntakeFormResponse.draft_token
+      option: {description: "The secret for the files of the request. Absent once the request is submitted, which spends it."}
+    - field: api.public.v1.SubmitPublicIntakeFormResponse.is_submitted
+      option: {description: "Whether the request arrived. False while it waits for its files."}
+    - field: api.public.v1.FinishPublicIntakeRequestResponse.is_submitted
+      option: {description: Always true.}
+    - field: api.public.v1.ReadPublicIntakeFormResponse.attachments
+      option: *attachmentRule
+    - field: api.public.v1.ReadPublicIntakeFormResponse.file_limits
+      option: {description: "What each file has to respect. Absent for a form without files, and while the installation takes none."}
+    - field: api.public.v1.ReadPublicIntakeFormResponse.FileLimits.max_file_bytes
+      option: {type: [INTEGER], format: int64}
+    - field: api.public.v1.ReadPublicIntakeFormResponse.Question.type
+      option: *askedType
+    - field: api.public.v1.ReadPublicIntakeFormResponse.Question.default_value
+      option: *fieldValue
+    - field: api.public.v1.ReadPublicIntakeFormResponse.Question.options
+      option: {description: The choices of a select or multi_select in their order. Empty for another type.}
+    - field: api.public.v1.SubmitPublicIntakeFormRequest.request_key
+      option: {description: "A UUID that the client makes up at random for the request and repeats with every retry. Until the request is submitted, it leads to its draftToken together with the token of the link.", format: uuid}
+    - field: api.public.v1.FinishPublicIntakeRequestRequest.request_key
+      option: {description: The requestKey of the request., format: uuid}
+    - field: api.public.v1.SubmitPublicIntakeFormRequest.answers
+      option: {description: "Values by the ID of the question, in the form of its defaultValue. null is no answer, and a question that is left out gets its default."}
+    - field: api.public.v1.SubmitPublicIntakeFormRequest.with_attachments
+      option: {description: "Whether files follow. The request then waits for them until it is finished. Defaults to false."}
+    - field: api.public.v1.CreatePublicIntakeUploadRequest.size_bytes
+      option: {type: [INTEGER], format: int64}
     - field: api.workspace.v1.ListIntakeRequestsRequest.page
       option: {description: Page number from 1. Defaults to 1.}
     - field: api.workspace.v1.ListIntakeRequestsRequest.limit
@@ -6906,6 +7040,34 @@ openapiOptions:
     - field: api.workspace.v1.UnarchiveIntakeFormRequest.project_id
       option: *uuid
     - field: api.workspace.v1.UnarchiveIntakeFormRequest.form_id
+      option: *uuid
+    - field: api.workspace.v1.PublishIntakeFormRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PublishIntakeFormRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.PublishIntakeFormRequest.form_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawIntakeFormRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawIntakeFormRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawIntakeFormRequest.form_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeFormPublicationsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeFormPublicationsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeFormPublicationsRequest.form_id
+      option: *uuid
+    - field: api.public.v1.ReadPublicIntakeFormResponse.Question.id
+      option: *uuid
+    - field: api.public.v1.ReadPublicIntakeFormResponse.Option.id
+      option: *uuid
+    - field: api.public.v1.CreatePublicIntakeUploadResponse.id
+      option: *uuid
+    - field: api.public.v1.ConfirmPublicIntakeUploadRequest.id
+      option: *uuid
+    - field: api.public.v1.ConfirmPublicIntakeUploadResponse.id
       option: *uuid
     - field: api.workspace.v1.CreateIntakeRequestRequest.workspace_id
       option: *uuid

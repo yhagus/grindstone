@@ -144,7 +144,8 @@ func (patch IntakeFormPatch) describe(details map[string]any) {
 
 // Update applies patch to the form with id. Requests that are there stay as they are. It returns
 // IntakeFormArchived, IntakeFormChanged when the form is no longer as the patch started from, and
-// what Create does about the values. A new destination has to have the fields of all questions.
+// what Create does about the values. A new destination has to have the fields of all questions. republishForm
+// says what becomes of the link to a published form.
 func (uc IntakeFormUsecase) Update(ctx context.Context, actor Actor, workspaceID, projectID, id string, patch IntakeFormPatch) (_ ReachedIntakeForm, err error) {
 	patch.ListID = lowered(patch.ListID)
 	event := intakeFormEvent(AuditIntakeFormUpdate, workspaceID, projectID, id)
@@ -165,8 +166,17 @@ func (uc IntakeFormUsecase) Update(ctx context.Context, actor Actor, workspaceID
 		if err := patch.apply(ctx, w, actor, p, &f); err != nil {
 			return err
 		}
+		published, err := w.Publications(ctx, p.WorkspaceID, FormPublication, []string{f.ID})
+		if err != nil {
+			return err
+		}
 		if err := w.UpdateIntakeForm(ctx, f); err != nil {
 			return err
+		}
+		if former, is := published[f.ID]; is {
+			if err := republishForm(ctx, w, actor, f, former); err != nil {
+				return err
+			}
 		}
 		saved, err = readIntakeForm(ctx, w, actor, p.WorkspaceID, p.ID, f.ID)
 		return err

@@ -19,12 +19,15 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	IntakeFormService_ListIntakeForms_FullMethodName     = "/api.workspace.v1.IntakeFormService/ListIntakeForms"
-	IntakeFormService_CreateIntakeForm_FullMethodName    = "/api.workspace.v1.IntakeFormService/CreateIntakeForm"
-	IntakeFormService_GetIntakeForm_FullMethodName       = "/api.workspace.v1.IntakeFormService/GetIntakeForm"
-	IntakeFormService_UpdateIntakeForm_FullMethodName    = "/api.workspace.v1.IntakeFormService/UpdateIntakeForm"
-	IntakeFormService_ArchiveIntakeForm_FullMethodName   = "/api.workspace.v1.IntakeFormService/ArchiveIntakeForm"
-	IntakeFormService_UnarchiveIntakeForm_FullMethodName = "/api.workspace.v1.IntakeFormService/UnarchiveIntakeForm"
+	IntakeFormService_ListIntakeForms_FullMethodName            = "/api.workspace.v1.IntakeFormService/ListIntakeForms"
+	IntakeFormService_CreateIntakeForm_FullMethodName           = "/api.workspace.v1.IntakeFormService/CreateIntakeForm"
+	IntakeFormService_GetIntakeForm_FullMethodName              = "/api.workspace.v1.IntakeFormService/GetIntakeForm"
+	IntakeFormService_UpdateIntakeForm_FullMethodName           = "/api.workspace.v1.IntakeFormService/UpdateIntakeForm"
+	IntakeFormService_ArchiveIntakeForm_FullMethodName          = "/api.workspace.v1.IntakeFormService/ArchiveIntakeForm"
+	IntakeFormService_UnarchiveIntakeForm_FullMethodName        = "/api.workspace.v1.IntakeFormService/UnarchiveIntakeForm"
+	IntakeFormService_PublishIntakeForm_FullMethodName          = "/api.workspace.v1.IntakeFormService/PublishIntakeForm"
+	IntakeFormService_WithdrawIntakeForm_FullMethodName         = "/api.workspace.v1.IntakeFormService/WithdrawIntakeForm"
+	IntakeFormService_ListIntakeFormPublications_FullMethodName = "/api.workspace.v1.IntakeFormService/ListIntakeFormPublications"
 )
 
 // IntakeFormServiceClient is the client API for IntakeFormService service.
@@ -39,6 +42,9 @@ type IntakeFormServiceClient interface {
 	UpdateIntakeForm(ctx context.Context, in *UpdateIntakeFormRequest, opts ...grpc.CallOption) (*IntakeFormView, error)
 	ArchiveIntakeForm(ctx context.Context, in *ArchiveIntakeFormRequest, opts ...grpc.CallOption) (*IntakeFormView, error)
 	UnarchiveIntakeForm(ctx context.Context, in *UnarchiveIntakeFormRequest, opts ...grpc.CallOption) (*IntakeFormView, error)
+	PublishIntakeForm(ctx context.Context, in *PublishIntakeFormRequest, opts ...grpc.CallOption) (*IntakeFormView, error)
+	WithdrawIntakeForm(ctx context.Context, in *WithdrawIntakeFormRequest, opts ...grpc.CallOption) (*IntakeFormView, error)
+	ListIntakeFormPublications(ctx context.Context, in *ListIntakeFormPublicationsRequest, opts ...grpc.CallOption) (*ListIntakeFormPublicationsResponse, error)
 }
 
 type intakeFormServiceClient struct {
@@ -109,6 +115,36 @@ func (c *intakeFormServiceClient) UnarchiveIntakeForm(ctx context.Context, in *U
 	return out, nil
 }
 
+func (c *intakeFormServiceClient) PublishIntakeForm(ctx context.Context, in *PublishIntakeFormRequest, opts ...grpc.CallOption) (*IntakeFormView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(IntakeFormView)
+	err := c.cc.Invoke(ctx, IntakeFormService_PublishIntakeForm_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *intakeFormServiceClient) WithdrawIntakeForm(ctx context.Context, in *WithdrawIntakeFormRequest, opts ...grpc.CallOption) (*IntakeFormView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(IntakeFormView)
+	err := c.cc.Invoke(ctx, IntakeFormService_WithdrawIntakeForm_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *intakeFormServiceClient) ListIntakeFormPublications(ctx context.Context, in *ListIntakeFormPublicationsRequest, opts ...grpc.CallOption) (*ListIntakeFormPublicationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListIntakeFormPublicationsResponse)
+	err := c.cc.Invoke(ctx, IntakeFormService_ListIntakeFormPublications_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IntakeFormServiceServer is the server API for IntakeFormService service.
 // All implementations must embed UnimplementedIntakeFormServiceServer
 // for forward compatibility.
@@ -121,6 +157,9 @@ type IntakeFormServiceServer interface {
 	UpdateIntakeForm(context.Context, *UpdateIntakeFormRequest) (*IntakeFormView, error)
 	ArchiveIntakeForm(context.Context, *ArchiveIntakeFormRequest) (*IntakeFormView, error)
 	UnarchiveIntakeForm(context.Context, *UnarchiveIntakeFormRequest) (*IntakeFormView, error)
+	PublishIntakeForm(context.Context, *PublishIntakeFormRequest) (*IntakeFormView, error)
+	WithdrawIntakeForm(context.Context, *WithdrawIntakeFormRequest) (*IntakeFormView, error)
+	ListIntakeFormPublications(context.Context, *ListIntakeFormPublicationsRequest) (*ListIntakeFormPublicationsResponse, error)
 	mustEmbedUnimplementedIntakeFormServiceServer()
 }
 
@@ -148,6 +187,15 @@ func (UnimplementedIntakeFormServiceServer) ArchiveIntakeForm(context.Context, *
 }
 func (UnimplementedIntakeFormServiceServer) UnarchiveIntakeForm(context.Context, *UnarchiveIntakeFormRequest) (*IntakeFormView, error) {
 	return nil, status.Error(codes.Unimplemented, "method UnarchiveIntakeForm not implemented")
+}
+func (UnimplementedIntakeFormServiceServer) PublishIntakeForm(context.Context, *PublishIntakeFormRequest) (*IntakeFormView, error) {
+	return nil, status.Error(codes.Unimplemented, "method PublishIntakeForm not implemented")
+}
+func (UnimplementedIntakeFormServiceServer) WithdrawIntakeForm(context.Context, *WithdrawIntakeFormRequest) (*IntakeFormView, error) {
+	return nil, status.Error(codes.Unimplemented, "method WithdrawIntakeForm not implemented")
+}
+func (UnimplementedIntakeFormServiceServer) ListIntakeFormPublications(context.Context, *ListIntakeFormPublicationsRequest) (*ListIntakeFormPublicationsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListIntakeFormPublications not implemented")
 }
 func (UnimplementedIntakeFormServiceServer) mustEmbedUnimplementedIntakeFormServiceServer() {}
 func (UnimplementedIntakeFormServiceServer) testEmbeddedByValue()                           {}
@@ -278,6 +326,60 @@ func _IntakeFormService_UnarchiveIntakeForm_Handler(srv interface{}, ctx context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IntakeFormService_PublishIntakeForm_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishIntakeFormRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntakeFormServiceServer).PublishIntakeForm(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntakeFormService_PublishIntakeForm_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntakeFormServiceServer).PublishIntakeForm(ctx, req.(*PublishIntakeFormRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntakeFormService_WithdrawIntakeForm_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WithdrawIntakeFormRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntakeFormServiceServer).WithdrawIntakeForm(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntakeFormService_WithdrawIntakeForm_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntakeFormServiceServer).WithdrawIntakeForm(ctx, req.(*WithdrawIntakeFormRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntakeFormService_ListIntakeFormPublications_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListIntakeFormPublicationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntakeFormServiceServer).ListIntakeFormPublications(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntakeFormService_ListIntakeFormPublications_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntakeFormServiceServer).ListIntakeFormPublications(ctx, req.(*ListIntakeFormPublicationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IntakeFormService_ServiceDesc is the grpc.ServiceDesc for IntakeFormService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -308,6 +410,18 @@ var IntakeFormService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UnarchiveIntakeForm",
 			Handler:    _IntakeFormService_UnarchiveIntakeForm_Handler,
+		},
+		{
+			MethodName: "PublishIntakeForm",
+			Handler:    _IntakeFormService_PublishIntakeForm_Handler,
+		},
+		{
+			MethodName: "WithdrawIntakeForm",
+			Handler:    _IntakeFormService_WithdrawIntakeForm_Handler,
+		},
+		{
+			MethodName: "ListIntakeFormPublications",
+			Handler:    _IntakeFormService_ListIntakeFormPublications_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

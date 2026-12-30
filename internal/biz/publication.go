@@ -16,6 +16,8 @@ const (
 	PagePublication PublicationKind = "page"
 	// ViewPublication is the publication of one saved view, whatever its layout is.
 	ViewPublication PublicationKind = "view"
+	// FormPublication is the publication of one intake form, through which readers also send requests.
+	FormPublication PublicationKind = "intake_form"
 )
 
 // PublishedResource names something that members can publish.
@@ -35,8 +37,8 @@ type Publication struct {
 	// out of the log and of the audit trail.
 	Token string
 	// AudienceID is what decided at that moment who may open the resource. For a page it is the one of its
-	// PageAudience, and for a view the nearest private project or restricted folder. It is empty when
-	// the roles above did.
+	// PageAudience, for a view the nearest private project or restricted folder, and for a form its project
+	// while that is private. It is empty when the roles above did.
 	AudienceID string
 	// View is what somebody with the right to publish let the public see of a view. It is nil for anything
 	// else and once the publication is withdrawn. The data package compares it in Holds.
@@ -47,8 +49,8 @@ type Publication struct {
 	// WithdrawnAt is nil while the publication is there.
 	WithdrawnAt *time.Time
 	// Holds reports whether the resource can still be read through the publication, apart from
-	// public sharing. A resource in the Trash cannot, and neither can a view that somebody changed
-	// who may not publish it.
+	// public sharing. A resource in the Trash cannot, and neither can a view or a form that somebody changed
+	// who may not publish it, or a form that takes no requests.
 	Holds bool
 }
 
@@ -215,4 +217,31 @@ func requirePublic(ctx context.Context, r publicReader, kind PublicationKind, to
 		return Publication{}, NotFound
 	}
 	return r.PublicationWithToken(ctx, kind, token)
+}
+
+// publicLocker keeps the two gates of a publication as they are while somebody without an account changes something.
+type publicLocker interface {
+	publicReader
+	// LockPublicSharing keeps the switch of the installation as it is until the transaction ends.
+	LockPublicSharing(ctx context.Context) error
+	// LockPublicWorkspace locks the workspace with id, which is that of a publication. It returns NotFound when it is
+	// gone.
+	LockPublicWorkspace(ctx context.Context, id string) error
+}
+
+// lockPublic is requirePublic for a change, and takes the place of LockForChange. A withdrawal, an edit of the resource and
+// the end of public sharing take effect wholly before the change or after it, so none of them has happened when it is stored.
+func lockPublic(ctx context.Context, w publicLocker, kind PublicationKind, token string) (Publication, error) {
+	if err := w.LockPublicSharing(ctx); err != nil {
+		return Publication{}, err
+	}
+	// Nobody without a link that works holds up the workspace.
+	p, err := requirePublic(ctx, w, kind, token)
+	if err != nil {
+		return Publication{}, err
+	}
+	if err := w.LockPublicWorkspace(ctx, p.WorkspaceID); err != nil {
+		return Publication{}, err
+	}
+	return requirePublic(ctx, w, kind, token)
 }

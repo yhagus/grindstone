@@ -173,6 +173,8 @@ const (
 	AuditSavedViewDelete             AuditAction = "saved_view.delete"
 	AuditSavedViewPublish            AuditAction = "saved_view.publish"
 	AuditSavedViewWithdraw           AuditAction = "saved_view.withdraw"
+	AuditIntakeFormPublish           AuditAction = "intake_form.publish"
+	AuditIntakeFormWithdraw          AuditAction = "intake_form.withdraw"
 	AuditAutomationRuleCreate        AuditAction = "automation_rule.create"
 	AuditAutomationRuleUpdate        AuditAction = "automation_rule.update"
 	AuditAutomationRuleDelete        AuditAction = "automation_rule.delete"

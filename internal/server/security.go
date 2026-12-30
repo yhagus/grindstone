@@ -62,6 +62,11 @@ var endpointLimits = map[string]func(*conf.Throttle) *conf.Limit{
 	publicv1.OperationPublicPageServiceReadPublicPage:               (*conf.Throttle).GetPublicRead,
 	publicv1.OperationPublicPageServiceCreatePublicPageDownloadLink: (*conf.Throttle).GetPublicRead,
 	publicv1.OperationPublicViewServiceReadPublicView:               (*conf.Throttle).GetPublicRead,
+	publicv1.OperationPublicIntakeServiceReadPublicIntakeForm:       (*conf.Throttle).GetPublicRead,
+	publicv1.OperationPublicIntakeServiceSubmitPublicIntakeForm:     (*conf.Throttle).GetPublicSubmit,
+	publicv1.OperationPublicIntakeServiceFinishPublicIntakeRequest:  (*conf.Throttle).GetPublicSubmit,
+	publicv1.OperationPublicIntakeServiceCreatePublicIntakeUpload:   (*conf.Throttle).GetPublicUpload,
+	publicv1.OperationPublicIntakeServiceConfirmPublicIntakeUpload:  (*conf.Throttle).GetPublicUpload,
 }
 
 // Probes stay reachable so orchestrators can observe an overloaded instance.
@@ -123,6 +128,9 @@ func (g Guard) filters() []khttp.FilterFunc {
 // publicPath leads to everything that readers without an account can open.
 const publicPath = "/api/v1/public/"
 
+// maxPublicBody is how large a request from somebody without an account can be. The answers to a form are the largest.
+const maxPublicBody = 1 << 20
+
 // headers adds the security response headers. Swagger UI needs its own
 // scripts and styles, so the documentation pages keep a default policy.
 func (g Guard) headers(next http.Handler) http.Handler {
@@ -141,6 +149,7 @@ func (g Guard) headers(next http.Handler) http.Handler {
 			// Refusals too: a page can be withdrawn at any moment, and its link belongs in no index.
 			h.Set("Cache-Control", "no-store")
 			h.Set("X-Robots-Tag", "noindex")
+			r.Body = http.MaxBytesReader(w, r.Body, maxPublicBody)
 		}
 		if g.HSTS {
 			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")

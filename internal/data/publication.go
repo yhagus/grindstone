@@ -6,9 +6,17 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"grindstone/internal/biz"
 )
+
+// publishedFormShape is what the public sees of the intake form "form" and where its requests go. A form that says anything else than
+// at its publication is not what somebody with the right to publish let out.
+const publishedFormShape = `jsonb_build_object('name', form.name, 'description', form.description, 'list', form.list_id, 'attachments', form.attachments, 'questions',
+	(SELECT jsonb_agg(jsonb_build_object('id', question.id, 'field', question.field_id, 'type', question.type, 'config', question.config, 'label', question.label, 'help', question.help,
+			'required', question.is_required, 'default', question.default_value) ORDER BY question.position)
+		FROM intake_questions AS question WHERE question.form_id = form.id))`
 
 // publishedKinds has, for each kind of resource, its column in publications and the condition under which a
 // link still leads to it. The condition is about a row of publications that is not withdrawn. Every
@@ -21,6 +29,9 @@ import (
 // A saved view has to be shared, out of the Trash with its place, and still find and show what was published, whoever
 // changed it. Its options only say how to draw that. Where a private project or restricted folder decides who may
 // open its place, that has to be the same one as at the publication, as for a page.
+//
+// An intake form has to take requests, as biz.ReachedIntakeForm says with Open, and to be what was published. Where its
+// project is private, it has to have been that at the publication.
 var publishedKinds = map[biz.PublicationKind]struct{ column, holds string }{
 	biz.PagePublication: {"page_id", `EXISTS (SELECT FROM pages LEFT JOIN pages AS audience ON audience.id = pages.audience_id
 		WHERE pages.id = publications.page_id AND pages.deletion_id IS NULL AND (audience.id IS NULL OR audience.id = publications.audience_id
@@ -35,6 +46,11 @@ var publishedKinds = map[biz.PublicationKind]struct{ column, holds string }{
 					SELECT outer_scope.id, outer_scope.parent_id, outer_scope.restricted FROM access_scopes AS outer_scope
 					JOIN above ON outer_scope.id = above.parent_id WHERE NOT above.restricted
 				) SELECT FROM above WHERE above.restricted AND above.id IS DISTINCT FROM publications.audience_id))`},
+	biz.FormPublication: {"form_id", `EXISTS (SELECT FROM intake_forms AS form JOIN projects AS project ON project.id = form.project_id JOIN access_scopes AS scope ON scope.id = project.id
+		JOIN project_nodes AS list ON list.id = form.list_id JOIN access_scopes AS place ON place.id = COALESCE(list.parent_id, list.project_id)
+		WHERE form.id = publications.form_id AND form.archived_at IS NULL AND project.archived_at IS NULL AND project.deletion_id IS NULL
+			AND list.deletion_id IS NULL AND NOT place.trashed AND (NOT scope.restricted OR scope.id = publications.audience_id)
+			AND ` + publishedFormShape + ` = publications.form_shape)`},
 }
 
 // publication is a row of publications without its resource, whose column depends on the kind.
@@ -185,10 +201,23 @@ func (w workspaceWriter) InsertPublication(ctx context.Context, p biz.Publicatio
 		}
 		row["view_layout"], row["view_definition"] = p.View.Layout, string(definition)
 	}
+	if p.Of.Kind == biz.FormPublication {
+		row["form_shape"] = shapeOfForm(p)
+	}
 	if err := w.tx.WithContext(ctx).Table("publications").Create(row).Error; err != nil {
 		return err
 	}
 	return w.notePublication(ctx, p.Of)
+}
+
+// shapeOfForm reads the publishedFormShape of the form that p publishes.
+func shapeOfForm(p biz.Publication) clause.Expr {
+	return gorm.Expr("(SELECT "+publishedFormShape+" FROM intake_forms AS form WHERE form.id = ?)", p.Of.ID)
+}
+
+// AcceptPublishedForm implements biz.IntakeFormWriter. The change of the form announces itself.
+func (w workspaceWriter) AcceptPublishedForm(ctx context.Context, p biz.Publication) error {
+	return w.tx.WithContext(ctx).Table("publications").Where("id = ?", p.ID).UpdateColumn("form_shape", shapeOfForm(p)).Error
 }
 
 // AcceptPublishedShape implements biz.SavedViewWriter. The change of the view announces itself.
@@ -204,7 +233,7 @@ func (w workspaceWriter) AcceptPublishedShape(ctx context.Context, p biz.Publica
 // WithdrawPublication implements biz.PageWriter and biz.SavedViewWriter.
 func (w workspaceWriter) WithdrawPublication(ctx context.Context, p biz.Publication) error {
 	err := w.tx.WithContext(ctx).Table("publications").Where("id = ?", p.ID).
-		UpdateColumns(map[string]any{"token": nil, "view_layout": nil, "view_definition": nil, "withdrawn_by": p.WithdrawnBy.ID, "withdrawn_at": p.WithdrawnAt}).Error
+		UpdateColumns(map[string]any{"token": nil, "view_layout": nil, "view_definition": nil, "form_shape": nil, "withdrawn_by": p.WithdrawnBy.ID, "withdrawn_at": p.WithdrawnAt}).Error
 	if err != nil {
 		return err
 	}
@@ -213,9 +242,32 @@ func (w workspaceWriter) WithdrawPublication(ctx context.Context, p biz.Publicat
 
 // notePublication names what the transaction publishes or withdraws, because its viewers see that.
 func (w workspaceWriter) notePublication(ctx context.Context, of biz.PublishedResource) error {
-	if of.Kind == biz.ViewPublication {
+	switch of.Kind {
+	case biz.ViewPublication:
 		return noteSharedView(w.tx.WithContext(ctx), of.ID)
+	case biz.FormPublication:
+		// Like any other change of a form, in the workspace that the transaction locked.
+		recordOf(w.tx).wide = true
+	case biz.PagePublication:
+		recordOf(w.tx).notePages(of.ID)
 	}
-	recordOf(w.tx).notePages(of.ID)
 	return nil
+}
+
+// PublicationWithToken implements biz.publicLocker for a transaction, where it sees what the locks waited for.
+func (w workspaceWriter) PublicationWithToken(ctx context.Context, kind biz.PublicationKind, token string) (biz.Publication, error) {
+	return (&Store{db: w.tx}).PublicationWithToken(ctx, kind, token)
+}
+
+// LockPublicSharing locks the settings, which come before anything else in the order of lockSettings.
+func (w workspaceWriter) LockPublicSharing(ctx context.Context) error {
+	return lockSettings(w.tx.WithContext(ctx), "SHARE")
+}
+
+func (w workspaceWriter) LockPublicWorkspace(ctx context.Context, id string) error {
+	found, err := lockWorkspace(w.tx.WithContext(ctx), id)
+	if err == nil && !found {
+		return biz.NotFound
+	}
+	return err
 }

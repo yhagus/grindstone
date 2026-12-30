@@ -19,6 +19,8 @@ type intakeRequest struct {
 	Attachments                                     biz.AttachmentRule
 	SubmittedBy                                     *string
 	RequestKey                                      string
+	IsAnonymous                                     bool
+	DraftToken                                      *string
 	CreatedAt                                       time.Time
 	SubmittedAt                                     *time.Time
 	Status                                          biz.TriageKind
@@ -52,7 +54,7 @@ func (row foundIntakeRequest) entity() (biz.IntakeRequest, error) {
 	r := row.Request
 	q := biz.IntakeRequest{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, Title: r.Title, Form: biz.NamedReference{ID: r.FormID, Name: r.FormName},
 		Destination: biz.NamedReference{ID: valueOf(r.ListID), Name: r.ListName}, DestinationScopeID: row.ScopeID, Attachments: r.Attachments,
-		SubmittedBy: biz.NamedReference{ID: valueOf(r.SubmittedBy), Name: valueOf(row.SubmitterName)}, CreatedAt: r.CreatedAt, SubmittedAt: r.SubmittedAt,
+		SubmittedBy: biz.NamedReference{ID: valueOf(r.SubmittedBy), Name: valueOf(row.SubmitterName)}, Anonymous: r.IsAnonymous, DraftToken: valueOf(r.DraftToken), CreatedAt: r.CreatedAt, SubmittedAt: r.SubmittedAt,
 		Status: biz.TriageStatus{ID: row.StatusID, WorkspaceID: r.WorkspaceID, Kind: r.Status, Name: row.StatusName, Color: row.StatusColor}, UpdatedAt: r.UpdatedAt, SnoozedUntil: r.SnoozedUntil,
 		DuplicateRequestID: valueOf(r.DuplicateRequestID), DuplicateItemID: valueOf(r.DuplicateItemID), WorkItemID: valueOf(r.WorkItemID)}
 	for _, a := range r.Answers {
@@ -130,6 +132,9 @@ func (s *Store) IntakeRequests(ctx context.Context, workspaceID, projectID strin
 		if len(q.Statuses) > 0 {
 			query = query.Where("request.status IN ?", q.Statuses)
 		}
+		if q.Title != "" {
+			query = query.Where("request.title ILIKE ?", likePattern(q.Title))
+		}
 		return query
 	}
 	var total int64
@@ -137,7 +142,7 @@ func (s *Store) IntakeRequests(ctx context.Context, workspaceID, projectID strin
 		return nil, 0, err
 	}
 	found, err := findIntakeRequests(matching().Order("request.submitted_at DESC, request.created_at DESC, request.id DESC").Limit(q.Limit).Offset(q.Offset),
-		"request.id, request.workspace_id, request.project_id, request.form_id, request.form_name, request.list_id, request.list_name, request.title, request.attachments, request.submitted_by, request.created_at, request.submitted_at, request.status, request.updated_at, request.snoozed_until")
+		"request.id, request.workspace_id, request.project_id, request.form_id, request.form_name, request.list_id, request.list_name, request.title, request.attachments, request.submitted_by, request.is_anonymous, request.created_at, request.submitted_at, request.status, request.updated_at, request.snoozed_until")
 	return found, int(total), err
 }
 
@@ -177,12 +182,12 @@ func (w workspaceWriter) InsertIntakeRequest(ctx context.Context, q biz.IntakeRe
 	}
 	return tx.Create(&intakeRequest{ID: q.ID, WorkspaceID: q.WorkspaceID, ProjectID: q.ProjectID, FormID: q.Form.ID, FormName: q.Form.Name, ListID: nullable(q.Destination.ID),
 		ListName: q.Destination.Name, ListScopeID: q.DestinationScopeID, Title: q.Title, Answers: answers, Attachments: q.Attachments, SubmittedBy: nullable(q.SubmittedBy.ID),
-		RequestKey: key, CreatedAt: q.CreatedAt, SubmittedAt: q.SubmittedAt, Status: q.Status.Kind, UpdatedAt: q.UpdatedAt}).Error
+		RequestKey: key, IsAnonymous: q.Anonymous, DraftToken: nullable(q.DraftToken), CreatedAt: q.CreatedAt, SubmittedAt: q.SubmittedAt, Status: q.Status.Kind, UpdatedAt: q.UpdatedAt}).Error
 }
 
 func (w workspaceWriter) SubmitIntakeRequest(ctx context.Context, q biz.IntakeRequest, at time.Time) error {
 	tx := w.tx.WithContext(ctx)
-	stored := tx.Model(&intakeRequest{}).Where("workspace_id = ? AND id = ? AND submitted_at IS NULL", q.WorkspaceID, q.ID).UpdateColumns(map[string]any{"submitted_at": at, "updated_at": nextUpdate()})
+	stored := tx.Model(&intakeRequest{}).Where("workspace_id = ? AND id = ? AND submitted_at IS NULL", q.WorkspaceID, q.ID).UpdateColumns(map[string]any{"submitted_at": at, "draft_token": nil, "updated_at": nextUpdate()})
 	if stored.Error != nil {
 		return stored.Error
 	}
@@ -191,6 +196,48 @@ func (w workspaceWriter) SubmitIntakeRequest(ctx context.Context, q biz.IntakeRe
 	}
 	recordOf(tx).noteWide(q.WorkspaceID)
 	return nil
+}
+
+// WithPublicIntakeSnapshot implements biz.PublicIntakeRepo.
+func (s *Store) WithPublicIntakeSnapshot(ctx context.Context, fn func(biz.PublicIntakeSnapshot) error) error {
+	return s.WithAccessSnapshot(ctx, func(_ *gorm.DB, snapshot *Store) error { return fn(snapshot) })
+}
+
+// WithPublicIntakeTransaction implements biz.PublicIntakeRepo.
+func (s *Store) WithPublicIntakeTransaction(ctx context.Context, fn func(biz.PublicIntakeWriter) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(workspaceWriter{tx}) })
+}
+
+// anonymousRequest returns the anonymous request through the form for which the condition on "request" holds, or
+// NotFound.
+func (s *Store) anonymousRequest(ctx context.Context, workspaceID, formID, condition, value string) (biz.IntakeRequest, error) {
+	found, err := findIntakeRequests(intakeRequests(s.db.WithContext(ctx), workspaceID).Where("request.is_anonymous AND request.form_id = ?", formID).Where(condition, value), "request.*")
+	if err != nil {
+		return biz.IntakeRequest{}, err
+	}
+	if len(found) == 0 {
+		return biz.IntakeRequest{}, biz.NotFound
+	}
+	return found[0], nil
+}
+
+// DraftIntakeRequest implements biz.AttachmentSnapshot.
+func (s *Store) DraftIntakeRequest(ctx context.Context, workspaceID, formID, token string) (biz.IntakeRequest, error) {
+	return s.anonymousRequest(ctx, workspaceID, formID, "request.draft_token = ?", token)
+}
+
+func (w workspaceWriter) DraftIntakeRequest(ctx context.Context, workspaceID, formID, token string) (biz.IntakeRequest, error) {
+	return (&Store{db: w.tx}).DraftIntakeRequest(ctx, workspaceID, formID, token)
+}
+
+func (w workspaceWriter) AnonymousIntakeRequest(ctx context.Context, workspaceID, formID, key string) (biz.IntakeRequest, error) {
+	return (&Store{db: w.tx}).anonymousRequest(ctx, workspaceID, formID, "request.request_key = ?", key)
+}
+
+func (w workspaceWriter) CountAnonymousRequests(ctx context.Context, formID string, since time.Time) (int, error) {
+	var taken int64
+	err := w.tx.WithContext(ctx).Model(&intakeRequest{}).Where("form_id = ? AND is_anonymous AND created_at > ?", formID, since).Count(&taken).Error
+	return int(taken), err
 }
 
 // DeleteUnsubmittedIntakeRequests implements biz.FileCleanupRepo.

@@ -48,10 +48,6 @@ func (uc IntakeRequestUsecase) Create(ctx context.Context, actor Actor, workspac
 			uc.Audit.Result(ctx, event, err)
 		}
 	}()
-	id, err := uuid.NewV7()
-	if err != nil {
-		return ReachedIntakeRequest{}, err
-	}
 	err = uc.Repo.WithIntakeRequestTransaction(ctx, func(w IntakeRequestWriter) error {
 		workspace, err := LockForChange(ctx, w, actor, workspaceID)
 		if err != nil {
@@ -71,10 +67,8 @@ func (uc IntakeRequestUsecase) Create(ctx context.Context, actor Actor, workspac
 		if err != nil {
 			return err
 		}
-		q.ID, q.CreatedAt = id.String(), time.Now().UTC().Truncate(time.Microsecond)
-		q.UpdatedAt = q.CreatedAt
-		if !n.WithAttachments {
-			q.SubmittedAt = &q.CreatedAt
+		if err := q.begin(n.WithAttachments); err != nil {
+			return err
 		}
 		if err := w.InsertIntakeRequest(ctx, q, n.Key); err != nil {
 			return err
@@ -102,18 +96,18 @@ func (uc IntakeRequestUsecase) compose(ctx context.Context, r intakeQueueReader,
 	if err != nil {
 		return IntakeRequest{}, err
 	}
-	if err := p.requireActive(); err != nil {
-		return IntakeRequest{}, err
-	}
-	if err := f.requireUnarchived(); err != nil {
-		return IntakeRequest{}, err
-	}
-	d, err := findIntakeDestination(ctx, r, p, f.ListID)
+	q, err := composeIntakeRequest(ctx, r, p, f, n, uc.TakesFiles)
+	q.SubmittedBy.ID = actor.UserID
+	return q, err
+}
+
+// composeIntakeRequest returns the request that n describes through f, which is a form of p, without its author. It
+// returns what requireOpenIntake does, then RefusedAnswers, UnwantedAttachments, IntakeAttachmentRequired and, for files that the
+// installation does not take, Unavailable.
+func composeIntakeRequest(ctx context.Context, r fieldPlaceReader, p Project, f IntakeForm, n NewIntakeRequest, takesFiles bool) (IntakeRequest, error) {
+	d, err := requireOpenIntake(ctx, r, p, f, f.ListID)
 	if err != nil {
 		return IntakeRequest{}, err
-	}
-	if !d.found {
-		return IntakeRequest{}, IntakeDestinationUnavailable
 	}
 	questions, err := d.questions(ctx, f)
 	if err != nil {
@@ -123,15 +117,29 @@ func (uc IntakeRequestUsecase) compose(ctx context.Context, r intakeQueueReader,
 	if err != nil {
 		return IntakeRequest{}, err
 	}
-	q := IntakeRequest{WorkspaceID: workspaceID, ProjectID: p.ID, Title: n.Title, Form: NamedReference{f.ID, f.Name}, Destination: NamedReference{d.list.ID, d.list.Name},
-		DestinationScopeID: d.list.ScopeID(), Answers: answers, Attachments: f.Attachments, SubmittedBy: NamedReference{ID: actor.UserID}, Status: TriageStatus{Kind: TriageSubmitted}}
+	q := IntakeRequest{WorkspaceID: p.WorkspaceID, ProjectID: p.ID, Title: n.Title, Form: NamedReference{f.ID, f.Name}, Destination: NamedReference{d.list.ID, d.list.Name},
+		DestinationScopeID: d.list.ScopeID(), Answers: answers, Attachments: f.Attachments, Status: TriageStatus{Kind: TriageSubmitted}}
 	if err := q.requireFiles(n.WithAttachments); err != nil {
 		return IntakeRequest{}, err
 	}
-	if n.WithAttachments && !uc.TakesFiles {
+	if n.WithAttachments && !takesFiles {
 		return IntakeRequest{}, Unavailable
 	}
 	return q, nil
+}
+
+// begin gives q, which is new, its ID and the present moment. Without files to follow it is submitted.
+func (q *IntakeRequest) begin(withAttachments bool) error {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return err
+	}
+	q.ID, q.CreatedAt = id.String(), time.Now().UTC().Truncate(time.Microsecond)
+	q.UpdatedAt = q.CreatedAt
+	if !withAttachments {
+		q.SubmittedAt = &q.CreatedAt
+	}
+	return nil
 }
 
 // Submit hands the request with id over for review with the files that are complete. Nobody adds
@@ -160,7 +168,10 @@ func (uc IntakeRequestUsecase) Submit(ctx context.Context, actor Actor, workspac
 		}
 		event.Details["project_id"], event.Details["form_id"] = q.ProjectID, q.Form.ID
 		if repeated = q.submitted(); !repeated {
-			if err := requireSubmittable(ctx, w, actor, q); err != nil {
+			if _, err := requireIntake(ctx, w, actor, q.WorkspaceID, q.ProjectID, SubmitIntake); err != nil {
+				return err
+			}
+			if err := requireSubmittable(ctx, w, q); err != nil {
 				return err
 			}
 			if err := w.SubmitIntakeRequest(ctx, q, time.Now().UTC().Truncate(time.Microsecond)); err != nil {
@@ -176,32 +187,20 @@ func (uc IntakeRequestUsecase) Submit(ctx context.Context, actor Actor, workspac
 	return saved, nil
 }
 
-// requireSubmittable returns what Submit says against q, which its author has not submitted.
-func requireSubmittable(ctx context.Context, w IntakeRequestWriter, actor Actor, q IntakeRequest) error {
-	if _, err := requireIntake(ctx, w, actor, q.WorkspaceID, q.ProjectID, SubmitIntake); err != nil {
-		return err
-	}
+// requireSubmittable returns what stands in the way of q, which nobody submitted: what requireOpenIntake returns, or
+// IntakeAttachmentRequired. It does not ask who submits it.
+func requireSubmittable(ctx context.Context, w IntakeRequestWriter, q IntakeRequest) error {
 	p, err := w.Project(ctx, q.WorkspaceID, q.ProjectID)
 	if err != nil {
-		return err
-	}
-	if err := p.requireActive(); err != nil {
 		return err
 	}
 	f, err := w.IntakeForm(ctx, q.WorkspaceID, q.ProjectID, q.Form.ID)
 	if err != nil {
 		return err
 	}
-	if err := f.requireUnarchived(); err != nil {
-		return err
-	}
 	// The answers are for the list that the form had then.
-	d, err := findIntakeDestination(ctx, w, p, q.Destination.ID)
-	if err != nil {
+	if _, err := requireOpenIntake(ctx, w, p, f, q.Destination.ID); err != nil {
 		return err
-	}
-	if !d.found {
-		return IntakeDestinationUnavailable
 	}
 	if q.Attachments != RequiredAttachments {
 		return nil

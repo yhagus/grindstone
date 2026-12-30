@@ -27,6 +27,8 @@ export const apiErrorMessages = defineMessages({
       "Nothing was changed. At this place, the owner of the page, or of one that goes along, could no longer open it. Choose another place, or ask the owner to do it.",
     publicSharingDisabled:
       "Nothing was published, because public sharing is turned off for this installation. Only an administrator can turn it on.",
+    viewNotPublishable:
+      "Nothing was published, because this view uses something that readers must not learn. Go back to see what to change.",
     notFound: "This no longer exists. Reload the page to see what is there now.",
     unexpected: "Something went wrong on the server. Try again later.",
     invalidEmail: "Enter a valid email address, such as name@example.com.",
@@ -59,6 +61,8 @@ export const apiErrorMessages = defineMessages({
       "Tidak ada yang diubah. Di tempat ini, pemilik halaman itu, atau pemilik halaman yang ikut serta, tidak lagi dapat membukanya. Pilih tempat lain, atau minta pemiliknya melakukannya.",
     publicSharingDisabled:
       "Tidak ada yang diterbitkan, karena berbagi ke publik dinonaktifkan untuk instalasi ini. Hanya administrator yang dapat mengaktifkannya.",
+    viewNotPublishable:
+      "Tidak ada yang diterbitkan, karena tampilan ini memakai sesuatu yang tidak boleh diketahui pembaca. Kembali untuk melihat apa yang harus diubah.",
     notFound: "Data ini sudah tidak ada. Muat ulang halaman untuk melihat keadaan terbaru.",
     unexpected: "Terjadi kesalahan pada server. Coba lagi nanti.",
     invalidEmail: "Masukkan alamat email yang valid, misalnya nama@example.com.",

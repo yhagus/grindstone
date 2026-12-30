@@ -89,7 +89,7 @@ const LANGUAGES = [
     arrange: "Atur tampilan",
     moveUp: (view: string) => `Naikkan ${view}`,
     dueDate: "Tenggat",
-    missing: "Item kerja tetap dalam statusnya, karena ada yang belum terisi.",
+    missing: "Item kerja tetap dalam statusnya, karena masih ada yang kurang.",
     unfinished: "Ada subitem yang belum selesai. Tetap pindahkan item kerja ke Done?",
     moveAnyway: "Tetap pindahkan",
   },

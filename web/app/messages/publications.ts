@@ -81,6 +81,31 @@ export const publicationMessages = defineMessages({
             "Who can open this page is decided by a private or restricted page above it that you cannot open. Only the owner of that page can publish.",
         },
       },
+      view: {
+        detail: "Let people without an account read the work items of this view through a link.",
+        audiences: {
+          unpublished: "Only members of this workspace who find this view can read it.",
+          open: "Everybody who has the link can read this view, without signing in.",
+          switchedOff:
+            "Only members can read this view. It is published, but its link lets nobody in while public sharing is turned off for the installation. The link works again once an administrator turns it on.",
+          closed:
+            "Only members can read this view. It is published, but its link lets nobody in: since then, somebody who may not publish it changed the view, it uses something that cannot be public, or its place was restricted. Publishing it again makes a new link.",
+        },
+        confirmPublish: {
+          title: "Publish this view?",
+          public:
+            "Everybody who has the link can read the name of the view and the work items that it finds, without signing in. The link can be passed on.",
+          lasting:
+            "Work items that the view finds later are public at once, and so is every later change to what readers see.",
+          private:
+            "Restricted places below, other views, and the keys, descriptions, comments, files and people of the work items stay private.",
+        },
+        confirmWithdraw: {
+          title: "Withdraw this view?",
+          effect:
+            "The link stops working at once, for good. Members can go on using the view. If you publish it again, it gets a new link.",
+        },
+      },
     },
     reading: {
       loading: "Loading",
@@ -98,6 +123,12 @@ export const publicationMessages = defineMessages({
         detail: "Check your connection, then try again.",
       },
       page: { label: "Text of the page", empty: "This page has no text yet." },
+      view: {
+        empty: "There are no work items here now.",
+        board: "Columns of the board",
+        table: "Work items",
+        allShown: (name: string) => (name ? `All of ${name} is shown.` : "Everything is shown."),
+      },
     },
   },
   id: {
@@ -184,6 +215,32 @@ export const publicationMessages = defineMessages({
             "Siapa yang dapat membuka halaman ini ditentukan oleh halaman pribadi atau terbatas di atasnya yang tidak dapat Anda buka. Hanya pemilik halaman itu yang dapat menerbitkan.",
         },
       },
+      view: {
+        detail: "Biarkan orang tanpa akun membaca item kerja di tampilan ini melalui tautan.",
+        audiences: {
+          unpublished:
+            "Hanya anggota ruang kerja ini yang menemukan tampilan ini yang dapat membacanya.",
+          open: "Semua orang yang memiliki tautan dapat membaca tampilan ini tanpa masuk.",
+          switchedOff:
+            "Hanya anggota yang dapat membaca tampilan ini. Tampilan ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun selama berbagi ke publik dinonaktifkan untuk instalasi. Tautan berfungsi lagi setelah administrator mengaktifkannya.",
+          closed:
+            "Hanya anggota yang dapat membaca tampilan ini. Tampilan ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun: sejak itu, seseorang yang tidak boleh menerbitkannya mengubah tampilan ini, tampilan ini memakai sesuatu yang tidak dapat menjadi publik, atau tempatnya dibatasi. Menerbitkannya lagi membuat tautan baru.",
+        },
+        confirmPublish: {
+          title: "Terbitkan tampilan ini?",
+          public:
+            "Semua orang yang memiliki tautan dapat membaca nama tampilan dan item kerja yang ditemukannya tanpa masuk. Tautan dapat diteruskan kepada orang lain.",
+          lasting:
+            "Item kerja yang ditemukan tampilan ini nanti langsung menjadi publik, begitu pula setiap perubahan berikutnya pada apa yang dilihat pembaca.",
+          private:
+            "Tempat terbatas di bawahnya, tampilan lain, serta kunci, deskripsi, komentar, berkas, dan orang pada item kerja tetap pribadi.",
+        },
+        confirmWithdraw: {
+          title: "Tarik tampilan ini?",
+          effect:
+            "Tautan langsung berhenti berfungsi untuk seterusnya. Anggota tetap dapat menggunakan tampilan ini. Jika Anda menerbitkannya lagi, tampilan ini mendapat tautan baru.",
+        },
+      },
     },
     reading: {
       loading: "Memuat",
@@ -201,6 +258,13 @@ export const publicationMessages = defineMessages({
         detail: "Periksa koneksi Anda, lalu coba lagi.",
       },
       page: { label: "Teks halaman", empty: "Halaman ini belum memiliki teks." },
+      view: {
+        empty: "Sekarang tidak ada item kerja di sini.",
+        board: "Kolom papan",
+        table: "Item kerja",
+        allShown: (name: string) =>
+          name ? `Semua dari ${name} sudah ditampilkan.` : "Semuanya sudah ditampilkan.",
+      },
     },
   },
 });

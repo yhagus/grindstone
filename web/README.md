@@ -802,10 +802,21 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 
 "Public access" in `useTreeActions()` opens `<PagePublication>` for everybody who can open the page, also from the sharing dialog. `/public/page#token=...` shows a published page to everybody with its link, signed in or not. `/admin/public-sharing` has the switch of the installation. The [API guide](../docs/api.md#public-pages) says who may publish, what closes a link and what readers get.
 
-- `<PublicationPanel>`, `<PublicationBadge>` and what they contain know nothing about pages. To publish another kind of resource, add it to `PublicationKind` in `app/utils/publications.ts` and to `kinds` in `app/messages/publications.ts`, give its four requests to `usePublication()` as `usePagePublication()` does, and say in `obstacle` why the user may not publish it.
+- `<PublicationPanel>`, `<PublicationBadge>` and what they contain know nothing about pages. To publish another kind of resource, add it to `PublicationKind` in `app/utils/publications.ts` and to `kinds` in `app/messages/publications.ts`, give its four requests to `usePublication()` as `usePagePublication()` does.
 - No message tells that an Administrator turned the switch, so `usePublication()` reads the state again on each return to the tab, and the panel when it opens.
+- `obstacles` says why the user cannot publish it, and `publishedParts` what the confirmation tells about this resource in particular.
 - A public page is outside `[workspace]`, has no `dashboard` in its `definePageMeta()`, and calls only operations below `/api/v1/public`, with `WITHOUT_SESSION`, so that a member gets what everybody else gets. `usePublicReading()` reads what the link leads to and `<PublicFrame>` shows every state around the content. All refusals look the same there. Keep it so: a reader must not learn whether something exists.
 - The token of a link stays in the fragment, where a reload finds it. Send it in the body of a request only, and keep it out of titles, keys of data, logs and storage.
+
+#### Public views
+
+"Public access" in the menu of a [saved view](#saved-views) opens `<ViewPublication>` for everybody who finds the view, except in My Work. `/public/view#token=...` shows a published view. The [API guide](../docs/api.md#public-views) says which fields are public and what closes a link.
+
+- The publication is a part of the saved view, so `publication` of `useOpenView()` needs no request of its own and follows the live messages about `views`. `closesLink` there says that the user may not publish the view and saving their changes would close its link, which `<WorkItemViewNotice>` warns about.
+- `app/utils/publicViews.ts` explains `publicationProblems` and tells in advance which columns readers see. It repeats the lists `publicFields`, `publicFieldTypes` and `publicStandardColumns` of `../internal/biz/saved_view_publication.go`, so change them together. The API alone decides what readers get.
+- `<PublicViewReading>` shows a board as columns with `<PublicViewBoard>`. The other layouts have no form for readers: `list`, `spreadsheet`, `calendar`, `gantt` and `timeline` all show their work items as the rows of `<PublicViewTable>`, with the dates as columns. The scale of a layout over time has no effect there.
+- `usePublicViewParts()` loads more of one group. When the API no longer knows the page, the whole view is read again from the start.
+- Work items have no ID and no link there. Name fields and values with `usePublicViewTexts()`, because the composables for members ask the API for the workspace.
 
 #### Page versions
 
@@ -917,7 +928,7 @@ docker run -d --name web --network web-proxy -e API_UPSTREAM=echo:8000 -p 127.0.
 pnpm test:e2e tests/proxy
 ```
 
-The specs in `tests/public-sharing` turn public sharing on and off for the whole installation, so run them alone too.
+The specs in `tests/public-sharing` turn public sharing on and off for the whole installation, so run them alone too. Their project in `playwright.config.ts` has a single worker, so the files there run one after the other.
 
 The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. Run those in `tests/last-administrator` alone too: they disable the Administrator identity of everyone but the seeded administrator. For those in `tests/local-mail`, which also cover invitations, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
 

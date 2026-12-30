@@ -21,6 +21,12 @@ interface SavedViews {
   /** Adds a personal copy, also of a view that the user may not change. */
   duplicate(viewId: string, name: string): Promise<SavedView>;
   remove(viewId: string): Promise<void>;
+  /** Lets everybody with the link read the view, and returns it. */
+  publish(viewId: string): Promise<SavedView>;
+  /** Ends the public link for good. */
+  withdraw(viewId: string): Promise<SavedView>;
+  /** Who published and withdrew the view, the latest first. */
+  listPublications(viewId: string): Promise<PublicationEntry[]>;
   /**
    * Puts every answer into the order of `ids`, which is not saved yet. An answer from before that would undo
    * what the user did. `undefined` ends this.
@@ -81,6 +87,14 @@ export function useSavedViews(workspaceId: string, place: QueryPlace): SavedView
       const removed = { path: { workspaceId, viewId } };
       await unwrap($api.DELETE(`${path}/{viewId}`, { params: removed }));
     },
+    publish: (viewId) =>
+      unwrap($api.POST(`${path}/{viewId}/publish`, { params: { path: { workspaceId, viewId } } })),
+    withdraw: (viewId) =>
+      unwrap($api.POST(`${path}/{viewId}/withdraw`, { params: { path: { workspaceId, viewId } } })),
+    listPublications: (viewId) =>
+      unwrap(
+        $api.GET(`${path}/{viewId}/publications`, { params: { path: { workspaceId, viewId } } }),
+      ),
     holdOrder(ids) {
       heldOrder = ids;
     },

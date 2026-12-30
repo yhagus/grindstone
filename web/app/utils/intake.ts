@@ -301,6 +301,16 @@ export function completeAnswers(
   );
 }
 
+/**
+ * Whether the user has something to do with the forms themselves. The right to publish them alone does not lead to any,
+ * because it needs another one of the intake.
+ */
+export function mayOpenIntakeForms(permissions: readonly string[]): boolean {
+  if (permissions.includes("intake.manage")) return true;
+  const mayFindForms = permissions.includes("intake.view") || permissions.includes("intake.submit");
+  return mayFindForms && permissions.includes("intake.publish");
+}
+
 /** The address of the intake of a project. */
 export function toIntakePath(slug: string, project: AddressedProject): string {
   return `${toProjectPath(slug, project)}/intake`;

@@ -4,7 +4,6 @@ export const publicationMessages = defineMessages({
     action: "Public access",
     title: (name: string) => `Public access to ${name}`,
     loading: "Loading who can read this",
-    audience: "Who can read it now",
     statuses: {
       unpublished: "Only members",
       open: "Public",
@@ -35,7 +34,6 @@ export const publicationMessages = defineMessages({
       switchedOff:
         "Public sharing is turned off for this installation. Only an administrator can turn it on.",
     },
-    donePublish: "It is published. Everybody with the link can read it now.",
     doneWithdraw: "It is withdrawn. The link does not work any more.",
     forbidden: "Nothing was changed, because you no longer have the right to do this.",
     history: {
@@ -49,6 +47,8 @@ export const publicationMessages = defineMessages({
     kinds: {
       page: {
         detail: "Let people without an account read this page through a link.",
+        audience: "Who can read it now",
+        donePublish: "It is published. Everybody with the link can read it now.",
         audiences: {
           unpublished: "Only members of this workspace who may open this page can read it.",
           open: "Everybody who has the link can read this page, without signing in.",
@@ -83,6 +83,8 @@ export const publicationMessages = defineMessages({
       },
       view: {
         detail: "Let people without an account read the work items of this view through a link.",
+        audience: "Who can read it now",
+        donePublish: "It is published. Everybody with the link can read it now.",
         audiences: {
           unpublished: "Only members of this workspace who find this view can read it.",
           open: "Everybody who has the link can read this view, without signing in.",
@@ -104,6 +106,33 @@ export const publicationMessages = defineMessages({
           title: "Withdraw this view?",
           effect:
             "The link stops working at once, for good. Members can go on using the view. If you publish it again, it gets a new link.",
+        },
+      },
+      form: {
+        detail: "Let people without an account send requests with this form through a link.",
+        audience: "Who can use it now",
+        donePublish: "It is published. Everybody with the link can send a request now.",
+        audiences: {
+          unpublished:
+            "Only members of this workspace who may submit requests in this project can use this form.",
+          open: "Everybody who has the link can send a request with this form, without signing in.",
+          switchedOff:
+            "Only members can use this form. It is published, but its link lets nobody in while public sharing is turned off for the installation. The link works again once an administrator turns it on.",
+          closed:
+            "The public cannot use this form. It is published, but its link lets nobody in: since then, the form or its project was archived, its list is no longer available, the project was made private, or somebody who may not publish the form changed it. The link works again once that is undone. Publishing it again makes a new link.",
+        },
+        confirmPublish: {
+          title: "Publish this form?",
+          public:
+            "Everybody who has the link can send a request, without signing in. The link can be passed on.",
+          lasting: "Every change that a publisher makes to the form later is public at once.",
+          private:
+            "The project, the list and all requests stay private. Nobody can open their request again, so you cannot reply to them here. Ask for an address in a question if you need one.",
+        },
+        confirmWithdraw: {
+          title: "Withdraw this form?",
+          effect:
+            "The link stops working at once, for good, also for people who are filling in the form. Requests that arrived stay, and members can go on using the form. If you publish it again, it gets a new link.",
         },
       },
     },
@@ -135,7 +164,6 @@ export const publicationMessages = defineMessages({
     action: "Akses publik",
     title: (name: string) => `Akses publik ke ${name}`,
     loading: "Memuat siapa yang dapat membaca ini",
-    audience: "Siapa yang sekarang dapat membacanya",
     statuses: {
       unpublished: "Hanya anggota",
       open: "Publik",
@@ -166,7 +194,6 @@ export const publicationMessages = defineMessages({
       switchedOff:
         "Berbagi ke publik dinonaktifkan untuk instalasi ini. Hanya administrator yang dapat mengaktifkannya.",
     },
-    donePublish: "Sudah diterbitkan. Semua orang yang memiliki tautan sekarang dapat membacanya.",
     doneWithdraw: "Sudah ditarik. Tautannya tidak berfungsi lagi.",
     forbidden: "Tidak ada yang diubah, karena Anda tidak lagi berhak melakukan ini.",
     history: {
@@ -180,6 +207,9 @@ export const publicationMessages = defineMessages({
     kinds: {
       page: {
         detail: "Biarkan orang tanpa akun membaca halaman ini melalui tautan.",
+        audience: "Siapa yang sekarang dapat membacanya",
+        donePublish:
+          "Sudah diterbitkan. Semua orang yang memiliki tautan sekarang dapat membacanya.",
         audiences: {
           unpublished:
             "Hanya anggota ruang kerja ini yang boleh membuka halaman ini yang dapat membacanya.",
@@ -217,6 +247,9 @@ export const publicationMessages = defineMessages({
       },
       view: {
         detail: "Biarkan orang tanpa akun membaca item kerja di tampilan ini melalui tautan.",
+        audience: "Siapa yang sekarang dapat membacanya",
+        donePublish:
+          "Sudah diterbitkan. Semua orang yang memiliki tautan sekarang dapat membacanya.",
         audiences: {
           unpublished:
             "Hanya anggota ruang kerja ini yang menemukan tampilan ini yang dapat membacanya.",
@@ -239,6 +272,35 @@ export const publicationMessages = defineMessages({
           title: "Tarik tampilan ini?",
           effect:
             "Tautan langsung berhenti berfungsi untuk seterusnya. Anggota tetap dapat menggunakan tampilan ini. Jika Anda menerbitkannya lagi, tampilan ini mendapat tautan baru.",
+        },
+      },
+      form: {
+        detail: "Biarkan orang tanpa akun mengirim permintaan dengan formulir ini melalui tautan.",
+        audience: "Siapa yang sekarang dapat memakainya",
+        donePublish:
+          "Sudah diterbitkan. Semua orang yang memiliki tautan sekarang dapat mengirim permintaan.",
+        audiences: {
+          unpublished:
+            "Hanya anggota ruang kerja ini yang boleh mengirim permintaan di proyek ini yang dapat memakai formulir ini.",
+          open: "Semua orang yang memiliki tautan dapat mengirim permintaan dengan formulir ini tanpa masuk.",
+          switchedOff:
+            "Hanya anggota yang dapat memakai formulir ini. Formulir ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun selama berbagi ke publik dinonaktifkan untuk instalasi. Tautan berfungsi lagi setelah administrator mengaktifkannya.",
+          closed:
+            "Publik tidak dapat memakai formulir ini. Formulir ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun: sejak itu, formulir atau proyeknya diarsipkan, daftarnya tidak lagi tersedia, proyeknya dijadikan pribadi, atau seseorang yang tidak boleh menerbitkannya mengubah formulir ini. Tautan berfungsi lagi setelah hal itu dibatalkan. Menerbitkannya lagi membuat tautan baru.",
+        },
+        confirmPublish: {
+          title: "Terbitkan formulir ini?",
+          public:
+            "Semua orang yang memiliki tautan dapat mengirim permintaan tanpa masuk. Tautan dapat diteruskan kepada orang lain.",
+          lasting:
+            "Setiap perubahan pada formulir yang nanti dibuat oleh orang yang boleh menerbitkannya langsung menjadi publik.",
+          private:
+            "Proyek, daftar, dan semua permintaan tetap pribadi. Tidak ada yang dapat membuka permintaannya lagi, jadi Anda tidak dapat membalasnya di sini. Tanyakan alamat dalam sebuah pertanyaan jika Anda memerlukannya.",
+        },
+        confirmWithdraw: {
+          title: "Tarik formulir ini?",
+          effect:
+            "Tautan langsung berhenti berfungsi untuk seterusnya, juga bagi orang yang sedang mengisi formulir. Permintaan yang sudah masuk tetap ada, dan anggota tetap dapat memakai formulir ini. Jika Anda menerbitkannya lagi, formulir ini mendapat tautan baru.",
         },
       },
     },

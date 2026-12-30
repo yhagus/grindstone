@@ -16,6 +16,8 @@ interface LoadedIntakeForm {
   unarchive(updatedAt: string): Promise<IntakeForm>;
   /** Makes a request. The same `requestKey` answers with the request that it already made. */
   request(body: NewIntakeRequest): Promise<IntakeRequest>;
+  /** Who can use the form without an account. */
+  publication: Publication;
 }
 
 /** One intake form of a project. Everyone who calls this for the same one shares the answer. */
@@ -51,5 +53,13 @@ export function useIntakeForm(
     unarchive: (updatedAt) =>
       unwrap($api.POST(`${path}/unarchive`, { params, body: { updatedAt } })),
     request: (body) => unwrap($api.POST(`${path}/requests`, { params, body })),
+    publication: {
+      state: computed(() => answer.value?.publication),
+      failure,
+      reload,
+      publish: async () => show(await unwrap($api.POST(`${path}/publish`, { params }))),
+      withdraw: async () => show(await unwrap($api.POST(`${path}/withdraw`, { params }))),
+      listHistory: () => unwrap($api.GET(`${path}/publications`, { params })),
+    },
   };
 }

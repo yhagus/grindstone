@@ -2,7 +2,7 @@
 import { buttonVariants } from "~/components/ui/button";
 import { intakeMessages } from "~/messages/intake";
 
-/** The active or the archived forms of a project, for those who manage them. */
+/** The active or the archived forms of a project, for those who manage or publish them. */
 const props = defineProps<{ workspace: { id: string; slug: string }; project: PlanningProject }>();
 
 type Filter = "active" | "archived";
@@ -31,6 +31,16 @@ async function reload(): Promise<void> {
 }
 useLiveReload(props.workspace.id, reload, { isReadOnReturn: true });
 
+const canManage = computed(() => props.project.permissions.includes("intake.manage"));
+const { showDialog } = useFrameDialogs();
+/** The form whose public access the dialog is about. */
+const openedForm = shallowRef<IntakeForm>();
+
+function showAccess(form: IntakeForm): void {
+  openedForm.value = form;
+  showDialog("intake-form");
+}
+
 const formsPath = computed(() => `${toIntakePath(props.workspace.slug, props.project)}/forms`);
 
 function describe({ destination, questions, isOpen, archivedAt }: IntakeForm): string {
@@ -49,7 +59,7 @@ function describe({ destination, questions, isOpen, archivedAt }: IntakeForm): s
   <div class="space-y-6">
     <PageHeading :title="messages.forms.title" :detail="messages.forms.detail" />
     <NuxtLink
-      v-if="!project.archivedAt"
+      v-if="canManage && !project.archivedAt"
       :to="`${formsPath}/new`"
       :class="buttonVariants({ class: 'touch-target' })"
     >
@@ -72,7 +82,19 @@ function describe({ destination, questions, isOpen, archivedAt }: IntakeForm): s
           {{ form.name }}
         </NuxtLink>
         <p class="wrap-anywhere text-muted-foreground">{{ describe(form) }}</p>
+        <PublicationBadge
+          :state="form.publication"
+          :subject="form.name"
+          :is-always-shown="!form.archivedAt && !project.archivedAt"
+          @open="showAccess(form)"
+        />
       </li>
     </ul>
+    <IntakeFormPublicationDialog
+      :workspace-id="workspace.id"
+      :project="project"
+      :form="openedForm"
+      @closed="reload"
+    />
   </div>
 </template>

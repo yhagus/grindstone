@@ -117,7 +117,7 @@ images with Docker Compose. This section is for another way to run them.
 
 `make image` builds a distroless image (override the tag with `IMAGE=`)
 holding every command below `cmd/` and `configs/`, and in `/app/licenses` the
-license of the fonts that the server embeds. It
+licenses for the DejaVu and Unifont fonts in page, timesheet and report PDFs. It
 runs as a non-root user with `APP_ENV=production`, so it refuses to start
 with missing secrets, placeholders or development defaults, and ignores
 `.env`. Supply settings through the environment, for example

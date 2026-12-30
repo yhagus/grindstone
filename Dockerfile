@@ -18,13 +18,12 @@ COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 # Every command under cmd/ ships. Runtime files are read relative to the
-# working directory. The server embeds the DejaVu fonts, whose license has to
-# accompany every copy.
+# working directory. Ship the licenses of the embedded page and report fonts.
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/... && \
     cp -R configs /out/ && \
     if [ -d migrations ]; then cp -R migrations /out/; fi && \
-    mkdir /out/licenses && cp internal/export/LICENSE-DejaVu /out/licenses/
+    mkdir /out/licenses && cp internal/export/LICENSE-DejaVu internal/timesheet/fonts/*.LICENSE.txt /out/licenses/
 
 # Production: static binaries on a distroless base, without Air or the Go
 # toolchain. It stays last, so a build without a target makes it.

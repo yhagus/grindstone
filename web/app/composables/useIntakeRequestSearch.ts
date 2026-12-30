@@ -8,7 +8,7 @@ const MATCHES_AT_ONCE = 10;
 interface IntakeRequestSearch {
   /** What the user typed of the title. */
   text: Ref<string>;
-  /** The first matches, the newest first. `undefined` until they are loaded. The previous ones stay until the next arrive. */
+  /** The first matches, the newest first. `undefined` until they are loaded. The previous ones of the project stay until then. */
   matches: ComputedRef<readonly IntakeRequestSummary[] | undefined>;
   /** How many there are, also those that are not in `matches`. */
   total: ComputedRef<number>;
@@ -17,10 +17,10 @@ interface IntakeRequestSearch {
   reload(): Promise<void>;
 }
 
-/** Finds submitted requests of a project other than `leftOutId` by a part of the title, while the user types. */
+/** Finds submitted requests of the project other than `leftOutId` by a part of the title, while the user types. */
 export function useIntakeRequestSearch(
   workspaceId: string,
-  projectId: string,
+  projectId: Readonly<Ref<string>>,
   leftOutId: string,
 ): IntakeRequestSearch {
   const { $api } = useNuxtApp();
@@ -31,26 +31,34 @@ export function useIntakeRequestSearch(
     TYPING_PAUSE,
   );
   const { answer, failure, reload } = useSharedAnswer(
-    () => `workspace:${workspaceId}:project:${projectId}:intake-request-search:${query.value}`,
     () =>
-      unwrap(
+      `workspace:${workspaceId}:project:${projectId.value}:intake-request-search:${query.value}`,
+    async () => {
+      const searchedId = projectId.value;
+      const page = await unwrap(
         $api.GET(path, {
           params: {
-            path: { workspaceId, projectId },
+            path: { workspaceId, projectId: searchedId },
             // One more, because the request that is left out can be among them.
             query: { query: query.value || undefined, limit: MATCHES_AT_ONCE + 1 },
           },
         }),
-      ),
+      );
+      return { projectId: searchedId, page };
+    },
   );
-  const others = computed(() => answer.value?.items.filter(({ id }) => id !== leftOutId));
+  /** The matches in another project are no use while those of this one are on their way. */
+  const page = computed(() =>
+    answer.value?.projectId === projectId.value ? answer.value.page : undefined,
+  );
+  const others = computed(() => page.value?.items.filter(({ id }) => id !== leftOutId));
 
   return {
     text,
     matches: computed(() => others.value?.slice(0, MATCHES_AT_ONCE)),
     total: computed(() => {
-      if (!answer.value || !others.value) return 0;
-      return answer.value.total - (answer.value.items.length - others.value.length);
+      if (!page.value || !others.value) return 0;
+      return page.value.total - (page.value.items.length - others.value.length);
     }),
     failure,
     reload,

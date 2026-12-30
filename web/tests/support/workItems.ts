@@ -125,6 +125,25 @@ export async function createWorkplace(
   });
 }
 
+/** Changes a custom field as the owner, from its current state. */
+export async function changeCustomField(
+  request: APIRequestContext,
+  { id }: Schemas["v1WorkspaceView"],
+  owner: Account,
+  key: string,
+  changes: Omit<Schemas["CustomFieldServiceUpdateCustomFieldBody"], "updatedAt">,
+): Promise<void> {
+  await asUser(request, owner, async (headers) => {
+    const url = `${apiUrl}/api/v1/workspaces/${id}/custom-fields`;
+    const list = await request.get(url, { headers });
+    const fields: Schemas["v1CustomFieldView"][] = await list.json();
+    const field = fields.find((each) => each.key === key);
+    const data = { ...changes, updatedAt: field?.updatedAt };
+    const change = await request.patch(`${url}/${field?.id}`, { headers, data });
+    expect(change.status(), await change.text()).toBe(200);
+  });
+}
+
 /** Deletes a custom field for good, after taking it out of the project, as somebody else would. */
 export async function deleteCustomField(
   request: APIRequestContext,

@@ -23,6 +23,7 @@ import (
 // let it into a branch again. All of these return DelegationExceeded.
 type AutomationUsecase struct {
 	Repo    AutomationRepo
+	Outbox  *Outbox
 	Catalog WorkspaceCatalog
 	Audit   *Auditor
 }
@@ -525,6 +526,12 @@ func (uc AutomationUsecase) Update(ctx context.Context, actor Actor, workspaceID
 		}
 		if err := requireDelegated(ctx, w, actor, rule, rule.Place, had); err != nil {
 			return err
+		}
+		// Switching back later must not revive a credential that the editor no longer shows.
+		if rule.IncomingID != "" && rule.Definition.Trigger.Kind != OnWebhook {
+			if err := w.RevokeIncoming(ctx, rule.ID); err != nil {
+				return err
+			}
 		}
 		if err := w.UpdateAutomationRule(ctx, rule); err != nil {
 			return err

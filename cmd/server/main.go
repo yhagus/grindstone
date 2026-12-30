@@ -152,7 +152,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	drafts := &service.WorkItemDraftService{Drafts: biz.WorkItemDraftUsecase{Repo: store}}
 	templates := &service.WorkItemTemplateService{Templates: biz.WorkItemTemplateUsecase{Repo: store, Audit: audit}}
 	savedViews := &service.SavedViewService{Views: biz.SavedViewUsecase{Repo: store, Audit: audit}}
-	automations := &service.AutomationService{Rules: biz.AutomationUsecase{Repo: store, Catalog: workspaceRoles.Roles.Catalog, Audit: audit}}
+	automations := &service.AutomationService{Rules: biz.AutomationUsecase{Repo: store, Outbox: outbox, Catalog: workspaceRoles.Roles.Catalog, Audit: audit}}
 	relationships := &service.RelationshipService{Items: items.Items}
 	attachments := &service.AttachmentService{Attachments: newAttachments(cfg, logger, store, items.Items)}
 	pageAttachments := &service.PageAttachmentService{Attachments: attachments.Attachments}

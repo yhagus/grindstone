@@ -11,7 +11,7 @@ interface AutomationRunTexts {
   /** The same within a sentence, such as the title of a run. */
   nameRuleInSentence(rule: Pick<AutomationRunRule, "name" | "isHidden">): string;
   /** The name of whoever started a run, or that their account is deleted, within a sentence. */
-  nameInitiator(run: Pick<AutomationRun, "initiator">): string;
+  nameInitiator(run: Pick<AutomationRun, "initiator" | "incomingEventId">): string;
   describeOutcome(run: Pick<AutomationRun, "state" | "reason">): DescribedOutcome;
   /** What became of an action of `run`. */
   describeResult(action: AutomationRunAction, run: AutomationRun): DescribedOutcome;
@@ -33,7 +33,8 @@ export function useAutomationRunTexts(): AutomationRunTexts {
     nameRule: ({ isHidden, name }) => (isHidden || !name ? messages.value.hiddenRule : name),
     nameRuleInSentence: ({ isHidden, name }) =>
       isHidden || !name ? messages.value.hiddenRuleInSentence : name,
-    nameInitiator: ({ initiator }) => initiator?.name ?? messages.value.deletedPerson,
+    nameInitiator: ({ initiator, incomingEventId }) =>
+      incomingEventId ? messages.value.incoming : (initiator?.name ?? messages.value.deletedPerson),
     describeOutcome({ state, reason }) {
       const text = messages.value.states[state] ?? messages.value.unknownState;
       const look = RUN_STATE_LOOKS[state] ?? UNKNOWN_STATE_LOOK;

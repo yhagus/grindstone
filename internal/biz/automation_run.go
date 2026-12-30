@@ -30,12 +30,13 @@ type AutomationRun struct {
 	RuleRevision time.Time
 	IdentityID   string
 	Definition   RuleDefinition
-	// ActivityID is the entry in the history that is the event, and HappenedAt its time. The days
-	// of the actions count from there, however late they happen.
-	ActivityID string
-	HappenedAt time.Time
+	// ActivityID identifies a work item activity or a generated incoming receipt.
+	// For a webhook, IncomingID identifies the binding and IncomingEventID the sender’s event.
+	ActivityID                  string
+	IncomingID, IncomingEventID string
+	HappenedAt                  time.Time
 	// InitiatorID is the user who caused the event, or the first one of the chain. It is empty
-	// once the account is deleted.
+	// for webhook deliveries and once the account is deleted.
 	InitiatorID string
 	// OriginID is the first event of the chain, and Chain has the rules that ran since then.
 	OriginID string
@@ -324,8 +325,13 @@ func (s *chainStart) run(r AutomationRule, a WorkItemActivity, obstacle RunReaso
 	return run, nil
 }
 
+type runRecorder interface {
+	OutboxWriter
+	InsertRuns(ctx context.Context, runs []AutomationRun) error
+}
+
 // recordRuns stores runs and an outbox event for each that is pending.
-func recordRuns(ctx context.Context, w activityRecorder, outbox *Outbox, workspaceID string, runs []AutomationRun) error {
+func recordRuns(ctx context.Context, w runRecorder, outbox *Outbox, workspaceID string, runs []AutomationRun) error {
 	if len(runs) == 0 {
 		return nil
 	}

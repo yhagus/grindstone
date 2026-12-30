@@ -161,7 +161,7 @@ func (u AutomationRunner) step(ctx context.Context, w RunWriter, about RunEvent,
 
 // obstacle returns why the rule may not do any more about the work item, or nothing. It judges
 // everything as it is now.
-func (r AutomationRun) obstacle(ctx context.Context, w RunWriter) (RunReason, error) {
+func (r AutomationRun) obstacle(ctx context.Context, w ruleReader) (RunReason, error) {
 	rule, err := findRule(ctx, w, r.WorkspaceID, r.RuleID)
 	if errors.Is(err, NotFound) {
 		return RuleGone, nil
@@ -194,7 +194,7 @@ func (r AutomationRun) obstacle(ctx context.Context, w RunWriter) (RunReason, er
 		return OutOfReach, nil
 	case rule.excludes(state.path(place)):
 		return BranchExcluded, nil
-	case redefined:
+	case redefined || r.IncomingID != "" && r.IncomingID != rule.IncomingID:
 		return RuleRedefined, nil
 	}
 	whole, _, err := readRuleCheckers(ctx, w, state, r.IdentityID, rule.Definition.references())

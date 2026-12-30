@@ -33,6 +33,7 @@ func testAutomationRuns(t *testing.T) {
 	t.Run("a killed worker", testKilledRun)
 	addr, _, _ := startServer(t, generousLimits...)
 	a := newRoleAdmin(t, addr)
+	t.Run("incoming", func(t *testing.T) { testIncoming(t, a) })
 	t.Run("a handoff to QA", func(t *testing.T) { testHandoffRun(t, a) })
 	t.Run("a refused change", func(t *testing.T) { testUnstartedRuns(t, a) })
 	t.Run("a failure partway", func(t *testing.T) { testResumedRun(t, a) })

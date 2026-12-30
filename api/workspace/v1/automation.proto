@@ -16,6 +16,18 @@ option go_package = "api/workspace/v1;workspacev1";
 // workspace, a project, a folder or a list and applies there and below. It acts with its own
 // grants, whoever caused the event.
 service AutomationService {
+  rpc ReceiveIncomingWebhook(ReceiveIncomingWebhookRequest) returns (ReceiveIncomingWebhookResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/incoming/events" body: "*"};
+    option (api.policy.v1.access) = {authenticated: true};
+  }
+  rpc RevokeIncomingWebhook(RevokeIncomingWebhookRequest) returns (RevokeIncomingWebhookResponse) {
+    option (google.api.http) = {delete: "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/incoming"};
+    option (api.policy.v1.access) = {staff: true};
+  }
+  rpc IssueIncomingWebhook(IssueIncomingWebhookRequest) returns (IssueIncomingWebhookResponse) {
+    option (google.api.http) = {post: "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/incoming" body: "*"};
+    option (api.policy.v1.access) = {staff: true};
+  }
   // ListAutomationRules returns the rules that apply in one place, also those from above.
   rpc ListAutomationRules(ListAutomationRulesRequest) returns (ListAutomationRulesResponse) {
     option (google.api.http) = {get: "/api/v1/workspaces/{workspace_id}/automation-rules"};
@@ -109,6 +121,7 @@ message AutomationRule {
   repeated string problems = 12;
   bool can_edit = 13;
   optional google.protobuf.Timestamp updated_at = 14;
+  bool incoming_bound = 15;
 }
 
 // AutomationDefinition says when a rule acts and what it does.
@@ -125,7 +138,7 @@ message AutomationDefinition {
 
 // AutomationEvent is what starts a rule.
 message AutomationEvent {
-  string kind = 1 [(buf.validate.field).string = {in: ["work_item.created", "status.entered", "field.changed"]}];
+  string kind = 1 [(buf.validate.field).string = {in: ["webhook.received", "work_item.created", "status.entered", "field.changed"]}];
   // Only for status.entered. Absent for any former status.
   optional string from_status_id = 2 [(buf.validate.field).string.uuid = true];
   // Only for status.entered, which needs it.
@@ -301,7 +314,7 @@ message AutomationRun {
   optional string identity_id = 4;
   // What the rule waited for. Absent while the rule is hidden or the trigger is withheld.
   optional AutomationEvent trigger = 5;
-  // The entry in the history of the work item that is the event.
+  // The entry in the work item history, or a generated receipt ID for an incoming event.
   string activity_id = 6;
   google.protobuf.Timestamp happened_at = 7;
   // Who caused the event, or the first one of the chain. Absent once the account is deleted.
@@ -312,6 +325,7 @@ message AutomationRun {
   optional string reason = 10;
   // Absent while it is pending or withheld.
   optional google.protobuf.Timestamp finished_at = 11;
+  optional string incoming_event_id = 12;
 }
 message AutomationRunDetails {
   // Action is what became of the action at the same position of the definition.
@@ -384,4 +398,28 @@ message ListWorkItemAutomationRunsRequest {
 message GetAutomationRunRequest {
   string workspace_id = 1;
   string run_id = 2;
+}
+
+message IssueIncomingWebhookRequest {
+  string workspace_id = 1 [(buf.validate.field).string.uuid = true];
+  string rule_id = 2 [(buf.validate.field).string.uuid = true];
+  string item_id = 3 [(buf.validate.field).string.uuid = true];
+}
+message IssueIncomingWebhookResponse {
+  string secret = 1;
+}
+
+message RevokeIncomingWebhookRequest {
+  string workspace_id = 1 [(buf.validate.field).string.uuid = true];
+  string rule_id = 2 [(buf.validate.field).string.uuid = true];
+}
+message RevokeIncomingWebhookResponse {}
+
+message ReceiveIncomingWebhookRequest {
+  string workspace_id = 1 [(buf.validate.field).string.uuid = true];
+  string rule_id = 2 [(buf.validate.field).string.uuid = true];
+  string event_id = 3 [(buf.validate.field).string.uuid = true];
+}
+message ReceiveIncomingWebhookResponse {
+  string run_id = 1;
 }

@@ -24,6 +24,7 @@ interface AutomationRunMessages {
   hiddenRuleDetail: string;
   /** Who did something, when the rule that did it is hidden. */
   hiddenActor: string;
+  incoming: string;
   deletedPerson: string;
   states: Record<AutomationRunState, OutcomeText>;
   unknownState: OutcomeText;
@@ -120,6 +121,7 @@ export const automationRunMessages = defineMessages<AutomationRunMessages>({
     hiddenRuleDetail:
       "The rule comes from a place where you may not see automation rules, or from one that is gone. So its name, what it does and the outcome are left out.",
     hiddenActor: "An automation",
+    incoming: "Incoming webhook",
     deletedPerson: "a deleted user",
     states: {
       pending: {
@@ -318,6 +320,7 @@ export const automationRunMessages = defineMessages<AutomationRunMessages>({
     hiddenRuleDetail:
       "Aturan ini berasal dari tempat yang aturan otomatisasinya tidak dapat Anda lihat, atau dari tempat yang sudah tidak ada. Karena itu nama, tindakan, dan hasilnya tidak ditampilkan.",
     hiddenActor: "Sebuah otomatisasi",
+    incoming: "Webhook masuk",
     deletedPerson: "pengguna yang sudah dihapus",
     states: {
       pending: {

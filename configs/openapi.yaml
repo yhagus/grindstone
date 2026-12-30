@@ -282,6 +282,18 @@ openapiOptions:
       option: {description: "Lists the workspace service accounts for members with membership.invite newest first with the five most recent calls per token."}
     - method: api.workspace.v1.ServiceAccountService.RevokeServiceAccount
       option: {description: "Revokes a service credential with membership.invite. Unknown or revoked tokens return 404 NOT_FOUND.", responses: *empty}
+    - method: api.workspace.v1.AutomationService.IssueIncomingWebhook
+      option:
+        description: Issues or replaces a bearer credential for an enabled incoming rule and one visible work item. Requires automation.manage and delegation of all grants.
+        responses:
+          "201": {description: Save the secret now., schema: {jsonSchema: {ref: .api.workspace.v1.IssueIncomingWebhookResponse}}}
+    - method: api.workspace.v1.AutomationService.RevokeIncomingWebhook
+      option:
+        description: Revokes the binding and stops remaining queued actions. Requires automation.manage.
+        responses: *empty
+    - method: api.workspace.v1.AutomationService.ReceiveIncomingWebhook
+      option:
+        description: Use only the incoming bearer credential. Retry with the same event UUID for the original run ID. Forged or revoked credentials return 401 and disabled rules return 403.
     - method: api.workspace.v1.WebhookService.CreateWebhook
       option:
         description: Creates an outgoing subscription with workspace.update. Delivery requires a public HTTPS URL on port 443 without user credentials, query or fragment. A status ID limits transitions only.
@@ -2706,6 +2718,14 @@ openapiOptions:
       option: {jsonSchema: {required: [id, group, resourceId, projectId, statusId, action, state, createdAt, attempts]}}
     - message: api.workspace.v1.WebhookAttemptView
       option: {jsonSchema: {required: [id, outcome, statusCode, manual, startedAt]}}
+    - message: api.workspace.v1.IssueIncomingWebhookRequest
+      option: {jsonSchema: {required: [itemId]}}
+    - message: api.workspace.v1.IssueIncomingWebhookResponse
+      option: {jsonSchema: {required: [secret]}}
+    - message: api.workspace.v1.ReceiveIncomingWebhookRequest
+      option: {jsonSchema: {required: [eventId]}}
+    - message: api.workspace.v1.ReceiveIncomingWebhookResponse
+      option: {jsonSchema: {required: [runId]}}
     - message: api.workspace.v1.CreateWebhookRequest
       option: {jsonSchema: {required: [url, groups]}}
     - message: api.workspace.v1.CreateWebhookResponse
@@ -3195,7 +3215,7 @@ openapiOptions:
     - message: api.workspace.v1.UpdateSavedViewRequest
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.AutomationRule
-      option: {jsonSchema: {required: [id, isHidden, name, place, enabled, isExcluded, withheld, grants, exclusions, hiddenExclusions, problems, canEdit]}}
+      option: {jsonSchema: {required: [id, isHidden, name, place, enabled, isExcluded, withheld, grants, exclusions, hiddenExclusions, problems, canEdit, incomingBound]}}
     - message: api.workspace.v1.AutomationRule.Place
       option: {jsonSchema: {required: [kind]}}
     - message: api.workspace.v1.AutomationDefinition
@@ -5107,6 +5127,26 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.RedeliverWebhookEventRequest.event_id
       option: *uuid
+    - field: api.workspace.v1.AutomationRun.incoming_event_id
+      option: *uuid
+    - field: api.workspace.v1.IssueIncomingWebhookRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.IssueIncomingWebhookRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.IssueIncomingWebhookRequest.item_id
+      option: *uuid
+    - field: api.workspace.v1.RevokeIncomingWebhookRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RevokeIncomingWebhookRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.ReceiveIncomingWebhookRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ReceiveIncomingWebhookRequest.rule_id
+      option: *uuid
+    - field: api.workspace.v1.ReceiveIncomingWebhookRequest.event_id
+      option: *uuid
+    - field: api.workspace.v1.ReceiveIncomingWebhookResponse.run_id
+      option: *uuid
     - field: api.workspace.v1.WebhookView.id
       option: *uuid
     - field: api.workspace.v1.WebhookEventView.id
@@ -6676,7 +6716,7 @@ openapiOptions:
     - field: api.workspace.v1.AutomationDefinition.time_zone
       option: {description: "An IANA name. Without a choice that of the project, and UTC for the workspace."}
     - field: api.workspace.v1.AutomationEvent.kind
-      option: {enum: [work_item.created, status.entered, field.changed]}
+      option: {enum: [webhook.received, work_item.created, status.entered, field.changed]}
     - field: api.workspace.v1.AutomationEvent.from_status_id
       option: *uuid
     - field: api.workspace.v1.AutomationEvent.to_status_id

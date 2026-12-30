@@ -900,6 +900,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Issues or replaces a bearer credential for an enabled incoming rule and one visible work item. Requires automation.manage and delegation of all grants. */
+        post: operations["AutomationService_IssueIncomingWebhook"];
+        /** @description Revokes the binding and stops remaining queued actions. Requires automation.manage. */
+        delete: operations["AutomationService_RevokeIncomingWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Use only the incoming bearer credential. Retry with the same event UUID for the original run ID. Forged or revoked credentials return 401 and disabled rules return 403. */
+        post: operations["AutomationService_ReceiveIncomingWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/matches": {
         parameters: {
             query?: never;
@@ -5777,6 +5812,10 @@ export interface components {
             /** Format: uuid */
             listId?: string;
         };
+        AutomationServiceIssueIncomingWebhookBody: {
+            /** Format: uuid */
+            itemId: string;
+        };
         AutomationServicePreviewAutomationEventBody: {
             event: components["schemas"]["v1AutomationEvent"];
         };
@@ -5799,6 +5838,10 @@ export interface components {
              * @description How many work items to return. 20 without a choice.
              */
             limit?: number;
+        };
+        AutomationServiceReceiveIncomingWebhookBody: {
+            /** Format: uuid */
+            eventId: string;
         };
         /** @description UpdateAutomationRuleRequest changes the fields that are present. */
         AutomationServiceUpdateAutomationRuleBody: {
@@ -8680,7 +8723,7 @@ export interface components {
         /** @description AutomationEvent is what starts a rule. */
         v1AutomationEvent: {
             /** @enum {string} */
-            kind: "work_item.created" | "status.entered" | "field.changed";
+            kind: "webhook.received" | "work_item.created" | "status.entered" | "field.changed";
             /**
              * Format: uuid
              * @description Only for status.entered. Absent for any former status.
@@ -8748,6 +8791,7 @@ export interface components {
              * @description Absent for a hidden rule.
              */
             updatedAt?: string;
+            incomingBound: boolean;
         };
         /** @description Place is where the rule belongs, or a branch below that it leaves out. */
         v1AutomationRulePlace: {
@@ -8777,7 +8821,7 @@ export interface components {
             trigger?: components["schemas"]["v1AutomationEvent"];
             /**
              * Format: uuid
-             * @description The entry in the history of the work item that is the event.
+             * @description The entry in the work item history, or a generated receipt ID for an incoming event.
              */
             activityId: string;
             /** Format: date-time */
@@ -8798,6 +8842,8 @@ export interface components {
              * @description Absent while it is pending or withheld.
              */
             finishedAt?: string;
+            /** Format: uuid */
+            incomingEventId?: string;
         };
         v1AutomationRunDetails: {
             run: components["schemas"]["v1AutomationRun"];
@@ -9752,6 +9798,9 @@ export interface components {
             acceptedAt: string | null;
             /** Format: date-time */
             revokedAt: string | null;
+        };
+        v1IssueIncomingWebhookResponse: {
+            secret: string;
         };
         v1IssueInvitationRequest: {
             /** Format: email */
@@ -11069,6 +11118,10 @@ export interface components {
             /** @description Only of a checkbox. */
             flag?: boolean;
             choices: components["schemas"]["ReadPublicViewResponseChoice"][];
+        };
+        v1ReceiveIncomingWebhookResponse: {
+            /** Format: uuid */
+            runId: string;
         };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
@@ -15115,6 +15168,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_IssueIncomingWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServiceIssueIncomingWebhookBody"];
+            };
+        };
+        responses: {
+            /** @description Save the secret now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IssueIncomingWebhookResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_RevokeIncomingWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ReceiveIncomingWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServiceReceiveIncomingWebhookBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ReceiveIncomingWebhookResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

@@ -19,6 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	AutomationService_ReceiveIncomingWebhook_FullMethodName     = "/api.workspace.v1.AutomationService/ReceiveIncomingWebhook"
+	AutomationService_RevokeIncomingWebhook_FullMethodName      = "/api.workspace.v1.AutomationService/RevokeIncomingWebhook"
+	AutomationService_IssueIncomingWebhook_FullMethodName       = "/api.workspace.v1.AutomationService/IssueIncomingWebhook"
 	AutomationService_ListAutomationRules_FullMethodName        = "/api.workspace.v1.AutomationService/ListAutomationRules"
 	AutomationService_CreateAutomationRule_FullMethodName       = "/api.workspace.v1.AutomationService/CreateAutomationRule"
 	AutomationService_PreviewAutomationRule_FullMethodName      = "/api.workspace.v1.AutomationService/PreviewAutomationRule"
@@ -42,6 +45,9 @@ const (
 // workspace, a project, a folder or a list and applies there and below. It acts with its own
 // grants, whoever caused the event.
 type AutomationServiceClient interface {
+	ReceiveIncomingWebhook(ctx context.Context, in *ReceiveIncomingWebhookRequest, opts ...grpc.CallOption) (*ReceiveIncomingWebhookResponse, error)
+	RevokeIncomingWebhook(ctx context.Context, in *RevokeIncomingWebhookRequest, opts ...grpc.CallOption) (*RevokeIncomingWebhookResponse, error)
+	IssueIncomingWebhook(ctx context.Context, in *IssueIncomingWebhookRequest, opts ...grpc.CallOption) (*IssueIncomingWebhookResponse, error)
 	// ListAutomationRules returns the rules that apply in one place, also those from above.
 	ListAutomationRules(ctx context.Context, in *ListAutomationRulesRequest, opts ...grpc.CallOption) (*ListAutomationRulesResponse, error)
 	CreateAutomationRule(ctx context.Context, in *CreateAutomationRuleRequest, opts ...grpc.CallOption) (*AutomationRule, error)
@@ -71,6 +77,36 @@ type automationServiceClient struct {
 
 func NewAutomationServiceClient(cc grpc.ClientConnInterface) AutomationServiceClient {
 	return &automationServiceClient{cc}
+}
+
+func (c *automationServiceClient) ReceiveIncomingWebhook(ctx context.Context, in *ReceiveIncomingWebhookRequest, opts ...grpc.CallOption) (*ReceiveIncomingWebhookResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReceiveIncomingWebhookResponse)
+	err := c.cc.Invoke(ctx, AutomationService_ReceiveIncomingWebhook_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *automationServiceClient) RevokeIncomingWebhook(ctx context.Context, in *RevokeIncomingWebhookRequest, opts ...grpc.CallOption) (*RevokeIncomingWebhookResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokeIncomingWebhookResponse)
+	err := c.cc.Invoke(ctx, AutomationService_RevokeIncomingWebhook_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *automationServiceClient) IssueIncomingWebhook(ctx context.Context, in *IssueIncomingWebhookRequest, opts ...grpc.CallOption) (*IssueIncomingWebhookResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(IssueIncomingWebhookResponse)
+	err := c.cc.Invoke(ctx, AutomationService_IssueIncomingWebhook_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *automationServiceClient) ListAutomationRules(ctx context.Context, in *ListAutomationRulesRequest, opts ...grpc.CallOption) (*ListAutomationRulesResponse, error) {
@@ -211,6 +247,9 @@ func (c *automationServiceClient) GetAutomationRun(ctx context.Context, in *GetA
 // workspace, a project, a folder or a list and applies there and below. It acts with its own
 // grants, whoever caused the event.
 type AutomationServiceServer interface {
+	ReceiveIncomingWebhook(context.Context, *ReceiveIncomingWebhookRequest) (*ReceiveIncomingWebhookResponse, error)
+	RevokeIncomingWebhook(context.Context, *RevokeIncomingWebhookRequest) (*RevokeIncomingWebhookResponse, error)
+	IssueIncomingWebhook(context.Context, *IssueIncomingWebhookRequest) (*IssueIncomingWebhookResponse, error)
 	// ListAutomationRules returns the rules that apply in one place, also those from above.
 	ListAutomationRules(context.Context, *ListAutomationRulesRequest) (*ListAutomationRulesResponse, error)
 	CreateAutomationRule(context.Context, *CreateAutomationRuleRequest) (*AutomationRule, error)
@@ -242,6 +281,15 @@ type AutomationServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedAutomationServiceServer struct{}
 
+func (UnimplementedAutomationServiceServer) ReceiveIncomingWebhook(context.Context, *ReceiveIncomingWebhookRequest) (*ReceiveIncomingWebhookResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReceiveIncomingWebhook not implemented")
+}
+func (UnimplementedAutomationServiceServer) RevokeIncomingWebhook(context.Context, *RevokeIncomingWebhookRequest) (*RevokeIncomingWebhookResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeIncomingWebhook not implemented")
+}
+func (UnimplementedAutomationServiceServer) IssueIncomingWebhook(context.Context, *IssueIncomingWebhookRequest) (*IssueIncomingWebhookResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method IssueIncomingWebhook not implemented")
+}
 func (UnimplementedAutomationServiceServer) ListAutomationRules(context.Context, *ListAutomationRulesRequest) (*ListAutomationRulesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAutomationRules not implemented")
 }
@@ -300,6 +348,60 @@ func RegisterAutomationServiceServer(s grpc.ServiceRegistrar, srv AutomationServ
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&AutomationService_ServiceDesc, srv)
+}
+
+func _AutomationService_ReceiveIncomingWebhook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReceiveIncomingWebhookRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AutomationServiceServer).ReceiveIncomingWebhook(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AutomationService_ReceiveIncomingWebhook_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AutomationServiceServer).ReceiveIncomingWebhook(ctx, req.(*ReceiveIncomingWebhookRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AutomationService_RevokeIncomingWebhook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeIncomingWebhookRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AutomationServiceServer).RevokeIncomingWebhook(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AutomationService_RevokeIncomingWebhook_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AutomationServiceServer).RevokeIncomingWebhook(ctx, req.(*RevokeIncomingWebhookRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AutomationService_IssueIncomingWebhook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IssueIncomingWebhookRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AutomationServiceServer).IssueIncomingWebhook(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AutomationService_IssueIncomingWebhook_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AutomationServiceServer).IssueIncomingWebhook(ctx, req.(*IssueIncomingWebhookRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _AutomationService_ListAutomationRules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -543,6 +645,18 @@ var AutomationService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "api.workspace.v1.AutomationService",
 	HandlerType: (*AutomationServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ReceiveIncomingWebhook",
+			Handler:    _AutomationService_ReceiveIncomingWebhook_Handler,
+		},
+		{
+			MethodName: "RevokeIncomingWebhook",
+			Handler:    _AutomationService_RevokeIncomingWebhook_Handler,
+		},
+		{
+			MethodName: "IssueIncomingWebhook",
+			Handler:    _AutomationService_IssueIncomingWebhook_Handler,
+		},
 		{
 			MethodName: "ListAutomationRules",
 			Handler:    _AutomationService_ListAutomationRules_Handler,

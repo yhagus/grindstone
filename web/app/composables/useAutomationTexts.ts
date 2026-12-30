@@ -26,6 +26,8 @@ export function useAutomationTexts(workspaceId: string): AutomationTexts {
       const nameStatus = (id = ""): string => statuses?.[id] ?? unknownStatus;
       const { created, entered, enteredFrom, changed, unknownEvent } = messages.value.summary;
       switch (kind) {
+        case "webhook.received":
+          return kinds[kind];
         case "work_item.created":
           return created;
         case "status.entered":

@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	v1 "grindstone/api/workspace/v1"
 	"grindstone/internal/biz"
 )
 
@@ -35,6 +36,13 @@ func decodeBody(r *http.Request, v any) error {
 	var obj map[string]any
 	if json.Unmarshal(data, &obj) != nil || obj == nil {
 		return badRequest
+	}
+	// Decode the original document before normalizing it so duplicate fields also fail.
+	if in, ok := v.(*v1.ReceiveIncomingWebhookRequest); ok {
+		if len(obj) != 1 || obj["eventId"] == nil || r.URL.RawQuery != "" || protojson.Unmarshal(data, in) != nil {
+			return badRequest
+		}
+		return nil
 	}
 	msg := v.(proto.Message)
 	failures := violations{}

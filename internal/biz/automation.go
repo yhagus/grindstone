@@ -22,8 +22,9 @@ type AutomationRule struct {
 	IdentityID string
 	Name       string
 	// Place never changes, but a folder or list that moves takes its rules along.
-	Place   RulePlace
-	Enabled bool
+	Place      RulePlace
+	Enabled    bool
+	IncomingID string
 	// Definition says when and what. Its parts can name something that is gone.
 	Definition RuleDefinition
 	// Grants count in the place and below, as those of a role that is assigned there. They end
@@ -128,6 +129,7 @@ type RuleDefinition struct {
 type TriggerKind string
 
 const (
+	OnWebhook       TriggerKind = "webhook.received"
 	OnItemCreated   TriggerKind = "work_item.created"
 	OnStatusEntered TriggerKind = "status.entered"
 	OnFieldChanged  TriggerKind = "field.changed"
@@ -303,6 +305,7 @@ type AutomationRepo interface {
 
 // AutomationWriter changes rules inside one transaction, with the workspace locked.
 type AutomationWriter interface {
+	incomingWriter
 	workspaceLocker
 	ruleReader
 	// ActorTrashAccess is ActorWorkspaceAccess with the scopes in the Trash.

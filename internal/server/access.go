@@ -39,6 +39,13 @@ func authorize(auth *biz.AuthUsecase, tokens biz.PersonalTokenUsecase) middlewar
 			if !ok || !strings.EqualFold(scheme, "Bearer") || raw == "" {
 				return nil, biz.Unauthenticated
 			}
+			if tr.Operation() == v1.OperationAutomationServiceReceiveIncomingWebhook && access.GetAuthenticated() {
+				secret, ok := strings.CutPrefix(raw, biz.IncomingPrefix)
+				if !ok || secret == "" {
+					return nil, biz.Unauthenticated
+				}
+				return next(service.WithIncomingSecret(ctx, secret), req)
+			}
 			secret, personal := strings.CutPrefix(raw, biz.PersonalTokenPrefix)
 			target := biz.PersonalTokenTarget
 			if !personal {

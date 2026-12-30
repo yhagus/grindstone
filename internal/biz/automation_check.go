@@ -156,6 +156,7 @@ func (c ruleChecker) triggerProblems(t RuleTrigger, grants grantSet) RefusedQuer
 		return RefusedQuery{{RuleTriggerPart, member, failure}}
 	}
 	named := map[TriggerKind]bool{
+		OnWebhook:       t.ToStatusID == "" && t.FromStatusID == "" && t.Field == "",
 		OnItemCreated:   t.ToStatusID == "" && t.FromStatusID == "" && t.Field == "",
 		OnStatusEntered: t.ToStatusID != "" && t.ToStatusID != t.FromStatusID && t.Field == "",
 		OnFieldChanged:  t.Field != "" && t.ToStatusID == "" && t.FromStatusID == "",

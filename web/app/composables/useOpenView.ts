@@ -34,6 +34,11 @@ export interface OpenView {
   isOutdated: ComputedRef<boolean>;
   linkTo(viewId?: string): RouteLocationRaw;
 
+  /** Who can read the open view without an account. Its state comes and goes with the view. */
+  publication: Publication;
+  /** Whether saving the changes closes the public link, because the user may not publish the view. */
+  closesLink: ComputedRef<boolean>;
+
   /** Whether others can find a view of the place. Those of My Work are always personal. */
   canShare: boolean;
   /** Saves the changes for everybody who finds the view. After a refusal they stay as they are. */
@@ -73,6 +78,9 @@ const PARTS_OF_LOOK: readonly (keyof ViewState)[] = [
   "ganttLinks",
   "timelineScale",
 ];
+
+/** The parts of the address that say nothing about what the readers of a public link get. */
+const PRIVATE_TEXTS: readonly (keyof ViewTexts)[] = ["calendar", "gantt", "links", "timeline"];
 
 /**
  * The view that a page of work items shows. The address names a saved one as `?tab=<ID>` and holds each part
@@ -199,10 +207,31 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
 
   async function changeOpen(edits: Parameters<typeof api.change>[1]): Promise<void> {
     const changed = await send(() => api.change(requireOpen(), edits));
+    await showOwnChange(changed);
+  }
+
+  async function showOwnChange(changed: SavedView): Promise<void> {
     // The change was the user's own, so it makes nothing out of date.
     if (startedFrom.has(changed.id)) startedFrom.set(changed.id, changed.updatedAt);
     await show((views.value ?? []).map((view) => (view.id === changed.id ? changed : view)));
   }
+
+  const publication: Publication = {
+    state: computed(() => open.value?.publication),
+    failure,
+    reload,
+    publish: async () => showOwnChange(await api.publish(requireOpen().id)),
+    withdraw: async () => showOwnChange(await api.withdraw(requireOpen().id)),
+    listHistory: () => api.listPublications(requireOpen().id),
+  };
+  const closesLink = computed(() => {
+    const { value: state } = publication.state;
+    if (!state || state.canPublish || !state.isPublished) return false;
+    if (readPublicationStatus(state) === "closed") return false;
+    return listFields(changes.value).some(
+      (part) => changes.value[part] !== undefined && !PRIVATE_TEXTS.includes(part),
+    );
+  });
 
   /** Opens a view that the user has just added. What they did not save in `original` went into it. */
   async function openAdded(
@@ -256,6 +285,8 @@ export function useOpenView(workspaceId: string, place: QueryPlace): OpenView {
       return isChanged.value && start !== undefined && start !== open.value?.updatedAt;
     }),
     linkTo,
+    publication,
+    closesLink,
     async save() {
       const sent = texts.value;
       const { definition } = requireOpen();

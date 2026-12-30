@@ -10,8 +10,10 @@ import { publicationMessages } from "~/messages/publications";
 const props = defineProps<{
   publication: Publication;
   kind: PublicationKind;
-  /** Why the user may not publish it. The panel itself explains the switch of the installation. */
-  obstacle: string | undefined;
+  /** Why the user cannot publish it now. The panel itself explains the switch of the installation. */
+  obstacles: readonly string[];
+  /** What the confirmation says about this resource in particular, a sentence or two in each. */
+  publishedParts?: readonly string[];
 }>();
 
 const messages = useMessages(publicationMessages);
@@ -41,11 +43,11 @@ const origin = computed(() => {
 });
 
 const isPublishable = computed(() => status.value === "unpublished" || status.value === "closed");
-const obstacles = computed(() => {
+const shownObstacles = computed(() => {
   if (!state.value || state.value.isOpen) return [];
   const { switchedOff } = messages.value.obstacles;
   const reasons = state.value.isSharingEnabled ? [] : [switchedOff];
-  return props.obstacle ? [...reasons, props.obstacle] : reasons;
+  return [...reasons, ...props.obstacles];
 });
 
 const step = ref<"overview" | "publish" | "withdraw">("overview");
@@ -80,6 +82,7 @@ async function sendPublish(): Promise<void> {
     :title="texts.confirmPublish.title"
     :effects="[
       texts.confirmPublish.public,
+      ...(publishedParts ?? []),
       texts.confirmPublish.lasting,
       texts.confirmPublish.private,
     ]"
@@ -128,20 +131,20 @@ async function sendPublish(): Promise<void> {
     <PublicationLink v-if="link" :key="link" :link="link" />
 
     <section
-      v-if="obstacles.length > 0"
+      v-if="shownObstacles.length > 0"
       :aria-labelledby="`${id}-obstacles`"
       class="flex gap-2 rounded-md bg-secondary p-3 text-sm"
     >
       <Info aria-hidden="true" class="mt-0.5 size-4 shrink-0" />
       <div class="min-w-0 space-y-1">
         <h3 :id="`${id}-obstacles`" class="font-medium">{{ messages.obstacles.title }}</h3>
-        <p v-for="reason in obstacles" :key="reason" class="wrap-anywhere">{{ reason }}</p>
+        <p v-for="reason in shownObstacles" :key="reason" class="wrap-anywhere">{{ reason }}</p>
       </div>
     </section>
 
     <div class="flex flex-wrap gap-2 empty:hidden">
       <Button
-        v-if="isPublishable && obstacles.length === 0"
+        v-if="isPublishable && shownObstacles.length === 0"
         type="button"
         class="touch-target"
         @click="step = 'publish'"

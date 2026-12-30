@@ -45,6 +45,7 @@ func TestStorageDiagnostics(t *testing.T) {
 	}
 	store := startStorage(t)
 	gate := newStorageGate(t, store)
+	t.Setenv("STORAGE_ALLOWED_TYPES", "text/plain")
 	t.Setenv("STORAGE_MAX_FILE_MB", "1")
 	t.Setenv("STORAGE_WORKSPACE_QUOTA_MB", "2")
 	t.Setenv("STORAGE_CLEANUP_INTERVAL", "24h")
@@ -104,11 +105,12 @@ func TestStorageDiagnostics(t *testing.T) {
 	other.attach(t, other.owner, other.newItem(t, other.list.ID, "Ship", "").ID, "large.txt", strings.Repeat("l", 1000))
 
 	// The files of 5, 60 and 1000 bytes are complete. Nobody needs those of 60 and 900.
-	const usage = `"usage":{"complete":{"bytes":1065,"files":3},"pending":{"bytes":700,"files":1},"reclaimable":{"bytes":960,"files":2}}`
-	const limits = `"limits":{"maxFileBytes":1048576,"workspaceQuotaBytes":2097152},`
+	const usage = `"usage":{"abandoned":{"bytes":900,"files":1},"complete":{"bytes":1065,"files":3},"expiredExports":0,"failed":{"bytes":0,"files":0},"pending":{"bytes":700,"files":1},"reclaimable":{"bytes":960,"files":2}}`
+	const limits = `"limits":{"allowedTypes":["text/plain"],"maxFileBytes":1048576,"workspaceQuotaBytes":2097152},`
 	workspaces := fmt.Sprintf(`"workspaces":[{"id":%q,"name":%q,"usedBytes":1000},{"id":%q,"name":%q,"usedBytes":765}]`, other.w.ID, other.w.Name, s.w.ID, s.w.Name)
+	projects := fmt.Sprintf(`"projects":[{"identifier":"MORE","usedBytes":1000,"workspaceId":%q,"workspaceName":%q},{"identifier":"SIZE","usedBytes":705,"workspaceId":%q,"workspaceName":%q}],`, other.w.ID, other.w.Name, s.w.ID, s.w.Name)
 	reply := func(status string) string {
-		return `{` + limits + `"status":"` + status + `",` + usage + `,` + workspaces + `}`
+		return `{` + limits + projects + `"status":"` + status + `",` + usage + `,` + workspaces + `}`
 	}
 	report := func(status string) string {
 		return "Storage: " + status + `

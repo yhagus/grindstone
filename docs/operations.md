@@ -256,7 +256,7 @@ but `docker compose down --volumes` deletes the volume. The console is off.
 ### Storage diagnostics
 
 `GET /api/v1/storage/diagnostics` shows an Administrator with the permission `storage:read` how the storage is
-doing. The web application shows it at `/admin/storage`. `make storage-status`, or `/app/storage status` in the production image, prints the same without a browser and
+doing. The web application shows it at `/admin/storage`. `make storage-status`, or `/app/storage status` in the production image, prints a summary without a browser and
 ends with an error unless the storage is ready. Both name workspaces, but no file, work item, link or key.
 
 | Field | Holds |
@@ -265,7 +265,11 @@ ends with an error unless the storage is ready. Both name workspaces, but no fil
 | `usage.complete` | Confirmed files and their bytes |
 | `usage.pending` | Uploads on their way and the bytes reserved for them |
 | `usage.reclaimable` | What the next [cleanup](#cleanup-of-the-object-storage) removes. An upload counts here six minutes after its reservation ended. Confirmed files without a work item are in `complete` too |
-| `limits` | The largest file and the quota of each workspace. Absent without the storage keys |
+| `usage.failed` | Uploads that failed size or media type verification and still await cleanup |
+| `usage.abandoned` | Other expired or cancelled reservations that still await cleanup |
+| `usage.expiredExports` | Expired export records, including those that never produced a file |
+| `projects` | Used bytes by workspace and current project identifier. Each project counts a shared file once. Workspace templates and ownerless files need no project |
+| `limits` | Allowed media types, the largest file and the quota of each workspace. Absent without the storage keys |
 | `workspaces` | The ten that use most of their quota in bytes, with `id`, `name` and `usedBytes` |
 
 The numbers come from PostgreSQL, so an outage of the store does not change them. The server asks the store once
@@ -286,8 +290,19 @@ rules. Step 2 of [Checking a store](#checking-a-store) finds out which.
 
 A workspace whose quota is used up gets room again when uploads expire, and when deleted work items are purged from
 the [Trash](api.md#trash) and the [cleanup](#cleanup-of-the-object-storage) has removed their files. A work item in the Trash
-keeps its room. To give every workspace more, raise `STORAGE_WORKSPACE_QUOTA_MB` and restart the server. A lower
-limit removes nothing: it only refuses new files.
+keeps its room. Administrators with `settings:update` can change the limits and queue cleanup on this page.
+
+`PUT /api/v1/storage/policy` replaces all three limits together. For example,
+`{"maxFileMb":25,"workspaceQuotaMb":2048,"allowedTypes":["image/png","text/plain"]}`
+allows PNG and plain text files up to 25 MB and gives each workspace 2 GB.
+Use whole MB within the ranges of the deployment settings and 1–256 distinct lowercase media types without wildcards.
+The saved values override `STORAGE_MAX_FILE_MB`, `STORAGE_WORKSPACE_QUOTA_MB` and `STORAGE_ALLOWED_TYPES` across
+restarts. They apply from the next reservation. Existing files and reservations keep their room.
+
+`POST /api/v1/storage/cleanup` schedules the same work as the periodic cleanup. A successful response
+means the jobs entered the queue. Use **Check again** to follow the totals. Failed and abandoned transfers
+include those still inside the six-minute safety window. Only after it passes do they also count as reclaimable.
+Workers recheck ownership and retention before removing files. Repeating cleanup is safe.
 
 ### Checking a store
 

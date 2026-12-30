@@ -9,6 +9,9 @@ useHead({ title: () => messages.value.title });
 const { $api } = useNuxtApp();
 const { formatSize } = useFileSizes();
 const limitsTitleId = useId();
+const projectsTitleId = useId();
+const profile = useLoadedProfile();
+const canChange = computed(() => profile.value?.permissions.includes("settings:update"));
 
 const {
   data: diagnostics,
@@ -58,6 +61,10 @@ async function checkAgain(): Promise<void> {
         @check="checkAgain"
       />
       <StorageUsage :usage="diagnostics.usage" />
+      <StorageCleanup
+        :usage="diagnostics.usage"
+        :can-run="!!canChange && diagnostics.status === 'ready'"
+      />
       <section v-if="diagnostics.limits" :aria-labelledby="limitsTitleId" class="space-y-4">
         <h2 :id="limitsTitleId" class="text-xl font-semibold">{{ messages.limits.title }}</h2>
         <dl class="divide-y border-y text-sm">
@@ -74,11 +81,34 @@ async function checkAgain(): Promise<void> {
             </dd>
           </div>
         </dl>
+        <StoragePolicy v-if="canChange" :limits="diagnostics.limits" @saved="checkAgain" />
+        <p v-else class="text-sm wrap-anywhere">
+          {{ messages.controls.types }} · {{ diagnostics.limits.allowedTypes.join(", ") }}
+        </p>
       </section>
       <StorageWorkspaces
         :workspaces="diagnostics.workspaces"
         :quota-bytes="diagnostics.limits?.workspaceQuotaBytes"
       />
+      <section :aria-labelledby="projectsTitleId" class="space-y-3 text-sm">
+        <h2 :id="projectsTitleId" class="text-base font-semibold">
+          {{ messages.controls.projects }}
+        </h2>
+        <p class="text-muted-foreground">
+          {{ diagnostics.projects.length ? messages.controls.shared : messages.controls.empty }}
+        </p>
+        <ol v-if="diagnostics.projects.length" class="divide-y border-y">
+          <li
+            v-for="project in diagnostics.projects"
+            :key="project.workspaceId + project.identifier"
+            class="grid grid-cols-2 gap-2 py-2 sm:grid-cols-[1fr_8rem_10rem]"
+          >
+            <span class="col-span-2 wrap-anywhere sm:col-span-1">{{ project.workspaceName }}</span>
+            <span class="font-medium wrap-anywhere">{{ project.identifier }}</span>
+            <span class="tabular-nums">{{ formatSize(project.usedBytes) }}</span>
+          </li>
+        </ol>
+      </section>
     </template>
   </div>
 </template>

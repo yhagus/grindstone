@@ -1772,6 +1772,28 @@
         ]
       }
     },
+    "/api/v1/storage/cleanup": {
+      "post": {
+        "operationId": "StorageService_QueueStorageCleanup",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1QueueStorageCleanupResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "StorageService"
+        ]
+      }
+    },
     "/api/v1/storage/diagnostics": {
       "get": {
         "description": "Whether the server can use the object storage, what the files of the installation take and which workspaces use most. Names no file. A store that is not ready is a status in a 200 reply, and its cause is in the log. The status is about the address of the server, not the one for browsers.",
@@ -1790,6 +1812,38 @@
             }
           }
         },
+        "tags": [
+          "StorageService"
+        ]
+      }
+    },
+    "/api/v1/storage/policy": {
+      "put": {
+        "operationId": "StorageService_UpdateStoragePolicy",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateStoragePolicyResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateStoragePolicyRequest"
+            }
+          }
+        ],
         "tags": [
           "StorageService"
         ]
@@ -20646,6 +20700,31 @@
         "bytes"
       ]
     },
+    "GetDiagnosticsResponseProjectUsage": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "workspaceName": {
+          "type": "string"
+        },
+        "identifier": {
+          "type": "string"
+        },
+        "usedBytes": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "workspaceName",
+        "identifier",
+        "usedBytes"
+      ]
+    },
     "GetDiagnosticsResponseStorageLimits": {
       "type": "object",
       "properties": {
@@ -20656,11 +20735,18 @@
         "workspaceQuotaBytes": {
           "type": "integer",
           "format": "int64"
+        },
+        "allowedTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
         "maxFileBytes",
-        "workspaceQuotaBytes"
+        "workspaceQuotaBytes",
+        "allowedTypes"
       ]
     },
     "GetDiagnosticsResponseUsage": {
@@ -20677,13 +20763,28 @@
         "reclaimable": {
           "$ref": "#/definitions/GetDiagnosticsResponseFiles",
           "description": "What the next cleanup removes: complete files without an owner, and expired uploads."
+        },
+        "abandoned": {
+          "$ref": "#/definitions/GetDiagnosticsResponseFiles",
+          "description": "Unconfirmed reservations that ended, including those still in the safety window."
+        },
+        "failed": {
+          "$ref": "#/definitions/GetDiagnosticsResponseFiles",
+          "description": "Rejected transfers with an unexpected size or media type."
+        },
+        "expiredExports": {
+          "type": "integer",
+          "format": "int64"
         }
       },
       "description": "Usage follows from the records of the database.",
       "required": [
         "complete",
         "pending",
-        "reclaimable"
+        "reclaimable",
+        "abandoned",
+        "failed",
+        "expiredExports"
       ]
     },
     "GetDiagnosticsResponseWorkspaceUsage": {
@@ -29194,6 +29295,14 @@
             "$ref": "#/definitions/GetDiagnosticsResponseWorkspaceUsage"
           },
           "description": "The ten that use most, the largest first."
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/GetDiagnosticsResponseProjectUsage"
+          },
+          "description": "Shared files count once in each project that uses them."
         }
       },
       "description": "GetDiagnosticsResponse counts files and names nothing in a workspace. All numbers are whole:\nthe JSON of Protobuf writes an int64 as a string, but a double as a number.",
@@ -29201,7 +29310,8 @@
         "status",
         "checkedAt",
         "usage",
-        "workspaces"
+        "workspaces",
+        "projects"
       ]
     },
     "v1GrantConditions": {
@@ -33640,6 +33750,17 @@
         "count"
       ]
     },
+    "v1QueueStorageCleanupResponse": {
+      "type": "object",
+      "properties": {
+        "queued": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "queued"
+      ]
+    },
     "v1QuietHours": {
       "type": "object",
       "properties": {
@@ -36440,6 +36561,41 @@
       },
       "required": [
         "enabled"
+      ]
+    },
+    "v1UpdateStoragePolicyRequest": {
+      "type": "object",
+      "properties": {
+        "maxFileMb": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "workspaceQuotaMb": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "allowedTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "maxFileMb",
+        "workspaceQuotaMb",
+        "allowedTypes"
+      ]
+    },
+    "v1UpdateStoragePolicyResponse": {
+      "type": "object",
+      "properties": {
+        "saved": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "saved"
       ]
     },
     "v1UpdateTransitionGrantsRequestChange": {

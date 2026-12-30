@@ -32,6 +32,12 @@ type WorkspaceUsage struct {
 	UsedBytes int64
 }
 
+// ProjectUsage attributes occupied space once for each project using a file.
+type ProjectUsage struct {
+	WorkspaceID, WorkspaceName, Identifier string
+	UsedBytes                              int64
+}
+
 // StorageUsage is what the records say about the files of all workspaces.
 type StorageUsage struct {
 	// Complete counts confirmed files, also those without an owner.
@@ -39,13 +45,17 @@ type StorageUsage struct {
 	// Pending counts uploads whose reservation still runs.
 	Pending FileTotal
 	// Reclaimable counts the files that UnusedFileReader finds.
-	Reclaimable FileTotal
+	Reclaimable       FileTotal
+	Abandoned, Failed FileTotal
+	ExpiredExports    int64
+	Projects          []ProjectUsage
 	// Largest holds the workspaces that use most, the largest first.
 	Largest []WorkspaceUsage
 }
 
 // StorageUsageReader adds up the records of files.
 type StorageUsageReader interface {
+	filePolicyReader
 	// StorageUsage returns the usage at the moment at, with the files that are unused by
 	// expiredBefore and up to largest workspaces.
 	StorageUsage(ctx context.Context, at, expiredBefore time.Time, largest int) (StorageUsage, error)
@@ -88,6 +98,10 @@ func (uc StorageDiagnosticsUsecase) Diagnose(ctx context.Context) (StorageDiagno
 	if uc.Store == nil {
 		return StorageDiagnosis{Status: StorageNotConfigured, CheckedAt: now, Usage: usage}, nil
 	}
+	uc.Limits, err = uc.Usage.FileLimits(ctx, uc.Limits)
+	if err != nil {
+		return StorageDiagnosis{}, err
+	}
 	checkCtx, cancel := context.WithTimeout(ctx, storageAnswerTimeout)
 	defer cancel()
 	status, cause := uc.Store.Check(checkCtx)
@@ -95,4 +109,35 @@ func (uc StorageDiagnosticsUsecase) Diagnose(ctx context.Context) (StorageDiagno
 		uc.Logger.ErrorContext(ctx, "object storage failed", "status", status, "error", cause)
 	}
 	return StorageDiagnosis{Status: status, CheckedAt: now, Usage: usage, Limits: &uc.Limits}, nil
+}
+
+type filePolicyReader interface {
+	FileLimits(ctx context.Context, defaults FileLimits) (FileLimits, error)
+}
+
+type StorageControls struct {
+	Repo interface {
+		SaveFileLimits(context.Context, FileLimits) error
+	}
+	Audit      *Auditor
+	Configured bool
+	Cleaner    FileCleaner
+}
+
+// Update replaces the upload policy for future reservations only.
+func (c StorageControls) Update(ctx context.Context, limits FileLimits) (err error) {
+	defer func() { c.Audit.Result(ctx, AuditEvent{TargetType: "installation", Action: "storage.update"}, err) }()
+	if !c.Configured {
+		return Unavailable
+	}
+	return c.Repo.SaveFileLimits(ctx, limits)
+}
+
+// QueueCleanup schedules the same checks as the periodic worker.
+func (c StorageControls) QueueCleanup(ctx context.Context) (err error) {
+	defer func() { c.Audit.Result(ctx, AuditEvent{TargetType: "installation", Action: "storage.cleanup"}, err) }()
+	if !c.Configured {
+		return Unavailable
+	}
+	return c.Cleaner.enqueue(ctx)
 }

@@ -15,6 +15,7 @@ type SavedReport struct {
 }
 
 type ReportWriter interface {
+	dashboardWriter
 	AnalyticsReader
 	InsertReport(context.Context, SavedReport) error
 	DeleteReport(ctx context.Context, workspaceID, ownerID, id string) error

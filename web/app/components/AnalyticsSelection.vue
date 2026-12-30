@@ -47,11 +47,14 @@ function reset(): void {
 </script>
 <template>
   <div class="space-y-4">
-    <div v-if="failure" class="space-y-2">
-      <p class="text-sm text-destructive">{{ messages.unavailable }}</p>
+    <div
+      v-if="isAccessRefused(failure) || isRefusal(failure, 'VALIDATION_FAILED')"
+      class="space-y-2"
+    >
+      <p role="alert" class="text-sm text-destructive">{{ messages.unavailable }}</p>
       <Button type="button" variant="outline" @click="reset">{{ messages.reset }}</Button>
-      <LoadFailure :error="failure" @retry="reload()" />
     </div>
+    <LoadFailure v-else-if="failure" :error="failure" @retry="reload()" />
     <p v-else-if="!result" role="status" class="text-sm text-muted-foreground">
       {{ messages.loading }}
     </p>

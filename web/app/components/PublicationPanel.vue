@@ -108,7 +108,7 @@ async function sendPublish(): Promise<void> {
       role="status"
       tabindex="-1"
       class="outline-none"
-      :class="{ '-mb-5': !notice }"
+      :class="{ 'mb-0': !notice }"
     >
       <p v-if="notice" class="text-sm font-medium">{{ notice }}</p>
     </div>

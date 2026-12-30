@@ -47,7 +47,9 @@ type AnalyticsReader interface {
 	WorkItemSnapshot
 	cycleReader
 	AnalyticsPlaces(ctx context.Context, actor Actor, workspaceID, projectID, cycleID string) ([]AnalyticsPlace, error)
-	FlowItems(ctx context.Context, actor Actor, workspaceID string, query ResolvedQuery, before time.Time) ([]FlowItem, error)
+	FlowItems(ctx context.Context, actor Actor, workspaceID string, query ResolvedQuery, before time.Time, withAssignees bool) ([]FlowItem, error)
+	DecidedSteps(ctx context.Context, actor Actor, workspaceID string, query ResolvedQuery, from, before time.Time) ([]DecidedStep, error)
+	EffortItems(ctx context.Context, actor Actor, workspaceID string, query ResolvedQuery, from, before time.Time) ([]EffortItem, error)
 	DeliveryItems(ctx context.Context, actor Actor, cycle Cycle, query ResolvedQuery) ([]DeliveryItem, error)
 }
 
@@ -80,8 +82,10 @@ func (uc AnalyticsUsecase) Run(ctx context.Context, actor Actor, workspaceID str
 		switch q.Measure {
 		case "velocity", "throughput", "burndown", "burnup", "scope_changes":
 			result, err = deliveryAnalytics(ctx, r, actor, workspace.ID, q, resolved, viewer.now)
-		case "lead_time", "cycle_time", "aging", "bottlenecks":
+		case "lead_time", "cycle_time", "aging", "bottlenecks", "workload":
 			result, err = flowAnalytics(ctx, r, actor, workspace.ID, q, resolved, viewer.now)
+		case "effort", "approval_duration":
+			result, err = teamAnalytics(ctx, r, actor, workspace.ID, q, resolved, viewer.now)
 		default:
 			return UnknownMeasure
 		}

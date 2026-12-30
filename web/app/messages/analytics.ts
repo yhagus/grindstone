@@ -15,6 +15,17 @@ export const analyticsMessages = defineMessages({
     projectLive: "Project history",
     days: (value: number) => (value === 1 ? "1 day" : `${value} days`),
     totalTime: (time: string) => `${time} in total`,
+    assignments: (value: number) => (value === 1 ? "1 assignment" : `${value} assignments`),
+    unassigned: "Unassigned",
+    completed: "Completed",
+    recorded: "Recorded time",
+    estimated: "Estimated time",
+    trackingDisabled: "Time tracking is off. Earlier entries still count.",
+    estimationDisabled: "Estimation is off.",
+    incompatible: "This estimate scale does not measure time.",
+    step: (number: string, rejected: boolean) =>
+      `Step ${number} · ${rejected ? "Rejected" : "Approved"}`,
+    decisions: (value: number) => (value === 1 ? "1 step" : `${value} steps`),
     closed: "At closure",
     chart: "Report chart",
     details: "Supporting work items",
@@ -32,6 +43,9 @@ export const analyticsMessages = defineMessages({
       cycle_time: "Cycle time",
       aging: "Aging",
       bottlenecks: "Status bottlenecks",
+      workload: "Workload by assignee",
+      effort: "Actual vs estimated time",
+      approval_duration: "Approval duration",
     },
     descriptions: {
       burndown: "Open work at the end of each day. Cancelled items are excluded.",
@@ -45,6 +59,12 @@ export const analyticsMessages = defineMessages({
       aging: "Age of work still open at the end of the period, by creation date.",
       bottlenecks:
         "Time spent in each open status during the period for work still open at the end.",
+      workload:
+        "Work still open at the end or completed during the period. Shared items count once for each current assignee.",
+      effort:
+        "Recorded time in the period and current estimates for the same work. One estimated day equals eight hours.",
+      approval_duration:
+        "Time to each step’s final decision during the period. Parallel reviews count once.",
     },
     items: (value: number) => (value === 1 ? "1 work item" : `${value} work items`),
     changes: (value: number) => (value === 1 ? "1 change" : `${value} changes`),
@@ -65,6 +85,17 @@ export const analyticsMessages = defineMessages({
     projectLive: "Riwayat proyek",
     days: (value: number) => `${value} hari`,
     totalTime: (time: string) => `Total ${time}`,
+    assignments: (value: number) => `${value} penugasan`,
+    unassigned: "Belum ditugaskan",
+    completed: "Selesai",
+    recorded: "Waktu tercatat",
+    estimated: "Estimasi waktu",
+    trackingDisabled: "Pelacakan waktu nonaktif. Catatan sebelumnya tetap dihitung.",
+    estimationDisabled: "Estimasi nonaktif.",
+    incompatible: "Skala estimasi ini tidak mengukur waktu.",
+    step: (number: string, rejected: boolean) =>
+      `Langkah ${number} · ${rejected ? "Ditolak" : "Disetujui"}`,
+    decisions: (value: number) => `${value} langkah`,
     closed: "Saat penutupan",
     chart: "Grafik laporan",
     details: "Item kerja pendukung",
@@ -82,6 +113,9 @@ export const analyticsMessages = defineMessages({
       cycle_time: "Waktu sejak mulai",
       aging: "Usia item terbuka",
       bottlenecks: "Hambatan per status",
+      workload: "Beban kerja per penerima tugas",
+      effort: "Waktu aktual dan estimasi",
+      approval_duration: "Durasi persetujuan",
     },
     descriptions: {
       burndown:
@@ -98,6 +132,12 @@ export const analyticsMessages = defineMessages({
       aging: "Usia item yang masih terbuka pada akhir periode, menurut tanggal pembuatan.",
       bottlenecks:
         "Waktu dalam setiap status terbuka selama periode untuk item yang masih terbuka pada akhir periode.",
+      workload:
+        "Pekerjaan yang masih terbuka pada akhir periode atau selesai selama periode ini. Item bersama dihitung sekali untuk setiap penerima tugas saat ini.",
+      effort:
+        "Waktu tercatat selama periode ini dan estimasi terkini untuk pekerjaan yang sama. Satu hari estimasi setara dengan delapan jam.",
+      approval_duration:
+        "Waktu hingga keputusan akhir setiap langkah selama periode ini. Tinjauan paralel dihitung sekali.",
     },
     items: (value: number) => `${value} item kerja`,
     changes: (value: number) => `${value} perubahan`,

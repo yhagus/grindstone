@@ -789,11 +789,20 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 
 `usePageTemplates()` is the [catalog](#catalogs) of a project or the workspace, which `<PageTemplateSettings>` shows at `/atlas/settings/page-templates` and in the settings of the project. A further page of the workspace settings needs a line in `screens` of `settings.vue`. The text of a template always comes from a page, as a copy. `<PageTemplateForm>` makes one from the open page, wherever `usePageTemplatePlaces()` finds the right to it. `<PageCreateForm>` offers the templates of the chosen place, from `useOfferedPageTemplates()`.
 
+#### Public pages
+
+"Public access" in `useTreeActions()` opens `<PagePublication>` for everybody who can open the page, also from the sharing dialog. `/public/page#token=...` shows a published page to everybody with its link, signed in or not. `/admin/public-sharing` has the switch of the installation. The [API guide](../docs/api.md#public-pages) says who may publish, what closes a link and what readers get.
+
+- `<PublicationPanel>`, `<PublicationBadge>` and what they contain know nothing about pages. To publish another kind of resource, add it to `PublicationKind` in `app/utils/publications.ts` and to `kinds` in `app/messages/publications.ts`, give its four requests to `usePublication()` as `usePagePublication()` does, and say in `obstacle` why the user may not publish it.
+- No message tells that an Administrator turned the switch, so `usePublication()` reads the state again on each return to the tab, and the panel when it opens.
+- A public page is outside `[workspace]`, has no `dashboard` in its `definePageMeta()`, and calls only operations below `/api/v1/public`, with `WITHOUT_SESSION`, so that a member gets what everybody else gets. `usePublicReading()` reads what the link leads to and `<PublicFrame>` shows every state around the content. All refusals look the same there. Keep it so: a reader must not learn whether something exists.
+- The token of a link stays in the fragment, where a reload finds it. Send it in the body of a request only, and keep it out of titles, keys of data, logs and storage.
+
 #### Page versions
 
 `/atlas/pages/<id>/versions` lists the versions of a page, `versions/<id>` shows one and `versions/compare?from=<id>&to=<id>` compares two. Without `to`, the later state is the page as it is now. "Versions" in `useTreeActions()` leads there. `usePageVersions()` has the requests, `usePageVersionTexts()` the names and refusals, and `<PageVersionFrame>` the frame and rights of all three pages. The [API guide](../docs/api.md#page-versions) explains kinds, retention and refusals.
 
-- `<PageReading>` draws a text of a page that nobody edits: a version, and a comparison. It has the nodes of the editor, without Yjs. Give it the `references` of the reply, which say what this reader may know of everything in the text at that moment. Use it for any other stored text of a page, always as `<LazyPageReading>` where the editor is not loaded yet.
+- `<PageReading>` draws a text of a page that nobody edits: a version, and a comparison. It has the nodes of the editor, without Yjs. Give it the `references` of the reply, which say what this reader may know of everything in the text at that moment. `files` is where it gets the files. Use it for any other stored text of a page, always as `<LazyPageReading>` where the editor is not loaded yet.
 - `mergeComparison()` in `app/utils/pageComparison.ts` puts both states into one text, with the places of the changes. `createPageChangeMarks()` draws these: each block gets a label, each piece of text a line below or through it and words for screen readers, and a former format or type stands beside it. Color is never the only sign. A section with a change inside is open, and a diagram with another source shows as that source.
 - A restoration starts from a comparison with the page as it is now, so that the user has seen what it takes away. `toRevision` goes along as `revision`. After `PAGE_CHANGED`, the user compares again, or restores anyway, which leaves `revision` out. The API keeps what was there just before as a version in any case. An open editor receives the restored text through its session like any edit.
 - `<RetentionForm>` changes for how many days something is kept. `/atlas/trash` has it for deleted items and for page versions.
@@ -898,6 +907,8 @@ docker run -d --name web --network web-proxy -e API_UPSTREAM=echo:8000 -p 127.0.
   grindstone-web:latest
 pnpm test:e2e tests/proxy
 ```
+
+The specs in `tests/public-sharing` turn public sharing on and off for the whole installation, so run them alone too.
 
 The specs in `tests/admission` change who may register and open registration again after each test. Run them alone, because the other specs need open registration. Run those in `tests/last-administrator` alone too: they disable the Administrator identity of everyone but the seeded administrator. For those in `tests/local-mail`, which also cover invitations, start the API with `MAIL_MODE=local` and an empty `SMTP_ADDR` after registration was opened.
 

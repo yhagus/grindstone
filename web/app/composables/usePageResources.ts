@@ -1,6 +1,7 @@
 /** What the nodes in the text of a page show and do. */
 interface PageResources extends Pick<OwnerAttachments, "requestLink" | "download"> {
-  workspaceSlug: string;
+  /** Absent for a reader outside the workspace, who gets no reference that leads anywhere. */
+  workspaceSlug?: string;
   /** Whether the user can change the text now. */
   canEdit: ComputedRef<boolean>;
   /** `undefined` while it is not known what the reference names. */

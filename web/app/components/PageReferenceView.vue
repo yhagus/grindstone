@@ -18,7 +18,7 @@ const reference = computed((): (Partial<PageReference> & { id: string }) | undef
 const label = computed(() => describePageReference(reference.value, messages.value.references));
 /** Where the name leads. A person has no page. */
 const path = computed(() => {
-  if (!reference.value?.available) return undefined;
+  if (!workspaceSlug || !reference.value?.available) return undefined;
   const { kind, id, key } = reference.value;
   if (kind === "page") return toNodePath(workspaceSlug, "page", id);
   return kind === "work_item" && key ? toWorkItemPath(workspaceSlug, key) : undefined;

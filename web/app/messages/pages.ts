@@ -37,7 +37,7 @@ export const pageMessages = defineMessages({
     },
     sharing: {
       detail:
-        "Only members of this workspace can open a page. There is no link for people outside it.",
+        "Choose which members of this workspace can open the page. What people outside it can read is decided under Public access.",
       loading: "Loading who can open this page",
       owner: (name: string) => `Owner: ${name}`,
       noOwner: "The owner no longer has an account.",
@@ -129,7 +129,7 @@ export const pageMessages = defineMessages({
     },
     sharing: {
       detail:
-        "Hanya anggota ruang kerja ini yang dapat membuka halaman. Tidak ada tautan untuk orang di luar.",
+        "Pilih anggota ruang kerja ini yang dapat membuka halaman. Apa yang dapat dibaca orang di luarnya ditentukan di Akses publik.",
       loading: "Memuat siapa yang dapat membuka halaman ini",
       owner: (name: string) => `Pemilik: ${name}`,
       noOwner: "Pemiliknya sudah tidak memiliki akun.",

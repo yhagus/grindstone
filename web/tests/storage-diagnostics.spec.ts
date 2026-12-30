@@ -271,7 +271,7 @@ test("shows an Administrator without the permission neither entry nor numbers", 
   );
   await expect(
     page.getByRole("navigation", { name: "Administration" }).getByRole("link"),
-  ).toHaveText(["Overview", "Authentication"]);
+  ).toHaveText(["Overview", "Authentication", "Public Sharing"]);
   await expect(page.getByRole("region")).toHaveCount(0);
 });
 

@@ -46,6 +46,7 @@ const (
 	EditPage              = "page.edit"
 	SharePage             = "page.share"
 	DeletePage            = "page.delete"
+	PublishPage           = "page.publish"
 	CreateComment         = "comment.create"
 	ModerateComments      = "comment.moderate"
 	TrackTime             = "time_entry.create"
@@ -219,6 +220,7 @@ func NewWorkspaceCatalog() WorkspaceCatalog {
 		{Name: EditPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: SharePage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: DeletePage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
+		{Name: PublishPage, Conditions: always, Target: NoTarget, On: scopes, Available: true},
 		{Name: CreateComment, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: ModerateComments, Conditions: always, Target: NoTarget, On: items, Available: true},
 		{Name: TrackTime, Conditions: always, Target: NoTarget, On: items, Available: true},

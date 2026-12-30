@@ -30,6 +30,9 @@ const (
 	PageService_MovePage_FullMethodName               = "/api.workspace.v1.PageService/MovePage"
 	PageService_GetPageSharing_FullMethodName         = "/api.workspace.v1.PageService/GetPageSharing"
 	PageService_SharePage_FullMethodName              = "/api.workspace.v1.PageService/SharePage"
+	PageService_PublishPage_FullMethodName            = "/api.workspace.v1.PageService/PublishPage"
+	PageService_WithdrawPage_FullMethodName           = "/api.workspace.v1.PageService/WithdrawPage"
+	PageService_ListPagePublications_FullMethodName   = "/api.workspace.v1.PageService/ListPagePublications"
 	PageService_ListRecentPages_FullMethodName        = "/api.workspace.v1.PageService/ListRecentPages"
 	PageService_VisitPage_FullMethodName              = "/api.workspace.v1.PageService/VisitPage"
 )
@@ -56,6 +59,11 @@ type PageServiceClient interface {
 	MovePage(ctx context.Context, in *MovePageRequest, opts ...grpc.CallOption) (*PageView, error)
 	GetPageSharing(ctx context.Context, in *GetPageSharingRequest, opts ...grpc.CallOption) (*PageSharing, error)
 	SharePage(ctx context.Context, in *SharePageRequest, opts ...grpc.CallOption) (*PageSharing, error)
+	// PublishPage lets everybody who has the link read the page, while public sharing is on.
+	PublishPage(ctx context.Context, in *PublishPageRequest, opts ...grpc.CallOption) (*PageView, error)
+	// WithdrawPage ends the link for good.
+	WithdrawPage(ctx context.Context, in *WithdrawPageRequest, opts ...grpc.CallOption) (*PageView, error)
+	ListPagePublications(ctx context.Context, in *ListPagePublicationsRequest, opts ...grpc.CallOption) (*ListPagePublicationsResponse, error)
 	ListRecentPages(ctx context.Context, in *ListRecentPagesRequest, opts ...grpc.CallOption) (*ListRecentPagesResponse, error)
 	// VisitPage remembers for the caller alone that they opened the page.
 	VisitPage(ctx context.Context, in *VisitPageRequest, opts ...grpc.CallOption) (*VisitPageResponse, error)
@@ -179,6 +187,36 @@ func (c *pageServiceClient) SharePage(ctx context.Context, in *SharePageRequest,
 	return out, nil
 }
 
+func (c *pageServiceClient) PublishPage(ctx context.Context, in *PublishPageRequest, opts ...grpc.CallOption) (*PageView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PageView)
+	err := c.cc.Invoke(ctx, PageService_PublishPage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pageServiceClient) WithdrawPage(ctx context.Context, in *WithdrawPageRequest, opts ...grpc.CallOption) (*PageView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PageView)
+	err := c.cc.Invoke(ctx, PageService_WithdrawPage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pageServiceClient) ListPagePublications(ctx context.Context, in *ListPagePublicationsRequest, opts ...grpc.CallOption) (*ListPagePublicationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPagePublicationsResponse)
+	err := c.cc.Invoke(ctx, PageService_ListPagePublications_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *pageServiceClient) ListRecentPages(ctx context.Context, in *ListRecentPagesRequest, opts ...grpc.CallOption) (*ListRecentPagesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListRecentPagesResponse)
@@ -221,6 +259,11 @@ type PageServiceServer interface {
 	MovePage(context.Context, *MovePageRequest) (*PageView, error)
 	GetPageSharing(context.Context, *GetPageSharingRequest) (*PageSharing, error)
 	SharePage(context.Context, *SharePageRequest) (*PageSharing, error)
+	// PublishPage lets everybody who has the link read the page, while public sharing is on.
+	PublishPage(context.Context, *PublishPageRequest) (*PageView, error)
+	// WithdrawPage ends the link for good.
+	WithdrawPage(context.Context, *WithdrawPageRequest) (*PageView, error)
+	ListPagePublications(context.Context, *ListPagePublicationsRequest) (*ListPagePublicationsResponse, error)
 	ListRecentPages(context.Context, *ListRecentPagesRequest) (*ListRecentPagesResponse, error)
 	// VisitPage remembers for the caller alone that they opened the page.
 	VisitPage(context.Context, *VisitPageRequest) (*VisitPageResponse, error)
@@ -266,6 +309,15 @@ func (UnimplementedPageServiceServer) GetPageSharing(context.Context, *GetPageSh
 }
 func (UnimplementedPageServiceServer) SharePage(context.Context, *SharePageRequest) (*PageSharing, error) {
 	return nil, status.Error(codes.Unimplemented, "method SharePage not implemented")
+}
+func (UnimplementedPageServiceServer) PublishPage(context.Context, *PublishPageRequest) (*PageView, error) {
+	return nil, status.Error(codes.Unimplemented, "method PublishPage not implemented")
+}
+func (UnimplementedPageServiceServer) WithdrawPage(context.Context, *WithdrawPageRequest) (*PageView, error) {
+	return nil, status.Error(codes.Unimplemented, "method WithdrawPage not implemented")
+}
+func (UnimplementedPageServiceServer) ListPagePublications(context.Context, *ListPagePublicationsRequest) (*ListPagePublicationsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPagePublications not implemented")
 }
 func (UnimplementedPageServiceServer) ListRecentPages(context.Context, *ListRecentPagesRequest) (*ListRecentPagesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListRecentPages not implemented")
@@ -492,6 +544,60 @@ func _PageService_SharePage_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PageService_PublishPage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishPageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PageServiceServer).PublishPage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PageService_PublishPage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PageServiceServer).PublishPage(ctx, req.(*PublishPageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PageService_WithdrawPage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WithdrawPageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PageServiceServer).WithdrawPage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PageService_WithdrawPage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PageServiceServer).WithdrawPage(ctx, req.(*WithdrawPageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PageService_ListPagePublications_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPagePublicationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PageServiceServer).ListPagePublications(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PageService_ListPagePublications_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PageServiceServer).ListPagePublications(ctx, req.(*ListPagePublicationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _PageService_ListRecentPages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListRecentPagesRequest)
 	if err := dec(in); err != nil {
@@ -578,6 +684,18 @@ var PageService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SharePage",
 			Handler:    _PageService_SharePage_Handler,
+		},
+		{
+			MethodName: "PublishPage",
+			Handler:    _PageService_PublishPage_Handler,
+		},
+		{
+			MethodName: "WithdrawPage",
+			Handler:    _PageService_WithdrawPage_Handler,
+		},
+		{
+			MethodName: "ListPagePublications",
+			Handler:    _PageService_ListPagePublications_Handler,
 		},
 		{
 			MethodName: "ListRecentPages",

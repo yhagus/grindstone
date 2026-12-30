@@ -670,6 +670,7 @@ type Throttle struct {
 	Login         *Limit                 `protobuf:"bytes,3,opt,name=login,proto3" json:"login,omitempty"`
 	Mail          *Limit                 `protobuf:"bytes,4,opt,name=mail,proto3" json:"mail,omitempty"`
 	PasswordReset *Limit                 `protobuf:"bytes,5,opt,name=password_reset,json=passwordReset,proto3" json:"password_reset,omitempty"`
+	PublicRead    *Limit                 `protobuf:"bytes,6,opt,name=public_read,json=publicRead,proto3" json:"public_read,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -735,6 +736,13 @@ func (x *Throttle) GetMail() *Limit {
 func (x *Throttle) GetPasswordReset() *Limit {
 	if x != nil {
 		return x.PasswordReset
+	}
+	return nil
+}
+
+func (x *Throttle) GetPublicRead() *Limit {
+	if x != nil {
+		return x.PublicRead
 	}
 	return nil
 }
@@ -875,13 +883,15 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\x1cpage_export_max_image_pixels\x18d \x01(\x03R\x18pageExportMaxImagePixels\x12*\n" +
 	"\x11vapid_private_key\x18P \x01(\tR\x0fvapidPrivateKey\x12#\n" +
 	"\rvapid_subject\x18Q \x01(\tR\fvapidSubject\x122\n" +
-	"\x15push_allowed_networks\x18R \x03(\tR\x13pushAllowedNetworks\"\xd0\x01\n" +
+	"\x15push_allowed_networks\x18R \x03(\tR\x13pushAllowedNetworks\"\xfe\x01\n" +
 	"\bThrottle\x12#\n" +
 	"\x06global\x18\x01 \x01(\v2\v.conf.LimitR\x06global\x12'\n" +
 	"\bregister\x18\x02 \x01(\v2\v.conf.LimitR\bregister\x12!\n" +
 	"\x05login\x18\x03 \x01(\v2\v.conf.LimitR\x05login\x12\x1f\n" +
 	"\x04mail\x18\x04 \x01(\v2\v.conf.LimitR\x04mail\x122\n" +
-	"\x0epassword_reset\x18\x05 \x01(\v2\v.conf.LimitR\rpasswordReset\"D\n" +
+	"\x0epassword_reset\x18\x05 \x01(\v2\v.conf.LimitR\rpasswordReset\x12,\n" +
+	"\vpublic_read\x18\x06 \x01(\v2\v.conf.LimitR\n" +
+	"publicRead\"D\n" +
 	"\x05Limit\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\x05R\x05count\x12%\n" +
 	"\x0ewindow_seconds\x18\x02 \x01(\x05R\rwindowSecondsB\x0fZ\rinternal/confb\x06proto3"
@@ -912,11 +922,12 @@ var file_internal_conf_conf_proto_depIdxs = []int32{
 	2, // 4: conf.Throttle.login:type_name -> conf.Limit
 	2, // 5: conf.Throttle.mail:type_name -> conf.Limit
 	2, // 6: conf.Throttle.password_reset:type_name -> conf.Limit
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	2, // 7: conf.Throttle.public_read:type_name -> conf.Limit
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_internal_conf_conf_proto_init() }

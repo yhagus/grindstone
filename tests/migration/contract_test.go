@@ -104,6 +104,7 @@ var (
 	userPage = object(map[string]shape{
 		"items": arrayOf(*userView), "total": integer, "page": integer, "limit": integer,
 	})
+	publicSharing     = object(map[string]shape{"enabled": boolean, "publicationCount": integer})
 	admissionSettings = object(map[string]shape{
 		"registrationMode": oneOf("invitation_only", "open", "approved_domains"),
 		"approvedDomains":  arrayOf(text), "localSignInEnabled": boolean,
@@ -176,7 +177,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "page.publish", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -232,7 +233,10 @@ var (
 	pagePlace            = oneOf("project", "folder", "page")
 	pageVisibility       = oneOf("inherited", "private", "restricted")
 	pageOwner            = *object(map[string]shape{"id": id, "name": text})
+	publicationPerson    = *object(map[string]shape{"id": id, "name": text})
 	pageView             = object(map[string]shape{
+		"publication": *object(map[string]shape{"isSharingEnabled": boolean, "isPublished": boolean, "isOpen": boolean, "canPublish": boolean, "canWithdraw": boolean,
+			"publishedAt?": instant, "publishedBy?": publicationPerson, "token?": text}),
 		"id": id, "projectId": id, "parentKind": pagePlace, "parentId": id, "title": text, "icon": text, "visibility": pageVisibility, "owner?": pageOwner,
 		"permissions": arrayOf(pagePermission), "createdAt": instant, "updatedAt": instant,
 		"ancestors": arrayOf(*object(map[string]shape{"id": id, "kind": pagePlace, "pathOnly": boolean, "name?": text, "identifier?": text})),
@@ -704,7 +708,7 @@ var (
 			"WORKSPACE_CHANGED", "WORKSPACE_OWNER_INELIGIBLE", "WORKSPACE_SLUG_RESERVED", "WORKSPACE_SLUG_TAKEN",
 			"WORKSPACE_OWNER_PROTECTED", "WORKSPACE_MEMBER_EXISTS", "WORKSPACE_INVITATION_CLOSED", "WORKSPACE_SUCCESSOR_INELIGIBLE",
 			"ROLE_CHANGED", "ROLE_IN_USE", "ASSIGNMENTS_CHANGED", "PERMISSION_UNAVAILABLE", "DELEGATION_EXCEEDED",
-			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "TREE_CHANGED", "PAGE_CHANGED", "PAGE_OWNER_EXCLUDED", "PAGE_HIDDEN_SUB_PAGES", "PAGE_TEMPLATE_CHANGED", "PAGE_VERSION_NAMED", "PAGE_VERSION_UNUSABLE", "PAGE_EXPORT_TOO_LARGE", "PAGE_EXPORT_BUSY", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
+			"PROJECT_IDENTIFIER_TAKEN", "PROJECT_CHANGED", "PROJECT_ARCHIVED", "PUBLIC_SHARING_DISABLED", "TREE_CHANGED", "PAGE_CHANGED", "PAGE_OWNER_EXCLUDED", "PAGE_HIDDEN_SUB_PAGES", "PAGE_TEMPLATE_CHANGED", "PAGE_VERSION_NAMED", "PAGE_VERSION_UNUSABLE", "PAGE_EXPORT_TOO_LARGE", "PAGE_EXPORT_BUSY", "MOVE_INTO_DESCENDANT", "MOVE_OUTSIDE_PROJECT", "RESTORE_PARENT_UNAVAILABLE", "STATUS_CATEGORY_CHANGED", "STATUS_CATEGORY_NAME_TAKEN", "STATUS_CATEGORY_IN_USE",
 			"WORK_ITEM_TYPE_CHANGED", "WORK_ITEM_TYPE_NAME_TAKEN", "WORK_ITEM_TYPE_IN_USE", "WORK_ITEM_PRIORITY_CHANGED", "WORK_ITEM_PRIORITY_NAME_TAKEN", "WORK_ITEM_PRIORITY_IN_USE",
 			"ESTIMATION_SCALE_CHANGED", "ESTIMATION_SCALE_NAME_TAKEN", "ESTIMATION_SCALE_IN_USE", "ESTIMATION_VALUE_IN_USE",
 			"CYCLE_CHANGED", "CYCLES_OVERLAP", "CYCLE_ALREADY_ACTIVE", "CYCLE_NOT_PLANNED", "CYCLE_CLOSED", "CYCLE_NOT_ACTIVE", "CYCLE_NOT_CLOSED", "CYCLE_ALREADY_TRANSFERRED", "WORK_ITEM_IN_ACTIVE_CYCLE", "PARALLEL_CYCLES_IN_USE",
@@ -819,6 +823,9 @@ var operations = map[string]operation{
 
 	"StorageService_GetDiagnostics": {method: "GET", path: "/api/v1/storage/diagnostics", status: 200, reply: storageDiagnostics},
 
+	"SettingsService_GetPublicSharing": {method: "GET", path: "/api/v1/settings/public-sharing", status: 200, reply: publicSharing},
+	"SettingsService_UpdatePublicSharing": {method: "PUT", path: "/api/v1/settings/public-sharing", status: 200, reply: publicSharing,
+		request: object(map[string]shape{"enabled": boolean})},
 	"SettingsService_GetAdmissionSettings": {method: "GET", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings},
 	"SettingsService_UpdateAdmissionSettings": {method: "PUT", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings,
 		request: admissionSettings},
@@ -915,6 +922,16 @@ var operations = map[string]operation{
 	"PageService_SharePage": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/sharing", status: 200, reply: pageSharingView,
 		request: object(map[string]shape{"updatedAt": instant, "visibility": pageVisibility,
 			"people?": arrayOf(*object(map[string]shape{"id": id, "permissions?": arrayOf(chosenPagePermission)}))})},
+	"PageService_PublishPage":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/publish", status: 200, reply: pageView},
+	"PageService_WithdrawPage": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/withdraw", status: 200, reply: pageView},
+	"PageService_ListPagePublications": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/pages/{pageId}/publications", status: 200,
+		reply: new(arrayOf(*object(map[string]shape{"action": oneOf("published", "withdrawn"), "at": instant, "by?": publicationPerson})))},
+	"PublicPageService_ReadPublicPage": {method: "POST", path: "/api/v1/public/pages/read", public: true, status: 200,
+		reply: object(map[string]shape{"title": text, "content": mapOf(anyValue),
+			"attachments": arrayOf(*object(map[string]shape{"id": id, "name": text, "contentType": text, "sizeBytes": integer}))}),
+		request: object(map[string]shape{"token": text})},
+	"PublicPageService_CreatePublicPageDownloadLink": {method: "POST", path: "/api/v1/public/pages/download-link", public: true, status: 200, reply: attachmentDownload,
+		request: object(map[string]shape{"token": text, "attachmentId": text})},
 	"PageService_ListRecentPages": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/recent-pages", status: 200,
 		reply: new(arrayOf(*object(map[string]shape{"page": *pageView, "openedAt": instant}))), query: map[string]shape{"limit": integer}},
 	"PageService_VisitPage": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/recent-pages/{pageId}", status: 204},
@@ -1924,6 +1941,21 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "PageService_GetPageContent", request{token: owner, params: documentID})
 	c.ok(t, "PageService_ListPageReferences", request{token: owner, params: documentID})
 	c.fail(t, "PageService_ListPageReferences", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	publishing := request{token: owner, params: documentID}
+	c.fail(t, "PageService_PublishPage", publishing, 409, "PUBLIC_SHARING_DISABLED")
+	c.ok(t, "SettingsService_GetPublicSharing", request{token: admin})
+	c.fail(t, "SettingsService_UpdatePublicSharing", request{token: admin}, 400, "VALIDATION_FAILED", "enabled")
+	c.ok(t, "SettingsService_UpdatePublicSharing", request{token: admin, body: `{"enabled":true}`})
+	public, _ := c.ok(t, "PageService_PublishPage", publishing)
+	reading := `{"token":"` + field(t, public.(map[string]any)["publication"], "token") + `"`
+	c.ok(t, "PublicPageService_ReadPublicPage", request{body: reading + "}"})
+	c.fail(t, "PublicPageService_ReadPublicPage", request{}, 404, "NOT_FOUND")
+	c.ok(t, "PublicPageService_CreatePublicPageDownloadLink", request{body: reading + `,"attachmentId":"` + pageFileID[2] + `"}`})
+	c.fail(t, "PublicPageService_CreatePublicPageDownloadLink", request{body: reading + "}"}, 404, "NOT_FOUND")
+	c.ok(t, "PageService_WithdrawPage", publishing)
+	c.ok(t, "PageService_ListPagePublications", publishing)
+	c.fail(t, "PageService_ListPagePublications", request{token: owner, params: []string{workspaceID[0], unknown}}, 404, "NOT_FOUND")
+	c.ok(t, "SettingsService_UpdatePublicSharing", request{token: admin, body: `{"enabled":false}`})
 	c.ok(t, "PageService_ExportPage", request{token: owner, params: documentID, query: "?format=markdown"})
 	c.ok(t, "PageService_ExportPage", request{token: owner, params: documentID, query: "?format=pdf"})
 	c.fail(t, "PageService_ExportPage", request{token: owner, params: documentID, query: "?format=html"}, 400, "VALIDATION_FAILED", "format")

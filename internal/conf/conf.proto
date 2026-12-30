@@ -138,6 +138,7 @@ message Throttle {
   Limit login = 3;
   Limit mail = 4;
   Limit password_reset = 5;
+  Limit public_read = 6;
 }
 
 // Limit allows count requests per window.

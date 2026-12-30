@@ -31,6 +31,10 @@
       "description": "InvitationService admits new Staff users to an installation without mail."
     },
     {
+      "name": "PublicPageService",
+      "description": "PublicPageService shows published pages to readers without an account. The token of the link comes in the\nbody, because addresses end up in logs. Whatever stands in the way of a reader, the answer is\nthe same as for a token that nobody issued."
+    },
+    {
       "name": "RoleService"
     },
     {
@@ -994,6 +998,74 @@
         ]
       }
     },
+    "/api/v1/public/pages/download-link": {
+      "post": {
+        "description": "Answers with a link for the bytes of a file that the published page shows now, under its name. The link takes requests for 60 seconds at most, and a transfer that started by then may finish, also after the page is withdrawn. Answers 404 NOT_FOUND for any other file and as the reading of the page does, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not answer and when it lacks the bytes.",
+        "operationId": "PublicPageService_CreatePublicPageDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreatePublicPageDownloadLinkResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreatePublicPageDownloadLinkRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicPageService"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/public/pages/read": {
+      "post": {
+        "description": "Shows a published page to whoever has the token of its link: the title, the present content and the files in it. It names nothing around the page and no person. In the content, only the files that the reader can download have an ID; mentions, pages, work items and other files have none and are not available. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn or deleted page, one that the installation or its audience closes, and while public sharing is off. Replies are never stored.",
+        "operationId": "PublicPageService_ReadPublicPage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicPageResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ReadPublicPageRequest"
+            }
+          }
+        ],
+        "tags": [
+          "PublicPageService"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/roles": {
       "get": {
         "operationId": "RoleService_ListRoles",
@@ -1226,6 +1298,60 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1UpdateAdmissionSettingsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "SettingsService"
+        ]
+      }
+    },
+    "/api/v1/settings/public-sharing": {
+      "get": {
+        "description": "Whether anybody can read what members published without signing in. A new installation starts with it off.",
+        "operationId": "SettingsService_GetPublicSharing",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublicSharing"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "SettingsService"
+        ]
+      },
+      "put": {
+        "description": "Turns public sharing on or off for the whole installation. Off closes every public link at once, for the next request. On publishes nothing by itself, but the links that members did not withdraw work again: publicationCount tells how many.",
+        "operationId": "SettingsService_UpdatePublicSharing",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublicSharing"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdatePublicSharingRequest"
             }
           }
         ],
@@ -6358,6 +6484,85 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/publications": {
+      "get": {
+        "description": "Lists who published and withdrew the page and when, the latest first. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view.",
+        "operationId": "PageService_ListPagePublications",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPagePublicationsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/publish": {
+      "post": {
+        "summary": "PublishPage lets everybody who has the link read the page, while public sharing is on.",
+        "description": "Lets everybody who has the link read the page, its title and the files in it, without what is above, beside or below it. Needs page.view and page.publish. Where a private or restricted page decides who may open it, only the owner of that page can. A page that is open already keeps its link, and one whose link a changed audience closed gets a new one. Fails with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off, and with 409 PROJECT_ARCHIVED.",
+        "operationId": "PageService_PublishPage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/references": {
       "get": {
         "summary": "ListPageReferences names what the content of the page refers to, as far as the caller may know it now.",
@@ -6887,6 +7092,46 @@
         ],
         "tags": [
           "PageVersionService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/withdraw": {
+      "post": {
+        "summary": "WithdrawPage ends the link for good.",
+        "description": "Ends the link for good. Publishing the page again makes another one. Works also while public sharing is off and in an archived project, and changes nothing for a page that is not published. Needs page.view and page.publish, or to be the owner of the page or of the private or restricted page that decides who may open it.",
+        "operationId": "PageService_WithdrawPage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PageView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "PageService"
         ]
       }
     },
@@ -17448,6 +17693,7 @@
             "page.edit",
             "page.share",
             "page.delete",
+            "page.publish",
             "comment.create",
             "comment.moderate",
             "time_entry.create",
@@ -19553,6 +19799,34 @@
         "$ref": "#/definitions/QueryWorkItemsResponseReference"
       }
     },
+    "ReadPublicPageResponseAttachment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The attachmentId of its nodes."
+        },
+        "name": {
+          "type": "string"
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "A whole number, like AttachmentView.size_bytes."
+        }
+      },
+      "description": "Attachment is a file that the content shows.",
+      "required": [
+        "id",
+        "name",
+        "contentType",
+        "sizeBytes"
+      ]
+    },
     "ReceivedInvitationViewWorkspace": {
       "type": "object",
       "properties": {
@@ -20852,6 +21126,7 @@
               "page.edit",
               "page.share",
               "page.delete",
+              "page.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -21027,6 +21302,7 @@
               "page.edit",
               "page.share",
               "page.delete",
+              "page.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -24051,6 +24327,41 @@
         "assignedAt"
       ]
     },
+    "v1CreatePublicPageDownloadLinkRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
+        },
+        "attachmentId": {
+          "type": "string",
+          "description": "The attachmentId of a node of the content."
+        }
+      },
+      "required": [
+        "token",
+        "attachmentId"
+      ]
+    },
+    "v1CreatePublicPageDownloadLinkResponse": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Answers a GET request with the bytes under the name of the file. Whoever has the link can use it."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the transfer has to have started."
+        }
+      },
+      "required": [
+        "url",
+        "expiresAt"
+      ]
+    },
     "v1CreateRoleRequest": {
       "type": "object",
       "properties": {
@@ -26100,6 +26411,13 @@
         "$ref": "#/definitions/v1OpenTimer"
       }
     },
+    "v1ListPagePublicationsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1PublicationEntry"
+      }
+    },
     "v1ListPageTemplatesResponse": {
       "type": "array",
       "items": {
@@ -27261,6 +27579,7 @@
               "page.edit",
               "page.share",
               "page.delete",
+              "page.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -28199,6 +28518,10 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "publication": {
+          "$ref": "#/definitions/v1PublicationState",
+          "description": "Who besides the readers in the workspace can open the page."
         }
       },
       "description": "PageView is a page as the caller may see it.",
@@ -28213,7 +28536,8 @@
         "permissions",
         "ancestors",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "publication"
       ]
     },
     "v1PageViewAncestor": {
@@ -28486,6 +28810,7 @@
               "page.edit",
               "page.share",
               "page.delete",
+              "page.publish",
               "comment.create",
               "comment.moderate",
               "time_entry.create",
@@ -28558,6 +28883,112 @@
       "items": {
         "type": "string"
       }
+    },
+    "v1PublicSharing": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "publicationCount": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason."
+        }
+      },
+      "description": "PublicSharing says whether anybody can read what members published without signing in.",
+      "required": [
+        "enabled",
+        "publicationCount"
+      ]
+    },
+    "v1PublicationEntry": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "published",
+            "withdrawn"
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "by": {
+          "$ref": "#/definitions/v1PublicationPerson",
+          "description": "Absent once the account is deleted."
+        }
+      },
+      "description": "PublicationEntry says that somebody published or withdrew something.",
+      "required": [
+        "action",
+        "at"
+      ]
+    },
+    "v1PublicationPerson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "PublicationPerson is the member who published or withdrew something.",
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "v1PublicationState": {
+      "type": "object",
+      "properties": {
+        "isSharingEnabled": {
+          "type": "boolean",
+          "description": "Whether the installation lets anybody read without signing in. Only its Administrators change that."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Whether somebody published it and nobody withdrew it since. The link can be closed all the same."
+        },
+        "isOpen": {
+          "type": "boolean",
+          "description": "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left. Publishing it again gives it a new link."
+        },
+        "canPublish": {
+          "type": "boolean",
+          "description": "Whether the caller has the right to publish it. It does not tell whether public sharing is on."
+        },
+        "canWithdraw": {
+          "type": "boolean",
+          "description": "Whether it is published and the caller has the right to withdraw it."
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Absent unless it is published."
+        },
+        "publishedBy": {
+          "$ref": "#/definitions/v1PublicationPerson",
+          "description": "Absent unless it is published, and once the account is deleted."
+        },
+        "token": {
+          "type": "string",
+          "description": "The secret that the public link has to carry. Whoever has it can read the page. Absent unless canWithdraw is true."
+        }
+      },
+      "description": "PublicationState tells a member who else can open something that they may view.",
+      "required": [
+        "isSharingEnabled",
+        "isPublished",
+        "isOpen",
+        "canPublish",
+        "canWithdraw"
+      ]
     },
     "v1QueryWorkItemLinksResponse": {
       "type": "array",
@@ -28647,6 +29078,45 @@
       "required": [
         "from",
         "until"
+      ]
+    },
+    "v1ReadPublicPageRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."
+        }
+      },
+      "required": [
+        "token"
+      ]
+    },
+    "v1ReadPublicPageResponse": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "content": {
+          "type": "object",
+          "description": "The document in the JSON form of the editor. A mention, pageReference or workItemReference has no id, and an image, video or file that the reader cannot download no attachmentId.",
+          "additionalProperties": {
+            "x-nullable": true
+          }
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ReadPublicPageResponseAttachment"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "content",
+        "attachments"
       ]
     },
     "v1ReceivedInvitationView": {
@@ -30725,6 +31195,17 @@
         "name"
       ]
     },
+    "v1UpdatePublicSharingRequest": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
+      ]
+    },
     "v1UpdateTransitionGrantsRequestChange": {
       "type": "object",
       "properties": {
@@ -32405,6 +32886,7 @@
             "page.edit",
             "page.share",
             "page.delete",
+            "page.publish",
             "comment.create",
             "comment.moderate",
             "time_entry.create",
@@ -32570,6 +33052,7 @@
             "page.edit",
             "page.share",
             "page.delete",
+            "page.publish",
             "comment.create",
             "comment.moderate",
             "time_entry.create",
@@ -32771,6 +33254,7 @@
             "PROJECT_IDENTIFIER_TAKEN",
             "PROJECT_CHANGED",
             "PROJECT_ARCHIVED",
+            "PUBLIC_SHARING_DISABLED",
             "TREE_CHANGED",
             "PAGE_CHANGED",
             "PAGE_OWNER_EXCLUDED",

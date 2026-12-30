@@ -41,6 +41,7 @@ func loadSecurity(cfg *Config, lookup func(string) string) error {
 		"AUTH_THROTTLE_LOGIN":    &cfg.Throttle.Login,
 		"AUTH_THROTTLE_MAIL":     &cfg.Throttle.Mail,
 		"AUTH_THROTTLE_RESET":    &cfg.Throttle.PasswordReset,
+		"PUBLIC_THROTTLE_READ":   &cfg.Throttle.PublicRead,
 	} {
 		if *target, err = parseLimit(lookup(key)); err != nil {
 			return fmt.Errorf("%s must be <limit>/<duration>, for example 10/1m", key)

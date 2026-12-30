@@ -1,14 +1,13 @@
 import { expect, test } from "@playwright/test";
-import type { Browser, Page, Request } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 
-import type { Account } from "../support/accounts";
 import { chooseFiles, textFile, TRANSFERS } from "../support/attachments";
 import { findFaintParts } from "../support/contrast";
 import { apiUrl } from "../support/environment";
 import { countWorkItems, readQueue } from "../support/intake";
-import { PHONE, smallTargets } from "../support/navigation";
-import { savePreferences } from "../support/preferences";
-import { setPublicSharing } from "../support/publications";
+import { DESKTOP, PHONE, smallTargets } from "../support/navigation";
+import { expectTheme, savePreferences, setDeviceTheme } from "../support/preferences";
+import { expectSpaceBelowDescription, setPublicSharing } from "../support/publications";
 import {
   createPublicFormPlace,
   formAccessOf,
@@ -18,7 +17,8 @@ import {
   withdrawForm,
 } from "../support/publicForms";
 import type { PublicFormPlace, PublicFormText } from "../support/publicForms";
-import { submitSignInForm } from "../support/signIn";
+import { openAs, submitSignInForm } from "../support/signIn";
+import { changeCustomField } from "../support/workItems";
 import { assignRoles, createRole, readRole } from "../support/workspaceRoles";
 
 const [ENGLISH] = PUBLIC_FORM_LANGUAGES;
@@ -29,26 +29,6 @@ const PUBLIC_FORMS = `${apiUrl}/api/v1/public/intake-forms`;
 test.describe.configure({ mode: "default" });
 test.beforeEach(({ request }) => setPublicSharing(request, false));
 test.afterEach(({ request }) => setPublicSharing(request, false));
-
-/** Opens `path` in a browser of its own, signed in when there is an account. */
-async function openAs(
-  browser: Browser,
-  path: string,
-  text: PublicFormText = ENGLISH,
-  account?: Account,
-): Promise<Page> {
-  const context = await browser.newContext({ locale: text.locale });
-  const page = await context.newPage();
-  // Loading or closing a page with input would ask first.
-  page.on("dialog", (dialog) => void dialog.accept());
-  if (account) {
-    await page.goto(`/login?redirect=${encodeURIComponent(path)}`);
-    await submitSignInForm(page, account, text);
-  } else {
-    await page.goto(path);
-  }
-  return page;
-}
 
 async function fillIn(page: Page, title: string, text: PublicFormText = ENGLISH): Promise<void> {
   const form = publicFormOf(page, text);
@@ -438,6 +418,30 @@ test("warns before an edit that closes the link, and says why nobody can publish
   await expect(closedBadge).toBeFocused();
 });
 
+test("says before and after it that a change of a custom field closes the link", async ({
+  browser,
+  request,
+}) => {
+  const place = await createPublicFormPlace(request);
+  await setPublicSharing(request, true);
+  const owner = await openAs(browser, formPath(place), ENGLISH, place.owner);
+  await owner.getByRole("button", { name: ENGLISH.action, exact: true }).click();
+  const { dialog, publish } = formAccessOf(owner);
+  await publish.click();
+  await expect(dialog).toContainText(
+    "The link closes when the choices or limits of a custom field that the form asks for change, whoever changes them, or when the list no longer uses the field.",
+  );
+  await dialog.getByRole("button", { name: ENGLISH.submitPublish }).click();
+  await expect(dialog.getByText(ENGLISH.everybody)).toBeVisible();
+
+  await changeCustomField(request, place.workspace, place.owner, "severity", {
+    config: { options: [{ name: "Blocking", color: "#c62a2f" }] },
+  });
+  await owner.reload();
+  await owner.getByRole("button", { name: "Public link closed. Show public access" }).click();
+  await expect(dialog).toContainText("a custom field that it asks for changed");
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`fits a phone and is readable in the ${theme} theme`, async ({ browser, request }) => {
     const place = await createPublicFormPlace(request);
@@ -448,12 +452,13 @@ for (const theme of ["light", "dark"] as const) {
       viewport: PHONE,
       hasTouch: true,
       isMobile: true,
-      colorScheme: theme,
     });
     const page = await context.newPage();
     page.on("dialog", (dialog) => void dialog.accept());
+    await setDeviceTheme(page, theme);
 
     async function expectUsable(container: string): Promise<void> {
+      await expectTheme(page, theme);
       // What was tapped or got the focus after a step shows no ring until the keyboard moves it.
       await page.keyboard.press("Tab");
       expect(await smallTargets(page, container)).toEqual([]);
@@ -485,9 +490,16 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto(`/login?redirect=${encodeURIComponent(formPath(place))}`);
     await submitSignInForm(page, place.owner, ENGLISH);
     await page.getByRole("button", { name: ENGLISH.action, exact: true }).tap();
-    await formAccessOf(page).publish.tap();
+    const { dialog, publish } = formAccessOf(page);
+    await expect(publish).toBeVisible();
+    await expectSpaceBelowDescription(dialog);
+    await publish.tap();
     await expect(page.getByRole("heading", { name: "Publish this form?" })).toBeFocused();
+    await expectSpaceBelowDescription(dialog);
     await expectUsable("[role=dialog]");
+    await dialog.getByRole("button", { name: "Cancel" }).tap();
+    await page.setViewportSize(DESKTOP);
+    await expectSpaceBelowDescription(dialog);
     await context.close();
   });
 }

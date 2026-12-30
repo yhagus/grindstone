@@ -1,12 +1,11 @@
 import { expect, test } from "@playwright/test";
-import type { Browser, Page, Request } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 
-import type { Account } from "../support/accounts";
 import { findFaintParts } from "../support/contrast";
 import { apiUrl } from "../support/environment";
-import { PHONE, smallTargets } from "../support/navigation";
-import { savePreferences } from "../support/preferences";
-import { setPublicSharing } from "../support/publications";
+import { DESKTOP, PHONE, smallTargets } from "../support/navigation";
+import { expectTheme, savePreferences, setDeviceTheme } from "../support/preferences";
+import { expectSpaceBelowDescription, setPublicSharing } from "../support/publications";
 import {
   createPublicViewPlace,
   openViewAccess,
@@ -19,8 +18,8 @@ import {
 import type { PublicViewPlace, PublicViewText } from "../support/publicViews";
 import { changeView, createView } from "../support/savedViews";
 import type { SavedView } from "../support/savedViews";
-import { submitSignInForm } from "../support/signIn";
-import { createManyWorkItems } from "../support/workItems";
+import { openAs } from "../support/signIn";
+import { changeWorkItem, createManyWorkItems, deleteCustomField } from "../support/workItems";
 import { assignRoles, createRole, readRole } from "../support/workspaceRoles";
 
 const [ENGLISH] = PUBLIC_VIEW_LANGUAGES;
@@ -30,24 +29,6 @@ const [ENGLISH] = PUBLIC_VIEW_LANGUAGES;
 test.describe.configure({ mode: "default" });
 test.beforeEach(({ request }) => setPublicSharing(request, false));
 test.afterEach(({ request }) => setPublicSharing(request, false));
-
-/** Opens `path` in a browser of its own, signed in when there is an account. */
-async function openAs(
-  browser: Browser,
-  path: string,
-  text: PublicViewText = ENGLISH,
-  account?: Account,
-): Promise<Page> {
-  const context = await browser.newContext({ locale: text.locale });
-  const page = await context.newPage();
-  if (account) {
-    await page.goto(`/login?redirect=${encodeURIComponent(path)}`);
-    await submitSignInForm(page, account, text);
-  } else {
-    await page.goto(path);
-  }
-  return page;
-}
 
 /** Publishes the open view after a confirmation that names the columns, and returns the link. */
 async function publishThroughMenu(
@@ -264,7 +245,11 @@ test("groups the rows of the other layouts in a table", async ({ browser, reques
     name: "Plan",
     visibility: "shared",
     layout: "timeline",
-    definition: { groupBy: "status", properties: ["priority"], sorts: [{ field: "title" }] },
+    definition: {
+      groupBy: "status",
+      properties: ["priority", "share"],
+      sorts: [{ field: "title" }],
+    },
   });
   await setPublicSharing(request, true);
   const reader = await openAs(browser, await publishView(request, place, timeline));
@@ -272,6 +257,7 @@ test("groups the rows of the other layouts in a table", async ({ browser, reques
   await expect(table.getByRole("columnheader")).toHaveText([
     "Title",
     "Priority",
+    "Share",
     "Start date",
     "Due date",
     "Status",
@@ -282,7 +268,21 @@ test("groups the rows of the other layouts in a table", async ({ browser, reques
     "Dark theme",
     "Offline mode",
   ]);
+  await expect(pending.getByRole("cell", { name: "40%", exact: true })).toBeVisible();
   await expectNothingPrivate(reader);
+
+  // Nobody can delete a field that still has a value.
+  await changeWorkItem(request, place.workspace, place.owner, "ATL-1", {
+    customFields: { share: null },
+  });
+  await deleteCustomField(request, place.workspace, place.owner, place.projectId, "share");
+  await reader.reload();
+  await expect(reader.getByRole("heading", { name: "Nothing to read here" })).toBeVisible();
+  const owner = await openAs(browser, pathOfView(place, timeline), ENGLISH, place.owner);
+  await owner.getByRole("button", { name: "Public link closed. Show public access" }).click();
+  await expect(viewAccessOf(owner, "Plan").dialog).toContainText(
+    "a custom field that it shows was deleted",
+  );
 });
 
 /** What a view that can be public becomes, and what the dialog then says to change. */
@@ -290,7 +290,7 @@ const OBSTACLES: { change: Parameters<typeof changeView>[4]; reason: string }[] 
   {
     change: { definition: { sorts: [{ field: "priority" }], properties: ["status"] } },
     reason:
-      "The order uses Priority, which readers would not see. Add Priority to the properties or take it out of the order, then save the view.",
+      "The order uses Priority, which readers would not see. Take it out of the order, or add Priority to the properties if it can be public, then save the view.",
   },
   {
     change: { definition: { groupBy: "assignees" } },
@@ -303,6 +303,7 @@ const OBSTACLES: { change: Parameters<typeof changeView>[4]; reason: string }[] 
         filter: {
           all: [{ condition: { field: "contact", operator: "is_not_empty" } }],
         },
+        properties: ["status", "contact"],
       },
     },
     reason:
@@ -421,8 +422,15 @@ for (const theme of ["light", "dark"] as const) {
     const page = await openAs(browser, pathOfView(place, place.list), ENGLISH, place.owner);
     await page.setViewportSize(PHONE);
     const { dialog, publish } = await openViewAccess(page, "Releases");
+    await expect(publish).toBeVisible();
+    for (const size of [DESKTOP, PHONE]) {
+      await page.setViewportSize(size);
+      await expectSpaceBelowDescription(dialog);
+    }
     await publish.click();
     await expect(dialog.getByText(ENGLISH.listWithheld)).toBeVisible();
+    await expectSpaceBelowDescription(dialog);
+    await expectTheme(page, theme);
     await page.keyboard.press("Tab");
     expect(await findFaintParts(page, "[role=dialog]")).toEqual([]);
     expect(await smallTargets(page, "[role=dialog]")).toEqual([]);
@@ -431,11 +439,15 @@ for (const theme of ["light", "dark"] as const) {
       [place.board, "Columns of the board"],
       [place.list, "Work items"],
     ];
+    const reader = await openAs(browser, "/login");
+    await setDeviceTheme(reader, theme);
+    await reader.setViewportSize(PHONE);
     for (const [view, region] of views) {
-      await page.goto(await publishView(request, place, view));
-      await expect(page.getByRole("region", { name: region })).toBeVisible();
-      expect(await findFaintParts(page, "main")).toEqual([]);
-      expect(await isTooWide(page)).toBe(false);
+      await reader.goto(await publishView(request, place, view));
+      await expect(reader.getByRole("region", { name: region })).toBeVisible();
+      await expectTheme(reader, theme);
+      expect(await findFaintParts(reader, "main")).toEqual([]);
+      expect(await isTooWide(reader)).toBe(false);
     }
   });
 }

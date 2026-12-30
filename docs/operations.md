@@ -384,7 +384,8 @@ With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for w
 | What | Goes when | Its room in the quota |
 | --- | --- | --- |
 | An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
-| A confirmed file that no work item, page or page template has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
+| An [intake request](api.md#intake) that its author did not submit | 24 hours after it was made. Its files follow in the next round | Free once the bytes are gone |
+| A confirmed file that no work item, page, page template or intake request has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
 | The file of a [timesheet export](api.md#timesheets) that expired | In the next round | It took none |
 | An object below `exports/` that no record names, such as the file of somebody who left | It is older than 90 seconds | It took none |
 | An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` and than twice `REQUEST_TIMEOUT` | It took none |
@@ -399,7 +400,7 @@ does not answer, the record and its room stay as they are and the next round tri
   does not name them. Objects outside `uploads/`, `files/` and `exports/` are left alone.
 - Files that an older copy of the database does not name are lost once a worker runs with it. Stop the workers while you
   restore a backup, and start them when the database and the bucket belong together again. The same holds after a rollback
-  of a migration that added attachments, those of pages included.
+  of a migration that added attachments, those of pages and intake requests included.
 
 ### Redis and queued work
 

@@ -1,0 +1,206 @@
+/** Who can read something without an account: the controls and the badge for members, and what readers get. */
+export const publicationMessages = defineMessages({
+  en: {
+    action: "Public access",
+    title: (name: string) => `Public access to ${name}`,
+    loading: "Loading who can read this",
+    audience: "Who can read it now",
+    statuses: {
+      unpublished: "Only members",
+      open: "Public",
+      switchedOff: "Public link off",
+      closed: "Public link closed",
+    },
+    /** Says of the badge what its button does. */
+    badge: (status: string) => `${status}. Show public access`,
+    publishedBy: (name: string, moment: string) => `Published by ${name} on ${moment}`,
+    published: (moment: string) => `Published on ${moment}`,
+    link: {
+      label: "Public link",
+      copy: "Copy link",
+      copied: "The link is copied.",
+      notCopied: "The browser did not copy the link. It is selected, so copy it with the keyboard.",
+      hidden: "Only those who may withdraw the publication can see the link here.",
+    },
+    publish: "Publish",
+    publishAgain: "Publish again",
+    withdraw: "Withdraw",
+    cancel: "Cancel",
+    submitPublish: "Publish to everybody with the link",
+    publishing: "Publishing",
+    submitWithdraw: "Withdraw the link",
+    withdrawing: "Withdrawing",
+    obstacles: {
+      title: "Why you cannot publish",
+      switchedOff:
+        "Public sharing is turned off for this installation. Only an administrator can turn it on.",
+    },
+    donePublish: "It is published. Everybody with the link can read it now.",
+    doneWithdraw: "It is withdrawn. The link does not work any more.",
+    forbidden: "Nothing was changed, because you no longer have the right to do this.",
+    history: {
+      title: "History",
+      loading: "Loading the history",
+      empty: "Nobody has published it yet.",
+      published: (name: string) => `${name} published it`,
+      withdrawn: (name: string) => `${name} withdrew the link`,
+      somebody: "Somebody who is no longer a member",
+    },
+    kinds: {
+      page: {
+        detail: "Let people without an account read this page through a link.",
+        audiences: {
+          unpublished: "Only members of this workspace who may open this page can read it.",
+          open: "Everybody who has the link can read this page, without signing in.",
+          switchedOff:
+            "Only members can read this page. It is published, but its link lets nobody in while public sharing is turned off for the installation. The link works again once an administrator turns it on.",
+          closed:
+            "Only members can read this page. It is published, but its link lets nobody in: since then, this page or one above it was made private or restricted, or its owner left the workspace. Publishing it again makes a new link.",
+        },
+        confirmPublish: {
+          title: "Publish this page?",
+          public:
+            "Everybody who has the link can read the title, the text and the files in the text, without signing in. The link can be passed on.",
+          lasting: "Every later change to the page is public at once.",
+          private:
+            "Pages below this one, comments and earlier versions stay private. People, pages and work items that the text mentions appear only as not available.",
+        },
+        confirmWithdraw: {
+          title: "Withdraw this page?",
+          effect:
+            "The link stops working at once, for good. Members can go on using the page. If you publish it again, it gets a new link.",
+        },
+        obstacles: {
+          archived: "The project of this page is archived. Nothing in it can be published.",
+          noPermission:
+            "Your roles do not let you publish pages here. Ask somebody who manages the project.",
+          notOwner: (name: string) =>
+            `Who can open this page is decided by the page ${name}, which is private or restricted. Only the owner of that page can publish.`,
+          notOwnerOfThis: "This page is private or restricted, so only its owner can publish it.",
+          notOwnerOfClosed:
+            "Who can open this page is decided by a private or restricted page above it that you cannot open. Only the owner of that page can publish.",
+        },
+      },
+    },
+    reading: {
+      loading: "Loading",
+      notFound: {
+        title: "Nothing to read here",
+        detail:
+          "The link may be incomplete, or it is no longer valid. Ask the person who sent it to you for a new one.",
+      },
+      rateLimited: {
+        title: "Too many requests",
+        detail: "Too much was opened from your network. Wait a minute, then try again.",
+      },
+      unreachable: {
+        title: "The server could not be reached",
+        detail: "Check your connection, then try again.",
+      },
+      page: { label: "Text of the page", empty: "This page has no text yet." },
+    },
+  },
+  id: {
+    action: "Akses publik",
+    title: (name: string) => `Akses publik ke ${name}`,
+    loading: "Memuat siapa yang dapat membaca ini",
+    audience: "Siapa yang sekarang dapat membacanya",
+    statuses: {
+      unpublished: "Hanya anggota",
+      open: "Publik",
+      switchedOff: "Tautan publik nonaktif",
+      closed: "Tautan publik tertutup",
+    },
+    badge: (status: string) => `${status}. Tampilkan akses publik`,
+    publishedBy: (name: string, moment: string) => `Diterbitkan oleh ${name} pada ${moment}`,
+    published: (moment: string) => `Diterbitkan pada ${moment}`,
+    link: {
+      label: "Tautan publik",
+      copy: "Salin tautan",
+      copied: "Tautan sudah disalin.",
+      notCopied:
+        "Peramban tidak menyalin tautan. Tautannya sudah dipilih, jadi salin dengan papan ketik.",
+      hidden: "Hanya orang yang boleh menarik penerbitan ini yang dapat melihat tautannya di sini.",
+    },
+    publish: "Terbitkan",
+    publishAgain: "Terbitkan lagi",
+    withdraw: "Tarik",
+    cancel: "Batal",
+    submitPublish: "Terbitkan untuk semua yang memiliki tautan",
+    publishing: "Menerbitkan",
+    submitWithdraw: "Tarik tautan",
+    withdrawing: "Menarik",
+    obstacles: {
+      title: "Mengapa Anda tidak dapat menerbitkan",
+      switchedOff:
+        "Berbagi ke publik dinonaktifkan untuk instalasi ini. Hanya administrator yang dapat mengaktifkannya.",
+    },
+    donePublish: "Sudah diterbitkan. Semua orang yang memiliki tautan sekarang dapat membacanya.",
+    doneWithdraw: "Sudah ditarik. Tautannya tidak berfungsi lagi.",
+    forbidden: "Tidak ada yang diubah, karena Anda tidak lagi berhak melakukan ini.",
+    history: {
+      title: "Riwayat",
+      loading: "Memuat riwayat",
+      empty: "Belum ada yang menerbitkannya.",
+      published: (name: string) => `${name} menerbitkannya`,
+      withdrawn: (name: string) => `${name} menarik tautannya`,
+      somebody: "Seseorang yang bukan lagi anggota",
+    },
+    kinds: {
+      page: {
+        detail: "Biarkan orang tanpa akun membaca halaman ini melalui tautan.",
+        audiences: {
+          unpublished:
+            "Hanya anggota ruang kerja ini yang boleh membuka halaman ini yang dapat membacanya.",
+          open: "Semua orang yang memiliki tautan dapat membaca halaman ini tanpa masuk.",
+          switchedOff:
+            "Hanya anggota yang dapat membaca halaman ini. Halaman ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun selama berbagi ke publik dinonaktifkan untuk instalasi. Tautan berfungsi lagi setelah administrator mengaktifkannya.",
+          closed:
+            "Hanya anggota yang dapat membaca halaman ini. Halaman ini diterbitkan, tetapi tautannya tidak dapat dibuka siapa pun: sejak itu, halaman ini atau halaman di atasnya dijadikan pribadi atau terbatas, atau pemiliknya keluar dari ruang kerja. Menerbitkannya lagi membuat tautan baru.",
+        },
+        confirmPublish: {
+          title: "Terbitkan halaman ini?",
+          public:
+            "Semua orang yang memiliki tautan dapat membaca judul, teks, dan berkas di dalam teks tanpa masuk. Tautan dapat diteruskan kepada orang lain.",
+          lasting: "Setiap perubahan berikutnya pada halaman langsung menjadi publik.",
+          private:
+            "Halaman di bawahnya, komentar, dan versi sebelumnya tetap pribadi. Orang, halaman, dan item kerja yang disebut dalam teks hanya tampil sebagai tidak tersedia.",
+        },
+        confirmWithdraw: {
+          title: "Tarik halaman ini?",
+          effect:
+            "Tautan langsung berhenti berfungsi untuk seterusnya. Anggota tetap dapat menggunakan halaman ini. Jika Anda menerbitkannya lagi, halaman ini mendapat tautan baru.",
+        },
+        obstacles: {
+          archived:
+            "Proyek halaman ini diarsipkan. Tidak ada yang dapat diterbitkan dari dalamnya.",
+          noPermission:
+            "Peran Anda tidak mengizinkan Anda menerbitkan halaman di sini. Tanyakan kepada orang yang mengelola proyek ini.",
+          notOwner: (name: string) =>
+            `Siapa yang dapat membuka halaman ini ditentukan oleh halaman ${name}, yang pribadi atau terbatas. Hanya pemilik halaman itu yang dapat menerbitkan.`,
+          notOwnerOfThis:
+            "Halaman ini pribadi atau terbatas, jadi hanya pemiliknya yang dapat menerbitkannya.",
+          notOwnerOfClosed:
+            "Siapa yang dapat membuka halaman ini ditentukan oleh halaman pribadi atau terbatas di atasnya yang tidak dapat Anda buka. Hanya pemilik halaman itu yang dapat menerbitkan.",
+        },
+      },
+    },
+    reading: {
+      loading: "Memuat",
+      notFound: {
+        title: "Tidak ada yang dapat dibaca di sini",
+        detail:
+          "Tautannya mungkin tidak lengkap atau sudah tidak berlaku. Minta tautan baru kepada orang yang mengirimkannya.",
+      },
+      rateLimited: {
+        title: "Terlalu banyak permintaan",
+        detail: "Terlalu banyak yang dibuka dari jaringan Anda. Tunggu satu menit, lalu coba lagi.",
+      },
+      unreachable: {
+        title: "Server tidak dapat dihubungi",
+        detail: "Periksa koneksi Anda, lalu coba lagi.",
+      },
+      page: { label: "Teks halaman", empty: "Halaman ini belum memiliki teks." },
+    },
+  },
+});

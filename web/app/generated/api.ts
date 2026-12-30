@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns the 25 most recent audit events without details, session IDs or network addresses. */
+        get: operations["SystemService_ListAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-exports": {
         parameters: {
             query?: never;
@@ -702,6 +719,23 @@ export interface paths {
         };
         get?: never;
         put: operations["StorageService_UpdateStoragePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Checks the API dependencies and the worker heartbeat without external monitoring. */
+        get: operations["SystemService_GetSystemHealth"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -8782,6 +8816,14 @@ export interface components {
             canAdd: boolean;
             limits?: components["schemas"]["AttachmentsLimits"];
         };
+        v1AuditEventSummary: {
+            /** Format: date-time */
+            occurredAt: string;
+            action: string;
+            outcome: string;
+            actorId: string;
+            requestId: string;
+        };
         /** @description AutomationAction is one thing that a rule does to the work item. */
         v1AutomationAction: {
             /** @enum {string} */
@@ -9618,6 +9660,26 @@ export interface components {
             /** @description Shared files count once in each project that uses them. */
             projects: components["schemas"]["GetDiagnosticsResponseProjectUsage"][];
         };
+        v1GetSystemHealthResponse: {
+            version: string;
+            /** Format: date-time */
+            checkedAt: string;
+            database: boolean;
+            redis: boolean;
+            /**
+             * Format: int32
+             * @description A missing count means the inspector could not reach Redis.
+             */
+            consumers?: number;
+            /** Format: int32 */
+            pending: number;
+            /** Format: int32 */
+            processing: number;
+            /** Format: int32 */
+            scheduled: number;
+            /** Format: int32 */
+            failed: number;
+        };
         v1GrantConditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
         /** @description InboxCounts is how many unread notifications each view has. */
         v1InboxCounts: {
@@ -10045,6 +10107,7 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        v1ListAuditEventsResponse: components["schemas"]["v1AuditEventSummary"][];
         /** @description From the workspace down, and the oldest first in each place. */
         v1ListAutomationRulesResponse: components["schemas"]["v1AutomationRule"][];
         v1ListCommentThreadsResponse: {
@@ -13061,6 +13124,35 @@ export interface operations {
             };
         };
     };
+    SystemService_ListAuditEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListAuditEventsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     FileExportService_ListAuditExports: {
         parameters: {
             query?: never;
@@ -14719,6 +14811,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1UpdateStoragePolicyResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SystemService_GetSystemHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1GetSystemHealthResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

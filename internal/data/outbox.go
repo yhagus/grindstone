@@ -3,11 +3,13 @@ package data
 import (
 	"context"
 	"database/sql"
+	"log/slog"
 	"time"
 
 	"gorm.io/gorm"
 
 	"grindstone/internal/biz"
+	"grindstone/internal/telemetry"
 )
 
 type outboxEvent struct {
@@ -41,7 +43,16 @@ func (w outboxWriter) InsertOutboxEvents(ctx context.Context, records []biz.Outb
 		}
 	}
 	// A statement has a limit of parameters.
-	return w.tx.WithContext(ctx).CreateInBatches(&rows, 1000).Error
+	if err := w.tx.WithContext(ctx).CreateInBatches(&rows, 1000).Error; err != nil {
+		return err
+	}
+	// A later rollback can still discard these jobs. Only delivery proves a commit.
+	if telemetry.RequestID(ctx) != "" {
+		for _, row := range rows {
+			slog.InfoContext(ctx, "outbox event staged", "event_id", row.ID)
+		}
+	}
+	return nil
 }
 
 const unfinished = "state IN ('pending', 'queued', 'processing')"

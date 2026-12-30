@@ -213,6 +213,21 @@ The local Redis container accepts unauthenticated connections on loopback.
 [Redis and queued work](#redis-and-queued-work) covers its data and memory.
 Inject `biz.Cache` only where needed. Queries bypass the cache by default.
 
+Overview and **System Health** (`/admin/health`) work without monitoring.
+Check again after starting the worker. It reports to Redis every five seconds
+and a killed process may stay visible for ten seconds. An idle consumer is
+ready to take work. If no consumer reports, check the worker and its Redis
+connection even when the API is ready. Storage reports confirmed bytes and
+active reservations separately. If authentication cannot reach the database
+or Redis, use the public probes above until access recovers.
+
+To follow a request, find its `X-Request-ID` in the API logs as `request_id`.
+Each `outbox event staged` line gives one `event_id`. A rollback can discard
+a staged event. Match that ID to Background Jobs, worker delivery logs and,
+when tracing is enabled, `outbox.event_id` on an `outbox.deliver` span.
+Request and job IDs stay out of metric labels. Use opaque request IDs, as
+they also appear in the audit history.
+
 ## PostgreSQL
 
 Development and tests run the PostgreSQL version in

@@ -310,6 +310,7 @@ test("shows an Administrator without the permission neither entry nor numbers", 
     "Authentication",
     "Public Sharing",
     "Background Jobs",
+    "System Health",
   ]);
   await expect(page.getByRole("region")).toHaveCount(0);
 });

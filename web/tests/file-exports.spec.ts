@@ -49,6 +49,8 @@ for (const text of LANGUAGES) {
         main.getByRole("button", { name: new RegExp(text.download) }),
       );
       expect(file.name).toMatch(/^audit-.*\.json$/);
+      expect(file.bytes.toString()).not.toContain(operator.password);
+      expect(file.bytes.toString()).not.toContain("sessionId");
       expect(JSON.parse(file.bytes.toString())).toContainEqual(
         expect.objectContaining({ action: "auth.login", outcome: "success" }),
       );

@@ -56,6 +56,7 @@ export const NAVIGATION_LANGUAGES = [
       "Storage",
       "Background Jobs",
       "Audit exports",
+      "System Health",
     ],
     administrationGroups: {
       "Access Management": ["Users", "Identities", "Administrators", "Sessions", "Invitations"],
@@ -67,6 +68,7 @@ export const NAVIGATION_LANGUAGES = [
         "Storage",
         "Background Jobs",
         "Audit exports",
+        "System Health",
       ],
     },
     frequentAdministration: ["Overview", "Users", "Sessions", "Workspaces"],
@@ -129,6 +131,7 @@ export const NAVIGATION_LANGUAGES = [
       "Penyimpanan",
       "Tugas Latar Belakang",
       "Ekspor audit",
+      "Kesehatan Sistem",
     ],
     administrationGroups: {
       "Manajemen Akses": ["Pengguna", "Identitas", "Para Administrator", "Sesi", "Undangan"],
@@ -140,6 +143,7 @@ export const NAVIGATION_LANGUAGES = [
         "Penyimpanan",
         "Tugas Latar Belakang",
         "Ekspor audit",
+        "Kesehatan Sistem",
       ],
     },
     frequentAdministration: ["Ikhtisar", "Pengguna", "Sesi", "Ruang Kerja"],

@@ -36879,6 +36879,7 @@
             "WORK_ITEM_DRAFT_USED",
             "WORK_ITEM_TEMPLATE_CHANGED",
             "SAVED_VIEW_CHANGED",
+            "DASHBOARD_CHANGED",
             "SAVED_VIEW_NOT_PUBLISHABLE",
             "AUTOMATION_RULE_CHANGED",
             "APPROVAL_CHANGED",

@@ -6,6 +6,7 @@ const props = withDefaults(
     result: AnalyticsResult;
     workspaceSlug: string;
     presentation?: ReportPresentation;
+    compact?: boolean;
   }>(),
   { presentation: "bar" },
 );
@@ -126,7 +127,7 @@ const summary = computed(() => {
 });
 </script>
 <template>
-  <div class="grid min-w-0 gap-6 lg:grid-cols-2">
+  <div class="grid min-w-0 gap-6" :class="{ 'lg:grid-cols-2': !compact }">
     <section :aria-label="messages.chart" class="min-w-0 space-y-3">
       <div class="flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
         <h2 class="text-base font-semibold tabular-nums">

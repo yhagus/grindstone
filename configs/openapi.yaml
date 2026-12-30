@@ -12,7 +12,7 @@ openapiOptions:
           version: v1
           description: >-
             GET /api/v1/live opens a WebSocket that announces changes. This format cannot describe its messages:
-            see "Live updates" in README.md.
+            see "Live updates" in docs/api.md.
         securityDefinitions:
           security:
             bearer:
@@ -1611,7 +1611,7 @@ openapiOptions:
         description: >-
           Reads what is on a page, with every edit that an editor was told is stored. Needs page.view. Answers 404 NOT_FOUND for a
           page that the caller may not view, like an unknown one. Edits go through the WebSocket at the same address with /live
-          in place of /content, which README.md describes.
+          in place of /content, which docs/api.md describes.
     - method: api.workspace.v1.PageService.ListPageReferences
       option:
         description: >-

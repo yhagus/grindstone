@@ -49,7 +49,7 @@ the container helpers remove what a test starts.
 ## Run it
 
 Docker must be running. `make tests-check` rejects assertions that cannot fail, but not an expected
-value taken from the wrong place: review those with `README.md`, "Reviewing tests".
+value taken from the wrong place: review those with `docs/development.md`, "Reviewing tests".
 
 ```sh
 go test -count=1 -run TestDatabase ./tests/migration

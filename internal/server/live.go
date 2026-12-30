@@ -45,7 +45,7 @@ const (
 	liveQueueLength = 64
 )
 
-// Close codes of a live connection, which README.md describes for clients.
+// Close codes of a live connection, which docs/api.md describes for clients.
 const (
 	closeInvalidMessage  = 4400
 	closeUnauthenticated = 4401

@@ -11,7 +11,7 @@ not reach it.
 1. **Test.** Write the scenario first with the `feature-testing` skill and see it fail.
 2. **Definition.** Edit `api/<name>/v1/<name>.proto`, using `api/role/v1/role.proto` as the model.
    Give each operation its route, its `(api.policy.v1.access)` and `buf.validate` rules on its
-   request. `README.md`, "Request and response conventions", covers updates, lists and paging. Then
+   request. `docs/api.md`, "Request and response conventions", covers updates, lists and paging. Then
    generate with the `regenerate-code` skill.
 3. **Schema.** When stored data changes, use the `database-migration` skill.
 4. **Business rule.** `internal/biz/role.go` holds the type, the repository port and the steps the

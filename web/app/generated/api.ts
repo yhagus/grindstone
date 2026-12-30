@@ -1692,7 +1692,7 @@ export interface paths {
         };
         /**
          * GetPageContent reads what is on the page. Editors of the page use a WebSocket instead.
-         * @description Reads what is on a page, with every edit that an editor was told is stored. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one. Edits go through the WebSocket at the same address with /live in place of /content, which README.md describes.
+         * @description Reads what is on a page, with every edit that an editor was told is stored. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view, like an unknown one. Edits go through the WebSocket at the same address with /live in place of /content, which docs/api.md describes.
          */
         get: operations["PageService_GetPageContent"];
         put?: never;

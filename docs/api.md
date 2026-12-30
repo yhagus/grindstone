@@ -113,6 +113,47 @@ Expired and revoked credentials return 401 on the next protected request. Revoca
 keeps the member for attribution. Removing the member deletes its credential.
 The audit trail records issuance, use and revocation under `service_account`.
 
+### Incoming webhooks
+
+Open an enabled [automation rule](#automation-rules) with the trigger
+`{"kind":"webhook.received"}`. Under **Incoming webhook**, enter the key of
+one work item and create a credential. You need `automation.manage` at the
+rule, authority to delegate each of its grants and access to the item.
+The item must be in the rule’s scope. Ordinary internal rules need no webhook.
+
+The binding path is
+`/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming`.
+POST there as Staff with `{"itemId":"0193f0a1-0000-7000-8000-000000000003"}`
+to create or replace the credential. Save the `secret` from the 201 response
+now. The server keeps only its digest. Managers see `incomingBound` on the
+rule. DELETE the binding to revoke it (204). Revocation or replacement also
+stops any remaining actions from the former binding. Changing away from the
+webhook trigger revokes the credential. Disabling the rule pauses acceptance.
+
+Send the credential only in the Authorization header over HTTPS. Use a fresh
+UUID for each event. The sender supplies no other fields or query parameters.
+
+```http
+POST /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/automation-rules/0193f0a1-0000-7000-8000-000000000002/incoming/events
+Authorization: Bearer gs_in_example
+Content-Type: application/json
+
+{"eventId":"bed7dc67-49b0-467a-8be2-cf60d944bb01"}
+```
+
+A 200 response contains `runId`. It confirms receipt. To check the result,
+open the rule’s run history or GET `/api/v1/workspaces/{workspaceId}/automation-runs/{runId}`
+as an authorized member. The run shows `incomingEventId`, the automation
+identity and action results. Its `activityId` is a generated receipt ID.
+The worker checks the current rule, binding, scope, grants and conditions before
+each action. Repeating the same event UUID for the rule returns the original
+run ID while the run exists, even after credential replacement.
+
+Invalid JSON or extra fields return 400 `BAD_REQUEST`, an invalid UUID returns
+400 `VALIDATION_FAILED`, and missing, forged or revoked credentials return
+401 `AUTH_UNAUTHENTICATED`. A disabled rule or missing action grant returns
+403 `AUTH_FORBIDDEN`.
+
 ### Outgoing webhooks
 
 Open **Members → Outgoing webhooks** as a Staff member with `workspace.update`.
@@ -2005,6 +2046,7 @@ project, a folder or a list, and applies there and to everything below. A worker
 
 | `trigger` | Needs | Waits for |
 | --- | --- | --- |
+| `webhook.received` | An [incoming binding](#incoming-webhooks) | A new event UUID for the bound item |
 | `work_item.created` | Nothing | A new work item |
 | `status.entered` | `toStatusId`, and `fromStatusId` unless any former status will do | A transition |
 | `field.changed` | `field`, the key of a standard or custom field that people edit | Another value |

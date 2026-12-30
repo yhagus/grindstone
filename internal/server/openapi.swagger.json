@@ -2658,6 +2658,134 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming": {
+      "delete": {
+        "description": "Revokes the binding and stops remaining queued actions. Requires automation.manage.",
+        "operationId": "AutomationService_RevokeIncomingWebhook",
+        "responses": {
+          "204": {
+            "description": "Done. The body is empty."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      },
+      "post": {
+        "description": "Issues or replaces a bearer credential for an enabled incoming rule and one visible work item. Requires automation.manage and delegation of all grants.",
+        "operationId": "AutomationService_IssueIncomingWebhook",
+        "responses": {
+          "201": {
+            "description": "Save the secret now.",
+            "schema": {
+              "$ref": "#/definitions/v1IssueIncomingWebhookResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AutomationServiceIssueIncomingWebhookBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming/events": {
+      "post": {
+        "description": "Use only the incoming bearer credential. Retry with the same event UUID for the original run ID. Forged or revoked credentials return 401 and disabled rules return 403.",
+        "operationId": "AutomationService_ReceiveIncomingWebhook",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReceiveIncomingWebhookResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AutomationServiceReceiveIncomingWebhookBody"
+            }
+          }
+        ],
+        "tags": [
+          "AutomationService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/matches": {
       "get": {
         "summary": "ListAutomationMatches finds the work items of a saved rule.",
@@ -19396,6 +19524,18 @@
         }
       }
     },
+    "AutomationServiceIssueIncomingWebhookBody": {
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "itemId"
+      ]
+    },
     "AutomationServicePreviewAutomationEventBody": {
       "type": "object",
       "properties": {
@@ -19448,6 +19588,18 @@
       },
       "required": [
         "grants"
+      ]
+    },
+    "AutomationServiceReceiveIncomingWebhookBody": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "eventId"
       ]
     },
     "AutomationServiceUpdateAutomationRuleBody": {
@@ -26892,6 +27044,7 @@
         "kind": {
           "type": "string",
           "enum": [
+            "webhook.received",
             "work_item.created",
             "status.entered",
             "field.changed"
@@ -27044,6 +27197,9 @@
           "type": "string",
           "format": "date-time",
           "description": "Absent for a hidden rule."
+        },
+        "incomingBound": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -27058,7 +27214,8 @@
         "exclusions",
         "hiddenExclusions",
         "problems",
-        "canEdit"
+        "canEdit",
+        "incomingBound"
       ]
     },
     "v1AutomationRulePlace": {
@@ -27113,7 +27270,7 @@
         "activityId": {
           "type": "string",
           "format": "uuid",
-          "description": "The entry in the history of the work item that is the event."
+          "description": "The entry in the work item history, or a generated receipt ID for an incoming event."
         },
         "happenedAt": {
           "type": "string",
@@ -27156,6 +27313,10 @@
           "type": "string",
           "format": "date-time",
           "description": "Absent while it is pending or withheld."
+        },
+        "incomingEventId": {
+          "type": "string",
+          "format": "uuid"
         }
       },
       "description": "AutomationRun is one execution of a rule about one event of a work item.",
@@ -29674,6 +29835,17 @@
         "expiresAt",
         "acceptedAt",
         "revokedAt"
+      ]
+    },
+    "v1IssueIncomingWebhookResponse": {
+      "type": "object",
+      "properties": {
+        "secret": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "secret"
       ]
     },
     "v1IssueInvitationRequest": {
@@ -33537,6 +33709,18 @@
       "description": "Value has text for a date, moment or number and for status.effect, flag for a flag, and choices otherwise.",
       "required": [
         "choices"
+      ]
+    },
+    "v1ReceiveIncomingWebhookResponse": {
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "runId"
       ]
     },
     "v1ReceivedInvitationView": {

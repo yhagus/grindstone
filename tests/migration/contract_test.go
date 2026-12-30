@@ -643,20 +643,22 @@ var (
 		}),
 	})
 	automationPlace = object(map[string]shape{"kind": oneOf("workspace", "project", "folder", "list"), "id?": id, "name?": text})
-	automationEvent = object(map[string]shape{"kind": oneOf("work_item.created", "status.entered", "field.changed"), "fromStatusId?": id, "toStatusId?": id, "field?": text})
+	automationEvent = object(map[string]shape{"kind": oneOf("webhook.received", "work_item.created", "status.entered", "field.changed"), "fromStatusId?": id, "toStatusId?": id, "field?": text})
 	// A reply leaves out what the caller may not view, and a request the time zone.
 	automationDefinition = object(map[string]shape{"trigger?": *automationEvent, "filter?": *workItemExpression, "timeZone?": text,
 		"actions": arrayOf(*object(map[string]shape{"kind": oneOf("assign", "comment", "notify", "set_due_date"), "userIds?": arrayOf(id), "text?": text, "days?": integer}))})
 	automationBranch   = object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id})
 	automationRuleView = object(map[string]shape{
-		"id": id, "isHidden": boolean, "name": text, "place": *automationPlace, "enabled": boolean, "isExcluded": boolean, "definition?": *automationDefinition,
+		"incomingBound": boolean,
+		"id":            id, "isHidden": boolean, "name": text, "place": *automationPlace, "enabled": boolean, "isExcluded": boolean, "definition?": *automationDefinition,
 		"withheld": arrayOf(text), "grants": workspaceGrants, "exclusions": arrayOf(*automationPlace), "hiddenExclusions": integer, "problems": arrayOf(text), "canEdit": boolean, "updatedAt?": instant,
 	})
 	automationMatches = object(map[string]shape{
 		"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "total": integer, "withheld": arrayOf(text), "problems": arrayOf(text),
 	})
 	automationRunView = object(map[string]shape{
-		"id": id, "rule": *object(map[string]shape{"id": id, "isHidden": boolean, "name?": text, "place?": *automationPlace, "isDeleted": boolean, "updatedAt?": instant}),
+		"incomingEventId?": id,
+		"id":               id, "rule": *object(map[string]shape{"id": id, "isHidden": boolean, "name?": text, "place?": *automationPlace, "isDeleted": boolean, "updatedAt?": instant}),
 		"workItem": *object(map[string]shape{"id": id, "key": text, "title": text}), "identityId?": id, "trigger?": *automationEvent, "activityId": id, "happenedAt": instant,
 		"initiator?": *object(map[string]shape{"id": id, "name": text}), "state": oneOf("pending", "done", "failed", "skipped", "withheld"),
 		"reason?":     oneOf("rule_deleted", "rule_disabled", "rule_changed", "rule_broken", "missing_grant", "excluded", "out_of_place", "work_item_unavailable", "conditions_not_met", "loop", "chain_limit", "attempts_exhausted"),
@@ -1370,7 +1372,10 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "name": text, "enabled?": boolean, "definition": *automationDefinition, "grants": workspaceGrants, "exclusions?": arrayOf(*automationBranch)})},
 	"AutomationService_PreviewAutomationRule": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/automation-rules/preview", status: 200, reply: automationMatches,
 		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "filter?": *workItemExpression, "timeZone?": text, "grants": workspaceGrants, "exclusions?": arrayOf(*automationBranch), "limit?": integer})},
-	"AutomationService_GetAutomationRule": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}", status: 200, reply: automationRuleView},
+	"AutomationService_IssueIncomingWebhook":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming", status: 201, request: object(map[string]shape{"itemId": id}), reply: object(map[string]shape{"secret": text})},
+	"AutomationService_RevokeIncomingWebhook":  {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming", status: 204},
+	"AutomationService_ReceiveIncomingWebhook": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming/events", status: 200, request: object(map[string]shape{"eventId": id}), reply: object(map[string]shape{"runId": id})},
+	"AutomationService_GetAutomationRule":      {method: "GET", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}", status: 200, reply: automationRuleView},
 	"AutomationService_UpdateAutomationRule": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}", status: 200, reply: automationRuleView,
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "enabled?": boolean, "definition?": *automationDefinition, "grants?": workspaceGrants})},
 	"AutomationService_DeleteAutomationRule": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}", status: 204},
@@ -2676,6 +2681,12 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "AutomationService_ListAutomationRules", request{token: owner, params: workspaceID, query: "?listId=" + itemListID[1]})
 	c.fail(t, "AutomationService_ListAutomationRules", request{token: owner, params: workspaceID, query: "?listId=" + unknown}, 404, "NOT_FOUND")
 	c.ok(t, "AutomationService_GetAutomationRule", request{token: owner, params: handoffID})
+	incoming, _ := c.ok(t, "AutomationService_CreateAutomationRule", request{token: owner, params: workspaceID, body: `{"name":"Receive","enabled":true,"definition":{"trigger":{"kind":"webhook.received"},"actions":[{"kind":"comment","text":"Received"}]},` + automationGrants + `}`})
+	incomingID := []string{workspaceID[0], field(t, incoming, "id")}
+	issued, _ := c.ok(t, "AutomationService_IssueIncomingWebhook", request{token: owner, params: incomingID, body: `{"itemId":"` + itemID[1] + `"}`})
+	c.ok(t, "AutomationService_ReceiveIncomingWebhook", request{token: field(t, issued, "secret"), params: incomingID, body: `{"eventId":"2ef19b09-7133-4213-a391-11241b865a91"}`})
+	c.ok(t, "AutomationService_RevokeIncomingWebhook", request{token: owner, params: incomingID})
+	c.ok(t, "AutomationService_DeleteAutomationRule", request{token: owner, params: incomingID})
 	c.ok(t, "AutomationService_ListAutomationMatches", request{token: owner, params: handoffID, query: "?limit=5"})
 	c.fail(t, "AutomationService_ListAutomationMatches", request{token: owner, params: handoffID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
 	c.ok(t, "AutomationService_PreviewAutomationRule", request{token: owner, params: workspaceID, body: `{"projectId":"` + itemProjectID[1] + `","timeZone":"UTC","limit":5,"exclusions":[],"filter":{"condition":{"field":"title","operator":"contains","operands":[{"text":"s"}]}},` + automationGrants + `}`})

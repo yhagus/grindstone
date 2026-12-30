@@ -349,6 +349,7 @@ export const automationMessages = defineMessages<AutomationMessages>({
         kind: "Event",
         kinds: {
           "work_item.created": "A work item is created",
+          "webhook.received": "A webhook arrives",
           "status.entered": "A work item enters a status",
           "field.changed": "A field of a work item changes",
         },
@@ -363,6 +364,7 @@ export const automationMessages = defineMessages<AutomationMessages>({
         noStatuses: "The lists here have no statuses yet, so nothing can enter one.",
         incomplete: {
           "work_item.created": "Choose the event again.",
+          "webhook.received": "Choose the event again.",
           "status.entered": "Choose the status, which has to differ from the former one.",
           "field.changed": "Choose the field.",
         },
@@ -654,6 +656,7 @@ export const automationMessages = defineMessages<AutomationMessages>({
         kind: "Kejadian",
         kinds: {
           "work_item.created": "Item kerja dibuat",
+          "webhook.received": "Webhook masuk diterima",
           "status.entered": "Item kerja masuk ke sebuah status",
           "field.changed": "Bidang item kerja berubah",
         },
@@ -669,6 +672,7 @@ export const automationMessages = defineMessages<AutomationMessages>({
           "Daftar di sini belum memiliki status, jadi tidak ada status yang dapat dimasuki.",
         incomplete: {
           "work_item.created": "Pilih lagi kejadiannya.",
+          "webhook.received": "Pilih lagi kejadiannya.",
           "status.entered": "Pilih status, yang harus berbeda dari status sebelumnya.",
           "field.changed": "Pilih bidang.",
         },

@@ -126,7 +126,7 @@ var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, w
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
-	case *workspacev1.RedeliverWebhookEventResponse, *workspacev1.DisableWebhookResponse, *workspacev1.RevokeServiceAccountResponse, *workspacev1.RevokePersonalTokenResponse,
+	case *workspacev1.RevokeIncomingWebhookResponse, *workspacev1.RedeliverWebhookEventResponse, *workspacev1.DisableWebhookResponse, *workspacev1.RevokeServiceAccountResponse, *workspacev1.RevokePersonalTokenResponse,
 		*workspacev1.DeleteReportScheduleResponse, *workspacev1.DeleteDashboardResponse, *workspacev1.DeleteReportResponse, *authv1.DeleteUserResponse, *authv1.RevokeUserSessionResponse, *rolev1.DeleteRoleResponse, *invitationv1.RevokeInvitationResponse, *workspacev1.RemoveMemberResponse, *workspacev1.LeaveWorkspaceResponse, *workspacev1.WithdrawWorkspaceInvitationResponse, *workspacev1.DeleteWorkspaceRoleResponse, *workspacev1.DeleteProjectResponse, *workspacev1.DeleteFolderResponse, *workspacev1.DeleteListResponse, *workspacev1.DeleteWorkItemResponse, *workspacev1.DeletePageResponse, *workspacev1.CancelPageUploadResponse, *workspacev1.CancelIntakeUploadResponse, *workspacev1.DeletePageTemplateResponse, *workspacev1.DeletePageVersionResponse, *workspacev1.VisitPageResponse, *workspacev1.RestoreDeletionResponse, *workspacev1.PurgeDeletionResponse, *workspacev1.DeleteStatusCategoryResponse, *workspacev1.DeleteWorkItemTypeResponse, *workspacev1.DeleteWorkItemPriorityResponse, *workspacev1.DeleteEstimationScaleResponse, *workspacev1.DeleteCycleResponse, *workspacev1.RemoveCycleItemResponse, *workspacev1.DeleteModuleResponse, *workspacev1.RemoveModuleItemResponse, *workspacev1.DeleteRelationshipKindResponse, *workspacev1.DeleteRelationshipResponse, *workspacev1.DeleteWorkItemDraftResponse, *workspacev1.DeleteWorkItemTemplateResponse, *workspacev1.DeleteRecurringWorkItemResponse, *workspacev1.CancelUploadResponse, *workspacev1.DeleteCommentResponse, *workspacev1.DeleteTimeEntryResponse, *workspacev1.DeletePageCommentResponse, *workspacev1.CancelReminderResponse, *workspacev1.DeleteSavedViewResponse, *workspacev1.DeleteAutomationRuleResponse, *workspacev1.DeleteLabelResponse, *workspacev1.DeleteCustomFieldResponse, *workspacev1.DeleteWorkflowResponse, *workspacev1.DeleteWorkflowTransitionResponse, *authv1.LogoutResponse, *authv1.SavePushSubscriptionResponse, *authv1.DeletePushSubscriptionResponse, *authv1.RevokeOtherSessionsResponse, *authv1.RevokeMySessionResponse, *authv1.VerifyEmailResponse, *authv1.ResetPasswordResponse, *authv1.ChangePasswordResponse:
 		w.WriteHeader(http.StatusNoContent)
 		_, err := w.Write(nil)
@@ -158,7 +158,7 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	switch value.(type) {
-	case *workspacev1.CreateWebhookResponse, *workspacev1.IssueServiceAccountResponse, *workspacev1.IssuePersonalTokenResponse:
+	case *workspacev1.IssueIncomingWebhookResponse, *workspacev1.CreateWebhookResponse, *workspacev1.IssueServiceAccountResponse, *workspacev1.IssuePersonalTokenResponse:
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusCreated)
 	case *workspacev1.RotateWebhookResponse, *workspacev1.DashboardView, *workspacev1.ListDashboardsResponse, *workspacev1.AttachmentUpload, *workspacev1.AttachmentDownload, *workspacev1.TimesheetDownload:

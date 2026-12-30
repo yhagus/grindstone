@@ -14,6 +14,7 @@ import (
 )
 
 type automationRun struct {
+	IncomingID, IncomingEventID               *string
 	ID, WorkspaceID, ItemID, RuleID, RuleName string
 	PlaceKind, PlaceID                        *string
 	RuleRevision                              time.Time
@@ -46,7 +47,7 @@ type automationRunAction struct {
 func (row automationRun) entity() biz.AutomationRun {
 	run := biz.AutomationRun{ID: row.ID, WorkspaceID: row.WorkspaceID, ItemID: row.ItemID, RuleID: row.RuleID, RuleName: row.RuleName,
 		Place: biz.RulePlace{Kind: biz.PlaceKind(valueOf(row.PlaceKind)), ID: valueOf(row.PlaceID)}, RuleRevision: row.RuleRevision, IdentityID: row.IdentityID,
-		Definition: row.Definition, ActivityID: row.ActivityID, HappenedAt: row.HappenedAt, InitiatorID: valueOf(row.InitiatorID), OriginID: row.OriginID,
+		Definition: row.Definition, IncomingID: valueOf(row.IncomingID), IncomingEventID: valueOf(row.IncomingEventID), ActivityID: row.ActivityID, HappenedAt: row.HappenedAt, InitiatorID: valueOf(row.InitiatorID), OriginID: row.OriginID,
 		State: row.State, Reason: row.Reason, ItemRevision: row.ItemRevision, FinishedAt: row.FinishedAt}
 	if ids := strings.Trim(row.Chain, "{}"); ids != "" {
 		run.Chain = strings.Split(ids, ",")
@@ -158,7 +159,7 @@ func (w workspaceWriter) InsertRuns(ctx context.Context, runs []biz.AutomationRu
 	rows, now := make([]automationRun, len(runs)), time.Now().UTC()
 	for i, r := range runs {
 		rows[i] = automationRun{ID: r.ID, WorkspaceID: r.WorkspaceID, ItemID: r.ItemID, RuleID: r.RuleID, RuleName: r.RuleName, PlaceKind: nullable(string(r.Place.Kind)), PlaceID: nullable(r.Place.ID), RuleRevision: r.RuleRevision, IdentityID: r.IdentityID,
-			Definition: r.Definition, ActivityID: r.ActivityID, HappenedAt: r.HappenedAt, InitiatorID: nullable(r.InitiatorID), OriginID: r.OriginID, Chain: anyOf(r.Chain),
+			Definition: r.Definition, IncomingID: nullable(r.IncomingID), IncomingEventID: nullable(r.IncomingEventID), ActivityID: r.ActivityID, HappenedAt: r.HappenedAt, InitiatorID: nullable(r.InitiatorID), OriginID: r.OriginID, Chain: anyOf(r.Chain),
 			State: r.State, Reason: r.Reason, CreatedAt: now}
 		if r.State != biz.RunPending {
 			rows[i].FinishedAt = &now

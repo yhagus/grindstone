@@ -23,12 +23,15 @@ const OperationAutomationServiceExcludeFromAutomationRule = "/api.workspace.v1.A
 const OperationAutomationServiceGetAutomationRule = "/api.workspace.v1.AutomationService/GetAutomationRule"
 const OperationAutomationServiceGetAutomationRun = "/api.workspace.v1.AutomationService/GetAutomationRun"
 const OperationAutomationServiceIncludeInAutomationRule = "/api.workspace.v1.AutomationService/IncludeInAutomationRule"
+const OperationAutomationServiceIssueIncomingWebhook = "/api.workspace.v1.AutomationService/IssueIncomingWebhook"
 const OperationAutomationServiceListAutomationMatches = "/api.workspace.v1.AutomationService/ListAutomationMatches"
 const OperationAutomationServiceListAutomationRuleRuns = "/api.workspace.v1.AutomationService/ListAutomationRuleRuns"
 const OperationAutomationServiceListAutomationRules = "/api.workspace.v1.AutomationService/ListAutomationRules"
 const OperationAutomationServiceListWorkItemAutomationRuns = "/api.workspace.v1.AutomationService/ListWorkItemAutomationRuns"
 const OperationAutomationServicePreviewAutomationEvent = "/api.workspace.v1.AutomationService/PreviewAutomationEvent"
 const OperationAutomationServicePreviewAutomationRule = "/api.workspace.v1.AutomationService/PreviewAutomationRule"
+const OperationAutomationServiceReceiveIncomingWebhook = "/api.workspace.v1.AutomationService/ReceiveIncomingWebhook"
+const OperationAutomationServiceRevokeIncomingWebhook = "/api.workspace.v1.AutomationService/RevokeIncomingWebhook"
 const OperationAutomationServiceUpdateAutomationRule = "/api.workspace.v1.AutomationService/UpdateAutomationRule"
 
 type AutomationServiceHTTPServer interface {
@@ -40,6 +43,7 @@ type AutomationServiceHTTPServer interface {
 	// GetAutomationRun GetAutomationRun returns one run in full, to which an AutomationSource leads.
 	GetAutomationRun(context.Context, *GetAutomationRunRequest) (*AutomationRunDetails, error)
 	IncludeInAutomationRule(context.Context, *IncludeInAutomationRuleRequest) (*AutomationRule, error)
+	IssueIncomingWebhook(context.Context, *IssueIncomingWebhookRequest) (*IssueIncomingWebhookResponse, error)
 	// ListAutomationMatches ListAutomationMatches finds the work items of a saved rule.
 	ListAutomationMatches(context.Context, *ListAutomationMatchesRequest) (*AutomationMatches, error)
 	// ListAutomationRuleRuns ListAutomationRuleRuns shows what became of the events that a rule waited for.
@@ -52,11 +56,16 @@ type AutomationServiceHTTPServer interface {
 	PreviewAutomationEvent(context.Context, *PreviewAutomationEventRequest) (*PreviewAutomationEventResponse, error)
 	// PreviewAutomationRule PreviewAutomationRule finds the work items of a rule that nobody saved.
 	PreviewAutomationRule(context.Context, *PreviewAutomationRuleRequest) (*AutomationMatches, error)
+	ReceiveIncomingWebhook(context.Context, *ReceiveIncomingWebhookRequest) (*ReceiveIncomingWebhookResponse, error)
+	RevokeIncomingWebhook(context.Context, *RevokeIncomingWebhookRequest) (*RevokeIncomingWebhookResponse, error)
 	UpdateAutomationRule(context.Context, *UpdateAutomationRuleRequest) (*AutomationRule, error)
 }
 
 func RegisterAutomationServiceHTTPServer(s *http.Server, srv AutomationServiceHTTPServer) {
 	r := s.Route("/")
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/incoming/events", _AutomationService_ReceiveIncomingWebhook0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/incoming", _AutomationService_RevokeIncomingWebhook0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/incoming", _AutomationService_IssueIncomingWebhook0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/automation-rules", _AutomationService_ListAutomationRules0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/automation-rules", _AutomationService_CreateAutomationRule0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/automation-rules/preview", _AutomationService_PreviewAutomationRule0_HTTP_Handler(srv))
@@ -70,6 +79,72 @@ func RegisterAutomationServiceHTTPServer(s *http.Server, srv AutomationServiceHT
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/runs", _AutomationService_ListAutomationRuleRuns0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-items/{item_id}/automation-runs", _AutomationService_ListWorkItemAutomationRuns0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/automation-runs/{run_id}", _AutomationService_GetAutomationRun0_HTTP_Handler(srv))
+}
+
+func _AutomationService_ReceiveIncomingWebhook0_HTTP_Handler(srv AutomationServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ReceiveIncomingWebhookRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAutomationServiceReceiveIncomingWebhook)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ReceiveIncomingWebhook(ctx, req.(*ReceiveIncomingWebhookRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ReceiveIncomingWebhookResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AutomationService_RevokeIncomingWebhook0_HTTP_Handler(srv AutomationServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RevokeIncomingWebhookRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAutomationServiceRevokeIncomingWebhook)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RevokeIncomingWebhook(ctx, req.(*RevokeIncomingWebhookRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*RevokeIncomingWebhookResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AutomationService_IssueIncomingWebhook0_HTTP_Handler(srv AutomationServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in IssueIncomingWebhookRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAutomationServiceIssueIncomingWebhook)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.IssueIncomingWebhook(ctx, req.(*IssueIncomingWebhookRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*IssueIncomingWebhookResponse)
+		return ctx.Result(200, reply)
+	}
 }
 
 func _AutomationService_ListAutomationRules0_HTTP_Handler(srv AutomationServiceHTTPServer) func(ctx http.Context) error {
@@ -367,6 +442,7 @@ type AutomationServiceHTTPClient interface {
 	// GetAutomationRun GetAutomationRun returns one run in full, to which an AutomationSource leads.
 	GetAutomationRun(ctx context.Context, req *GetAutomationRunRequest, opts ...http.CallOption) (rsp *AutomationRunDetails, err error)
 	IncludeInAutomationRule(ctx context.Context, req *IncludeInAutomationRuleRequest, opts ...http.CallOption) (rsp *AutomationRule, err error)
+	IssueIncomingWebhook(ctx context.Context, req *IssueIncomingWebhookRequest, opts ...http.CallOption) (rsp *IssueIncomingWebhookResponse, err error)
 	// ListAutomationMatches ListAutomationMatches finds the work items of a saved rule.
 	ListAutomationMatches(ctx context.Context, req *ListAutomationMatchesRequest, opts ...http.CallOption) (rsp *AutomationMatches, err error)
 	// ListAutomationRuleRuns ListAutomationRuleRuns shows what became of the events that a rule waited for.
@@ -379,6 +455,8 @@ type AutomationServiceHTTPClient interface {
 	PreviewAutomationEvent(ctx context.Context, req *PreviewAutomationEventRequest, opts ...http.CallOption) (rsp *PreviewAutomationEventResponse, err error)
 	// PreviewAutomationRule PreviewAutomationRule finds the work items of a rule that nobody saved.
 	PreviewAutomationRule(ctx context.Context, req *PreviewAutomationRuleRequest, opts ...http.CallOption) (rsp *AutomationMatches, err error)
+	ReceiveIncomingWebhook(ctx context.Context, req *ReceiveIncomingWebhookRequest, opts ...http.CallOption) (rsp *ReceiveIncomingWebhookResponse, err error)
+	RevokeIncomingWebhook(ctx context.Context, req *RevokeIncomingWebhookRequest, opts ...http.CallOption) (rsp *RevokeIncomingWebhookResponse, err error)
 	UpdateAutomationRule(ctx context.Context, req *UpdateAutomationRuleRequest, opts ...http.CallOption) (rsp *AutomationRule, err error)
 }
 
@@ -490,6 +568,23 @@ func (c *AutomationServiceHTTPClientImpl) IncludeInAutomationRule(ctx context.Co
 	return &out, nil
 }
 
+func (c *AutomationServiceHTTPClientImpl) IssueIncomingWebhook(ctx context.Context, in *IssueIncomingWebhookRequest, opts ...http.CallOption) (*IssueIncomingWebhookResponse, error) {
+	var out IssueIncomingWebhookResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/incoming"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAutomationServiceIssueIncomingWebhook),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // ListAutomationMatches ListAutomationMatches finds the work items of a saved rule.
 func (c *AutomationServiceHTTPClientImpl) ListAutomationMatches(ctx context.Context, in *ListAutomationMatchesRequest, opts ...http.CallOption) (*AutomationMatches, error) {
 	var out AutomationMatches
@@ -588,6 +683,39 @@ func (c *AutomationServiceHTTPClientImpl) PreviewAutomationRule(ctx context.Cont
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *AutomationServiceHTTPClientImpl) ReceiveIncomingWebhook(ctx context.Context, in *ReceiveIncomingWebhookRequest, opts ...http.CallOption) (*ReceiveIncomingWebhookResponse, error) {
+	var out ReceiveIncomingWebhookResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/incoming/events"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAutomationServiceReceiveIncomingWebhook),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *AutomationServiceHTTPClientImpl) RevokeIncomingWebhook(ctx context.Context, in *RevokeIncomingWebhookRequest, opts ...http.CallOption) (*RevokeIncomingWebhookResponse, error) {
+	var out RevokeIncomingWebhookResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/automation-rules/{rule_id}/incoming"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAutomationServiceRevokeIncomingWebhook),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

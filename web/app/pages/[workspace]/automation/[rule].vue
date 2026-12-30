@@ -126,6 +126,13 @@ async function include(branch: AutomationRulePlace): Promise<void> {
         </Alert>
       </div>
 
+      <IncomingWebhook
+        v-if="canEdit && rule.definition?.trigger?.kind === 'webhook.received'"
+        :key="'incoming:' + rule.id"
+        :workspace-id="workspace.id"
+        :rule="rule"
+        @changed="handleChange"
+      />
       <AutomationRuleForm
         v-if="canEdit"
         :key="rule.id"

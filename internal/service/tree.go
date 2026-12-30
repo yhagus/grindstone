@@ -131,12 +131,15 @@ func nodeView(n biz.ReachedNode) *v1.NodeView {
 }
 
 func treeProject(p biz.TreeProject) *v1.Tree_Project {
-	if p.PathOnly {
+	if p.PathOnly && !p.Limited {
 		return &v1.Tree_Project{Id: p.ID, PathOnly: true}
 	}
-	count, visibility := int32(p.Lists), p.Visibility()
-	out := &v1.Tree_Project{Id: p.ID, Name: &p.Name, Identifier: &p.Identifier, Icon: &p.Icon, Visibility: &visibility, UpdatedAt: timestamppb.New(p.UpdatedAt),
-		Permissions: p.Permissions, ListCount: &count, Features: featureViews(p.Project)}
+	visibility := p.Visibility()
+	out := &v1.Tree_Project{Id: p.ID, PathOnly: p.PathOnly, Name: &p.Name, Identifier: &p.Identifier, Icon: &p.Icon, Visibility: &visibility, UpdatedAt: timestamppb.New(p.UpdatedAt),
+		Permissions: p.Permissions, Features: featureViews(p.ReachedProject)}
+	if !p.Limited {
+		out.ListCount = new(int32(p.Lists))
+	}
 	if p.ArchivedAt != nil {
 		out.ArchivedAt = timestamppb.New(*p.ArchivedAt)
 	}

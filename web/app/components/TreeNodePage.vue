@@ -16,6 +16,8 @@ const props = defineProps<{
 }>();
 defineSlots<{
   default(props: { tree: WorkspaceTree; node: ReachedNode }): unknown;
+  /** Stands beside what the node is, above its name. */
+  badge?(props: { node: ReachedNode }): unknown;
   /** More buttons behind those that the tree offers too. */
   actions?(props: { node: ReachedNode }): unknown;
 }>();
@@ -76,7 +78,10 @@ announceBreadcrumbs(() => {
     />
     <div class="space-y-4">
       <div class="space-y-1">
-        <p class="text-sm text-muted-foreground">{{ messages.kinds[kind] }}</p>
+        <div class="flex flex-wrap items-center gap-x-3">
+          <p class="text-sm text-muted-foreground">{{ messages.kinds[kind] }}</p>
+          <slot name="badge" :node="node" />
+        </div>
         <h1 class="flex items-start gap-3 text-3xl font-semibold tracking-tight">
           <component
             :is="findEntryIcon(node)"

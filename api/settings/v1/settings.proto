@@ -18,6 +18,25 @@ service SettingsService {
     option (google.api.http) = {put: "/api/v1/settings/admission" body: "*"};
     option (api.policy.v1.access) = {permission: "settings:update"};
   }
+  rpc GetPublicSharing(GetPublicSharingRequest) returns (PublicSharing) {
+    option (google.api.http) = {get: "/api/v1/settings/public-sharing"};
+    option (api.policy.v1.access) = {permission: "settings:read"};
+  }
+  rpc UpdatePublicSharing(UpdatePublicSharingRequest) returns (PublicSharing) {
+    option (google.api.http) = {put: "/api/v1/settings/public-sharing" body: "*"};
+    option (api.policy.v1.access) = {permission: "settings:update"};
+  }
+}
+
+// PublicSharing says whether anybody can read what members published without signing in.
+message PublicSharing {
+  bool enabled = 1;
+  // How many published things have a link that works while sharing is on.
+  int32 publication_count = 2;
+}
+message GetPublicSharingRequest {}
+message UpdatePublicSharingRequest {
+  optional bool enabled = 1 [(buf.validate.field).required = true];
 }
 
 message AdmissionSettings {

@@ -26,6 +26,9 @@ watch(
 
 <template>
   <TreeNodePage kind="page" :node-id="pageId" :workspace-slug="workspace.slug">
+    <template #badge="{ node }">
+      <PagePublicationBadge :workspace-id="workspace.id" :page-id="node.id" />
+    </template>
     <template #actions="{ node }">
       <PageFollowing :workspace-id="workspace.id" :page-id="node.id" />
       <ReminderButton

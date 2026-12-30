@@ -242,7 +242,7 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				JOIN custom_fields ON custom_fields.id = field_activations.field_id AND custom_fields.type IN ('user', 'users')
 				CROSS JOIN jsonb_array_elements_text(CASE jsonb_typeof(default_value) WHEN 'array' THEN default_value ELSE jsonb_build_array(default_value) END) AS entry(id)
 				WHERE field_activations.project_id IN (SELECT id FROM project) AND default_value IS NOT NULL
-			-- Only a purge touches the history, the comments, the recorded time, the subscriptions, the reminders, the notifications, the runs of rules, the approvals, the edits and files of pages and their templates, the visits, the views and the schedules that are there.
+			-- Only a purge touches the history, the comments, the recorded time, the subscriptions, the reminders, the notifications, the runs of rules, the approvals, the edits, files and publications of pages, the files of their templates, the visits, the views, the schedules, the publications of intake forms and the intake requests that are there.
 			UNION SELECT actor_id FROM work_item_activities WHERE item_id IN (SELECT id FROM items)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT initiator_id FROM automation_runs WHERE workspace_id = @workspace AND item_id IN (SELECT id FROM items)
@@ -262,12 +262,14 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 					SELECT user_id, item_id AS subject_id FROM work_item_subscriptions WHERE workspace_id = @workspace
 					UNION ALL SELECT user_id, page_id FROM page_subscriptions WHERE workspace_id = @workspace
 					UNION ALL SELECT user_id, COALESCE(item_id, page_id) FROM reminders WHERE workspace_id = @workspace
-					UNION ALL SELECT unnest(ARRAY[user_id, actor_id]), COALESCE(item_id, page_id) FROM notifications WHERE workspace_id = @workspace
+					UNION ALL SELECT unnest(ARRAY[user_id, actor_id]), COALESCE(item_id, page_id, request_id) FROM notifications WHERE workspace_id = @workspace
 				) AS concerned
-				WHERE concerned.subject_id IN (SELECT id FROM items UNION ALL SELECT id FROM pages WHERE project_id IN (SELECT id FROM project)) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+				WHERE concerned.subject_id IN (SELECT id FROM items UNION ALL SELECT id FROM pages WHERE project_id IN (SELECT id FROM project)
+					UNION ALL SELECT id FROM intake_requests WHERE workspace_id = @workspace AND project_id IN (SELECT id FROM project)) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.user_id FROM (
 					SELECT user_id, page_id FROM page_clients
 					UNION ALL SELECT created_by, page_id FROM page_attachments WHERE workspace_id = @workspace
+					UNION ALL SELECT unnest(ARRAY[published_by, withdrawn_by]), page_id FROM publications WHERE workspace_id = @workspace
 				) AS concerned
 				WHERE concerned.page_id IN (SELECT id FROM pages WHERE project_id IN (SELECT id FROM project)) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT created_by FROM page_template_attachments WHERE template_id IN (
@@ -277,8 +279,22 @@ func (w workspaceWriter) PeopleAround(ctx context.Context, workspaceID, id strin
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 				AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+			UNION SELECT unnest(ARRAY[request.submitted_by, attachment.created_by]) FROM intake_requests AS request
+				LEFT JOIN intake_request_attachments AS attachment ON attachment.request_id = request.id
+				-- One of another project loses what it repeats or became.
+				WHERE request.workspace_id = @workspace AND (request.project_id IN (SELECT id FROM project) OR request.work_item_id IN (SELECT id FROM items) OR request.duplicate_item_id IN (SELECT id FROM items)
+					OR request.duplicate_request_id IN (SELECT id FROM intake_requests WHERE workspace_id = @workspace AND project_id IN (SELECT id FROM project))) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
+			UNION SELECT concerned.user_id FROM (
+					SELECT author_id AS user_id, request_id FROM intake_request_messages WHERE workspace_id = @workspace
+					UNION ALL SELECT actor_id, request_id FROM intake_request_events WHERE workspace_id = @workspace
+				) AS concerned
+				WHERE concerned.request_id IN (SELECT id FROM intake_requests WHERE workspace_id = @workspace AND project_id IN (SELECT id FROM project)) AND EXISTS (SELECT FROM deletions WHERE workspace_id = @workspace AND id = @id)
 			UNION SELECT concerned.id FROM (
 					SELECT owner_id AS id, project_id, node_id FROM saved_views WHERE workspace_id = @workspace
+					UNION ALL SELECT unnest(ARRAY[published_by, withdrawn_by]), project_id, node_id FROM publications
+						JOIN saved_views AS view ON view.id = publications.view_id WHERE publications.workspace_id = @workspace
+					UNION ALL SELECT unnest(ARRAY[published_by, withdrawn_by]), project_id, NULL FROM publications
+						JOIN intake_forms AS form ON form.id = publications.form_id WHERE publications.workspace_id = @workspace
 					UNION ALL SELECT user_id, project_id, node_id FROM saved_view_orders WHERE workspace_id = @workspace
 				) AS concerned
 				WHERE (concerned.project_id IN (SELECT id FROM project) OR concerned.node_id IN (SELECT id FROM project_nodes WHERE project_id IN (SELECT id FROM project)))

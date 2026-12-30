@@ -1,6 +1,7 @@
 import {
   Building2,
   Fingerprint,
+  Globe,
   HardDrive,
   KeyRound,
   LayoutDashboard,
@@ -93,6 +94,13 @@ export const ADMINISTRATION_SECTIONS: DestinationSection[] = [
         path: "/admin/authentication",
         label: defineMessages({ en: "Authentication", id: "Autentikasi" }),
         icon: KeyRound,
+        visibleTo: "settings:read",
+      },
+      {
+        id: "public-sharing",
+        path: "/admin/public-sharing",
+        label: defineMessages({ en: "Public Sharing", id: "Berbagi ke Publik" }),
+        icon: Globe,
         visibleTo: "settings:read",
       },
       {

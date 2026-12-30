@@ -23,13 +23,16 @@ const OperationPageServiceGetPage = "/api.workspace.v1.PageService/GetPage"
 const OperationPageServiceGetPageContent = "/api.workspace.v1.PageService/GetPageContent"
 const OperationPageServiceGetPageSharing = "/api.workspace.v1.PageService/GetPageSharing"
 const OperationPageServiceListMentionableMembers = "/api.workspace.v1.PageService/ListMentionableMembers"
+const OperationPageServiceListPagePublications = "/api.workspace.v1.PageService/ListPagePublications"
 const OperationPageServiceListPageReferences = "/api.workspace.v1.PageService/ListPageReferences"
 const OperationPageServiceListPages = "/api.workspace.v1.PageService/ListPages"
 const OperationPageServiceListRecentPages = "/api.workspace.v1.PageService/ListRecentPages"
 const OperationPageServiceMovePage = "/api.workspace.v1.PageService/MovePage"
+const OperationPageServicePublishPage = "/api.workspace.v1.PageService/PublishPage"
 const OperationPageServiceSharePage = "/api.workspace.v1.PageService/SharePage"
 const OperationPageServiceUpdatePage = "/api.workspace.v1.PageService/UpdatePage"
 const OperationPageServiceVisitPage = "/api.workspace.v1.PageService/VisitPage"
+const OperationPageServiceWithdrawPage = "/api.workspace.v1.PageService/WithdrawPage"
 
 type PageServiceHTTPServer interface {
 	CreatePage(context.Context, *CreatePageRequest) (*PageView, error)
@@ -41,15 +44,20 @@ type PageServiceHTTPServer interface {
 	GetPageSharing(context.Context, *GetPageSharingRequest) (*PageSharing, error)
 	// ListMentionableMembers ListMentionableMembers finds the members who can view the page now, whom its text and its comments can name.
 	ListMentionableMembers(context.Context, *ListMentionableMembersRequest) (*ListMentionableMembersResponse, error)
+	ListPagePublications(context.Context, *ListPagePublicationsRequest) (*ListPagePublicationsResponse, error)
 	// ListPageReferences ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
 	ListPageReferences(context.Context, *ListPageReferencesRequest) (*PageReferences, error)
 	ListPages(context.Context, *ListPagesRequest) (*ListPagesResponse, error)
 	ListRecentPages(context.Context, *ListRecentPagesRequest) (*ListRecentPagesResponse, error)
 	MovePage(context.Context, *MovePageRequest) (*PageView, error)
+	// PublishPage PublishPage lets everybody who has the link read the page, while public sharing is on.
+	PublishPage(context.Context, *PublishPageRequest) (*PageView, error)
 	SharePage(context.Context, *SharePageRequest) (*PageSharing, error)
 	UpdatePage(context.Context, *UpdatePageRequest) (*PageView, error)
 	// VisitPage VisitPage remembers for the caller alone that they opened the page.
 	VisitPage(context.Context, *VisitPageRequest) (*VisitPageResponse, error)
+	// WithdrawPage WithdrawPage ends the link for good.
+	WithdrawPage(context.Context, *WithdrawPageRequest) (*PageView, error)
 }
 
 func RegisterPageServiceHTTPServer(s *http.Server, srv PageServiceHTTPServer) {
@@ -65,6 +73,9 @@ func RegisterPageServiceHTTPServer(s *http.Server, srv PageServiceHTTPServer) {
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/move", _PageService_MovePage0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing", _PageService_GetPageSharing0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing", _PageService_SharePage0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/publish", _PageService_PublishPage0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/withdraw", _PageService_WithdrawPage0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/pages/{page_id}/publications", _PageService_ListPagePublications0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/recent-pages", _PageService_ListRecentPages0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/workspaces/{workspace_id}/recent-pages/{page_id}", _PageService_VisitPage0_HTTP_Handler(srv))
 }
@@ -311,6 +322,72 @@ func _PageService_SharePage0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx ht
 	}
 }
 
+func _PageService_PublishPage0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in PublishPageRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationPageServicePublishPage)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.PublishPage(ctx, req.(*PublishPageRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*PageView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _PageService_WithdrawPage0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in WithdrawPageRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationPageServiceWithdrawPage)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.WithdrawPage(ctx, req.(*WithdrawPageRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*PageView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _PageService_ListPagePublications0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListPagePublicationsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationPageServiceListPagePublications)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListPagePublications(ctx, req.(*ListPagePublicationsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListPagePublicationsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _PageService_ListRecentPages0_HTTP_Handler(srv PageServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in ListRecentPagesRequest
@@ -365,15 +442,20 @@ type PageServiceHTTPClient interface {
 	GetPageSharing(ctx context.Context, req *GetPageSharingRequest, opts ...http.CallOption) (rsp *PageSharing, err error)
 	// ListMentionableMembers ListMentionableMembers finds the members who can view the page now, whom its text and its comments can name.
 	ListMentionableMembers(ctx context.Context, req *ListMentionableMembersRequest, opts ...http.CallOption) (rsp *ListMentionableMembersResponse, err error)
+	ListPagePublications(ctx context.Context, req *ListPagePublicationsRequest, opts ...http.CallOption) (rsp *ListPagePublicationsResponse, err error)
 	// ListPageReferences ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
 	ListPageReferences(ctx context.Context, req *ListPageReferencesRequest, opts ...http.CallOption) (rsp *PageReferences, err error)
 	ListPages(ctx context.Context, req *ListPagesRequest, opts ...http.CallOption) (rsp *ListPagesResponse, err error)
 	ListRecentPages(ctx context.Context, req *ListRecentPagesRequest, opts ...http.CallOption) (rsp *ListRecentPagesResponse, err error)
 	MovePage(ctx context.Context, req *MovePageRequest, opts ...http.CallOption) (rsp *PageView, err error)
+	// PublishPage PublishPage lets everybody who has the link read the page, while public sharing is on.
+	PublishPage(ctx context.Context, req *PublishPageRequest, opts ...http.CallOption) (rsp *PageView, err error)
 	SharePage(ctx context.Context, req *SharePageRequest, opts ...http.CallOption) (rsp *PageSharing, err error)
 	UpdatePage(ctx context.Context, req *UpdatePageRequest, opts ...http.CallOption) (rsp *PageView, err error)
 	// VisitPage VisitPage remembers for the caller alone that they opened the page.
 	VisitPage(ctx context.Context, req *VisitPageRequest, opts ...http.CallOption) (rsp *VisitPageResponse, err error)
+	// WithdrawPage WithdrawPage ends the link for good.
+	WithdrawPage(ctx context.Context, req *WithdrawPageRequest, opts ...http.CallOption) (rsp *PageView, err error)
 }
 
 type PageServiceHTTPClientImpl struct {
@@ -484,6 +566,22 @@ func (c *PageServiceHTTPClientImpl) ListMentionableMembers(ctx context.Context, 
 	return &out, nil
 }
 
+func (c *PageServiceHTTPClientImpl) ListPagePublications(ctx context.Context, in *ListPagePublicationsRequest, opts ...http.CallOption) (*ListPagePublicationsResponse, error) {
+	var out ListPagePublicationsResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/pages/{page_id}/publications"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationPageServiceListPagePublications),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // ListPageReferences ListPageReferences names what the content of the page refers to, as far as the caller may know it now.
 func (c *PageServiceHTTPClientImpl) ListPageReferences(ctx context.Context, in *ListPageReferencesRequest, opts ...http.CallOption) (*PageReferences, error) {
 	var out PageReferences
@@ -550,6 +648,23 @@ func (c *PageServiceHTTPClientImpl) MovePage(ctx context.Context, in *MovePageRe
 	return &out, nil
 }
 
+// PublishPage PublishPage lets everybody who has the link read the page, while public sharing is on.
+func (c *PageServiceHTTPClientImpl) PublishPage(ctx context.Context, in *PublishPageRequest, opts ...http.CallOption) (*PageView, error) {
+	var out PageView
+	pattern := "/api/v1/workspaces/{workspace_id}/pages/{page_id}/publish"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationPageServicePublishPage),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *PageServiceHTTPClientImpl) SharePage(ctx context.Context, in *SharePageRequest, opts ...http.CallOption) (*PageSharing, error) {
 	var out PageSharing
 	pattern := "/api/v1/workspaces/{workspace_id}/pages/{page_id}/sharing"
@@ -595,6 +710,23 @@ func (c *PageServiceHTTPClientImpl) VisitPage(ctx context.Context, in *VisitPage
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "PUT", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// WithdrawPage WithdrawPage ends the link for good.
+func (c *PageServiceHTTPClientImpl) WithdrawPage(ctx context.Context, in *WithdrawPageRequest, opts ...http.CallOption) (*PageView, error) {
+	var out PageView
+	pattern := "/api/v1/workspaces/{workspace_id}/pages/{page_id}/withdraw"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationPageServiceWithdrawPage),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

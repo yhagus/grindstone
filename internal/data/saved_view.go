@@ -144,13 +144,13 @@ func (w workspaceWriter) SavedViewOrder(ctx context.Context, workspaceID, userID
 	return (&Store{db: w.tx}).SavedViewOrder(ctx, workspaceID, userID, place)
 }
 
-func (w workspaceWriter) SavedViewOwner(ctx context.Context, workspaceID, id string) (string, error) {
-	var ownerIDs []string
-	err := w.tx.WithContext(ctx).Model(&savedView{}).Where("workspace_id = ? AND id = ? AND owner_id IS NOT NULL", workspaceID, id).Pluck("owner_id", &ownerIDs).Error
-	if err != nil || len(ownerIDs) == 0 {
-		return "", err
-	}
-	return ownerIDs[0], nil
+func (w workspaceWriter) SavedViewPeople(ctx context.Context, workspaceID, id string) ([]string, error) {
+	var ids []string
+	err := w.tx.WithContext(ctx).Raw(`SELECT id FROM (
+			SELECT owner_id AS id FROM saved_views WHERE workspace_id = @workspace AND id = @view
+			UNION SELECT unnest(ARRAY[published_by, withdrawn_by]) FROM publications WHERE workspace_id = @workspace AND view_id = @view
+		) AS people WHERE id IS NOT NULL`, map[string]any{"workspace": workspaceID, "view": id}).Scan(&ids).Error
+	return ids, err
 }
 
 func (w workspaceWriter) CountSavedViews(ctx context.Context, workspaceID, userID string, place biz.ViewPlace) (shared, personal int, err error) {

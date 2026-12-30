@@ -59,8 +59,9 @@ export function useTreeRows(): ComputedRef<TreeRow[]> {
   }
 
   function listFeatures(known: WorkspaceTree, slug: string, project: TreeEntry): RowContent[] {
-    const projectPath = findEntryPath(slug, project);
-    if (!projectPath) return [];
+    const { identifier } = known.projects.find(({ id }) => id === project.id) ?? {};
+    if (!identifier) return [];
+    const projectPath = toProjectPath(slug, { id: project.id, identifier });
     return known.featuresOf(project.id).map(({ key }) => {
       const { label, icon, path = "" } = PROJECT_FEATURES[key];
       const id = `${project.id}:${key}`;

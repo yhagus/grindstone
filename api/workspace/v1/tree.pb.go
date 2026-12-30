@@ -167,7 +167,9 @@ func (x *NodeView) GetWorkflowId() string {
 }
 
 // Tree holds what the caller finds in a workspace. A project, folder or page that only
-// leads to something they may see is a path, without the optional fields.
+// leads to something they may see is a path, without the optional fields. The path to a project whose
+// intake they may use has everything but list_count all the same, and what it
+// lists as permissions and features is only that of intake.
 type Tree struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// By name, with the paths last.
@@ -1348,7 +1350,7 @@ type Tree_Project struct {
 	Permissions []string               `protobuf:"bytes,8,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	// The lists that the caller sees at any depth.
 	ListCount *int32 `protobuf:"varint,9,opt,name=list_count,json=listCount,proto3,oneof" json:"list_count,omitempty"`
-	// In the order of the project. Empty for a path.
+	// In the order of the project. Empty for a path without intake.
 	Features      []*ProjectView_Feature `protobuf:"bytes,10,rep,name=features,proto3" json:"features,omitempty"`
 	Visibility    *string                `protobuf:"bytes,11,opt,name=visibility,proto3,oneof" json:"visibility,omitempty"`
 	unknownFields protoimpl.UnknownFields

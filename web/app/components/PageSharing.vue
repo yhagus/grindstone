@@ -1,15 +1,19 @@
 <script setup lang="ts">
+import { Globe } from "@lucide/vue";
+
 import { pageMessages } from "~/messages/pages";
+import { publicationMessages } from "~/messages/publications";
 
 /**
- * Who can open the page, for those who may share it. It follows the tree, so it gives way at once when the
- * user loses that right.
+ * Which members can open the page, for those who may share it. It follows the tree, so it gives way at once when
+ * the user loses that right. What everybody else can read is another decision, which has its own dialog.
  */
 const props = defineProps<{ tree: WorkspaceTree; page: ReachedNode }>();
-const emit = defineEmits<{ saved: [] }>();
+const emit = defineEmits<{ saved: []; publicAccessChosen: [] }>();
 
 const { $api } = useNuxtApp();
 const messages = useMessages(pageMessages);
+const publications = useMessages(publicationMessages);
 const canShare = computed(() => canSharePage(props.tree, props.page));
 
 const { workspaceId } = props.tree;
@@ -50,13 +54,24 @@ watch(
   <p v-else-if="!sharing || !members" role="status" class="text-sm text-muted-foreground">
     {{ messages.sharing.loading }}
   </p>
-  <PageSharingForm
-    v-else
-    :tree="tree"
-    :page="page"
-    :sharing="sharing"
-    :members="members"
-    :reload="reload"
-    @saved="emit('saved')"
-  />
+  <div v-else class="min-w-0 space-y-5">
+    <PageSharingForm
+      :tree="tree"
+      :page="page"
+      :sharing="sharing"
+      :members="members"
+      :reload="reload"
+      @saved="emit('saved')"
+    />
+    <div class="border-t pt-4">
+      <Button
+        type="button"
+        variant="outline"
+        class="touch-target"
+        @click="emit('publicAccessChosen')"
+      >
+        <Globe aria-hidden="true" />{{ publications.action }}
+      </Button>
+    </div>
+  </div>
 </template>

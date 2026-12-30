@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package api.public.v1;
+
+import "api/policy/v1/policy.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/public/v1;publicv1";
+
+// PublicPageService shows published pages to readers without an account. The token of the link comes in the
+// body, because addresses end up in logs. Whatever stands in the way of a reader, the answer is
+// the same as for a token that nobody issued.
+service PublicPageService {
+  rpc ReadPublicPage(ReadPublicPageRequest) returns (ReadPublicPageResponse) {
+    option (google.api.http) = {post: "/api/v1/public/pages/read" body: "*"};
+    option (api.policy.v1.access) = {public: true};
+  }
+  rpc CreatePublicPageDownloadLink(CreatePublicPageDownloadLinkRequest) returns (CreatePublicPageDownloadLinkResponse) {
+    option (google.api.http) = {post: "/api/v1/public/pages/download-link" body: "*"};
+    option (api.policy.v1.access) = {public: true};
+  }
+}
+
+message ReadPublicPageRequest {
+  // Not validated, so that a malformed one answers like an unknown one.
+  string token = 1;
+}
+message ReadPublicPageResponse {
+  // Attachment is a file that the content shows.
+  message Attachment {
+    // The attachmentId of its nodes.
+    string id = 1;
+    string name = 2;
+    string content_type = 3;
+    // A whole number, like AttachmentView.size_bytes.
+    double size_bytes = 4;
+  }
+  string title = 1;
+  // The document in the JSON form of the editor. Its type is "doc". What the reader cannot open has no ID.
+  google.protobuf.Struct content = 2;
+  repeated Attachment attachments = 3;
+}
+message CreatePublicPageDownloadLinkRequest {
+  string token = 1;
+  string attachment_id = 2;
+}
+message CreatePublicPageDownloadLinkResponse {
+  // Answers a GET request with the bytes under the name of the file. Whoever has the link can use it.
+  string url = 1;
+  // When the transfer has to have started.
+  google.protobuf.Timestamp expires_at = 2;
+}

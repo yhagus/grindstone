@@ -21,6 +21,8 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	SettingsService_GetAdmissionSettings_FullMethodName    = "/api.settings.v1.SettingsService/GetAdmissionSettings"
 	SettingsService_UpdateAdmissionSettings_FullMethodName = "/api.settings.v1.SettingsService/UpdateAdmissionSettings"
+	SettingsService_GetPublicSharing_FullMethodName        = "/api.settings.v1.SettingsService/GetPublicSharing"
+	SettingsService_UpdatePublicSharing_FullMethodName     = "/api.settings.v1.SettingsService/UpdatePublicSharing"
 )
 
 // SettingsServiceClient is the client API for SettingsService service.
@@ -31,6 +33,8 @@ const (
 type SettingsServiceClient interface {
 	GetAdmissionSettings(ctx context.Context, in *GetAdmissionSettingsRequest, opts ...grpc.CallOption) (*AdmissionSettings, error)
 	UpdateAdmissionSettings(ctx context.Context, in *UpdateAdmissionSettingsRequest, opts ...grpc.CallOption) (*AdmissionSettings, error)
+	GetPublicSharing(ctx context.Context, in *GetPublicSharingRequest, opts ...grpc.CallOption) (*PublicSharing, error)
+	UpdatePublicSharing(ctx context.Context, in *UpdatePublicSharingRequest, opts ...grpc.CallOption) (*PublicSharing, error)
 }
 
 type settingsServiceClient struct {
@@ -61,6 +65,26 @@ func (c *settingsServiceClient) UpdateAdmissionSettings(ctx context.Context, in 
 	return out, nil
 }
 
+func (c *settingsServiceClient) GetPublicSharing(ctx context.Context, in *GetPublicSharingRequest, opts ...grpc.CallOption) (*PublicSharing, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublicSharing)
+	err := c.cc.Invoke(ctx, SettingsService_GetPublicSharing_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *settingsServiceClient) UpdatePublicSharing(ctx context.Context, in *UpdatePublicSharingRequest, opts ...grpc.CallOption) (*PublicSharing, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublicSharing)
+	err := c.cc.Invoke(ctx, SettingsService_UpdatePublicSharing_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SettingsServiceServer is the server API for SettingsService service.
 // All implementations must embed UnimplementedSettingsServiceServer
 // for forward compatibility.
@@ -69,6 +93,8 @@ func (c *settingsServiceClient) UpdateAdmissionSettings(ctx context.Context, in 
 type SettingsServiceServer interface {
 	GetAdmissionSettings(context.Context, *GetAdmissionSettingsRequest) (*AdmissionSettings, error)
 	UpdateAdmissionSettings(context.Context, *UpdateAdmissionSettingsRequest) (*AdmissionSettings, error)
+	GetPublicSharing(context.Context, *GetPublicSharingRequest) (*PublicSharing, error)
+	UpdatePublicSharing(context.Context, *UpdatePublicSharingRequest) (*PublicSharing, error)
 	mustEmbedUnimplementedSettingsServiceServer()
 }
 
@@ -84,6 +110,12 @@ func (UnimplementedSettingsServiceServer) GetAdmissionSettings(context.Context, 
 }
 func (UnimplementedSettingsServiceServer) UpdateAdmissionSettings(context.Context, *UpdateAdmissionSettingsRequest) (*AdmissionSettings, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateAdmissionSettings not implemented")
+}
+func (UnimplementedSettingsServiceServer) GetPublicSharing(context.Context, *GetPublicSharingRequest) (*PublicSharing, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPublicSharing not implemented")
+}
+func (UnimplementedSettingsServiceServer) UpdatePublicSharing(context.Context, *UpdatePublicSharingRequest) (*PublicSharing, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdatePublicSharing not implemented")
 }
 func (UnimplementedSettingsServiceServer) mustEmbedUnimplementedSettingsServiceServer() {}
 func (UnimplementedSettingsServiceServer) testEmbeddedByValue()                         {}
@@ -142,6 +174,42 @@ func _SettingsService_UpdateAdmissionSettings_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SettingsService_GetPublicSharing_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPublicSharingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SettingsServiceServer).GetPublicSharing(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SettingsService_GetPublicSharing_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SettingsServiceServer).GetPublicSharing(ctx, req.(*GetPublicSharingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SettingsService_UpdatePublicSharing_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdatePublicSharingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SettingsServiceServer).UpdatePublicSharing(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SettingsService_UpdatePublicSharing_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SettingsServiceServer).UpdatePublicSharing(ctx, req.(*UpdatePublicSharingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SettingsService_ServiceDesc is the grpc.ServiceDesc for SettingsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -156,6 +224,14 @@ var SettingsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateAdmissionSettings",
 			Handler:    _SettingsService_UpdateAdmissionSettings_Handler,
+		},
+		{
+			MethodName: "GetPublicSharing",
+			Handler:    _SettingsService_GetPublicSharing_Handler,
+		},
+		{
+			MethodName: "UpdatePublicSharing",
+			Handler:    _SettingsService_UpdatePublicSharing_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

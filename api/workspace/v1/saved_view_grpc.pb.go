@@ -19,13 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SavedViewService_ListSavedViews_FullMethodName        = "/api.workspace.v1.SavedViewService/ListSavedViews"
-	SavedViewService_CreateSavedView_FullMethodName       = "/api.workspace.v1.SavedViewService/CreateSavedView"
-	SavedViewService_ReplaceSavedViewOrder_FullMethodName = "/api.workspace.v1.SavedViewService/ReplaceSavedViewOrder"
-	SavedViewService_GetSavedView_FullMethodName          = "/api.workspace.v1.SavedViewService/GetSavedView"
-	SavedViewService_UpdateSavedView_FullMethodName       = "/api.workspace.v1.SavedViewService/UpdateSavedView"
-	SavedViewService_DuplicateSavedView_FullMethodName    = "/api.workspace.v1.SavedViewService/DuplicateSavedView"
-	SavedViewService_DeleteSavedView_FullMethodName       = "/api.workspace.v1.SavedViewService/DeleteSavedView"
+	SavedViewService_ListSavedViews_FullMethodName            = "/api.workspace.v1.SavedViewService/ListSavedViews"
+	SavedViewService_CreateSavedView_FullMethodName           = "/api.workspace.v1.SavedViewService/CreateSavedView"
+	SavedViewService_ReplaceSavedViewOrder_FullMethodName     = "/api.workspace.v1.SavedViewService/ReplaceSavedViewOrder"
+	SavedViewService_GetSavedView_FullMethodName              = "/api.workspace.v1.SavedViewService/GetSavedView"
+	SavedViewService_UpdateSavedView_FullMethodName           = "/api.workspace.v1.SavedViewService/UpdateSavedView"
+	SavedViewService_DuplicateSavedView_FullMethodName        = "/api.workspace.v1.SavedViewService/DuplicateSavedView"
+	SavedViewService_DeleteSavedView_FullMethodName           = "/api.workspace.v1.SavedViewService/DeleteSavedView"
+	SavedViewService_PublishSavedView_FullMethodName          = "/api.workspace.v1.SavedViewService/PublishSavedView"
+	SavedViewService_WithdrawSavedView_FullMethodName         = "/api.workspace.v1.SavedViewService/WithdrawSavedView"
+	SavedViewService_ListSavedViewPublications_FullMethodName = "/api.workspace.v1.SavedViewService/ListSavedViewPublications"
 )
 
 // SavedViewServiceClient is the client API for SavedViewService service.
@@ -44,6 +47,11 @@ type SavedViewServiceClient interface {
 	// DuplicateSavedView makes a personal view of the caller that is independent of the first.
 	DuplicateSavedView(ctx context.Context, in *DuplicateSavedViewRequest, opts ...grpc.CallOption) (*SavedView, error)
 	DeleteSavedView(ctx context.Context, in *DeleteSavedViewRequest, opts ...grpc.CallOption) (*DeleteSavedViewResponse, error)
+	// PublishSavedView lets everybody who has the link read the work items of the view, while public sharing is on.
+	PublishSavedView(ctx context.Context, in *PublishSavedViewRequest, opts ...grpc.CallOption) (*SavedView, error)
+	// WithdrawSavedView ends the link for good.
+	WithdrawSavedView(ctx context.Context, in *WithdrawSavedViewRequest, opts ...grpc.CallOption) (*SavedView, error)
+	ListSavedViewPublications(ctx context.Context, in *ListSavedViewPublicationsRequest, opts ...grpc.CallOption) (*ListSavedViewPublicationsResponse, error)
 }
 
 type savedViewServiceClient struct {
@@ -124,6 +132,36 @@ func (c *savedViewServiceClient) DeleteSavedView(ctx context.Context, in *Delete
 	return out, nil
 }
 
+func (c *savedViewServiceClient) PublishSavedView(ctx context.Context, in *PublishSavedViewRequest, opts ...grpc.CallOption) (*SavedView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SavedView)
+	err := c.cc.Invoke(ctx, SavedViewService_PublishSavedView_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *savedViewServiceClient) WithdrawSavedView(ctx context.Context, in *WithdrawSavedViewRequest, opts ...grpc.CallOption) (*SavedView, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SavedView)
+	err := c.cc.Invoke(ctx, SavedViewService_WithdrawSavedView_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *savedViewServiceClient) ListSavedViewPublications(ctx context.Context, in *ListSavedViewPublicationsRequest, opts ...grpc.CallOption) (*ListSavedViewPublicationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSavedViewPublicationsResponse)
+	err := c.cc.Invoke(ctx, SavedViewService_ListSavedViewPublications_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SavedViewServiceServer is the server API for SavedViewService service.
 // All implementations must embed UnimplementedSavedViewServiceServer
 // for forward compatibility.
@@ -140,6 +178,11 @@ type SavedViewServiceServer interface {
 	// DuplicateSavedView makes a personal view of the caller that is independent of the first.
 	DuplicateSavedView(context.Context, *DuplicateSavedViewRequest) (*SavedView, error)
 	DeleteSavedView(context.Context, *DeleteSavedViewRequest) (*DeleteSavedViewResponse, error)
+	// PublishSavedView lets everybody who has the link read the work items of the view, while public sharing is on.
+	PublishSavedView(context.Context, *PublishSavedViewRequest) (*SavedView, error)
+	// WithdrawSavedView ends the link for good.
+	WithdrawSavedView(context.Context, *WithdrawSavedViewRequest) (*SavedView, error)
+	ListSavedViewPublications(context.Context, *ListSavedViewPublicationsRequest) (*ListSavedViewPublicationsResponse, error)
 	mustEmbedUnimplementedSavedViewServiceServer()
 }
 
@@ -170,6 +213,15 @@ func (UnimplementedSavedViewServiceServer) DuplicateSavedView(context.Context, *
 }
 func (UnimplementedSavedViewServiceServer) DeleteSavedView(context.Context, *DeleteSavedViewRequest) (*DeleteSavedViewResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteSavedView not implemented")
+}
+func (UnimplementedSavedViewServiceServer) PublishSavedView(context.Context, *PublishSavedViewRequest) (*SavedView, error) {
+	return nil, status.Error(codes.Unimplemented, "method PublishSavedView not implemented")
+}
+func (UnimplementedSavedViewServiceServer) WithdrawSavedView(context.Context, *WithdrawSavedViewRequest) (*SavedView, error) {
+	return nil, status.Error(codes.Unimplemented, "method WithdrawSavedView not implemented")
+}
+func (UnimplementedSavedViewServiceServer) ListSavedViewPublications(context.Context, *ListSavedViewPublicationsRequest) (*ListSavedViewPublicationsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSavedViewPublications not implemented")
 }
 func (UnimplementedSavedViewServiceServer) mustEmbedUnimplementedSavedViewServiceServer() {}
 func (UnimplementedSavedViewServiceServer) testEmbeddedByValue()                          {}
@@ -318,6 +370,60 @@ func _SavedViewService_DeleteSavedView_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SavedViewService_PublishSavedView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishSavedViewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SavedViewServiceServer).PublishSavedView(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SavedViewService_PublishSavedView_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SavedViewServiceServer).PublishSavedView(ctx, req.(*PublishSavedViewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SavedViewService_WithdrawSavedView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WithdrawSavedViewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SavedViewServiceServer).WithdrawSavedView(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SavedViewService_WithdrawSavedView_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SavedViewServiceServer).WithdrawSavedView(ctx, req.(*WithdrawSavedViewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SavedViewService_ListSavedViewPublications_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSavedViewPublicationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SavedViewServiceServer).ListSavedViewPublications(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SavedViewService_ListSavedViewPublications_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SavedViewServiceServer).ListSavedViewPublications(ctx, req.(*ListSavedViewPublicationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SavedViewService_ServiceDesc is the grpc.ServiceDesc for SavedViewService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -352,6 +458,18 @@ var SavedViewService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteSavedView",
 			Handler:    _SavedViewService_DeleteSavedView_Handler,
+		},
+		{
+			MethodName: "PublishSavedView",
+			Handler:    _SavedViewService_PublishSavedView_Handler,
+		},
+		{
+			MethodName: "WithdrawSavedView",
+			Handler:    _SavedViewService_WithdrawSavedView_Handler,
+		},
+		{
+			MethodName: "ListSavedViewPublications",
+			Handler:    _SavedViewService_ListSavedViewPublications_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

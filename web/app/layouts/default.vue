@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { commonMessages } from "~/messages/common";
 
+const route = useRoute();
 const { isSignedIn, activeIdentity } = useNuxtApp().$session;
 const messages = useMessages(commonMessages);
 
@@ -13,7 +14,7 @@ const link = computed(() => {
 </script>
 
 <template>
-  <PageFrame>
+  <PageFrame :is-wide="route.meta.isWide">
     <template #navigation>
       <nav v-if="link" :aria-label="messages.accountNavigation">
         <NuxtLink :to="link.path" class="rounded-sm hover:underline">{{ link.label }}</NuxtLink>

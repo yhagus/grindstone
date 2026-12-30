@@ -14,7 +14,13 @@ import {
   roleBox,
   rowOfMember,
 } from "./support/workspaceAccess";
-import { addMemberWith, assignRoles, createRole, readHeldRoles } from "./support/workspaceRoles";
+import {
+  addMemberWith,
+  assignRoles,
+  createRole,
+  readHeldRoles,
+  withholdPages,
+} from "./support/workspaceRoles";
 import { addMember, createWorkspace } from "./support/workspaces";
 
 for (const text of ACCESS_LANGUAGES) {
@@ -189,6 +195,7 @@ for (const text of ACCESS_LANGUAGES) {
 test("marks what a role gives but the product does not have yet", async ({ page, request }) => {
   const owner = await createUser(request, ["user"]);
   const workspace = await createWorkspace(request, owner);
+  await withholdPages(page);
   await page.goto(`/${workspace.slug}/access`);
   await submitSignInForm(page, owner);
 

@@ -22,7 +22,8 @@ const (
 )
 
 // pagePermissions are what somebody can hold on a page, in the order of the catalog.
-// CreatePage lets them add a page directly below it. Publishing is none of them.
+// CreatePage lets them add a page directly below it. Publishing is none of them, see
+// AccessState.publishesPage.
 var pagePermissions = []string{ViewPage, CreatePage, CommentPage, EditPage, SharePage, DeletePage}
 
 // Page is a document of a workspace. It lies directly in a project or folder, or below
@@ -326,6 +327,8 @@ type ReachedPage struct {
 	Rights PageRights
 	// Ancestors lead from the project down to the parent.
 	Ancestors []PageAncestor
+	// Publication says who else can read the page.
+	Publication PublicationState
 }
 
 // PageAncestor is a project, folder or page that contains a page.
@@ -340,11 +343,12 @@ type PageAncestor struct {
 	Identifier string
 }
 
-// pagePathReader reads what the breadcrumbs of pages show.
+// pagePathReader reads what the breadcrumbs of pages show, and who else can read the pages.
 type pagePathReader interface {
 	PageAccessReader
 	navigationReader
 	projectLister
+	publicationReader
 	// Nodes is treeReader.Nodes.
 	Nodes(ctx context.Context, workspaceID, projectID string) ([]Node, error)
 	// PagesAbove returns the pages that contain one of those with ids at any depth, by ID.
@@ -352,7 +356,7 @@ type pagePathReader interface {
 	PagesAbove(ctx context.Context, workspaceID string, ids []string) (map[string]Page, error)
 }
 
-// reachPages returns pages, which the actor may view, with their ancestors.
+// reachPages returns pages, which the actor may view, with their ancestors and publications.
 func reachPages(ctx context.Context, r pagePathReader, catalog WorkspaceCatalog, actor Actor, workspaceID string, pages ...Page) ([]ReachedPage, error) {
 	if len(pages) == 0 {
 		return nil, nil
@@ -381,10 +385,14 @@ func reachPages(ctx context.Context, r pagePathReader, catalog WorkspaceCatalog,
 	if err != nil {
 		return nil, err
 	}
+	publications, err := state.pagePublications(ctx, r, actor.UserID, workspaceID, pages)
+	if err != nil {
+		return nil, err
+	}
 	tree := newActorTree(actor.UserID, catalog, state, projects, nodes, nil)
 	reached := make([]ReachedPage, len(pages))
 	for i, p := range pages {
-		reached[i] = ReachedPage{Page: p, Rights: state.DecideOnPage(actor.UserID, p.PageAccess), Ancestors: tree.pageAncestors(p, above)}
+		reached[i] = ReachedPage{Page: p, Rights: state.DecideOnPage(actor.UserID, p.PageAccess), Ancestors: tree.pageAncestors(p, above), Publication: publications[p.ID]}
 	}
 	return reached, nil
 }

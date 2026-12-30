@@ -17,13 +17,16 @@ type FeatureSetting struct {
 	Enabled bool
 }
 
+// IntakeFeature is the key of the intake of a project.
+const IntakeFeature = "intake"
+
 // projectFeatures lists every feature in the order of a new project. It is the
 // only place that says which exist and which are available.
 var projectFeatures = []ProjectFeature{
 	{Key: "work_items", Enabled: true, Available: true},
 	{Key: "cycles", Enabled: true, Available: true},
 	{Key: "modules", Enabled: true, Available: true},
-	{Key: "intake", Enabled: true},
+	{Key: IntakeFeature, Enabled: true, Available: true},
 	{Key: "views", Enabled: true},
 	{Key: "analytics", Enabled: true},
 }

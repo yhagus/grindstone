@@ -102,6 +102,8 @@ const (
 	ProjectChanged Failure = "PROJECT_CHANGED"
 	// ProjectArchived rejects a change in a project that is set aside.
 	ProjectArchived Failure = "PROJECT_ARCHIVED"
+	// PublicSharingDisabled rejects a publication while the installation lets nobody read without an account.
+	PublicSharingDisabled Failure = "PUBLIC_SHARING_DISABLED"
 	// TreeChanged rejects a change that started from an earlier state of a folder
 	// or list, and a place before something that the actor does not see there.
 	TreeChanged Failure = "TREE_CHANGED"
@@ -322,6 +324,55 @@ const (
 	ModuleMemberIneligible Failure = "MODULE_MEMBER_INELIGIBLE"
 	// InvalidModuleLink rejects a link of a module that is no http or https URL.
 	InvalidModuleLink Failure = "INVALID_MODULE_LINK"
+	// IntakeFormChanged rejects a change that started from an earlier state of the form.
+	IntakeFormChanged Failure = "INTAKE_FORM_CHANGED"
+	// IntakeFormArchived stops requests through a form that is set aside, and every change of it
+	// except its restoration.
+	IntakeFormArchived Failure = "INTAKE_FORM_ARCHIVED"
+	// IntakeDestinationUnavailable stops requests through a form whose list is in the Trash or
+	// purged, and the acceptance of a request into a list where the actor may not create work items.
+	IntakeDestinationUnavailable Failure = "INTAKE_DESTINATION_UNAVAILABLE"
+	// IntakeAttachmentRequired stops a request without a complete file through a form that
+	// requires one.
+	IntakeAttachmentRequired Failure = "INTAKE_ATTACHMENT_REQUIRED"
+	// IntakeRequestChanged rejects a decision that started from an earlier state of the request.
+	IntakeRequestChanged Failure = "INTAKE_REQUEST_CHANGED"
+	// IntakeTransitionNotAllowed rejects a status to which none leads from the present one.
+	IntakeTransitionNotAllowed Failure = "INTAKE_TRANSITION_NOT_ALLOWED"
+	// IntakeDuplicateCycle rejects a duplicate of a request that repeats this one itself, at any distance.
+	IntakeDuplicateCycle Failure = "INTAKE_DUPLICATE_CYCLE"
+	// MissingIntakeMessage rejects a question or a rejection without words.
+	MissingIntakeMessage Failure = "MISSING_INTAKE_MESSAGE"
+	// MisplacedIntakeSnooze rejects a snooze without its end, and an end for another status.
+	MisplacedIntakeSnooze Failure = "MISPLACED_INTAKE_SNOOZE"
+	// MisplacedIntakeDuplicate rejects a duplicate unless it names either a request or a work item, and
+	// either for another status.
+	MisplacedIntakeDuplicate Failure = "MISPLACED_INTAKE_DUPLICATE"
+	// UnavailableDuplicateRequest rejects a request that the actor may not read.
+	UnavailableDuplicateRequest Failure = "UNAVAILABLE_DUPLICATE_REQUEST"
+	// UnavailableDuplicateItem rejects a work item that the actor may not view.
+	UnavailableDuplicateItem Failure = "UNAVAILABLE_DUPLICATE_ITEM"
+	// UncreatableDestination rejects a list for an accepted request that the project lacks or in which
+	// the actor may not create work items.
+	UncreatableDestination Failure = "UNCREATABLE_DESTINATION"
+	// TriageStatusChanged rejects a change that started from an earlier state of the status or the order.
+	TriageStatusChanged Failure = "TRIAGE_STATUS_CHANGED"
+	// TriageStatusNameTaken rejects the name of another triage status of the workspace.
+	TriageStatusNameTaken Failure = "TRIAGE_STATUS_NAME_TAKEN"
+	// IncompleteTriageOrder rejects an order that does not name every triage status once.
+	IncompleteTriageOrder Failure = "INCOMPLETE_TRIAGE_ORDER"
+	// UnavailableDestination rejects a list for a form that the project lacks or the actor does
+	// not reach.
+	UnavailableDestination Failure = "UNAVAILABLE_DESTINATION"
+	// UnwantedAttachments rejects files for a form that asks for none.
+	UnwantedAttachments Failure = "UNWANTED_ATTACHMENTS"
+	// UnknownIntakeQuestion rejects an ID that the form does not ask, and one that a request
+	// names twice.
+	UnknownIntakeQuestion Failure = "UNKNOWN_INTAKE_QUESTION"
+	// AmbiguousIntakeQuestion rejects a question unless it has either a type or a custom field.
+	AmbiguousIntakeQuestion Failure = "AMBIGUOUS_INTAKE_QUESTION"
+	// UnavailableQuestionField rejects a custom field that a form cannot ask for.
+	UnavailableQuestionField Failure = "UNAVAILABLE_QUESTION_FIELD"
 	// EstimationValueInUse stops deleting a value that a work item has, also one in the
 	// Trash, and giving it another amount.
 	EstimationValueInUse Failure = "ESTIMATION_VALUE_IN_USE"
@@ -537,6 +588,9 @@ const (
 	WorkItemTemplateChanged Failure = "WORK_ITEM_TEMPLATE_CHANGED"
 	// SavedViewChanged rejects an edit of a saved view that changed after the edit started.
 	SavedViewChanged Failure = "SAVED_VIEW_CHANGED"
+	// SavedViewNotPublishable rejects the publication of a view that readers without an account cannot have, for
+	// the reasons in ReachedView.PublicProblems.
+	SavedViewNotPublishable Failure = "SAVED_VIEW_NOT_PUBLISHABLE"
 	// AutomationRuleChanged rejects an edit of an automation rule that changed after the edit
 	// started.
 	AutomationRuleChanged Failure = "AUTOMATION_RULE_CHANGED"
@@ -749,6 +803,8 @@ const (
 	SubItemEntry EntryKind = "sub-item"
 	// ModuleLinkEntry is a link of a module.
 	ModuleLinkEntry EntryKind = "module link"
+	// IntakeQuestionEntry is a question of an intake form.
+	IntakeQuestionEntry EntryKind = "intake question"
 	// EditedItemEntry is one of several work items to change.
 	EditedItemEntry EntryKind = "item"
 )

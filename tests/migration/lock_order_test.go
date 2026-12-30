@@ -12,6 +12,8 @@ import (
 	"github.com/Deln0r/ygo/protocol"
 	"github.com/gorilla/websocket"
 
+	"github.com/google/uuid"
+
 	"grindstone/internal/conf"
 	"grindstone/tests/support"
 )
@@ -231,6 +233,227 @@ func testLockOrder(t *testing.T) {
 			s.requirePageTemplates(t, s.owner, "")
 			s.requireTrash(t, s.owner)
 		}
+	})
+	// The user made requests with files and has nothing else in the project. The purge removes these in another
+	// order than the end of the account reaches them.
+	t.Run("the end of an account and a purge of its intake requests", func(t *testing.T) {
+		for i, deletionFirst := range []bool{false, true} {
+			s := a.newWorkplace(t, fmt.Sprintf("purged-intake-%d", i), "TAKEN")
+			f := s.newForm(t, "Report", "optional")
+			id, token := s.member(t, fmt.Sprintf("purged-asker-%d", i), s.roles(t)["Member"])
+			q, _ := s.sendRequest(t, token, f, "One", `"withAttachments":true`, 201, "")
+			s.sendIntakeFile(t, token, q.ID, "one.txt", "one")
+			s.handOver(t, token, q.ID, 200, "")
+			s.sendRequest(t, token, f, "Two", "", 201, "")
+			purge := request("DELETE", s.path("trash/"+s.discard(t, s.owner, "project", s.project.ID)), "", s.owner, 204)
+			end := request("DELETE", "users/"+id, "", a.token, 204)
+			if deletionFirst {
+				meet(t, "users", id, end, purge)
+			} else {
+				meet(t, "users", id, purge, end)
+			}
+			s.requireTrash(t, s.owner)
+		}
+	})
+	// The user reviewed the requests of somebody else and has nothing else in the project. The purge of a work item
+	// changes the requests that name it, also those of their author in another order.
+	t.Run("the end of an account and a purge of what it reviewed", func(t *testing.T) {
+		for i, deletionFirst := range []bool{false, true} {
+			for _, purges := range []string{"project", "work_item"} {
+				s := a.newIntakeTeam(t, fmt.Sprintf("purged-review-%d-%s", i, purges[:4]), "JUDGE")
+				name := fmt.Sprintf("purged-judge-%d-%s", i, purges[:4])
+				id, token := s.member(t, name, s.roles(t)["Admin"])
+				first, second := s.asked(t, "One"), s.asked(t, "Two")
+				first, _ = s.triage(t, token, first, "needs_information", `"message":"Which?"`, 200, "")
+				s.reply(t, s.asker, first.ID, "This", 201, "")
+				accepted, _, _ := s.accept(t, s.owner, s.readRequest(t, s.owner, first.ID, 200, ""), "", 200, "")
+				s.triage(t, token, second, "duplicate", `"duplicateItemId":"`+accepted.WorkItem.ID+`"`, 200, "")
+				s.settle(t)
+				target := map[string]string{"project": s.project.ID, "work_item": accepted.WorkItem.ID}[purges]
+				ended := map[string]string{"project": id, "work_item": s.askerID}[purges]
+				purge := request("DELETE", s.path("trash/"+s.discard(t, s.owner, purges, target)), "", s.owner, 204)
+				end := request("DELETE", "users/"+ended, "", a.token, 204)
+				if deletionFirst {
+					meet(t, "users", ended, end, purge)
+				} else {
+					meet(t, "users", ended, purge, end)
+				}
+				s.requireTrash(t, s.owner)
+			}
+		}
+	})
+	// Whoever is faster, the other waits: the end of an account, and its question or its acceptance.
+	t.Run("the end of an account and what it decides", func(t *testing.T) {
+		for i, deletionFirst := range []bool{false, true} {
+			for j, rest := range []string{"triage", "accept", "messages"} {
+				s := a.newIntakeTeam(t, fmt.Sprintf("racing-review-%d-%d", i, j), "HASTE")
+				id, token := s.member(t, fmt.Sprintf("racing-judge-%d-%d", i, j), s.roles(t)["Admin"])
+				q := s.asked(t, "One")
+				body := map[string]string{"triage": `{"updatedAt":"` + written(q.UpdatedAt) + `","status":"needs_information","message":"Which?"}`,
+					"accept": `{"updatedAt":"` + written(q.UpdatedAt) + `"}`, "messages": `{"body":"Hello"}`}[rest]
+				status := map[string]int{"triage": 200, "accept": 200, "messages": 201}[rest]
+				if deletionFirst {
+					status = 403
+				}
+				decision, end := request("POST", s.requestPath(q.ID, "/"+rest), body, token, status), request("DELETE", "users/"+id, "", a.token, 204)
+				if deletionFirst {
+					meet(t, "users", id, end, decision)
+				} else {
+					meet(t, "users", id, decision, end)
+				}
+				s.readRequest(t, s.owner, q.ID, 200, "")
+			}
+		}
+	})
+	// The user published a page of somebody else and withdrew it once, and has nothing else in the project.
+	t.Run("the end of an account and a purge of what it published", func(t *testing.T) {
+		a.allowPublic(t, true, 0)
+		defer a.allowPublic(t, false, 0)
+		for i, deletionFirst := range []bool{false, true} {
+			s := a.newPageTeam(t, fmt.Sprintf("purged-publication-%d", i))
+			id, token := s.team.member(t, fmt.Sprintf("purged-publisher-%d", i), s.roles(t)["Admin"])
+			s.publish(t, token, s.page, 200, "")
+			s.unpublish(t, token, s.page, 200, "")
+			s.publish(t, token, s.page, 200, "")
+			purge := request("DELETE", s.path("trash/"+s.discard(t, s.owner, "project", s.project.ID)), "", s.owner, 204)
+			end := request("DELETE", "users/"+id, "", a.token, 204)
+			if deletionFirst {
+				meet(t, "users", id, end, purge)
+			} else {
+				meet(t, "users", id, purge, end)
+			}
+			s.requireTrash(t, s.owner)
+		}
+	})
+	// The user published a form of somebody else and withdrew it once, and has nothing else in the project.
+	t.Run("the end of an account and a purge of the form that it published", func(t *testing.T) {
+		a.allowPublic(t, true, 0)
+		defer a.allowPublic(t, false, 0)
+		for i, deletionFirst := range []bool{false, true} {
+			s := a.newWorkplace(t, fmt.Sprintf("purged-form-%d", i), "PURGEFM")
+			f := s.newForm(t, "Report", "none")
+			id, token := s.member(t, fmt.Sprintf("purged-opener-%d", i), s.roles(t)["Admin"])
+			s.publishForm(t, token, f, 200, "")
+			s.withdrawForm(t, token, f, 200, "")
+			sendPublicForm(t, a.base, s.publishForm(t, token, f, 200, ""), uuid.NewString(), "Anonymous", "", 200, "")
+			purge := request("DELETE", s.path("trash/"+s.discard(t, s.owner, "project", s.project.ID)), "", s.owner, 204)
+			end := request("DELETE", "users/"+id, "", a.token, 204)
+			if deletionFirst {
+				meet(t, "users", id, end, purge)
+			} else {
+				meet(t, "users", id, purge, end)
+			}
+			s.requireTrash(t, s.owner)
+		}
+	})
+	// Whoever is faster, the other waits: a request without an account, and what closes its form meanwhile.
+	t.Run("an anonymous request and either gate", func(t *testing.T) {
+		s := a.newWorkplace(t, "racing-gates", "GATED")
+		want := []string{}
+		for i, requestFirst := range []bool{true, false} {
+			for _, gate := range []string{"withdrawal", "switch", "edit"} {
+				a.allowPublic(t, true, 0)
+				f := s.newForm(t, fmt.Sprintf("Report %s %d", gate, i), "none")
+				link := s.publishForm(t, s.owner, f, 200, "")
+				managerID, manager := s.member(t, fmt.Sprintf("racing-editor-%s-%d", gate, i))
+				s.assign(t, s.project.ID, managerID, s.role(t, fmt.Sprintf("Editor %s %d", gate, i), all("folder.view", "intake.manage")...))
+				closing := map[string]func() error{
+					"withdrawal": request("POST", s.formPath(s.project.ID, "/"+f.ID+"/withdraw"), "", s.owner, 200),
+					"switch":     request("PUT", "settings/public-sharing", enabledBody(false), a.token, 200),
+					"edit":       request("PATCH", s.formPath(s.project.ID, "/"+f.ID), `{"updatedAt":"`+written(f.UpdatedAt)+`","name":"Password"}`, manager, 200),
+				}[gate]
+				status := map[bool]int{true: 200, false: 404}[requestFirst]
+				sending := request("POST", "public/intake-forms/submit", `{"token":"`+link+`","requestKey":"`+uuid.NewString()+`","title":"Late"}`, "", status)
+				if requestFirst {
+					meet(t, "workspaces", s.w.ID, sending, closing)
+					want = append([]string{"Late through " + f.Name + " to List"}, want...)
+				} else if gate == "switch" {
+					meetAt(t, a.state.HoldSettings(t), closing, sending)
+				} else {
+					meet(t, "workspaces", s.w.ID, closing, sending)
+				}
+				s.requireQueue(t, s.owner, "", len(want), want...)
+				s.withdrawForm(t, s.owner, f, 200, "")
+			}
+		}
+		a.allowPublic(t, false, 0)
+	})
+	// The user published views of somebody else and has nothing else in the project.
+	t.Run("the end of an account and of the views that it published", func(t *testing.T) {
+		a.allowPublic(t, true, 0)
+		defer a.allowPublic(t, false, 0)
+		s := a.newWorkplace(t, "purged-views", "PURGEVW")
+		for i, c := range []struct {
+			name string
+			// end returns the request that takes the views away.
+			end func(folder node, v itemTab) func() error
+		}{
+			{"deletion", func(_ node, v itemTab) func() error {
+				return request("DELETE", s.path("work-item-views/"+v.ID), "", s.owner, 204)
+			}},
+			{"purge", func(folder node, _ itemTab) func() error {
+				return request("DELETE", s.path("trash/"+s.discard(t, s.owner, "folder", folder.ID)), "", s.owner, 204)
+			}},
+		} {
+			for j, deletionFirst := range []bool{false, true} {
+				id, token := s.member(t, fmt.Sprintf("purged-views-%s-%d", c.name, j), s.roles(t)["Admin"])
+				folder := s.folder(t, s.project, fmt.Sprintf("Folder %d%d", i, j), "")
+				v := s.newTab(t, s.owner, "View", `"folderId":"`+folder.ID+`","visibility":"shared"`)
+				s.publishTab(t, token, v, 200, "")
+				s.withdrawTab(t, token, v, 200, "")
+				s.publishTab(t, token, v, 200, "")
+				taking, end := c.end(folder, v), request("DELETE", "users/"+id, "", a.token, 204)
+				if deletionFirst {
+					meet(t, "users", id, end, taking)
+				} else {
+					meet(t, "users", id, taking, end)
+				}
+				s.readTab(t, s.owner, v.ID, 404, "NOT_FOUND")
+			}
+		}
+	})
+	// Whoever is faster, the other waits: a withdrawal, and the end of the account that published the page.
+	t.Run("the end of an account and a withdrawal of what it published", func(t *testing.T) {
+		a.allowPublic(t, true, 0)
+		defer a.allowPublic(t, false, 0)
+		for i, deletionFirst := range []bool{false, true} {
+			s := a.newPageTeam(t, fmt.Sprintf("racing-publication-%d", i))
+			id, token := s.team.member(t, fmt.Sprintf("racing-publisher-%d", i), s.roles(t)["Admin"])
+			s.publish(t, token, s.page, 200, "")
+			end, withdrawal := request("DELETE", "users/"+id, "", a.token, 204), request("POST", s.path("pages/"+s.page.ID+"/withdraw"), "", s.owner, 200)
+			publication := a.state.CurrentPublication(t, s.page.ID)
+			if deletionFirst {
+				meet(t, "publications", publication, end, withdrawal)
+			} else {
+				meet(t, "publications", publication, withdrawal, end)
+			}
+			s.requirePublications(t, s.owner, s.page, fmt.Sprintf("withdrawn by racing-publication-%d", i), "published")
+		}
+	})
+	// Whoever is faster, the other waits: the end of an account that is asking for something, and a form that
+	// closes meanwhile.
+	t.Run("a request and the end of its author or of its form", func(t *testing.T) {
+		s := a.newWorkplace(t, "racing-intake", "RACE")
+		for i, c := range []struct {
+			requestFirst  bool
+			after, closed int
+		}{{true, 201, 201}, {false, 403, 409}} {
+			f := s.newForm(t, fmt.Sprintf("Report %d", i), "none")
+			id, token := s.member(t, fmt.Sprintf("racing-asker-%d", i), s.roles(t)["Member"])
+			asking := func(token string, want int) func() error {
+				return request("POST", s.formPath(s.project.ID, "/"+f.ID+"/requests"), `{"requestKey":"`+uuid.NewString()+`","title":"Late"}`, token, want)
+			}
+			end := request("DELETE", "users/"+id, "", a.token, 204)
+			closing := request("POST", s.formPath(s.project.ID, "/"+f.ID+"/archive"), `{"updatedAt":"`+written(f.UpdatedAt)+`"}`, s.owner, 200)
+			if c.requestFirst {
+				meet(t, "users", id, asking(token, c.after), end)
+				meet(t, "workspaces", s.w.ID, asking(s.owner, c.closed), closing)
+			} else {
+				meet(t, "users", id, end, asking(token, c.after))
+				meet(t, "workspaces", s.w.ID, closing, asking(s.owner, c.closed))
+			}
+		}
+		s.requireQueue(t, s.owner, "", 2, "Late through Report 0 to List by racing-intake", "Late through Report 0 to List")
 	})
 	const rounds = 3
 

@@ -357,6 +357,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/intake-forms/confirm-upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Completes an upload, after which the file belongs to the request. A repetition answers the same. Nobody without an account can read the file again. Answers 404 NOT_FOUND as the upload does, and for an id that is not of the request. Fails with 409 ATTACHMENT_NOT_UPLOADED, ATTACHMENT_MISMATCH or ATTACHMENT_EXPIRED, and with 503 SERVICE_UNAVAILABLE without object storage and while that does not answer. */
+        post: operations["PublicIntakeService_ConfirmPublicIntakeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/intake-forms/create-upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reserves room for a file of the request with the draftToken, and answers with a link that takes its bytes from the browser in one PUT request. Then confirm the upload. A request has 10 files at most, with those on their way. Answers 404 NOT_FOUND as the reading does, for an unknown draftToken and once the request is submitted. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE, with 409 ATTACHMENT_LIMIT, with 409 ATTACHMENT_QUOTA_EXCEEDED also when anonymous requests fill a quarter of the storage of the workspace, and with 503 SERVICE_UNAVAILABLE without object storage. */
+        post: operations["PublicIntakeService_CreatePublicIntakeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/intake-forms/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Submits a request that waited for its files, with those that are confirmed, and spends its draftToken. A repetition with the requestKey answers the same. Answers 404 NOT_FOUND as the reading does and for a draftToken that is not of the request, and fails with 409 INTAKE_ATTACHMENT_REQUIRED while a form that requires a file has none. */
+        post: operations["PublicIntakeService_FinishPublicIntakeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/intake-forms/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Shows a published intake form to whoever has the token of its link: its name, its description, the questions that it asks now and whether requests have files. It names neither the project nor the list for which requests are meant, nor the custom fields behind the questions. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn or closed form, one that takes no requests, and while public sharing is off. Replies are never stored. */
+        post: operations["PublicIntakeService_ReadPublicIntakeForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/intake-forms/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Makes an anonymous request through the form. Its answer is a receipt: nothing leads to the request afterwards. A second call with the requestKey changes nothing and answers with the receipt of the first request, whatever else it says. With withAttachments the request waits, and draftToken is the secret with which the files are sent and the request is finished; after 24 hours without that it is deleted. Answers 404 NOT_FOUND as the reading does, also when the link closed after the form was read, and stores nothing then. Fails with 400 VALIDATION_FAILED on answers.<question ID> and withAttachments as a request of a member does, with 409 INTAKE_ATTACHMENT_REQUIRED without withAttachments for a form that requires a file, with 503 SERVICE_UNAVAILABLE for files without object storage, and with 429 RATE_LIMITED when the address or the form took too many requests. A body can have 1 MiB, and a larger one fails with 400 BAD_REQUEST. */
+        post: operations["PublicIntakeService_SubmitPublicIntakeForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/pages/download-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Answers with a link for the bytes of a file that the published page shows now, under its name. The link takes requests for 60 seconds at most, and a transfer that started by then may finish, also after the page is withdrawn. Answers 404 NOT_FOUND for any other file and as the reading of the page does, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not answer and when it lacks the bytes. */
+        post: operations["PublicPageService_CreatePublicPageDownloadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/pages/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Shows a published page to whoever has the token of its link: the title, the present content and the files in it. It names nothing around the page and no person. In the content, only the files that the reader can download have an ID; mentions, pages, work items and other files have none and are not available. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn or deleted page, one that the installation or its audience closes, and while public sharing is off. Replies are never stored. */
+        post: operations["PublicPageService_ReadPublicPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/views/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Shows a published board or other saved view to whoever has the token of its link: its name and layout, the fields that it shows as far as they can be public, and its work items in their groups with their numbers. It names no person, no project and no work item that is hidden below the place of the view, and none of them counts. Without group it answers with the start of each of the first 50 groups, or with the first page of a view without groups. A nextCursor leads to the next page, together with the value of the group that it came from. There is nothing else to ask for: the view decides. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn, deleted or closed view, while public sharing is off, and for a group or cursor that the view does not have now. Replies are never stored. */
+        post: operations["PublicViewService_ReadPublicView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -416,6 +552,24 @@ export interface paths {
         get: operations["SettingsService_GetAdmissionSettings"];
         /** @description Replaces all admission settings. Fails with 409 REGISTRATION_MODE_UNAVAILABLE when the mail configuration does not support the mode, and 409 SIGN_IN_PROVIDER_REQUIRED when no active Administrator could sign in without a password. Sessions stay when local sign-in ends. */
         put: operations["SettingsService_UpdateAdmissionSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/public-sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether anybody can read what members published without signing in. A new installation starts with it off. */
+        get: operations["SettingsService_GetPublicSharing"];
+        /** @description Turns public sharing on or off for the whole installation. Off closes every public link at once, for the next request. On publishes nothing by itself, but the links that members did not withdraw work again: publicationCount tells how many. */
+        put: operations["SettingsService_UpdatePublicSharing"];
         post?: never;
         delete?: never;
         options?: never;
@@ -932,6 +1086,195 @@ export interface paths {
          * @description Marks everything in the view as read that arrived until the moment asOf of the list, and answers the new counts. What came later stays unread.
          */
         post: operations["InboxService_MarkInboxRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows a request with the questions as they were asked. Needs intake.view in its project, except for its author. Answers 404 NOT_FOUND to everybody else, and to everybody but the author until it is submitted. */
+        get: operations["IntakeRequestService_GetIntakeRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Creates one work item from the request and marks the request as accepted, or does neither. The title, the list and the answers for custom fields are those of the request unless the call names others, and the request keeps its own. An accepted request never gets another work item: a repeated or competing call answers with the request and isCreated false. Needs intake.triage in the project, work_item.create in the list and work_item.edit_field for each value. Fails with 409 INTAKE_REQUEST_CHANGED, with 409 INTAKE_TRANSITION_NOT_ALLOWED for a request that is snoozed, a duplicate or rejected, with 409 INTAKE_DESTINATION_UNAVAILABLE when the destination is gone or the caller may not create work items there, with 400 VALIDATION_FAILED on listId for the same about a list that the call names, on statusId for a status in which no work can start and on customFields.<key> for a value that is missing, that the field cannot hold or that the caller may not set, with 409 LIST_WITHOUT_WORKFLOW and with 409 PROJECT_ARCHIVED. The request stays as it was then. */
+        post: operations["IntakeReviewService_AcceptIntakeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the completed files of an intake request, the newest first, to whoever may read the request. limits tell what the next upload has to respect, and are absent unless canAdd is true and the installation has object storage. */
+        get: operations["IntakeAttachmentService_ListIntakeAttachments"];
+        put?: never;
+        /** @description Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and then confirm the attachment. Only the author of the request can, with intake.submit, until they submit it and if its form asked for files. Otherwise it answers 403 AUTH_FORBIDDEN. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file that the limits rule out, with 409 ATTACHMENT_LIMIT when the request has 200 files, with 409 ATTACHMENT_QUOTA_EXCEEDED when the workspace has no room, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage. */
+        post: operations["IntakeAttachmentService_CreateIntakeAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Ends an upload of the caller that is not complete, frees its room at once and removes what was sent. A repeated call changes nothing. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503 SERVICE_UNAVAILABLE without object storage. */
+        delete: operations["IntakeAttachmentService_CancelIntakeUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Completes an upload after checking what arrived. A second confirmation answers with the same file and changes nothing. Needs what the reservation needs. Fails with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409 ATTACHMENT_MISMATCH for another size or type, which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE when the object storage does not answer. */
+        post: operations["IntakeAttachmentService_ConfirmIntakeAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}/download-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Answers with a link for the bytes of a completed file, under its name, to whoever may read the request. The link takes requests for 60 seconds at most, and a transfer that started by then may finish. Answers 404 NOT_FOUND for a file that is not complete or belongs to another request, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not answer and when it lacks the bytes. */
+        post: operations["IntakeAttachmentService_CreateIntakeDownloadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/attachments/{attachmentId}/upload-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Answers with another link for an upload that is not complete, to try a transfer again. The reservation still ends at expiresAt. Needs what the reservation needs. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409 ATTACHMENT_EXPIRED after the end of the reservation, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage. */
+        post: operations["IntakeAttachmentService_RenewIntakeUploadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the changes of the status since the submission, the newest first, to whoever may read the request. It says nothing about the work item of an accepted request, which has a history of its own. */
+        get: operations["IntakeReviewService_ListIntakeHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the discussion of a submitted request, the oldest message first, to whoever may read the request. */
+        get: operations["IntakeReviewService_ListIntakeMessages"];
+        put?: never;
+        /** @description Adds a message to the discussion of a submitted request, whatever its status. Needs intake.triage in the project, except for the author of the request. A message of the author while the request needs information is the answer and puts it under review again. Nobody changes or deletes a message. Fails with 409 PROJECT_ARCHIVED. */
+        post: operations["IntakeReviewService_CreateIntakeMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Hands a request over for review with its confirmed files. Nobody can add another one afterwards. A submitted request stays as it is and is the answer again. Needs intake.submit, and answers 404 NOT_FOUND for the request of somebody else. Fails with 409 INTAKE_ATTACHMENT_REQUIRED while a form that requires a file has none, and with 409 INTAKE_FORM_ARCHIVED, INTAKE_DESTINATION_UNAVAILABLE or PROJECT_ARCHIVED. */
+        post: operations["IntakeRequestService_SubmitIntakeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Gives a submitted request another status. submitted, under_review and needs_information lead to each other and to snoozed, duplicate and rejected, and each of these three only back to under_review. An accepted request stays as it is. nextStatuses of the request says what is possible now. needs_information takes the message as a question to the author, which joins the discussion. Needs intake.triage in the project. Fails with 400 VALIDATION_FAILED on message without the question or the reason of a rejection, on snoozedUntil, on duplicateRequestId for a request that the caller may not read and on duplicateItemId for a work item that they may not view, with 409 INTAKE_REQUEST_CHANGED when the status changed after the caller saw the request, with 409 INTAKE_TRANSITION_NOT_ALLOWED, with 409 INTAKE_DUPLICATE_CYCLE for the request itself and one that repeats it, and with 409 PROJECT_ARCHIVED. */
+        post: operations["IntakeReviewService_TriageIntakeRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1780,6 +2123,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists who published and withdrew the page and when, the latest first. Needs page.view. Answers 404 NOT_FOUND for a page that the caller may not view. */
+        get: operations["PageService_ListPagePublications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PublishPage lets everybody who has the link read the page, while public sharing is on.
+         * @description Lets everybody who has the link read the page, its title and the files in it, without what is above, beside or below it. Needs page.view and page.publish. Where a private or restricted page decides who may open it, only the owner of that page can. A page that is open already keeps its link, and one whose link a changed audience closed gets a new one. Fails with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off, and with 409 PROJECT_ARCHIVED.
+         */
+        post: operations["PageService_PublishPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/references": {
         parameters: {
             query?: never;
@@ -1897,6 +2277,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * WithdrawPage ends the link for good.
+         * @description Ends the link for good. Publishing the page again makes another one. Works also while public sharing is off and in an archived project, and changes nothing for a page that is not published. Needs page.view and page.publish, or to be the owner of the page or of the private or restricted page that decides who may open it.
+         */
+        post: operations["PageService_WithdrawPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/pages/{pageId}/work-items": {
         parameters: {
             query?: never;
@@ -1941,7 +2341,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns the project with a current or former identifier, in any case. Compare its identifier to recognize a former one. Answers 404 NOT_FOUND as the project itself does. */
+        /** @description Returns the project with a current or former identifier, in any case. Compare its identifier to recognize a former one. Whoever does not reach the project but may use its intake gets it with isLimited: its name, identifier, icon, visibility and dates, and of its features and permissions only those of intake. Answers 404 NOT_FOUND to anybody else. */
         get: operations["ProjectService_FindProject"];
         put?: never;
         post?: never;
@@ -2226,6 +2626,161 @@ export interface paths {
         put?: never;
         /** @description Creates a folder, last among those with the same parent. Needs folder.create at the parent, which is the project without parentId. Fails with 400 VALIDATION_FAILED on parentId unless it is a folder of the project that the caller may see. */
         post: operations["TreeService_CreateFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the intake forms of a project by name, without the archived ones unless archived asks for them alone. Needs intake.submit, intake.view or intake.manage in the project. Somebody with intake.submit alone gets only the open forms, and the questions that these ask now. Answers 403 AUTH_FORBIDDEN without a permission, and 404 NOT_FOUND to anyone who has nothing to do with the project. */
+        get: operations["IntakeFormService_ListIntakeForms"];
+        put?: never;
+        /** @description Adds a form. Needs intake.manage in the project. Fails with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on listId for anything but a list of the project that the caller reaches, on questions.N.type for a question that has both a type and a field or neither, on questions.N.fieldId for a custom field that the list lacks, that the caller may not view, that another question has or that refers to people or work items, on questions.N.config for options or limits that do not fit the type, on questions.N.defaultValue for a value that the question cannot take, and on name when the project has 200 forms that are not archived. */
+        post: operations["IntakeFormService_CreateIntakeForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows one form with the permissions of the list, also one that is archived or takes no requests. */
+        get: operations["IntakeFormService_GetIntakeForm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields of a form. questions replaces the whole list, where a question with the id of a former one keeps it. Requests that were made stay as they are. Needs intake.manage in the project. Fails with 409 INTAKE_FORM_ARCHIVED, with 409 INTAKE_FORM_CHANGED when the form changed after the edit started, on questions.N.fieldId also when another list lacks the field of a question that stays, and otherwise as the creation does. */
+        patch: operations["IntakeFormService_UpdateIntakeForm"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Closes the form. It and its requests stay readable, and every change of it fails with 409 INTAKE_FORM_ARCHIVED until it is unarchived. Needs intake.manage in the project. Fails with 409 INTAKE_FORM_CHANGED when the form changed after the edit started, and with 409 PROJECT_ARCHIVED. */
+        post: operations["IntakeFormService_ArchiveIntakeForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists who published and withdrew the form and when, the latest first. Needs what reading the form needs. */
+        get: operations["IntakeFormService_ListIntakeFormPublications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Lets everybody who has the link read the form and send requests through it without an account. Needs intake.publish in the project, besides one of intake.submit, intake.view and intake.manage. A form that is open already keeps its link, and one whose link was closed gets a new one. Fails with 409 PROJECT_ARCHIVED, INTAKE_FORM_ARCHIVED or INTAKE_DESTINATION_UNAVAILABLE for a form that takes no requests, and with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off. */
+        post: operations["IntakeFormService_PublishIntakeForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Makes a request through a form. It creates no work item. Needs intake.submit in the project. A question that answers leaves out gets its default, and null is no answer. A second call of the same person with the requestKey changes nothing and answers with the first request, whatever else it says. With withAttachments the request waits: its author alone sees it, sends the files and then calls submit, and after 24 hours without that it is deleted. Fails with 400 VALIDATION_FAILED on answers.<question ID> for a required question without an answer, an answer that the question cannot take and a question that the form does not ask, and on withAttachments for a form without files, with 409 INTAKE_ATTACHMENT_REQUIRED without withAttachments for a form that requires a file, with 409 INTAKE_FORM_ARCHIVED, INTAKE_DESTINATION_UNAVAILABLE or PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE for files without object storage. */
+        post: operations["IntakeRequestService_CreateIntakeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Lets the form take requests again. One that is not archived stays as it is. Needs intake.manage in the project. Fails with 409 INTAKE_FORM_CHANGED when the form changed after the edit started, and with 409 PROJECT_ARCHIVED. */
+        post: operations["IntakeFormService_UnarchiveIntakeForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-forms/{formId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ends the link for good. Publishing the form again makes another one. The requests that came through it stay, and members go on using the form. Works also while public sharing is off and for an archived form or project, and changes nothing for a form that is not published. Needs intake.publish or intake.manage in the project. */
+        post: operations["IntakeFormService_WithdrawIntakeForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/intake-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the submitted requests of a project, the newest first and without their answers. Needs intake.view in the project, or no permission with mine for the requests of the caller, and with unsubmitted for those of them that still wait for their files. Answers 403 AUTH_FORBIDDEN without the permission, and 404 NOT_FOUND to anyone who has nothing to do with the project. */
+        get: operations["IntakeRequestService_ListIntakeRequests"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3040,7 +3595,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the caller may not view is left out, or has pathOnly when it leads to one that they may. Answers 404 NOT_FOUND to anyone who is not a member. */
+        /** @description Shows the projects, folders and lists of a workspace that the caller may see, archived projects included. A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. A project whose intake alone the caller may use has pathOnly too, and besides its name, identifier, icon, visibility and dates, and of its features and permissions those of intake. The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the caller may not view is left out, or has pathOnly when it leads to one that they may. Answers 404 NOT_FOUND to anyone who is not a member. */
         get: operations["TreeService_GetTree"];
         put?: never;
         post?: never;
@@ -3048,6 +3603,57 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/triage-statuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the seven triage statuses of a workspace in their order. There is one of each kind, and the kind alone says what a status means. Answers 404 NOT_FOUND to anyone who is not a member. */
+        get: operations["TriageStatusService_ListTriageStatuses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/triage-statuses/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Gives the statuses another order, which leaves their updatedAt as it is. Needs intake.manage in the whole workspace. Fails with 409 TRIAGE_STATUS_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless it names every status once. */
+        put: operations["TriageStatusService_ArrangeTriageStatuses"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/triage-statuses/{statusId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Changes the given fields. Needs intake.manage in the whole workspace. Fails with 409 TRIAGE_STATUS_CHANGED when the status changed after the edit started, and with 409 TRIAGE_STATUS_NAME_TAKEN. */
+        patch: operations["TriageStatusService_UpdateTriageStatus"];
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}": {
@@ -3413,7 +4019,7 @@ export interface paths {
         delete: operations["SavedViewService_DeleteSavedView"];
         options?: never;
         head?: never;
-        /** @description Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace, or to share one in My Work. */
+        /** @description Changes the given fields. The owner may, and for a shared view whoever holds workspace.update, project.update, folder.update or list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation. Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on visibility to make a view personal whose owner left the workspace, or to share one in My Work. The public link of a view goes on after a change of its layout or definition by somebody who may publish it, and is closed after one by anybody else until the view is as it was or published again. To make a view personal withdraws it. */
         patch: operations["SavedViewService_UpdateSavedView"];
         trace?: never;
     };
@@ -3431,6 +4037,63 @@ export interface paths {
          * @description Adds a personal view of the caller to the same place, which is like the first one and independent of it. Whoever finds a view may duplicate it. Fails with 400 VALIDATION_FAILED on name when the caller finds 100 views there already, and with 409 PROJECT_ARCHIVED.
          */
         post: operations["SavedViewService_DuplicateSavedView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists who published and withdrew the view and when, the latest first. Answers 404 NOT_FOUND for a view that the caller does not find. */
+        get: operations["SavedViewService_ListSavedViewPublications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PublishSavedView lets everybody who has the link read the work items of the view, while public sharing is on.
+         * @description Lets everybody who has the link read the work items of the view, with the fields that it shows as far as they can be public. Needs view.publish at the place of the view, the right to change the view, and the right to view all that readers get, also below the place. A view that is open already keeps its link, and one whose link was closed gets a new one. Fails with 409 SAVED_VIEW_NOT_PUBLISHABLE while publicationProblems has any position, with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off, and with 409 PROJECT_ARCHIVED.
+         */
+        post: operations["SavedViewService_PublishSavedView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/work-item-views/{viewId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * WithdrawSavedView ends the link for good.
+         * @description Ends the link for good. Publishing the view again makes another one. Works also while public sharing is off and in an archived project, and changes nothing for a view that is not published. Needs view.publish at the place of the view, or the right to change the view.
+         */
+        post: operations["SavedViewService_WithdrawSavedView"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4926,9 +5589,16 @@ export interface components {
             id: string;
             name: string;
         };
+        DuplicateRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            title: string;
+        };
         EffectivePermissionsViewPermission: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "intake.publish" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @description Empty for every target, otherwise as in WorkspaceGrant. */
             target: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
@@ -5040,6 +5710,164 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
+        };
+        IntakeAttachmentServiceCreateIntakeAttachmentBody: {
+            /** @description Without control characters. */
+            name: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        IntakeFormServiceArchiveIntakeFormBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the form that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+        };
+        IntakeFormServiceCreateIntakeFormBody: {
+            name: string;
+            description?: string;
+            /**
+             * Format: uuid
+             * @description A list of the project that the caller reaches.
+             */
+            listId: string;
+            questions?: components["schemas"]["v1IntakeQuestions"];
+            /**
+             * @description Whether requests have files. With required, one without a confirmed file is never submitted.
+             * @enum {string}
+             */
+            attachments?: "none" | "optional" | "required";
+        };
+        IntakeFormServiceUnarchiveIntakeFormBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the form that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+        };
+        IntakeFormServiceUpdateIntakeFormBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the form that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            description?: string;
+            /**
+             * Format: uuid
+             * @description A list of the project that the caller reaches.
+             */
+            listId?: string;
+            questions?: components["schemas"]["v1IntakeQuestions"];
+            /**
+             * @description Whether requests have files. With required, one without a confirmed file is never submitted.
+             * @enum {string}
+             */
+            attachments?: "none" | "optional" | "required";
+        };
+        IntakeRequestServiceCreateIntakeRequestBody: {
+            /**
+             * Format: uuid
+             * @description A UUID that the client makes up for the request and repeats with every retry.
+             */
+            requestKey: string;
+            title: string;
+            /** @description Values by the ID of the question, in the form of its defaultValue. null is no answer, and a question that is left out gets its default. */
+            answers?: {
+                [key: string]: unknown;
+            };
+            /** @description Whether files follow. The request then waits for them until submit. Defaults to false. */
+            withAttachments?: boolean;
+        };
+        IntakeRequestSummaryForm: {
+            /** Format: uuid */
+            id: string;
+            /** @description As it was when the request was made. */
+            name: string;
+        };
+        /** @description Answer is a question as it was asked, with what the author answered. */
+        IntakeRequestViewAnswer: {
+            /** Format: uuid */
+            questionId: string;
+            /**
+             * Format: uuid
+             * @description The custom field that the answer was for. Absent for a question of the form alone.
+             */
+            fieldId?: string;
+            /** @enum {string} */
+            type: "text" | "long_text" | "url" | "email" | "number" | "currency" | "percentage" | "date" | "date_time" | "checkbox" | "select" | "multi_select";
+            config: components["schemas"]["v1CustomFieldViewConfig"];
+            label: string;
+            help: string;
+            isRequired: boolean;
+            /** @description null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items. */
+            value: unknown;
+            /** @description Whether the caller may view the custom field on a work item in the destination, or in the project when they do not reach that. Absent for a question of the form alone, once the field is deleted, and for a caller who does not decide about the request. */
+            canViewField?: boolean;
+            /** @description The same for filling in the field, without which the acceptance needs null for it. */
+            canEditField?: boolean;
+        };
+        /** @description Duplicate is what the request repeats. One of the two is there. */
+        IntakeRequestViewDuplicate: {
+            request?: components["schemas"]["DuplicateRequest"];
+            item?: components["schemas"]["v1IntakeRequestViewItem"];
+        };
+        IntakeReviewServiceAcceptIntakeRequestBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the request that the caller saw. Send it exactly as received.
+             */
+            updatedAt: string;
+            /** @description The title of the work item. That of the request without it. */
+            title?: string;
+            /**
+             * Format: uuid
+             * @description Another list of the project. Without it the destination of the request.
+             */
+            listId?: string;
+            /**
+             * Format: uuid
+             * @description As in CreateWorkItemRequest.
+             */
+            statusId?: string;
+            /** @description As in CreateWorkItemRequest. */
+            description?: string;
+            /** @description Values by the key of a custom field, which count instead of the answers for these fields. null leaves an answer out. */
+            customFields?: {
+                [key: string]: unknown;
+            };
+        };
+        IntakeReviewServiceCreateIntakeMessageBody: {
+            body: string;
+        };
+        IntakeReviewServiceTriageIntakeRequestBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the request that the caller saw. Send it exactly as received.
+             */
+            updatedAt: string;
+            /**
+             * @description The kind of the new status.
+             * @enum {string}
+             */
+            status: "submitted" | "under_review" | "needs_information" | "snoozed" | "duplicate" | "rejected";
+            /** @description The question for needs_information, and otherwise the reason. The author of the request reads it. Required for needs_information and rejected. */
+            message?: string;
+            /**
+             * Format: date-time
+             * @description When the snooze ends. Required for snoozed and refused for another status.
+             */
+            snoozedUntil?: string;
+            /**
+             * Format: uuid
+             * @description What the request repeats: another request or a work item that the caller may see. One of the two is
+             *     required for duplicate, and both are refused for another status.
+             */
+            duplicateRequestId?: string;
+            /** Format: uuid */
+            duplicateItemId?: string;
         };
         InvalidationMaterialChange: {
             key: string;
@@ -5212,6 +6040,20 @@ export interface components {
             toStatus: string;
             /** @description Whether the caller can decide in the step now. */
             canDecide: boolean;
+        };
+        /** @description IntakeRequest is an intake request as it is now. */
+        NotificationIntakeRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            title: string;
+            /**
+             * @description The kind and the name of its triage status.
+             * @enum {string}
+             */
+            statusKind: "submitted" | "under_review" | "needs_information" | "snoozed" | "duplicate" | "rejected" | "accepted";
+            statusName: string;
         };
         NotificationNotifiedPage: {
             /** Format: uuid */
@@ -5687,6 +6529,99 @@ export interface components {
             title: string;
         };
         QueryWorkItemsResponseReferences: components["schemas"]["QueryWorkItemsResponseReference"][];
+        /** @description FileLimits are what each file has to respect. */
+        ReadPublicIntakeFormResponseFileLimits: {
+            /** Format: int32 */
+            maxFiles: number;
+            /**
+             * Format: int64
+             * @description A whole number.
+             */
+            maxFileBytes: number;
+            /** @description Exact media types in lower case. */
+            allowedTypes: string[];
+        };
+        /** @description Question is one that the form asks now. */
+        ReadPublicIntakeFormResponseQuestion: {
+            /**
+             * Format: uuid
+             * @description Names the question in answers.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "text" | "long_text" | "url" | "email" | "number" | "currency" | "percentage" | "date" | "date_time" | "checkbox" | "select" | "multi_select";
+            label: string;
+            help: string;
+            isRequired: boolean;
+            /** @description The choices of a select or multi_select in their order. Empty for another type. */
+            options: components["schemas"]["v1ReadPublicIntakeFormResponseOption"][];
+            /** @description An ISO 4217 code, only for currency. */
+            currency?: string;
+            /**
+             * Format: int32
+             * @description How many decimals an answer can have, for number, currency and percentage.
+             */
+            decimals?: number;
+            /** @description The smallest and the largest answer of these types, as decimal strings. */
+            min?: string;
+            max?: string;
+            /** @description null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items. */
+            defaultValue: unknown;
+        };
+        /** @description Attachment is a file that the content shows. */
+        ReadPublicPageResponseAttachment: {
+            /**
+             * Format: uuid
+             * @description The attachmentId of its nodes.
+             */
+            id: string;
+            name: string;
+            contentType: string;
+            /**
+             * Format: int64
+             * @description A whole number, like AttachmentView.size_bytes.
+             */
+            sizeBytes: number;
+        };
+        /** @description Choice is one of the values that somebody defined, such as a status or a label. */
+        ReadPublicViewResponseChoice: {
+            name: string;
+            /** @description Absent for a list and an estimate. */
+            color?: string;
+            /**
+             * @description Only of a status.
+             * @enum {string}
+             */
+            effect?: "not_started" | "in_progress" | "completed" | "cancelled";
+        };
+        /** @description Column is a field that the view shows. */
+        ReadPublicViewResponseColumn: {
+            /** @description title, status, status.effect, type, priority, estimate, labels, start_date, due_date, list, created_at or the key of a custom field. */
+            key: string;
+            /**
+             * @description What the values are: text, choice, date, moment, number or flag.
+             * @enum {string}
+             */
+            kind: "text" | "choice" | "date" | "moment" | "number" | "flag";
+            /** @description Only of a custom field. */
+            name?: string;
+            /** @description The ISO 4217 code of an amount of money. */
+            currency?: string;
+            /** @description Whether the numbers are percentages, so that 40 means 40 %. */
+            isPercentage: boolean;
+        };
+        /** @description Options are the settings of the layout. What nobody chose is absent. */
+        ReadPublicViewResponseOptions: {
+            /**
+             * @description The period of a calendar, gantt or timeline, as in the options of the view.
+             * @enum {string}
+             */
+            scale?: "day" | "week" | "month" | "quarter";
+            /** @description The widths in pixels of the columns of a spreadsheet, by their keys. */
+            columnWidths: {
+                [key: string]: number;
+            };
+        };
         ReceivedInvitationViewWorkspace: {
             /** Format: uuid */
             id: string;
@@ -6189,7 +7124,7 @@ export interface components {
             restricted?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "intake.publish" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth. Absent for a list.
@@ -6234,13 +7169,13 @@ export interface components {
             archivedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "intake.publish" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: int32
              * @description The lists that the caller sees at any depth.
              */
             listCount?: number;
-            /** @description In the order of the project. Empty for a path. */
+            /** @description In the order of the project. Empty for a path without intake. */
             features: components["schemas"]["ProjectViewFeature"][];
             /**
              * @description Whether everybody whose roles reach the project from the workspace may see it, or only those with a role in it.
@@ -6325,6 +7260,20 @@ export interface components {
             statusReplacements?: components["schemas"]["v1StatusReplacements"];
             /** @description That of the WorkflowImpact that the caller saw. */
             impactRevision?: string;
+        };
+        TriageStatusServiceArrangeTriageStatusesBody: {
+            ids: components["schemas"]["v1TriageStatusIds"];
+            expectedIds: components["schemas"]["v1TriageStatusIds"];
+        };
+        TriageStatusServiceUpdateTriageStatusBody: {
+            /**
+             * Format: date-time
+             * @description The updatedAt of the status that the edit started from. Send it exactly as received.
+             */
+            updatedAt: string;
+            name?: string;
+            /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
+            color?: string;
         };
         UpdateInboxRequestSnooze: {
             /**
@@ -6767,6 +7716,14 @@ export interface components {
             /** Format: uuid */
             threadId: string;
         };
+        /** @description SourceRequest is an intake request that was accepted as the work item. */
+        WorkItemViewSourceRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            title: string;
+        };
         /**
          * @description SourceSchedule is the recurring work item for one date of which a work item was created. The
          *     name and the date are those of that time.
@@ -6971,6 +7928,11 @@ export interface components {
             name?: string;
             /** @description The address of the workspace in lower-case letters, digits and single dashes, such as atlas-team. */
             slug?: string;
+        };
+        v1AcceptIntakeRequestResponse: {
+            request: components["schemas"]["v1IntakeRequestView"];
+            /** @description Whether this call created the work item. False when the request was accepted before. */
+            isCreated: boolean;
         };
         v1AcceptInvitationRequest: {
             token: string;
@@ -7441,6 +8403,71 @@ export interface components {
              */
             completedAt?: string;
         };
+        v1ConfirmPublicIntakeUploadRequest: {
+            /** @description The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs. */
+            token: string;
+            /** @description The draftToken of the request, which SubmitPublicIntakeForm answered with. Whoever has it and the token of the link can send files and finish the request. */
+            draftToken: string;
+            /**
+             * Format: uuid
+             * @description The id of the upload.
+             */
+            id: string;
+        };
+        v1ConfirmPublicIntakeUploadResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        v1CreatePublicIntakeUploadRequest: {
+            /** @description The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs. */
+            token: string;
+            /** @description The draftToken of the request, which SubmitPublicIntakeForm answered with. Whoever has it and the token of the link can send files and finish the request. */
+            draftToken: string;
+            /** @description Without control characters. */
+            name: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        v1CreatePublicIntakeUploadResponse: {
+            /**
+             * Format: uuid
+             * @description The upload to confirm.
+             */
+            id: string;
+            /** @description Takes the bytes in one PUT request. Whoever has the link can use it. */
+            url: string;
+            /** @description What the request has to send besides its Content-Length. */
+            headers: {
+                [key: string]: string;
+            };
+            /**
+             * Format: date-time
+             * @description When the transfer has to have started.
+             */
+            linkExpiresAt: string;
+            /**
+             * Format: date-time
+             * @description When the reservation ends.
+             */
+            expiresAt: string;
+        };
+        v1CreatePublicPageDownloadLinkRequest: {
+            /** @description The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs. */
+            token: string;
+            /** @description The attachmentId of a node of the content. */
+            attachmentId: string;
+        };
+        v1CreatePublicPageDownloadLinkResponse: {
+            /** @description Answers a GET request with the bytes under the name of the file. Whoever has the link can use it. */
+            url: string;
+            /**
+             * Format: date-time
+             * @description When the transfer has to have started.
+             */
+            expiresAt: string;
+        };
         v1CreateRoleRequest: {
             name: string;
             description?: string;
@@ -7759,6 +8786,21 @@ export interface components {
             /** @description In their order. In a list those of the project come first. */
             fields: components["schemas"]["FieldConfigurationField"][];
         };
+        v1FinishPublicIntakeRequestRequest: {
+            /** @description The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs. */
+            token: string;
+            /**
+             * Format: uuid
+             * @description The requestKey of the request.
+             */
+            requestKey: string;
+            /** @description The draftToken of the request, which SubmitPublicIntakeForm answered with. Whoever has it and the token of the link can send files and finish the request. */
+            draftToken: string;
+        };
+        v1FinishPublicIntakeRequestResponse: {
+            /** @description Always true. */
+            isSubmitted: boolean;
+        };
         v1ForgotPasswordRequest: {
             /** Format: email */
             email: string;
@@ -7815,7 +8857,7 @@ export interface components {
         };
         /**
          * @description InboxEntry is the notifications of a view that belong together: those about one thread, or
-         *     the others about one work item or page. An approval request and a reminder have an entry of their own.
+         *     the others about one work item or page. An approval request, an intake request and a reminder have an entry of their own.
          */
         v1InboxEntry: {
             /** @description Names the entry for a change of all of it. It stays the same. */
@@ -7842,6 +8884,227 @@ export interface components {
             owner: components["schemas"]["InstallationWorkspaceViewOwner"];
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description IntakeDestination is a list for which requests are meant. */
+        v1IntakeDestination: {
+            /**
+             * Format: uuid
+             * @description Absent once the list is deleted for good.
+             */
+            id?: string;
+            name: string;
+        };
+        v1IntakeFormView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            destination?: components["schemas"]["v1IntakeDestination"];
+            /** @description In their order. */
+            questions: components["schemas"]["v1IntakeQuestionView"][];
+            /**
+             * @description Whether requests have files. With required, one without a confirmed file is never submitted.
+             * @enum {string}
+             */
+            attachments: "none" | "optional" | "required";
+            /** @description Whether the form takes requests. It does not while it or the project is archived or its list is in the Trash or purged. */
+            isOpen: boolean;
+            /**
+             * Format: date-time
+             * @description Absent unless the form is archived.
+             */
+            archivedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            publication: components["schemas"]["v1PublicationState"];
+        };
+        v1IntakeForms: components["schemas"]["v1IntakeFormView"][];
+        v1IntakeHistory: components["schemas"]["v1IntakeHistoryEntry"][];
+        /** @description IntakeHistoryEntry is a change of the status of a request after its submission. */
+        v1IntakeHistoryEntry: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description asked is a question to the author of the request and answered the reply to it. resumed is the end of a snooze by a reviewer and expired the one at its time. reopened is the return of a duplicate or rejected request, and moved any other change.
+             * @enum {string}
+             */
+            kind: "moved" | "asked" | "answered" | "snoozed" | "resumed" | "expired" | "marked_duplicate" | "rejected" | "reopened" | "accepted";
+            /**
+             * @description The kinds of the statuses.
+             * @enum {string}
+             */
+            statusBefore: "submitted" | "under_review" | "needs_information" | "snoozed" | "duplicate" | "rejected" | "accepted";
+            /** @enum {string} */
+            statusAfter: "submitted" | "under_review" | "needs_information" | "snoozed" | "duplicate" | "rejected" | "accepted";
+            actor?: components["schemas"]["v1WorkItemViewPerson"];
+            /** @description The question or the reason. Empty for none. */
+            message: string;
+            /**
+             * Format: date-time
+             * @description Absent unless the kind is snoozed.
+             */
+            snoozedUntil?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description IntakeMessageView is a part of the discussion of a request. Nobody changes or deletes it. */
+        v1IntakeMessageView: {
+            /** Format: uuid */
+            id: string;
+            author?: components["schemas"]["v1WorkItemViewPerson"];
+            body: string;
+            /** @description Whether the reviewer asked the author of the request for information with it. */
+            isQuestion: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description IntakeQuestion is a question to store. It has either a type or a field. */
+        v1IntakeQuestion: {
+            /**
+             * Format: uuid
+             * @description That of a question to keep. Absent for a new one.
+             */
+            id?: string;
+            /**
+             * @description For a question of the form alone. Name either this or fieldId.
+             * @enum {string}
+             */
+            type?: "text" | "long_text" | "select" | "number" | "date";
+            config?: components["schemas"]["v1CustomFieldConfig"];
+            /**
+             * Format: uuid
+             * @description A custom field that the list has, whose type and configuration count.
+             */
+            fieldId?: string;
+            label: string;
+            help?: string;
+            /** @description False when it is absent. */
+            isRequired?: boolean;
+            /** @description null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items. */
+            defaultValue?: unknown;
+        };
+        /**
+         * @description IntakeQuestionView is a question with the type and configuration of its custom field, if it
+         *     has one.
+         */
+        v1IntakeQuestionView: {
+            /**
+             * Format: uuid
+             * @description Names the question in answers.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The custom field that the answer is for. Absent for a question of the form alone.
+             */
+            fieldId?: string;
+            /** @enum {string} */
+            type: "text" | "long_text" | "url" | "email" | "number" | "currency" | "percentage" | "date" | "date_time" | "checkbox" | "select" | "multi_select";
+            config: components["schemas"]["v1CustomFieldViewConfig"];
+            label: string;
+            help: string;
+            isRequired: boolean;
+            /** @description null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items. */
+            defaultValue: unknown;
+            /** @description False while the list goes without the custom field of the question. Nobody has to answer it then, and nobody can. */
+            isAsked: boolean;
+        };
+        v1IntakeQuestions: components["schemas"]["v1IntakeQuestion"][];
+        /** @description IntakeRequestSummary is a request without its answers. */
+        v1IntakeRequestSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            title: string;
+            form: components["schemas"]["IntakeRequestSummaryForm"];
+            destination?: components["schemas"]["v1IntakeDestination"];
+            submittedBy?: components["schemas"]["v1IntakeRequestSummaryPerson"];
+            /**
+             * Format: date-time
+             * @description Absent while the request waits for its files, which only its author sees.
+             */
+            submittedAt?: string;
+            status: components["schemas"]["v1IntakeRequestSummaryStatus"];
+            /**
+             * Format: date-time
+             * @description Later after every change of the status. Send it back with a decision exactly as received.
+             */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Absent unless the request is snoozed until then.
+             */
+            snoozedUntil?: string;
+            /** @description Whether somebody without an account made the request through a published form. Nobody can ask them anything. */
+            isAnonymous: boolean;
+        };
+        v1IntakeRequestSummaryPerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        /** @description Status is the triage status of the request, as the workspace names it now. */
+        v1IntakeRequestSummaryStatus: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description What the status means, whatever its name says.
+             * @enum {string}
+             */
+            kind: "submitted" | "under_review" | "needs_information" | "snoozed" | "duplicate" | "rejected" | "accepted";
+            name: string;
+            color: string;
+        };
+        /** @description IntakeRequestView is a request as it was made, with the state of its review. Only that changes later. */
+        v1IntakeRequestView: {
+            /**
+             * Format: uuid
+             * @description As in the IntakeRequestSummary.
+             */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            title: string;
+            form: components["schemas"]["IntakeRequestSummaryForm"];
+            destination?: components["schemas"]["v1IntakeDestination"];
+            submittedBy?: components["schemas"]["v1IntakeRequestSummaryPerson"];
+            /**
+             * Format: date-time
+             * @description Absent while the request waits for its files, which only its author sees.
+             */
+            submittedAt?: string;
+            /** @description In the order of the form. */
+            answers: components["schemas"]["IntakeRequestViewAnswer"][];
+            /**
+             * @description Whether requests have files. With required, one without a confirmed file is never submitted.
+             * @enum {string}
+             */
+            attachments: "none" | "optional" | "required";
+            status: components["schemas"]["v1IntakeRequestSummaryStatus"];
+            /**
+             * Format: date-time
+             * @description Later after every change of the status. Send it back with a decision exactly as received.
+             */
+            updatedAt: string;
+            /** Format: date-time */
+            snoozedUntil?: string;
+            duplicateOf?: components["schemas"]["IntakeRequestViewDuplicate"];
+            workItem?: components["schemas"]["v1IntakeRequestViewItem"];
+            /** @description The kinds that the caller can give the request now, where accepted is a decision of its own. Empty for a caller who does not decide about it. */
+            nextStatuses: ("submitted" | "under_review" | "needs_information" | "snoozed" | "duplicate" | "rejected" | "accepted")[];
+            /** @description Whether the caller can write in the discussion. */
+            canReply: boolean;
+            /** @description Whether somebody without an account made the request through a published form. Nobody can ask them anything. */
+            isAnonymous: boolean;
+        };
+        v1IntakeRequestViewItem: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            title: string;
         };
         v1InvitationView: {
             /** Format: uuid */
@@ -8011,6 +9274,28 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        /** @description The latest first. */
+        v1ListIntakeFormPublicationsResponse: components["schemas"]["v1PublicationEntry"][];
+        v1ListIntakeMessagesResponse: {
+            /** @description The oldest first. */
+            items: components["schemas"]["v1IntakeMessageView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListIntakeRequestsResponse: {
+            /** @description The newest first. */
+            items: components["schemas"]["v1IntakeRequestSummary"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListInvitationsResponse: {
             items: components["schemas"]["v1InvitationView"][];
             /** Format: int32 */
@@ -8051,6 +9336,7 @@ export interface components {
         };
         v1ListMySessionsResponse: components["schemas"]["v1SessionView"][];
         v1ListOpenTimersResponse: components["schemas"]["v1OpenTimer"][];
+        v1ListPagePublicationsResponse: components["schemas"]["v1PublicationEntry"][];
         /** @description By name. */
         v1ListPageTemplatesResponse: components["schemas"]["v1PageTemplateView"][];
         v1ListPageVersionsResponse: {
@@ -8115,6 +9401,7 @@ export interface components {
             nextCursor?: string;
         };
         v1ListRolesResponse: components["schemas"]["v1RoleView"][];
+        v1ListSavedViewPublicationsResponse: components["schemas"]["v1PublicationEntry"][];
         /** @description In the order of the caller. Those that they did not arrange come last, the oldest first. */
         v1ListSavedViewsResponse: components["schemas"]["v1SavedView"][];
         v1ListScopeAssignmentsResponse: {
@@ -8439,7 +9726,7 @@ export interface components {
              * @description What the caller may do there without a condition. For a list, in the folder
              *     or project it is in.
              */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "intake.publish" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /** @description From the project down to the parent. */
             ancestors: components["schemas"]["v1NodeViewAncestor"][];
             /** Format: date-time */
@@ -8467,10 +9754,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first.
+             * @description assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and subscribed any other change of a work item that they follow, or news of the discussion of such a page. intake_message is a message about an intake request of the caller or the answer about one that they reviewed, and intake_decided the decision about one of their own. An event that is several of these for one person arrives as the first.
              * @enum {string}
              */
-            kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder" | "automation" | "approval_requested" | "approval_decided" | "approval_invalidated";
+            kind: "assigned_item" | "mention" | "reply" | "assigned_comment" | "status" | "due" | "subscribed" | "reminder" | "automation" | "approval_requested" | "approval_decided" | "approval_invalidated" | "intake_message" | "intake_decided";
             actor?: components["schemas"]["v1WorkItemViewPerson"];
             item?: components["schemas"]["v1NotificationItem"];
             comment?: components["schemas"]["v1NotificationComment"];
@@ -8492,6 +9779,7 @@ export interface components {
             page?: components["schemas"]["NotificationNotifiedPage"];
             automation?: components["schemas"]["v1AutomationSource"];
             approval?: components["schemas"]["NotificationApproval"];
+            intakeRequest?: components["schemas"]["NotificationIntakeRequest"];
         };
         /** @description Change is an entry in the history of the work item. */
         v1NotificationChange: {
@@ -8805,6 +10093,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            publication: components["schemas"]["v1PublicationState"];
         };
         /** @description Ancestor is the project, a folder or a page that contains the page. */
         v1PageViewAncestor: {
@@ -8887,7 +10176,7 @@ export interface components {
             /** @description In the order of the project. */
             features: components["schemas"]["ProjectViewFeature"][];
             /** @description What the caller may do in the project without a condition. */
-            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
+            permissions: ("workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "intake.publish" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition")[];
             /**
              * Format: date-time
              * @description Absent unless the project is archived.
@@ -8906,8 +10195,57 @@ export interface components {
             workItemCount?: number;
             /** @description Whether people record the time that they spend on the work items. */
             timeTracking: boolean;
+            /**
+             * @description Whether the caller finds nothing but the intake of the project. The description, people, workflow and
+             *     counts are left out then, and features and permissions name only those of intake.
+             */
+            isLimited: boolean;
         };
         v1PropertyKeys: string[];
+        /** @description PublicSharing says whether anybody can read what members published without signing in. */
+        v1PublicSharing: {
+            enabled: boolean;
+            /**
+             * Format: int32
+             * @description How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view whose filter names an option that is gone.
+             */
+            publicationCount: number;
+        };
+        /** @description PublicationEntry says that somebody published or withdrew something. */
+        v1PublicationEntry: {
+            /** @enum {string} */
+            action: "published" | "withdrawn";
+            /** Format: date-time */
+            at: string;
+            by?: components["schemas"]["v1PublicationPerson"];
+        };
+        /** @description PublicationPerson is the member who published or withdrew something. */
+        v1PublicationPerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        /** @description PublicationState tells a member who else can open something that they may view. */
+        v1PublicationState: {
+            /** @description Whether the installation lets anybody read without signing in. Only its Administrators change that. */
+            isSharingEnabled: boolean;
+            /** @description Whether somebody published it and nobody withdrew it since. The link can be closed all the same. */
+            isPublished: boolean;
+            /** @description Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left, and a view when somebody changed what readers get who may not publish it, or when a private project or restricted folder decides about it that did not at the publication. A published form is closed for the same two reasons, and while it takes no requests. Publishing it again gives it a new link. */
+            isOpen: boolean;
+            /** @description Whether the caller has the right to publish it. It does not tell whether public sharing is on. */
+            canPublish: boolean;
+            /** @description Whether it is published and the caller has the right to withdraw it. */
+            canWithdraw: boolean;
+            /**
+             * Format: date-time
+             * @description Absent unless it is published.
+             */
+            publishedAt?: string;
+            publishedBy?: components["schemas"]["v1PublicationPerson"];
+            /** @description The secret that the public link has to carry. Whoever has it can read what is published, and send requests through a form. Absent unless canWithdraw is true. */
+            token?: string;
+        };
         /**
          * @description Those with at least one of the work items at an end, each once, the oldest first. A link
          *     with a work item that the caller may not view is left out without a trace.
@@ -8942,6 +10280,96 @@ export interface components {
             from: string;
             /** @description HH:MM in the time zone of the caller. Before from for hours that pass midnight. */
             until: string;
+        };
+        v1ReadPublicIntakeFormRequest: {
+            /** @description The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs. */
+            token: string;
+        };
+        v1ReadPublicIntakeFormResponse: {
+            name: string;
+            description: string;
+            /** @description In their order. */
+            questions: components["schemas"]["ReadPublicIntakeFormResponseQuestion"][];
+            /**
+             * @description Whether requests have files. With required, one without a confirmed file is never submitted.
+             * @enum {string}
+             */
+            attachments: "none" | "optional" | "required";
+            fileLimits?: components["schemas"]["ReadPublicIntakeFormResponseFileLimits"];
+        };
+        /** @description Option is a choice of a select. An answer names it by its ID. */
+        v1ReadPublicIntakeFormResponseOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            color: string;
+        };
+        v1ReadPublicPageRequest: {
+            /** @description The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs. */
+            token: string;
+        };
+        v1ReadPublicPageResponse: {
+            title: string;
+            /** @description The document in the JSON form of the editor. A mention, pageReference or workItemReference has no id, and an image, video or file that the reader cannot download no attachmentId. */
+            content: {
+                [key: string]: unknown;
+            };
+            attachments: components["schemas"]["ReadPublicPageResponseAttachment"][];
+        };
+        /** @description Nothing here is validated, so that whatever is wrong answers like an unknown token. */
+        v1ReadPublicViewRequest: {
+            /** @description The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs. */
+            token: string;
+            /** @description The value of one of the groups, to read a page of it alone. Empty for the work items without a value. */
+            group?: string;
+            /** @description A nextCursor of this view, with the group that it came from. It ends with the next change of what the view finds. */
+            cursor?: string;
+        };
+        v1ReadPublicViewResponse: {
+            name: string;
+            /** @enum {string} */
+            layout: "list" | "board" | "calendar" | "spreadsheet" | "gantt" | "timeline";
+            /** @description The fields that readers see, the title first. A field that the view shows to members and that cannot be public is not among them, without a trace. */
+            columns: components["schemas"]["ReadPublicViewResponseColumn"][];
+            /** @description The key of one of the columns. Empty for no groups. A board without a choice has those of the status. */
+            groupBy: string;
+            options: components["schemas"]["ReadPublicViewResponseOptions"];
+            /**
+             * Format: int32
+             * @description Counts each work item of all groups and pages once.
+             */
+            total: number;
+            groups: components["schemas"]["v1ReadPublicViewResponseGroup"][];
+            /** @description A page of the view without groups, or of the group that the request names. */
+            items: components["schemas"]["v1ReadPublicViewResponseItem"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
+        };
+        v1ReadPublicViewResponseGroup: {
+            /** @description Names the group in a request: a date, true or false, an effect, a text that only the server can read, or empty for no value. It stays the same for one publication. */
+            value: string;
+            choice?: components["schemas"]["ReadPublicViewResponseChoice"];
+            /** Format: int32 */
+            count: number;
+            /** @description The first ones, in the first 50 groups. Empty when the request names a group. */
+            items: components["schemas"]["v1ReadPublicViewResponseItem"][];
+            /** @description Absent when no work item follows. */
+            nextCursor?: string;
+        };
+        v1ReadPublicViewResponseItem: {
+            title: string;
+            /** @description By the key of the column. What the work item lacks is not there. */
+            values: {
+                [key: string]: components["schemas"]["v1ReadPublicViewResponseValue"];
+            };
+        };
+        /** @description Value has text for a date, moment or number and for status.effect, flag for a flag, and choices otherwise. */
+        v1ReadPublicViewResponseValue: {
+            /** @description A date as YYYY-MM-DD, a moment in RFC 3339, a decimal number, or the effect of a status. */
+            text?: string;
+            /** @description Only of a checkbox. */
+            flag?: boolean;
+            choices: components["schemas"]["ReadPublicViewResponseChoice"][];
         };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
@@ -9237,6 +10665,11 @@ export interface components {
             updatedAt: string;
             /** @description Whether the place is My Work of the caller, instead of any above. */
             inMyWork: boolean;
+            publication: components["schemas"]["v1PublicationState"];
+            /** @description The positions that keep the view from being public now, whoever asks: visibility, place, or one in the definition such as definition.sorts.0.field. A link that is there is closed while there are any. */
+            publicationProblems: string[];
+            /** @description The keys of the columns that readers without an account see once the view is published, the title first. The other columns are left out for them. */
+            publicColumns: string[];
         };
         /**
          * @description SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show
@@ -9392,6 +10825,28 @@ export interface components {
             replacementId: string;
         };
         v1StatusReplacements: components["schemas"]["v1StatusReplacement"][];
+        v1SubmitPublicIntakeFormRequest: {
+            /** @description The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs. */
+            token: string;
+            /**
+             * Format: uuid
+             * @description A UUID that the client makes up at random for the request and repeats with every retry. Until the request is submitted, it leads to its draftToken together with the token of the link.
+             */
+            requestKey: string;
+            title: string;
+            /** @description Values by the ID of the question, in the form of its defaultValue. null is no answer, and a question that is left out gets its default. */
+            answers?: {
+                [key: string]: unknown;
+            };
+            /** @description Whether files follow. The request then waits for them until it is finished. Defaults to false. */
+            withAttachments?: boolean;
+        };
+        v1SubmitPublicIntakeFormResponse: {
+            /** @description Whether the request arrived. False while it waits for its files. */
+            isSubmitted: boolean;
+            /** @description The secret for the files of the request. Absent once the request is submitted, which spends it. */
+            draftToken?: string;
+        };
         /** @description TextAttachment is a file to which a text refers. */
         v1TextAttachment: {
             /** Format: uuid */
@@ -9687,7 +11142,9 @@ export interface components {
         };
         /**
          * @description Tree holds what the caller finds in a workspace. A project, folder or page that only
-         *     leads to something they may see is a path, without the optional fields.
+         *     leads to something they may see is a path, without the optional fields. The path to a project whose
+         *     intake they may use has everything but list_count all the same, and what it
+         *     lists as permissions and features is only that of intake.
          */
         v1Tree: {
             /** @description By name, with the paths last. */
@@ -9697,6 +11154,21 @@ export interface components {
             /** @description Each below what contains it, and those with the same parent in their order. */
             pages: components["schemas"]["TreePage"][];
         };
+        v1TriageStatusIds: string[];
+        v1TriageStatusView: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description What the status means, whatever its name says.
+             * @enum {string}
+             */
+            kind: "submitted" | "under_review" | "needs_information" | "snoozed" | "duplicate" | "rejected" | "accepted";
+            name: string;
+            color: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        v1TriageStatuses: components["schemas"]["v1TriageStatusView"][];
         v1UpdateAdmissionSettingsRequest: {
             /** @enum {string} */
             registrationMode: "invitation_only" | "open" | "approved_domains";
@@ -9749,6 +11221,9 @@ export interface components {
         };
         v1UpdateProfileRequest: {
             name: string;
+        };
+        v1UpdatePublicSharingRequest: {
+            enabled: boolean;
         };
         /** @description Change makes conditions the only ones of the role for the transition. */
         v1UpdateTransitionGrantsRequestChange: {
@@ -10174,6 +11649,7 @@ export interface components {
             sourceComment?: components["schemas"]["WorkItemViewSourceComment"];
             sourcePage?: components["schemas"]["WorkItemViewSourcePage"];
             sourceSchedule?: components["schemas"]["WorkItemViewSourceSchedule"];
+            sourceRequest?: components["schemas"]["WorkItemViewSourceRequest"];
         };
         v1WorkItemViewCycles: components["schemas"]["WorkItemViewCycle"][];
         v1WorkItemViewModules: components["schemas"]["WorkItemViewModule"][];
@@ -10323,7 +11799,7 @@ export interface components {
         };
         v1WorkspaceGrant: {
             /** @enum {string} */
-            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            permission: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "intake.publish" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             /** @enum {string} */
             condition: "ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME";
             /** @description Empty for every target, otherwise a field key or "<from status>:<to status>". */
@@ -10367,7 +11843,7 @@ export interface components {
         /** @description WorkspacePermissionView is an action that roles of a workspace can grant. */
         v1WorkspacePermissionView: {
             /** @enum {string} */
-            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
+            name: "workspace.update" | "workspace.manage_roles" | "membership.invite" | "membership.remove" | "membership.assign_roles" | "project.create" | "project.update" | "project.delete" | "folder.view" | "folder.create" | "folder.update" | "folder.delete" | "list.create" | "list.update" | "list.delete" | "trash.purge" | "workflow.manage" | "work_item.configure" | "field.manage" | "cycle.manage" | "module.manage" | "intake.view" | "intake.submit" | "intake.manage" | "intake.triage" | "intake.publish" | "automation.view" | "automation.manage" | "page.view" | "page.create" | "page.comment" | "page.edit" | "page.share" | "page.delete" | "page.publish" | "view.publish" | "comment.create" | "comment.moderate" | "time_entry.create" | "time_entry.view_others" | "time_entry.edit_others" | "recurring_work_item.manage" | "timesheet.export" | "attachment.create" | "approval.request" | "work_item.view" | "work_item.view_field" | "work_item.edit_field" | "work_item.create" | "work_item.edit_relationships" | "work_item.edit_sub_items" | "work_item.archive" | "work_item.delete" | "work_item.transition";
             group: string;
             conditions: ("ALL" | "CREATED_BY_ME" | "ASSIGNED_TO_ME")[];
             /**
@@ -10413,7 +11889,7 @@ export interface components {
             /** Format: int32 */
             statusCode: number;
             /** @enum {string} */
-            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "TREE_CHANGED" | "PAGE_CHANGED" | "PAGE_OWNER_EXCLUDED" | "PAGE_HIDDEN_SUB_PAGES" | "PAGE_TEMPLATE_CHANGED" | "PAGE_VERSION_NAMED" | "PAGE_VERSION_UNUSABLE" | "PAGE_EXPORT_TOO_LARGE" | "PAGE_EXPORT_BUSY" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "TIME_ENTRY_CHANGED" | "TIME_TRACKING_DISABLED" | "TIMER_ALREADY_OPEN" | "TIMER_ALREADY_RUNNING" | "TIMER_NOT_RUNNING" | "TIMER_NOT_PAUSED" | "TIMER_NOT_STOPPED" | "RECURRING_WORK_ITEM_CHANGED" | "RECURRING_WORK_ITEM_PAUSED" | "TIMESHEET_TOO_LARGE" | "TIMESHEET_EXPORT_LIMIT" | "TIMESHEET_EXPORT_NOT_READY" | "TIMESHEET_EXPORT_OUTDATED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "AUTOMATION_RULE_CHANGED" | "APPROVAL_CHANGED" | "APPROVAL_OPEN" | "APPROVAL_STEP_NOT_OPEN" | "APPROVAL_ALREADY_DECIDED" | "APPROVAL_OUT_OF_REACH" | "APPROVAL_ALREADY_MET" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+            errorCode: "VALIDATION_FAILED" | "BAD_REQUEST" | "AUTH_UNAUTHENTICATED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_REFRESH_TOKEN" | "AUTH_INVALID_TOKEN" | "AUTH_INVALID_CURRENT_PASSWORD" | "AUTH_EMAIL_NOT_VERIFIED" | "AUTH_REGISTRATION_CLOSED" | "AUTH_FORBIDDEN" | "AUTH_NO_IDENTITY" | "AUTH_IDENTITY_REQUIRED" | "AUTH_IDENTITY_UNAVAILABLE" | "AUTH_EMAIL_DOMAIN_NOT_ALLOWED" | "AUTH_LOCAL_SIGN_IN_DISABLED" | "REGISTRATION_MODE_UNAVAILABLE" | "SIGN_IN_PROVIDER_REQUIRED" | "INVITATION_UNAVAILABLE" | "PUSH_UNAVAILABLE" | "WORKSPACE_CHANGED" | "WORKSPACE_OWNER_INELIGIBLE" | "WORKSPACE_SLUG_RESERVED" | "WORKSPACE_SLUG_TAKEN" | "WORKSPACE_OWNER_PROTECTED" | "WORKSPACE_MEMBER_EXISTS" | "WORKSPACE_INVITATION_CLOSED" | "WORKSPACE_SUCCESSOR_INELIGIBLE" | "ROLE_CHANGED" | "ROLE_IN_USE" | "ASSIGNMENTS_CHANGED" | "PERMISSION_UNAVAILABLE" | "DELEGATION_EXCEEDED" | "PROJECT_IDENTIFIER_TAKEN" | "PROJECT_CHANGED" | "PROJECT_ARCHIVED" | "PUBLIC_SHARING_DISABLED" | "TREE_CHANGED" | "PAGE_CHANGED" | "PAGE_OWNER_EXCLUDED" | "PAGE_HIDDEN_SUB_PAGES" | "PAGE_TEMPLATE_CHANGED" | "PAGE_VERSION_NAMED" | "PAGE_VERSION_UNUSABLE" | "PAGE_EXPORT_TOO_LARGE" | "PAGE_EXPORT_BUSY" | "MOVE_INTO_DESCENDANT" | "MOVE_OUTSIDE_PROJECT" | "RESTORE_PARENT_UNAVAILABLE" | "STATUS_CATEGORY_CHANGED" | "STATUS_CATEGORY_NAME_TAKEN" | "STATUS_CATEGORY_IN_USE" | "WORK_ITEM_TYPE_CHANGED" | "WORK_ITEM_TYPE_NAME_TAKEN" | "WORK_ITEM_TYPE_IN_USE" | "WORK_ITEM_PRIORITY_CHANGED" | "WORK_ITEM_PRIORITY_NAME_TAKEN" | "WORK_ITEM_PRIORITY_IN_USE" | "ESTIMATION_SCALE_CHANGED" | "ESTIMATION_SCALE_NAME_TAKEN" | "ESTIMATION_SCALE_IN_USE" | "ESTIMATION_VALUE_IN_USE" | "CYCLE_CHANGED" | "CYCLES_OVERLAP" | "CYCLE_ALREADY_ACTIVE" | "CYCLE_NOT_PLANNED" | "CYCLE_CLOSED" | "CYCLE_NOT_ACTIVE" | "CYCLE_NOT_CLOSED" | "CYCLE_ALREADY_TRANSFERRED" | "WORK_ITEM_IN_ACTIVE_CYCLE" | "PARALLEL_CYCLES_IN_USE" | "INTAKE_FORM_CHANGED" | "INTAKE_FORM_ARCHIVED" | "INTAKE_DESTINATION_UNAVAILABLE" | "INTAKE_ATTACHMENT_REQUIRED" | "INTAKE_REQUEST_CHANGED" | "INTAKE_TRANSITION_NOT_ALLOWED" | "INTAKE_DUPLICATE_CYCLE" | "TRIAGE_STATUS_CHANGED" | "TRIAGE_STATUS_NAME_TAKEN" | "MODULE_CHANGED" | "MODULE_ARCHIVED" | "COMMENT_CHANGED" | "REMINDER_DELIVERED" | "TIME_ENTRY_CHANGED" | "TIME_TRACKING_DISABLED" | "TIMER_ALREADY_OPEN" | "TIMER_ALREADY_RUNNING" | "TIMER_NOT_RUNNING" | "TIMER_NOT_PAUSED" | "TIMER_NOT_STOPPED" | "RECURRING_WORK_ITEM_CHANGED" | "RECURRING_WORK_ITEM_PAUSED" | "TIMESHEET_TOO_LARGE" | "TIMESHEET_EXPORT_LIMIT" | "TIMESHEET_EXPORT_NOT_READY" | "TIMESHEET_EXPORT_OUTDATED" | "LABEL_CHANGED" | "LABEL_NAME_TAKEN" | "WORK_ITEM_CHANGED" | "LIST_WITHOUT_WORKFLOW" | "WORK_ITEM_DRAFT_CHANGED" | "WORK_ITEM_DRAFT_USED" | "WORK_ITEM_TEMPLATE_CHANGED" | "SAVED_VIEW_CHANGED" | "SAVED_VIEW_NOT_PUBLISHABLE" | "AUTOMATION_RULE_CHANGED" | "APPROVAL_CHANGED" | "APPROVAL_OPEN" | "APPROVAL_STEP_NOT_OPEN" | "APPROVAL_ALREADY_DECIDED" | "APPROVAL_OUT_OF_REACH" | "APPROVAL_ALREADY_MET" | "RELATIONSHIP_KIND_CHANGED" | "RELATIONSHIP_KIND_NAME_TAKEN" | "RELATIONSHIP_KIND_IN_USE" | "RELATIONSHIP_EXISTS" | "WORK_ITEM_CYCLE" | "WORK_ITEM_ARCHIVED" | "WORK_ITEM_HIDDEN_SUB_ITEMS" | "ATTACHMENT_TYPE_NOT_ALLOWED" | "ATTACHMENT_TOO_LARGE" | "ATTACHMENT_QUOTA_EXCEEDED" | "ATTACHMENT_LIMIT" | "ATTACHMENT_NOT_UPLOADED" | "ATTACHMENT_MISMATCH" | "ATTACHMENT_EXPIRED" | "ATTACHMENT_COMPLETE" | "CUSTOM_FIELD_CHANGED" | "CUSTOM_FIELD_KEY_TAKEN" | "CUSTOM_FIELD_IN_USE" | "FIELD_CONFIGURATION_CHANGED" | "WORKFLOW_CHANGED" | "WORKFLOW_NAME_TAKEN" | "WORKFLOW_IN_USE" | "STATUS_NAME_TAKEN" | "TRANSITION_EXISTS" | "IMPACT_CHANGED" | "STATUS_REPLACEMENT_REQUIRED" | "STATUS_EFFECT_MISMATCH" | "MOVE_MAPPING_REQUIRED" | "MOVE_HIDDEN_SUB_ITEMS" | "WORK_ITEM_EDITS_REFUSED" | "STATUS_CHANGED" | "TRANSITION_REQUIREMENTS_UNMET" | "TRANSITION_CONFIRMATION_REQUIRED" | "NOT_FOUND" | "USER_EMAIL_TAKEN" | "USER_CANNOT_DELETE_SELF" | "USER_LAST_ADMINISTRATOR" | "ROLE_NAME_TAKEN" | "ROLE_PROTECTED" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
             message: string;
             /** @description One entry per failing field for VALIDATION_FAILED, one per unmet requirement for TRANSITION_REQUIREMENTS_UNMET, one about the sub-items for TRANSITION_CONFIRMATION_REQUIRED, one about the work items for WORK_ITEM_IN_ACTIVE_CYCLE, and one per member of the request that lacks a decision for MOVE_MAPPING_REQUIRED. WORK_ITEM_EDITS_REFUSED has the entries that each refused work item would get alone, or one about the work item itself. Absent otherwise. */
             details?: {
@@ -11312,6 +12788,271 @@ export interface operations {
             };
         };
     };
+    PublicIntakeService_ConfirmPublicIntakeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1ConfirmPublicIntakeUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ConfirmPublicIntakeUploadResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PublicIntakeService_CreatePublicIntakeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1CreatePublicIntakeUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CreatePublicIntakeUploadResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PublicIntakeService_FinishPublicIntakeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1FinishPublicIntakeRequestRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1FinishPublicIntakeRequestResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PublicIntakeService_ReadPublicIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1ReadPublicIntakeFormRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ReadPublicIntakeFormResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PublicIntakeService_SubmitPublicIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1SubmitPublicIntakeFormRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SubmitPublicIntakeFormResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PublicPageService_CreatePublicPageDownloadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1CreatePublicPageDownloadLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CreatePublicPageDownloadLinkResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PublicPageService_ReadPublicPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1ReadPublicPageRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ReadPublicPageResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PublicViewService_ReadPublicView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Nothing here is validated, so that whatever is wrong answers like an unknown token. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1ReadPublicViewRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ReadPublicViewResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     RoleService_ListRoles: {
         parameters: {
             query?: never;
@@ -11552,6 +13293,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1AdmissionSettings"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SettingsService_GetPublicSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PublicSharing"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SettingsService_UpdatePublicSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["v1UpdatePublicSharingRequest"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PublicSharing"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -13060,6 +14863,445 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1InboxCounts"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeRequestService_GetIntakeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeRequestView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeReviewService_AcceptIntakeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeReviewServiceAcceptIntakeRequestBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AcceptIntakeRequestResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeAttachmentService_ListIntakeAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1Attachments"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeAttachmentService_CreateIntakeAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeAttachmentServiceCreateIntakeAttachmentBody"];
+            };
+        };
+        responses: {
+            /** @description The room was reserved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AttachmentUpload"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeAttachmentService_CancelIntakeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeAttachmentService_ConfirmIntakeAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AttachmentView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeAttachmentService_CreateIntakeDownloadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AttachmentDownload"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeAttachmentService_RenewIntakeUploadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AttachmentUpload"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeReviewService_ListIntakeHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeHistory"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeReviewService_ListIntakeMessages: {
+        parameters: {
+            query?: {
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Messages per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListIntakeMessagesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeReviewService_CreateIntakeMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeReviewServiceCreateIntakeMessageBody"];
+            };
+        };
+        responses: {
+            /** @description The message was added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeMessageView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeRequestService_SubmitIntakeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeRequestView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeReviewService_TriageIntakeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeReviewServiceTriageIntakeRequestBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeRequestView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -15327,6 +17569,70 @@ export interface operations {
             };
         };
     };
+    PageService_ListPagePublications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListPagePublicationsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_PublishPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     PageService_ListPageReferences: {
         parameters: {
             query?: never;
@@ -15721,6 +18027,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1PageVersionView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PageService_WithdrawPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1PageView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -16689,6 +19027,403 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1NodeView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeFormService_ListIntakeForms: {
+        parameters: {
+            query?: {
+                /** @description Whether to list the archived forms instead of the others. Defaults to false. */
+                archived?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeForms"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeFormService_CreateIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeFormServiceCreateIntakeFormBody"];
+            };
+        };
+        responses: {
+            /** @description The form was added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeFormView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeFormService_GetIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeFormView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeFormService_UpdateIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeFormServiceUpdateIntakeFormBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeFormView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeFormService_ArchiveIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeFormServiceArchiveIntakeFormBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeFormView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeFormService_ListIntakeFormPublications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListIntakeFormPublicationsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeFormService_PublishIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeFormView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeRequestService_CreateIntakeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeRequestServiceCreateIntakeRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The request was made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeRequestView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeFormService_UnarchiveIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeFormServiceUnarchiveIntakeFormBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeFormView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeFormService_WithdrawIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IntakeFormView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    IntakeRequestService_ListIntakeRequests: {
+        parameters: {
+            query?: {
+                formId?: string;
+                /** @description Whether to list only the requests of the caller. Defaults to false. */
+                mine?: boolean;
+                /** @description Page number from 1. Defaults to 1. */
+                page?: number;
+                /** @description Requests per page from 1 to 100. Defaults to 20. */
+                limit?: number;
+                /** @description Keeps the requests with a status of one of these kinds. Empty for all. */
+                statuses?: string[];
+                /** @description Whether to list the requests of the caller that still wait for their files, instead of submitted ones. Defaults to false. */
+                unsubmitted?: boolean;
+                /** @description Keeps the requests with this text anywhere in the title, in upper or lower case. Empty for all. */
+                query?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListIntakeRequestsResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -18927,6 +21662,108 @@ export interface operations {
             };
         };
     };
+    TriageStatusService_ListTriageStatuses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TriageStatuses"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TriageStatusService_ArrangeTriageStatuses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriageStatusServiceArrangeTriageStatusesBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TriageStatuses"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TriageStatusService_UpdateTriageStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                statusId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriageStatusServiceUpdateTriageStatusBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1TriageStatusView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     WorkItemService_FindWorkItem: {
         parameters: {
             query?: never;
@@ -20057,6 +22894,102 @@ export interface operations {
         responses: {
             /** @description The copy was created. */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SavedView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_ListSavedViewPublications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListSavedViewPublicationsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_PublishSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1SavedView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SavedViewService_WithdrawSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

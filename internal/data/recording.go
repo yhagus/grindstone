@@ -172,6 +172,10 @@ var tableEffects = map[string]tableEffect{
 	// noteApproval describes these.
 	"approval_requests": noEffect, "approval_submissions": noEffect, "approval_decisions": noEffect,
 	"work_item_drafts": noEffect, "work_item_templates": noEffect, "recurring_work_items": noEffect, "recurring_work_item_occurrences": noEffect, "work_item_schedules": noEffect, "timesheet_exports": noEffect, "timesheet_export_items": noEffect,
+	// A submission and what follows it show, and their writers note that. Before it, the author alone has the request.
+	"intake_requests": noEffect, "intake_request_attachments": noEffect,
+	// It comes with a change of the request or a message, whose writers note that.
+	"intake_request_messages": noEffect, "intake_request_events": noEffect,
 	// The work items, pages and places in the Trash change as well.
 	"deletions": noEffect, "work_item_activities": noEffect,
 	// noteSharedView describes these.
@@ -184,6 +188,8 @@ var tableEffects = map[string]tableEffect{
 	"page_visits": noEffect,
 
 	"pages": pageEffect, "page_people": pageEffect,
+	// notePublication describes these.
+	"publications": noEffect,
 	// noteDocument describes what is on a page. The rest nobody sees.
 	// The writers of versions name the page in the record.
 	"page_versions": noEffect, "page_replacements": noEffect, "page_late_updates": noEffect,

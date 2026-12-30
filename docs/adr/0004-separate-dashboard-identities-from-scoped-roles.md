@@ -30,6 +30,14 @@ Pages also support [page-specific visibility and actions](0010-organize-and-shar
 
 Anonymous sharing is off by default for pages, project boards, shared views and [intake forms](0015-triage-requests-before-creating-work-items.md). An installation Administrator must first enable public sharing. An authorized workspace user must then explicitly publish each resource. Enabling the installation setting alone publishes nothing.
 
+Both gates count for each request, read from the database. Disabling the setting closes every link and withdraws nothing, so enabling it again opens those that are left. The Administrator sees how many there are. A withdrawal is always possible and ends a link for good.
+
+A publication covers one resource and nothing around it. Whoever follows a link gets the same refusal for everything that they cannot open, whatever the reason. The server keeps the token of a link readable, because the people who published something have to find its link again. It opens nothing that is not in the same database.
+
+Readers of a published board or view are somebody without a membership whose only grants are to view its place and its public columns. The rights of the publisher count when they publish and never afterwards. A private project or restricted folder below the place therefore stays closed. Readers see no people, no keys and nothing that leads to another resource, and a view may only find, order and group work items by what it shows them. An edit of somebody who may not publish closes the link, so it never shows more.
+
+A published intake form is the only thing that takes something from people without an account. They get a receipt and no way back to their request, its files or the queue, and a secret of the request lets them add files until they submit it. Both gates are locked while a request is stored, so none arrives after a withdrawal. An edit of the form by somebody who may not publish it closes the link here too, because it would otherwise put words in the mouth of the publisher. So does a change of the options, limits or currency of a custom field for which the form asks.
+
 Sharing a [reporting dashboard](0014-evaluate-reports-with-viewer-permissions.md) within a workspace grants no additional access to its source data.
 
 ## Delegation

@@ -90,6 +90,23 @@ it, also after an upgrade. Administrators read and replace the policy with
 `GET /api/v1/auth/admission` tells visitors the mode in force, `closed` before the
 seed, and whether passwords work. It does not name the domains.
 
+### Public sharing
+
+Members can publish [pages](#public-pages) and [boards and other saved views](#public-views) to readers without an account, and open [intake forms](#public-intake-forms) to
+their requests. Whether that works at all is a decision for the
+installation, which starts with it off, also after an upgrade. `GET` and `PUT /api/v1/settings/public-sharing` with `{"enabled": true}`
+need `settings:read` and `settings:update`, and the audit trail records each change:
+
+```json
+{"enabled": false, "publicationCount": 3}
+```
+
+- Turning it on publishes nothing by itself. It opens the links again that members published before and did not withdraw. `publicationCount`
+  says how many these are, so ask for it before. It can be too high by views whose filter names an option of a [field](#custom-fields) that is gone, whose links stay closed.
+- Turning it off closes every public link for the next request and withdraws none. Links to files that readers got before end
+  [by themselves](#attachments) within a minute.
+- Members use what they published as before in both cases. The intake for people who signed in does not depend on it.
+
 ### Invitations
 
 Without a mail server, in [`MAIL_MODE=local`](operations.md#without-a-mail-server), an Administrator admits a new
@@ -444,7 +461,7 @@ project means. The paths below follow `/api/v1/workspaces/{workspaceId}`.
 | `GET …/projects?archived=false` | Member | Lists the projects that the caller reaches, by name |
 | `POST …/projects` with `{"name": "Atlas", "identifier": "ATL"}` | `project.create` in the whole workspace, and `membership.assign_roles` there for a private one | Creates a project with the list General |
 | `GET …/projects/{projectId}` | Reaching it | Shows a project |
-| `GET …/project-addresses/{identifier}` | Reaching it | Finds a project by its current or a former identifier, in any case |
+| `GET …/project-addresses/{identifier}` | Reaching it, or a permission for its [intake](#intake) | Finds a project by its current or a former identifier, in any case |
 | `PATCH …/projects/{projectId}` with `{"updatedAt": "<updatedAt>", "name": "Atlas"}` | `project.update` in the project, and `membership.assign_roles` there for `visibility` | Changes the given fields |
 
 - Somebody reaches a project when they may view all folders, pages or work items in it.
@@ -498,7 +515,8 @@ A project arranges its lists in folders of any depth. The paths follow
 - A list has a `workflowId`, which is empty while it uses the default [workflow](#workflows) of its project. A folder
   has none. Creating a list with one needs `list.update` at the parent as well.
 - What only leads to something that the caller reaches is a path: `pathOnly` is true, and
-  the answer gives its ID, kind and place alone. Its own address answers 404 `NOT_FOUND`.
+  the answer gives its ID, kind and place alone. Its own address answers 404 `NOT_FOUND`. A project whose
+  [intake](#intake) alone the caller may use is a path too, with its name and what the intake needs.
 - A move keeps every ID and the roles assigned in the folder and below. Inherited access
   follows the new place on the next request.
 - In a restricted folder and below it, only roles assigned there count. Restricting and
@@ -539,7 +557,8 @@ move. The paths follow `/api/v1/workspaces/{workspaceId}`.
 
 - `page.view`, `page.create`, `page.comment`, `page.edit`, `page.share` and `page.delete` are separate, in a role as well as for a person
   selected in `people`. Everybody selected may view the page, and whoever may edit it may also add pages below. The owner may do everything with
-  a page that they can open. There is no permission and no visibility to publish a page.
+  a page that they can open. [Publishing](#public-pages) has a permission of its own, `page.publish`, which only roles give: `permissions` does not list it, `people` cannot have
+  it, and an owner needs it as well.
 - A page that the caller may not view answers 404 `NOT_FOUND`, like an unknown one. A page that they may view without the permission they
   need answers 403 `AUTH_FORBIDDEN`.
 - The nearest page that is private or restricted decides alone, for itself and everything below that inherits, whoever wrote it. A page below
@@ -678,6 +697,74 @@ fails with 409 `ATTACHMENT_LIMIT`. A file that is removed from the text stays wi
 undo or an earlier version can bring it back.
 
 `resolvePageReferences` in `internal/biz/page_references.go` is the only way from an ID on a page to a name.
+
+#### Public pages
+
+Whoever may, publishes one page to everybody who has its link. Both gates have to be open for each request: [public sharing](#public-sharing) in the
+installation, and the publication of this page.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `POST …/pages/{pageId}/publish` | `page.view` and `page.publish` | Publishes the page and shows it. A page whose link works keeps it. Answers 409 `PUBLIC_SHARING_DISABLED` while the installation lets nobody in |
+| `POST …/pages/{pageId}/withdraw` | `page.view` and `page.publish`, or being its owner | Ends the link for good, also while public sharing is off and in an archived project |
+| `GET …/pages/{pageId}/publications` | `page.view` | Lists who published and withdrew it and when, the latest first, for the last 100 publications |
+| `POST /api/v1/public/pages/read` with `{"token": "<token>"}` | None | Shows the page: `title`, `content` and `attachments` |
+| `POST /api/v1/public/pages/download-link` with `{"token": "<token>", "attachmentId": "<ID>"}` | None | Answers with a link to a file, like that of an [attachment](#attachments) |
+
+Every view of a page tells its members in `publication` who else can read it: `isPublished`, `publishedBy`, `publishedAt`, `isSharingEnabled`, and in
+`isOpen` whether the link lets readers in now. `canPublish` and `canWithdraw` are the rights of the caller. Whoever can withdraw also gets the `token`.
+Publishing and withdrawing are [live updates](#live-updates) of the page. A change of public sharing is none, so read the page again before you rely on `isOpen`.
+
+Who may publish:
+
+- `page.publish` counts where the page lies, and the presets Owner and Admin have it. No other right on a page includes it, and neither does
+  being its owner.
+- Where a private or restricted page decides who may open a page, only the owner of that page can publish, with `page.publish` as well. Somebody
+  selected there holds what the owner gave them, which is never this. Whoever wrote a page below may not either, because the audience is not theirs.
+- To withdraw only takes readers away, so the owner of the page and that of the deciding page need no permission for it.
+
+What closes a link besides a withdrawal:
+
+- A page in the Trash, also with its project or folder, is closed. A restoration opens it again with the same link, and a purge deletes the publication and its history.
+- When somebody makes the page, or one above it, private or restricted, the link is closed unless the owner of the page that decides
+  published it under this audience. A choice to keep a page to some people counts more than an earlier one to show it to everybody. `isPublished`
+  stays true and `isOpen` is false. The link works again if the page returns to roles or to that audience, and publishing it again withdraws the old
+  link and makes a new one.
+- When the project becomes private, or the folder of the page or one above it restricted, the link is closed for the same reason, whatever the audience of the page is. It stays open
+  if that project or folder decided at the publication already: whoever published the page there meant it. The link works again without the restriction. A page that was published
+  before the server recorded this place, and that is in a private or restricted one now, has to be published again.
+- A move closes nothing by itself, to another folder or project neither: the link belongs to the page. Below a private or restricted page, or into a private project or restricted
+  folder, the previous rules apply.
+- A private or restricted page is closed once its owner is no longer a member, because there might be nobody left who could withdraw it.
+- An archived project stays readable, and so do its public pages. Nobody can publish there.
+- A publisher who loses the permission, leaves or has their account deleted leaves the publication as it is. `publishedBy` is absent then.
+- Workspaces cannot be deleted. The rows would go with one.
+
+What readers get:
+
+- The title and what is on the page at that moment, so every later edit is public at once. Nothing tells them about ancestors, neighbors, pages below,
+  comments, passages, versions, authors, the workspace or the project.
+- `mention`, `pageReference` and `workItemReference` have no `id`, whatever they lead to, also to another public page. Show them as not
+  available. That a reference stands there is all that a reader learns.
+- `attachments` are the files that the content shows now and that belong to the page. A file that was added for the discussion or is gone from the
+  text is no part of it: its nodes have no `attachmentId`, and asking for it answers 404.
+- What stays readable is what the authors wrote themselves: text, names of files, the `alt` of images and the addresses of links, which can name the workspace.
+  The `id` of a shown file is that of the attachment. It gives access to nothing and tells when somebody added the file. The address of a download has the
+  internal name of the file in the storage in the same way.
+- Every refusal is the same 404 `NOT_FOUND`: a token that nobody issued, a withdrawn or closed page, public sharing that is off, and a file that the page
+  does not show. All replies have `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
+- A download link is made for each request after both gates were checked, and takes requests for 60 seconds at most. One that a reader has already keeps working for that long
+  after a withdrawal.
+- Each address can open `PUBLIC_THROTTLE_READ` pages, 120 in a minute, and as many files.
+
+The token is 32 random bytes. The server keeps it as it is, unlike those of invitations and mails, so that a publisher can copy the link again. A digest
+would force them to make a new link and break the one that they sent. Whoever can read the token in the database finds the page there too. It leaves the row with the
+withdrawal, so no former link can ever work again. It travels in the body of requests and not in an address, because addresses end up in logs. Keep it out of those
+of a client as well.
+
+`internal/biz/publication.go` is the mechanism for everything that can be published. `requirePublic` there checks both gates in the snapshot from which the
+reader gets their answer, and `publishedKinds` in `internal/data/publication.go` says when a link still leads to something. The comment on `PublicationKind` lists
+what another kind of resource needs.
 
 #### Discussions of pages
 
@@ -1095,6 +1182,187 @@ A module is a deliverable by which a project groups work, whatever the lists and
   `"isLimited": true` and without the description, members and links. Every other module is 404 `NOT_FOUND`.
 - The other conflicts are 409 `MODULE_CHANGED`, `PROJECT_ARCHIVED` and `WORK_ITEM_ARCHIVED`.
 
+#### Intake
+
+A project takes requests through intake forms and keeps them in a queue for review. A request never creates a work item by itself. The
+paths of forms and of the queue follow `/api/v1/workspaces/{workspaceId}/projects/{projectId}`, and those of one request
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/intake-forms`, `GET …/intake-forms/{formId}` | `intake.submit`, `intake.view` or `intake.manage` | Lists the forms by name, only the archived ones with `?archived=true` and otherwise the others, or shows one |
+| `POST …/intake-forms` with `{"name": "Bug report", "listId": "<list ID>", "attachments": "optional", "questions": [{"type": "long_text", "label": "Steps", "isRequired": true}, {"fieldId": "<custom field ID>", "label": "Severity"}]}` | `intake.manage` | Adds a form. Only the name and the list are required |
+| `PATCH …/intake-forms/{formId}` with `{"updatedAt": "<updatedAt>", "name": "Defect"}` | `intake.manage` | Changes the given fields. `questions` replaces the whole list |
+| `POST …/intake-forms/{formId}/archive` and `/unarchive` with `{"updatedAt": "<updatedAt>"}` | `intake.manage` | Closes the form, or opens it again |
+| `POST …/intake-forms/{formId}/requests` with `{"requestKey": "<UUID>", "title": "Sign-in fails", "answers": {"<question ID>": "Open the page"}, "withAttachments": false}` | `intake.submit` | Makes a request |
+| `POST …/intake-requests/{requestId}/submit` | `intake.submit`, for one's own request | Hands over a request that waited for its files |
+| `GET …/projects/{projectId}/intake-requests` | `intake.view`, or none with `?mine=true` and `?unsubmitted=true` | Lists the submitted requests, or one's own, the newest first. `query` keeps those with a text in the title, `formId` those of one form, and `statuses`, which can come several times, those with one of these [statuses](#triage). `unsubmitted` lists one's own that still wait for their files |
+| `POST …/intake-forms/{formId}/publish`, `POST …/intake-forms/{formId}/withdraw`, `GET …/intake-forms/{formId}/publications` | See [public intake forms](#public-intake-forms) | Lets people without an account send requests through the form, ends that, and lists both |
+| `GET …/intake-requests/{requestId}` | `intake.view`, or none for one's own request | Shows a request with its answers |
+| `…/intake-requests/{requestId}/attachments` and below | See the files below | The operations on [attachments](#attachments) |
+
+- Owner and Admin start with all three permissions, Member with `intake.submit` and Guest with none. Each is enough to find the
+  forms of the project, also for somebody who sees nothing else there. The [tree](#folders-and-lists) shows them the project as a path with its name, and its address
+  answers with `"isLimited": true`: the name, identifier, icon, visibility and dates, and of its features and permissions those of the intake. Whoever holds `intake.submit` alone finds only the open forms.
+- `destination` is the list for which requests are meant. Only whoever reaches the place of that list learns of it, so a form can lead to a
+  restricted folder. A manager chooses among the lists of the project that they reach. Any other list answers 400 `VALIDATION_FAILED` on `listId`.
+- A form is open while neither it nor the project is archived and its list is there. `isOpen` tells. A request through a closed form answers 409
+  `INTAKE_FORM_ARCHIVED`, `PROJECT_ARCHIVED` or, while the list is in the [Trash](#trash) and after its purge, `INTAKE_DESTINATION_UNAVAILABLE`.
+  Another `listId` opens the last kind again. A project has up to 200 forms that are not archived. A list shows up to 500
+  forms, the archived ones those that were archived last.
+- A form has up to 50 questions. One is of the form alone, with the `type` `text`, `long_text`, `select`, `number` or `date` and a `config`
+  like that of a [custom field](#custom-fields). Or it has the `fieldId` of a custom field that the list has, once per form, and takes the type and
+  the configuration from there. A field about people or work items cannot be asked, because its choices would show what the
+  author of a request may not see. The manager has to be able to view a field to ask for it, and everybody who finds the form then reads its options.
+- An `id` keeps a question through a change, and a new one gets its ID from the server. What is wrong with a question answers 400
+  `VALIDATION_FAILED` on it, such as `questions.2.fieldId`. A field that a form asks for cannot be deleted, 409 `CUSTOM_FIELD_IN_USE`. While the list
+  goes without it, `isAsked` is false, the question is left out for submitters and nobody has to answer it.
+- `answers` are by the ID of the question, in the form of the values of custom fields. A question that is left out gets its `defaultValue`, and `null` is no answer. A
+  required question without an answer, an answer that does not fit and a question that the form does not ask answer 400 `VALIDATION_FAILED` on
+  `answers.<question ID>`, all of them at once.
+- A request keeps the title, the answers, the questions with their options, the names of the form and the list and its author as they were. No later change of any of
+  these reaches it, and neither does its [review](#triage). An author always reads their own request, also after they lost `intake.submit`. A deleted account leaves the request without `submittedBy`, which a request without an account
+  never had: `isAnonymous` tells the two apart. A purged list leaves its name without an `id`.
+- The client makes a `requestKey` for each request and repeats it with a retry, which answers the first request with 201 whatever else it says, also when
+  both arrive at once. It counts for one person.
+
+A form asks for files with `attachments`: `none`, `optional` or `required`. A request with files takes two steps, so that nobody reviews one whose files are on their way:
+
+1. `POST …/requests` with `"withAttachments": true` answers with a request that has no `submittedAt`. Nobody but its author finds it, and no list has it.
+2. The author adds the files as to a work item, below `…/intake-requests/{requestId}/attachments`, and confirms each.
+3. `POST …/intake-requests/{requestId}/submit` hands it over. It can be repeated. An upload that is not confirmed by then does not come along.
+
+- A form that requires a file answers 409 `INTAKE_ATTACHMENT_REQUIRED` to a request without `withAttachments`, and to `submit` until one file is confirmed. No
+  file can be added or removed after the submission, so a request in the queue always has it.
+- Whoever may read a request may download its files. Adding one afterwards answers 403 `AUTH_FORBIDDEN`.
+- What the form said at the first step counts, but the form has to be open at the last one. A request that nobody submits within 24 hours goes with the
+  [cleanup](operations.md#cleanup-of-the-object-storage). An installation without object storage answers `withAttachments` with 503 `SERVICE_UNAVAILABLE`.
+
+#### Public intake forms
+
+A published form takes requests from everybody who has its link, without an account. Both gates have to be open for each step: [public sharing](#public-sharing) in the
+installation, and the publication of this form. The paths for members follow `/api/v1/workspaces/{workspaceId}/projects/{projectId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `POST …/intake-forms/{formId}/publish` | `intake.publish`, and one of `intake.submit`, `intake.view` and `intake.manage` to find the form | Publishes the form and shows it. A form whose link works keeps it. Answers 409 `PUBLIC_SHARING_DISABLED` while the installation lets nobody in, and `PROJECT_ARCHIVED`, `INTAKE_FORM_ARCHIVED` or `INTAKE_DESTINATION_UNAVAILABLE` for a form that takes no requests |
+| `POST …/intake-forms/{formId}/withdraw` | `intake.publish` or `intake.manage` | Ends the link for good, also while public sharing is off and for an archived form or project. The requests stay |
+| `GET …/intake-forms/{formId}/publications` | Finding the form | Lists who published and withdrew it and when, as for a [page](#public-pages) |
+| `POST /api/v1/public/intake-forms/read` with `{"token": "<token>"}` | None | Shows the form |
+| `POST /api/v1/public/intake-forms/submit` with `{"token": "<token>", "requestKey": "<UUID>", "title": "Sign-in fails", "answers": {"<question ID>": "Open the page"}, "withAttachments": false}` | None | Makes a request |
+| `POST /api/v1/public/intake-forms/create-upload` with `{"token": "<token>", "draftToken": "<draftToken>", "name": "trace.txt", "contentType": "text/plain", "sizeBytes": 5}` | None | Reserves room for a file and answers with the link for its bytes |
+| `POST /api/v1/public/intake-forms/confirm-upload` with `{"token": "<token>", "draftToken": "<draftToken>", "id": "<upload ID>"}` | None | Adds the file to the request once its bytes are there |
+| `POST /api/v1/public/intake-forms/finish` with `{"token": "<token>", "draftToken": "<draftToken>", "requestKey": "<UUID>"}` | None | Submits a request that waited for its files |
+
+Every form tells its members in `publication` who else can use it, with the members of a [page](#public-pages). Publishing and withdrawing are [live updates](#live-updates). The presets Owner and
+Admin have `intake.publish`.
+
+**What people see.** The name and the description of the form, the questions that it asks now with their help, defaults and choices, and whether it takes files. The answer names neither the project nor the list,
+not even when the list is gone, and no custom field: a question that is for one has its type and what limits an answer, such as the options with their IDs and names, but no `fieldId`. The publication covers those options, the limits and the currency
+too, so look at them before you publish. Questions that are not asked now are left out without a trace.
+
+**What they learn of a request.** `{"isSubmitted": true}` and nothing else. No answer has an ID of a request, no operation reads one, the queue, a file or another form without an account, and there is no download link for a
+file, their own included. Nobody can ask them anything either, because nothing leads back to them: ask for an address in a question if you need one.
+
+- The answers follow the rules of [members](#intake), and so do the refusals about `title`, `answers.<question ID>` and `withAttachments`. A question that the form stopped asking answers like one that it never asked.
+- One submission makes one request, which reviewers find in the same private queue with `isAnonymous` and no `submittedBy`. They decide about it, discuss it among themselves and accept it like any other.
+- `requestKey` counts for one form. A repetition answers with the receipt of the first request and makes no other, as long as the link works. Make it up at random: until the request is submitted, it leads to the `draftToken`
+  for whoever also has the link.
+- Each operation asks for both gates in the transaction that stores something, with the switch, the publication and the form locked. A request from a page that was read before a withdrawal, or before the end of public sharing, is refused and leaves nothing.
+- Every refusal about the link is the same 404 `NOT_FOUND`: a token that nobody issued or that is for a page or a view, a withdrawn or closed form, public sharing that is off, and a `draftToken` that is unknown, spent or from another form.
+  All replies have `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
+
+**Files.** With `"withAttachments": true` the request waits, and the answer has `"isSubmitted": false` and a `draftToken`. This secret alone leads to the request, together with the link:
+
+1. `create-upload` answers with `url` and `headers` for one `PUT` request with the bytes. The link takes it for 5 minutes.
+2. `confirm-upload` checks what arrived. It fails like that of an [attachment](#attachments).
+3. `finish` submits the request and spends the `draftToken`. Repeat it with the same `requestKey` if the answer got lost.
+
+- `fileLimits` of the form has the limits: 10 files, and the size and the types of the installation. It is absent for a form without files, and while the installation has no object storage. `submit` answers `withAttachments` with 503
+  `SERVICE_UNAVAILABLE` then, and a form that requires a file cannot be used.
+- All files of anonymous requests in a workspace fill a quarter of its quota at most, also after the submission, so members can always add theirs. Files of requests through one form that nobody
+  submitted fill a quarter of what the others leave of that, 640 MB of the 10 GB of an unchanged installation, so nobody can keep the other forms from files by starting requests. Submitting a request
+  gives this room back to the form, as does the end of a reservation or the cleanup. Beyond either limit `create-upload` answers 409 `ATTACHMENT_QUOTA_EXCEEDED`.
+- A link for an upload that somebody got before a withdrawal can still take bytes until it ends. They reach no request, because `confirm-upload` and `finish` answer 404, and the
+  [cleanup](operations.md#cleanup-of-the-object-storage) removes them. It also removes a request that nobody finished within 24 hours.
+
+**What closes a link.** `isPublished` stays true and `isOpen` is false, and the public sees the same 404 as after a withdrawal:
+
+- An archived form or project, a list in the [Trash](#trash) or purged, and a project in the Trash. The same link works again when that ends.
+- An edit by somebody without `intake.publish`: of the name, the description, a question, the files or the list. Otherwise they could ask the public for anything in the name of the publisher, or send its requests elsewhere. The link
+  works again when the form is as it was, and publishing it makes a new link. An edit by somebody who may publish the form goes public at once, unless the link was closed.
+- A change of the options, the limits or the currency of a custom field that the form asks for, and one of the project or the list that begins or ends the use of such a field. Whoever makes it
+  need not know of the form, so this closes the link even if they may publish. It works again when the field is as it was, and publishing the form makes a new link. The name and the
+  description of a field, and one that is not asked, change nothing. A form with such questions from before the server compared this has to be published again.
+- A project that became private since the publication, as with a [page](#public-pages).
+
+A publisher who loses the permission, leaves or has their account deleted leaves the publication as it is.
+
+**Abuse.** Each address can read `PUBLIC_THROTTLE_READ` times, call `submit` and `finish` `PUBLIC_THROTTLE_SUBMIT` times each, and `create-upload` and `confirm-upload` `PUBLIC_THROTTLE_UPLOAD` times each. Besides, one form takes
+`PUBLIC_THROTTLE_FORM` anonymous requests from everybody together, counted from what is stored, with those that wait for files and without repetitions. All answer 429 `RATE_LIMITED`. Members are not counted there, so nobody can keep them out. A request can have 1 MiB, also
+with 50 long answers. A larger one answers 400 `BAD_REQUEST`. There is no test that a person sends the requests, so withdraw a form that gets too many. Nobody can delete a request alone.
+
+`internal/biz/public_intake.go` has all of it. `lockPublic` in `internal/biz/publication.go` takes the place of `LockForChange` for whoever has no account.
+
+#### Triage
+
+Reviewers decide about submitted requests, and discuss them with their authors. The paths of one request follow
+`/api/v1/workspaces/{workspaceId}/intake-requests/{requestId}`, and the others `/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/triage-statuses` | Member | Lists the statuses in their order |
+| `PATCH …/triage-statuses/{statusId}` with `{"updatedAt": "<updatedAt>", "name": "Being read", "color": "#3451b2"}` | `intake.manage` in the whole workspace | Changes the given fields |
+| `PUT …/triage-statuses/order` with `{"ids": ["<status ID>"], "expectedIds": ["<status ID>"]}` | `intake.manage` in the whole workspace | Orders them. Both lists name every status once |
+| `POST …/triage` with `{"updatedAt": "<updatedAt>", "status": "needs_information", "message": "Which browser?"}` | `intake.triage` | Gives the request another status |
+| `POST …/accept` with `{"updatedAt": "<updatedAt>"}` | `intake.triage`, and those of the [creation](#work-items) in the list | Creates the work item |
+| `GET …/messages`, `GET …/history` | Reading the request | Lists the discussion, the oldest message first, or the last 200 changes of the status, the newest first |
+| `POST …/messages` with `{"body": "Firefox"}` | `intake.triage`, or none for the author of the request | Adds a message |
+
+Owner and Admin start with `intake.triage`. It says nothing about reading, so a reviewer needs `intake.view` too.
+
+A workspace has seven triage statuses, one of each `kind`: `submitted`, `under_review`, `needs_information`, `snoozed`, `duplicate`, `rejected` and `accepted`. The kind alone says
+what a status means, and members choose its name, color and place. There is exactly one status of a kind, because each change of a request names the kind and has to lead to one
+status. So nobody adds or deletes any. The seed gives them only to a workspace that lacks them and keeps every customization. The conflicts are 409
+`TRIAGE_STATUS_CHANGED` and `TRIAGE_STATUS_NAME_TAKEN`.
+
+| From | To |
+| --- | --- |
+| `submitted`, `under_review`, `needs_information` | Each other, `snoozed`, `duplicate`, `rejected` and `accepted` |
+| `snoozed`, `duplicate`, `rejected` | `under_review` |
+| `accepted` | Nothing |
+
+- `nextStatuses` of a request says what the caller can choose now. Any other status answers 409 `INTAKE_TRANSITION_NOT_ALLOWED`. Send the `updatedAt` of the request that the
+  caller saw: once somebody else changed the status, also the author by an answer, a decision answers 409 `INTAKE_REQUEST_CHANGED`.
+- `message` is required for `needs_information`, where it joins the discussion as a question, and for `rejected`. It is the reason for any other status. The author of the request
+  reads it in the history, so keep out what they may not know.
+- `snoozed` needs a `snoozedUntil` to come. The request is `under_review` again as soon as a reviewer says so or that time comes, which every worker checks each `REMINDER_DISPATCH_INTERVAL`.
+  It happens once with any number of workers and after a crash. In an archived project or one in the [Trash](#trash) a request sleeps on until the project returns.
+- `duplicate` needs either a `duplicateRequestId` or a `duplicateItemId`, of any project of the workspace, that the reviewer can see. A request that repeats itself, also through others, answers 409
+  `INTAKE_DUPLICATE_CYCLE`. `duplicateOf` shows the other one to whoever may see it, and is absent for anybody else and once that is deleted.
+- Whoever reads a request reads its status, discussion and history, its author included. The history has no list, duplicate or work item in it. Neither the discussion nor the history can be edited, and a
+  deleted account leaves its entries without a name.
+- A message is allowed under every status. When the author writes while the request is `needs_information`, that is the answer, and the request is `under_review`. Messages have
+  no threads, mentions or files.
+
+Accepting a request creates exactly one work item, as an ordinary creation by the reviewer with all its rules, and gives the request the status `accepted`. Either both happen or neither does:
+
+- The work item gets the title, the list and the answers for [custom fields](#custom-fields) from the request. The call can name a `title`, a `listId` of the project, a `statusId`, a
+  `description` and `customFields` by key, which count instead. `null` leaves an answer out. That is always a decision of the reviewer, which the audit trail
+  keeps: an answer for a field that they may not fill in, or that the list goes without, stops the acceptance until the call names it. The request keeps what its author wrote. Answers to questions without a field go nowhere by themselves, so a client offers them for the description.
+- Each answer for a custom field tells whoever decides about the request, in `canViewField` and `canEditField`, whether they may view and fill in the field in the destination, or in the project when
+  they do not reach that. Offer to leave out what they may not fill in, and do not put it into the description unasked, where more people can read it. Another list can give other rights, which its
+  [fields](#custom-fields) and the acceptance itself tell. Others do not get the two members, and neither does a question without a field or with one that is deleted.
+- A repeated or competing call answers with the accepted request and `"isCreated": false`, whatever else it says. `workItem` shows the work item to whoever may view it.
+- A failure names what to change and leaves the request as it was: 409 `INTAKE_DESTINATION_UNAVAILABLE` when the list of the request is gone or the reviewer may not create work items there, 400 `VALIDATION_FAILED` on
+  `listId` for the same about a list that the call names, on `statusId`, and on `customFields.<key>` for a value that is missing, that the field no longer takes, that the list has no field for or that the
+  reviewer may not set, and 409 `LIST_WITHOUT_WORKFLOW` and `PROJECT_ARCHIVED`.
+- From then on the two are apart. The work item follows the workflow of its list while the request stays `accepted`. Whoever may view the work item sees its `sourceRequest` with `id`, `projectId` and `title` only if
+  they may read the request as well. The files stay with the request, for those who may read it, and are no attachments of the work item.
+- A work item in the Trash or purged leaves the request `accepted` without a `workItem`, which returns with a restoration. The request never becomes another one. A purge of the project of the
+  request removes the request with its review and leaves work items in other projects alone.
+- Outbox events of the kind `intake.reviewed` hold IDs. The [inbox](#inbox) tells the author of questions and decisions, and the reviewers who took part of what the author writes.
+
 #### Custom fields
 
 A workspace defines fields of its own for work items, and each project and list chooses among them. Another field needs
@@ -1131,8 +1399,8 @@ no migration. The paths follow `/api/v1/workspaces/{workspaceId}`.
   they hold `field.manage`. Their changes leave it as it is.
 - The conflicts are 409 `CUSTOM_FIELD_KEY_TAKEN`, `CUSTOM_FIELD_CHANGED`, and `FIELD_CONFIGURATION_CHANGED` when `revision` is
   no longer that of the project or list. In a list it covers the fields of the project too.
-- 409 `CUSTOM_FIELD_IN_USE` refuses to delete a field that a project or list enables, a work item has a value in or a
-  transition requires, and to remove an option, narrow a limit or change a currency that a value or default needs. What is
+- 409 `CUSTOM_FIELD_IN_USE` refuses to delete a field that a project or list enables, a work item has a value in, a
+  transition requires or an [intake form](#intake) asks for, and to remove an option, narrow a limit or change a currency that a value or default needs. What is
   in the Trash counts too.
 - Deleting a field ends the grants of `work_item.view_field` and `work_item.edit_field` for its key in every role. A later
   field with that key starts without them, and without what templates held for the former one.
@@ -1340,6 +1608,7 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 | `PATCH …/work-item-views/{viewId}` with `{"updatedAt": "<updatedAt>", "name": "Now"}` | Being the owner, or for a shared one `workspace.update`, `project.update`, `folder.update` or `list.update` at its place | Changes the given fields. `definition` replaces the whole former one |
 | `POST …/work-item-views/{viewId}/duplicate` with `{"name": "Mine"}` | Finding it | Adds an independent personal copy to the same place |
 | `DELETE …/work-item-views/{viewId}` | That of a change | Deletes the view for everybody |
+| `POST …/work-item-views/{viewId}/publish`, `POST …/work-item-views/{viewId}/withdraw`, `GET …/work-item-views/{viewId}/publications` | See [public views](#public-views) | Lets readers without an account in, ends that, and tells who did |
 | `PUT …/work-item-views/order` with `{"listId": "<list ID>", "ids": ["<view ID>"]}` | Reaching the place | Arranges the tabs of the place for the caller alone |
 
 - The place is at most one of `projectId`, `folderId` and `listId`, and the workspace without them. It never changes, but a folder
@@ -1378,6 +1647,94 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
   change but an order answers 409 `PROJECT_ARCHIVED`.
 - A view can be added while the caller finds fewer than 100 in the place, and it has up to 100 shared ones. The conflict of an edit is 409
   `SAVED_VIEW_CHANGED`. The [audit trail](operations.md#audit-records) records changes of shared views, but nothing about personal ones.
+
+#### Public views
+
+A board is a saved view with the layout `board`. Each view that is `shared` at a project, a folder or a list can be published on its own, to everybody who has
+its link. Both gates have to be open for each request: [public sharing](#public-sharing) in the installation, and the publication of this view.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `POST …/work-item-views/{viewId}/publish` | `view.publish` at the place, the right to change the view, and to view everything that readers get | Publishes the view and shows it. A view whose link works keeps it. Answers 409 `SAVED_VIEW_NOT_PUBLISHABLE` while `publicationProblems` has a position, and 409 `PUBLIC_SHARING_DISABLED` while the installation lets nobody in |
+| `POST …/work-item-views/{viewId}/withdraw` | `view.publish` at the place, or the right to change the view | Ends the link for good, also while public sharing is off and in an archived project |
+| `GET …/work-item-views/{viewId}/publications` | Finding the view | Lists who published and withdrew it and when, as for a [page](#public-pages) |
+| `POST /api/v1/public/views/read` with `{"token": "<token>"}` | None | Shows the view with its work items |
+
+Every view tells its members in `publication` who else can read it, with the members of a [page](#public-pages). `publicationProblems` names what keeps the view from
+being public, whoever asks, and `publicColumns` the columns that readers will get, the title first. Publishing and withdrawing are [live updates](#live-updates) of the views. The presets Owner and Admin have `view.publish`.
+
+**Fields.** Readers see the title and the columns of the view, as far as this table allows them. Any other column is left out without a trace, and does not stop a publication.
+A view without a choice of its own shows `status`, `type`, `priority`, `due_date` and, unless it is of one list, `list`. The field of the groups is a column too, and so are
+`start_date` and `due_date` in the layouts `calendar`, `gantt` and `timeline`. A board without `groupBy` has the groups of the status.
+
+| Field | Public | Because |
+| --- | --- | --- |
+| `title`, `status`, `status.effect`, `type`, `priority`, `labels`, `start_date`, `due_date`, `created_at` | Yes | They are what a roadmap is about. A status, type, priority and label come with their name and color |
+| `estimate` | Yes, as its label | It is a plain size, and only there when the view shows it |
+| `list` | Yes, its name | It is a part of the published place. The folders around it are not named |
+| Custom numbers, amounts, percentages, dates, moments, checkboxes and selects | Yes | Their values have a fixed form |
+| Custom texts, long texts, links and addresses | No | They can hold anything, also what is about a person |
+| `assignees`, `primary_assignee`, `created_by` and custom people | No | Nobody asked these people, so readers learn no name, and not that somebody is assigned |
+| `parent` and custom work items, relationships and the `links` of a `gantt` | No | They lead to work items that can be anywhere |
+| `cycles`, `modules`, `project`, `review_link` | No | They are something else, which nobody published |
+| `updated_at` | No | It also tells about changes of what readers do not see |
+| `description`, comments, history, files, hours, approvals | No | The team wrote them for itself |
+| The key of a work item, such as `ATL-142` | No | It names the project and tells how many work items there are |
+
+**What is hidden tells nothing.** A view can be found, ordered and grouped only by columns that readers see. So a filter or a sort by any other field is a problem at its
+position, such as `definition.filter.all.0.condition.field` or `definition.sorts.0.field`, and so are `me`, which needs a person, `definition.archived` and `definition.myWork`.
+Show the field as a column, or take the part away. Whoever sees the `status` also gets its effect, so that one is fine. A `query` finds titles alone, because the key is no column. Where the sorts make
+no difference the newest come first, as for members.
+
+**Work items.** Readers get those in the place of the view and below, neither archived nor in the Trash. They are somebody who holds nothing but the right to view this place and
+the public columns, whoever published it. So a private project or restricted folder below stays closed, and its work items are in no row, number, group or order. Publishing a view of a
+restricted folder itself opens that one. No later change of the rights of a member, not even of the publisher, changes what readers get. That is why a publisher needs the right
+to view all of it when they publish, in every folder below that does not stand for itself.
+
+Who can change what readers see later:
+
+- New and changed work items are public at once if the view finds them. So is another name of the view, status, list, label or option.
+- After a change of `layout` or `definition` the link goes on if whoever made it could publish the view as it is now. A change by anybody else closes it, whatever it is, so an edit without
+  `view.publish` never shows more. `isPublished` stays true and `isOpen` is false. The link works again when the view is as it was, and publishing the view makes a new link. `options` only
+  say how to draw the columns and close nothing.
+- A definition that cannot be public closes the link too, and so does the deletion of a custom field that readers see. That one is for good: another field can get the key of the
+  former one and has other values, so publish the view again. A view with custom fields from before the server compared them needs that too.
+- To make the view personal withdraws it, because only its owner would find it then. Sharing it again publishes nothing. A copy is a view of its own, and to delete a view ends its link and its history.
+
+What else closes a link, as for a [page](#public-pages):
+
+- A place in the Trash. A restoration opens the link again, and a purge ends it with the view.
+- A restriction of the folder of the view, or one above it, or of the project, unless it was there at the publication: to keep a place to some people counts more than an earlier choice to show it to everybody. A move
+  below a restricted folder does the same, and any other move changes nothing. The link works again without the restriction. A restriction further below only takes work items away.
+- An archived project stays readable, and so do its public views. Nobody can publish there.
+- A publisher who loses the permission, leaves or has their account deleted leaves the publication as it is.
+
+A reader gets:
+
+```json
+{
+  "name": "Roadmap", "layout": "board", "groupBy": "status", "total": 2,
+  "columns": [{"key": "title", "kind": "text", "isPercentage": false}, {"key": "status", "kind": "choice", "isPercentage": false},
+    {"key": "cost", "kind": "number", "name": "Cost", "currency": "IDR", "isPercentage": false}],
+  "options": {"columnWidths": {}},
+  "groups": [{"value": "<opaque>", "choice": {"name": "Pending", "color": "#8b8d98", "effect": "not_started"}, "count": 2, "nextCursor": "<cursor>",
+    "items": [{"title": "Offline mode", "values": {"status": {"choices": [{"name": "Pending", "color": "#8b8d98", "effect": "not_started"}]}, "cost": {"text": "12.5", "choices": []}}}]}],
+  "items": []
+}
+```
+
+- `kind` is `text`, `choice`, `date`, `moment`, `number` or `flag`. An amount of money has a `currency`, and `isPercentage` says that 40 means 40 %. A value has `choices`, a `text` or a `flag`. A work item without a value in a column has no entry in `values`.
+- A view with groups answers with the first 20 work items of each of the first 50 groups and with the number of the others, and one without groups with the first 50 `items`. `"group"` with the
+  `value` of a group shows 50 `items` of it alone, and `"cursor"` with a `nextCursor` goes on, for a group together with its `group`. Any other member of the request fails with 400
+  `VALIDATION_FAILED`, whatever the token is. Relative dates are in UTC with weeks from Monday, because the reader has no say in them.
+- There is no filter in the answer, and no ID of a work item. Where members get an ID, the `value` of a group is text that only the server can read, and so is every cursor.
+  Both mean something for this publication alone and stay the same between two answers. They need the
+  [`OUTBOX_ENCRYPTION_KEY`](operations.md#configuration) of the server, so with another key a reader starts again.
+- Every refusal is the same 404 `NOT_FOUND`: a token that nobody issued or that belongs to a page, a withdrawn or closed view, public sharing that is off, and a `group` or `cursor` that the view does not
+  have now. Read the view from the start after one. All replies have `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and each address can read `PUBLIC_THROTTLE_READ` times.
+- A view has no files, so no operation gives a download link for its token, before or after a withdrawal: the one of [public pages](#public-pages) answers 404.
+
+`internal/biz/saved_view_publication.go` has the fields and the rules about them, and `internal/biz/public_view.go` the reading. A new field stays hidden until somebody adds it to `publicFields` or `PublicFieldTypes`.
 
 #### Automation rules
 
@@ -1534,8 +1891,8 @@ reads those through the operations above, which apply its rights. Every message 
 | `{"type":"automation_runs","workspaceId":"…","changed":["<ID>"]}` | An [automation run](#history-of-automation-runs) about these work items began or went on. The viewer may view each, and the automation rules at its place or above |
 | `{"type":"page_comments","workspaceId":"…","changed":["<ID>"]}` | The same for the [discussion](#discussions-of-pages) of these pages |
 | `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
-| `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
-| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items or pages did at once, those that show them included, or messages were lost |
+| `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches, or who else can read it |
+| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles, modules, triage statuses or [intake forms](#intake) changed, somebody submitted an [intake request](#triage), decided about it or wrote in its discussion, more than 100 work items or pages did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer
@@ -2010,6 +2367,8 @@ Every member has an inbox in each workspace. Workers fill it from the committed 
 | `status` | Those who follow a work item that got another status |
 | `subscribed` | Those who follow a work item, for any other change, comment or resolved thread, and those who follow a page for the last two |
 | `reminder` | Whoever set a [reminder](#reminders) for themselves |
+| `intake_message` | The author of an [intake request](#triage), about a message of a reviewer, and the reviewers who took part in the review, about one of the author |
+| `intake_decided` | The author of an intake request that is accepted, rejected, marked as a duplicate or opened again |
 | `due` | Whoever is assigned to an open work item, when its due date [comes near](#approaching-due-dates) |
 
 One event gives one person at most one notification, of the most specific kind that concerns them and that they did not [mute](#notification-settings): `automation`, `approval_requested`, `approval_decided`, `approval_invalidated`, `assigned_item`, `assigned_comment`,
@@ -2032,6 +2391,8 @@ One event gives one person at most one notification, of the most specific kind t
   Without access to the source the notification is in no list and no count, except a [reminder](#reminders), which stays without its source. It returns with the access, also from the [Trash](#trash). It ends with its comment, its
   work item or page, or the membership. A mention without a `comment` is in the text of the `page`.
 - `approval` holds the `requestId`, the `submission`, its present `state`, the names of both statuses and, for `approval_requested`, the `step` and whether the caller `canDecide` in it now. So a client can offer the decision in the inbox.
+- `intakeRequest` holds the `id`, `projectId`, `title` and the kind and name of the present status, `statusKind` and `statusName`, for the kinds `intake_message` and `intake_decided`. The notifications about one request are an entry. They always arrive
+  in the inbox and nowhere else, so there is no [setting](#notification-settings) for them.
 - The access counts at the delivery as well: whoever has none then gets nothing, also not later.
 - Every notification passes `Notifier.Notify` in `internal/biz/notification.go`, which stores it once for each recipient and `eventKey`. The [notification settings](#notification-settings)
   of the recipient decide there where it goes.

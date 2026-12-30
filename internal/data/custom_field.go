@@ -19,13 +19,8 @@ type customField struct {
 }
 
 func (row customField) entity() biz.CustomField {
-	f := biz.CustomField{ID: row.ID, WorkspaceID: row.WorkspaceID, Key: row.Key, Name: row.Name, Description: row.Description, Type: row.Type,
-		Config:    biz.FieldConfig{Currency: row.Config.Currency, Decimals: row.Config.Decimals, Min: row.Config.Min, Max: row.Config.Max},
-		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
-	for _, o := range row.Config.Options {
-		f.Config.Options = append(f.Config.Options, biz.FieldOption(o))
-	}
-	return f
+	return biz.CustomField{ID: row.ID, WorkspaceID: row.WorkspaceID, Key: row.Key, Name: row.Name, Description: row.Description, Type: row.Type,
+		Config: row.Config.entity(), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 }
 
 // fieldConfigDocument is the configuration of a custom field as the database stores it.
@@ -41,6 +36,15 @@ type fieldOptionDocument struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Color string `json:"color"`
+}
+
+// entity is the reverse of newFieldConfigDocument.
+func (d fieldConfigDocument) entity() biz.FieldConfig {
+	c := biz.FieldConfig{Currency: d.Currency, Decimals: d.Decimals, Min: d.Min, Max: d.Max}
+	for _, o := range d.Options {
+		c.Options = append(c.Options, biz.FieldOption(o))
+	}
+	return c
 }
 
 func newFieldConfigDocument(c biz.FieldConfig) fieldConfigDocument {

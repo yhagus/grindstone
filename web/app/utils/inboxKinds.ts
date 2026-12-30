@@ -7,8 +7,10 @@ import {
   CircleDot,
   CircleMinus,
   ClipboardCheck,
+  Gavel,
   MessageSquare,
   MessageSquareDot,
+  MessagesSquare,
   UserCheck,
   Zap,
 } from "@lucide/vue";
@@ -47,6 +49,8 @@ export const INBOX_KINDS: Record<InboxNotification["kind"], InboxKind> = {
   approval_requested: { icon: ClipboardCheck, panel: InboxApproval },
   approval_decided: { icon: BadgeCheck, panel: InboxApproval },
   approval_invalidated: { icon: CircleMinus, panel: InboxApproval },
+  intake_message: { icon: MessagesSquare },
+  intake_decided: { icon: Gavel },
 };
 
 /** The API can be newer than this build. */

@@ -93,6 +93,8 @@ func TestDatabase(t *testing.T) {
 	t.Run("cycles", testCycles)
 	t.Run("closed cycles", testCycleClosures)
 	t.Run("modules", testModules)
+	t.Run("intake", testIntake)
+	t.Run("intake review", testIntakeReview)
 	t.Run("work items", testWorkItems)
 	t.Run("work item edits", testWorkItemEdits)
 	t.Run("edits of several work items", testWorkItemBulkEdits)
@@ -119,6 +121,9 @@ func TestDatabase(t *testing.T) {
 	t.Run("page versions", testPageVersions)
 	t.Run("page discussions", testPageDiscussions)
 	t.Run("page export", testPageExports)
+	t.Run("publications", testPublications)
+	t.Run("view publications", testViewPublications)
+	t.Run("form publications", testFormPublications)
 	t.Run("sub-items", testSubItems)
 	t.Run("work item moves", testWorkItemMoves)
 	t.Run("archived work items", testArchivedWorkItems)
@@ -152,7 +157,8 @@ func TestDatabase(t *testing.T) {
 
 // generousLimits are settings that keep scenarios clear of throttling.
 var generousLimits = []string{"THROTTLE_LIMIT=100000", "AUTH_THROTTLE_LOGIN=100000/1m", "AUTH_THROTTLE_REGISTER=100000/1m",
-	"AUTH_THROTTLE_MAIL=100000/1m", "AUTH_THROTTLE_RESET=100000/1m"}
+	"AUTH_THROTTLE_MAIL=100000/1m", "AUTH_THROTTLE_RESET=100000/1m", "PUBLIC_THROTTLE_READ=100000/1m",
+	"PUBLIC_THROTTLE_SUBMIT=100000/1m", "PUBLIC_THROTTLE_UPLOAD=100000/1m", "PUBLIC_THROTTLE_FORM=100000/1m"}
 
 func checkServer(t *testing.T, database, redis tc.Container, seeded bool) {
 	// security_test.go covers the default limits.

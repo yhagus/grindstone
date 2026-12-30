@@ -146,6 +146,22 @@ func (s *PageService) SharePage(ctx context.Context, in *v1.SharePageRequest) (*
 	return sharingReply(s.Pages.Share(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId, to))
 }
 
+func (s *PageService) PublishPage(ctx context.Context, in *v1.PublishPageRequest) (*v1.PageView, error) {
+	return pageReply(s.Pages.Publish(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId))
+}
+
+func (s *PageService) WithdrawPage(ctx context.Context, in *v1.WithdrawPageRequest) (*v1.PageView, error) {
+	return pageReply(s.Pages.Withdraw(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId))
+}
+
+func (s *PageService) ListPagePublications(ctx context.Context, in *v1.ListPagePublicationsRequest) (*v1.ListPagePublicationsResponse, error) {
+	history, err := s.Pages.Publications(ctx, CurrentActor(ctx), in.WorkspaceId, in.PageId)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.ListPagePublicationsResponse{Items: publicationEntries(history)}, nil
+}
+
 func (s *PageService) ListRecentPages(ctx context.Context, in *v1.ListRecentPagesRequest) (*v1.ListRecentPagesResponse, error) {
 	recent, err := s.Pages.Recent(ctx, CurrentActor(ctx), in.WorkspaceId, int(in.GetLimit()))
 	if err != nil {
@@ -179,7 +195,7 @@ func pageReply(p biz.ReachedPage, err error) (*v1.PageView, error) {
 func pageView(p biz.ReachedPage) *v1.PageView {
 	inside := p.Place()
 	out := &v1.PageView{Id: p.ID, ProjectId: p.ProjectID, ParentKind: string(inside.Kind), ParentId: inside.ID, Title: p.Title, Icon: p.Icon,
-		Visibility: string(p.Visibility), Owner: pageOwner(p.Page), Permissions: p.Rights,
+		Visibility: string(p.Visibility), Owner: pageOwner(p.Page), Permissions: p.Rights, Publication: publicationState(p.Publication),
 		CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt)}
 	for _, a := range p.Ancestors {
 		ancestor := &v1.PageView_Ancestor{Id: a.ID, Kind: string(a.Kind), PathOnly: a.PathOnly}

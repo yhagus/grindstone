@@ -50,7 +50,7 @@ for (const text of ROLE_LANGUAGES) {
       await expect(fields.getByLabel(text.fieldKey)).toHaveValue("priority");
       await expect(permissionBox(page, permissions.createPages)).toBeChecked();
       const { grants } = await readRole(request, workspace, owner, "Developer");
-      expect(grants).toHaveLength(5);
+      expect(grants).toHaveLength(10);
       expect(grants).toEqual(
         expect.arrayContaining([
           { permission: "work_item.view", condition: "CREATED_BY_ME", target: "" },
@@ -58,6 +58,11 @@ for (const text of ROLE_LANGUAGES) {
           { permission: "work_item.view_field", condition: "ALL", target: "priority" },
           { permission: "page.view", condition: "ALL", target: "" },
           { permission: "page.create", condition: "ALL", target: "" },
+          { permission: "page.comment", condition: "ALL", target: "" },
+          { permission: "page.edit", condition: "ALL", target: "" },
+          { permission: "page.share", condition: "ALL", target: "" },
+          { permission: "page.publish", condition: "ALL", target: "" },
+          { permission: "page.delete", condition: "ALL", target: "" },
         ]),
       );
 
@@ -67,7 +72,7 @@ for (const text of ROLE_LANGUAGES) {
         .click();
       await saveRole(page, text);
       const { grants: remaining } = await readRole(request, workspace, owner, "Developer");
-      expect(remaining).toHaveLength(4);
+      expect(remaining).toHaveLength(9);
       expect(remaining.filter(({ permission }) => permission === "work_item.view")).toEqual([
         { permission: "work_item.view", condition: "CREATED_BY_ME", target: "" },
       ]);
@@ -99,7 +104,9 @@ for (const text of ROLE_LANGUAGES) {
       await expect(page.getByRole("alert")).toHaveText(text.delegationExceeded);
 
       await page.goto(`/${workspace.slug}/roles/${own.id}`);
-      await page.getByRole("button", { name: `${text.selectAll}: ${text.workItems}` }).click();
+      await page
+        .getByRole("button", { name: `${text.selectAll}: ${text.workItems}`, exact: true })
+        .click();
       await page.getByRole("button", { name: text.save }).click();
       await expect(page.getByRole("alert")).toHaveText(text.delegationExceeded);
       expect(await readRoles(request, workspace, owner)).toEqual(before);

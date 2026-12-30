@@ -24,6 +24,140 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// PublicSharing says whether anybody can read what members published without signing in.
+type PublicSharing struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Enabled bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// How many published things have a link that works while sharing is on.
+	PublicationCount int32 `protobuf:"varint,2,opt,name=publication_count,json=publicationCount,proto3" json:"publication_count,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *PublicSharing) Reset() {
+	*x = PublicSharing{}
+	mi := &file_api_settings_v1_settings_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicSharing) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicSharing) ProtoMessage() {}
+
+func (x *PublicSharing) ProtoReflect() protoreflect.Message {
+	mi := &file_api_settings_v1_settings_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicSharing.ProtoReflect.Descriptor instead.
+func (*PublicSharing) Descriptor() ([]byte, []int) {
+	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *PublicSharing) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *PublicSharing) GetPublicationCount() int32 {
+	if x != nil {
+		return x.PublicationCount
+	}
+	return 0
+}
+
+type GetPublicSharingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPublicSharingRequest) Reset() {
+	*x = GetPublicSharingRequest{}
+	mi := &file_api_settings_v1_settings_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPublicSharingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPublicSharingRequest) ProtoMessage() {}
+
+func (x *GetPublicSharingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_settings_v1_settings_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPublicSharingRequest.ProtoReflect.Descriptor instead.
+func (*GetPublicSharingRequest) Descriptor() ([]byte, []int) {
+	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{1}
+}
+
+type UpdatePublicSharingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       *bool                  `protobuf:"varint,1,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePublicSharingRequest) Reset() {
+	*x = UpdatePublicSharingRequest{}
+	mi := &file_api_settings_v1_settings_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePublicSharingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePublicSharingRequest) ProtoMessage() {}
+
+func (x *UpdatePublicSharingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_settings_v1_settings_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePublicSharingRequest.ProtoReflect.Descriptor instead.
+func (*UpdatePublicSharingRequest) Descriptor() ([]byte, []int) {
+	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *UpdatePublicSharingRequest) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
 type AdmissionSettings struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	RegistrationMode   string                 `protobuf:"bytes,1,opt,name=registration_mode,json=registrationMode,proto3" json:"registration_mode,omitempty"`
@@ -35,7 +169,7 @@ type AdmissionSettings struct {
 
 func (x *AdmissionSettings) Reset() {
 	*x = AdmissionSettings{}
-	mi := &file_api_settings_v1_settings_proto_msgTypes[0]
+	mi := &file_api_settings_v1_settings_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -47,7 +181,7 @@ func (x *AdmissionSettings) String() string {
 func (*AdmissionSettings) ProtoMessage() {}
 
 func (x *AdmissionSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_api_settings_v1_settings_proto_msgTypes[0]
+	mi := &file_api_settings_v1_settings_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -60,7 +194,7 @@ func (x *AdmissionSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdmissionSettings.ProtoReflect.Descriptor instead.
 func (*AdmissionSettings) Descriptor() ([]byte, []int) {
-	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{0}
+	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AdmissionSettings) GetRegistrationMode() string {
@@ -95,7 +229,7 @@ type EmailDomains struct {
 
 func (x *EmailDomains) Reset() {
 	*x = EmailDomains{}
-	mi := &file_api_settings_v1_settings_proto_msgTypes[1]
+	mi := &file_api_settings_v1_settings_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -107,7 +241,7 @@ func (x *EmailDomains) String() string {
 func (*EmailDomains) ProtoMessage() {}
 
 func (x *EmailDomains) ProtoReflect() protoreflect.Message {
-	mi := &file_api_settings_v1_settings_proto_msgTypes[1]
+	mi := &file_api_settings_v1_settings_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -120,7 +254,7 @@ func (x *EmailDomains) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmailDomains.ProtoReflect.Descriptor instead.
 func (*EmailDomains) Descriptor() ([]byte, []int) {
-	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{1}
+	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *EmailDomains) GetValues() []string {
@@ -138,7 +272,7 @@ type GetAdmissionSettingsRequest struct {
 
 func (x *GetAdmissionSettingsRequest) Reset() {
 	*x = GetAdmissionSettingsRequest{}
-	mi := &file_api_settings_v1_settings_proto_msgTypes[2]
+	mi := &file_api_settings_v1_settings_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -150,7 +284,7 @@ func (x *GetAdmissionSettingsRequest) String() string {
 func (*GetAdmissionSettingsRequest) ProtoMessage() {}
 
 func (x *GetAdmissionSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_settings_v1_settings_proto_msgTypes[2]
+	mi := &file_api_settings_v1_settings_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -163,7 +297,7 @@ func (x *GetAdmissionSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAdmissionSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetAdmissionSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{2}
+	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{5}
 }
 
 type UpdateAdmissionSettingsRequest struct {
@@ -177,7 +311,7 @@ type UpdateAdmissionSettingsRequest struct {
 
 func (x *UpdateAdmissionSettingsRequest) Reset() {
 	*x = UpdateAdmissionSettingsRequest{}
-	mi := &file_api_settings_v1_settings_proto_msgTypes[3]
+	mi := &file_api_settings_v1_settings_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -189,7 +323,7 @@ func (x *UpdateAdmissionSettingsRequest) String() string {
 func (*UpdateAdmissionSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateAdmissionSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_settings_v1_settings_proto_msgTypes[3]
+	mi := &file_api_settings_v1_settings_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -202,7 +336,7 @@ func (x *UpdateAdmissionSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAdmissionSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateAdmissionSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{3}
+	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UpdateAdmissionSettingsRequest) GetRegistrationMode() string {
@@ -230,7 +364,15 @@ var File_api_settings_v1_settings_proto protoreflect.FileDescriptor
 
 const file_api_settings_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x1eapi/settings/v1/settings.proto\x12\x0fapi.settings.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"\x9e\x01\n" +
+	"\x1eapi/settings/v1/settings.proto\x12\x0fapi.settings.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\"V\n" +
+	"\rPublicSharing\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12+\n" +
+	"\x11publication_count\x18\x02 \x01(\x05R\x10publicationCount\"\x19\n" +
+	"\x17GetPublicSharingRequest\"O\n" +
+	"\x1aUpdatePublicSharingRequest\x12%\n" +
+	"\aenabled\x18\x01 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x00R\aenabled\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabled\"\x9e\x01\n" +
 	"\x11AdmissionSettings\x12+\n" +
 	"\x11registration_mode\x18\x01 \x01(\tR\x10registrationMode\x12)\n" +
 	"\x10approved_domains\x18\x02 \x03(\tR\x0fapprovedDomains\x121\n" +
@@ -242,10 +384,12 @@ const file_api_settings_v1_settings_proto_rawDesc = "" +
 	"\x11registration_mode\x18\x01 \x01(\tB.\xbaH+r)R\x0finvitation_onlyR\x04openR\x10approved_domainsR\x10registrationMode\x12P\n" +
 	"\x10approved_domains\x18\x02 \x01(\v2\x1d.api.settings.v1.EmailDomainsB\x06\xbaH\x03\xc8\x01\x01R\x0fapprovedDomains\x12>\n" +
 	"\x15local_sign_in_enabled\x18\x03 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x00R\x12localSignInEnabled\x88\x01\x01B\x18\n" +
-	"\x16_local_sign_in_enabled2\xe0\x02\n" +
+	"\x16_local_sign_in_enabled2\xa1\x05\n" +
 	"\x0fSettingsService\x12\x9f\x01\n" +
 	"\x14GetAdmissionSettings\x12,.api.settings.v1.GetAdmissionSettingsRequest\x1a\".api.settings.v1.AdmissionSettings\"5\xca\xf3\x18\x0f\x1a\rsettings:read\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/settings/admission\x12\xaa\x01\n" +
-	"\x17UpdateAdmissionSettings\x12/.api.settings.v1.UpdateAdmissionSettingsRequest\x1a\".api.settings.v1.AdmissionSettings\":\xca\xf3\x18\x11\x1a\x0fsettings:update\x82\xd3\xe4\x93\x02\x1f:\x01*\x1a\x1a/api/v1/settings/admissionB\x1cZ\x1aapi/settings/v1;settingsv1b\x06proto3"
+	"\x17UpdateAdmissionSettings\x12/.api.settings.v1.UpdateAdmissionSettingsRequest\x1a\".api.settings.v1.AdmissionSettings\":\xca\xf3\x18\x11\x1a\x0fsettings:update\x82\xd3\xe4\x93\x02\x1f:\x01*\x1a\x1a/api/v1/settings/admission\x12\x98\x01\n" +
+	"\x10GetPublicSharing\x12(.api.settings.v1.GetPublicSharingRequest\x1a\x1e.api.settings.v1.PublicSharing\":\xca\xf3\x18\x0f\x1a\rsettings:read\x82\xd3\xe4\x93\x02!\x12\x1f/api/v1/settings/public-sharing\x12\xa3\x01\n" +
+	"\x13UpdatePublicSharing\x12+.api.settings.v1.UpdatePublicSharingRequest\x1a\x1e.api.settings.v1.PublicSharing\"?\xca\xf3\x18\x11\x1a\x0fsettings:update\x82\xd3\xe4\x93\x02$:\x01*\x1a\x1f/api/v1/settings/public-sharingB\x1cZ\x1aapi/settings/v1;settingsv1b\x06proto3"
 
 var (
 	file_api_settings_v1_settings_proto_rawDescOnce sync.Once
@@ -259,21 +403,28 @@ func file_api_settings_v1_settings_proto_rawDescGZIP() []byte {
 	return file_api_settings_v1_settings_proto_rawDescData
 }
 
-var file_api_settings_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_api_settings_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_api_settings_v1_settings_proto_goTypes = []any{
-	(*AdmissionSettings)(nil),              // 0: api.settings.v1.AdmissionSettings
-	(*EmailDomains)(nil),                   // 1: api.settings.v1.EmailDomains
-	(*GetAdmissionSettingsRequest)(nil),    // 2: api.settings.v1.GetAdmissionSettingsRequest
-	(*UpdateAdmissionSettingsRequest)(nil), // 3: api.settings.v1.UpdateAdmissionSettingsRequest
+	(*PublicSharing)(nil),                  // 0: api.settings.v1.PublicSharing
+	(*GetPublicSharingRequest)(nil),        // 1: api.settings.v1.GetPublicSharingRequest
+	(*UpdatePublicSharingRequest)(nil),     // 2: api.settings.v1.UpdatePublicSharingRequest
+	(*AdmissionSettings)(nil),              // 3: api.settings.v1.AdmissionSettings
+	(*EmailDomains)(nil),                   // 4: api.settings.v1.EmailDomains
+	(*GetAdmissionSettingsRequest)(nil),    // 5: api.settings.v1.GetAdmissionSettingsRequest
+	(*UpdateAdmissionSettingsRequest)(nil), // 6: api.settings.v1.UpdateAdmissionSettingsRequest
 }
 var file_api_settings_v1_settings_proto_depIdxs = []int32{
-	1, // 0: api.settings.v1.UpdateAdmissionSettingsRequest.approved_domains:type_name -> api.settings.v1.EmailDomains
-	2, // 1: api.settings.v1.SettingsService.GetAdmissionSettings:input_type -> api.settings.v1.GetAdmissionSettingsRequest
-	3, // 2: api.settings.v1.SettingsService.UpdateAdmissionSettings:input_type -> api.settings.v1.UpdateAdmissionSettingsRequest
-	0, // 3: api.settings.v1.SettingsService.GetAdmissionSettings:output_type -> api.settings.v1.AdmissionSettings
-	0, // 4: api.settings.v1.SettingsService.UpdateAdmissionSettings:output_type -> api.settings.v1.AdmissionSettings
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
+	4, // 0: api.settings.v1.UpdateAdmissionSettingsRequest.approved_domains:type_name -> api.settings.v1.EmailDomains
+	5, // 1: api.settings.v1.SettingsService.GetAdmissionSettings:input_type -> api.settings.v1.GetAdmissionSettingsRequest
+	6, // 2: api.settings.v1.SettingsService.UpdateAdmissionSettings:input_type -> api.settings.v1.UpdateAdmissionSettingsRequest
+	1, // 3: api.settings.v1.SettingsService.GetPublicSharing:input_type -> api.settings.v1.GetPublicSharingRequest
+	2, // 4: api.settings.v1.SettingsService.UpdatePublicSharing:input_type -> api.settings.v1.UpdatePublicSharingRequest
+	3, // 5: api.settings.v1.SettingsService.GetAdmissionSettings:output_type -> api.settings.v1.AdmissionSettings
+	3, // 6: api.settings.v1.SettingsService.UpdateAdmissionSettings:output_type -> api.settings.v1.AdmissionSettings
+	0, // 7: api.settings.v1.SettingsService.GetPublicSharing:output_type -> api.settings.v1.PublicSharing
+	0, // 8: api.settings.v1.SettingsService.UpdatePublicSharing:output_type -> api.settings.v1.PublicSharing
+	5, // [5:9] is the sub-list for method output_type
+	1, // [1:5] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -284,14 +435,15 @@ func file_api_settings_v1_settings_proto_init() {
 	if File_api_settings_v1_settings_proto != nil {
 		return
 	}
-	file_api_settings_v1_settings_proto_msgTypes[3].OneofWrappers = []any{}
+	file_api_settings_v1_settings_proto_msgTypes[2].OneofWrappers = []any{}
+	file_api_settings_v1_settings_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_settings_v1_settings_proto_rawDesc), len(file_api_settings_v1_settings_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

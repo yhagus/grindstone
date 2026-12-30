@@ -20,7 +20,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `DOCS_ENABLED` | on outside production | Serve `/docs` and `/openapi.json` |
 | `REQUEST_TIMEOUT` | `10s` | Deadline of each HTTP and gRPC request; the throttle's Redis call gets a quarter of it |
 | `JWT_SECRET` | required secret | Signs access tokens; 32 random bytes or more |
-| `OUTBOX_ENCRYPTION_KEY` | required secret | Encrypts pending events; 32 random bytes as hex, kept across restarts |
+| `OUTBOX_ENCRYPTION_KEY` | required secret | Encrypts pending events and what [public views](api.md#public-views) hand to readers for the next page; 32 random bytes as hex, kept across restarts |
 | `DB_ADDR` | `127.0.0.1:5432` | Database host:port |
 | `DB_USER` | `starter` | Database user |
 | `DB_NAME` | `starter` | Database name |
@@ -45,10 +45,14 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `AUTH_THROTTLE_LOGIN` | `10/1m` | Logins per IP |
 | `AUTH_THROTTLE_MAIL` | `3/15m` | Forgot-password and resend-verification requests per IP |
 | `AUTH_THROTTLE_RESET` | `10/15m` | Password resets per IP |
+| `PUBLIC_THROTTLE_READ` | `120/1m` | [Public pages](api.md#public-pages) that an IP without an account reads, and separately the files on them, the pages of [public views](api.md#public-views) and the [public intake forms](api.md#public-intake-forms). Without Redis they answer 503, and so does whatever people without an account send. People behind one address share it, so raise it when many read there |
+| `PUBLIC_THROTTLE_SUBMIT` | `20/10m` | Requests through [public intake forms](api.md#public-intake-forms) that an IP without an account sends, and separately those with files that it finishes. Refused ones count |
+| `PUBLIC_THROTTLE_UPLOAD` | `60/10m` | Files for these requests that an IP reserves room for, and separately those that it confirms. A request can have 10 |
+| `PUBLIC_THROTTLE_FORM` | `300/1h` | Requests without an account that one form takes from everybody together, whatever their IP. It counts what PostgreSQL holds, not Redis |
 | `WORKER_CONCURRENCY` | `10` | Background jobs a worker process runs at once, 1–1000 |
 | `OUTBOX_DISPATCH_INTERVAL` | `1s` | How often pending events are handed to Redis, 1s–1h |
 | `TRASH_CLEANUP_INTERVAL` | `1h` | How often expired deletions are looked for, 1s–24h |
-| `REMINDER_DISPATCH_INTERVAL` | `1s` | How often [reminders](api.md#reminders) that are due are looked for, 1s–1h |
+| `REMINDER_DISPATCH_INTERVAL` | `1s` | How often [reminders](api.md#reminders) that are due and [intake requests](api.md#triage) whose snooze is over are looked for, 1s–1h |
 | `RECURRENCE_DISPATCH_INTERVAL` | `1s` | How often [recurring work items](api.md#recurring-work-items) that are due are looked for, 1s–1h |
 | `NOTIFICATION_INTERVAL` | `1m` | How often [due dates](api.md#approaching-due-dates) and [digests](api.md#notification-settings) are looked for, 1s–1h |
 | `TIMESHEET_EXPORT_TTL` | `7d` | How long the file of a [timesheet](api.md#timesheets) stays |
@@ -384,7 +388,8 @@ With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for w
 | What | Goes when | Its room in the quota |
 | --- | --- | --- |
 | An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
-| A confirmed file that no work item, page or page template has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
+| An [intake request](api.md#intake) that its author, with or [without an account](api.md#public-intake-forms), did not submit | 24 hours after it was made. Its files follow in the next round | Free once the bytes are gone |
+| A confirmed file that no work item, page, page template or intake request has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
 | The file of a [timesheet export](api.md#timesheets) that expired | In the next round | It took none |
 | An object below `exports/` that no record names, such as the file of somebody who left | It is older than 90 seconds | It took none |
 | An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` and than twice `REQUEST_TIMEOUT` | It took none |
@@ -399,7 +404,7 @@ does not answer, the record and its room stay as they are and the next round tri
   does not name them. Objects outside `uploads/`, `files/` and `exports/` are left alone.
 - Files that an older copy of the database does not name are lost once a worker runs with it. Stop the workers while you
   restore a backup, and start them when the database and the bucket belong together again. The same holds after a rollback
-  of a migration that added attachments, those of pages included.
+  of a migration that added attachments, those of pages and intake requests included.
 
 ### Redis and queued work
 
@@ -512,7 +517,7 @@ stays down, add the address it scrapes from to METRICS_ALLOWED_NETWORKS.
 
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, timesheet exportpage template, shared saved view, automation rule, relationship kind, label, custom field, workflow, Trash and admission settings change are recorded with their outcome. Each event is a log
+role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, timesheet exportpage template, shared saved view, automation rule, relationship kind, label, custom field, workflow, Trash, admission settings and public sharing change are recorded with their outcome. Each event is a log
 line with the message `audit` and a row in `audit_events` (a collection in
 MongoDB) holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
@@ -521,9 +526,9 @@ changed field names and approved domains, never passwords, tokens or links. Chan
 members and invitations of a workspace, such as `workspace.member_remove` and
 `workspace.invitation_accept`, have the workspace as their target. So do those of
 projects, folders and lists, such as `project.update` and `folder.move`, whose details name the
-project as `project_id`, the others as `folder_id` and `list_id`, of pages, such as `page.share` with a `page_id` and without the title, of refused files of pages as `page.attach`, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, of their approval requests, such as `approval.decide` with a `request_id`, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
-`status_category.update` with a `category_id`, of work item types, priorities and labels, such as
-`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of recurring work items, such as `recurring_work_item.pause` with a `schedule_id`, of exported timesheets, `timesheet.export` with an `export_id`, the `format` and the period, of saved views, such as `saved_view.update` with a `view_id`, of automation rules, such as `automation_rule.exclude` with a `rule_id` and the place, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
+project as `project_id`, the others as `folder_id` and `list_id`, of pages, such as `page.share` with a `page_id` and without the title, of refused files of pages as `page.attach`, `page.publish` and `page.withdraw` without the token of the link, a deletion as `deletion_id` and a deleted work item as `item_id`, of refused changes of work items, such as `work_item.update` with an `item_id`, the keys of the `fields` and the `from_status_id` and `to_status_id` of a transition, or with the `item_ids` that were forbidden in a change of several, and of their relationships and parents, such as `work_item.link` with an `other_item_id`, of their files, `work_item.attach` with an `attachment_id` except for a reservation, of their comments, such as `comment.pin` with a `comment_id` and `comment.convert` with a `list_id` as well, of their approval requests, such as `approval.decide` with a `request_id`, and `work_item.change_parent` with a `parent_id`, of their archiving, and of their moves, `work_item.move` with a `list_id` and `item_ids`, of status categories, such as
+`status_category.update` with a `category_id`, of triage statuses, such as `triage_status.update` with a `status_id`, of decisions about intake requests, `intake_request.triage` with a `request_id` and the `status`, `intake_request.accept` with the `item_id` and the keys of the custom fields whose answers the reviewer left out as `left_out_fields`, `intake_request.reply` without the text and `intake_request.wake` without an actor for a snooze that is over, of requests without an account, `intake_request.create` and `intake_request.submit` with `anonymous` and without an actor, and only when they succeed, of work item types, priorities and labels, such as
+`work_item_type.update` with a `type_id`, of estimation scales, such as `estimation_scale.update` with a `scale_id`, of cycles, such as `cycle.close` with a `cycle_id` and the `destination_id` if there is one, of modules, such as `module.archive` with a `module_id`, and of refused changes of the work items in both, such as `cycle.add_items` with `item_ids`, of templates, such as `work_item_template.update` with a `template_id`, of recurring work items, such as `recurring_work_item.pause` with a `schedule_id`, of exported timesheets, `timesheet.export` with an `export_id`, the `format` and the period, of saved views, such as `saved_view.update` with a `view_id`, `saved_view.publish` and `saved_view.withdraw` without the token of the link, of intake forms, `intake_form.publish` and `intake_form.withdraw` in the same way, of automation rules, such as `automation_rule.exclude` with a `rule_id` and the place, of kinds of relationships, such as `relationship_kind.update` with a `kind_id`, of custom fields, such as `custom_field.update` with a `field_id`, and of workflows, such as `workflow.update` with a `workflow_id` and
 `workflow_status.update` with a `status_id` as well. The cleanup
 records each deletion that expired as `trash.expire`, without an actor. The workspace is also the target of
 `workspace.transfer_ownership`, whose details name both parties as

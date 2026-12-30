@@ -69,6 +69,80 @@ openapiOptions:
           Replaces all admission settings. Fails with 409 REGISTRATION_MODE_UNAVAILABLE when the
           mail configuration does not support the mode, and 409 SIGN_IN_PROVIDER_REQUIRED when no
           active Administrator could sign in without a password. Sessions stay when local sign-in ends.
+    - method: api.settings.v1.SettingsService.GetPublicSharing
+      option: {description: Whether anybody can read what members published without signing in. A new installation starts with it off.}
+    - method: api.settings.v1.SettingsService.UpdatePublicSharing
+      option:
+        description: >-
+          Turns public sharing on or off for the whole installation. Off closes every public link at once, for the next request.
+          On publishes nothing by itself, but the links that members did not withdraw work again: publicationCount tells how many.
+    - method: api.public.v1.PublicPageService.ReadPublicPage
+      option:
+        security: *public
+        description: >-
+          Shows a published page to whoever has the token of its link: the title, the present content and the files in it. It names nothing
+          around the page and no person. In the content, only the files that the reader can download have an ID; mentions, pages, work items
+          and other files have none and are not available. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn or
+          deleted page, one that the installation or its audience closes, and while public sharing is off. Replies are never stored.
+    - method: api.public.v1.PublicPageService.CreatePublicPageDownloadLink
+      option:
+        security: *public
+        description: >-
+          Answers with a link for the bytes of a file that the published page shows now, under its name. The link takes requests for 60
+          seconds at most, and a transfer that started by then may finish, also after the page is withdrawn. Answers 404 NOT_FOUND for
+          any other file and as the reading of the page does, and fails with 503 SERVICE_UNAVAILABLE without object storage, while
+          that does not answer and when it lacks the bytes.
+    - method: api.public.v1.PublicIntakeService.ReadPublicIntakeForm
+      option:
+        security: *public
+        description: >-
+          Shows a published intake form to whoever has the token of its link: its name, its description, the questions that it asks now and
+          whether requests have files. It names neither the project nor the list for which requests are meant, nor the custom fields behind the
+          questions. Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn or closed form, one that takes no requests, and while public
+          sharing is off. Replies are never stored.
+    - method: api.public.v1.PublicIntakeService.SubmitPublicIntakeForm
+      option:
+        security: *public
+        description: >-
+          Makes an anonymous request through the form. Its answer is a receipt: nothing leads to the request afterwards. A second call with the
+          requestKey changes nothing and answers with the receipt of the first request, whatever else it says. With withAttachments the request waits, and
+          draftToken is the secret with which the files are sent and the request is finished; after 24 hours without that it is deleted. Answers 404 NOT_FOUND as the reading does,
+          also when the link closed after the form was read, and stores nothing then. Fails with 400 VALIDATION_FAILED on
+          answers.<question ID> and withAttachments as a request of a member does, with 409 INTAKE_ATTACHMENT_REQUIRED without withAttachments for a form that requires a file,
+          with 503 SERVICE_UNAVAILABLE for files without object storage, and with 429 RATE_LIMITED when the address or the form
+          took too many requests. A body can have 1 MiB, and a larger one fails with 400 BAD_REQUEST.
+    - method: api.public.v1.PublicIntakeService.CreatePublicIntakeUpload
+      option:
+        security: *public
+        description: >-
+          Reserves room for a file of the request with the draftToken, and answers with a link that takes its bytes from the browser in one PUT request. Then
+          confirm the upload. A request has 10 files at most, with those on their way. Answers 404 NOT_FOUND as the reading does, for an unknown draftToken and once the request is
+          submitted. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE, with 409 ATTACHMENT_LIMIT, with 409 ATTACHMENT_QUOTA_EXCEEDED also when anonymous
+          requests fill a quarter of the storage of the workspace, and with 503 SERVICE_UNAVAILABLE without object storage.
+    - method: api.public.v1.PublicIntakeService.ConfirmPublicIntakeUpload
+      option:
+        security: *public
+        description: >-
+          Completes an upload, after which the file belongs to the request. A repetition answers the same. Nobody without an account can read the file again. Answers 404
+          NOT_FOUND as the upload does, and for an id that is not of the request. Fails with 409 ATTACHMENT_NOT_UPLOADED, ATTACHMENT_MISMATCH or
+          ATTACHMENT_EXPIRED, and with 503 SERVICE_UNAVAILABLE without object storage and while that does not answer.
+    - method: api.public.v1.PublicIntakeService.FinishPublicIntakeRequest
+      option:
+        security: *public
+        description: >-
+          Submits a request that waited for its files, with those that are confirmed, and spends its draftToken. A repetition with the
+          requestKey answers the same. Answers 404 NOT_FOUND as the reading does and for a draftToken that is not of the request, and fails with 409 INTAKE_ATTACHMENT_REQUIRED while a form
+          that requires a file has none.
+    - method: api.public.v1.PublicViewService.ReadPublicView
+      option:
+        security: *public
+        description: >-
+          Shows a published board or other saved view to whoever has the token of its link: its name and layout, the fields that it shows as far as
+          they can be public, and its work items in their groups with their numbers. It names no person, no project and no work item that is
+          hidden below the place of the view, and none of them counts. Without group it answers with the start of each of the first 50 groups, or with the first
+          page of a view without groups. A nextCursor leads to the next page, together with the value of the group that it came from. There is nothing else to ask for: the view decides.
+          Answers 404 NOT_FOUND alike for a token that nobody issued, a withdrawn, deleted or closed view, while public sharing is off,
+          and for a group or cursor that the view does not have now. Replies are never stored.
     - method: api.storage.v1.StorageService.GetDiagnostics
       option:
         description: >-
@@ -255,7 +329,9 @@ openapiOptions:
       option:
         description: >-
           Returns the project with a current or former identifier, in any case. Compare its identifier to
-          recognize a former one. Answers 404 NOT_FOUND as the project itself does.
+          recognize a former one. Whoever does not reach the project but may use its intake gets it with isLimited: its name,
+          identifier, icon, visibility and dates, and of its features and permissions only those of intake. Answers 404 NOT_FOUND
+          to anybody else.
     - method: api.workspace.v1.ProjectService.UpdateProject
       option:
         description: >-
@@ -385,6 +461,22 @@ openapiOptions:
           Deletes a category. Needs workflow.manage. Fails with 409 STATUS_CATEGORY_IN_USE while a status of any workflow
           is in it.
         responses: *empty
+    - method: api.workspace.v1.TriageStatusService.ListTriageStatuses
+      option:
+        description: >-
+          Lists the seven triage statuses of a workspace in their order. There is one of each kind, and the kind alone says what a
+          status means. Answers 404 NOT_FOUND to anyone who is not a member.
+    - method: api.workspace.v1.TriageStatusService.UpdateTriageStatus
+      option:
+        description: >-
+          Changes the given fields. Needs intake.manage in the whole workspace. Fails with 409 TRIAGE_STATUS_CHANGED when the
+          status changed after the edit started, and with 409 TRIAGE_STATUS_NAME_TAKEN.
+    - method: api.workspace.v1.TriageStatusService.ArrangeTriageStatuses
+      option:
+        description: >-
+          Gives the statuses another order, which leaves their updatedAt as it is. Needs intake.manage in the whole workspace.
+          Fails with 409 TRIAGE_STATUS_CHANGED unless expectedIds is their order now, and with 400 VALIDATION_FAILED on ids unless
+          it names every status once.
     - method: api.workspace.v1.WorkItemTypeService.ListWorkItemTypes
       option:
         description: >-
@@ -1226,7 +1318,9 @@ openapiOptions:
           list.update at its place. The view stays that of its owner. When somebody else makes it personal, only the owner finds
           it after that. What cannot be used in the definition may stay as it is or go, while anything new or changed is checked as for a creation.
           Fails with 409 SAVED_VIEW_CHANGED when the view changed after the edit started, with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED
-          on visibility to make a view personal whose owner left the workspace, or to share one in My Work.
+          on visibility to make a view personal whose owner left the workspace, or to share one in My Work. The public link of a view goes on after a
+          change of its layout or definition by somebody who may publish it, and is closed after one by anybody else until the view is
+          as it was or published again. To make a view personal withdraws it.
     - method: api.workspace.v1.SavedViewService.DuplicateSavedView
       option:
         description: >-
@@ -1239,6 +1333,22 @@ openapiOptions:
         description: Deletes a view for everybody. Needs what a change of the view does, and fails with 409 PROJECT_ARCHIVED.
         responses:
           "204": {description: The view was deleted.}
+    - method: api.workspace.v1.SavedViewService.PublishSavedView
+      option:
+        description: >-
+          Lets everybody who has the link read the work items of the view, with the fields that it shows as far as they can be public. Needs view.publish at the place
+          of the view, the right to change the view, and the right to view all that readers get, also below the place. A view that is open already keeps its
+          link, and one whose link was closed gets a new one. Fails with 409 SAVED_VIEW_NOT_PUBLISHABLE while publicationProblems has
+          any position, with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.SavedViewService.WithdrawSavedView
+      option:
+        description: >-
+          Ends the link for good. Publishing the view again makes another one. Works also while public sharing is off and in an archived
+          project, and changes nothing for a view that is not published. Needs view.publish at the place of the view, or the right to change the view.
+    - method: api.workspace.v1.SavedViewService.ListSavedViewPublications
+      option:
+        description: >-
+          Lists who published and withdrew the view and when, the latest first. Answers 404 NOT_FOUND for a view that the caller does not find.
     - method: api.workspace.v1.AutomationService.ListAutomationRules
       option:
         description: >-
@@ -1637,6 +1747,24 @@ openapiOptions:
         produces: [text/markdown; charset=utf-8, application/pdf]
         responses:
           "200": {description: The file., schema: {jsonSchema: {type: [STRING], format: binary}}}
+    - method: api.workspace.v1.PageService.PublishPage
+      option:
+        description: >-
+          Lets everybody who has the link read the page, its title and the files in it, without what is above, beside or below it. Needs
+          page.view and page.publish. Where a private or restricted page decides who may open it, only the owner of that page can. A page that is
+          open already keeps its link, and one whose link a changed audience closed gets a new one. Fails with 409
+          PUBLIC_SHARING_DISABLED while the installation has public sharing off, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.PageService.WithdrawPage
+      option:
+        description: >-
+          Ends the link for good. Publishing the page again makes another one. Works also while public sharing is off and in an archived
+          project, and changes nothing for a page that is not published. Needs page.view and page.publish, or to be the owner of the page
+          or of the private or restricted page that decides who may open it.
+    - method: api.workspace.v1.PageService.ListPagePublications
+      option:
+        description: >-
+          Lists who published and withdrew the page and when, the latest first. Needs page.view. Answers 404 NOT_FOUND for a page that the
+          caller may not view.
     - method: api.workspace.v1.PageAttachmentService.ListPageAttachments
       option:
         description: >-
@@ -1682,6 +1810,172 @@ openapiOptions:
           Answers with a link for the bytes of a completed file, under its name. The link takes requests for 60 seconds at most,
           and a transfer that started by then may finish. Needs page.view now. Answers 404 NOT_FOUND for a file that is not
           complete or belongs to another page, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not
+          answer and when it lacks the bytes.
+    - method: api.workspace.v1.IntakeFormService.ListIntakeForms
+      option:
+        description: >-
+          Lists the intake forms of a project by name, without the archived ones unless archived asks for them alone. Needs
+          intake.submit, intake.view or intake.manage in the project. Somebody with intake.submit alone gets only the open forms, and
+          the questions that these ask now. Answers 403 AUTH_FORBIDDEN without a permission, and 404 NOT_FOUND to anyone who has nothing to do with the project.
+    - method: api.workspace.v1.IntakeFormService.CreateIntakeForm
+      option:
+        description: >-
+          Adds a form. Needs intake.manage in the project. Fails with 409 PROJECT_ARCHIVED, and with 400 VALIDATION_FAILED on listId
+          for anything but a list of the project that the caller reaches, on questions.N.type for a question that has both a type and a
+          field or neither, on questions.N.fieldId for a custom field that the list lacks, that the caller may not view, that another question
+          has or that refers to people or work items, on questions.N.config for options or limits that do not fit the type, on
+          questions.N.defaultValue for a value that the question cannot take, and on name when the project has 200 forms that are
+          not archived.
+        responses:
+          "201": {description: The form was added., schema: {jsonSchema: {ref: .api.workspace.v1.IntakeFormView}}}
+    - method: api.workspace.v1.IntakeFormService.GetIntakeForm
+      option:
+        description: Shows one form with the permissions of the list, also one that is archived or takes no requests.
+    - method: api.workspace.v1.IntakeFormService.UpdateIntakeForm
+      option:
+        description: >-
+          Changes the given fields of a form. questions replaces the whole list, where a question with the id of a former one keeps it.
+          Requests that were made stay as they are. Needs intake.manage in the project. Fails with 409 INTAKE_FORM_ARCHIVED, with 409
+          INTAKE_FORM_CHANGED when the form changed after the edit started, on questions.N.fieldId also when another list lacks
+          the field of a question that stays, and otherwise as the creation does.
+    - method: api.workspace.v1.IntakeFormService.ArchiveIntakeForm
+      option:
+        description: >-
+          Closes the form. It and its requests stay readable, and every change of it fails with 409 INTAKE_FORM_ARCHIVED until it is
+          unarchived. Needs intake.manage in the project. Fails with 409 INTAKE_FORM_CHANGED when the form changed after the edit
+          started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.IntakeFormService.UnarchiveIntakeForm
+      option:
+        description: >-
+          Lets the form take requests again. One that is not archived stays as it is. Needs intake.manage in the project. Fails with
+          409 INTAKE_FORM_CHANGED when the form changed after the edit started, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.IntakeFormService.PublishIntakeForm
+      option:
+        description: >-
+          Lets everybody who has the link read the form and send requests through it without an account. Needs intake.publish in the project, besides
+          one of intake.submit, intake.view and intake.manage. A form that is open already keeps its link, and one whose link was closed gets
+          a new one. Fails with 409 PROJECT_ARCHIVED, INTAKE_FORM_ARCHIVED or INTAKE_DESTINATION_UNAVAILABLE for a form that takes no requests, and
+          with 409 PUBLIC_SHARING_DISABLED while the installation has public sharing off.
+    - method: api.workspace.v1.IntakeFormService.WithdrawIntakeForm
+      option:
+        description: >-
+          Ends the link for good. Publishing the form again makes another one. The requests that came through it stay, and members go on using the form. Works also while
+          public sharing is off and for an archived form or project, and changes nothing for a form that is not published. Needs intake.publish or intake.manage in the project.
+    - method: api.workspace.v1.IntakeFormService.ListIntakeFormPublications
+      option:
+        description: Lists who published and withdrew the form and when, the latest first. Needs what reading the form needs.
+    - method: api.workspace.v1.IntakeRequestService.CreateIntakeRequest
+      option:
+        description: >-
+          Makes a request through a form. It creates no work item. Needs intake.submit in the project. A question that answers leaves out
+          gets its default, and null is no answer. A second call of the same person with the requestKey changes nothing and answers with the first
+          request, whatever else it says. With withAttachments the request waits: its author alone sees it, sends the files and then calls
+          submit, and after 24 hours without that it is deleted. Fails with 400 VALIDATION_FAILED on answers.<question ID> for a
+          required question without an answer, an answer that the question cannot take and a question that the form does not ask, and
+          on withAttachments for a form without files, with 409 INTAKE_ATTACHMENT_REQUIRED without withAttachments for a form that
+          requires a file, with 409 INTAKE_FORM_ARCHIVED, INTAKE_DESTINATION_UNAVAILABLE or PROJECT_ARCHIVED, and with 503
+          SERVICE_UNAVAILABLE for files without object storage.
+        responses:
+          "201": {description: The request was made., schema: {jsonSchema: {ref: .api.workspace.v1.IntakeRequestView}}}
+    - method: api.workspace.v1.IntakeRequestService.SubmitIntakeRequest
+      option:
+        description: >-
+          Hands a request over for review with its confirmed files. Nobody can add another one afterwards. A submitted request stays as
+          it is and is the answer again. Needs intake.submit, and answers 404 NOT_FOUND for the request of somebody else. Fails with
+          409 INTAKE_ATTACHMENT_REQUIRED while a form that requires a file has none, and with 409 INTAKE_FORM_ARCHIVED,
+          INTAKE_DESTINATION_UNAVAILABLE or PROJECT_ARCHIVED.
+    - method: api.workspace.v1.IntakeRequestService.ListIntakeRequests
+      option:
+        description: >-
+          Lists the submitted requests of a project, the newest first and without their answers. Needs intake.view in the project, or
+          no permission with mine for the requests of the caller, and with unsubmitted for those of them that still wait for their files. Answers 403 AUTH_FORBIDDEN without the permission, and 404 NOT_FOUND
+          to anyone who has nothing to do with the project.
+    - method: api.workspace.v1.IntakeRequestService.GetIntakeRequest
+      option:
+        description: >-
+          Shows a request with the questions as they were asked. Needs intake.view in its project, except for its author. Answers 404
+          NOT_FOUND to everybody else, and to everybody but the author until it is submitted.
+    - method: api.workspace.v1.IntakeReviewService.TriageIntakeRequest
+      option:
+        description: >-
+          Gives a submitted request another status. submitted, under_review and needs_information lead to each other and to
+          snoozed, duplicate and rejected, and each of these three only back to under_review. An accepted request stays as it is.
+          nextStatuses of the request says what is possible now. needs_information takes the message as a question to the author,
+          which joins the discussion. Needs intake.triage in the project. Fails with 400 VALIDATION_FAILED on message without the
+          question or the reason of a rejection, on snoozedUntil, on duplicateRequestId for a request that the caller may not read
+          and on duplicateItemId for a work item that they may not view, with 409 INTAKE_REQUEST_CHANGED when the status changed
+          after the caller saw the request, with 409 INTAKE_TRANSITION_NOT_ALLOWED, with 409 INTAKE_DUPLICATE_CYCLE for the request
+          itself and one that repeats it, and with 409 PROJECT_ARCHIVED.
+    - method: api.workspace.v1.IntakeReviewService.AcceptIntakeRequest
+      option:
+        description: >-
+          Creates one work item from the request and marks the request as accepted, or does neither. The title, the list and the
+          answers for custom fields are those of the request unless the call names others, and the request keeps its own. An accepted
+          request never gets another work item: a repeated or competing call answers with the request and isCreated false. Needs
+          intake.triage in the project, work_item.create in the list and work_item.edit_field for each value. Fails with 409
+          INTAKE_REQUEST_CHANGED, with 409 INTAKE_TRANSITION_NOT_ALLOWED for a request that is snoozed, a duplicate or rejected,
+          with 409 INTAKE_DESTINATION_UNAVAILABLE when the destination is gone or the caller may not create work items there, with
+          400 VALIDATION_FAILED on listId for the same about a list that the call names, on statusId for a status in which no work
+          can start and on customFields.<key> for a value that is missing, that the field cannot hold or that the caller may not
+          set, with 409 LIST_WITHOUT_WORKFLOW and with 409 PROJECT_ARCHIVED. The request stays as it was then.
+    - method: api.workspace.v1.IntakeReviewService.ListIntakeMessages
+      option:
+        description: >-
+          Lists the discussion of a submitted request, the oldest message first, to whoever may read the request.
+    - method: api.workspace.v1.IntakeReviewService.CreateIntakeMessage
+      option:
+        description: >-
+          Adds a message to the discussion of a submitted request, whatever its status. Needs intake.triage in the project, except
+          for the author of the request. A message of the author while the request needs information is the answer and puts it under
+          review again. Nobody changes or deletes a message. Fails with 409 PROJECT_ARCHIVED.
+        responses:
+          "201": {description: The message was added., schema: {jsonSchema: {ref: .api.workspace.v1.IntakeMessageView}}}
+    - method: api.workspace.v1.IntakeReviewService.ListIntakeHistory
+      option:
+        description: >-
+          Lists the changes of the status since the submission, the newest first, to whoever may read the request. It says nothing
+          about the work item of an accepted request, which has a history of its own.
+    - method: api.workspace.v1.IntakeAttachmentService.ListIntakeAttachments
+      option:
+        description: >-
+          Lists the completed files of an intake request, the newest first, to whoever may read the request. limits tell what the next
+          upload has to respect, and are absent unless canAdd is true and the installation has object storage.
+    - method: api.workspace.v1.IntakeAttachmentService.CreateIntakeAttachment
+      option:
+        description: >-
+          Reserves room for one file and answers with a link for it. Send the bytes there in a PUT request with the headers, and then
+          confirm the attachment. Only the author of the request can, with intake.submit, until they submit it and if its form asked for files.
+          Otherwise it answers 403 AUTH_FORBIDDEN. Fails with 400 ATTACHMENT_TYPE_NOT_ALLOWED or ATTACHMENT_TOO_LARGE for a file that
+          the limits rule out, with 409 ATTACHMENT_LIMIT when the request has 200 files, with 409 ATTACHMENT_QUOTA_EXCEEDED when the
+          workspace has no room, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without object storage.
+        responses:
+          "201": {description: The room was reserved., schema: {jsonSchema: {ref: .api.workspace.v1.AttachmentUpload}}}
+    - method: api.workspace.v1.IntakeAttachmentService.ConfirmIntakeAttachment
+      option:
+        description: >-
+          Completes an upload after checking what arrived. A second confirmation answers with the same file and changes nothing. Needs
+          what the reservation needs. Fails with 409 ATTACHMENT_NOT_UPLOADED while the file is not there, with 409 ATTACHMENT_MISMATCH
+          for another size or type, which ends the reservation, with 409 ATTACHMENT_EXPIRED after its end, with 409 PROJECT_ARCHIVED,
+          and with 503 SERVICE_UNAVAILABLE when the object storage does not answer.
+    - method: api.workspace.v1.IntakeAttachmentService.RenewIntakeUploadLink
+      option:
+        description: >-
+          Answers with another link for an upload that is not complete, to try a transfer again. The reservation still ends at
+          expiresAt. Needs what the reservation needs. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, with 409
+          ATTACHMENT_EXPIRED after the end of the reservation, with 409 PROJECT_ARCHIVED, and with 503 SERVICE_UNAVAILABLE without
+          object storage.
+    - method: api.workspace.v1.IntakeAttachmentService.CancelIntakeUpload
+      option:
+        description: >-
+          Ends an upload of the caller that is not complete, frees its room at once and removes what was sent. A repeated call changes
+          nothing. Fails with 409 ATTACHMENT_COMPLETE after the confirmation, and with 503 SERVICE_UNAVAILABLE without object storage.
+        responses: *empty
+    - method: api.workspace.v1.IntakeAttachmentService.CreateIntakeDownloadLink
+      option:
+        description: >-
+          Answers with a link for the bytes of a completed file, under its name, to whoever may read the request. The link takes requests
+          for 60 seconds at most, and a transfer that started by then may finish. Answers 404 NOT_FOUND for a file that is not
+          complete or belongs to another request, and fails with 503 SERVICE_UNAVAILABLE without object storage, while that does not
           answer and when it lacks the bytes.
     - method: api.workspace.v1.PageCommentService.ListPageCommentThreads
       option:
@@ -1936,7 +2230,9 @@ openapiOptions:
       option:
         description: >-
           Shows the projects, folders and lists of a workspace that the caller may see, archived projects included.
-          A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place.
+          A project or folder that only leads to one of them has pathOnly and gives no more than its ID, kind and place. A project
+          whose intake alone the caller may use has pathOnly too, and besides its name, identifier, icon, visibility and dates, and
+          of its features and permissions those of intake.
           The pages are beside the folders and lists, with an order of their own among those with the same parent. One that the
           caller may not view is left out, or has pathOnly when it leads to one that they may.
           Answers 404 NOT_FOUND to anyone who is not a member.
@@ -2184,6 +2480,62 @@ openapiOptions:
       option: {jsonSchema: {required: [type, id]}}
     - message: api.settings.v1.AdmissionSettings
       option: {jsonSchema: {required: [registrationMode, approvedDomains, localSignInEnabled]}}
+    - message: api.settings.v1.PublicSharing
+      option: {jsonSchema: {required: [enabled, publicationCount]}}
+    - message: api.settings.v1.UpdatePublicSharingRequest
+      option: {jsonSchema: {required: [enabled]}}
+    - message: api.public.v1.ReadPublicPageRequest
+      option: {jsonSchema: {required: [token]}}
+    - message: api.public.v1.ReadPublicPageResponse
+      option: {jsonSchema: {required: [title, content, attachments]}}
+    - message: api.public.v1.ReadPublicPageResponse.Attachment
+      option: {jsonSchema: {required: [id, name, contentType, sizeBytes]}}
+    - message: api.public.v1.CreatePublicPageDownloadLinkRequest
+      option: {jsonSchema: {required: [token, attachmentId]}}
+    - message: api.public.v1.CreatePublicPageDownloadLinkResponse
+      option: {jsonSchema: {required: [url, expiresAt]}}
+    - message: api.public.v1.ReadPublicIntakeFormRequest
+      option: {jsonSchema: {required: [token]}}
+    - message: api.public.v1.ReadPublicIntakeFormResponse
+      option: {jsonSchema: {required: [name, description, questions, attachments]}}
+    - message: api.public.v1.ReadPublicIntakeFormResponse.Question
+      option: {jsonSchema: {required: [id, type, label, help, isRequired, options, defaultValue]}}
+    - message: api.public.v1.ReadPublicIntakeFormResponse.Option
+      option: {jsonSchema: {required: [id, name, color]}}
+    - message: api.public.v1.ReadPublicIntakeFormResponse.FileLimits
+      option: {jsonSchema: {required: [maxFiles, maxFileBytes, allowedTypes]}}
+    - message: api.public.v1.SubmitPublicIntakeFormRequest
+      option: {jsonSchema: {required: [token, requestKey, title]}}
+    - message: api.public.v1.SubmitPublicIntakeFormResponse
+      option: {jsonSchema: {required: [isSubmitted]}}
+    - message: api.public.v1.CreatePublicIntakeUploadRequest
+      option: {jsonSchema: {required: [token, draftToken, name, contentType, sizeBytes]}}
+    - message: api.public.v1.CreatePublicIntakeUploadResponse
+      option: {jsonSchema: {required: [id, url, headers, linkExpiresAt, expiresAt]}}
+    - message: api.public.v1.ConfirmPublicIntakeUploadRequest
+      option: {jsonSchema: {required: [token, draftToken, id]}}
+    - message: api.public.v1.ConfirmPublicIntakeUploadResponse
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.public.v1.FinishPublicIntakeRequestRequest
+      option: {jsonSchema: {required: [token, requestKey, draftToken]}}
+    - message: api.public.v1.FinishPublicIntakeRequestResponse
+      option: {jsonSchema: {required: [isSubmitted]}}
+    - message: api.public.v1.ReadPublicViewRequest
+      option: {jsonSchema: {required: [token]}}
+    - message: api.public.v1.ReadPublicViewResponse
+      option: {jsonSchema: {required: [name, layout, columns, groupBy, options, total, groups, items]}}
+    - message: api.public.v1.ReadPublicViewResponse.Column
+      option: {jsonSchema: {required: [key, kind, isPercentage]}}
+    - message: api.public.v1.ReadPublicViewResponse.Options
+      option: {jsonSchema: {required: [columnWidths]}}
+    - message: api.public.v1.ReadPublicViewResponse.Choice
+      option: {jsonSchema: {required: [name]}}
+    - message: api.public.v1.ReadPublicViewResponse.Value
+      option: {jsonSchema: {required: [choices]}}
+    - message: api.public.v1.ReadPublicViewResponse.Item
+      option: {jsonSchema: {required: [title, values]}}
+    - message: api.public.v1.ReadPublicViewResponse.Group
+      option: {jsonSchema: {required: [value, count, items]}}
     - message: api.storage.v1.GetDiagnosticsResponse
       option: {jsonSchema: {required: [status, checkedAt, usage, workspaces]}}
     - message: api.storage.v1.GetDiagnosticsResponse.Files
@@ -2227,7 +2579,7 @@ openapiOptions:
     - message: api.workspace.v1.ProjectView
       option:
         jsonSchema:
-          required: [id, name, identifier, description, icon, visibility, leadId, defaultAssigneeId, timeZone, workflowId, features, permissions, createdAt, updatedAt, timeTracking]
+          required: [id, name, identifier, description, icon, visibility, leadId, defaultAssigneeId, timeZone, workflowId, features, permissions, createdAt, updatedAt, timeTracking, isLimited]
     - message: api.workspace.v1.ProjectView.Feature
       option: {jsonSchema: {required: [key, enabled, available]}}
     - message: api.workspace.v1.ListProjectsResponse
@@ -2328,6 +2680,68 @@ openapiOptions:
       option: {jsonSchema: {required: [updatedAt, allowsParallelCycles]}}
     - message: api.workspace.v1.WorkItemView.Cycle
       option: {jsonSchema: {required: [id, name, state]}}
+    - message: api.workspace.v1.IntakeFormView
+      option: {jsonSchema: {required: [id, name, description, questions, attachments, isOpen, createdAt, updatedAt, publication]}}
+    - message: api.workspace.v1.IntakeDestination
+      option: {jsonSchema: {required: [name]}}
+    - message: api.workspace.v1.IntakeQuestionView
+      option: {jsonSchema: {required: [id, type, config, label, help, isRequired, defaultValue, isAsked]}}
+    - message: api.workspace.v1.IntakeQuestion
+      option: {jsonSchema: {required: [label]}}
+    - message: api.workspace.v1.CreateIntakeFormRequest
+      option: {jsonSchema: {required: [name, listId]}}
+    - message: api.workspace.v1.UpdateIntakeFormRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ArchiveIntakeFormRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.UnarchiveIntakeFormRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.IntakeRequestSummary
+      option: {jsonSchema: {required: [id, projectId, title, form, status, updatedAt, isAnonymous]}}
+    - message: api.workspace.v1.IntakeRequestSummary.Form
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.IntakeRequestSummary.Person
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.IntakeRequestView
+      option: {jsonSchema: {required: [id, projectId, title, form, answers, attachments, status, updatedAt, nextStatuses, canReply, isAnonymous]}}
+    - message: api.workspace.v1.IntakeRequestSummary.Status
+      option: {jsonSchema: {required: [id, kind, name, color]}}
+    - message: api.workspace.v1.IntakeRequestView.Item
+      option: {jsonSchema: {required: [id, key, title]}}
+    - message: api.workspace.v1.IntakeRequestView.Duplicate.Request
+      option: {jsonSchema: {required: [id, projectId, title]}}
+    - message: api.workspace.v1.TriageIntakeRequestRequest
+      option: {jsonSchema: {required: [updatedAt, status]}}
+    - message: api.workspace.v1.AcceptIntakeRequestRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.AcceptIntakeRequestResponse
+      option: {jsonSchema: {required: [request, isCreated]}}
+    - message: api.workspace.v1.IntakeMessageView
+      option: {jsonSchema: {required: [id, body, isQuestion, createdAt]}}
+    - message: api.workspace.v1.ListIntakeMessagesResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.CreateIntakeMessageRequest
+      option: {jsonSchema: {required: [body]}}
+    - message: api.workspace.v1.IntakeHistoryEntry
+      option: {jsonSchema: {required: [id, kind, statusBefore, statusAfter, message, createdAt]}}
+    - message: api.workspace.v1.TriageStatusView
+      option: {jsonSchema: {required: [id, kind, name, color, updatedAt]}}
+    - message: api.workspace.v1.UpdateTriageStatusRequest
+      option: {jsonSchema: {required: [updatedAt]}}
+    - message: api.workspace.v1.ArrangeTriageStatusesRequest
+      option: {jsonSchema: {required: [ids, expectedIds]}}
+    - message: api.workspace.v1.WorkItemView.SourceRequest
+      option: {jsonSchema: {required: [id, projectId, title]}}
+    - message: api.workspace.v1.Notification.IntakeRequest
+      option: {jsonSchema: {required: [id, projectId, title, statusKind, statusName]}}
+    - message: api.workspace.v1.IntakeRequestView.Answer
+      option: {jsonSchema: {required: [questionId, type, config, label, help, isRequired, value]}}
+    - message: api.workspace.v1.CreateIntakeRequestRequest
+      option: {jsonSchema: {required: [requestKey, title]}}
+    - message: api.workspace.v1.ListIntakeRequestsResponse
+      option: {jsonSchema: {required: [items, total, page, limit]}}
+    - message: api.workspace.v1.CreateIntakeAttachmentRequest
+      option: {jsonSchema: {required: [name, contentType, sizeBytes]}}
     - message: api.workspace.v1.ModuleView
       option: {jsonSchema: {required: [id, name, status, startDate, dueDate, isLimited, progress, createdAt, updatedAt]}}
     - message: api.workspace.v1.ModuleLink
@@ -2575,7 +2989,7 @@ openapiOptions:
     - message: api.workspace.v1.UpdateWorkItemDraftRequest
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.SavedView
-      option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, inMyWork, layout, definition, problems, canEdit, updatedAt]}}
+      option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, inMyWork, layout, definition, problems, canEdit, updatedAt, publication, publicationProblems, publicColumns]}}
     - message: api.workspace.v1.CreateSavedViewRequest
       option: {jsonSchema: {required: [name, layout]}}
     - message: api.workspace.v1.SavedViewOptions.DrawnLink
@@ -2929,7 +3343,13 @@ openapiOptions:
       option: {jsonSchema: {required: [retentionDays]}}
     - message: api.workspace.v1.PageView
       option:
-        jsonSchema: {required: [id, projectId, parentKind, parentId, title, icon, visibility, permissions, ancestors, createdAt, updatedAt]}
+        jsonSchema: {required: [id, projectId, parentKind, parentId, title, icon, visibility, permissions, ancestors, createdAt, updatedAt, publication]}
+    - message: api.workspace.v1.PublicationState
+      option: {jsonSchema: {required: [isSharingEnabled, isPublished, isOpen, canPublish, canWithdraw]}}
+    - message: api.workspace.v1.PublicationPerson
+      option: {jsonSchema: {required: [id, name]}}
+    - message: api.workspace.v1.PublicationEntry
+      option: {jsonSchema: {required: [action, at]}}
     - message: api.workspace.v1.PageView.Ancestor
       option: {jsonSchema: {required: [id, kind, pathOnly]}}
     - message: api.workspace.v1.PageSharing
@@ -3046,8 +3466,8 @@ openapiOptions:
       option: &workspacePermission
         enum: [workspace.update, workspace.manage_roles, membership.invite, membership.remove, membership.assign_roles,
           project.create, project.update, project.delete, folder.view, folder.create, folder.update, folder.delete,
-          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, automation.view, automation.manage, page.view, page.create,
-          page.comment, page.edit, page.share, page.delete,
+          list.create, list.update, list.delete, trash.purge, workflow.manage, work_item.configure, field.manage, cycle.manage, module.manage, intake.view, intake.submit, intake.manage, intake.triage, intake.publish, automation.view, automation.manage, page.view, page.create,
+          page.comment, page.edit, page.share, page.delete, page.publish, view.publish,
           comment.create, comment.moderate, time_entry.create, time_entry.view_others, time_entry.edit_others, recurring_work_item.manage, timesheet.export, attachment.create, approval.request, work_item.view, work_item.view_field, work_item.edit_field, work_item.create,
           work_item.edit_relationships, work_item.edit_sub_items, work_item.archive, work_item.delete, work_item.transition]
     - field: api.workspace.v1.WorkspaceGrant.permission
@@ -3353,6 +3773,90 @@ openapiOptions:
       option: &pageChange {enum: [unchanged, added, removed, changed]}
     - field: api.workspace.v1.PageTextChange.change
       option: *pageChange
+    - field: api.workspace.v1.PublicationState.is_sharing_enabled
+      option: {description: "Whether the installation lets anybody read without signing in. Only its Administrators change that."}
+    - field: api.workspace.v1.PublicationState.is_published
+      option: {description: "Whether somebody published it and nobody withdrew it since. The link can be closed all the same."}
+    - field: api.workspace.v1.PublicationState.is_open
+      option: {description: "Whether the link lets readers in now. While sharing is enabled, a published page is closed when another private or restricted page decides about it than at the publication, or when the owner of that page left, and a view when somebody changed what readers get who may not publish it, or when a private project or restricted folder decides about it that did not at the publication. A published form is closed for the same two reasons, and while it takes no requests. Publishing it again gives it a new link."}
+    - field: api.workspace.v1.PublicationState.can_publish
+      option: {description: "Whether the caller has the right to publish it. It does not tell whether public sharing is on."}
+    - field: api.workspace.v1.PublicationState.can_withdraw
+      option: {description: "Whether it is published and the caller has the right to withdraw it."}
+    - field: api.workspace.v1.PublicationState.published_at
+      option: {description: Absent unless it is published.}
+    - field: api.workspace.v1.PublicationState.published_by
+      option: {description: "Absent unless it is published, and once the account is deleted."}
+    - field: api.workspace.v1.PublicationState.token
+      option: {description: "The secret that the public link has to carry. Whoever has it can read what is published, and send requests through a form. Absent unless canWithdraw is true."}
+    - field: api.workspace.v1.PublicationEntry.action
+      option: {enum: [published, withdrawn]}
+    - field: api.workspace.v1.PublicationEntry.by
+      option: {description: Absent once the account is deleted.}
+    - field: api.public.v1.ReadPublicPageRequest.token
+      option: &publicToken {description: "The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs."}
+    - field: api.public.v1.CreatePublicPageDownloadLinkRequest.token
+      option: *publicToken
+    - field: api.public.v1.CreatePublicPageDownloadLinkRequest.attachment_id
+      option: {description: The attachmentId of a node of the content.}
+    - field: api.public.v1.ReadPublicViewRequest.token
+      option: *publicToken
+    - field: api.public.v1.ReadPublicViewRequest.group
+      option: {description: "The value of one of the groups, to read a page of it alone. Empty for the work items without a value."}
+    - field: api.public.v1.ReadPublicViewRequest.cursor
+      option: {description: "A nextCursor of this view, with the group that it came from. It ends with the next change of what the view finds."}
+    - field: api.public.v1.ReadPublicViewResponse.layout
+      option: {enum: [list, board, calendar, spreadsheet, gantt, timeline]}
+    - field: api.public.v1.ReadPublicViewResponse.columns
+      option: {description: "The fields that readers see, the title first. A field that the view shows to members and that cannot be public is not among them, without a trace."}
+    - field: api.public.v1.ReadPublicViewResponse.group_by
+      option: {description: "The key of one of the columns. Empty for no groups. A board without a choice has those of the status."}
+    - field: api.public.v1.ReadPublicViewResponse.total
+      option: {description: "Counts each work item of all groups and pages once."}
+    - field: api.public.v1.ReadPublicViewResponse.items
+      option: {description: "A page of the view without groups, or of the group that the request names."}
+    - field: api.public.v1.ReadPublicViewResponse.next_cursor
+      option: {description: Absent on the last page.}
+    - field: api.public.v1.ReadPublicViewResponse.Column.key
+      option: {description: "title, status, status.effect, type, priority, estimate, labels, start_date, due_date, list, created_at or the key of a custom field."}
+    - field: api.public.v1.ReadPublicViewResponse.Column.kind
+      option: {enum: [text, choice, date, moment, number, flag]}
+    - field: api.public.v1.ReadPublicViewResponse.Column.name
+      option: {description: Only of a custom field.}
+    - field: api.public.v1.ReadPublicViewResponse.Column.currency
+      option: {description: The ISO 4217 code of an amount of money.}
+    - field: api.public.v1.ReadPublicViewResponse.Column.is_percentage
+      option: {description: "Whether the numbers are percentages, so that 40 means 40 %."}
+    - field: api.public.v1.ReadPublicViewResponse.Options.scale
+      option: {description: "The period of a calendar, gantt or timeline, as in the options of the view.", enum: [day, week, month, quarter]}
+    - field: api.public.v1.ReadPublicViewResponse.Options.column_widths
+      option: {description: "The widths in pixels of the columns of a spreadsheet, by their keys."}
+    - field: api.public.v1.ReadPublicViewResponse.Choice.color
+      option: {description: Absent for a list and an estimate.}
+    - field: api.public.v1.ReadPublicViewResponse.Choice.effect
+      option: {description: Only of a status., enum: [not_started, in_progress, completed, cancelled]}
+    - field: api.public.v1.ReadPublicViewResponse.Value.text
+      option: {description: "A date as YYYY-MM-DD, a moment in RFC 3339, a decimal number, or the effect of a status."}
+    - field: api.public.v1.ReadPublicViewResponse.Value.flag
+      option: {description: Only of a checkbox.}
+    - field: api.public.v1.ReadPublicViewResponse.Item.values
+      option: {description: "By the key of the column. What the work item lacks is not there."}
+    - field: api.public.v1.ReadPublicViewResponse.Group.value
+      option: {description: "Names the group in a request: a date, true or false, an effect, a text that only the server can read, or empty for no value. It stays the same for one publication."}
+    - field: api.public.v1.ReadPublicViewResponse.Group.choice
+      option: {description: Absent for a value that says everything itself.}
+    - field: api.public.v1.ReadPublicViewResponse.Group.items
+      option: {description: "The first ones, in the first 50 groups. Empty when the request names a group."}
+    - field: api.public.v1.ReadPublicViewResponse.Group.next_cursor
+      option: {description: Absent when no work item follows.}
+    - field: api.public.v1.ReadPublicPageResponse.content
+      option: {description: "The document in the JSON form of the editor. A mention, pageReference or workItemReference has no id, and an image, video or file that the reader cannot download no attachmentId."}
+    - field: api.public.v1.ReadPublicPageResponse.Attachment.id
+      option: {format: uuid}
+    - field: api.public.v1.ReadPublicPageResponse.Attachment.size_bytes
+      option: {type: [INTEGER], format: int64}
+    - field: api.settings.v1.PublicSharing.publication_count
+      option: {description: "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view whose filter names an option that is gone."}
     - field: api.workspace.v1.PageView.permissions
       option: &pagePermission {enum: [page.view, page.create, page.comment, page.edit, page.share, page.delete]}
     - field: api.workspace.v1.Tree.Page.permissions
@@ -3831,6 +4335,185 @@ openapiOptions:
       option: {description: Absent unless the module is archived.}
     - field: api.workspace.v1.ModuleView.is_limited
       option: {description: Whether the caller reaches only a part of the project.}
+    - field: api.workspace.v1.IntakeFormView.attachments
+      option: &attachmentRule {description: "Whether requests have files. With required, one without a confirmed file is never submitted.", enum: [none, optional, required]}
+    - field: api.workspace.v1.CreateIntakeFormRequest.attachments
+      option: *attachmentRule
+    - field: api.workspace.v1.UpdateIntakeFormRequest.attachments
+      option: *attachmentRule
+    - field: api.workspace.v1.IntakeRequestView.attachments
+      option: *attachmentRule
+    - field: api.workspace.v1.IntakeFormView.destination
+      option: {description: "The list for which requests are meant. Absent for a caller who does not reach it, and while it is in the Trash or purged."}
+    - field: api.workspace.v1.IntakeFormView.is_open
+      option: {description: "Whether the form takes requests. It does not while it or the project is archived or its list is in the Trash or purged."}
+    - field: api.workspace.v1.IntakeFormView.archived_at
+      option: {description: Absent unless the form is archived.}
+    - field: api.workspace.v1.IntakeQuestionView.default_value
+      option: *fieldValue
+    - field: api.workspace.v1.IntakeQuestion.default_value
+      option: *fieldValue
+    - field: api.workspace.v1.IntakeRequestView.Answer.value
+      option: *fieldValue
+    - field: api.workspace.v1.IntakeRequestView.Answer.can_view_field
+      option: {description: "Whether the caller may view the custom field on a work item in the destination, or in the project when they do not reach that. Absent for a question of the form alone, once the field is deleted, and for a caller who does not decide about the request."}
+    - field: api.workspace.v1.IntakeRequestView.Answer.can_edit_field
+      option: {description: "The same for filling in the field, without which the acceptance needs null for it."}
+    - field: api.workspace.v1.IntakeQuestionView.is_asked
+      option: {description: "False while the list goes without the custom field of the question. Nobody has to answer it then, and nobody can."}
+    - field: api.workspace.v1.IntakeQuestion.type
+      option: {description: "For a question of the form alone. Name either this or fieldId.", enum: [text, long_text, select, number, date]}
+    - field: api.workspace.v1.IntakeQuestion.field_id
+      option: {description: "A custom field that the list has, whose type and configuration count.", format: uuid}
+    - field: api.workspace.v1.IntakeQuestion.id
+      option: {description: "That of a question to keep. Absent for a new one.", format: uuid}
+    - field: api.workspace.v1.IntakeQuestionView.type
+      option: &askedType {enum: [text, long_text, url, email, number, currency, percentage, date, date_time, checkbox, select, multi_select]}
+    - field: api.workspace.v1.IntakeRequestView.Answer.type
+      option: *askedType
+    - field: api.workspace.v1.ListIntakeFormsRequest.archived
+      option: {description: Whether to list the archived forms instead of the others. Defaults to false.}
+    - field: api.workspace.v1.UpdateIntakeFormRequest.updated_at
+      option: &intakeRevision {description: The updatedAt of the form that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.ArchiveIntakeFormRequest.updated_at
+      option: *intakeRevision
+    - field: api.workspace.v1.UnarchiveIntakeFormRequest.updated_at
+      option: *intakeRevision
+    - field: api.workspace.v1.CreateIntakeRequestRequest.request_key
+      option: {description: "A UUID that the client makes up for the request and repeats with every retry.", format: uuid}
+    - field: api.workspace.v1.CreateIntakeRequestRequest.answers
+      option: {description: "Values by the ID of the question, in the form of its defaultValue. null is no answer, and a question that is left out gets its default."}
+    - field: api.workspace.v1.CreateIntakeRequestRequest.with_attachments
+      option: {description: "Whether files follow. The request then waits for them until submit. Defaults to false."}
+    - field: api.workspace.v1.IntakeRequestSummary.submitted_at
+      option: {description: "Absent while the request waits for its files, which only its author sees."}
+    - field: api.workspace.v1.IntakeRequestView.submitted_at
+      option: {description: "Absent while the request waits for its files, which only its author sees."}
+    - field: api.workspace.v1.IntakeRequestSummary.submitted_by
+      option: {description: "Absent for an anonymous request, and once the account is deleted."}
+    - field: api.workspace.v1.IntakeRequestSummary.is_anonymous
+      option: &isAnonymous {description: Whether somebody without an account made the request through a published form. Nobody can ask them anything.}
+    - field: api.workspace.v1.IntakeRequestView.is_anonymous
+      option: *isAnonymous
+    - field: api.workspace.v1.ListIntakeRequestsRequest.query
+      option: {description: "Keeps the requests with this text anywhere in the title, in upper or lower case. Empty for all."}
+    - field: api.workspace.v1.IntakeFormView.publication
+      option: {description: Who can send requests through the form without an account.}
+    - field: api.workspace.v1.IntakeRequestSummary.destination
+      option: {description: "The list for which the request was made, with its name then. Absent for a caller who does not reach its place, and without an id once it is purged."}
+    - field: api.workspace.v1.IntakeRequestView.submitted_by
+      option: {description: "Absent for an anonymous request, and once the account is deleted."}
+    - field: api.workspace.v1.IntakeRequestView.destination
+      option: {description: "The list for which the request was made, with its name then. Absent for a caller who does not reach its place, and without an id once it is purged."}
+    - field: api.workspace.v1.ListIntakeRequestsRequest.mine
+      option: {description: Whether to list only the requests of the caller. Defaults to false.}
+    - field: api.workspace.v1.ListIntakeRequestsRequest.statuses
+      option: {description: Keeps the requests with a status of one of these kinds. Empty for all.}
+    - field: api.workspace.v1.ListIntakeRequestsRequest.unsubmitted
+      option: {description: "Whether to list the requests of the caller that still wait for their files, instead of submitted ones. Defaults to false."}
+    - field: api.workspace.v1.TriageStatusView.kind
+      option: &triageKind {description: "What the status means, whatever its name says.", enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected, accepted]}
+    - field: api.workspace.v1.IntakeRequestSummary.Status.kind
+      option: *triageKind
+    - field: api.workspace.v1.IntakeRequestView.next_statuses
+      option: {description: "The kinds that the caller can give the request now, where accepted is a decision of its own. Empty for a caller who does not decide about it.", enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected, accepted]}
+    - field: api.workspace.v1.IntakeHistoryEntry.status_before
+      option: {enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected, accepted]}
+    - field: api.workspace.v1.IntakeHistoryEntry.status_after
+      option: {enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected, accepted]}
+    - field: api.workspace.v1.Notification.IntakeRequest.status_kind
+      option: {enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected, accepted]}
+    - field: api.workspace.v1.TriageIntakeRequestRequest.status
+      option: {description: "The kind of the new status.", enum: [submitted, under_review, needs_information, snoozed, duplicate, rejected]}
+    - field: api.workspace.v1.IntakeRequestSummary.updated_at
+      option: &reviewState {description: Later after every change of the status. Send it back with a decision exactly as received.}
+    - field: api.workspace.v1.IntakeRequestView.updated_at
+      option: *reviewState
+    - field: api.workspace.v1.TriageIntakeRequestRequest.updated_at
+      option: &reviewRevision {description: The updatedAt of the request that the caller saw. Send it exactly as received.}
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.updated_at
+      option: *reviewRevision
+    - field: api.workspace.v1.UpdateTriageStatusRequest.updated_at
+      option: {description: The updatedAt of the status that the edit started from. Send it exactly as received.}
+    - field: api.workspace.v1.UpdateTriageStatusRequest.name
+      option: *categoryName
+    - field: api.workspace.v1.UpdateTriageStatusRequest.color
+      option: *color
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.title
+      option: {description: The title of the work item. That of the request without it., minLength: 1, maxLength: 500}
+    - field: api.workspace.v1.CreateIntakeMessageRequest.body
+      option: {minLength: 1, maxLength: 20000}
+    - field: api.workspace.v1.IntakeRequestView.duplicate_of
+      option: {description: "What a duplicate repeats: a request or a work item. Absent for any other status, and when the caller may not see it or it is deleted."}
+    - field: api.workspace.v1.IntakeRequestView.work_item
+      option: {description: "The work item that an accepted request became. Absent for any other status, and when the caller may not view it or it is deleted."}
+    - field: api.workspace.v1.TriageIntakeRequestRequest.message
+      option: {description: "The question for needs_information, and otherwise the reason. The author of the request reads it. Required for needs_information and rejected.", minLength: 1, maxLength: 20000}
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.custom_fields
+      option: {description: "Values by the key of a custom field, which count instead of the answers for these fields. null leaves an answer out."}
+    - field: api.workspace.v1.WorkItemView.source_request
+      option: {description: "The intake request that became the work item. Absent for any other one, when the caller may not read the request, and in a list of work items."}
+    - field: api.workspace.v1.ListIntakeMessagesRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListIntakeMessagesRequest.limit
+      option: {description: Messages per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.IntakeHistoryEntry.kind
+      option:
+        description: >-
+          asked is a question to the author of the request and answered the reply to it. resumed is the end of a snooze by a
+          reviewer and expired the one at its time. reopened is the return of a duplicate or rejected request, and moved any other
+          change.
+        enum: [moved, asked, answered, snoozed, resumed, expired, marked_duplicate, rejected, reopened, accepted]
+    - field: api.public.v1.ReadPublicIntakeFormRequest.token
+      option: *publicToken
+    - field: api.public.v1.SubmitPublicIntakeFormRequest.token
+      option: *publicToken
+    - field: api.public.v1.CreatePublicIntakeUploadRequest.token
+      option: *publicToken
+    - field: api.public.v1.ConfirmPublicIntakeUploadRequest.token
+      option: *publicToken
+    - field: api.public.v1.FinishPublicIntakeRequestRequest.token
+      option: *publicToken
+    - field: api.public.v1.CreatePublicIntakeUploadRequest.draft_token
+      option: &draftToken {description: "The draftToken of the request, which SubmitPublicIntakeForm answered with. Whoever has it and the token of the link can send files and finish the request."}
+    - field: api.public.v1.ConfirmPublicIntakeUploadRequest.draft_token
+      option: *draftToken
+    - field: api.public.v1.FinishPublicIntakeRequestRequest.draft_token
+      option: *draftToken
+    - field: api.public.v1.SubmitPublicIntakeFormResponse.draft_token
+      option: {description: "The secret for the files of the request. Absent once the request is submitted, which spends it."}
+    - field: api.public.v1.SubmitPublicIntakeFormResponse.is_submitted
+      option: {description: "Whether the request arrived. False while it waits for its files."}
+    - field: api.public.v1.FinishPublicIntakeRequestResponse.is_submitted
+      option: {description: Always true.}
+    - field: api.public.v1.ReadPublicIntakeFormResponse.attachments
+      option: *attachmentRule
+    - field: api.public.v1.ReadPublicIntakeFormResponse.file_limits
+      option: {description: "What each file has to respect. Absent for a form without files, and while the installation takes none."}
+    - field: api.public.v1.ReadPublicIntakeFormResponse.FileLimits.max_file_bytes
+      option: {type: [INTEGER], format: int64}
+    - field: api.public.v1.ReadPublicIntakeFormResponse.Question.type
+      option: *askedType
+    - field: api.public.v1.ReadPublicIntakeFormResponse.Question.default_value
+      option: *fieldValue
+    - field: api.public.v1.ReadPublicIntakeFormResponse.Question.options
+      option: {description: The choices of a select or multi_select in their order. Empty for another type.}
+    - field: api.public.v1.SubmitPublicIntakeFormRequest.request_key
+      option: {description: "A UUID that the client makes up at random for the request and repeats with every retry. Until the request is submitted, it leads to its draftToken together with the token of the link.", format: uuid}
+    - field: api.public.v1.FinishPublicIntakeRequestRequest.request_key
+      option: {description: The requestKey of the request., format: uuid}
+    - field: api.public.v1.SubmitPublicIntakeFormRequest.answers
+      option: {description: "Values by the ID of the question, in the form of its defaultValue. null is no answer, and a question that is left out gets its default."}
+    - field: api.public.v1.SubmitPublicIntakeFormRequest.with_attachments
+      option: {description: "Whether files follow. The request then waits for them until it is finished. Defaults to false."}
+    - field: api.public.v1.CreatePublicIntakeUploadRequest.size_bytes
+      option: {type: [INTEGER], format: int64}
+    - field: api.workspace.v1.ListIntakeRequestsRequest.page
+      option: {description: Page number from 1. Defaults to 1.}
+    - field: api.workspace.v1.ListIntakeRequestsRequest.limit
+      option: {description: Requests per page from 1 to 100. Defaults to 20.}
+    - field: api.workspace.v1.CreateIntakeAttachmentRequest.size_bytes
+      option: {type: [INTEGER], format: int64}
     - field: api.workspace.v1.ListModulesRequest.archived
       option: {description: Whether to list the archived modules instead of the others. Defaults to false.}
     - field: api.workspace.v1.ModuleView.start_date
@@ -4653,8 +5336,9 @@ openapiOptions:
           assigned_item is an assignment of the caller, mention a text that mentions them, and reply one in a thread where they wrote. due is an approaching due date
           of a work item that is assigned to them. automation is what a rule wants them to know. approval_requested is a step of an approval request that they can review, approval_decided the
           result of one that they made, and approval_invalidated the end of one, by a change of the work item or the transition, on which they decided or could decide. status is another status and
-          subscribed any other change of a work item that they follow, or news of the discussion of such a page. An event that is several of these for one person arrives as the first.
-        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder, automation, approval_requested, approval_decided, approval_invalidated]
+          subscribed any other change of a work item that they follow, or news of the discussion of such a page. intake_message is a message about an intake request of
+          the caller or the answer about one that they reviewed, and intake_decided the decision about one of their own. An event that is several of these for one person arrives as the first.
+        enum: [assigned_item, mention, reply, assigned_comment, status, due, subscribed, reminder, automation, approval_requested, approval_decided, approval_invalidated, intake_message, intake_decided]
     - field: api.workspace.v1.Notification.actor
       option: {description: "Absent once the account is deleted, and for what nobody or an automation rule did."}
     - field: api.workspace.v1.Notification.automation
@@ -5540,6 +6224,10 @@ openapiOptions:
       option: {description: "The place is at most one of projectId, folderId and listId, and the workspace when all are empty."}
     - field: api.workspace.v1.SavedView.problems
       option: {description: "The positions that the caller cannot use now, such as definition.filter.all.0.condition.field."}
+    - field: api.workspace.v1.SavedView.publication_problems
+      option: {description: "The positions that keep the view from being public now, whoever asks: visibility, place, or one in the definition such as definition.sorts.0.field. A link that is there is closed while there are any."}
+    - field: api.workspace.v1.SavedView.public_columns
+      option: {description: "The keys of the columns that readers without an account see once the view is published, the title first. The other columns are left out for them."}
     - field: api.workspace.v1.SavedViewDefinition.group_by
       option: {description: "The key of a field of choices, people, dates or a checkbox. Empty for no groups."}
     - field: api.workspace.v1.SavedViewDefinition.my_work
@@ -6329,6 +7017,206 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.ListPageReferencesRequest.page_id
       option: *uuid
+    - field: api.workspace.v1.ListIntakeFormsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeFormsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeFormRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeFormRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetIntakeFormRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetIntakeFormRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.GetIntakeFormRequest.form_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateIntakeFormRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateIntakeFormRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateIntakeFormRequest.form_id
+      option: *uuid
+    - field: api.workspace.v1.ArchiveIntakeFormRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ArchiveIntakeFormRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ArchiveIntakeFormRequest.form_id
+      option: *uuid
+    - field: api.workspace.v1.UnarchiveIntakeFormRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UnarchiveIntakeFormRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.UnarchiveIntakeFormRequest.form_id
+      option: *uuid
+    - field: api.workspace.v1.PublishIntakeFormRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PublishIntakeFormRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.PublishIntakeFormRequest.form_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawIntakeFormRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawIntakeFormRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawIntakeFormRequest.form_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeFormPublicationsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeFormPublicationsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeFormPublicationsRequest.form_id
+      option: *uuid
+    - field: api.public.v1.ReadPublicIntakeFormResponse.Question.id
+      option: *uuid
+    - field: api.public.v1.ReadPublicIntakeFormResponse.Option.id
+      option: *uuid
+    - field: api.public.v1.CreatePublicIntakeUploadResponse.id
+      option: *uuid
+    - field: api.public.v1.ConfirmPublicIntakeUploadRequest.id
+      option: *uuid
+    - field: api.public.v1.ConfirmPublicIntakeUploadResponse.id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeRequestRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeRequestRequest.form_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeRequestsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeRequestsRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeRequestsRequest.form_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeFormRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateIntakeFormRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.SubmitIntakeRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.SubmitIntakeRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.GetIntakeRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.GetIntakeRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeAttachmentsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeAttachmentsRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeAttachmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeAttachmentRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmIntakeAttachmentRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmIntakeAttachmentRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.RenewIntakeUploadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RenewIntakeUploadLinkRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.CancelIntakeUploadRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CancelIntakeUploadRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeDownloadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeDownloadLinkRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ConfirmIntakeAttachmentRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.RenewIntakeUploadLinkRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CancelIntakeUploadRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeDownloadLinkRequest.attachment_id
+      option: *uuid
+    - field: api.workspace.v1.IntakeFormView.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeDestination.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeQuestionView.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeQuestionView.field_id
+      option: *uuid
+    - field: api.workspace.v1.TriageStatusView.id
+      option: *uuid
+    - field: api.workspace.v1.TriageStatusIds.values
+      option: *uuid
+    - field: api.workspace.v1.ListTriageStatusesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTriageStatusRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateTriageStatusRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.ArrangeTriageStatusesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestSummary.Status.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestView.Item.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestView.Duplicate.Request.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestView.Duplicate.Request.project_id
+      option: *uuid
+    - field: api.workspace.v1.IntakeMessageView.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeHistoryEntry.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceRequest.id
+      option: *uuid
+    - field: api.workspace.v1.WorkItemView.SourceRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.Notification.IntakeRequest.id
+      option: *uuid
+    - field: api.workspace.v1.Notification.IntakeRequest.project_id
+      option: *uuid
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.list_id
+      option: *uuid
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.status_id
+      option: *uuid
+    - field: api.workspace.v1.TriageIntakeRequestRequest.duplicate_request_id
+      option: *uuid
+    - field: api.workspace.v1.TriageIntakeRequestRequest.duplicate_item_id
+      option: *uuid
+    - field: api.workspace.v1.TriageIntakeRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.TriageIntakeRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.AcceptIntakeRequestRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeMessagesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeMessagesRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeMessageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateIntakeMessageRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeHistoryRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListIntakeHistoryRequest.request_id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestSummary.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestSummary.project_id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestSummary.Form.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestSummary.Person.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestView.id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestView.project_id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestView.Answer.question_id
+      option: *uuid
+    - field: api.workspace.v1.IntakeRequestView.Answer.field_id
+      option: *uuid
     - field: api.workspace.v1.ListPageAttachmentsRequest.workspace_id
       option: *uuid
     - field: api.workspace.v1.ListPageAttachmentsRequest.page_id
@@ -6402,6 +7290,32 @@ openapiOptions:
     - field: api.workspace.v1.PageView.Ancestor.id
       option: *uuid
     - field: api.workspace.v1.PageOwner.id
+      option: *uuid
+    - field: api.workspace.v1.PublicationPerson.id
+      option: *uuid
+    - field: api.workspace.v1.PublishPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PublishPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawPageRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawPageRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.ListPagePublicationsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListPagePublicationsRequest.page_id
+      option: *uuid
+    - field: api.workspace.v1.PublishSavedViewRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.PublishSavedViewRequest.view_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawSavedViewRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.WithdrawSavedViewRequest.view_id
+      option: *uuid
+    - field: api.workspace.v1.ListSavedViewPublicationsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.ListSavedViewPublicationsRequest.view_id
       option: *uuid
     - field: api.workspace.v1.PageSharing.Person.id
       option: *uuid

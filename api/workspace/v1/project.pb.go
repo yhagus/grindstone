@@ -53,7 +53,10 @@ type ProjectView struct {
 	// one project counts them.
 	WorkItemCount *int32 `protobuf:"varint,16,opt,name=work_item_count,json=workItemCount,proto3,oneof" json:"work_item_count,omitempty"`
 	// Whether people record the time that they spend on the work items.
-	TimeTracking  bool `protobuf:"varint,17,opt,name=time_tracking,json=timeTracking,proto3" json:"time_tracking,omitempty"`
+	TimeTracking bool `protobuf:"varint,17,opt,name=time_tracking,json=timeTracking,proto3" json:"time_tracking,omitempty"`
+	// Whether the caller finds nothing but the intake of the project. The description, people, workflow and
+	// counts are left out then, and features and permissions name only those of intake.
+	IsLimited     bool `protobuf:"varint,18,opt,name=is_limited,json=isLimited,proto3" json:"is_limited,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -203,6 +206,13 @@ func (x *ProjectView) GetWorkItemCount() int32 {
 func (x *ProjectView) GetTimeTracking() bool {
 	if x != nil {
 		return x.TimeTracking
+	}
+	return false
+}
+
+func (x *ProjectView) GetIsLimited() bool {
+	if x != nil {
+		return x.IsLimited
 	}
 	return false
 }
@@ -1091,7 +1101,7 @@ var File_api_workspace_v1_project_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\n" +
-	"\x1eapi/workspace/v1/project.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/workflow.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x96\x06\n" +
+	"\x1eapi/workspace/v1/project.proto\x12\x10api.workspace.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1fapi/workspace/v1/workflow.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb5\x06\n" +
 	"\vProjectView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
@@ -1118,7 +1128,9 @@ const file_api_workspace_v1_project_proto_rawDesc = "" +
 	"\vworkflow_id\x18\x0f \x01(\tR\n" +
 	"workflowId\x12+\n" +
 	"\x0fwork_item_count\x18\x10 \x01(\x05H\x01R\rworkItemCount\x88\x01\x01\x12#\n" +
-	"\rtime_tracking\x18\x11 \x01(\bR\ftimeTracking\x1aS\n" +
+	"\rtime_tracking\x18\x11 \x01(\bR\ftimeTracking\x12\x1d\n" +
+	"\n" +
+	"is_limited\x18\x12 \x01(\bR\tisLimited\x1aS\n" +
 	"\aFeature\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1c\n" +

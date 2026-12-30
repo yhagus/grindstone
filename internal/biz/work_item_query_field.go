@@ -51,6 +51,9 @@ type QueryField struct {
 	sorts, groupable bool
 }
 
+// holdsIDs reports whether the values of f are IDs.
+func (f QueryField) holdsIDs() bool { return f.Kind == QueriedChoice && f.words == nil }
+
 // StatusEffectField is the CategoryEffect of the status of a work item. Workspaces can have a
 // custom field with any key that was free before this one came, so it has a dot, which no
 // custom key can have. Do the same for other standard fields to come, unless a migration gives

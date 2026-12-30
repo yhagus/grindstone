@@ -21,6 +21,7 @@ const props = defineProps<{
 }>();
 
 const messages = useMessages(pageVersionMessages);
+const files = usePageAttachments(props.workspaceId, props.pageId, () => false);
 const describeChange = usePageChangeTexts();
 const frame = useTemplateRef<HTMLElement>("frame");
 
@@ -95,9 +96,8 @@ function goBy(step: 1 | -1): void {
       <PageReading
         :content="merged.doc.toJSON()"
         :references="references"
-        :workspace-id="workspaceId"
+        :files="files"
         :workspace-slug="workspaceSlug"
-        :page-id="pageId"
         :label="messages.comparison.field"
         :empty="messages.comparison.empty"
         :marks="marks"

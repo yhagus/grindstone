@@ -222,9 +222,16 @@ export const ROLE_LANGUAGES = [
       "Custom fields",
       "Cycles",
       "Modules",
+      "Intake",
+      "Automation",
       "Pages",
+      "Views",
       "Comments",
+      "Time",
+      "Recurring work items",
+      "Timesheets",
       "Attachments",
+      "Approvals",
     ],
     permissions: {
       update: "Change the name and address",
@@ -304,9 +311,16 @@ export const ROLE_LANGUAGES = [
       "Bidang khusus",
       "Siklus",
       "Modul",
+      "Permintaan masuk",
+      "Otomatisasi",
       "Halaman",
+      "Tampilan",
       "Komentar",
+      "Waktu",
+      "Item kerja berulang",
+      "Lembar waktu",
       "Lampiran",
+      "Persetujuan",
     ],
     permissions: {
       update: "Mengubah nama dan alamat",
@@ -359,14 +373,21 @@ export async function readPermissions(
   return grants.map(({ permission }) => permission).toSorted();
 }
 
-/**
- * Tells the page that every permission is available, as once the product has them all. The API still
- * refuses those that it does not have.
- */
-export async function pretendAllAvailable(page: Page): Promise<void> {
+/** Lets the catalog say that the API does not have the permissions about pages yet, as with a later feature. */
+export async function withholdPages(page: Page): Promise<void> {
   await page.route(`${apiUrl}/api/v1/workspaces/*/permissions`, async (route) => {
     const response = await route.fetch();
     const catalog: components["schemas"]["v1WorkspacePermissionView"][] = await response.json();
-    await route.fulfill({ response, json: catalog.map((each) => ({ ...each, available: true })) });
+    const json = catalog.map((each) => ({ ...each, available: !each.name.startsWith("page.") }));
+    await route.fulfill({ response, json });
+  });
+}
+
+/** Refuses every change of a role as the API does when it adds a permission that is not available yet. */
+export async function refuseUnavailable(page: Page): Promise<void> {
+  await page.route(`${apiUrl}/api/v1/workspaces/*/roles/*`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const json = { statusCode: 409, errorCode: "PERMISSION_UNAVAILABLE", message: "Unavailable" };
+    await route.fulfill({ status: 409, json });
   });
 }

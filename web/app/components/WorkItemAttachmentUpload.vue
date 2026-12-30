@@ -2,7 +2,16 @@
 import { attachmentMessages } from "~/messages/attachments";
 
 /** A file on its way to the open work item: how far it is, or why it is not attached. */
-const props = defineProps<{ upload: AttachmentUpload }>();
+const props = defineProps<{
+  upload: AttachmentUpload;
+  /** Replaces the text for a file that waits, where that is not for other uploads. */
+  waitingText?: string;
+  cancelLabel?: string;
+  /** Whether the user can neither cancel the upload nor try it again now. */
+  isFixed?: boolean;
+  /** Explains a failure first. Without an answer, the general text stands. */
+  explain?: (error: unknown) => string | undefined;
+}>();
 const emit = defineEmits<{ cancel: []; retry: [] }>();
 
 const messages = useMessages(attachmentMessages);
@@ -23,12 +32,17 @@ const progress = computed(() => {
     case "sending":
       return steps.sending(formatShare((percent.value ?? 0) / 100), formatSize(file.size));
     case "waiting":
+      return props.waitingText ?? steps.waiting;
     case "confirming":
     case "cancelling":
       return steps[state.step];
     default:
       return undefined;
   }
+});
+const cancelText = computed(() => {
+  const { dismiss, cancel } = messages.value.upload;
+  return props.cancelLabel ?? (problem.value ? dismiss : cancel);
 });
 const problem = computed(() => {
   const {
@@ -38,7 +52,7 @@ const problem = computed(() => {
   if (state.step === "refused") return describeRefusal(state.refusal);
   if (state.step !== "failed") return undefined;
   if (reached === "confirmation") return messages.value.failed.outcomeUnknown;
-  return describeUploadFailure(state.reason);
+  return props.explain?.(state.reason) ?? describeUploadFailure(state.reason);
 });
 
 function describeRefusal(refusal: FileRefusal): string {
@@ -55,7 +69,7 @@ function describeRefusal(refusal: FileRefusal): string {
         <p class="font-medium wrap-anywhere">{{ name }}</p>
         <p v-if="progress" class="text-muted-foreground tabular-nums">{{ progress }}</p>
       </div>
-      <div class="flex flex-wrap gap-2">
+      <div v-if="!isFixed" class="flex flex-wrap gap-2">
         <Button
           v-if="upload.state.step === 'failed'"
           type="button"
@@ -72,11 +86,11 @@ function describeRefusal(refusal: FileRefusal): string {
           variant="outline"
           size="sm"
           class="touch-target aria-disabled:opacity-50"
-          :aria-label="`${problem ? messages.upload.dismiss : messages.upload.cancel}: ${name}`"
+          :aria-label="`${cancelText}: ${name}`"
           :aria-disabled="upload.state.step === 'cancelling'"
           @click="emit('cancel')"
         >
-          {{ problem ? messages.upload.dismiss : messages.upload.cancel }}
+          {{ cancelText }}
         </Button>
       </div>
     </div>

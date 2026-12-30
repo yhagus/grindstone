@@ -1,0 +1,148 @@
+syntax = "proto3";
+
+package api.public.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/public/v1;publicv1";
+
+// PublicIntakeService shows a published intake form to people without an account and takes their requests. It
+// answers with nothing that is in the queue, also not what the caller sent. Each operation asks again whether the link
+// still works, and whatever stands in the way, the answer is the same as for a token that nobody issued.
+service PublicIntakeService {
+  rpc ReadPublicIntakeForm(ReadPublicIntakeFormRequest) returns (ReadPublicIntakeFormResponse) {
+    option (google.api.http) = {post: "/api/v1/public/intake-forms/read" body: "*"};
+    option (api.policy.v1.access) = {public: true};
+  }
+  rpc SubmitPublicIntakeForm(SubmitPublicIntakeFormRequest) returns (SubmitPublicIntakeFormResponse) {
+    option (google.api.http) = {post: "/api/v1/public/intake-forms/submit" body: "*"};
+    option (api.policy.v1.access) = {public: true};
+  }
+  rpc CreatePublicIntakeUpload(CreatePublicIntakeUploadRequest) returns (CreatePublicIntakeUploadResponse) {
+    option (google.api.http) = {post: "/api/v1/public/intake-forms/create-upload" body: "*"};
+    option (api.policy.v1.access) = {public: true};
+  }
+  rpc ConfirmPublicIntakeUpload(ConfirmPublicIntakeUploadRequest) returns (ConfirmPublicIntakeUploadResponse) {
+    option (google.api.http) = {post: "/api/v1/public/intake-forms/confirm-upload" body: "*"};
+    option (api.policy.v1.access) = {public: true};
+  }
+  rpc FinishPublicIntakeRequest(FinishPublicIntakeRequestRequest) returns (FinishPublicIntakeRequestResponse) {
+    option (google.api.http) = {post: "/api/v1/public/intake-forms/finish" body: "*"};
+    option (api.policy.v1.access) = {public: true};
+  }
+}
+
+message ReadPublicIntakeFormRequest {
+  // Not validated, so that a malformed one answers like an unknown one.
+  string token = 1;
+}
+message ReadPublicIntakeFormResponse {
+  // Option is a choice of a select. An answer names it by its ID.
+  message Option {
+    string id = 1;
+    string name = 2;
+    string color = 3;
+  }
+  // Question is one that the form asks now.
+  message Question {
+    // Names the question in answers.
+    string id = 1;
+    string type = 2;
+    string label = 3;
+    string help = 4;
+    bool is_required = 5;
+    // Empty unless the type is select or multi_select.
+    repeated Option options = 6;
+    // An ISO 4217 code, only for currency.
+    optional string currency = 7;
+    // How many decimals an answer can have, for number, currency and percentage.
+    optional int32 decimals = 8;
+    // The smallest and the largest answer of these types, as decimal strings.
+    optional string min = 9;
+    optional string max = 10;
+    // The answer of a request that does not name the question. Null for none.
+    google.protobuf.Value default_value = 11;
+  }
+  // FileLimits are what each file has to respect.
+  message FileLimits {
+    int32 max_files = 1;
+    // A whole number.
+    double max_file_bytes = 2;
+    // Exact media types in lower case.
+    repeated string allowed_types = 3;
+  }
+  string name = 1;
+  string description = 2;
+  // In their order.
+  repeated Question questions = 3;
+  // Whether requests have files: none, optional or required.
+  string attachments = 4;
+  // Absent when requests have no files, and while the installation takes none.
+  optional FileLimits file_limits = 5;
+}
+message SubmitPublicIntakeFormRequest {
+  string token = 1;
+  // Made at random by the client for this request and repeated with every retry.
+  string request_key = 2 [(buf.validate.field).string.uuid = true];
+  string title = 3 [(buf.validate.field).string = {min_len: 1 max_len: 500 pattern: "^[^\\x00]*$"}];
+  // Values by the ID of a question.
+  map<string, google.protobuf.Value> answers = 4 [(buf.validate.field).map = {
+    max_pairs: 50
+    keys: {
+      string: {uuid: true}
+    }
+  }];
+  // Whether files follow. The request then waits for FinishPublicIntakeRequest.
+  optional bool with_attachments = 5;
+}
+message SubmitPublicIntakeFormResponse {
+  // Whether the request arrived. It did not while it waits for its files.
+  bool is_submitted = 1;
+  // The secret with which the files are sent and the request is finished. Absent once it is submitted.
+  optional string draft_token = 2;
+}
+message CreatePublicIntakeUploadRequest {
+  string token = 1;
+  // Not validated either.
+  string draft_token = 2;
+  // Without control characters.
+  string name = 3 [(buf.validate.field).string = {min_len: 1 max_len: 255 pattern: "^\\P{Cc}*$"}];
+  string content_type = 4 [(buf.validate.field).string = {min_len: 1 max_len: 255}];
+  int64 size_bytes = 5 [(buf.validate.field).int64.gte = 1];
+}
+message CreatePublicIntakeUploadResponse {
+  // The upload to confirm.
+  string id = 1;
+  // Takes the bytes in one PUT request. Whoever has the link can use it.
+  string url = 2;
+  // What the request has to send besides its Content-Length.
+  map<string, string> headers = 3;
+  // When the transfer has to have started.
+  google.protobuf.Timestamp link_expires_at = 4;
+  // When the reservation ends.
+  google.protobuf.Timestamp expires_at = 5;
+}
+message ConfirmPublicIntakeUploadRequest {
+  string token = 1;
+  string draft_token = 2;
+  // The id of the upload.
+  string id = 3 [(buf.validate.field).string.uuid = true];
+}
+message ConfirmPublicIntakeUploadResponse {
+  string id = 1;
+  string name = 2;
+}
+message FinishPublicIntakeRequestRequest {
+  string token = 1;
+  // That of the request, so that a retry finds it once the draft token is spent.
+  string request_key = 2 [(buf.validate.field).string.uuid = true];
+  string draft_token = 3;
+}
+message FinishPublicIntakeRequestResponse {
+  // Always true.
+  bool is_submitted = 1;
+}

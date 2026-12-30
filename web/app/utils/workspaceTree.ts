@@ -80,7 +80,7 @@ export interface WorkspaceTree {
   childrenOf(id: string): readonly TreeEntry[];
   /** The way to an entry, from its project down to what directly holds it. */
   ancestorsOf(id: string): TreeEntry[];
-  /** The features of a project that have a screen and are open to its members, in its order. */
+  /** The features of a project that have a screen and are open to the user, in its order. */
   featuresOf(projectId: string): readonly ProjectFeature[];
 }
 
@@ -109,7 +109,7 @@ export function buildWorkspaceTree(workspaceId: string, answer: TreeAnswer): Wor
     childrenOf: (id) => children.get(id) ?? [],
     ancestorsOf: (id) => listAncestors(find, id),
     featuresOf: (projectId) =>
-      listOpenFeatures(features.get(projectId) ?? []).filter(
+      listOpenFeatures(features.get(projectId) ?? [], find(projectId)?.permissions ?? []).filter(
         ({ key }) => PROJECT_FEATURES[key].path,
       ),
   };

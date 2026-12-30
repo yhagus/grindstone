@@ -23,7 +23,7 @@ const treeEntry = computed(() => tree.value?.find(props.project.id));
 
 const address = computed(() => `/${props.workspace.slug}/projects/${props.project.identifier}`);
 const features = computed(() =>
-  listOpenFeatures(props.project.features).map(({ key }) => {
+  listOpenFeatures(props.project.features, props.project.permissions).map(({ key }) => {
     const { label, icon, path } = PROJECT_FEATURES[key];
     return { key, label: label[locale.value], icon, path: path && address.value + path };
   }),

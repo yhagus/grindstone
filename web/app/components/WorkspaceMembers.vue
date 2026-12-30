@@ -71,6 +71,12 @@ function load(page: number) {
   return unwrap($api.GET("/api/v1/workspaces/{workspaceId}/members", { params }));
 }
 
+function scrollToMember(element: unknown, member: Member): void {
+  if (element instanceof HTMLElement && member.id === route.query.member) {
+    element.scrollIntoView({ block: "nearest" });
+  }
+}
+
 function rolesOf({ user }: Member) {
   return assignments.value?.find((assignment) => assignment.user.id === user.id)?.roles ?? [];
 }
@@ -151,12 +157,7 @@ async function showOutcome(kind: Outcome, email: string): Promise<void> {
         <div
           class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1"
           :class="{ 'rounded-md bg-theme-subtle p-2': member.id === route.query.member }"
-          :ref="
-            (element) => {
-              if (element instanceof HTMLElement && member.id === route.query.member)
-                element.scrollIntoView({ block: 'nearest' });
-            }
-          "
+          :ref="(element) => scrollToMember(element, member)"
         >
           <UserCell :user="member.user" />
           <p v-if="member.isOwner" class="rounded-md bg-secondary px-2 py-1 text-xs font-medium">

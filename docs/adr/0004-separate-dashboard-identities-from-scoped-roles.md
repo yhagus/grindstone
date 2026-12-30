@@ -34,6 +34,8 @@ Both gates count for each request, read from the database. Disabling the setting
 
 A publication covers one resource and nothing around it. Whoever follows a link gets the same refusal for everything that they cannot open, whatever the reason. The server keeps the token of a link readable, because the people who published something have to find its link again. It opens nothing that is not in the same database.
 
+Readers of a published board or view are somebody without a membership whose only grants are to view its place and its public columns. The rights of the publisher count when they publish and never afterwards. A private project or restricted folder below the place therefore stays closed. Readers see no people, no keys and nothing that leads to another resource, and a view may only find, order and group work items by what it shows them. An edit of somebody who may not publish closes the link, so it never shows more.
+
 Sharing a [reporting dashboard](0014-evaluate-reports-with-viewer-permissions.md) within a workspace grants no additional access to its source data.
 
 ## Delegation

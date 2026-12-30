@@ -43,8 +43,8 @@ func testIdentitySelection(t *testing.T, base, token string) {
 
 		administrator := selected(t, base, login.AccessToken, "administrator")
 		requireIdentity(t, administrator.User.ActiveIdentity, administrator.User.AvailableIdentities, "administrator", "administrator", "staff")
-		if len(administrator.User.Roles) != 1 || administrator.User.Roles[0].Name != "admin" || len(administrator.User.Permissions) != 18 {
-			t.Errorf("Administrator has roles %v and permissions %v, want admin and all 18", administrator.User.Roles, administrator.User.Permissions)
+		if len(administrator.User.Roles) != 1 || administrator.User.Roles[0].Name != "admin" || len(administrator.User.Permissions) != 19 {
+			t.Errorf("Administrator has roles %v and permissions %v, want admin and all 19", administrator.User.Roles, administrator.User.Permissions)
 		}
 		apiHTTP(t, base, "GET", "users", "", administrator.AccessToken, 200, "")
 

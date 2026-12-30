@@ -1830,8 +1830,8 @@ func testResponses(t *testing.T, base, inbox string) {
 
 	// Roles, users and their sessions, as the seeded administrator.
 	granted, _ := c.ok(t, "PermissionService_ListPermissions", request{token: admin})
-	if len(granted.([]any)) != 18 {
-		t.Errorf("permissions = %v, want all 18", granted)
+	if len(granted.([]any)) != 19 {
+		t.Errorf("permissions = %v, want all 19", granted)
 	}
 	role, _ := c.ok(t, "RoleService_CreateRole", request{token: admin, body: `{"name":"contract-reader","permissions":["users:read"]}`})
 	roleID := []string{field(t, role, "id")}

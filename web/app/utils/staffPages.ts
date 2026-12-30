@@ -187,7 +187,7 @@ export const WORKSPACE_SECTIONS: DestinationSection[] = [
         path: "/settings",
         label: defineMessages({ en: "Settings", id: "Pengaturan" }),
         icon: Settings,
-        visibleTo: ["workspace.update"],
+        visibleTo: ["workspace.update", "intake.manage"],
       },
       {
         id: "trash",

@@ -3,7 +3,7 @@ import { inboxMessages } from "~/messages/inbox";
 import { workItemMessages } from "~/messages/workItems";
 
 interface InboxTexts {
-  /** What to call an entry: its work item or page, or for a reminder what the user wrote. */
+  /** What to call an entry: its work item, page or intake request, or for a reminder what the user wrote. */
   nameSource(notification: InboxNotification): string;
   /** Says who did what. */
   describe(notification: InboxNotification): string;
@@ -42,13 +42,14 @@ export function useInboxTexts(): InboxTexts {
 
   return {
     nameSource(notification) {
-      const { item, page, reminder } = notification;
+      const { item, page, reminder, intakeRequest } = notification;
       if (item) return nameWorkItem(item);
+      if (intakeRequest) return intakeRequest.title;
       return page?.title ?? nameReminder(reminder ?? { note: "" });
     },
     describe(notification) {
       const { kind, actor: person, automation, page, comment, change } = notification;
-      const { approval, dueDate, reminder } = notification;
+      const { approval, dueDate, reminder, intakeRequest } = notification;
       const { notifications } = messages.value;
       const actor =
         person?.name ??
@@ -85,6 +86,10 @@ export function useInboxTexts(): InboxTexts {
           return approval
             ? notifications.approval_invalidated(actor, approval.fromStatus, approval.toStatus)
             : describeChange(actor, change);
+        case "intake_message":
+          return notifications.intake_message(actor);
+        case "intake_decided":
+          return notifications.intake_decided(actor, intakeRequest?.statusName ?? "");
         case "reminder":
           return describeSource(reminder?.source);
         default:

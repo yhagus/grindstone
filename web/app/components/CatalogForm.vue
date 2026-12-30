@@ -10,7 +10,7 @@ import type { CatalogTexts } from "~/messages/catalogs";
  * fields.
  */
 const props = defineProps<{
-  catalog: Catalog<Entry, Content>;
+  catalog: EditableCatalog<Entry, Content>;
   entry: Entry;
   texts: CatalogTexts;
   /** Explains what only this catalog refuses. */

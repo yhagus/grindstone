@@ -606,11 +606,20 @@ The templates of a project are in its settings. `<WorkItemTemplateSettings>` sho
 ### Intake
 
 - `/atlas/projects/WEB/intake` is the first of its pages that the user can use: the queue for those with `intake.view`, the forms to fill in for those with `intake.submit`, or the management of the forms. The others are at `/submit` and `/forms` below it, and `/requests/<id>` shows one request to its author and to reviewers.
-- Somebody who may use only the intake finds it at the ID of the project, such as `/atlas/projects/<id>/intake`. `isOpenToIntake` in the page's meta allows this, and `useIntakeProject()` asks the API what they may do there. No tree and no list leads to it, so somebody has to send them the link.
+- Somebody who may use only the intake finds the project in the tree as a path with its name, and nothing below it but the intake. The API answers the address of the project with `isLimited`, and `[identifier].vue` then opens only the pages with `isOpenToIntake` in their meta. The author of a request who has no permission left opens it at the ID of the project, where `useIntakeProject()` asks what they may do.
 - `useIntakeSubmission()` keeps an open form, with the key of its request, in the storage of the tab until the user leaves it. After a request without an answer, the form stays locked until the same request was sent again, so that there is never a second one.
-- A request with files goes on at its own page, where `<IntakeRequestFiles>` adds them and hands it over. The API names such a request in no list, so `app/utils/unsubmittedIntake.ts` notes its IDs on the device for the page with the forms.
+- A request with files goes on at its own page, where `<IntakeRequestFiles>` adds them and hands it over. Until then, `useUnsubmittedRequests()` lists it for its author beside the forms.
 - `<IntakeQuestionInputs>` takes the answers, `<IntakeAnswers>` shows them and `<IntakeRequestDetails>` says who made a request and for what. None of them makes a request about intake. `toQuestionField()` presents a question as a custom field, so that they share its inputs and texts.
 - `<AttachmentPanel>` lists, sends and downloads the files of any `OwnerAttachments`. Work items use it too.
+
+#### Triage
+
+- A [triage status](../docs/api.md#triage) has a fixed `kind`. Decide by the kind, and show its name and color with `<TriageStatusMark>`. `/atlas/settings/triage-statuses` changes them for those with `intake.manage`. It is an `EditableCatalog`, whose entries nobody adds or deletes.
+- `<IntakeReview>` offers what `nextStatuses` of the request names. `<IntakeDecisionForm>` takes what a decision needs, and `<IntakeAcceptance>` the list and the values for the work item. `app/utils/intakeAcceptance.ts` finds the place of each answer in the form of the list, and puts those without one into the description.
+- A decision names the `updatedAt` of the request. When somebody else was faster, the open form stays with its input and a notice says what the status is now. The next attempt is about that state.
+- `<IntakeDiscussion>` and `<IntakeHistory>` show the same to reviewers and to the author.
+- The queue shows the requests with a kind in `OPEN_TRIAGE_KINDS` until the user chooses another status, which the address keeps as `?status=`.
+- To mark a duplicate, `useIntakeRequestSearch()` reads every request of the project, because the API has no search by title.
 
 ### Custom fields
 

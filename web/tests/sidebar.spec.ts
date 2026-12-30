@@ -753,7 +753,11 @@ test("searches the screens of administration too", async ({ page, request }) => 
   await submitSignInForm(page, await createUser(request, ["admin"]));
   const navigation = page.getByRole("navigation", { name: "Administration" });
   await navigation.getByRole("searchbox", { name: "Search navigation" }).fill("in");
-  await expect(linksOf(navigation, "Search results")).toHaveText(["Administrators", "Invitations"]);
+  await expect(linksOf(navigation, "Search results")).toHaveText([
+    "Administrators",
+    "Invitations",
+    "Public Sharing",
+  ]);
   await expect(navigation.getByRole("button")).toHaveCount(0);
 });
 

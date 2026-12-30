@@ -2,18 +2,23 @@ import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
-import type { Account } from "./support/accounts";
 import { chooseFiles, saveFile, textFile, TRANSFERS } from "./support/attachments";
 import { COMMAND_LANGUAGES, runCommand } from "./support/commands";
 import { findFaintParts } from "./support/contrast";
-import { changeIntakeForm, countWorkItems, createIntakeForm, readQueue } from "./support/intake";
+import {
+  addSubmitter,
+  changeIntakeForm,
+  countWorkItems,
+  createIntakeForm,
+  readQueue,
+  signInAndOpen,
+} from "./support/intake";
 import type { IntakePlace } from "./support/intake";
 import { smallTargets } from "./support/navigation";
 import { savePreferences } from "./support/preferences";
-import { submitSignInForm } from "./support/signIn";
 import { createList, createWorkplace } from "./support/workItems";
-import { addMemberWith, assignRoles, readRole } from "./support/workspaceRoles";
-import { addMember, createWorkspace } from "./support/workspaces";
+import { addMemberWith } from "./support/workspaceRoles";
+import { createWorkspace } from "./support/workspaces";
 
 const LANGUAGES = [
   {
@@ -151,8 +156,6 @@ const LANGUAGES = [
     requestUnavailable: "Permintaan ini tidak tersedia",
   },
 ] as const;
-type Text = (typeof LANGUAGES)[number];
-
 const SEVERITY = {
   key: "severity",
   name: "Severity",
@@ -186,24 +189,6 @@ async function preparePlace(request: APIRequestContext): Promise<PreparedPlace> 
   const otherListId = await createList(request, workspace, owner, projectId, "Support");
   const intakePath = `/${workspace.slug}/projects/ATL/intake`;
   return { workspace, owner, projectId, listId, otherListId, options, intakePath };
-}
-
-/** Somebody with the role Member, which includes to submit requests. */
-async function addSubmitter(request: APIRequestContext, place: IntakePlace): Promise<Account> {
-  const submitter = await createUser(request, ["user"], "Ada Lovelace");
-  const { workspace, owner } = place;
-  await addMember(request, workspace, owner, submitter);
-  const role = await readRole(request, workspace, owner, "Member");
-  await assignRoles(request, workspace, owner, submitter, [role]);
-  return submitter;
-}
-
-async function signInAndOpen(page: Page, user: Account, text: Text, path: string): Promise<void> {
-  await page.goto("/login");
-  await submitSignInForm(page, user, text);
-  // The session is there once the dashboard is.
-  await expect(page.getByRole("main").getByRole("link", { name: "Atlas" })).toBeVisible();
-  await page.goto(path);
 }
 
 /** Answers the question before the tab closes or loads the page again. */
@@ -463,9 +448,9 @@ for (const text of LANGUAGES) {
       await expect(outside.getByRole("button", { name: text.signIn })).toBeVisible();
       await visitor.close();
 
-      // The submitter sees nothing else of the project, whose address therefore holds its ID.
-      const ownPath = `/${workspace.slug}/projects/${projectId}/intake`;
-      await signInAndOpen(page, submitter, text, ownPath);
+      // An address with the ID of the project leads there too, although the submitter finds nothing else of it.
+      await signInAndOpen(page, submitter, text, `/${workspace.slug}/projects/${projectId}/intake`);
+      await expect(page).toHaveURL(place.intakePath);
       const main = page.getByRole("main");
       await main.getByRole("link", { name: "Bug report" }).click();
       await expect(page.getByLabel(text.title, { exact: true })).toBeVisible();
@@ -483,7 +468,7 @@ for (const text of LANGUAGES) {
       await signInAndOpen(other, viewer, text, place.intakePath);
       await expect(other.getByText(text.notPermitted)).toBeVisible();
       await expect(other.getByRole("link", { name: "Bug report" })).toHaveCount(0);
-      await other.goto(requestPath.replace(projectId, "ATL"));
+      await other.goto(requestPath);
       await expect(other.getByRole("heading", { name: text.requestUnavailable })).toBeVisible();
       await context.close();
     });

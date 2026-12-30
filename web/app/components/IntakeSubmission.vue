@@ -19,7 +19,6 @@ const props = defineProps<{
 const messages = useMessages(intakeMessages);
 const { describeApiError } = useApiErrorMessages();
 const { describeIntakeRefusal } = useIntakeRefusals();
-const profile = useLoadedProfile();
 const openFromHere = useNavigationFromHere();
 const filesId = useId();
 const uncertaintyId = useId();
@@ -38,12 +37,6 @@ reportUnsavedEdits(computed(() => isEdited.value && !isLeaving.value));
 const intakePath = computed(() => toIntakePath(props.workspace.slug, props.project));
 
 async function openWaiting({ id }: IntakeRequest): Promise<void> {
-  rememberUnsubmittedRequest({
-    userId: profile.value?.id ?? "",
-    workspaceId: props.workspace.id,
-    projectId: props.project.id,
-    requestId: id,
-  });
   // Nothing in the form is worth a question any more, which the page has to know before it is left.
   isLeaving.value = true;
   await nextTick();

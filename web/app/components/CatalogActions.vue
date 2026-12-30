@@ -2,9 +2,9 @@
 import { buttonVariants } from "~/components/ui/button";
 import type { CatalogTexts } from "~/messages/catalogs";
 
-/** Edits and deletes one catalog entry, in the place of its buttons. */
+/** Edits one catalog entry and deletes it where users can, in the place of its buttons. */
 const props = defineProps<{
-  catalog: Catalog<Entry, Content>;
+  catalog: EditableCatalog<Entry, Content>;
   entry: Entry;
   texts: CatalogTexts;
   explain?: (error: unknown) => string | undefined;
@@ -25,7 +25,7 @@ const { isOpen, open, close } = useInlinePanel(panel, trigger, (opened) =>
 
 async function remove(): Promise<void> {
   try {
-    await props.catalog.remove(props.entry.id);
+    await props.catalog.remove?.(props.entry.id);
   } catch (error) {
     // Somebody deleted it in the meantime, which is what the user wanted.
     if (!isRefusal(error, "NOT_FOUND")) throw error;
@@ -73,6 +73,7 @@ function explainRemoval(error: unknown): string | undefined {
       {{ texts.edit.open }}
     </button>
     <RowAction
+      v-if="catalog.remove"
       :label="texts.remove.submit"
       :subject="entry.name"
       :question="texts.remove.question(entry.name)"

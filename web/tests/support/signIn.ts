@@ -1,18 +1,18 @@
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 
 import type { components } from "../../app/generated/api";
 import type { Credentials } from "./environment";
 
 type Tokens = Pick<components["schemas"]["v1LoginResponse"], "accessToken" | "refreshToken">;
 
-const ENGLISH = { password: "Password", signIn: "Sign in" };
+const ENGLISH = { locale: "en-US", password: "Password", signIn: "Sign in" };
 
 /** Fills in and submits the form on the sign-in page, which must be open in the language of `text`. */
 export async function submitSignInForm(
   page: Page,
   { email, password }: Credentials,
-  text = ENGLISH,
+  text: Pick<typeof ENGLISH, "password" | "signIn"> = ENGLISH,
 ): Promise<void> {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel(text.password).fill(password);
@@ -30,4 +30,26 @@ export async function signIn(page: Page, credentials: Credentials): Promise<Toke
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
   return tokens;
+}
+
+/** Opens `path` in a browser of its own, signed in as `account` when there is one. */
+export async function openAs(
+  browser: Browser,
+  path: string,
+  text = ENGLISH,
+  account?: Credentials,
+): Promise<Page> {
+  const context = await browser.newContext({ locale: text.locale });
+  const page = await context.newPage();
+  // Loading or closing a page with input would ask first.
+  page.on("dialog", (dialog) => void dialog.accept());
+  if (account) {
+    await page.goto(`/login?redirect=${encodeURIComponent(path)}`);
+    await submitSignInForm(page, account, text);
+    // The session is there once the page has left the form.
+    await page.waitForURL((url) => url.pathname !== "/login");
+  } else {
+    await page.goto(path);
+  }
+  return page;
 }

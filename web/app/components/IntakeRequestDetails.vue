@@ -18,9 +18,7 @@ const { formatDateTime } = useDates();
 
 const author = computed(() => {
   const { anonymous, deletedPerson } = messages.value;
-  return props.request.isAnonymous
-    ? anonymous
-    : (props.request.submittedBy?.name ?? deletedPerson);
+  return props.request.isAnonymous ? anonymous : (props.request.submittedBy?.name ?? deletedPerson);
 });
 const destination = computed(() => {
   const { destination: list } = props.request;

@@ -135,7 +135,11 @@ function explainDownload(error: unknown): string | undefined {
           <p class="font-medium wrap-anywhere">{{ file.name }}</p>
           <p class="wrap-anywhere text-muted-foreground">
             {{ formatSize(file.sizeBytes) }}&nbsp;·
-            {{ messages.attachedBy(file.createdBy?.name ?? unnamedPerson ?? itemTexts.details.deletedUser) }}&nbsp;·
+            {{
+              messages.attachedBy(
+                file.createdBy?.name ?? unnamedPerson ?? itemTexts.details.deletedUser,
+              )
+            }}&nbsp;·
             <time :datetime="file.createdAt">{{ formatDateTime(file.createdAt) }}</time>
           </p>
         </div>

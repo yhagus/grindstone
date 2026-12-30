@@ -22,12 +22,7 @@ useLiveReload(props.workspace.id, async () => list.value?.checkAgain());
 
 const intakePath = computed(() => toIntakePath(props.workspace.slug, props.project));
 
-function describe({
-  form,
-  submittedBy,
-  isAnonymous,
-  destination,
-}: IntakeRequestSummary): string {
+function describe({ form, submittedBy, isAnonymous, destination }: IntakeRequestSummary): string {
   const { anonymous, deletedPerson, queue } = messages.value;
   const author = isAnonymous ? anonymous : queue.by(submittedBy?.name ?? deletedPerson);
   const parts = [form.name, props.hasAuthor && author, destination?.name];

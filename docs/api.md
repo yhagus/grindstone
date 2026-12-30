@@ -1095,6 +1095,59 @@ A module is a deliverable by which a project groups work, whatever the lists and
   `"isLimited": true` and without the description, members and links. Every other module is 404 `NOT_FOUND`.
 - The other conflicts are 409 `MODULE_CHANGED`, `PROJECT_ARCHIVED` and `WORK_ITEM_ARCHIVED`.
 
+#### Intake
+
+A project takes requests through intake forms and keeps them in a queue for review. A request never creates a work item by itself. The
+paths of forms and of the queue follow `/api/v1/workspaces/{workspaceId}/projects/{projectId}`, and those of one request
+`/api/v1/workspaces/{workspaceId}`.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `GET …/intake-forms`, `GET …/intake-forms/{formId}` | `intake.submit`, `intake.view` or `intake.manage` | Lists the forms by name, only the archived ones with `?archived=true` and otherwise the others, or shows one |
+| `POST …/intake-forms` with `{"name": "Bug report", "listId": "<list ID>", "attachments": "optional", "questions": [{"type": "long_text", "label": "Steps", "isRequired": true}, {"fieldId": "<custom field ID>", "label": "Severity"}]}` | `intake.manage` | Adds a form. Only the name and the list are required |
+| `PATCH …/intake-forms/{formId}` with `{"updatedAt": "<updatedAt>", "name": "Defect"}` | `intake.manage` | Changes the given fields. `questions` replaces the whole list |
+| `POST …/intake-forms/{formId}/archive` and `/unarchive` with `{"updatedAt": "<updatedAt>"}` | `intake.manage` | Closes the form, or opens it again |
+| `POST …/intake-forms/{formId}/requests` with `{"requestKey": "<UUID>", "title": "Sign-in fails", "answers": {"<question ID>": "Open the page"}, "withAttachments": false}` | `intake.submit` | Makes a request |
+| `POST …/intake-requests/{requestId}/submit` | `intake.submit`, for one's own request | Hands over a request that waited for its files |
+| `GET …/projects/{projectId}/intake-requests` | `intake.view`, or none with `?mine=true` | Lists the submitted requests, or one's own, the newest first. `formId` keeps those of one form |
+| `GET …/intake-requests/{requestId}` | `intake.view`, or none for one's own request | Shows a request with its answers |
+| `…/intake-requests/{requestId}/attachments` and below | See the files below | The operations on [attachments](#attachments) |
+
+- Owner and Admin start with all three permissions, Member with `intake.submit` and Guest with none. Each is enough to find the
+  forms of the project, also for somebody who sees nothing else there. Whoever holds `intake.submit` alone finds only the open forms.
+- `destination` is the list for which requests are meant. Only whoever reaches the place of that list learns of it, so a form can lead to a
+  restricted folder. A manager chooses among the lists of the project that they reach. Any other list answers 400 `VALIDATION_FAILED` on `listId`.
+- A form is open while neither it nor the project is archived and its list is there. `isOpen` tells. A request through a closed form answers 409
+  `INTAKE_FORM_ARCHIVED`, `PROJECT_ARCHIVED` or, while the list is in the [Trash](#trash) and after its purge, `INTAKE_DESTINATION_UNAVAILABLE`.
+  Another `listId` opens the last kind again. A project has up to 200 forms that are not archived.
+- A form has up to 50 questions. One is of the form alone, with the `type` `text`, `long_text`, `select`, `number` or `date` and a `config`
+  like that of a [custom field](#custom-fields). Or it has the `fieldId` of a custom field that the list has, once per form, and takes the type and
+  the configuration from there. A field about people or work items cannot be asked, because its choices would show what the
+  author of a request may not see. The manager has to be able to view a field to ask for it, and everybody who finds the form then reads its options.
+- An `id` keeps a question through a change, and a new one gets its ID from the server. What is wrong with a question answers 400
+  `VALIDATION_FAILED` on it, such as `questions.2.fieldId`. A field that a form asks for cannot be deleted, 409 `CUSTOM_FIELD_IN_USE`. While the list
+  goes without it, `isAsked` is false, the question is left out for submitters and nobody has to answer it.
+- `answers` are by the ID of the question, in the form of the values of custom fields. A question that is left out gets its `defaultValue`, and `null` is no answer. A
+  required question without an answer, an answer that does not fit and a question that the form does not ask answer 400 `VALIDATION_FAILED` on
+  `answers.<question ID>`, all of them at once.
+- A request keeps the title, the answers, the questions with their options, the names of the form and the list and its author as they were. No later change of any of
+  these reaches it. An author always reads their own request, also after they lost `intake.submit`. A deleted account leaves the request without `submittedBy`,
+  and a purged list leaves its name without an `id`.
+- The client makes a `requestKey` for each request and repeats it with a retry, which answers the first request with 201 whatever else it says, also when
+  both arrive at once. It counts for one person.
+
+A form asks for files with `attachments`: `none`, `optional` or `required`. A request with files takes two steps, so that nobody reviews one whose files are on their way:
+
+1. `POST …/requests` with `"withAttachments": true` answers with a request that has no `submittedAt`. Nobody but its author finds it, and no list has it.
+2. The author adds the files as to a work item, below `…/intake-requests/{requestId}/attachments`, and confirms each.
+3. `POST …/intake-requests/{requestId}/submit` hands it over. It can be repeated. An upload that is not confirmed by then does not come along.
+
+- A form that requires a file answers 409 `INTAKE_ATTACHMENT_REQUIRED` to a request without `withAttachments`, and to `submit` until one file is confirmed. No
+  file can be added or removed after the submission, so a request in the queue always has it.
+- Whoever may read a request may download its files. Adding one afterwards answers 403 `AUTH_FORBIDDEN`.
+- What the form said at the first step counts, but the form has to be open at the last one. A request that nobody submits within 24 hours goes with the
+  [cleanup](operations.md#cleanup-of-the-object-storage). An installation without object storage answers `withAttachments` with 503 `SERVICE_UNAVAILABLE`.
+
 #### Custom fields
 
 A workspace defines fields of its own for work items, and each project and list chooses among them. Another field needs
@@ -1131,8 +1184,8 @@ no migration. The paths follow `/api/v1/workspaces/{workspaceId}`.
   they hold `field.manage`. Their changes leave it as it is.
 - The conflicts are 409 `CUSTOM_FIELD_KEY_TAKEN`, `CUSTOM_FIELD_CHANGED`, and `FIELD_CONFIGURATION_CHANGED` when `revision` is
   no longer that of the project or list. In a list it covers the fields of the project too.
-- 409 `CUSTOM_FIELD_IN_USE` refuses to delete a field that a project or list enables, a work item has a value in or a
-  transition requires, and to remove an option, narrow a limit or change a currency that a value or default needs. What is
+- 409 `CUSTOM_FIELD_IN_USE` refuses to delete a field that a project or list enables, a work item has a value in, a
+  transition requires or an [intake form](#intake) asks for, and to remove an option, narrow a limit or change a currency that a value or default needs. What is
   in the Trash counts too.
 - Deleting a field ends the grants of `work_item.view_field` and `work_item.edit_field` for its key in every role. A later
   field with that key starts without them, and without what templates held for the former one.
@@ -1535,7 +1588,7 @@ reads those through the operations above, which apply its rights. Every message 
 | `{"type":"page_comments","workspaceId":"…","changed":["<ID>"]}` | The same for the [discussion](#discussions-of-pages) of these pages |
 | `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
 | `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
-| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles or modules changed, more than 100 work items or pages did at once, those that show them included, or messages were lost |
+| `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles, modules or [intake forms](#intake) changed, somebody submitted an intake request, more than 100 work items or pages did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
 
 - Subscribe first and read afterwards, so that nothing is missed in between. A message can arrive twice, late and after a newer

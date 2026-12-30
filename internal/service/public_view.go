@@ -27,6 +27,7 @@ func (s *PublicViewService) ReadPublicView(ctx context.Context, in *v1.ReadPubli
 		column := &v1.ReadPublicViewResponse_Column{Key: c.Key, Kind: string(c.Kind)}
 		if c.Custom != nil {
 			column.Name, column.Currency = &c.Custom.Name, optional(c.Custom.Config.Currency)
+			column.IsPercentage = c.Custom.Type == biz.PercentageField
 		}
 		out.Columns = append(out.Columns, column)
 	}

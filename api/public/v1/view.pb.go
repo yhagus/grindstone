@@ -99,8 +99,9 @@ type ReadPublicViewResponse struct {
 	Total  int32                           `protobuf:"varint,6,opt,name=total,proto3" json:"total,omitempty"`
 	Groups []*ReadPublicViewResponse_Group `protobuf:"bytes,7,rep,name=groups,proto3" json:"groups,omitempty"`
 	// A page of the view without groups, or of the group that the request names.
-	Items         []*ReadPublicViewResponse_Item `protobuf:"bytes,8,rep,name=items,proto3" json:"items,omitempty"`
-	NextCursor    *string                        `protobuf:"bytes,9,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
+	Items []*ReadPublicViewResponse_Item `protobuf:"bytes,8,rep,name=items,proto3" json:"items,omitempty"`
+	// Only the server can read a cursor.
+	NextCursor    *string `protobuf:"bytes,9,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -209,7 +210,9 @@ type ReadPublicViewResponse_Column struct {
 	// Only of a custom field.
 	Name *string `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	// The ISO 4217 code of an amount of money.
-	Currency      *string `protobuf:"bytes,4,opt,name=currency,proto3,oneof" json:"currency,omitempty"`
+	Currency *string `protobuf:"bytes,4,opt,name=currency,proto3,oneof" json:"currency,omitempty"`
+	// Whether the numbers are percentages.
+	IsPercentage  bool `protobuf:"varint,5,opt,name=is_percentage,json=isPercentage,proto3" json:"is_percentage,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -270,6 +273,13 @@ func (x *ReadPublicViewResponse_Column) GetCurrency() string {
 		return *x.Currency
 	}
 	return ""
+}
+
+func (x *ReadPublicViewResponse_Column) GetIsPercentage() bool {
+	if x != nil {
+		return x.IsPercentage
+	}
+	return false
 }
 
 // Options are the settings of the layout. What nobody chose is absent.
@@ -506,7 +516,7 @@ func (x *ReadPublicViewResponse_Item) GetValues() map[string]*ReadPublicViewResp
 
 type ReadPublicViewResponse_Group struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// For the group of a request. A date, true or false, an effect, an opaque ID, or empty for no value.
+	// For the group of a request. A date, true or false, an effect, a text that only the server can read, or empty for no value.
 	Value string `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
 	// Absent for a value that says everything itself.
 	Choice *ReadPublicViewResponse_Choice `protobuf:"bytes,2,opt,name=choice,proto3,oneof" json:"choice,omitempty"`
@@ -593,7 +603,7 @@ const file_api_public_v1_view_proto_rawDesc = "" +
 	"\x05group\x18\x02 \x01(\tH\x00R\x05group\x88\x01\x01\x12\x1b\n" +
 	"\x06cursor\x18\x03 \x01(\tH\x01R\x06cursor\x88\x01\x01B\b\n" +
 	"\x06_groupB\t\n" +
-	"\a_cursor\"\xf7\v\n" +
+	"\a_cursor\"\x9d\f\n" +
 	"\x16ReadPublicViewResponse\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06layout\x18\x02 \x01(\tR\x06layout\x12F\n" +
@@ -604,12 +614,13 @@ const file_api_public_v1_view_proto_rawDesc = "" +
 	"\x06groups\x18\a \x03(\v2+.api.public.v1.ReadPublicViewResponse.GroupR\x06groups\x12@\n" +
 	"\x05items\x18\b \x03(\v2*.api.public.v1.ReadPublicViewResponse.ItemR\x05items\x12$\n" +
 	"\vnext_cursor\x18\t \x01(\tH\x00R\n" +
-	"nextCursor\x88\x01\x01\x1a~\n" +
+	"nextCursor\x88\x01\x01\x1a\xa3\x01\n" +
 	"\x06Column\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x17\n" +
 	"\x04name\x18\x03 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x1f\n" +
-	"\bcurrency\x18\x04 \x01(\tH\x01R\bcurrency\x88\x01\x01B\a\n" +
+	"\bcurrency\x18\x04 \x01(\tH\x01R\bcurrency\x88\x01\x01\x12#\n" +
+	"\ris_percentage\x18\x05 \x01(\bR\fisPercentageB\a\n" +
 	"\x05_nameB\v\n" +
 	"\t_currency\x1a\xd5\x01\n" +
 	"\aOptions\x12\x19\n" +

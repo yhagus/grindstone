@@ -157,6 +157,7 @@ async function showOutcome(kind: Outcome, email: string): Promise<void> {
         <div
           class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1"
           :class="{ 'rounded-md bg-theme-subtle p-2': member.id === route.query.member }"
+          :aria-current="member.id === route.query.member ? 'true' : undefined"
           :ref="(element) => scrollToMember(element, member)"
         >
           <UserCell :user="member.user" />

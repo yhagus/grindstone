@@ -87,7 +87,7 @@ func (s *Store) WithAutomationTransaction(ctx context.Context, fn func(biz.Autom
 // AutomationRules implements biz.AutomationSnapshot.
 func (s *Store) AutomationRules(ctx context.Context, workspaceID string, q biz.RuleQuery) ([]biz.AutomationRule, error) {
 	db := s.db.WithContext(ctx)
-	query := selectPlace(db.Table("automation_rules AS rule").Joins("JOIN automation_identities AS placed ON placed.id = rule.identity_id"), "rule.*, placed.name AS name").
+	query := selectPlace(db.Table("automation_rules AS rule").Joins("JOIN automation_identities AS placed ON placed.id = rule.identity_id").Joins("LEFT JOIN incoming_webhooks AS hook ON hook.rule_id = rule.id"), "rule.*, placed.name AS name, hook.id AS incoming_id").
 		Where("rule.workspace_id = ?", workspaceID).Order("rule.id")
 	if q.IDs != nil {
 		query = query.Where("rule.id = ANY(?::uuid[])", anyOf(q.IDs))
@@ -99,9 +99,10 @@ func (s *Store) AutomationRules(ctx context.Context, workspaceID string, q biz.R
 		query = query.Where("rule.definition->'trigger'->>'kind' IN ?", q.Triggers)
 	}
 	var rows []struct {
-		Rule  automationRule `gorm:"embedded"`
-		Name  string
-		Place foundPlace `gorm:"embedded"`
+		IncomingID *string
+		Rule       automationRule `gorm:"embedded"`
+		Name       string
+		Place      foundPlace `gorm:"embedded"`
 	}
 	if err := query.Scan(&rows).Error; err != nil || len(rows) == 0 {
 		return nil, err
@@ -113,7 +114,7 @@ func (s *Store) AutomationRules(ctx context.Context, workspaceID string, q biz.R
 		r := row.Rule
 		ids[i], identityIDs[i] = r.ID, r.IdentityID
 		at[r.ID], at[r.IdentityID] = i, i
-		rules[i] = biz.AutomationRule{ID: r.ID, WorkspaceID: r.WorkspaceID, IdentityID: r.IdentityID, Name: row.Name, Place: row.Place.entity(), Enabled: r.Enabled,
+		rules[i] = biz.AutomationRule{IncomingID: valueOf(row.IncomingID), ID: r.ID, WorkspaceID: r.WorkspaceID, IdentityID: r.IdentityID, Name: row.Name, Place: row.Place.entity(), Enabled: r.Enabled,
 			Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	}
 	var grants []automationGrant

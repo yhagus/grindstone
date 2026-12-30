@@ -12,6 +12,8 @@ type Services struct {
 	Roles              *service.RoleService
 	Settings           *service.SettingsService
 	Invitations        *service.InvitationService
+	Webhooks           *service.WebhookService
+	PersonalTokens     *service.PersonalTokenService
 	Workspaces         *service.WorkspaceService
 	Memberships        *service.MembershipService
 	WorkspaceRoles     *service.WorkspaceRoleService

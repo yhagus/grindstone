@@ -206,26 +206,27 @@ func (uc WorkItemUsecase) find(ctx context.Context, actor Actor, workspaceID str
 	return found, nil
 }
 
-// WorkItems returns limit of the work items that match and that the actor may view after
-// offset, the newest first, and how many there are.
-func (uc WorkItemUsecase) WorkItems(ctx context.Context, actor Actor, workspaceID string, matching WorkItemFilter, offset, limit int) (page []ReachedWorkItem, total int, err error) {
-	err = uc.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
+// WorkItems lists the visible matches newest first. The simple filters may intersect.
+// Clients can continue by cursor or request a numbered page by offset.
+func (uc WorkItemUsecase) WorkItems(ctx context.Context, actor Actor, workspaceID string, matching WorkItemFilter, cursor string, offset, limit int) (WorkItemMatches, error) {
+	var found WorkItemMatches
+	err := uc.Repo.WithWorkItemSnapshot(ctx, func(r WorkItemSnapshot) error {
 		workspace, err := r.MemberWorkspace(ctx, workspaceID, actor.UserID)
 		if err != nil {
 			return err
 		}
-		items, count, err := r.VisibleWorkItems(ctx, actor, workspace.ID, matching, offset, limit)
-		if err != nil {
-			return err
+		if cursor != "" && offset != 0 {
+			return UnknownCursor
 		}
-		total = count
-		page, err = listWorkItems(ctx, r, actor, workspace.ID, items)
+		q := WorkItemQuery{WorkItemFilter: matching}
+		resolved := ResolvedQuery{WorkItemFilter: matching, Offset: offset}
+		found, err = runQuery(ctx, r, actor, workspace.ID, q, resolved, cursor, limit)
 		return err
 	})
 	if err != nil {
-		return nil, 0, err
+		return WorkItemMatches{}, err
 	}
-	return page, total, nil
+	return found, nil
 }
 
 // itemListReader reads what a list of work items tells besides the work items.

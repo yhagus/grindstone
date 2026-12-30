@@ -38,7 +38,8 @@ const { formatDateTime } = useDates();
       <dt>{{ messages.run.initiator }}</dt>
       <dd class="wrap-anywhere">
         {{ nameInitiator(run) }}
-        <span class="block text-muted-foreground">{{ messages.run.initiatorHint }}</span>
+        <code v-if="run.incomingEventId" class="block">{{ run.incomingEventId }}</code>
+        <span v-else class="block text-muted-foreground">{{ messages.run.initiatorHint }}</span>
       </dd>
     </div>
     <div class="space-y-1">

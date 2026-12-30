@@ -1275,10 +1275,14 @@ type ListWorkItemsRequest struct {
 	ProjectId   *string                `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
 	ListId      *string                `protobuf:"bytes,3,opt,name=list_id,json=listId,proto3,oneof" json:"list_id,omitempty"`
 	// A part of the title, or a whole key, in any case.
-	Query         *string `protobuf:"bytes,4,opt,name=query,proto3,oneof" json:"query,omitempty"`
-	Page          *int32  `protobuf:"varint,5,opt,name=page,proto3,oneof" json:"page,omitempty"`
-	Limit         *int32  `protobuf:"varint,6,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
-	Archived      *bool   `protobuf:"varint,7,opt,name=archived,proto3,oneof" json:"archived,omitempty"`
+	Query    *string `protobuf:"bytes,4,opt,name=query,proto3,oneof" json:"query,omitempty"`
+	Page     *int32  `protobuf:"varint,5,opt,name=page,proto3,oneof" json:"page,omitempty"`
+	Limit    *int32  `protobuf:"varint,6,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	Archived *bool   `protobuf:"varint,7,opt,name=archived,proto3,oneof" json:"archived,omitempty"`
+	// Includes lists in descendant folders.
+	FolderId *string `protobuf:"bytes,8,opt,name=folder_id,json=folderId,proto3,oneof" json:"folder_id,omitempty"`
+	// next_cursor of the previous response with the same filters. Omit page when using a cursor.
+	Cursor        *string `protobuf:"bytes,9,opt,name=cursor,proto3,oneof" json:"cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1362,13 +1366,29 @@ func (x *ListWorkItemsRequest) GetArchived() bool {
 	return false
 }
 
+func (x *ListWorkItemsRequest) GetFolderId() string {
+	if x != nil && x.FolderId != nil {
+		return *x.FolderId
+	}
+	return ""
+}
+
+func (x *ListWorkItemsRequest) GetCursor() string {
+	if x != nil && x.Cursor != nil {
+		return *x.Cursor
+	}
+	return ""
+}
+
 type ListWorkItemsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The newest first.
-	Items         []*WorkItemView `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	Total         int32           `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
-	Page          int32           `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
-	Limit         int32           `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	Items []*WorkItemView `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Total int32           `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	Page  int32           `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
+	Limit int32           `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Absent on the last page.
+	NextCursor    *string `protobuf:"bytes,5,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1429,6 +1449,13 @@ func (x *ListWorkItemsResponse) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListWorkItemsResponse) GetNextCursor() string {
+	if x != nil && x.NextCursor != nil {
+		return *x.NextCursor
+	}
+	return ""
 }
 
 type QueryWorkItemsRequest struct {
@@ -5570,7 +5597,7 @@ const file_api_workspace_v1_work_item_proto_rawDesc = "" +
 	"\x06Member\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
-	"\x05email\x18\x03 \x01(\tR\x05email\"\xe2\x02\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\"\xce\x03\n" +
 	"\x14ListWorkItemsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12,\n" +
 	"\n" +
@@ -5579,19 +5606,27 @@ const file_api_workspace_v1_work_item_proto_rawDesc = "" +
 	"\x05query\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01H\x02R\x05query\x88\x01\x01\x12 \n" +
 	"\x04page\x18\x05 \x01(\x05B\a\xbaH\x04\x1a\x02(\x01H\x03R\x04page\x88\x01\x01\x12$\n" +
 	"\x05limit\x18\x06 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x04R\x05limit\x88\x01\x01\x12\x1f\n" +
-	"\barchived\x18\a \x01(\bH\x05R\barchived\x88\x01\x01B\r\n" +
+	"\barchived\x18\a \x01(\bH\x05R\barchived\x88\x01\x01\x12*\n" +
+	"\tfolder_id\x18\b \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x06R\bfolderId\x88\x01\x01\x12%\n" +
+	"\x06cursor\x18\t \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\aR\x06cursor\x88\x01\x01B\r\n" +
 	"\v_project_idB\n" +
 	"\n" +
 	"\b_list_idB\b\n" +
 	"\x06_queryB\a\n" +
 	"\x05_pageB\b\n" +
 	"\x06_limitB\v\n" +
-	"\t_archived\"\x8d\x01\n" +
+	"\t_archivedB\f\n" +
+	"\n" +
+	"_folder_idB\t\n" +
+	"\a_cursor\"\xc3\x01\n" +
 	"\x15ListWorkItemsResponse\x124\n" +
 	"\x05items\x18\x01 \x03(\v2\x1e.api.workspace.v1.WorkItemViewR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\xdd\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\x12$\n" +
+	"\vnext_cursor\x18\x05 \x01(\tH\x00R\n" +
+	"nextCursor\x88\x01\x01B\x0e\n" +
+	"\f_next_cursor\"\xdd\n" +
 	"\n" +
 	"\x15QueryWorkItemsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12,\n" +
@@ -6203,6 +6238,7 @@ func file_api_workspace_v1_work_item_proto_init() {
 	file_api_workspace_v1_work_item_proto_msgTypes[10].OneofWrappers = []any{}
 	file_api_workspace_v1_work_item_proto_msgTypes[11].OneofWrappers = []any{}
 	file_api_workspace_v1_work_item_proto_msgTypes[13].OneofWrappers = []any{}
+	file_api_workspace_v1_work_item_proto_msgTypes[14].OneofWrappers = []any{}
 	file_api_workspace_v1_work_item_proto_msgTypes[15].OneofWrappers = []any{}
 	file_api_workspace_v1_work_item_proto_msgTypes[17].OneofWrappers = []any{}
 	file_api_workspace_v1_work_item_proto_msgTypes[18].OneofWrappers = []any{}

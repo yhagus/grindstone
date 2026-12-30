@@ -55,14 +55,14 @@ func (w accountWriter) InsertUser(ctx context.Context, u biz.User, role string) 
 func (w accountWriter) LockUserByEmail(ctx context.Context, email string) (biz.User, bool, error) {
 	var row user
 	result := w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("email = ?", email).Limit(1).Find(&row)
+		Where("email = ? AND NOT noninteractive", email).Limit(1).Find(&row)
 	return row.entity(), result.RowsAffected == 1, result.Error
 }
 
 func (w accountWriter) LockUser(ctx context.Context, id string) (biz.User, bool, error) {
 	var row user
 	result := w.tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("id = ?", id).Limit(1).Find(&row)
+		Where("id = ? AND NOT noninteractive", id).Limit(1).Find(&row)
 	return row.entity(), result.RowsAffected == 1, result.Error
 }
 

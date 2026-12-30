@@ -176,6 +176,7 @@ func (s *Store) CycleResults(ctx context.Context, actor biz.Actor, c biz.Cycle, 
 }
 
 func (w workspaceWriter) CloseCycle(ctx context.Context, c biz.Cycle, m *biz.EstimateMeasure, at time.Time) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: c.WorkspaceID, EventGroup: "cycle", ResourceID: c.ID, Action: "closed", ProjectID: c.ProjectID})
 	tx := w.tx.WithContext(ctx)
 	var scaleName, unit *string
 	hasAmounts := false

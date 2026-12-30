@@ -14,6 +14,7 @@ import (
 )
 
 type automationRun struct {
+	IncomingID, IncomingEventID               *string
 	ID, WorkspaceID, ItemID, RuleID, RuleName string
 	PlaceKind, PlaceID                        *string
 	RuleRevision                              time.Time
@@ -46,7 +47,7 @@ type automationRunAction struct {
 func (row automationRun) entity() biz.AutomationRun {
 	run := biz.AutomationRun{ID: row.ID, WorkspaceID: row.WorkspaceID, ItemID: row.ItemID, RuleID: row.RuleID, RuleName: row.RuleName,
 		Place: biz.RulePlace{Kind: biz.PlaceKind(valueOf(row.PlaceKind)), ID: valueOf(row.PlaceID)}, RuleRevision: row.RuleRevision, IdentityID: row.IdentityID,
-		Definition: row.Definition, ActivityID: row.ActivityID, HappenedAt: row.HappenedAt, InitiatorID: valueOf(row.InitiatorID), OriginID: row.OriginID,
+		Definition: row.Definition, IncomingID: valueOf(row.IncomingID), IncomingEventID: valueOf(row.IncomingEventID), ActivityID: row.ActivityID, HappenedAt: row.HappenedAt, InitiatorID: valueOf(row.InitiatorID), OriginID: row.OriginID,
 		State: row.State, Reason: row.Reason, ItemRevision: row.ItemRevision, FinishedAt: row.FinishedAt}
 	if ids := strings.Trim(row.Chain, "{}"); ids != "" {
 		run.Chain = strings.Split(ids, ",")
@@ -158,10 +159,11 @@ func (w workspaceWriter) InsertRuns(ctx context.Context, runs []biz.AutomationRu
 	rows, now := make([]automationRun, len(runs)), time.Now().UTC()
 	for i, r := range runs {
 		rows[i] = automationRun{ID: r.ID, WorkspaceID: r.WorkspaceID, ItemID: r.ItemID, RuleID: r.RuleID, RuleName: r.RuleName, PlaceKind: nullable(string(r.Place.Kind)), PlaceID: nullable(r.Place.ID), RuleRevision: r.RuleRevision, IdentityID: r.IdentityID,
-			Definition: r.Definition, ActivityID: r.ActivityID, HappenedAt: r.HappenedAt, InitiatorID: nullable(r.InitiatorID), OriginID: r.OriginID, Chain: anyOf(r.Chain),
+			Definition: r.Definition, IncomingID: nullable(r.IncomingID), IncomingEventID: nullable(r.IncomingEventID), ActivityID: r.ActivityID, HappenedAt: r.HappenedAt, InitiatorID: nullable(r.InitiatorID), OriginID: r.OriginID, Chain: anyOf(r.Chain),
 			State: r.State, Reason: r.Reason, CreatedAt: now}
 		if r.State != biz.RunPending {
 			rows[i].FinishedAt = &now
+			noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: r.WorkspaceID, EventGroup: "automation", ResourceID: r.ID, Action: string(r.State), ItemID: r.ItemID})
 		}
 		noteRun(w.tx, r)
 	}
@@ -179,6 +181,7 @@ func (w workspaceWriter) SaveActionResult(ctx context.Context, r biz.AutomationR
 }
 
 func (w workspaceWriter) FinishRun(ctx context.Context, r biz.AutomationRun) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: r.WorkspaceID, EventGroup: "automation", ResourceID: r.ID, Action: string(r.State), ItemID: r.ItemID})
 	noteRun(w.tx, r)
 	return w.tx.WithContext(ctx).Model(&automationRun{}).Where("id = ?", r.ID).
 		UpdateColumns(map[string]any{"state": r.State, "reason": r.Reason, "finished_at": time.Now().UTC()}).Error
@@ -207,8 +210,11 @@ func (s *Store) AutomationRuns(ctx context.Context, actor biz.Actor, workspaceID
 		column, id = "item_id", q.ItemID
 	}
 	listed := func() *gorm.DB {
-		return db.Table("automation_runs AS run").Select("run.id, run.item_id, run.created_at, run.definition->'trigger'->>'field' AS field").
-			Where("run.workspace_id = ? AND run."+column+" = ?", workspaceID, id)
+		query := db.Table("automation_runs AS run").Select("run.id, run.item_id, run.created_at, run.definition->'trigger'->>'field' AS field").Where("run.workspace_id = ?", workspaceID)
+		if q.RunIDs != nil {
+			return query.Where("run.id = ANY(?::uuid[])", anyOf(q.RunIDs))
+		}
+		return query.Where("run."+column+" = ?", id)
 	}
 	var after []listedRun
 	if q.After != "" {

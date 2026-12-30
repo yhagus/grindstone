@@ -148,6 +148,7 @@ func automationRunView(r biz.ReachedRun) *v1.AutomationRun {
 	if r.Rule.Hidden {
 		return out
 	}
+	out.IncomingEventId = optional(r.IncomingEventID)
 	out.IdentityId, out.Trigger = &r.IdentityID, ruleDefinitionView(r.Rule.Definition).Trigger
 	out.Rule.Name, out.Rule.UpdatedAt = &r.Rule.Name, timestamppb.New(r.Rule.UpdatedAt)
 	return out
@@ -221,6 +222,7 @@ func automationRuleView(r biz.ReachedRule) *v1.AutomationRule {
 	if r.Hidden {
 		return out
 	}
+	out.IncomingBound = r.Editable && r.IncomingID != ""
 	out.Definition, out.HiddenExclusions, out.CanEdit, out.UpdatedAt = ruleDefinitionView(r.Definition), int32(r.HiddenExclusions), r.Editable, timestamppb.New(r.UpdatedAt)
 	out.Withheld, out.Problems = queryParts(r.Withheld), problemPositions(r.Problems)
 	for _, g := range r.Grants {
@@ -257,4 +259,37 @@ func automationMatchesReply(m biz.RuleMatches, err error) (*v1.AutomationMatches
 		out.Items = append(out.Items, &v1.AutomationMatches_Item{Id: i.ID, Key: i.Key, Title: i.Title})
 	}
 	return out, nil
+}
+
+type incomingKey struct{}
+
+func WithIncomingSecret(ctx context.Context, secret string) context.Context {
+	return context.WithValue(ctx, incomingKey{}, secret)
+}
+
+func (s *AutomationService) IssueIncomingWebhook(ctx context.Context, in *v1.IssueIncomingWebhookRequest) (*v1.IssueIncomingWebhookResponse, error) {
+	secret, err := s.Rules.IssueIncoming(ctx, CurrentActor(ctx), in.WorkspaceId, in.RuleId, in.ItemId)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.IssueIncomingWebhookResponse{Secret: secret}, nil
+}
+
+func (s *AutomationService) RevokeIncomingWebhook(ctx context.Context, in *v1.RevokeIncomingWebhookRequest) (*v1.RevokeIncomingWebhookResponse, error) {
+	if err := s.Rules.RevokeIncoming(ctx, CurrentActor(ctx), in.WorkspaceId, in.RuleId); err != nil {
+		return nil, err
+	}
+	return &v1.RevokeIncomingWebhookResponse{}, nil
+}
+
+func (s *AutomationService) ReceiveIncomingWebhook(ctx context.Context, in *v1.ReceiveIncomingWebhookRequest) (*v1.ReceiveIncomingWebhookResponse, error) {
+	secret, _ := ctx.Value(incomingKey{}).(string)
+	if secret == "" {
+		return nil, biz.Unauthenticated
+	}
+	id, err := s.Rules.ReceiveIncoming(ctx, in.WorkspaceId, in.RuleId, in.EventId, secret)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.ReceiveIncomingWebhookResponse{RunId: id}, nil
 }

@@ -71,6 +71,7 @@ func (p *recordingPool) QueryRowContext(ctx context.Context, query string, args 
 // recordingTx is a transaction of a recordingPool. One goroutine uses it, like any transaction.
 type recordingTx struct {
 	*sql.Tx
+	hooks     webhookBatch
 	publisher *Publisher
 	record    record
 }
@@ -92,6 +93,10 @@ func (t *recordingTx) QueryRowContext(ctx context.Context, query string, args ..
 
 // Commit implements gorm.TxCommitter.
 func (t *recordingTx) Commit() error {
+	if err := t.hooks.save(); err != nil {
+		_ = t.Rollback()
+		return err
+	}
 	if err := t.Tx.Commit(); err != nil {
 		return err
 	}
@@ -159,7 +164,9 @@ const (
 )
 
 var tableEffects = map[string]tableEffect{
-	"audit_events": noEffect, "outbox_events": noEffect, "verification_tokens": noEffect, "spent_refresh_tokens": noEffect,
+	"incoming_webhooks": noEffect, "webhooks": noEffect, "webhook_events": noEffect, "webhook_attempts": noEffect,
+	"personal_tokens": noEffect,
+	"audit_events":    noEffect, "outbox_events": noEffect, "verification_tokens": noEffect, "spent_refresh_tokens": noEffect,
 	"installation_settings": noEffect, "invitations": noEffect, "workspace_invitations": noEffect, "workspace_invitation_roles": noEffect,
 	"user_preferences": noEffect, "workspace_navigations": noEffect, "work_item_displays": noEffect,
 	// noteSubscriptions and noteInboxes describe these.
@@ -413,10 +420,11 @@ func (r *record) noteTime(itemID, userID string) {
 // to name all of them.
 func (r *record) noteSessions(ids ...string) { r.sessionIDs = append(r.sessionIDs, ids...) }
 
-func noteActivities(tx *gorm.DB, recorded []biz.RecordedActivity) {
+func noteActivities(tx *gorm.DB, recorded []biz.RecordedActivity, workspaceID string, kind biz.ActivityKind) {
 	ids := make([]string, len(recorded))
 	for i, a := range recorded {
 		ids[i] = a.ItemID
+		noteItemWebhook(tx, biz.WorkItemActivity{ID: a.ID, WorkspaceID: workspaceID, ItemID: a.ItemID, Kind: kind})
 	}
 	recordOf(tx).noteItems(ids...)
 }

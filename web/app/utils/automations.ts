@@ -164,6 +164,7 @@ export function toEvent({
   field,
 }: AutomationEvent): AutomationEvent {
   switch (kind) {
+    case "webhook.received":
     case "work_item.created":
       return { kind };
     case "status.entered":

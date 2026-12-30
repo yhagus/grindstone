@@ -124,6 +124,13 @@ var (
 	invitationPage = object(map[string]shape{
 		"items": arrayOf(*invitationView), "total": integer, "page": integer, "limit": integer,
 	})
+	webhookView        = object(map[string]shape{"id": id, "origin": text, "groups": arrayOf(text), "projectId": text, "statusId": text, "enabled": boolean, "owned": boolean})
+	webhookAttemptView = object(map[string]shape{"id": id, "outcome": text, "statusCode": integer, "manual": boolean, "startedAt": instant})
+	webhookEventView   = object(map[string]shape{"id": id, "group": text, "resourceId": id, "projectId": text, "statusId": text, "action": text, "state": text, "createdAt": instant, "attempts": arrayOf(*webhookAttemptView)})
+	personalTokenView  = object(map[string]shape{
+		"id": id, "name": text, "actions": arrayOf(text), "createdAt": instant, "expiresAt": instant, "lastUsedAt": nullableInstant, "revokedAt": nullableInstant,
+		"activity": arrayOf(*object(map[string]shape{"occurredAt": instant, "operation": text, "outcome": text})),
+	})
 	workspaceView = object(map[string]shape{
 		"id": id, "name": text, "slug": text, "ownerId": id, "createdAt": instant, "updatedAt": instant,
 	})
@@ -636,20 +643,22 @@ var (
 		}),
 	})
 	automationPlace = object(map[string]shape{"kind": oneOf("workspace", "project", "folder", "list"), "id?": id, "name?": text})
-	automationEvent = object(map[string]shape{"kind": oneOf("work_item.created", "status.entered", "field.changed"), "fromStatusId?": id, "toStatusId?": id, "field?": text})
+	automationEvent = object(map[string]shape{"kind": oneOf("webhook.received", "work_item.created", "status.entered", "field.changed"), "fromStatusId?": id, "toStatusId?": id, "field?": text})
 	// A reply leaves out what the caller may not view, and a request the time zone.
 	automationDefinition = object(map[string]shape{"trigger?": *automationEvent, "filter?": *workItemExpression, "timeZone?": text,
 		"actions": arrayOf(*object(map[string]shape{"kind": oneOf("assign", "comment", "notify", "set_due_date"), "userIds?": arrayOf(id), "text?": text, "days?": integer}))})
 	automationBranch   = object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id})
 	automationRuleView = object(map[string]shape{
-		"id": id, "isHidden": boolean, "name": text, "place": *automationPlace, "enabled": boolean, "isExcluded": boolean, "definition?": *automationDefinition,
+		"incomingBound": boolean,
+		"id":            id, "isHidden": boolean, "name": text, "place": *automationPlace, "enabled": boolean, "isExcluded": boolean, "definition?": *automationDefinition,
 		"withheld": arrayOf(text), "grants": workspaceGrants, "exclusions": arrayOf(*automationPlace), "hiddenExclusions": integer, "problems": arrayOf(text), "canEdit": boolean, "updatedAt?": instant,
 	})
 	automationMatches = object(map[string]shape{
 		"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text})), "total": integer, "withheld": arrayOf(text), "problems": arrayOf(text),
 	})
 	automationRunView = object(map[string]shape{
-		"id": id, "rule": *object(map[string]shape{"id": id, "isHidden": boolean, "name?": text, "place?": *automationPlace, "isDeleted": boolean, "updatedAt?": instant}),
+		"incomingEventId?": id,
+		"id":               id, "rule": *object(map[string]shape{"id": id, "isHidden": boolean, "name?": text, "place?": *automationPlace, "isDeleted": boolean, "updatedAt?": instant}),
 		"workItem": *object(map[string]shape{"id": id, "key": text, "title": text}), "identityId?": id, "trigger?": *automationEvent, "activityId": id, "happenedAt": instant,
 		"initiator?": *object(map[string]shape{"id": id, "name": text}), "state": oneOf("pending", "done", "failed", "skipped", "withheld"),
 		"reason?":     oneOf("rule_deleted", "rule_disabled", "rule_changed", "rule_broken", "missing_grant", "excluded", "out_of_place", "work_item_unavailable", "conditions_not_met", "loop", "chain_limit", "attempts_exhausted"),
@@ -872,6 +881,24 @@ var operations = map[string]operation{
 	"InvitationService_RevokeInvitation": {method: "DELETE", path: "/api/v1/invitations/{id}", status: 204},
 	"InvitationService_AcceptInvitation": {method: "POST", path: "/api/v1/auth/invitations/accept", public: true, status: 201, reply: userView,
 		request: object(map[string]shape{"token": text, "name": text, "password": text})},
+
+	"ServiceAccountService_IssueServiceAccount": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/service-accounts", status: 201,
+		request: object(map[string]shape{"name": text, "actions": arrayOf(text), "expiresAt": instant, "assignments": arrayOf(*object(map[string]shape{"scopeId": id, "roleIds": arrayOf(id)}))}), reply: object(map[string]shape{"token": *personalTokenView, "secret": text})},
+	"ServiceAccountService_ListServiceAccounts": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/service-accounts", status: 200, query: map[string]shape{"page": integer, "limit": integer},
+		reply: object(map[string]shape{"items": arrayOf(*personalTokenView), "total": integer, "page": integer, "limit": integer})},
+	"ServiceAccountService_RevokeServiceAccount": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/service-accounts/{id}", status: 204},
+
+	"WebhookService_RedeliverWebhookEvent": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/webhooks/{id}/events/{eventId}/redeliver", status: 204},
+	"WebhookService_CreateWebhook":         {method: "POST", path: "/api/v1/workspaces/{workspaceId}/webhooks", status: 201, request: object(map[string]shape{"url": text, "groups": arrayOf(text), "projectId?": text, "statusId?": text}), reply: object(map[string]shape{"id": id, "secret": text})},
+	"WebhookService_ListWebhooks":          {method: "GET", path: "/api/v1/workspaces/{workspaceId}/webhooks", status: 200, query: map[string]shape{"page": integer, "limit": integer}, reply: object(map[string]shape{"items": arrayOf(*webhookView), "total": integer, "page": integer, "limit": integer})},
+	"WebhookService_RotateWebhook":         {method: "POST", path: "/api/v1/workspaces/{workspaceId}/webhooks/{id}/rotate", status: 200, reply: object(map[string]shape{"id": id, "secret": text})},
+	"WebhookService_DisableWebhook":        {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/webhooks/{id}", status: 204},
+	"WebhookService_ListWebhookEvents":     {method: "GET", path: "/api/v1/workspaces/{workspaceId}/webhooks/{id}/events", status: 200, query: map[string]shape{"page": integer, "limit": integer}, reply: object(map[string]shape{"items": arrayOf(*webhookEventView), "total": integer, "page": integer, "limit": integer})},
+	"PersonalTokenService_IssuePersonalToken": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/personal-tokens", status: 201,
+		request: object(map[string]shape{"name": text, "actions": arrayOf(text), "expiresAt": instant}), reply: object(map[string]shape{"token": *personalTokenView, "secret": text})},
+	"PersonalTokenService_ListPersonalTokens": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/personal-tokens", status: 200, query: map[string]shape{"page": integer, "limit": integer},
+		reply: object(map[string]shape{"items": arrayOf(*personalTokenView), "total": integer, "page": integer, "limit": integer})},
+	"PersonalTokenService_RevokePersonalToken": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/personal-tokens/{id}", status: 204},
 
 	"WorkspaceService_CreateWorkspace": {method: "POST", path: "/api/v1/workspaces", status: 201, reply: workspaceView,
 		request: object(map[string]shape{"name": text, "slug": text, "ownerEmail?": email})},
@@ -1268,8 +1295,9 @@ var operations = map[string]operation{
 	"WorkItemService_ListAssignableMembers": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/lists/{listId}/assignable-members", status: 200,
 		reply: object(map[string]shape{"items": arrayOf(*object(map[string]shape{"id": id, "name": text, "email": text})), "total": integer, "page": integer, "limit": integer}),
 		query: map[string]shape{"query": text, "page": integer, "limit": integer}},
-	"WorkItemService_ListWorkItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 200, reply: workItemPage,
-		query: map[string]shape{"projectId": id, "listId": id, "query": text, "archived": boolean, "page": integer, "limit": integer}},
+	"WorkItemService_ListWorkItems": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-items", status: 200,
+		reply: object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "page": integer, "limit": integer, "nextCursor?": text}),
+		query: map[string]shape{"projectId": id, "folderId": id, "listId": id, "query": text, "archived": boolean, "page": integer, "limit": integer, "cursor": text}},
 	"WorkItemService_QueryWorkItems": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-query", status: 200,
 		reply: object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "nextCursor?": text,
 			"groups":      arrayOf(*object(map[string]shape{"value": text, "count": integer, "items?": arrayOf(*workItemView), "nextCursor?": text})),
@@ -1344,7 +1372,10 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "name": text, "enabled?": boolean, "definition": *automationDefinition, "grants": workspaceGrants, "exclusions?": arrayOf(*automationBranch)})},
 	"AutomationService_PreviewAutomationRule": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/automation-rules/preview", status: 200, reply: automationMatches,
 		request: object(map[string]shape{"projectId?": id, "folderId?": id, "listId?": id, "filter?": *workItemExpression, "timeZone?": text, "grants": workspaceGrants, "exclusions?": arrayOf(*automationBranch), "limit?": integer})},
-	"AutomationService_GetAutomationRule": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}", status: 200, reply: automationRuleView},
+	"AutomationService_IssueIncomingWebhook":   {method: "POST", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming", status: 201, request: object(map[string]shape{"itemId": id}), reply: object(map[string]shape{"secret": text})},
+	"AutomationService_RevokeIncomingWebhook":  {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming", status: 204},
+	"AutomationService_ReceiveIncomingWebhook": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming/events", status: 200, request: object(map[string]shape{"eventId": id}), reply: object(map[string]shape{"runId": id})},
+	"AutomationService_GetAutomationRule":      {method: "GET", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}", status: 200, reply: automationRuleView},
 	"AutomationService_UpdateAutomationRule": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}", status: 200, reply: automationRuleView,
 		request: object(map[string]shape{"updatedAt": instant, "name?": text, "enabled?": boolean, "definition?": *automationDefinition, "grants?": workspaceGrants})},
 	"AutomationService_DeleteAutomationRule": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}", status: 204},
@@ -1910,6 +1941,15 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkspaceService_CreateWorkspace", request{token: admin, body: `{"name":"Contract","slug":"other","ownerEmail":"nobody@example.test"}`}, 409, "WORKSPACE_OWNER_INELIGIBLE")
 	c.ok(t, "WorkspaceService_ListInstallationWorkspaces", request{token: admin, query: "?page=1&limit=1"})
 	owner, _ := login(member, reset)
+	receiver, _ := c.ok(t, "WebhookService_CreateWebhook", request{token: owner, params: workspaceID, body: `{"url":"https://127.0.0.1/notify","groups":["project"]}`})
+	receiverID := []string{workspaceID[0], field(t, receiver, "id")}
+	c.ok(t, "WebhookService_ListWebhooks", request{token: owner, params: workspaceID})
+	c.ok(t, "WebhookService_ListWebhookEvents", request{token: owner, params: receiverID})
+	c.ok(t, "WebhookService_RotateWebhook", request{token: owner, params: receiverID})
+
+	personal, _ := c.ok(t, "PersonalTokenService_IssuePersonalToken", request{token: owner, params: workspaceID, body: `{"name":"Build","actions":["items.read"],"expiresAt":"2099-01-01T00:00:00Z"}`})
+	c.ok(t, "PersonalTokenService_ListPersonalTokens", request{token: owner, params: workspaceID})
+	c.ok(t, "PersonalTokenService_RevokePersonalToken", request{token: owner, params: []string{workspaceID[0], field(t, personal.(map[string]any)["token"], "id")}})
 	c.ok(t, "WorkspaceService_ListWorkspaces", request{token: owner, query: "?page=1&limit=1"})
 	c.ok(t, "WorkspaceService_GetWorkspace", request{token: owner, params: workspaceID})
 	c.fail(t, "WorkspaceService_GetWorkspace", request{token: owner, params: []string{unknown}}, 404, "NOT_FOUND")
@@ -1933,6 +1973,18 @@ func testResponses(t *testing.T, base, inbox string) {
 	// Projects of the workspace.
 	newProject := request{token: owner, params: workspaceID, body: `{"name":"Contract","identifier":"CON","visibility":"private"}`}
 	planned, _ := c.ok(t, "ProjectService_CreateProject", newProject)
+	var webhookEventID string
+	support.Poll(t, 15*time.Second, "refused receiver", func() bool {
+		history, _ := c.ok(t, "WebhookService_ListWebhookEvents", request{token: owner, params: receiverID})
+		items := history.(map[string]any)["items"].([]any)
+		if len(items) != 1 || field(t, items[0], "state") != "failed" {
+			return false
+		}
+		webhookEventID = field(t, items[0], "id")
+		return true
+	})
+	c.ok(t, "WebhookService_RedeliverWebhookEvent", request{token: owner, params: append(slices.Clone(receiverID), webhookEventID)})
+	c.ok(t, "WebhookService_DisableWebhook", request{token: owner, params: receiverID})
 	c.fail(t, "ProjectService_CreateProject", newProject, 409, "PROJECT_IDENTIFIER_TAKEN")
 	c.fail(t, "ProjectService_CreateProject", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "identifier", "name")
 	projectID := []string{workspaceID[0], field(t, planned, "id")}
@@ -2629,6 +2681,12 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "AutomationService_ListAutomationRules", request{token: owner, params: workspaceID, query: "?listId=" + itemListID[1]})
 	c.fail(t, "AutomationService_ListAutomationRules", request{token: owner, params: workspaceID, query: "?listId=" + unknown}, 404, "NOT_FOUND")
 	c.ok(t, "AutomationService_GetAutomationRule", request{token: owner, params: handoffID})
+	incoming, _ := c.ok(t, "AutomationService_CreateAutomationRule", request{token: owner, params: workspaceID, body: `{"name":"Receive","enabled":true,"definition":{"trigger":{"kind":"webhook.received"},"actions":[{"kind":"comment","text":"Received"}]},` + automationGrants + `}`})
+	incomingID := []string{workspaceID[0], field(t, incoming, "id")}
+	issued, _ := c.ok(t, "AutomationService_IssueIncomingWebhook", request{token: owner, params: incomingID, body: `{"itemId":"` + itemID[1] + `"}`})
+	c.ok(t, "AutomationService_ReceiveIncomingWebhook", request{token: field(t, issued, "secret"), params: incomingID, body: `{"eventId":"2ef19b09-7133-4213-a391-11241b865a91"}`})
+	c.ok(t, "AutomationService_RevokeIncomingWebhook", request{token: owner, params: incomingID})
+	c.ok(t, "AutomationService_DeleteAutomationRule", request{token: owner, params: incomingID})
 	c.ok(t, "AutomationService_ListAutomationMatches", request{token: owner, params: handoffID, query: "?limit=5"})
 	c.fail(t, "AutomationService_ListAutomationMatches", request{token: owner, params: handoffID, query: "?limit=0"}, 400, "VALIDATION_FAILED", "limit")
 	c.ok(t, "AutomationService_PreviewAutomationRule", request{token: owner, params: workspaceID, body: `{"projectId":"` + itemProjectID[1] + `","timeZone":"UTC","limit":5,"exclusions":[],"filter":{"condition":{"field":"title","operator":"contains","operands":[{"text":"s"}]}},` + automationGrants + `}`})
@@ -2970,6 +3028,9 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", newRole, 409, "ROLE_NAME_TAKEN")
 	c.fail(t, "WorkspaceRoleService_CreateWorkspaceRole", request{token: owner, params: workspaceID}, 400, "VALIDATION_FAILED", "grants", "name")
 	inviterID := []string{workspaceID[0], field(t, inviter, "id")}
+	machine, _ := c.ok(t, "ServiceAccountService_IssueServiceAccount", request{token: owner, params: workspaceID, body: `{"name":"Build","actions":["items.read"],"expiresAt":"2099-01-01T00:00:00Z","assignments":[{"scopeId":"` + workspaceID[0] + `","roleIds":["` + inviterID[1] + `"]}]}`})
+	c.ok(t, "ServiceAccountService_ListServiceAccounts", request{token: owner, params: workspaceID})
+	c.ok(t, "ServiceAccountService_RevokeServiceAccount", request{token: owner, params: []string{workspaceID[0], field(t, machine.(map[string]any)["token"], "id")}})
 	c.ok(t, "WorkspaceRoleService_GetWorkspaceRole", request{token: owner, params: inviterID})
 	duplicate, _ := c.ok(t, "WorkspaceRoleService_DuplicateWorkspaceRole", request{token: owner, params: inviterID, body: `{"name":"Copy"}`})
 	edit := request{token: owner, params: inviterID, body: `{"updatedAt":"` + field(t, inviter, "updatedAt") + `","description":"Invites"}`}

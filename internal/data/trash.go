@@ -457,7 +457,7 @@ func endParents(tx *gorm.DB, condition string, args map[string]any, workspaceID,
 			FROM freed WHERE work_items.id = freed.id
 			RETURNING freed.*
 		)`+insertActivities("changed", fields, changes), args).Scan(&recorded).Error
-	noteActivities(tx, recorded)
+	noteActivities(tx, recorded, workspaceID, biz.ItemParentChanged)
 	return recorded, err
 }
 

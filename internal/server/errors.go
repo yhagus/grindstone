@@ -40,6 +40,8 @@ var fieldFailures = []struct {
 	{biz.ReportCycleRequired, "cycleId", "Choose a cycle"},
 	{biz.ReportProjectRequired, "projectId", "Choose a project"},
 	{biz.UnknownTimeZone, "timeZone", "Unknown time zone"},
+	{biz.InvalidWebhookURL, "url", "Use HTTP or HTTPS without credentials, query or fragment"},
+	{biz.InvalidWebhookStatus, "statusId", "Choose a workspace status for transitions only"},
 	{biz.InvalidPushEndpoint, "endpoint", "Name the https address of the subscription"},
 	{biz.InvalidPushKeys, "keys", "Name the keys of the subscription"},
 	{biz.ProjectLeadIneligible, "leadId", "Name a member who can see the project"},
@@ -361,7 +363,7 @@ func describe(err error) problem {
 		biz.CustomFieldChanged, biz.CustomFieldKeyTaken, biz.CustomFieldInUse, biz.FieldConfigurationChanged,
 		biz.WorkflowChanged, biz.WorkflowNameTaken, biz.WorkflowInUse, biz.StatusNameTaken, biz.TransitionExists, biz.ImpactChanged, biz.StatusReplacementRequired, biz.MoveMappingRequired, biz.MoveHiddenSubItems, biz.WorkItemEditsRefused,
 		biz.AttachmentQuotaExceeded, biz.AttachmentLimit, biz.AttachmentNotUploaded, biz.AttachmentMismatch, biz.AttachmentExpired, biz.AttachmentComplete,
-		biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:
+		biz.WebhookPending, biz.StatusChanged, biz.TransitionRequirementsUnmet, biz.ConfirmationRequired:
 		p.Status, p.Message = 409, "Conflict"
 	case biz.RateLimited:
 		p.Status, p.Message = 429, "Too many requests"

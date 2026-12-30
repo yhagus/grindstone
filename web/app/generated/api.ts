@@ -900,6 +900,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Issues or replaces a bearer credential for an enabled incoming rule and one visible work item. Requires automation.manage and delegation of all grants. */
+        post: operations["AutomationService_IssueIncomingWebhook"];
+        /** @description Revokes the binding and stops remaining queued actions. Requires automation.manage. */
+        delete: operations["AutomationService_RevokeIncomingWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Use only the incoming bearer credential. Retry with the same event UUID for the original run ID. Forged or revoked credentials return 401 and disabled rules return 403. */
+        post: operations["AutomationService_ReceiveIncomingWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/matches": {
         parameters: {
             query?: never;
@@ -2386,6 +2421,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/personal-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the member's tokens newest first with the five most recent calls per token. */
+        get: operations["PersonalTokenService_ListPersonalTokens"];
+        put?: never;
+        /** @description Staff members receive a bearer secret once. Actions limit the member's current permissions in this workspace. Choose projects.read, items.read, items.create, items.update, comments.read or comments.create. Requires a future expiry. */
+        post: operations["PersonalTokenService_IssuePersonalToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/personal-tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Revokes the caller's token. Unknown or revoked tokens return 404 NOT_FOUND. */
+        delete: operations["PersonalTokenService_RevokePersonalToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/project-addresses/{identifier}": {
         parameters: {
             query?: never;
@@ -3586,6 +3656,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/service-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the workspace service accounts for members with membership.invite newest first with the five most recent calls per token. */
+        get: operations["ServiceAccountService_ListServiceAccounts"];
+        put?: never;
+        /** @description Requires membership.invite and assignment authority in each scope. The secret appears once. Actions limit the service account’s current permissions in this workspace. Choose projects.read, items.read, items.create, items.update, comments.read or comments.create. Requires a future expiry. */
+        post: operations["ServiceAccountService_IssueServiceAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/service-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Revokes a service credential with membership.invite. Unknown or revoked tokens return 404 NOT_FOUND. */
+        delete: operations["ServiceAccountService_RevokeServiceAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/status-categories": {
         parameters: {
             query?: never;
@@ -3866,6 +3971,92 @@ export interface paths {
         head?: never;
         /** @description Changes the given fields. Needs intake.manage in the whole workspace. Fails with 409 TRIAGE_STATUS_CHANGED when the status changed after the edit started, and with 409 TRIAGE_STATUS_NAME_TAKEN. */
         patch: operations["TriageStatusService_UpdateTriageStatus"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists subscriptions with workspace.update. Only the origin of each receiver is returned. */
+        get: operations["WebhookService_ListWebhooks"];
+        put?: never;
+        /** @description Creates an outgoing subscription with workspace.update. Delivery requires a public HTTPS URL on port 443 without user credentials, query or fragment. A status ID limits transitions only. */
+        post: operations["WebhookService_CreateWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Permanently disables a subscription and cancels pending sends with workspace.update. */
+        delete: operations["WebhookService_DisableWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists events visible to both the subscriber and the current manager, newest first. */
+        get: operations["WebhookService_ListWebhookEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}/events/{eventId}/redeliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Queue a visible completed event again under the same ID with workspace.update. Pending events return 409. */
+        post: operations["WebhookService_RedeliverWebhookEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Replaces the signing secret of your active subscription. Save the new secret now. */
+        post: operations["WebhookService_RotateWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/work-item-addresses/{key}": {
@@ -4354,7 +4545,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones, unless archived asks for them alone. A project or list that the caller does not reach holds nothing for them. */
+        /** @description Lists the work items that the caller may view, the newest first, without their descriptions. The total counts no others. Leaves out archived ones, unless archived asks for them alone. Filters by project, folder (including descendants) and list intersect. Send nextCursor as cursor with the same filters and no page to continue. A changed filter or a page above one with a cursor returns 400 VALIDATION_FAILED. */
         get: operations["WorkItemService_ListWorkItems"];
         put?: never;
         /** @description Creates a work item in a list, under the next key of the project. Needs work_item.create at the list, which covers the title, the type and the status. Any other value needs work_item.edit_field for its field, with the caller as the creator, or nothing is stored. Without a type it gets the first one that the project offers, without a priority the least urgent one, without a status the first in which work can start, without assignees the default one of the project, if they could view it, and without a value in a custom field its default. These defaults need no right, and doing without one does. A parentId nests it below a work item of the same project, in any list, and needs work_item.edit_sub_items there. A caller who may not view the work item then gets only its id and updatedAt. Answers 404 NOT_FOUND for a list that the caller does not reach. Fails with 409 LIST_WITHOUT_WORKFLOW, with 409 PROJECT_ARCHIVED, with 409 WORK_ITEM_ARCHIVED for the parent, and with 400 VALIDATION_FAILED for a value that the list or its project does not offer, on assignees also for a primary assignee who is none of them. A required custom field without a value fails on customFields.<key>, or on customFields when the caller may not view it. The draft with draftId ends together with the creation, and stays when that fails. Fails with 409 WORK_ITEM_DRAFT_USED unless the caller has that draft, so one draft becomes one work item. */
@@ -5621,6 +5812,10 @@ export interface components {
             /** Format: uuid */
             listId?: string;
         };
+        AutomationServiceIssueIncomingWebhookBody: {
+            /** Format: uuid */
+            itemId: string;
+        };
         AutomationServicePreviewAutomationEventBody: {
             event: components["schemas"]["v1AutomationEvent"];
         };
@@ -5643,6 +5838,10 @@ export interface components {
              * @description How many work items to return. 20 without a choice.
              */
             limit?: number;
+        };
+        AutomationServiceReceiveIncomingWebhookBody: {
+            /** Format: uuid */
+            eventId: string;
         };
         /** @description UpdateAutomationRuleRequest changes the fields that are present. */
         AutomationServiceUpdateAutomationRuleBody: {
@@ -6689,6 +6888,12 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        PersonalTokenServiceIssuePersonalTokenBody: {
+            name: string;
+            /** Format: date-time */
+            expiresAt: string;
+            actions: string[];
+        };
         PolicyStepNamedReviewer: {
             /** Format: uuid */
             id: string;
@@ -7257,6 +7462,13 @@ export interface components {
              */
             recentIds?: string[];
         };
+        ServiceAccountServiceIssueServiceAccountBody: {
+            name: string;
+            /** Format: date-time */
+            expiresAt: string;
+            actions: string[];
+            assignments: components["schemas"]["v1IssueWorkspaceInvitationRequestAssignment"][];
+        };
         SourcePagePassage: {
             /** Format: uuid */
             id: string;
@@ -7650,6 +7862,12 @@ export interface components {
             identityType: "administrator" | "staff";
             enabled: boolean;
             roles: components["schemas"]["v1UserViewRole"][];
+        };
+        WebhookServiceCreateWebhookBody: {
+            url: string;
+            groups: string[];
+            projectId?: string;
+            statusId?: string;
         };
         /** @description Actor is who made a change: a user, or the automation identity of a rule. */
         WorkItemActivityActor: {
@@ -8505,7 +8723,7 @@ export interface components {
         /** @description AutomationEvent is what starts a rule. */
         v1AutomationEvent: {
             /** @enum {string} */
-            kind: "work_item.created" | "status.entered" | "field.changed";
+            kind: "webhook.received" | "work_item.created" | "status.entered" | "field.changed";
             /**
              * Format: uuid
              * @description Only for status.entered. Absent for any former status.
@@ -8573,6 +8791,7 @@ export interface components {
              * @description Absent for a hidden rule.
              */
             updatedAt?: string;
+            incomingBound: boolean;
         };
         /** @description Place is where the rule belongs, or a branch below that it leaves out. */
         v1AutomationRulePlace: {
@@ -8602,7 +8821,7 @@ export interface components {
             trigger?: components["schemas"]["v1AutomationEvent"];
             /**
              * Format: uuid
-             * @description The entry in the history of the work item that is the event.
+             * @description The entry in the work item history, or a generated receipt ID for an incoming event.
              */
             activityId: string;
             /** Format: date-time */
@@ -8623,6 +8842,8 @@ export interface components {
              * @description Absent while it is pending or withheld.
              */
             finishedAt?: string;
+            /** Format: uuid */
+            incomingEventId?: string;
         };
         v1AutomationRunDetails: {
             run: components["schemas"]["v1AutomationRun"];
@@ -8871,6 +9092,11 @@ export interface components {
             roleIds?: components["schemas"]["v1RoleIds"];
             emailVerified?: boolean;
         };
+        v1CreateWebhookResponse: {
+            /** Format: uuid */
+            id: string;
+            secret: string;
+        };
         v1CreateWorkflowRequestStatus: {
             name: string;
             /** @description Red, green and blue in lower-case hexadecimal digits, such as #30a46c. */
@@ -8887,6 +9113,12 @@ export interface components {
              * @description The address of the owner's account. Required for an Administrator.
              */
             ownerEmail?: string;
+        };
+        v1CredentialActivity: {
+            /** Format: date-time */
+            occurredAt: string;
+            operation: string;
+            outcome: string;
         };
         /**
          * @description CustomFieldConfig is a configuration to store. The server refuses a member that the
@@ -9567,6 +9799,9 @@ export interface components {
             /** Format: date-time */
             revokedAt: string | null;
         };
+        v1IssueIncomingWebhookResponse: {
+            secret: string;
+        };
         v1IssueInvitationRequest: {
             /** Format: email */
             email: string;
@@ -9574,6 +9809,14 @@ export interface components {
         v1IssueInvitationResponse: {
             invitation: components["schemas"]["v1InvitationView"];
             token: string;
+        };
+        v1IssuePersonalTokenResponse: {
+            token: components["schemas"]["v1PersonalTokenView"];
+            secret: string;
+        };
+        v1IssueServiceAccountResponse: {
+            token: components["schemas"]["v1PersonalTokenView"];
+            secret: string;
         };
         v1IssueWorkspaceInvitationRequestAssignment: {
             /** Format: uuid */
@@ -9805,6 +10048,15 @@ export interface components {
             limit: number;
         };
         v1ListPermissionsResponse: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read" | "audit:export")[];
+        v1ListPersonalTokensResponse: {
+            items: components["schemas"]["v1PersonalTokenView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListProjectListsResponse: {
             items: components["schemas"]["v1NodeView"][];
             /** Format: int32 */
@@ -9858,6 +10110,15 @@ export interface components {
         v1ListSavedViewsResponse: components["schemas"]["v1SavedView"][];
         v1ListScopeAssignmentsResponse: {
             items: components["schemas"]["v1ScopeAssignmentView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListServiceAccountsResponse: {
+            items: components["schemas"]["v1PersonalTokenView"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
@@ -9938,6 +10199,24 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        v1ListWebhookEventsResponse: {
+            items: components["schemas"]["v1WebhookEventView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
+        v1ListWebhooksResponse: {
+            items: components["schemas"]["v1WebhookView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+        };
         v1ListWorkItemActivitiesResponse: {
             /** @description The newest first. What the caller may not view now is left out. */
             items: components["schemas"]["v1WorkItemActivity"][];
@@ -9960,6 +10239,8 @@ export interface components {
             page: number;
             /** Format: int32 */
             limit: number;
+            /** @description Absent on the last page. */
+            nextCursor?: string;
         };
         /** @description ListWorkflowView is the workflow that counts for the work in a list. */
         v1ListWorkflowView: {
@@ -10561,6 +10842,21 @@ export interface components {
             identifier?: string;
         };
         v1Permissions: ("users:read" | "users:create" | "users:update" | "users:delete" | "roles:read" | "roles:create" | "roles:update" | "roles:delete" | "sessions:read" | "sessions:revoke" | "settings:read" | "settings:update" | "invitations:read" | "invitations:create" | "invitations:revoke" | "workspaces:read" | "workspaces:create" | "storage:read" | "audit:export")[];
+        v1PersonalTokenView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            actions: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            activity: components["schemas"]["v1CredentialActivity"][];
+        };
         v1Preferences: {
             /**
              * @description The colors of the interface. system follows the device.
@@ -10822,6 +11118,10 @@ export interface components {
             /** @description Only of a checkbox. */
             flag?: boolean;
             choices: components["schemas"]["ReadPublicViewResponseChoice"][];
+        };
+        v1ReceiveIncomingWebhookResponse: {
+            /** Format: uuid */
+            runId: string;
         };
         /** @description ReceivedInvitationView is what the invited user sees. */
         v1ReceivedInvitationView: {
@@ -11130,6 +11430,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        v1RotateWebhookResponse: {
+            /** Format: uuid */
+            id: string;
+            secret: string;
         };
         /**
          * @description SavePushSubscriptionRequest has the endpoint and the keys of PushSubscription.toJSON() in a
@@ -11855,6 +12160,40 @@ export interface components {
         };
         v1VerifyEmailRequest: {
             token: string;
+        };
+        v1WebhookAttemptView: {
+            /** Format: uuid */
+            id: string;
+            outcome: string;
+            /** Format: int32 */
+            statusCode: number;
+            manual: boolean;
+            /** Format: date-time */
+            startedAt: string;
+        };
+        v1WebhookEventView: {
+            /** Format: uuid */
+            id: string;
+            group: string;
+            /** Format: uuid */
+            resourceId: string;
+            projectId: string;
+            statusId: string;
+            action: string;
+            state: string;
+            /** Format: date-time */
+            createdAt: string;
+            attempts: components["schemas"]["v1WebhookAttemptView"][];
+        };
+        v1WebhookView: {
+            /** Format: uuid */
+            id: string;
+            origin: string;
+            groups: string[];
+            projectId: string;
+            statusId: string;
+            enabled: boolean;
+            owned: boolean;
         };
         /** @description Keep a widget from the same dashboard, or copy one of your saved reports. */
         v1WidgetPlacement: {
@@ -14829,6 +15168,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1AutomationRule"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_IssueIncomingWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServiceIssueIncomingWebhookBody"];
+            };
+        };
+        responses: {
+            /** @description Save the secret now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IssueIncomingWebhookResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_RevokeIncomingWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AutomationService_ReceiveIncomingWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationServiceReceiveIncomingWebhookBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ReceiveIncomingWebhookResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -18814,6 +19255,105 @@ export interface operations {
             };
         };
     };
+    PersonalTokenService_ListPersonalTokens: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListPersonalTokensResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PersonalTokenService_IssuePersonalToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalTokenServiceIssuePersonalTokenBody"];
+            };
+        };
+        responses: {
+            /** @description Save the secret now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IssuePersonalTokenResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PersonalTokenService_RevokePersonalToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     ProjectService_FindProject: {
         parameters: {
             query?: never;
@@ -22326,6 +22866,105 @@ export interface operations {
             };
         };
     };
+    ServiceAccountService_ListServiceAccounts: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListServiceAccountsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ServiceAccountService_IssueServiceAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceAccountServiceIssueServiceAccountBody"];
+            };
+        };
+        responses: {
+            /** @description Save the secret now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1IssueServiceAccountResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ServiceAccountService_RevokeServiceAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     StatusCategoryService_ListStatusCategories: {
         parameters: {
             query?: never;
@@ -22983,6 +23622,203 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1TriageStatusView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_ListWebhooks: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWebhooksResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_CreateWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookServiceCreateWebhookBody"];
+            };
+        };
+        responses: {
+            /** @description Save the signing secret now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1CreateWebhookResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_DisableWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_ListWebhookEvents: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListWebhookEventsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_RedeliverWebhookEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_RotateWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1RotateWebhookResponse"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */
@@ -24349,6 +25185,10 @@ export interface operations {
                 limit?: number;
                 /** @description Whether to list the archived work items instead of the others. Defaults to false. */
                 archived?: boolean;
+                /** @description Includes lists in descendant folders. */
+                folderId?: string;
+                /** @description next_cursor of the previous response with the same filters. Omit page when using a cursor. */
+                cursor?: string;
             };
             header?: never;
             path: {

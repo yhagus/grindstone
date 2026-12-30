@@ -12,7 +12,7 @@ import (
 )
 
 func (s *Store) ListUsers(ctx context.Context, filter biz.UserFilter, offset, limit int) ([]biz.Profile, int64, error) {
-	db := s.db.WithContext(ctx).Model(&user{})
+	db := s.db.WithContext(ctx).Model(&user{}).Where("NOT noninteractive")
 	if filter.Search != "" {
 		db = db.Where("(POSITION(LOWER(?) IN LOWER(email)) > 0 OR POSITION(LOWER(?) IN LOWER(name)) > 0)", filter.Search, filter.Search)
 	}
@@ -136,7 +136,7 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p biz.UserPatch, rule
 		if p.PasswordDigest != "" {
 			changes["password_digest"] = p.PasswordDigest
 		}
-		result := tx.Model(&user{}).Where("id = ?", id).Updates(changes)
+		result := tx.Model(&user{}).Where("id = ? AND NOT noninteractive", id).Updates(changes)
 		if result.Error != nil {
 			return userError(result.Error)
 		}
@@ -239,7 +239,7 @@ func noteWorkspacesOf(tx *gorm.DB, userID string) error {
 // there is none.
 func lockUser(tx *gorm.DB, id string) error {
 	var row user
-	return userError(tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", id).Take(&row).Error)
+	return userError(tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ? AND NOT noninteractive", id).Take(&row).Error)
 }
 
 func (s *Store) SetIdentity(ctx context.Context, userID string, kind biz.IdentityType, enabled bool, rule biz.VerificationRule) (biz.Profile, error) {

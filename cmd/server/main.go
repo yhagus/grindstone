@@ -26,6 +26,7 @@ import (
 	"grindstone/internal/storage"
 	"grindstone/internal/telemetry"
 	"grindstone/internal/timesheet"
+	"grindstone/internal/webhook"
 )
 
 // appName names the application in logs and traces.
@@ -151,7 +152,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	drafts := &service.WorkItemDraftService{Drafts: biz.WorkItemDraftUsecase{Repo: store}}
 	templates := &service.WorkItemTemplateService{Templates: biz.WorkItemTemplateUsecase{Repo: store, Audit: audit}}
 	savedViews := &service.SavedViewService{Views: biz.SavedViewUsecase{Repo: store, Audit: audit}}
-	automations := &service.AutomationService{Rules: biz.AutomationUsecase{Repo: store, Catalog: workspaceRoles.Roles.Catalog, Audit: audit}}
+	automations := &service.AutomationService{Rules: biz.AutomationUsecase{Repo: store, Outbox: outbox, Catalog: workspaceRoles.Roles.Catalog, Audit: audit}}
 	relationships := &service.RelationshipService{Items: items.Items}
 	attachments := &service.AttachmentService{Attachments: newAttachments(cfg, logger, store, items.Items)}
 	pageAttachments := &service.PageAttachmentService{Attachments: attachments.Attachments}
@@ -194,7 +195,9 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Pages: pages, PublicPages: publicPages, PublicViews: &service.PublicViewService{Views: biz.PublicViewUsecase{Repo: store, References: references}}, PublicIntake: publicIntake, PageAttachments: pageAttachments, IntakeForms: intakeForms, IntakeRequests: intakeRequests, IntakeReviews: intakeReviews, TriageStatuses: triageStatuses, IntakeAttachments: intakeAttachments, PageTemplates: pageTemplates, PageVersions: &service.PageVersionService{Versions: biz.PageVersionUsecase{Repo: store, Contents: contents, Audit: audit}}, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Analytics: &service.AnalyticsService{Analytics: biz.AnalyticsUsecase{Repo: store, Audit: audit}}, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, TimeEntries: timeEntries, Timesheets: timesheets, FileExports: fileExports, PageComments: pageComments, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, RecurringWorkItems: recurring, Automations: automations, Approvals: &service.ApprovalService{Approvals: biz.ApprovalUsecase{Items: items.Items}}, SavedViews: savedViews, Search: &service.SearchService{Repo: store}, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Webhooks: &service.WebhookService{Hooks: biz.WebhookUsecase{Repo: store, Audit: audit, Outbox: outbox}},
+		PersonalTokens: &service.PersonalTokenService{Tokens: biz.PersonalTokenUsecase{Repo: store, Audit: audit}},
+		Health:         health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Pages: pages, PublicPages: publicPages, PublicViews: &service.PublicViewService{Views: biz.PublicViewUsecase{Repo: store, References: references}}, PublicIntake: publicIntake, PageAttachments: pageAttachments, IntakeForms: intakeForms, IntakeRequests: intakeRequests, IntakeReviews: intakeReviews, TriageStatuses: triageStatuses, IntakeAttachments: intakeAttachments, PageTemplates: pageTemplates, PageVersions: &service.PageVersionService{Versions: biz.PageVersionUsecase{Repo: store, Contents: contents, Audit: audit}}, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Analytics: &service.AnalyticsService{Analytics: biz.AnalyticsUsecase{Repo: store, Audit: audit}}, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, TimeEntries: timeEntries, Timesheets: timesheets, FileExports: fileExports, PageComments: pageComments, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, RecurringWorkItems: recurring, Automations: automations, Approvals: &service.ApprovalService{Approvals: biz.ApprovalUsecase{Items: items.Items}}, SavedViews: savedViews, Search: &service.SearchService{Repo: store}, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		presence := data.NewPresence(cache, logger)
@@ -269,7 +272,11 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	for _, kind := range mail.Kinds() {
 		handlers[kind] = send
 	}
-	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Handlers: handlers, GiveUps: automations.GiveUps(), Logger: logger, Jobs: jobs}
+	hooks := biz.WebhookDelivery{Repo: store, Outbox: outbox, Send: webhook.Send, Interval: time.Duration(cfg.OutboxDispatchIntervalSeconds) * time.Second, Logger: logger}
+	handlers[biz.WebhookJob] = hooks.Deliver
+	giveUps := automations.GiveUps()
+	giveUps[biz.WebhookJob] = hooks.GiveUp
+	deliveries := &biz.OutboxWorker{Repo: store, Outbox: outbox, Handlers: handlers, GiveUps: giveUps, Logger: logger, Jobs: jobs}
 	dispatcher := &biz.OutboxDispatcher{Repo: store, Queue: queue, Logger: logger,
 		Interval: time.Duration(cfg.OutboxDispatchIntervalSeconds) * time.Second}
 	expiry := &biz.TrashExpiry{Trash: trash, Logger: logger, Jobs: jobs}
@@ -291,7 +298,7 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 	versions := &biz.PageVersionKeeper{Repo: store, Contents: contents, Policy: policy, Logger: logger, Jobs: jobs}
 	versioner := &biz.PageVersionDispatcher{Repo: store, Queue: queue, Policy: policy, Logger: logger,
 		Interval: time.Duration(cfg.PageVersionIntervalSeconds) * time.Second}
-	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge, SettlePage: upkeep.Settle, KeepVersions: versions.Keep}, []server.Dispatcher{dispatcher, cleaner, reminders, occurrences, snoozes, notifications, keeper, versioner}
+	tasks, dispatchers := data.QueueTasks{Deliver: deliveries.Deliver, Purge: expiry.Purge, SettlePage: upkeep.Settle, KeepVersions: versions.Keep}, []server.Dispatcher{dispatcher, hooks, cleaner, reminders, occurrences, snoozes, notifications, keeper, versioner}
 	if cfg.ValidateStorage() == nil {
 		objects := storage.New(cfg)
 		generator := &biz.TimesheetGenerator{Repo: store, Files: objects, Renderer: timesheet.Renderer{}, MaxRows: int(cfg.TimesheetMaxRows), Logger: logger}

@@ -17,6 +17,257 @@ Use wrapper types for nullable fields. HTTP failures include `statusCode`,
 `TRANSITION_REQUIREMENTS_UNMET` adds one entry with a `requirement` for each [requirement](#workflows) that is not met,
 and `MOVE_MAPPING_REQUIRED` one for each decision that a [move](#moves) lacks.
 
+## Calling the versioned API
+
+Choose a workspace from `GET /api/v1/workspaces` and keep its `id`. Use that ID in
+`/api/v1/workspaces/{workspaceId}`, even when a browser link uses the workspace slug.
+Keep the IDs of lists and work items too. Moving a folder changes which filters match
+its descendants. Their addresses stay the same. Every request checks current access.
+
+For example, the following requests use synthetic IDs. Send the [authorization header](#authentication)
+on each request and `Content-Type: application/json` for a JSON body.
+
+```http
+POST /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/work-items
+
+{"listId":"0193f0a1-0000-7000-8000-000000000002","title":"Review design"}
+```
+
+A successful creation returns 201 with a work item. Use the returned `id` for reads and edits.
+For example, if the response includes `"id":"0193f0a1-0000-7000-8000-000000000003"`,
+the following read returns 200 and the fields the caller may see.
+
+```http
+GET /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/work-items/0193f0a1-0000-7000-8000-000000000003
+```
+
+Send the latest `updatedAt` with a [change](#work-items) to that address.
+A successful PATCH returns 200. On 409 `WORK_ITEM_CHANGED`, read the item again before
+deciding whether to retry. The API enforces the same field grants and transition
+requirements as the dashboard. These operations work with every webhook disabled.
+
+### Personal access tokens
+
+Open the account menu inside a workspace and select **Personal access tokens**. A Staff
+session can also issue a token directly. Keep the workspace ID for the tool.
+
+```http
+POST /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/personal-tokens
+
+{"name":"Release tracker","actions":["projects.read","items.read"],"expiresAt":"2031-01-01T00:00:00Z"}
+```
+
+The 201 reply contains `token` with a safe ID and `secret` shown once. Save the secret
+privately and send it as `Authorization: Bearer <secret>`. An empty selection, unknown
+action or past expiry fails with 400 `VALIDATION_FAILED`.
+
+| Action | Operations in this workspace |
+| --- | --- |
+| `projects.read` | List, get and find projects |
+| `items.read` | List, query, get and find work items, list sub-items and activity |
+| `items.create` | Create a work item |
+| `items.update` | Update one work item, including workflow transitions |
+| `comments.read` | List and get work item threads and list replies |
+| `comments.create` | Add a work item comment or reply |
+
+These actions place limits on the member's current rights. A write can return the
+resulting record with its visible fields. The token cannot manage roles, start a
+dashboard session or issue credentials. Other workspaces and operations outside
+its selection return 403 `AUTH_FORBIDDEN`. The usual visibility, field and workflow
+checks still apply. Losing membership removes the credentials permanently.
+
+With the same Staff session, GET the collection for a 200 page of your tokens in
+this workspace, newest first. Each row includes `lastUsedAt` (null until first
+authentication) and up to five recent operations with their times and outcomes.
+Valid attempts count even when access was denied. Use DELETE on
+`personal-tokens/{id}` to revoke a token (204, or 404 `NOT_FOUND` for an unknown,
+already revoked or someone else's token). Expired and revoked secrets receive
+401 `AUTH_UNAUTHENTICATED` on the next protected request.
+
+### Service accounts
+
+Open **Members → Service accounts** in a workspace. To create one, select at least
+one role at workspace, project or folder scope and at least one action from the
+[personal token list](#personal-access-tokens). No role is selected by default.
+The manager needs `membership.invite` in the workspace and `membership.assign_roles`
+at every selected scope. The same delegation limits apply as for invitations.
+An excessive assignment rejects the whole request with 403 `DELEGATION_EXCEEDED`.
+
+```http
+POST /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/service-accounts
+
+{"name":"Release tracker","actions":["items.read"],"expiresAt":"2031-01-01T00:00:00Z",
+ "assignments":[{"scopeId":"0193f0a1-0000-7000-8000-000000000002","roleIds":["0193f0a1-0000-7000-8000-000000000003"]}]}
+```
+
+Save the bearer `secret` from the 201 reply immediately. The safe `token.id` also
+identifies this member in role assignments. Adjust the roles there as needed.
+Requests use the account's current roles and selected actions, including normal
+field and workflow checks. The account has no sign-in provider, password recovery,
+dashboard or ownership rights. Its address ending in `@service.invalid` is a label.
+
+Managers with `membership.invite` can GET the collection (200, `page` and `limit`)
+for last use and the latest five outcomes. DELETE `service-accounts/{id}` revokes
+its only credential (204, or 404 for an unknown or already revoked credential).
+Expired and revoked credentials return 401 on the next protected request. Revocation
+keeps the member for attribution. Removing the member deletes its credential.
+The audit trail records issuance, use and revocation under `service_account`.
+
+### Incoming webhooks
+
+Open an enabled [automation rule](#automation-rules) with the trigger
+`{"kind":"webhook.received"}`. Under **Incoming webhook**, enter the key of
+one work item and create a credential. You need `automation.manage` at the
+rule, authority to delegate each of its grants and access to the item.
+The item must be in the rule’s scope. Ordinary internal rules need no webhook.
+
+The binding path is
+`/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/incoming`.
+POST there as Staff with `{"itemId":"0193f0a1-0000-7000-8000-000000000003"}`
+to create or replace the credential. Save the `secret` from the 201 response
+now. The server keeps only its digest. Managers see `incomingBound` on the
+rule. DELETE the binding to revoke it (204). Revocation or replacement also
+stops any remaining actions from the former binding. Changing away from the
+webhook trigger revokes the credential. Disabling the rule pauses acceptance.
+
+Send the credential only in the Authorization header over HTTPS. Use a fresh
+UUID for each event. The sender supplies no other fields or query parameters.
+
+```http
+POST /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/automation-rules/0193f0a1-0000-7000-8000-000000000002/incoming/events
+Authorization: Bearer gs_in_example
+Content-Type: application/json
+
+{"eventId":"bed7dc67-49b0-467a-8be2-cf60d944bb01"}
+```
+
+A 200 response contains `runId`. It confirms receipt. To check the result,
+open the rule’s run history or GET `/api/v1/workspaces/{workspaceId}/automation-runs/{runId}`
+as an authorized member. The run shows `incomingEventId`, the automation
+identity and action results. Its `activityId` is a generated receipt ID.
+The worker checks the current rule, binding, scope, grants and conditions before
+each action. Repeating the same event UUID for the rule returns the original
+run ID while the run exists, even after credential replacement.
+
+Invalid JSON or extra fields return 400 `BAD_REQUEST`, an invalid UUID returns
+400 `VALIDATION_FAILED`, and missing, forged or revoked credentials return
+401 `AUTH_UNAUTHENTICATED`. A disabled rule or missing action grant returns
+403 `AUTH_FORBIDDEN`.
+
+### Outgoing webhooks
+
+Open **Members → Outgoing webhooks** as a Staff member with `workspace.update`.
+Under `/api/v1/workspaces/{workspaceId}`, POST to `webhooks` with the receiver URL
+and one or more distinct event groups. For example, to follow Atlas entering
+Ready to Test, use the project ID and the destination status ID from its workflow.
+
+```http
+POST /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/webhooks
+
+{"url":"https://receiver.example.test/events","groups":["transition"],
+ "projectId":"0193f0a1-0000-7000-8000-000000000002",
+ "statusId":"0193f0a1-0000-7000-8000-000000000003"}
+```
+
+Save the `id` and signing `secret` from the 201 reply. The subscriber can POST to
+`webhooks/{id}/rotate` to replace the key immediately (200, also shown once).
+The server encrypts the address and signing key with `OUTBOX_ENCRYPTION_KEY`.
+An HTTP or HTTPS URL containing credentials, a query or a fragment returns
+400 `INVALID_WEBHOOK_URL`. A status outside this workspace or supplied without
+`transition` returns 400 `INVALID_WEBHOOK_STATUS`.
+
+| Group | Change | Resource ID |
+| --- | --- | --- |
+| `work_item` | Work item activity, including creation and visible edits | Work item |
+| `transition` | Status change, including a replacement | Work item |
+| `approval` | Request, decision outcome, withdrawal or invalidation | Work item |
+| `comment` | New or edited comment, thread change or removal | Comment |
+| `project` | Creation or settings change | Project |
+| `cycle` | Creation, edit, start, closure or deletion | Cycle |
+| `page` | Creation, title or content edit, move or visibility change | Page |
+| `membership` | Member joins or leaves | User |
+| `time_entry` | Manual entry or timer created, edited or deleted | Time entry |
+| `automation` | Run finishes, fails or skips | Run |
+
+Omit `projectId` to include all visible projects and workspace membership.
+A project filter excludes membership. The optional `statusId` filters only
+transitions. Each matching change commits with its pending event. The subscriber
+must still have workspace management authority and access to the resource.
+Hidden field edits alone produce no event. Titles, comments, descriptions,
+credentials and automation details stay out of event history.
+
+GET `webhooks` for URL origins, filter IDs and enabled state. GET
+`webhooks/{id}/events` for stable event IDs, group, resource, action, state and
+time. Both return 200 with `items`, `total`, `page` and `limit`, newest first.
+History counts only events both the subscriber and current reader may still
+see. DELETE `webhooks/{id}` permanently disables the receiver and cancels
+pending events (204). Removing the subscriber removes the subscription.
+A missing subscription returns 404. A member without `workspace.update` gets 403.
+
+#### Signing and retries
+
+Use a public HTTPS endpoint on port 443. The worker checks the resolved IP at
+connection time, ignores proxies and never follows redirects. HTTP, nonstandard
+ports and private destinations appear as `blocked` attempts. Each request has a
+five-second deadline. A matching event arrives as a JSON POST such as
+
+```json
+{
+  "id": "0193f0a1-0000-7000-8000-000000000004",
+  "workspaceId": "0193f0a1-0000-7000-8000-000000000001",
+  "group": "transition",
+  "resourceId": "0193f0a1-0000-7000-8000-000000000005",
+  "projectId": "0193f0a1-0000-7000-8000-000000000002",
+  "statusId": "0193f0a1-0000-7000-8000-000000000003",
+  "action": "transitioned",
+  "createdAt": "2031-01-01T12:00:00Z"
+}
+```
+
+The project and status IDs are omitted when absent. Verify
+`X-Grindstone-Signature` before parsing. Compute HMAC-SHA256 over the raw
+request bytes using the issued secret exactly as text. Compare `sha256=`
+followed by the lowercase hexadecimal digest with the header in constant time.
+Keep the event `id` with the business effect so duplicate requests can return
+success without repeating it. Rotation applies to the next attempt, including
+a retry. A request already in flight can still arrive under the old key.
+
+Return 2xx to acknowledge. A timeout, connection failure, HTTP 408, 429 or 5xx
+retries after 10, 20, 40 and 80 seconds. Other responses end delivery. In
+**Event history**, select **Refresh** to see progress. Each event includes
+`attempts` oldest first with a distinct ID, start time, outcome, HTTP status
+(zero without a response) and whether the delivery was manually requested.
+Receiver bodies and headers stay private.
+
+POST `webhooks/{id}/events/{eventId}/redeliver` without a body to queue the
+same event again (204). A pending delivery returns 409 `WEBHOOK_PENDING`.
+A disabled receiver or invisible event returns 404. The subscriber must still
+be able to see the event when each attempt starts. If access has been lost,
+delivery stops. Disabling a subscription cancels queued retries and leaves
+completed history intact.
+
+### Reading collections
+
+```http
+GET /api/v1/workspaces/0193f0a1-0000-7000-8000-000000000001/work-items?folderId=0193f0a1-0000-7000-8000-000000000004&query=review&limit=10
+```
+
+The 200 response contains `items`, `total`, `page`, `limit` and, when more work items
+follow, `nextCursor`. The newest come first. Combine `projectId`, `folderId` and `listId`
+to narrow results. A folder includes all its descendants. The total counts all matching
+items visible now, including those before the cursor.
+
+- For work items, Inbox, comment threads and activity, pass the returned `nextCursor`
+  as the URL-encoded `cursor` parameter, keeping the filters unchanged. Stop when
+  `nextCursor` is absent. Treat cursors as opaque. Reusing a work item cursor with
+  different filters returns 400 `VALIDATION_FAILED` with a detail for `cursor`.
+- For administration and configuration, use numbered pages. For example,
+  `GET /api/v1/users?identity=staff&page=2&limit=10` and
+  `GET …/workflows?page=2&limit=10` skip the first ten matches. These replies
+  contain `items`, `total`, `page` and `limit`. The simple work item list still
+  accepts numbered pages. Omit `page` when following a cursor, in which case
+  the response reports the default page of 1.
+
 ## Authentication
 
 Send the seeded email and password as JSON to `POST /api/v1/auth/login`.
@@ -1795,6 +2046,7 @@ project, a folder or a list, and applies there and to everything below. A worker
 
 | `trigger` | Needs | Waits for |
 | --- | --- | --- |
+| `webhook.received` | An [incoming binding](#incoming-webhooks) | A new event UUID for the bound item |
 | `work_item.created` | Nothing | A new work item |
 | `status.entered` | `toStatusId`, and `fromStatusId` unless any former status will do | A transition |
 | `field.changed` | `field`, the key of a standard or custom field that people edit | Another value |

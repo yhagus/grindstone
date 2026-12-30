@@ -214,10 +214,14 @@ func (w workspaceWriter) IsMember(ctx context.Context, workspaceID, userID strin
 func (w workspaceWriter) AddMember(ctx context.Context, membershipID, workspaceID, userID string) (bool, error) {
 	created := w.tx.WithContext(ctx).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "workspace_id"}, {Name: "user_id"}}, DoNothing: true}).
 		Create(&workspaceMembership{ID: membershipID, WorkspaceID: workspaceID, UserID: userID})
+	if created.RowsAffected == 1 {
+		noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: workspaceID, ResourceID: userID, EventGroup: "membership", Action: "joined"})
+	}
 	return created.RowsAffected == 1, created.Error
 }
 
 func (w workspaceWriter) RemoveMember(ctx context.Context, workspaceID, userID string) error {
+	noteWebhook(w.tx, biz.WebhookEvent{WorkspaceID: workspaceID, EventGroup: "membership", ResourceID: userID, Action: "left"})
 	tx := w.tx.WithContext(ctx)
 	if err := pauseTimers(tx, "entry.workspace_id = @workspace AND entry.user_id = @user", map[string]any{"workspace": workspaceID, "user": userID}); err != nil {
 		return err

@@ -223,6 +223,10 @@ once, filters by hidden fields or queues a change of its caller for a worker, so
 these against a server built with the tag `resourcefixture`. Its operations are in
 `cmd/server/internal/resourcefixture`, and the test creates their tables.
 
+The outgoing webhook suite runs a temporary loopback receiver. Only a server
+built with the `webhookfixture` tag honors `WEBHOOK_FIXTURE`, the exact test
+origin allowed to receive requests. Regular builds have no such exception.
+
 `make tests-check` finds only mistakes visible in the source, such as
 `got != got`. It cannot tell where an expected value came from, so a green
 pipeline does not replace this review.

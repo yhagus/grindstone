@@ -16,6 +16,7 @@ import (
 // into it.
 type MembershipService struct {
 	v1.UnimplementedMembershipServiceServer
+	v1.UnimplementedServiceAccountServiceServer
 	Memberships biz.MembershipUsecase
 }
 
@@ -121,4 +122,31 @@ func workspaceInvitationView(i biz.WorkspaceInvitation) *v1.WorkspaceInvitationV
 		out.RevokedAt = timestamppb.New(*i.RevokedAt)
 	}
 	return out
+}
+
+func (s *MembershipService) IssueServiceAccount(ctx context.Context, in *v1.IssueServiceAccountRequest) (*v1.IssueServiceAccountResponse, error) {
+	assign := make([]biz.ScopeRoles, len(in.Assignments))
+	for i, a := range in.Assignments {
+		assign[i] = biz.ScopeRoles{ScopeID: a.GetScopeId(), RoleIDs: a.GetRoleIds()}
+	}
+	token, secret, err := s.Memberships.IssueServiceAccount(ctx, CurrentActor(ctx), biz.APICredential{WorkspaceID: in.WorkspaceId, Name: in.Name, Actions: in.Actions, ExpiresAt: in.ExpiresAt.AsTime()}, assign)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.IssueServiceAccountResponse{Token: personalTokenView(token), Secret: secret}, nil
+}
+func (s *MembershipService) ListServiceAccounts(ctx context.Context, in *v1.ListServiceAccountsRequest) (*v1.ListServiceAccountsResponse, error) {
+	page, limit := in.GetPage(), in.GetLimit()
+	tokens, count, err := s.Memberships.ServiceAccounts(ctx, CurrentActor(ctx), in.WorkspaceId, int(page-1)*int(limit), int(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListServiceAccountsResponse{Total: int32(count), Page: page, Limit: limit}
+	for _, token := range tokens {
+		out.Items = append(out.Items, personalTokenView(token))
+	}
+	return out, nil
+}
+func (s *MembershipService) RevokeServiceAccount(ctx context.Context, in *v1.RevokeServiceAccountRequest) (*v1.RevokeServiceAccountResponse, error) {
+	return &v1.RevokeServiceAccountResponse{}, s.Memberships.RevokeServiceAccount(ctx, CurrentActor(ctx), in.WorkspaceId, in.Id)
 }

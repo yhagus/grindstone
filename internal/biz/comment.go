@@ -107,8 +107,8 @@ type commentWriter interface {
 	// EmptyComment takes the body, the author, the reactions, the pin and the assignment of c
 	// away, as of DeletedAt. The work items created from c still lead to its place.
 	EmptyComment(ctx context.Context, c Comment) error
-	// DeleteComment removes c with its replies.
-	DeleteComment(ctx context.Context, c Comment) error
+	// DeleteComment removes c with its replies. requestedID identifies the comment the member deleted.
+	DeleteComment(ctx context.Context, c Comment, requestedID string) error
 	// SaveReaction gives the reaction of the user to c, or takes it away. Repeating that changes
 	// nothing.
 	SaveReaction(ctx context.Context, c Comment, userID, reaction string, chosen bool) error

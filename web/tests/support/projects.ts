@@ -56,7 +56,7 @@ export interface Planner {
     title: string,
     options?: { estimate?: string; status?: StatusName; assignees?: string[] },
   ): Promise<WorkItem>;
-  /** Moves a work item that is still planned to the status "Done". */
+  /** Moves a planned or started work item to the status "Done". */
   finishItem(key: string): Promise<void>;
   /** Moves the work item to the Trash. */
   trashItem(item: WorkItem): Promise<void>;
@@ -156,6 +156,11 @@ export async function planWork<Result>(
         const data = { updatedAt, fromStatusId: first?.id, toStatusId: id };
         current = await send("POST", `workflows/${current.id}/transitions`, data);
       }
+      current = await send("POST", `workflows/${current.id}/transitions`, {
+        updatedAt: current.updatedAt,
+        fromStatusId: current.statuses.find(({ name }) => name === "Doing")?.id,
+        toStatusId: current.statuses.find(({ name }) => name === "Done")?.id,
+      });
       // Nobody has a transition before a role gets it.
       const roles = await read<Schemas["v1ListWorkspaceRolesResponse"]>("roles?limit=100");
       const roleId = roles.items.find(({ name }) => name === "Owner")?.id;

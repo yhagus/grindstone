@@ -4,6 +4,8 @@ import { analyticsMessages } from "~/messages/analytics";
 const props = defineProps<{ result: AnalyticsResult; workspaceSlug: string }>();
 const messages = useMessages(analyticsMessages);
 const { formatCalendarDate } = useDates();
+const { formatDuration } = useDurations();
+const elapsed = computed(() => props.result.unit === "seconds");
 const selected = ref<number>();
 const point = computed(() => props.result.points[selected.value ?? props.result.points.length - 1]);
 const maximum = computed(() => Math.max(1, ...props.result.points.map((entry) => entry.value)));
@@ -14,27 +16,38 @@ const rows = computed(() =>
 );
 
 function labelOf(entry: AnalyticsResult["points"][number]): string {
-  const label = /^\d{4}-\d{2}-\d{2}$/.test(entry.label)
-    ? formatCalendarDate(entry.label)
-    : entry.label;
+  const label =
+    props.result.measure !== "bottlenecks" && /^\d{4}-\d{2}-\d{2}$/.test(entry.label)
+      ? formatCalendarDate(entry.label)
+      : entry.label;
   if (entry.segment === "added") return `${label} · ${messages.value.added}`;
   if (entry.segment === "removed") return `${label} · ${messages.value.removed}`;
   return label;
 }
+
+function duration(seconds: number): string {
+  const days = Math.floor(seconds / 86400);
+  if (!days) return formatDuration(seconds);
+  const rest = seconds % 86400;
+  const label = messages.value.days(days);
+  return rest ? `${label} ${formatDuration(rest)}` : label;
+}
+
+const summary = computed(() => {
+  const { measure, total } = props.result;
+  if (elapsed.value) return messages.value.totalTime(duration(total));
+  return measure === "scope_changes" ? messages.value.changes(total) : messages.value.items(total);
+});
 </script>
 <template>
   <div class="grid min-w-0 gap-6 lg:grid-cols-2">
     <section :aria-label="messages.chart" class="min-w-0 space-y-3">
       <div class="flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
         <h2 class="text-base font-semibold tabular-nums">
-          {{
-            result.measure === "scope_changes"
-              ? messages.changes(result.total)
-              : messages.items(result.total)
-          }}
+          {{ summary }}
         </h2>
         <span class="text-sm text-muted-foreground">{{
-          result.closed ? messages.closed : messages.live
+          result.closed ? messages.closed : elapsed ? messages.projectLive : messages.live
         }}</span>
       </div>
       <p class="text-sm text-muted-foreground">
@@ -56,14 +69,17 @@ function labelOf(entry: AnalyticsResult["points"][number]): string {
               :style="{ width: `${(100 * entry.value) / maximum}%` }"
             />
           </span>
-          <span class="font-medium tabular-nums">{{ entry.value }}</span>
+          <span class="font-medium tabular-nums">{{
+            elapsed ? duration(entry.value) : entry.value
+          }}</span>
         </button>
       </div>
     </section>
     <section :aria-label="messages.details" class="min-w-0 space-y-3">
       <h2 class="border-b pb-2 text-base font-semibold">{{ messages.details }}</h2>
       <p v-if="point" role="status" class="text-sm text-muted-foreground">
-        {{ labelOf(point) }} · {{ messages.items(point.value) }}
+        {{ labelOf(point) }} · {{ messages.items(rows.length) }}
+        <template v-if="elapsed"> · {{ duration(point.value) }}</template>
       </p>
       <p v-if="!rows.length" class="text-sm text-muted-foreground">{{ messages.empty }}</p>
       <ul v-else class="divide-y text-sm">
@@ -77,6 +93,7 @@ function labelOf(entry: AnalyticsResult["points"][number]): string {
             class="inline-flex touch-target items-center rounded-sm font-medium wrap-anywhere underline-offset-4 hover:underline"
             >{{ nameWorkItem(row) }}</NuxtLink
           >
+          <span v-if="elapsed" class="text-sm tabular-nums">{{ duration(row.value) }}</span>
           <span v-if="row.carried" class="text-xs text-muted-foreground">{{
             messages.carried
           }}</span>

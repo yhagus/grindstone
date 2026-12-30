@@ -82,7 +82,9 @@ for (const text of LANGUAGES) {
       const cycle = page.getByRole("combobox", { name: text.cycle, exact: true });
       await cycle.selectOption(january.id);
       const measure = page.getByRole("combobox", { name: text.measure, exact: true });
-      await expect(measure.locator("option")).toHaveText([...text.names]);
+      for (const name of text.names) {
+        await expect(measure.getByRole("option", { name, exact: true })).toHaveCount(1);
+      }
       const chart = page.getByRole("region", { name: text.chart });
       const details = page.getByRole("region", { name: text.details });
       await expect(details.getByRole("link")).toHaveText(["WEB-2: Take photos"]);

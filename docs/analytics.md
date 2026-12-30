@@ -59,6 +59,10 @@ These operations use the same workspace prefix as saved reports.
 
 Each entry in `widgets` has a `width` of 1 or 2. Specify `reportId` for a new copy or `widgetId` to keep an existing widget of that dashboard. Reordering and resizing keep the widget ID. Leaving a widget out removes it.
 
+## Download or schedule a report
+
+Choose **Export report** on a saved report or a dashboard widget to download CSV, XLSX or PDF, or set a daily or weekly schedule. The dialog shows your files for that source. See [reports and schedules](file-exports.md#reports-and-schedules) for permissions, history, retention and the API.
+
 ## Cycle reports
 
 | Measure | What the number means |

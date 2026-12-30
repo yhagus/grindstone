@@ -16,6 +16,10 @@ type FileExportService struct {
 
 func fileExportView(e biz.FileExport) *v1.FileExportView {
 	view := &v1.FileExportView{Id: e.ID, Format: e.Format, State: string(e.State), Failure: optional(string(e.Failure)), CreatedAt: timestamppb.New(e.CreatedAt), ExpiresAt: timestamppb.New(e.ExpiresAt)}
+	if e.Kind == biz.ReportFiles {
+		view.ScheduleId = optional(e.Definition.ScheduleID)
+		view.ReportId, view.DashboardId, view.WidgetId = optional(e.Definition.ReportID), optional(e.Definition.DashboardID), optional(e.Definition.WidgetID)
+	}
 	if e.GeneratedAt != nil {
 		view.SizeBytes, view.GeneratedAt = new(float64(e.Size)), timestamppb.New(*e.GeneratedAt)
 	}

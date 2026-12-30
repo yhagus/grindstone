@@ -5,6 +5,7 @@ import { reportingDashboardMessages } from "~/messages/reportingDashboards";
 
 const props = defineProps<{
   workspaceId: string;
+  canExport: boolean;
   workspaceSlug: string;
   dashboardId: string;
   projects: Record<string, string>;
@@ -110,9 +111,17 @@ async function saved(): Promise<void> {
         class="min-w-0 space-y-4 rounded-xl border bg-background p-4"
         :class="{ 'lg:col-span-2': widget.width === 2 }"
       >
-        <h3 class="text-sm font-semibold wrap-anywhere">
-          {{ widget.name || messages.unavailable }}
-        </h3>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold wrap-anywhere">
+            {{ widget.name || messages.unavailable }}
+          </h3>
+          <ReportExportDialog
+            v-if="canExport && widget.result"
+            :workspace-id="workspaceId"
+            :name="widget.name"
+            :report="{ dashboardId, widgetId: widget.id }"
+          />
+        </div>
         <AnalyticsReport
           v-if="widget.result"
           :result="widget.result"

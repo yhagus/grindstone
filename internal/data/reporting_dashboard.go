@@ -53,7 +53,20 @@ func (s *Store) WriteDashboard(ctx context.Context, d biz.ReportingDashboard) er
 	if d.Revision == 1 {
 		return db.Create(&row).Error
 	}
-	return db.Where("workspace_id = ? AND id = ?", d.WorkspaceID, d.ID).Select("name", "scope", "project_id", "widgets", "revision").Updates(&row).Error
+	if err := db.Where("workspace_id = ? AND id = ?", d.WorkspaceID, d.ID).Select("name", "scope", "project_id", "widgets", "revision").Updates(&row).Error; err != nil {
+		return err
+	}
+	// Widgets live in the layout JSON, so a foreign key alone cannot remove
+	// schedules for a deleted widget. Preserve them on moves and resizes.
+	unused := db.Where("workspace_id = ? AND dashboard_id = ?", d.WorkspaceID, d.ID)
+	if len(d.Widgets) > 0 {
+		kept := make([]string, len(d.Widgets))
+		for i, widget := range d.Widgets {
+			kept[i] = widget.ID
+		}
+		unused = unused.Where("widget_id NOT IN ?", kept)
+	}
+	return unused.Delete(&reportSchedule{}).Error
 }
 
 func (s *Store) DeleteDashboard(ctx context.Context, workspaceID, id string) error {

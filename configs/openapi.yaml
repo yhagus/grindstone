@@ -1546,6 +1546,29 @@ openapiOptions:
           view counts: their own and, with time_entry.view_others, that of others, on work items that they may view. Nothing tells that there is more, so a project or person that they may not view is one
           without time. An interval across midnight counts for both days. The time zone and the first weekday are those of the preferences, and timeZone counts
           while these leave it to the device. Fails with 400 VALIDATION_FAILED on from and to for a period of no day or more than 366, and with 409 TIMESHEET_TOO_LARGE for more rows than the installation allows.
+    - method: api.workspace.v1.FileExportService.ListReportSchedules
+      option: {description: "Lists your personal schedules in this workspace."}
+    - method: api.workspace.v1.FileExportService.CreateReportSchedule
+      option:
+        description: "Schedules your saved report (reportId) or an accessible widget (dashboardId and widgetId). Requires work_item.export. Weekly needs a weekday. Your preferred time zone wins over the device timeZone."
+        responses:
+          "201": {description: The schedule was created., schema: {jsonSchema: {ref: .api.workspace.v1.ReportScheduleView}}}
+    - method: api.workspace.v1.FileExportService.UpdateReportSchedule
+      option: {description: "Pauses or resumes your schedule. A resumed schedule starts at the next occurrence."}
+    - method: api.workspace.v1.FileExportService.DeleteReportSchedule
+      option:
+        description: "Stops future runs. Files already requested stay in your history."
+        responses:
+          "204": {description: The schedule was deleted.}
+    - method: api.workspace.v1.FileExportService.ListReportExports
+      option: {description: "Lists your unexpired report exports, newest first. Requires work_item.export in the workspace."}
+    - method: api.workspace.v1.FileExportService.CreateReportExport
+      option:
+        description: "Queues your saved report (reportId) or an accessible widget (dashboardId and widgetId). Requires work_item.export. Evaluates current viewer permissions at generation."
+        responses:
+          "201": {description: The report was accepted., schema: {jsonSchema: {ref: .api.workspace.v1.FileExportView}}}
+    - method: api.workspace.v1.FileExportService.CreateReportDownloadLink
+      option: {description: "Rechecks work_item.export, source access and the result before issuing a private 60-second link. Returns 409 EXPORT_OUTDATED if the file no longer matches."}
     - method: api.workspace.v1.FileExportService.ListAuditExports
       option: {description: "Lists the operator's unexpired installation audit exports. Requires audit:export."}
     - method: api.workspace.v1.FileExportService.CreateAuditExport
@@ -3212,6 +3235,16 @@ openapiOptions:
       option: {jsonSchema: {required: [id, key, title, project, seconds, recordedSeconds]}}
     - message: api.workspace.v1.FileExportView
       option: {jsonSchema: {required: [id, format, state, createdAt, expiresAt]}}
+    - message: api.workspace.v1.ReportScheduleView
+      option: {jsonSchema: {required: [id, format, frequency, timeOfDay, timeZone, paused]}}
+    - message: api.workspace.v1.ListReportSchedulesResponse
+      option: {jsonSchema: {required: [schedules]}}
+    - message: api.workspace.v1.CreateReportScheduleRequest
+      option: {jsonSchema: {required: [format, frequency, timeOfDay]}}
+    - message: api.workspace.v1.UpdateReportScheduleRequest
+      option: {jsonSchema: {required: [paused]}}
+    - message: api.workspace.v1.CreateReportExportRequest
+      option: {jsonSchema: {required: [format]}}
     - message: api.workspace.v1.CreateAuditExportRequest
       option: {jsonSchema: {required: [format]}}
     - message: api.workspace.v1.CreateWorkItemExportRequest
@@ -6757,6 +6790,68 @@ openapiOptions:
       option: *uuid
     - field: api.workspace.v1.GetTimesheetRequest.person_id
       option: *uuid
+    - field: api.workspace.v1.ListReportSchedulesRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportScheduleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportScheduleRequest.report_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportScheduleRequest.dashboard_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportScheduleRequest.widget_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateReportScheduleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.UpdateReportScheduleRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteReportScheduleRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.DeleteReportScheduleRequest.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.ReportScheduleView.id
+      option: *uuid
+    - field: api.workspace.v1.ReportScheduleView.report_id
+      option: *uuid
+    - field: api.workspace.v1.ReportScheduleView.dashboard_id
+      option: *uuid
+    - field: api.workspace.v1.ReportScheduleView.widget_id
+      option: *uuid
+    - field: api.workspace.v1.FileExportView.schedule_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportScheduleRequest.format
+      option: {enum: [csv, xlsx, pdf]}
+    - field: api.workspace.v1.ReportScheduleView.format
+      option: {enum: [csv, xlsx, pdf]}
+    - field: api.workspace.v1.CreateReportScheduleRequest.frequency
+      option: &reportFrequency {enum: [daily, weekly]}
+    - field: api.workspace.v1.ReportScheduleView.frequency
+      option: *reportFrequency
+    - field: api.workspace.v1.CreateReportScheduleRequest.weekday
+      option: &reportWeekday {enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]}
+    - field: api.workspace.v1.ReportScheduleView.weekday
+      option: *reportWeekday
+    - field: api.workspace.v1.ListReportExportsRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportExportRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportExportRequest.report_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportExportRequest.dashboard_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportExportRequest.widget_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportDownloadLinkRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportDownloadLinkRequest.export_id
+      option: *uuid
+    - field: api.workspace.v1.FileExportView.report_id
+      option: *uuid
+    - field: api.workspace.v1.FileExportView.dashboard_id
+      option: *uuid
+    - field: api.workspace.v1.FileExportView.widget_id
+      option: *uuid
+    - field: api.workspace.v1.CreateReportExportRequest.format
+      option: {enum: [csv, xlsx, pdf]}
     - field: api.workspace.v1.CreateAuditExportRequest.format
       option: {enum: [csv, json]}
     - field: api.workspace.v1.CreateAuditDownloadLinkRequest.export_id
@@ -6786,7 +6881,7 @@ openapiOptions:
     - field: api.workspace.v1.FileExportView.size_bytes
       option: {type: [INTEGER], format: int64}
     - field: api.workspace.v1.FileExportView.format
-      option: {enum: [csv, xlsx, json]}
+      option: {enum: [csv, xlsx, json, pdf]}
     - field: api.workspace.v1.CreateWorkItemExportRequest.format
       option: {enum: [csv, xlsx, json]}
     - field: api.workspace.v1.ListTimesheetExportsRequest.workspace_id

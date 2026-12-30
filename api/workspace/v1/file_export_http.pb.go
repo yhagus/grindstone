@@ -19,28 +19,203 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationFileExportServiceCreateAuditDownloadLink = "/api.workspace.v1.FileExportService/CreateAuditDownloadLink"
 const OperationFileExportServiceCreateAuditExport = "/api.workspace.v1.FileExportService/CreateAuditExport"
+const OperationFileExportServiceCreateReportDownloadLink = "/api.workspace.v1.FileExportService/CreateReportDownloadLink"
+const OperationFileExportServiceCreateReportExport = "/api.workspace.v1.FileExportService/CreateReportExport"
+const OperationFileExportServiceCreateReportSchedule = "/api.workspace.v1.FileExportService/CreateReportSchedule"
 const OperationFileExportServiceCreateWorkItemDownloadLink = "/api.workspace.v1.FileExportService/CreateWorkItemDownloadLink"
 const OperationFileExportServiceCreateWorkItemExport = "/api.workspace.v1.FileExportService/CreateWorkItemExport"
+const OperationFileExportServiceDeleteReportSchedule = "/api.workspace.v1.FileExportService/DeleteReportSchedule"
 const OperationFileExportServiceListAuditExports = "/api.workspace.v1.FileExportService/ListAuditExports"
+const OperationFileExportServiceListReportExports = "/api.workspace.v1.FileExportService/ListReportExports"
+const OperationFileExportServiceListReportSchedules = "/api.workspace.v1.FileExportService/ListReportSchedules"
 const OperationFileExportServiceListWorkItemExports = "/api.workspace.v1.FileExportService/ListWorkItemExports"
+const OperationFileExportServiceUpdateReportSchedule = "/api.workspace.v1.FileExportService/UpdateReportSchedule"
 
 type FileExportServiceHTTPServer interface {
 	CreateAuditDownloadLink(context.Context, *CreateAuditDownloadLinkRequest) (*AttachmentDownload, error)
 	CreateAuditExport(context.Context, *CreateAuditExportRequest) (*FileExportView, error)
+	CreateReportDownloadLink(context.Context, *CreateReportDownloadLinkRequest) (*AttachmentDownload, error)
+	CreateReportExport(context.Context, *CreateReportExportRequest) (*FileExportView, error)
+	CreateReportSchedule(context.Context, *CreateReportScheduleRequest) (*ReportScheduleView, error)
 	CreateWorkItemDownloadLink(context.Context, *CreateWorkItemDownloadLinkRequest) (*AttachmentDownload, error)
 	CreateWorkItemExport(context.Context, *CreateWorkItemExportRequest) (*FileExportView, error)
+	DeleteReportSchedule(context.Context, *DeleteReportScheduleRequest) (*DeleteReportScheduleResponse, error)
 	ListAuditExports(context.Context, *ListAuditExportsRequest) (*ListFileExportsResponse, error)
+	ListReportExports(context.Context, *ListReportExportsRequest) (*ListFileExportsResponse, error)
+	ListReportSchedules(context.Context, *ListReportSchedulesRequest) (*ListReportSchedulesResponse, error)
 	ListWorkItemExports(context.Context, *ListWorkItemExportsRequest) (*ListFileExportsResponse, error)
+	UpdateReportSchedule(context.Context, *UpdateReportScheduleRequest) (*ReportScheduleView, error)
 }
 
 func RegisterFileExportServiceHTTPServer(s *http.Server, srv FileExportServiceHTTPServer) {
 	r := s.Route("/")
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/report-schedules", _FileExportService_ListReportSchedules0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/report-schedules", _FileExportService_CreateReportSchedule0_HTTP_Handler(srv))
+	r.Handle("PATCH", "/api/v1/workspaces/{workspace_id}/report-schedules/{schedule_id}", _FileExportService_UpdateReportSchedule0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/api/v1/workspaces/{workspace_id}/report-schedules/{schedule_id}", _FileExportService_DeleteReportSchedule0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/report-exports", _FileExportService_ListReportExports0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/report-exports", _FileExportService_CreateReportExport0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/report-exports/{export_id}/download-link", _FileExportService_CreateReportDownloadLink0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/audit-exports", _FileExportService_ListAuditExports0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/audit-exports", _FileExportService_CreateAuditExport0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/audit-exports/{export_id}/download-link", _FileExportService_CreateAuditDownloadLink0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/workspaces/{workspace_id}/work-item-exports", _FileExportService_ListWorkItemExports0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-item-exports", _FileExportService_CreateWorkItemExport0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/workspaces/{workspace_id}/work-item-exports/{export_id}/download-link", _FileExportService_CreateWorkItemDownloadLink0_HTTP_Handler(srv))
+}
+
+func _FileExportService_ListReportSchedules0_HTTP_Handler(srv FileExportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListReportSchedulesRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationFileExportServiceListReportSchedules)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListReportSchedules(ctx, req.(*ListReportSchedulesRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListReportSchedulesResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _FileExportService_CreateReportSchedule0_HTTP_Handler(srv FileExportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CreateReportScheduleRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationFileExportServiceCreateReportSchedule)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CreateReportSchedule(ctx, req.(*CreateReportScheduleRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ReportScheduleView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _FileExportService_UpdateReportSchedule0_HTTP_Handler(srv FileExportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in UpdateReportScheduleRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationFileExportServiceUpdateReportSchedule)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.UpdateReportSchedule(ctx, req.(*UpdateReportScheduleRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ReportScheduleView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _FileExportService_DeleteReportSchedule0_HTTP_Handler(srv FileExportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in DeleteReportScheduleRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationFileExportServiceDeleteReportSchedule)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.DeleteReportSchedule(ctx, req.(*DeleteReportScheduleRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*DeleteReportScheduleResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _FileExportService_ListReportExports0_HTTP_Handler(srv FileExportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListReportExportsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationFileExportServiceListReportExports)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListReportExports(ctx, req.(*ListReportExportsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListFileExportsResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _FileExportService_CreateReportExport0_HTTP_Handler(srv FileExportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CreateReportExportRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationFileExportServiceCreateReportExport)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CreateReportExport(ctx, req.(*CreateReportExportRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*FileExportView)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _FileExportService_CreateReportDownloadLink0_HTTP_Handler(srv FileExportServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CreateReportDownloadLinkRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationFileExportServiceCreateReportDownloadLink)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CreateReportDownloadLink(ctx, req.(*CreateReportDownloadLinkRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*AttachmentDownload)
+		return ctx.Result(200, reply)
+	}
 }
 
 func _FileExportService_ListAuditExports0_HTTP_Handler(srv FileExportServiceHTTPServer) func(ctx http.Context) error {
@@ -172,10 +347,17 @@ func _FileExportService_CreateWorkItemDownloadLink0_HTTP_Handler(srv FileExportS
 type FileExportServiceHTTPClient interface {
 	CreateAuditDownloadLink(ctx context.Context, req *CreateAuditDownloadLinkRequest, opts ...http.CallOption) (rsp *AttachmentDownload, err error)
 	CreateAuditExport(ctx context.Context, req *CreateAuditExportRequest, opts ...http.CallOption) (rsp *FileExportView, err error)
+	CreateReportDownloadLink(ctx context.Context, req *CreateReportDownloadLinkRequest, opts ...http.CallOption) (rsp *AttachmentDownload, err error)
+	CreateReportExport(ctx context.Context, req *CreateReportExportRequest, opts ...http.CallOption) (rsp *FileExportView, err error)
+	CreateReportSchedule(ctx context.Context, req *CreateReportScheduleRequest, opts ...http.CallOption) (rsp *ReportScheduleView, err error)
 	CreateWorkItemDownloadLink(ctx context.Context, req *CreateWorkItemDownloadLinkRequest, opts ...http.CallOption) (rsp *AttachmentDownload, err error)
 	CreateWorkItemExport(ctx context.Context, req *CreateWorkItemExportRequest, opts ...http.CallOption) (rsp *FileExportView, err error)
+	DeleteReportSchedule(ctx context.Context, req *DeleteReportScheduleRequest, opts ...http.CallOption) (rsp *DeleteReportScheduleResponse, err error)
 	ListAuditExports(ctx context.Context, req *ListAuditExportsRequest, opts ...http.CallOption) (rsp *ListFileExportsResponse, err error)
+	ListReportExports(ctx context.Context, req *ListReportExportsRequest, opts ...http.CallOption) (rsp *ListFileExportsResponse, err error)
+	ListReportSchedules(ctx context.Context, req *ListReportSchedulesRequest, opts ...http.CallOption) (rsp *ListReportSchedulesResponse, err error)
 	ListWorkItemExports(ctx context.Context, req *ListWorkItemExportsRequest, opts ...http.CallOption) (rsp *ListFileExportsResponse, err error)
+	UpdateReportSchedule(ctx context.Context, req *UpdateReportScheduleRequest, opts ...http.CallOption) (rsp *ReportScheduleView, err error)
 }
 
 type FileExportServiceHTTPClientImpl struct {
@@ -219,6 +401,56 @@ func (c *FileExportServiceHTTPClientImpl) CreateAuditExport(ctx context.Context,
 	return &out, nil
 }
 
+func (c *FileExportServiceHTTPClientImpl) CreateReportDownloadLink(ctx context.Context, in *CreateReportDownloadLinkRequest, opts ...http.CallOption) (*AttachmentDownload, error) {
+	var out AttachmentDownload
+	pattern := "/api/v1/workspaces/{workspace_id}/report-exports/{export_id}/download-link"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationFileExportServiceCreateReportDownloadLink),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *FileExportServiceHTTPClientImpl) CreateReportExport(ctx context.Context, in *CreateReportExportRequest, opts ...http.CallOption) (*FileExportView, error) {
+	var out FileExportView
+	pattern := "/api/v1/workspaces/{workspace_id}/report-exports"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationFileExportServiceCreateReportExport),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *FileExportServiceHTTPClientImpl) CreateReportSchedule(ctx context.Context, in *CreateReportScheduleRequest, opts ...http.CallOption) (*ReportScheduleView, error) {
+	var out ReportScheduleView
+	pattern := "/api/v1/workspaces/{workspace_id}/report-schedules"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationFileExportServiceCreateReportSchedule),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *FileExportServiceHTTPClientImpl) CreateWorkItemDownloadLink(ctx context.Context, in *CreateWorkItemDownloadLinkRequest, opts ...http.CallOption) (*AttachmentDownload, error) {
 	var out AttachmentDownload
 	pattern := "/api/v1/workspaces/{workspace_id}/work-item-exports/{export_id}/download-link"
@@ -252,6 +484,22 @@ func (c *FileExportServiceHTTPClientImpl) CreateWorkItemExport(ctx context.Conte
 	return &out, nil
 }
 
+func (c *FileExportServiceHTTPClientImpl) DeleteReportSchedule(ctx context.Context, in *DeleteReportScheduleRequest, opts ...http.CallOption) (*DeleteReportScheduleResponse, error) {
+	var out DeleteReportScheduleResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/report-schedules/{schedule_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationFileExportServiceDeleteReportSchedule),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *FileExportServiceHTTPClientImpl) ListAuditExports(ctx context.Context, in *ListAuditExportsRequest, opts ...http.CallOption) (*ListFileExportsResponse, error) {
 	var out ListFileExportsResponse
 	pattern := "/api/v1/audit-exports"
@@ -259,6 +507,38 @@ func (c *FileExportServiceHTTPClientImpl) ListAuditExports(ctx context.Context, 
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationFileExportServiceListAuditExports),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *FileExportServiceHTTPClientImpl) ListReportExports(ctx context.Context, in *ListReportExportsRequest, opts ...http.CallOption) (*ListFileExportsResponse, error) {
+	var out ListFileExportsResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/report-exports"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationFileExportServiceListReportExports),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *FileExportServiceHTTPClientImpl) ListReportSchedules(ctx context.Context, in *ListReportSchedulesRequest, opts ...http.CallOption) (*ListReportSchedulesResponse, error) {
+	var out ListReportSchedulesResponse
+	pattern := "/api/v1/workspaces/{workspace_id}/report-schedules"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationFileExportServiceListReportSchedules),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
@@ -278,6 +558,23 @@ func (c *FileExportServiceHTTPClientImpl) ListWorkItemExports(ctx context.Contex
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *FileExportServiceHTTPClientImpl) UpdateReportSchedule(ctx context.Context, in *UpdateReportScheduleRequest, opts ...http.CallOption) (*ReportScheduleView, error) {
+	var out ReportScheduleView
+	pattern := "/api/v1/workspaces/{workspace_id}/report-schedules/{schedule_id}"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationFileExportServiceUpdateReportSchedule),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PATCH", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

@@ -3338,6 +3338,77 @@ export interface paths {
         patch: operations["ReminderService_UpdateReminder"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/report-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists your unexpired report exports, newest first. Requires work_item.export in the workspace. */
+        get: operations["FileExportService_ListReportExports"];
+        put?: never;
+        /** @description Queues your saved report (reportId) or an accessible widget (dashboardId and widgetId). Requires work_item.export. Evaluates current viewer permissions at generation. */
+        post: operations["FileExportService_CreateReportExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/report-exports/{exportId}/download-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Rechecks work_item.export, source access and the result before issuing a private 60-second link. Returns 409 EXPORT_OUTDATED if the file no longer matches. */
+        post: operations["FileExportService_CreateReportDownloadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/report-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists your personal schedules in this workspace. */
+        get: operations["FileExportService_ListReportSchedules"];
+        put?: never;
+        /** @description Schedules your saved report (reportId) or an accessible widget (dashboardId and widgetId). Requires work_item.export. Weekly needs a weekday. Your preferred time zone wins over the device timeZone. */
+        post: operations["FileExportService_CreateReportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/report-schedules/{scheduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Stops future runs. Files already requested stay in your history. */
+        delete: operations["FileExportService_DeleteReportSchedule"];
+        options?: never;
+        head?: never;
+        /** @description Pauses or resumes your schedule. A resumed schedule starts at the next occurrence. */
+        patch: operations["FileExportService_UpdateReportSchedule"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/reporting-dashboards": {
         parameters: {
             query?: never;
@@ -5852,6 +5923,32 @@ export interface components {
             /** @description null for none. A string for text, long_text, url and email, a decimal string for number, currency and percentage, YYYY-MM-DD for date, RFC 3339 for date_time, true or false for checkbox, the ID of an option or user for select and user, and an array of IDs for multi_select, users and work_items. */
             defaultValue: unknown;
         };
+        FileExportServiceCreateReportExportBody: {
+            /** @enum {string} */
+            format: "csv" | "xlsx" | "pdf";
+            /** Format: uuid */
+            reportId?: string;
+            /** Format: uuid */
+            dashboardId?: string;
+            /** Format: uuid */
+            widgetId?: string;
+        };
+        FileExportServiceCreateReportScheduleBody: {
+            /** @enum {string} */
+            format: "csv" | "xlsx" | "pdf";
+            /** Format: uuid */
+            reportId?: string;
+            /** Format: uuid */
+            dashboardId?: string;
+            /** Format: uuid */
+            widgetId?: string;
+            /** @enum {string} */
+            frequency: "daily" | "weekly";
+            /** @enum {string} */
+            weekday?: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+            timeOfDay: string;
+            timeZone?: string;
+        };
         FileExportServiceCreateWorkItemExportBody: {
             /** @enum {string} */
             format: "csv" | "xlsx" | "json";
@@ -5874,6 +5971,9 @@ export interface components {
              * @enum {string}
              */
             myWork?: "today" | "overdue" | "upcoming" | "no_due_date" | "created" | "subscribed" | "delegated" | "completed";
+        };
+        FileExportServiceUpdateReportScheduleBody: {
+            paused: boolean;
         };
         GetDiagnosticsResponseFiles: {
             /** Format: int64 */
@@ -9106,7 +9206,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            format: "csv" | "xlsx" | "json";
+            format: "csv" | "xlsx" | "json" | "pdf";
             /** @enum {string} */
             state: "pending" | "ready" | "failed";
             /** @enum {string} */
@@ -9119,6 +9219,14 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             expiresAt: string;
+            /** Format: uuid */
+            reportId?: string;
+            /** Format: uuid */
+            dashboardId?: string;
+            /** Format: uuid */
+            widgetId?: string;
+            /** Format: uuid */
+            scheduleId?: string;
         };
         v1FinishPublicIntakeRequestRequest: {
             /** @description The token of the link, as publication.token has it for the publisher. It is in the body because addresses end up in logs. */
@@ -9737,6 +9845,9 @@ export interface components {
             items: components["schemas"]["v1Reminder"][];
             /** @description Absent on the last page. */
             nextCursor?: string;
+        };
+        v1ListReportSchedulesResponse: {
+            schedules: components["schemas"]["v1ReportScheduleView"][];
         };
         v1ListReportsResponse: {
             reports: components["schemas"]["v1ReportSummary"][];
@@ -10956,6 +11067,27 @@ export interface components {
             filter?: components["schemas"]["v1WorkItemExpression"];
             groupBy?: string;
             segmentBy?: string;
+        };
+        v1ReportScheduleView: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            format: "csv" | "xlsx" | "pdf";
+            /** Format: uuid */
+            reportId?: string;
+            /** Format: uuid */
+            dashboardId?: string;
+            /** Format: uuid */
+            widgetId?: string;
+            /** @enum {string} */
+            frequency: "daily" | "weekly";
+            /** @enum {string} */
+            weekday?: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+            timeOfDay: string;
+            timeZone: string;
+            paused: boolean;
+            /** Format: date-time */
+            nextAt?: string;
         };
         v1ReportSummary: {
             /** Format: uuid */
@@ -21345,6 +21477,236 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["v1Reminder"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    FileExportService_ListReportExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListFileExportsResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    FileExportService_CreateReportExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileExportServiceCreateReportExportBody"];
+            };
+        };
+        responses: {
+            /** @description The report was accepted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1FileExportView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    FileExportService_CreateReportDownloadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                exportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1AttachmentDownload"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    FileExportService_ListReportSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ListReportSchedulesResponse"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    FileExportService_CreateReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileExportServiceCreateReportScheduleBody"];
+            };
+        };
+        responses: {
+            /** @description The schedule was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ReportScheduleView"];
+                };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    FileExportService_DeleteReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedule was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    FileExportService_UpdateReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileExportServiceUpdateReportScheduleBody"];
+            };
+        };
+        responses: {
+            /** @description A successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v1ReportScheduleView"];
                 };
             };
             /** @description The request failed. Branch on errorCode, never on message. */

@@ -171,6 +171,8 @@ const (
 	AuditSavedViewCreate             AuditAction = "saved_view.create"
 	AuditSavedViewUpdate             AuditAction = "saved_view.update"
 	AuditSavedViewDelete             AuditAction = "saved_view.delete"
+	AuditSavedViewPublish            AuditAction = "saved_view.publish"
+	AuditSavedViewWithdraw           AuditAction = "saved_view.withdraw"
 	AuditAutomationRuleCreate        AuditAction = "automation_rule.create"
 	AuditAutomationRuleUpdate        AuditAction = "automation_rule.update"
 	AuditAutomationRuleDelete        AuditAction = "automation_rule.delete"

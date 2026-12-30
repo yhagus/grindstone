@@ -325,6 +325,40 @@ func testLockOrder(t *testing.T) {
 			s.requireTrash(t, s.owner)
 		}
 	})
+	// The user published views of somebody else and has nothing else in the project.
+	t.Run("the end of an account and of the views that it published", func(t *testing.T) {
+		a.allowPublic(t, true, 0)
+		defer a.allowPublic(t, false, 0)
+		s := a.newWorkplace(t, "purged-views", "PURGEVW")
+		for i, c := range []struct {
+			name string
+			// end returns the request that takes the views away.
+			end func(folder node, v itemTab) func() error
+		}{
+			{"deletion", func(_ node, v itemTab) func() error {
+				return request("DELETE", s.path("work-item-views/"+v.ID), "", s.owner, 204)
+			}},
+			{"purge", func(folder node, _ itemTab) func() error {
+				return request("DELETE", s.path("trash/"+s.discard(t, s.owner, "folder", folder.ID)), "", s.owner, 204)
+			}},
+		} {
+			for j, deletionFirst := range []bool{false, true} {
+				id, token := s.member(t, fmt.Sprintf("purged-views-%s-%d", c.name, j), s.roles(t)["Admin"])
+				folder := s.folder(t, s.project, fmt.Sprintf("Folder %d%d", i, j), "")
+				v := s.newTab(t, s.owner, "View", `"folderId":"`+folder.ID+`","visibility":"shared"`)
+				s.publishTab(t, token, v, 200, "")
+				s.withdrawTab(t, token, v, 200, "")
+				s.publishTab(t, token, v, 200, "")
+				taking, end := c.end(folder, v), request("DELETE", "users/"+id, "", a.token, 204)
+				if deletionFirst {
+					meet(t, "users", id, end, taking)
+				} else {
+					meet(t, "users", id, taking, end)
+				}
+				s.readTab(t, s.owner, v.ID, 404, "NOT_FOUND")
+			}
+		}
+	})
 	// Whoever is faster, the other waits: a withdrawal, and the end of the account that published the page.
 	t.Run("the end of an account and a withdrawal of what it published", func(t *testing.T) {
 		a.allowPublic(t, true, 0)

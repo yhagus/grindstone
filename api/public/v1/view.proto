@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package api.public.v1;
+
+import "api/policy/v1/policy.proto";
+import "google/api/annotations.proto";
+
+option go_package = "api/public/v1;publicv1";
+
+// PublicViewService shows published boards and other saved views to readers without an account, as
+// PublicPageService does with pages. A view has no files, so nothing here leads to a download.
+service PublicViewService {
+  rpc ReadPublicView(ReadPublicViewRequest) returns (ReadPublicViewResponse) {
+    option (google.api.http) = {post: "/api/v1/public/views/read" body: "*"};
+    option (api.policy.v1.access) = {public: true};
+  }
+}
+
+// Nothing here is validated, so that whatever is wrong answers like an unknown token.
+message ReadPublicViewRequest {
+  string token = 1;
+  // The value of a group, to read that one alone. Empty for the work items without a value.
+  optional string group = 2;
+  // A next_cursor of this view, together with the group that it came from.
+  optional string cursor = 3;
+}
+
+message ReadPublicViewResponse {
+  // Column is a field that the view shows.
+  message Column {
+    // title, status, status.effect, type, priority, estimate, labels, start_date, due_date, list, created_at or
+    // the key of a custom field.
+    string key = 1;
+    // What the values are: text, choice, date, moment, number or flag.
+    string kind = 2;
+    // Only of a custom field.
+    optional string name = 3;
+    // The ISO 4217 code of an amount of money.
+    optional string currency = 4;
+  }
+  // Options are the settings of the layout. What nobody chose is absent.
+  message Options {
+    // The period of a calendar, gantt or timeline.
+    optional string scale = 1;
+    // Pixels by the key of a column, of a spreadsheet.
+    map<string, int32> column_widths = 2;
+  }
+  // Choice is one of the values that somebody defined, such as a status or a label.
+  message Choice {
+    string name = 1;
+    // Absent for a list and an estimate.
+    optional string color = 2;
+    // Only of a status.
+    optional string effect = 3;
+  }
+  // Value has text for a date, moment or number and for status.effect, flag for a flag, and choices otherwise.
+  message Value {
+    optional string text = 1;
+    optional bool flag = 2;
+    repeated Choice choices = 3;
+  }
+  message Item {
+    string title = 1;
+    // By the key of the column. A work item without a value has none.
+    map<string, Value> values = 2;
+  }
+  message Group {
+    // For the group of a request. A date, true or false, an effect, an opaque ID, or empty for no value.
+    string value = 1;
+    // Absent for a value that says everything itself.
+    optional Choice choice = 2;
+    int32 count = 3;
+    // The first ones. Empty in the 51st group and those after it, and when the request names a group.
+    repeated Item items = 4;
+    optional string next_cursor = 5;
+  }
+  string name = 1;
+  string layout = 2;
+  // The title is the first.
+  repeated Column columns = 3;
+  // The key of a column. Empty for no groups.
+  string group_by = 4;
+  Options options = 5;
+  // Counts each work item of all groups and pages once.
+  int32 total = 6;
+  repeated Group groups = 7;
+  // A page of the view without groups, or of the group that the request names.
+  repeated Item items = 8;
+  optional string next_cursor = 9;
+}

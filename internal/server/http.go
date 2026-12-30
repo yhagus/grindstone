@@ -54,6 +54,7 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	workspacev1.RegisterTreeServiceHTTPServer(srv, services.Trees)
 	workspacev1.RegisterPageServiceHTTPServer(srv, services.Pages)
 	publicv1.RegisterPublicPageServiceHTTPServer(srv, services.PublicPages)
+	publicv1.RegisterPublicViewServiceHTTPServer(srv, services.PublicViews)
 	workspacev1.RegisterPageAttachmentServiceHTTPServer(srv, services.PageAttachments)
 	workspacev1.RegisterPageTemplateServiceHTTPServer(srv, services.PageTemplates)
 	workspacev1.RegisterPageVersionServiceHTTPServer(srv, services.PageVersions)
@@ -112,7 +113,8 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 var creations = []string{workspacev1.OperationWorkspaceServiceCreateWorkspace, workspacev1.OperationProjectServiceCreateProject,
 	workspacev1.OperationTreeServiceCreateFolder, workspacev1.OperationTreeServiceCreateList, workspacev1.OperationPageServiceCreatePage, workspacev1.OperationPageVersionServiceCreatePageVersion, workspacev1.OperationWorkflowServiceCreateWorkflow,
 	workspacev1.OperationWorkItemServiceCreateWorkItem, workspacev1.OperationCommentServiceConvertComment, workspacev1.OperationTimeEntryServiceCreateTimeEntry, workspacev1.OperationPageCommentServiceConvertPageComment, workspacev1.OperationTimeEntryServiceStartTimer, workspacev1.OperationRecurringWorkItemServiceCreateRecurringWorkItem, workspacev1.OperationTimesheetServiceCreateTimesheetExport, workspacev1.OperationPageCommentServiceCreatePageWorkItem, workspacev1.OperationCycleServiceCreateCycle, workspacev1.OperationModuleServiceCreateModule, workspacev1.OperationAttachmentServiceCreateAttachment, workspacev1.OperationPageAttachmentServiceCreatePageAttachment,
-	workspacev1.OperationIntakeFormServiceCreateIntakeForm, workspacev1.OperationIntakeRequestServiceCreateIntakeRequest, workspacev1.OperationIntakeAttachmentServiceCreateIntakeAttachment}
+	workspacev1.OperationIntakeFormServiceCreateIntakeForm, workspacev1.OperationIntakeRequestServiceCreateIntakeRequest, workspacev1.OperationIntakeAttachmentServiceCreateIntakeAttachment,
+	workspacev1.OperationSavedViewServiceCreateSavedView, workspacev1.OperationSavedViewServiceDuplicateSavedView}
 
 func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 	switch value.(type) {
@@ -152,11 +154,11 @@ func encodeResponse(w http.ResponseWriter, r *http.Request, value any) error {
 		w.Header().Set("Cache-Control", "no-store")
 	}
 	switch value.(type) {
-	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.EstimationScaleView, *workspacev1.RelationshipKindView, *workspacev1.RelationshipView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.CommentView, *workspacev1.IntakeMessageView, *workspacev1.Reminder, *workspacev1.WorkItemDraftView, *workspacev1.WorkItemTemplateView, *workspacev1.PageTemplateView, *workspacev1.SavedView, *workspacev1.AutomationRule, *workspacev1.ApprovalRequestView:
+	case *rolev1.RoleView, *authv1.UserView, *invitationv1.IssueInvitationResponse, *workspacev1.WorkspaceInvitationView, *workspacev1.WorkspaceRoleView, *workspacev1.StatusCategoryView, *workspacev1.WorkItemTypeView, *workspacev1.WorkItemPriorityView, *workspacev1.EstimationScaleView, *workspacev1.RelationshipKindView, *workspacev1.RelationshipView, *workspacev1.LabelView, *workspacev1.CustomFieldView, *workspacev1.CommentView, *workspacev1.IntakeMessageView, *workspacev1.Reminder, *workspacev1.WorkItemDraftView, *workspacev1.WorkItemTemplateView, *workspacev1.PageTemplateView, *workspacev1.AutomationRule, *workspacev1.ApprovalRequestView:
 		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
 		}
-	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.PageView, *workspacev1.PageVersionView, *workspacev1.WorkflowView, *workspacev1.WorkItemView, *workspacev1.CycleView, *workspacev1.ModuleView, *workspacev1.IntakeFormView, *workspacev1.IntakeRequestView, *workspacev1.AttachmentUpload, *workspacev1.TimeEntryView, *workspacev1.RecurringWorkItemView, *workspacev1.TimesheetExportView:
+	case *workspacev1.WorkspaceView, *workspacev1.ProjectView, *workspacev1.NodeView, *workspacev1.PageView, *workspacev1.PageVersionView, *workspacev1.SavedView, *workspacev1.WorkflowView, *workspacev1.WorkItemView, *workspacev1.CycleView, *workspacev1.ModuleView, *workspacev1.IntakeFormView, *workspacev1.IntakeRequestView, *workspacev1.AttachmentUpload, *workspacev1.TimeEntryView, *workspacev1.RecurringWorkItemView, *workspacev1.TimesheetExportView:
 		// Other operations answer a POST with something that exists already.
 		if tr, ok := transport.FromServerContext(r.Context()); ok && slices.Contains(creations, tr.Operation()) {
 			w.WriteHeader(http.StatusCreated)

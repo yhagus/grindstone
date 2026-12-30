@@ -92,7 +92,7 @@ seed, and whether passwords work. It does not name the domains.
 
 ### Public sharing
 
-Members can [publish](#public-pages) what they own to readers without an account. Whether that works at all is a decision for the
+Members can publish [pages](#public-pages) and [boards and other saved views](#public-views) to readers without an account. Whether that works at all is a decision for the
 installation, which starts with it off, also after an upgrade. `GET` and `PUT /api/v1/settings/public-sharing` with `{"enabled": true}`
 need `settings:read` and `settings:update`, and the audit trail records each change:
 
@@ -101,10 +101,10 @@ need `settings:read` and `settings:update`, and the audit trail records each cha
 ```
 
 - Turning it on publishes nothing by itself. It opens the links again that members published before and did not withdraw. `publicationCount`
-  says how many these are, so ask for it before.
+  says how many these are, so ask for it before. It can be too high by views that name a [field](#custom-fields) that is gone, whose links stay closed.
 - Turning it off closes every public link for the next request and withdraws none. Links to files that readers got before end
   [by themselves](#attachments) within a minute.
-- Members use pages as before in both cases.
+- Members use what they published as before in both cases.
 
 ### Invitations
 
@@ -1531,6 +1531,7 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
 | `PATCH …/work-item-views/{viewId}` with `{"updatedAt": "<updatedAt>", "name": "Now"}` | Being the owner, or for a shared one `workspace.update`, `project.update`, `folder.update` or `list.update` at its place | Changes the given fields. `definition` replaces the whole former one |
 | `POST …/work-item-views/{viewId}/duplicate` with `{"name": "Mine"}` | Finding it | Adds an independent personal copy to the same place |
 | `DELETE …/work-item-views/{viewId}` | That of a change | Deletes the view for everybody |
+| `POST …/work-item-views/{viewId}/publish`, `POST …/work-item-views/{viewId}/withdraw`, `GET …/work-item-views/{viewId}/publications` | See [public views](#public-views) | Lets readers without an account in, ends that, and tells who did |
 | `PUT …/work-item-views/order` with `{"listId": "<list ID>", "ids": ["<view ID>"]}` | Reaching the place | Arranges the tabs of the place for the caller alone |
 
 - The place is at most one of `projectId`, `folderId` and `listId`, and the workspace without them. It never changes, but a folder
@@ -1569,6 +1570,91 @@ A saved view is a tab over the work items of the workspace, a project, a folder 
   change but an order answers 409 `PROJECT_ARCHIVED`.
 - A view can be added while the caller finds fewer than 100 in the place, and it has up to 100 shared ones. The conflict of an edit is 409
   `SAVED_VIEW_CHANGED`. The [audit trail](operations.md#audit-records) records changes of shared views, but nothing about personal ones.
+
+#### Public views
+
+A board is a saved view with the layout `board`. Each view that is `shared` at a project, a folder or a list can be published on its own, to everybody who has
+its link. Both gates have to be open for each request: [public sharing](#public-sharing) in the installation, and the publication of this view.
+
+| Operation | Permission | Does |
+| --- | --- | --- |
+| `POST …/work-item-views/{viewId}/publish` | `view.publish` at the place, the right to change the view, and to view everything that readers get | Publishes the view and shows it. A view whose link works keeps it. Answers 409 `SAVED_VIEW_NOT_PUBLISHABLE` while `publicationProblems` has a position, and 409 `PUBLIC_SHARING_DISABLED` while the installation lets nobody in |
+| `POST …/work-item-views/{viewId}/withdraw` | `view.publish` at the place, or the right to change the view | Ends the link for good, also while public sharing is off and in an archived project |
+| `GET …/work-item-views/{viewId}/publications` | Finding the view | Lists who published and withdrew it and when, the latest first |
+| `POST /api/v1/public/views/read` with `{"token": "<token>"}` | None | Shows the view with its work items |
+
+Every view tells its members in `publication` who else can read it, with the members of a [page](#public-pages). `publicationProblems` names what keeps the view from
+being public, whoever asks. Publishing and withdrawing are [live updates](#live-updates) of the views. The presets Owner and Admin have `view.publish`.
+
+**Fields.** Readers see the title and the columns of the view, as far as this table allows them. Any other column is left out without a trace, and does not stop a publication.
+A view without a choice of its own shows `status`, `type`, `priority`, `due_date` and, unless it is of one list, `list`. The field of the groups is a column too, and so are
+`start_date` and `due_date` in the layouts `calendar`, `gantt` and `timeline`. A board without `groupBy` has the groups of the status.
+
+| Field | Public | Because |
+| --- | --- | --- |
+| `title`, `status`, `status.effect`, `type`, `priority`, `labels`, `start_date`, `due_date`, `created_at` | Yes | They are what a roadmap is about. A status, type, priority and label come with their name and color |
+| `estimate` | Yes, as its label | It is a plain size, and only there when the view shows it |
+| `list` | Yes, its name | It is a part of the published place. The folders around it are not named |
+| Custom numbers, amounts, percentages, dates, moments, checkboxes and selects | Yes | Their values have a fixed form |
+| Custom texts, long texts, links and addresses | No | They can hold anything, also what is about a person |
+| `assignees`, `primary_assignee`, `created_by` and custom people | No | Nobody asked these people, so readers learn no name, and not that somebody is assigned |
+| `parent` and custom work items, relationships and the `links` of a `gantt` | No | They lead to work items that can be anywhere |
+| `cycles`, `modules`, `project`, `review_link` | No | They are something else, which nobody published |
+| `updated_at` | No | It also tells about changes of what readers do not see |
+| `description`, comments, history, files, hours, approvals | No | The team wrote them for itself |
+| The key of a work item, such as `ATL-142` | No | It names the project and tells how many work items there are |
+
+**What is hidden tells nothing.** A view can be found, ordered and grouped only by columns that readers see. So a filter or a sort by any other field is a problem at its
+position, such as `definition.filter.all.0.condition.field` or `definition.sorts.0.field`, and so are `me`, which needs a person, `definition.archived` and `definition.myWork`.
+Show the field as a column, or take the part away. Whoever sees the `status` also gets its effect, so that one is fine. A `query` finds titles alone, because the key is no column. Where the sorts make
+no difference the newest come first, as for members.
+
+**Work items.** Readers get those in the place of the view and below, neither archived nor in the Trash. They are somebody who holds nothing but the right to view this place and
+the public columns, whoever published it. So a private project or restricted folder below stays closed, and its work items are in no row, number, group or order. Publishing a view of a
+restricted folder itself opens that one. No later change of the rights of a member, not even of the publisher, changes what readers get. That is why a publisher needs the right
+to view all of it when they publish, in every folder below that does not stand for itself.
+
+Who can change what readers see later:
+
+- New and changed work items are public at once if the view finds them. So is another name of the view, status, list, label or option.
+- After a change of `layout` or `definition` the link goes on if whoever made it could publish the view as it is now. A change by anybody else closes it, whatever it is, so an edit without
+  `view.publish` never shows more. `isPublished` stays true and `isOpen` is false. The link works again when the view is as it was, and publishing the view makes a new link. `options` only
+  say how to draw the columns and close nothing.
+- A definition that cannot be public closes the link too, also when a custom field in it is deleted.
+- To make the view personal withdraws it, because only its owner would find it then. Sharing it again publishes nothing. A copy is a view of its own, and to delete a view ends its link and its history.
+
+What else closes a link, as for a [page](#public-pages):
+
+- A place in the Trash. A restoration opens the link again, and a purge ends it with the view.
+- A restriction of the folder of the view, or one above it, or of the project, unless it was there at the publication: to keep a place to some people counts more than an earlier choice to show it to everybody. A move
+  below a restricted folder does the same, and any other move changes nothing. The link works again without the restriction. A restriction further below only takes work items away.
+- An archived project stays readable, and so do its public views. Nobody can publish there.
+- A publisher who loses the permission, leaves or has their account deleted leaves the publication as it is.
+
+A reader gets:
+
+```json
+{
+  "name": "Roadmap", "layout": "board", "groupBy": "status", "total": 2,
+  "columns": [{"key": "title", "kind": "text"}, {"key": "status", "kind": "choice"}, {"key": "cost", "kind": "number", "name": "Cost", "currency": "IDR"}],
+  "options": {"columnWidths": {}},
+  "groups": [{"value": "<opaque>", "choice": {"name": "Pending", "color": "#8b8d98", "effect": "not_started"}, "count": 2, "nextCursor": "<cursor>",
+    "items": [{"title": "Offline mode", "values": {"status": {"choices": [{"name": "Pending", "color": "#8b8d98", "effect": "not_started"}]}, "cost": {"text": "12.5", "choices": []}}}]}],
+  "items": []
+}
+```
+
+- `kind` is `text`, `choice`, `date`, `moment`, `number` or `flag`. A value has `choices`, a `text` or a `flag`. A work item without a value in a column has no entry in `values`.
+- A view with groups answers with the first 20 work items of each of the first 50 groups and with the number of the others, and one without groups with the first 50 `items`. `"group"` with the
+  `value` of a group shows 50 `items` of it alone, and `"cursor"` with a `nextCursor` goes on, for a group together with its `group`. Any other member of the request fails with 400
+  `VALIDATION_FAILED`, whatever the token is. Relative dates are in UTC with weeks from Monday, because the reader has no say in them.
+- There is no filter in the answer, and no ID of a work item. The `value` of a group is an ID for `group` alone. A cursor holds where the page ended: values of the
+  sorted columns and the ID of the last work item, which gives access to nothing and tells when somebody created it.
+- Every refusal is the same 404 `NOT_FOUND`: a token that nobody issued or that belongs to a page, a withdrawn or closed view, public sharing that is off, and a `group` or `cursor` that the view does not
+  have now. Read the view from the start after one. All replies have `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and each address can read `PUBLIC_THROTTLE_READ` times.
+- A view has no files, so no operation gives a download link for its token, before or after a withdrawal: the one of [public pages](#public-pages) answers 404.
+
+`internal/biz/saved_view_publication.go` has the fields and the rules about them, and `internal/biz/public_view.go` the reading. A new field stays hidden until somebody adds it to `publicFields` or `publicFieldTypes`.
 
 #### Automation rules
 
@@ -1725,7 +1811,7 @@ reads those through the operations above, which apply its rights. Every message 
 | `{"type":"automation_runs","workspaceId":"…","changed":["<ID>"]}` | An [automation run](#history-of-automation-runs) about these work items began or went on. The viewer may view each, and the automation rules at its place or above |
 | `{"type":"page_comments","workspaceId":"…","changed":["<ID>"]}` | The same for the [discussion](#discussions-of-pages) of these pages |
 | `{"type":"inbox","workspaceId":"…"}` | The [inbox](#inbox) or the [reminders](#reminders) of the viewer changed there, in any tab or by a worker. Nobody else gets this message |
-| `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches |
+| `{"type":"views","workspaceId":"…"}` | A shared [saved view](#saved-views) changed in a place that the viewer reaches, or who else can read it |
 | `{"type":"refresh","workspaceId":"…"}` | Read everything again: roles, members, projects, folders, lists, workflows, fields, catalogs, estimation scales, cycles, modules, triage statuses or [intake forms](#intake) changed, somebody submitted an [intake request](#triage), decided about it or wrote in its discussion, more than 100 work items or pages did at once, those that show them included, or messages were lost |
 | `{"type":"refused","workspaceId":"…"}` | The membership ended, and with it the subscription |
 

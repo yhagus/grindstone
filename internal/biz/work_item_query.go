@@ -182,42 +182,48 @@ func (uc WorkItemUsecase) Query(ctx context.Context, actor Actor, workspaceID st
 		if err != nil {
 			return err
 		}
-		if q.GroupLimit > 0 {
-			resolved.Limit = q.GroupLimit
-			found, err = groupedMatches(ctx, r, actor, workspace.ID, q, resolved)
-			return err
-		}
-		identity, err := q.identity(workspace.ID, actor.UserID)
-		if err != nil {
-			return err
-		}
-		resolved.Limit = limit
-		if cursor != "" {
-			if resolved.After, err = readCursor(cursor, identity); err != nil {
-				return err
-			}
-		}
-		items, next, err := r.MatchingWorkItems(ctx, actor, workspace.ID, resolved)
-		if err != nil {
-			return err
-		}
-		if found.Total, found.Groups, err = r.CountMatchingWorkItems(ctx, actor, workspace.ID, resolved); err != nil {
-			return err
-		}
-		if next != nil {
-			if found.Cursor, err = writeCursor(*next, identity); err != nil {
-				return err
-			}
-		}
-		if found.Items, err = listQueriedItems(ctx, r, actor, workspace.ID, items, resolved.Fields); err != nil {
-			return err
-		}
-		found.References = visibleReferences(found.Items)
-		return nil
+		found, err = runQuery(ctx, r, actor, workspace.ID, q, resolved, cursor, limit)
+		return err
 	})
 	if err != nil {
 		return WorkItemMatches{}, err
 	}
+	return found, nil
+}
+
+// runQuery runs q, which is resolved for the actor. A q.GroupLimit replaces the page and its limit. It returns
+// UnknownCursor for a cursor of another query or actor.
+func runQuery(ctx context.Context, r workItemQueryReader, actor Actor, workspaceID string, q WorkItemQuery, resolved ResolvedQuery, cursor string, limit int) (found WorkItemMatches, err error) {
+	if q.GroupLimit > 0 {
+		resolved.Limit = q.GroupLimit
+		return groupedMatches(ctx, r, actor, workspaceID, q, resolved)
+	}
+	identity, err := q.identity(workspaceID, actor.UserID)
+	if err != nil {
+		return WorkItemMatches{}, err
+	}
+	resolved.Limit = limit
+	if cursor != "" {
+		if resolved.After, err = readCursor(cursor, identity); err != nil {
+			return WorkItemMatches{}, err
+		}
+	}
+	items, next, err := r.MatchingWorkItems(ctx, actor, workspaceID, resolved)
+	if err != nil {
+		return WorkItemMatches{}, err
+	}
+	if found.Total, found.Groups, err = r.CountMatchingWorkItems(ctx, actor, workspaceID, resolved); err != nil {
+		return WorkItemMatches{}, err
+	}
+	if next != nil {
+		if found.Cursor, err = writeCursor(*next, identity); err != nil {
+			return WorkItemMatches{}, err
+		}
+	}
+	if found.Items, err = listQueriedItems(ctx, r, actor, workspaceID, items, resolved.Fields); err != nil {
+		return WorkItemMatches{}, err
+	}
+	found.References = visibleReferences(found.Items)
 	return found, nil
 }
 

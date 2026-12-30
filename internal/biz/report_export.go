@@ -66,7 +66,7 @@ func (d ReportDocument) digest() (string, error) {
 }
 
 func (e FileExport) checkReport(ctx context.Context, r AnalyticsReader, actor Actor, digest string) error {
-	doc, err := e.Definition.ReportSource.evaluate(ctx, r, actor, e.WorkspaceID, *e.GeneratedAt)
+	doc, err := e.Definition.evaluate(ctx, r, actor, e.WorkspaceID, *e.GeneratedAt)
 	if errors.Is(err, NotFound) {
 		return ExportOutdated
 	}

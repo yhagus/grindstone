@@ -9,6 +9,7 @@ import { workItemFilterMessages } from "~/messages/workItemFilters";
  */
 const props = defineProps<{
   workspaceId: string;
+  allowedFields?: readonly string[];
   place?: QueryPlace;
   /** The filter that the API answered about. Every edit makes new objects, so an old one shows what was refused. */
   refused: FilterGroup;
@@ -20,7 +21,13 @@ const filter = defineModel<FilterGroup>({ required: true });
 defineSlots<{ default?(): unknown }>();
 
 const messages = useMessages(workItemFilterMessages);
-const { fields, failure, reload } = useWorkItemQueryFields(props.workspaceId);
+const { fields: availableFields, failure, reload } = useWorkItemQueryFields(props.workspaceId);
+const fields = computed(() => {
+  const allowed = props.allowedFields;
+  return allowed
+    ? availableFields.value?.filter(({ key }) => allowed.includes(key))
+    : availableFields.value;
+});
 const mostConditions = computed(() => MOST_CONDITIONS - (props.hasFixedCondition ? 1 : 0));
 
 const openProblems = computed(() =>

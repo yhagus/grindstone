@@ -14,7 +14,7 @@ const {
 const roleIds = shallowRef<string[]>([]);
 const scopes = shallowRef<ScopeRoles[]>([]);
 const assignments = computed(() => {
-  const selected = scopes.value.map(({ scope, roleIds }) => ({ scopeId: scope.id, roleIds }));
+  const selected = scopes.value.map((item) => ({ scopeId: item.scope.id, roleIds: item.roleIds }));
   if (can("membership.assign_roles") && roleIds.value.length)
     selected.unshift({ scopeId: props.workspace.id, roleIds: roleIds.value });
   return selected;

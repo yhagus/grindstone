@@ -44,6 +44,7 @@ export async function createPublicViewPlace(request: APIRequestContext): Promise
     [
       { key: "effort", name: "Effort", type: "number" },
       { key: "contact", name: "Contact", type: "text" },
+      { key: "share", name: "Share", type: "percentage" },
     ],
     ({ statuses: { Pending, Waiting }, priorities, members }) => [
       {
@@ -53,7 +54,7 @@ export async function createPublicViewPlace(request: APIRequestContext): Promise
         priorityId: priorities.High,
         assignees: [members[owner.email] ?? ""],
         dueDate: "2027-03-01",
-        customFields: { effort: "3", contact: "Joan of accounting" },
+        customFields: { effort: "3", contact: "Joan of accounting", share: "40" },
       },
       { title: "Dark theme", statusId: Pending },
       { title: "Export", statusId: Waiting, dueDate: "2027-02-01" },

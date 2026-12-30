@@ -133,6 +133,7 @@ export const [ENGLISH] = NAVIGATION_LANGUAGES;
 type Text = (typeof NAVIGATION_LANGUAGES)[number];
 
 export const PHONE = { width: 320, height: 640 };
+export const DESKTOP = { width: 1280, height: 720 };
 
 /** What the frame says about the open page. */
 interface Place {

@@ -58,13 +58,9 @@ const { isSubmitting, error, submit } = useFormSubmission(async () => {
   doneHeading.value?.focus();
 });
 
-const titleError = computed(() =>
-  rejectedFields(error.value).includes("title")
-    ? messages.value.submission.titleInvalid
-    : undefined,
-);
+const isTitleRefused = computed(() => rejectedFields(error.value).includes("title"));
 const problem = computed(() => {
-  if (!error.value || titleError.value) return undefined;
+  if (!error.value || isTitleRefused.value) return undefined;
   if (isUncertain.value) return undefined;
   return describeSubmissionRefusal(error.value, refused.value, props.form.questions);
 });
@@ -100,17 +96,15 @@ const buttonText = computed(() => {
   <!-- The API validates the fields, so the browser's own messages are turned off. -->
   <form v-else class="max-w-xl space-y-6" novalidate @submit.prevent="submit">
     <!-- What was sent without an answer has to stay the same until there is one. -->
-    <fieldset :disabled="isUncertain" class="space-y-5 disabled:opacity-60">
-      <legend class="sr-only">{{ form.name }}</legend>
-      <TextField
-        v-model="title"
-        :label="messages.submission.title"
-        name="request-title"
-        autocomplete="off"
-        :hint="messages.submission.titleHint"
-        :error="titleError"
-      />
-      <IntakeQuestionInputs v-model="answers" :questions="form.questions" :refused="refused" />
+    <IntakeSubmissionFields
+      v-model:title="title"
+      v-model:answers="answers"
+      :form-name="form.name"
+      :questions="form.questions"
+      :refused="refused"
+      :is-title-refused="isTitleRefused"
+      :is-locked="isUncertain"
+    >
       <p v-if="form.attachments === 'required'" class="text-sm">
         {{ messages.submission.filesRequired }}
       </p>
@@ -125,7 +119,7 @@ const buttonText = computed(() => {
           {{ messages.submission.addFilesHint }}
         </p>
       </div>
-    </fieldset>
+    </IntakeSubmissionFields>
     <Alert v-if="isUncertain && !isSubmitting">
       <CircleAlert aria-hidden="true" />
       <AlertDescription :id="uncertaintyId">

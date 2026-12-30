@@ -6,7 +6,7 @@ import { workItemMessages } from "~/messages/workItems";
 
 /**
  * The fields of `<IntakeAcceptanceForm>`. They start with the title and the answers of the request, and the
- * description with the answers that have no field in the list.
+ * description with the answers that have no field in the list. What can go nowhere is named below them.
  */
 const props = defineProps<{
   workspaceId: string;
@@ -27,10 +27,17 @@ const describeMissingFields = useMissingFieldTexts();
 const describeValue = useFieldValueTexts(props.workspaceId);
 const { dropStaleReferences } = useNewDescription(props.workspaceId, () => props.listId);
 
-const unplaced = computed(() => listUnplacedAnswers(props.form, props.request));
+const unplaced = computed(() =>
+  listUnplacedAnswers(props.form, props.request, props.definedFields),
+);
+const described = computed(() => unplaced.value.filter(({ keptReason }) => !keptReason));
+const kept = computed(() => unplaced.value.filter(({ keptReason }) => keptReason));
+/** The fields whose answers the user chose to leave out. Another list asks again, because it has other fields. */
+const chosenKeys = ref<readonly string[]>([]);
+
 const startingDescription = computed(() =>
   describeAnswers(
-    unplaced.value.map((answer) => {
+    described.value.map(({ answer }) => {
       const field = toQuestionField(answer, answer.questionId);
       return {
         label: answer.label,
@@ -59,13 +66,17 @@ const isSending = ref(false);
 const { isSubmitting, error, submit } = useFormSubmission(async () => {
   if (props.isLocked) return;
   const description = dropStaleReferences(content.value.description);
+  const describedKeys = described.value.flatMap(({ fieldKey }) => fieldKey ?? []);
   isSending.value = true;
   try {
     await props.send(
-      toAcceptanceValues(props.listId, props.form, props.request, props.definedFields, {
-        ...content.value,
-        description,
-      }),
+      toAcceptanceValues(
+        props.listId,
+        props.form,
+        props.request,
+        [...describedKeys, ...chosenKeys.value],
+        { ...content.value, description },
+      ),
     );
   } catch (refusal) {
     // What the list takes, or what the user may set, can have changed.
@@ -82,6 +93,13 @@ const {
   explainCustomField,
 } = useWorkItemFieldErrors(error, () => content.value);
 
+/** The fields that the API refused because the user has not left their answers out yet. */
+const undecidedKeys = computed(() =>
+  kept.value
+    .flatMap(({ fieldKey }) => fieldKey ?? [])
+    .filter((key) => customFieldKeys.value.includes(key) && !chosenKeys.value.includes(key)),
+);
+
 const customFields = computed(() =>
   props.form.fields.map(toFormField).filter(({ field }) => canSet(toCustomFieldPath(field.key))),
 );
@@ -95,7 +113,8 @@ const problem = computed(() => {
     isRefusal(refusal, "INTAKE_DESTINATION_UNAVAILABLE") ||
     rejectedFields(refusal).includes("listId");
   if (isSaidElsewhere) return undefined;
-  const missing = describeMissingFields(refusal, props.form, customFieldKeys.value);
+  const otherKeys = customFieldKeys.value.filter((key) => !undecidedKeys.value.includes(key));
+  const missing = describeMissingFields(refusal, props.form, otherKeys);
   if (missing) return missing;
   const isBeside = isExplained.value || customFieldKeys.value.length > 0;
   return isBeside ? messages.value.acceptance.refused : describeApiError(refusal);
@@ -166,10 +185,16 @@ function readCustomValue({ key }: CustomField): CustomFieldValue {
           :is-disabled="isSending"
           @update:model-value="change({ description: $event })"
         />
-        <p v-if="unplaced.length > 0" class="text-sm text-muted-foreground">
+        <p v-if="described.length > 0" class="text-sm text-muted-foreground">
           {{ messages.acceptance.descriptionHint }}
         </p>
       </div>
+      <IntakeKeptAnswers
+        v-if="kept.length > 0"
+        v-model="chosenKeys"
+        :answers="kept"
+        :undecided-keys="undecidedKeys"
+      />
     </fieldset>
     <Button
       type="submit"

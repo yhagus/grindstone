@@ -29,9 +29,55 @@ function isAnswered({ value }: IntakeAnswer): boolean {
   return readFieldValue(value) !== null;
 }
 
-/** The answers that have no place in the form of the list, so that somebody can put them into the description. */
-export function listUnplacedAnswers(form: WorkItemForm, request: IntakeRequest): IntakeAnswer[] {
-  return request.answers.filter((answer) => isAnswered(answer) && !findPlace(form, answer));
+/** Why an answer stays in the request alone: its field is closed to the user, or the description is. */
+export type KeptReason = "notViewable" | "notEditable" | "noDescription";
+
+/** An answer without a place among the custom fields of the form. */
+export interface UnplacedAnswer {
+  answer: IntakeAnswer;
+  /**
+   * The key of its custom field, when the user cannot fill that in here. The API refuses the acceptance until this
+   * leaves the answer out.
+   */
+  fieldKey: string | undefined;
+  /** Absent for an answer that somebody can put into the description. */
+  keptReason: KeptReason | undefined;
+}
+
+/**
+ * The answers that have no place in the form of the list. `definedFields` are all of the workspace. More people can read
+ * a description than a field, so an answer whose field is closed to the user never goes there.
+ */
+export function listUnplacedAnswers(
+  form: WorkItemForm,
+  request: IntakeRequest,
+  definedFields: readonly CustomField[],
+): UnplacedAnswer[] {
+  return request.answers
+    .filter((answer) => isAnswered(answer) && !findPlace(form, answer))
+    .map((answer) => {
+      const key = definedFields.find(({ id }) => id === answer.fieldId)?.key;
+      const isClosed = key !== undefined && !canSetInForm(form, toCustomFieldPath(key));
+      return {
+        answer,
+        fieldKey: isClosed ? key : undefined,
+        keptReason:
+          findClosedField(form, answer) ??
+          (canSetInForm(form, "description") ? undefined : "noDescription"),
+      };
+    });
+}
+
+/** What the user may not do with the custom field of `answer`. `undefined` when the list only goes without it. */
+function findClosedField(
+  form: WorkItemForm,
+  { fieldId, canViewField, canEditField }: IntakeAnswer,
+): KeptReason | undefined {
+  const shown = form.fields.find(({ field }) => field.id === fieldId)?.field;
+  if (shown) return canSetInForm(form, toCustomFieldPath(shown.key)) ? undefined : "notEditable";
+  // The form names neither what the list goes without nor what the user may not view, unlike the request.
+  if (canViewField === false) return "notViewable";
+  return canEditField === false ? "notEditable" : undefined;
 }
 
 /** What the form for the work item starts with, besides the defaults of the list. */
@@ -69,20 +115,20 @@ export function describeAnswers(answers: readonly { label: string; text: string 
 }
 
 /**
- * What the acceptance sends. It names every answered field, because the answer would count otherwise, and besides
- * these only what differs from the defaults of the list. `definedFields` are all of the workspace: an answer whose
- * field the list does not take has to be left out by its key.
+ * What the acceptance sends. It names every answered field of the form, because the answer would count otherwise, and
+ * besides these only what differs from the defaults of the list. `leftOutKeys` are of the custom fields whose answers do
+ * not become a value, because they are in the description or the user left them out.
  */
 export function toAcceptanceValues(
   listId: string,
   form: WorkItemForm,
   request: IntakeRequest,
-  definedFields: readonly CustomField[],
+  leftOutKeys: readonly string[],
   { title, statusId, description, ...values }: NewWorkItem,
 ): IntakeAcceptanceValues {
   const answeredIds = request.answers.filter(isAnswered).flatMap(({ fieldId }) => fieldId ?? []);
   const customFields: Record<string, CustomFieldValue> = Object.fromEntries(
-    definedFields.filter(({ id }) => answeredIds.includes(id)).map(({ key }) => [key, null]),
+    leftOutKeys.map((key) => [key, null]),
   );
   for (const { field, defaultValue } of form.fields.map(toFormField)) {
     const path = toCustomFieldPath(field.key);

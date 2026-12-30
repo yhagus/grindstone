@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { APIRequestContext, Browser, Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 
 import { createUser } from "./support/accounts";
 import type { Account } from "./support/accounts";
@@ -19,83 +19,88 @@ import {
 import type { IntakeForm, IntakePlace } from "./support/intake";
 import { smallTargets } from "./support/navigation";
 import { savePreferences } from "./support/preferences";
+import { openAs } from "./support/signIn";
 import {
   allowTransition,
   changeWorkItem,
   createList,
+  createProject,
+  createWorkItem,
   createWorkplace,
+  findProjectId,
   readWorkItem,
 } from "./support/workItems";
 import { addMemberWith } from "./support/workspaceRoles";
 import { createWorkspace } from "./support/workspaces";
 
+const ENGLISH = {
+  locale: "en-US",
+  password: "Password",
+  signIn: "Sign in",
+  decision: "Decision",
+  start: "Start review",
+  ask: "Ask for information",
+  question: "Question",
+  questionMissing: "Enter a question.",
+  sendQuestion: "Send question",
+  saved: (status: string) => `The status is now ${status}.`,
+  discussion: "Discussion",
+  message: "Message",
+  answer: "Your answer",
+  sendAnswer: "Send answer",
+  asksYou: "The team needs information from you. Your answer sends the request back to them.",
+  history: "History",
+  asked: "Grace Hopper asked for information",
+  snooze: "Snooze",
+  moment: "Date and time",
+  momentInvalid: "Enter a date and time in the future.",
+  snoozeRequest: "Snooze request",
+  snoozedUntil: "Snoozed until 5 Jan 2099, 08:30",
+  resume: "Resume review",
+  resumed: "Grace Hopper resumed the review",
+  review: "Review",
+  status: "Status",
+  toReview: "To review",
+  reject: "Reject",
+  reason: "Reason",
+  reasonMissing: "Enter a reason.",
+  rejectRequest: "Reject request",
+  reopen: "Reopen",
+  reopenRequest: "Reopen request",
+  duplicate: "Mark as duplicate",
+  originalMissing: "Choose what this request repeats.",
+  search: "Search by title",
+  repeats: "Repeats",
+  accept: "Accept into a list",
+  acceptSubmit: "Accept and create work item",
+  list: "List",
+  title: "Title",
+  description: "Description",
+  severityRequired: "Severity (required)",
+  severityMissing: "This field needs a value.",
+  refused: "The request is not accepted yet. Correct the marked fields.",
+  accepted: "The request is accepted as ATL-1.",
+  openItem: "Open ATL-1",
+  repeated: /^Somebody else had already accepted this request as ATL-1\./,
+  changed: /^Somebody changed this request in the meantime\. Its status is now Under Review\. Your/,
+  intendedGone:
+    "The list for which the request was meant is not available to you. Choose another one.",
+  fromRequest: "Created from the intake request",
+  intake: "Intake",
+  navigation: "Staff navigation",
+  wrote: "Grace Hopper wrote about this intake request",
+  decided: "Grace Hopper decided about your intake request. Its status is now Rejected",
+  unavailable: "This project is not available",
+  statuses: "Triage statuses",
+  general: "General",
+  edit: "Edit",
+  name: "Name",
+  save: "Save changes",
+  nameTaken: "Another triage status in this workspace has this name. Choose another one.",
+  statusSaved: "The changes to Brand new are saved.",
+};
 const LANGUAGES = [
-  {
-    locale: "en-US",
-    password: "Password",
-    signIn: "Sign in",
-    decision: "Decision",
-    start: "Start review",
-    ask: "Ask for information",
-    question: "Question",
-    questionMissing: "Enter a question.",
-    sendQuestion: "Send question",
-    saved: (status: string) => `The status is now ${status}.`,
-    discussion: "Discussion",
-    message: "Message",
-    answer: "Your answer",
-    sendAnswer: "Send answer",
-    asksYou: "The team needs information from you. Your answer sends the request back to them.",
-    history: "History",
-    asked: "Grace Hopper asked for information",
-    snooze: "Snooze",
-    moment: "Date and time",
-    momentInvalid: "Enter a date and time in the future.",
-    snoozeRequest: "Snooze request",
-    snoozedUntil: "Snoozed until 5 Jan 2099, 08:30",
-    resume: "Resume review",
-    resumed: "Grace Hopper resumed the review",
-    review: "Review",
-    status: "Status",
-    toReview: "To review",
-    reject: "Reject",
-    reason: "Reason",
-    reasonMissing: "Enter a reason.",
-    rejectRequest: "Reject request",
-    reopen: "Reopen",
-    reopenRequest: "Reopen request",
-    duplicate: "Mark as duplicate",
-    originalMissing: "Choose what this request repeats.",
-    search: "Search by title",
-    repeats: "Repeats",
-    accept: "Accept into a list",
-    acceptSubmit: "Accept and create work item",
-    list: "List",
-    title: "Title",
-    description: "Description",
-    severityRequired: "Severity (required)",
-    severityMissing: "This field needs a value.",
-    refused: "The request is not accepted yet. Correct the marked fields.",
-    accepted: "The request is accepted as ATL-1.",
-    openItem: "Open ATL-1",
-    repeated: /^Somebody else had already accepted this request as ATL-1\./,
-    changed:
-      /^Somebody changed this request in the meantime\. Its status is now Under Review\. Your/,
-    intendedGone:
-      "The list for which the request was meant is not available to you. Choose another one.",
-    fromRequest: "Created from the intake request",
-    intake: "Intake",
-    navigation: "Staff navigation",
-    wrote: "Grace Hopper wrote about this intake request",
-    unavailable: "This project is not available",
-    statuses: "Triage statuses",
-    general: "General",
-    edit: "Edit",
-    name: "Name",
-    save: "Save changes",
-    nameTaken: "Another triage status in this workspace has this name. Choose another one.",
-    statusSaved: "The changes to Brand new are saved.",
-  },
+  ENGLISH,
   {
     locale: "id-ID",
     password: "Kata sandi",
@@ -153,6 +158,7 @@ const LANGUAGES = [
     intake: "Permintaan masuk",
     navigation: "Navigasi Staf",
     wrote: "Grace Hopper menulis tentang permintaan masuk ini",
+    decided: "Grace Hopper memutuskan permintaan masuk Anda. Statusnya sekarang Rejected",
     unavailable: "Proyek ini tidak tersedia",
     statuses: "Status peninjauan",
     general: "Umum",
@@ -222,13 +228,6 @@ async function addReviewer(request: APIRequestContext, place: ReviewPlace): Prom
   return reviewer;
 }
 
-async function openAs(browser: Browser, user: Account, text: Text, path: string): Promise<Page> {
-  const context = await browser.newContext({ locale: text.locale });
-  const page = await context.newPage();
-  await signInAndOpen(page, user, text, path);
-  return page;
-}
-
 function decisionOf(page: Page, text: Text) {
   return page.getByRole("region", { name: text.decision, exact: true });
 }
@@ -259,7 +258,7 @@ for (const text of LANGUAGES) {
       ).toBeVisible();
       await expect(decision.getByRole("heading", { name: text.decision })).toBeFocused();
 
-      const own = await openAs(browser, place.submitter, text, path);
+      const own = await openAs(browser, path, text, place.submitter);
       await expect(own.getByRole("heading", { name: text.discussion })).toBeVisible();
       await expect(decisionOf(own, text)).toHaveCount(0);
 
@@ -342,7 +341,7 @@ for (const text of LANGUAGES) {
       await expect(decision.getByText(text.saved("Rejected"))).toBeVisible();
 
       const path = `${place.intakePath}/requests/${first.id}`;
-      const own = await openAs(browser, submitter, text, path);
+      const own = await openAs(browser, path, text, submitter);
       await expect(own.getByText("The page works as intended")).toBeVisible();
       await own.context().close();
 
@@ -451,7 +450,7 @@ for (const text of LANGUAGES) {
       });
       const path = `${place.intakePath}/requests/${id}`;
       await signInAndOpen(page, place.owner, text, path);
-      const other = await openAs(browser, await addReviewer(request, place), text, path);
+      const other = await openAs(browser, path, text, await addReviewer(request, place));
 
       // Both requests are on their way before the API gets the first one.
       const areBothSent = Promise.withResolvers<void>();
@@ -594,6 +593,10 @@ for (const text of LANGUAGES) {
       await expect(page).toHaveURL(`${intakePath}/requests/${id}`);
       await expect(main.getByText("Which browser?").first()).toBeVisible();
 
+      await triageIntakeRequest(request, place, id, { status: "rejected", message: "Too old" });
+      await page.goto(`/${workspace.slug}/inbox`);
+      await expect(entry).toContainText(text.decided, { timeout: 20_000 });
+
       await page.goto(`/${workspace.slug}/projects/ATL`);
       await expect(page.getByRole("heading", { name: text.unavailable })).toBeVisible();
     });
@@ -633,8 +636,7 @@ test("stays readable in the dark theme and usable by touch on a phone", async ({
   browser,
   request,
 }) => {
-  const [text] = LANGUAGES;
-  if (!text) throw new Error("There is no language.");
+  const text = ENGLISH;
   const place = await preparePlace(request);
   const { id } = await submitIntakeRequest(request, place, place.submitter, place.form, {
     title: "Sign-in fails",
@@ -680,4 +682,196 @@ test("stays readable in the dark theme and usable by touch on a phone", async ({
   await expect(page.getByText("Needs Information")).toBeVisible();
   await expectUsable();
   await context.close();
+});
+
+/** Somebody who may accept requests, with these rights on the fields of the work items. */
+async function addReviewerOfFields(
+  request: APIRequestContext,
+  { workspace, owner }: IntakePlace,
+  { viewed, edited }: { viewed: string[]; edited: string[] },
+): Promise<Account> {
+  const reviewer = await createUser(request, ["user"], "Alan Turing");
+  await addMemberWith(request, workspace, owner, reviewer, [
+    "folder.view",
+    "intake.view",
+    "intake.triage",
+    "work_item.view",
+    "work_item.create",
+    ...viewed.map((target) => ({
+      permission: "work_item.view_field" as const,
+      condition: "ALL" as const,
+      target,
+    })),
+    ...edited.map((target) => ({
+      permission: "work_item.edit_field" as const,
+      condition: "ALL" as const,
+      target,
+    })),
+  ]);
+  return reviewer;
+}
+
+/** A request that answers "Steps", which is for the description, and the custom fields Budget and Margin. */
+async function submitBudgetRequest(request: APIRequestContext) {
+  const owner = await createUser(request, ["user"]);
+  const workspace = await createWorkspace(request, owner);
+  const fields = [
+    { key: "budget", name: "Budget", type: "text" },
+    { key: "margin", name: "Margin", type: "text" },
+  ] as const;
+  const { projectId, listId } = await createWorkplace(request, workspace, owner, fields, () => []);
+  const place = { workspace, owner, projectId };
+  const form = await createIntakeForm(request, place, {
+    name: "Purchase",
+    listId,
+    questions: [
+      { type: "long_text", label: "Steps" },
+      { fieldId: await findFieldId(request, place, "budget"), label: "Budget" },
+      { fieldId: await findFieldId(request, place, "margin"), label: "Margin" },
+    ],
+  });
+  const submitter = await addSubmitter(request, place);
+  const { id } = await submitIntakeRequest(request, place, submitter, form, {
+    title: "New laptop",
+    answers: { Steps: "Order it", Budget: "About 4711", Margin: "Thin 0815" },
+  });
+  return { ...place, id, path: `/${workspace.slug}/projects/ATL/intake/requests/${id}` };
+}
+
+test("carries no answer over that the reviewer may not fill in, until they leave it out", async ({
+  browser,
+  request,
+}) => {
+  const { id, path, ...place } = await submitBudgetRequest(request);
+  const reviewer = await addReviewerOfFields(request, place, {
+    viewed: ["status", "description", "budget"],
+    edited: ["description"],
+  });
+  const page = await openAs(browser, path, ENGLISH, reviewer);
+  const decision = decisionOf(page, ENGLISH);
+  await decision.getByRole("button", { name: ENGLISH.accept }).click();
+  const description = decision.getByRole("textbox", { name: ENGLISH.description });
+  await expect(description).toContainText("Order it");
+  await expect(description).not.toContainText("4711");
+  await expect(description).not.toContainText("0815");
+  const kept = decision.getByRole("region", { name: "Answers that stay in the request" });
+  await expect(kept.getByRole("listitem")).toContainText([
+    /Budget.*You may not fill in this field/s,
+    /Margin.*You may not view this field/s,
+  ]);
+
+  const accept = decision.getByRole("button", { name: ENGLISH.acceptSubmit });
+  await accept.click();
+  const leaveBudget = kept.getByRole("checkbox", { name: "Leave out the answer to Budget" });
+  await expect(leaveBudget).toBeFocused();
+  await expect(kept.getByText(/^The request is not accepted yet, because/)).toHaveCount(2);
+  await expect(decision.getByText(ENGLISH.refused)).toBeVisible();
+  // The focus from the refusal shows no ring until the keyboard moves it.
+  await page.keyboard.press("Tab");
+  expect(await findFaintParts(page, "main")).toEqual([]);
+  expect((await readIntakeRequest(request, place, id)).status.kind).toBe("submitted");
+
+  await leaveBudget.press("Space");
+  await accept.click();
+  const leaveMargin = kept.getByRole("checkbox", { name: "Leave out the answer to Margin" });
+  await expect(leaveMargin).toBeFocused();
+  await leaveMargin.press("Space");
+  await accept.click();
+  await expect(decision.getByText(ENGLISH.accepted)).toBeVisible();
+  const item = await readWorkItem(request, place.workspace, place.owner, "ATL-1");
+  expect(item.description).toBe("**Steps**\n\nOrder it");
+  expect(JSON.stringify(item.customFields)).not.toMatch(/4711|0815/);
+});
+
+test("names what gets lost when the reviewer may not write the description", async ({
+  browser,
+  request,
+}) => {
+  const { path, ...place } = await submitBudgetRequest(request);
+  const reviewer = await addReviewerOfFields(request, place, {
+    viewed: ["status", "budget", "margin"],
+    edited: ["budget", "margin"],
+  });
+  const page = await openAs(browser, path, ENGLISH, reviewer);
+  const decision = decisionOf(page, ENGLISH);
+  await decision.getByRole("button", { name: ENGLISH.accept }).click();
+  await expect(decision.getByLabel("Budget")).toHaveValue("About 4711");
+  await expect(decision.getByRole("textbox", { name: ENGLISH.description })).toHaveCount(0);
+  const kept = decision.getByRole("region", { name: "Answers that stay in the request" });
+  await expect(kept.getByRole("listitem")).toHaveText([/Steps.*may not write the description/s]);
+  await expect(kept.getByRole("checkbox")).toHaveCount(0);
+  await decision.getByRole("button", { name: ENGLISH.acceptSubmit }).click();
+  await expect(decision.getByText(ENGLISH.accepted)).toBeVisible();
+});
+
+test("marks a request as a duplicate of a work item, or of a request in another project", async ({
+  page,
+  request,
+}) => {
+  const place = await preparePlace(request);
+  const { workspace, owner, submitter, form, listId, options } = place;
+  await createWorkItem(request, workspace, owner, {
+    listId,
+    title: "Repair the sign-in",
+    customFields: { severity: options.Minor },
+  });
+  const billingListId = await createProject(request, workspace, owner, "Billing", "BIL");
+  const billing = {
+    workspace,
+    owner,
+    projectId: await findProjectId(request, workspace, owner, "Billing"),
+  };
+  const billingForm = await createIntakeForm(request, billing, {
+    name: "Invoice problem",
+    listId: billingListId,
+  });
+  await submitIntakeRequest(request, billing, owner, billingForm, { title: "Wrong invoice" });
+  const first = await submitIntakeRequest(request, place, submitter, form, { title: "No login" });
+  const second = await submitIntakeRequest(request, place, submitter, form, { title: "Invoices" });
+
+  await signInAndOpen(page, owner, ENGLISH, `${place.intakePath}/requests/${first.id}`);
+  const decision = decisionOf(page, ENGLISH);
+  const main = page.getByRole("main");
+  const duplicate = decision.getByRole("button", { name: ENGLISH.duplicate });
+  await duplicate.click();
+  await decision.getByRole("radio", { name: "A work item" }).click();
+  await decision.getByLabel("Search by title or key").fill("Repair");
+  await decision.getByRole("button", { name: /Repair the sign-in/ }).click();
+  await duplicate.click();
+  await expect(decision.getByText(ENGLISH.saved("Duplicate"))).toBeVisible();
+  await expect(main.getByRole("link", { name: /^ATL-1/ })).toBeVisible();
+
+  await page.goto(`${place.intakePath}/requests/${second.id}`);
+  await duplicate.click();
+  const project = decision.getByLabel("Project", { exact: true });
+  await expect(project.locator("option:checked")).toHaveText("Atlas");
+  await expect(decision.getByRole("button", { name: /No login/ })).toBeVisible();
+  await project.selectOption("Billing");
+  await expect(decision.getByRole("listitem")).toHaveText([/Wrong invoice/]);
+  await decision.getByRole("button", { name: /Wrong invoice/ }).click();
+  await duplicate.click();
+  await expect(decision.getByText(ENGLISH.saved("Duplicate"))).toBeVisible();
+  await main.getByRole("link", { name: "Wrong invoice" }).click();
+  await expect(page.getByRole("heading", { name: "Wrong invoice" })).toBeVisible();
+  await expect(page).toHaveURL(/projects\/BIL\/intake/);
+});
+
+test("reorders and recolors the triage statuses", async ({ page, request }) => {
+  const place = await preparePlace(request);
+  const path = `/${place.workspace.slug}/settings/triage-statuses`;
+  await signInAndOpen(page, place.owner, ENGLISH, path);
+  const statuses = page.getByRole("region", { name: "Order" }).getByRole("listitem");
+  await expect(statuses.first()).toContainText("Submitted");
+  await page.getByRole("button", { name: "Move Submitted down" }).press("Enter");
+  await page.getByRole("button", { name: "Save order" }).click();
+  await page.getByRole("button", { name: "Edit: Snoozed" }).click();
+  await page.getByLabel("Color", { exact: true }).fill("#30a46c");
+  await page.getByRole("button", { name: ENGLISH.save, exact: true }).click();
+  await expect(page.getByText("The changes to Snoozed are saved.")).toBeVisible();
+
+  await page.reload();
+  await expect(statuses.nth(0)).toContainText("Under Review");
+  await expect(statuses.nth(1)).toContainText("Submitted");
+  await page.getByRole("button", { name: "Edit: Snoozed" }).click();
+  await expect(page.getByLabel("Color", { exact: true })).toHaveValue("#30a46c");
 });

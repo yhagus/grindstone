@@ -1,10 +1,9 @@
 import type { components } from "../generated/api";
-import type { CustomFieldType } from "./customFields";
 import { readDefaultGroup } from "./savedViews";
 import type { SavedView } from "./savedViews";
 import type { WorkItemCondition, WorkItemExpression } from "./workItemExpressions";
 import { listStandardProperties } from "./workItemProperties";
-import type { QueryField, StandardQueryFieldKey } from "./workItemQueryFields";
+import type { QueryField } from "./workItemQueryFields";
 
 /** A published view, as readers without an account get it. */
 export type PublicView = components["schemas"]["v1ReadPublicViewResponse"];
@@ -13,73 +12,23 @@ export type PublicItem = PublicView["items"][number];
 export type PublicValue = PublicItem["values"][string];
 
 /**
- * The standard fields that readers without an account can see, as `publicFields` in
- * `internal/biz/saved_view_publication.go` has them. The API decides, and this only explains it in advance.
+ * The fields that a view shows to its members: those that readers without an account see too, as the API says, and those
+ * that stay out.
  */
-const PUBLIC_FIELDS: readonly string[] = [
-  "title",
-  "status",
-  "status.effect",
-  "type",
-  "priority",
-  "estimate",
-  "labels",
-  "start_date",
-  "due_date",
-  "list",
-  "created_at",
-] satisfies StandardQueryFieldKey[];
-
-/** The same for custom fields, as `publicFieldTypes` there. */
-const PUBLIC_FIELD_TYPES: readonly CustomFieldType[] = [
-  "number",
-  "currency",
-  "percentage",
-  "date",
-  "date_time",
-  "checkbox",
-  "select",
-  "multi_select",
-];
-
-/** What readers see of a view where nobody chose the properties, as `publicStandardColumns` there. */
-const STANDARD_PUBLIC_COLUMNS = [
-  "status",
-  "type",
-  "priority",
-  "due_date",
-  "list",
-] as const satisfies StandardQueryFieldKey[];
-
-export function isPublicField({ key, custom }: QueryField): boolean {
-  return custom ? PUBLIC_FIELD_TYPES.includes(custom.type) : PUBLIC_FIELDS.includes(key);
-}
-
-/** The fields that a view shows to its members: those that readers see too, and those that stay out. */
 export function splitPublicColumns<Field extends QueryField>(
-  view: SavedView,
+  { layout, definition, listId, publicColumns }: SavedView,
   fields: readonly Field[],
 ): { shown: Field[]; withheld: Field[] } {
-  const { layout, definition, listId } = view;
-  const isOneList = listId !== "";
   const groupBy = definition.groupBy ?? "";
-  const publicStandard = STANDARD_PUBLIC_COLUMNS.filter((key) => key !== "list" || !isOneList);
-  const isOverTime = layout === "calendar" || layout === "gantt" || layout === "timeline";
-  const publicKeys = [
-    "title",
-    ...(definition.properties ?? publicStandard),
-    ...(isOverTime ? ["start_date", "due_date"] : []),
-    groupBy || (layout === "board" ? readDefaultGroup(layout) : ""),
-  ];
   const memberKeys = [
-    ...(definition.properties ?? listStandardProperties(layout, groupBy, isOneList)),
+    ...(definition.properties ?? listStandardProperties(layout, groupBy, listId !== "")),
     groupBy || readDefaultGroup(layout),
   ];
   const find = (keys: readonly string[]): Field[] =>
     [...new Set(keys)].flatMap((key) => fields.find((field) => field.key === key) ?? []);
   return {
-    shown: find(publicKeys).filter(isPublicField),
-    withheld: find(memberKeys).filter((field) => !isPublicField(field)),
+    shown: find(publicColumns),
+    withheld: find(memberKeys.filter((key) => !publicColumns.includes(key))),
   };
 }
 

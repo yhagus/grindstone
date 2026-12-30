@@ -609,17 +609,17 @@ The templates of a project are in its settings. `<WorkItemTemplateSettings>` sho
 - Somebody who may use only the intake finds the project in the tree as a path with its name, and nothing below it but the intake. The API answers the address of the project with `isLimited`, and `[identifier].vue` then opens only the pages with `isOpenToIntake` in their meta. The author of a request who has no permission left opens it at the ID of the project, where `useIntakeProject()` asks what they may do.
 - `useIntakeSubmission()` keeps an open form with `useIntakeDraft()`, with the key of its request, in the storage of the tab until the user leaves it. After a request without an answer, the form stays locked until the same request was sent again, so that there is never a second one.
 - A request with files goes on at its own page, where `<IntakeRequestFiles>` adds them and hands it over. Until then, `useUnsubmittedRequests()` lists it for its author beside the forms.
-- `<IntakeQuestionInputs>` takes the answers, `<IntakeAnswers>` shows them and `<IntakeRequestDetails>` says who made a request and for what. None of them makes a request about intake. `toQuestionField()` presents a question as a custom field, so that they share its inputs and texts.
+- `<IntakeSubmissionFields>` holds the title and the questions for members and the public alike. `<IntakeQuestionInputs>` takes the answers, `<IntakeAnswers>` shows them and `<IntakeRequestDetails>` says who made a request and for what. None of them makes a request about intake. `toQuestionField()` presents a question as a custom field, so that they share its inputs and texts.
 - `<AttachmentPanel>` lists, sends and downloads the files of any `OwnerAttachments`. Work items use it too.
 
 #### Triage
 
 - A [triage status](../docs/api.md#triage) has a fixed `kind`. Decide by the kind, and show its name and color with `<TriageStatusMark>`. `/atlas/settings/triage-statuses` changes them for those with `intake.manage`. It is an `EditableCatalog`, whose entries nobody adds or deletes.
-- `<IntakeReview>` offers what `nextStatuses` of the request names. `<IntakeDecisionForm>` takes what a decision needs, and `<IntakeAcceptance>` the list and the values for the work item. `app/utils/intakeAcceptance.ts` finds the place of each answer in the form of the list, and puts those without one into the description.
+- `<IntakeReview>` offers what `nextStatuses` of the request names. `<IntakeDecisionForm>` takes what a decision needs, and `<IntakeAcceptance>` the list and the values for the work item. `app/utils/intakeAcceptance.ts` finds the place of each answer in the form of the list, and puts those without one into the description. An answer for a field that the user may not view or fill in never goes there: `<IntakeKeptAnswers>` names it, and the acceptance sends `null` for it only once the user left it out.
 - A decision names the `updatedAt` of the request. When somebody else was faster, the open form stays with its input and a notice says what the status is now. The next attempt is about that state.
 - `<IntakeDiscussion>` and `<IntakeHistory>` show the same to reviewers and to the author.
 - The queue shows the requests with a kind in `OPEN_TRIAGE_KINDS` until the user chooses another status, which the address keeps as `?status=`.
-- To mark a duplicate, `useIntakeRequestSearch()` finds the requests of the project by a part of the title.
+- To mark a duplicate, `useIntakeRequestSearch()` finds the requests of a project by a part of the title. `<IntakeRequestPicker>` offers every project whose intake the user may view.
 
 ### Custom fields
 
@@ -813,7 +813,7 @@ A page is an entry of the tree like a folder, of the kind `page`, so its row, me
 "Public access" in the menu of a [saved view](#saved-views) opens `<ViewPublication>` for everybody who finds the view, except in My Work. `/public/view#token=...` shows a published view. The [API guide](../docs/api.md#public-views) says which fields are public and what closes a link.
 
 - The publication is a part of the saved view, so `publication` of `useOpenView()` needs no request of its own and follows the live messages about `views`. `closesLink` there says that the user may not publish the view and saving their changes would close its link, which `<WorkItemViewNotice>` warns about.
-- `app/utils/publicViews.ts` explains `publicationProblems` and tells in advance which columns readers see. It repeats the lists `publicFields`, `publicFieldTypes` and `publicStandardColumns` of `../internal/biz/saved_view_publication.go`, so change them together. The API alone decides what readers get.
+- `app/utils/publicViews.ts` explains `publicationProblems` and tells in advance which columns readers see. Those come from `publicColumns` of the view, so the application has no list of public fields of its own.
 - `<PublicViewReading>` shows a board as columns with `<PublicViewBoard>`. The other layouts have no form for readers: `list`, `spreadsheet`, `calendar`, `gantt` and `timeline` all show their work items as the rows of `<PublicViewTable>`, with the dates as columns. The scale of a layout over time has no effect there.
 - `usePublicViewParts()` loads more of one group. When the API no longer knows the page, the whole view is read again from the start.
 - Work items have no ID and no link there. Name fields and values with `usePublicViewTexts()`, because the composables for members ask the API for the workspace.

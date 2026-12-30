@@ -23,7 +23,7 @@ func run(ctx context.Context, args []string) error {
 	if len(args) < 2 || args[0] != "backup" {
 		return errUsage
 	}
-	if len(args) == 2 && args[1] == "create" {
+	if len(args) == 2 && (args[1] == "create" || args[1] == "rotate") {
 		cfg, err := conf.Load()
 		if err != nil {
 			return err
@@ -36,6 +36,9 @@ func run(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
+		if args[1] == "rotate" {
+			return transfer(repo, id)
+		}
 		fmt.Println(id)
 		return nil
 	}
@@ -44,6 +47,8 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	switch {
+	case len(args) == 3 && args[1] == "transfer":
+		return transfer(repo, args[2])
 	case len(args) == 2 && args[1] == "list":
 		ids, err := repo.List()
 		if err != nil {
@@ -85,7 +90,19 @@ func run(ctx context.Context, args []string) error {
 	}
 }
 
-var errUsage = errors.New("usage: grindstone backup create|list|verify ID|restore ID")
+var errUsage = errors.New("usage: grindstone backup create|rotate|transfer ID|list|verify ID|restore ID")
+
+func transfer(repo *backup.Repository, id string) error {
+	retention, err := time.ParseDuration(os.Getenv("BACKUP_RETENTION"))
+	if err != nil || retention <= 0 {
+		return fmt.Errorf("transfer %s: set a positive BACKUP_RETENTION such as 720h", id)
+	}
+	if err := repo.Transfer(id, os.Getenv("BACKUP_REMOTE_DIR"), retention); err != nil {
+		return fmt.Errorf("transfer %s: %w", id, err)
+	}
+	fmt.Println(id)
+	return nil
+}
 
 func repository(outbox string) (*backup.Repository, error) {
 	return backup.New(os.Getenv("BACKUP_DIR"), os.Getenv("BACKUP_ENCRYPTION_KEY"), outbox)

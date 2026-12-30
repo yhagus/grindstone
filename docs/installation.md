@@ -294,6 +294,55 @@ to its parent. Listing authenticates the encrypted manifest. Verification checks
 the outbox key fingerprint, authenticated AES-256-GCM chunks, lengths and SHA-256 checksums
 offline. It never writes to the installation. Rehearse a restore separately.
 
+### Schedule verified off-host copies
+
+On the operator host, mount a filesystem from a separate machine at `/mnt/vault`. Use an
+authenticated private connection and storage that supports file and directory sync and atomic
+directory renames. On the **remote machine**, provision a private `grindstone` directory inside that
+export. Leave the underlying local mount point empty and unwritable by the operator. Use
+dedicated directories for this installation and key pair. Keep manual archives elsewhere.
+
+Configure the scheduler account with the creation environment above, including the PostgreSQL
+client path and separately supplied keys. Add these settings to its protected environment:
+
+```sh
+export BACKUP_REMOTE_DIR=/mnt/vault/grindstone
+export BACKUP_RETENTION=720h
+```
+
+For example, on Linux use this operator crontab entry for 02:15 daily, adjusting the application
+path and local time. Have your secret manager supply the environment to the scheduled process.
+The mount check and lock prevent local fallback and overlapping scheduled runs.
+
+```cron
+15 2 * * * cd /opt/grindstone && mountpoint -q /mnt/vault && flock -n /var/lib/grindstone/rotate.lock bin/grindstone backup rotate
+```
+
+Run the same command once and monitor exit status and the age of the latest verified remote
+copy. Grindstone requires an existing destination distinct from staging. It cannot determine
+whether a directory resides on another machine. It copies encrypted parts into a hidden
+directory, verifies them there with the operator's keys and publishes the UUID by rename.
+Only then does it prune both repositories. A positive duration such as `720h` keeps the last
+30 days relative to the newly transferred snapshot. Older authenticated recovery points
+expire. Unreadable manifests need manual review. No deployment credentials or keys are sent
+to the mount.
+
+If transfer fails, pruning does not run. Fix the mount or space problem, then run
+`bin/grindstone backup transfer "$id"` with the failed local ID to retry without another
+snapshot. Remove abandoned `.transferring-*` directories only after checking no transfer is
+active. From a separate recovery host, supply the keys independently, point `BACKUP_DIR` at the
+remote repository and run `bin/grindstone backup verify "$id"` before rehearsing recovery.
+
+#### Rotation rehearsal
+
+Run `go test -v -count=1 -run '^TestBackup$/^rotation$' ./tests/migration`.
+The disposable run invoked the scheduled command directly with separate local directories
+standing in for staging and the mount. Offline verification found two objects and required
+the backup key. A 24-hour retention window preserved two copies. With a one-nanosecond
+window, a process file-size limit interrupted the next database transfer. Both previous
+copies remained verifiable. Retrying that ID without the limit left one verified copy in
+each directory. Test the actual cron environment and remote filesystem separately.
+
 ### Restore an encrypted backup
 
 1. Keep the source and its volumes intact. Isolate the recovery network from users,

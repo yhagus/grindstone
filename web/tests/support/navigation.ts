@@ -29,6 +29,9 @@ export const NAVIGATION_LANGUAGES = [
     workflows: "Workflows",
     itemSettings: "Work item settings",
     fields: "Custom fields",
+    timesheets: "Timesheets",
+    automation: "Automation",
+    recurring: "Recurring work items",
     trash: "Trash",
 
     members: "Members",
@@ -87,6 +90,9 @@ export const NAVIGATION_LANGUAGES = [
     workflows: "Alur kerja",
     itemSettings: "Pengaturan item kerja",
     fields: "Bidang khusus",
+    timesheets: "Lembar waktu",
+    automation: "Otomatisasi",
+    recurring: "Item kerja berulang",
     trash: "Sampah",
 
     members: "Anggota",
@@ -146,7 +152,8 @@ export async function expectPlace(page: Page, place: Place, text: Text): Promise
     .getByRole("navigation")
     .filter({ visible: true })
     .getByRole("link")
-    .and(page.locator("[aria-current=page]"));
+    // The tabs of the page itself are in its main part.
+    .and(page.locator("[aria-current=page]:not(main *)"));
   await expect(highlighted).toHaveText(place.current ? [place.current] : []);
 }
 

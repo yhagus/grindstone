@@ -123,11 +123,6 @@ async function confirm(
   }
 }
 
-/** Whether the API answered that it cannot handle the request now, for want of the storage or of patience. */
-function isTurnedAway(error: unknown): boolean {
-  return isRefusal(error, "SERVICE_UNAVAILABLE") || isRefusal(error, "RATE_LIMITED");
-}
-
 /** Shows why the upload failed, and forgets the progress that the next attempt cannot build on. */
 export function noteFailure(upload: OngoingUpload, reason: unknown): void {
   const reservationId = findReservation(upload);

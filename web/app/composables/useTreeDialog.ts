@@ -10,6 +10,7 @@ export type TreeTask =
   | "choose-workflow"
   | "move"
   | "share"
+  | "publish"
   | "restrict"
   | "unrestrict"
   | "archive"

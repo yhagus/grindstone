@@ -7,6 +7,7 @@ import {
   FilePlus,
   FolderInput,
   FolderPlus,
+  Globe,
   History,
   ListPlus,
   LayoutTemplate,
@@ -26,6 +27,7 @@ import { navigationMessages } from "~/messages/navigation";
 import { pageExportMessages } from "~/messages/pageExport";
 import { pageTemplateMessages } from "~/messages/pageTemplates";
 import { pageVersionMessages } from "~/messages/pageVersions";
+import { publicationMessages } from "~/messages/publications";
 import { treeMessages } from "~/messages/tree";
 
 export interface TreeAction {
@@ -59,6 +61,7 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
   const versions = useMessages(pageVersionMessages);
   const workspace = useOpenWorkspace();
   const exportTexts = useMessages(pageExportMessages);
+  const publications = useMessages(publicationMessages);
   const listTemplatePlaces = usePageTemplatePlaces();
   const { tree } = useWorkspaceTree();
   const { openTreeDialog } = useTreeDialog();
@@ -190,6 +193,16 @@ export function useTreeActions({ startRename }: TreeActionOptions = {}): {
           opensDialog: true,
           isOffered: canSharePage(known, entry) || (kind === "folder" && canAssignIn(entry)),
           run: () => openTreeDialog("share", entryId),
+        },
+        {
+          id: "publish",
+          label: publications.value.action,
+          icon: Globe,
+          group: "access",
+          opensDialog: true,
+          // Everybody who can open a page can see who else reads it, and why they cannot change that.
+          isOffered: kind === "page",
+          run: () => openTreeDialog("publish", entryId),
         },
         {
           id: "restrict",

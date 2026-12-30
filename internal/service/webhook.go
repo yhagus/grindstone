@@ -56,7 +56,15 @@ func (s *WebhookService) ListWebhookEvents(ctx context.Context, in *v1.ListWebho
 	}
 	out := &v1.ListWebhookEventsResponse{Page: page, Limit: limit, Total: int32(count)}
 	for _, r := range rows {
-		out.Items = append(out.Items, &v1.WebhookEventView{Id: r.ID, Group: r.EventGroup, ResourceId: r.ResourceID, ProjectId: r.ProjectID, StatusId: r.StatusID, Action: r.Action, State: r.State, CreatedAt: timestamppb.New(r.CreatedAt)})
+		view := &v1.WebhookEventView{Id: r.ID, Group: r.EventGroup, ResourceId: r.ResourceID, ProjectId: r.ProjectID, StatusId: r.StatusID, Action: r.Action, State: r.State, CreatedAt: timestamppb.New(r.CreatedAt)}
+		for _, a := range r.Attempts {
+			view.Attempts = append(view.Attempts, &v1.WebhookAttemptView{Id: a.ID, Outcome: a.Outcome, StartedAt: timestamppb.New(a.StartedAt), Manual: a.Manual, StatusCode: int32(a.StatusCode)})
+		}
+		out.Items = append(out.Items, view)
 	}
 	return out, nil
+}
+
+func (s *WebhookService) RedeliverWebhookEvent(ctx context.Context, in *v1.RedeliverWebhookEventRequest) (*v1.RedeliverWebhookEventResponse, error) {
+	return &v1.RedeliverWebhookEventResponse{}, s.Hooks.Redeliver(ctx, CurrentActor(ctx), in.WorkspaceId, in.Id, in.EventId)
 }

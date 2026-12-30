@@ -711,6 +711,7 @@ type WebhookEventView struct {
 	Action        string                 `protobuf:"bytes,6,opt,name=action,proto3" json:"action,omitempty"`
 	State         string                 `protobuf:"bytes,7,opt,name=state,proto3" json:"state,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Attempts      []*WebhookAttemptView  `protobuf:"bytes,9,rep,name=attempts,proto3" json:"attempts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -801,6 +802,185 @@ func (x *WebhookEventView) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *WebhookEventView) GetAttempts() []*WebhookAttemptView {
+	if x != nil {
+		return x.Attempts
+	}
+	return nil
+}
+
+type WebhookAttemptView struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Outcome       string                 `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	StatusCode    int32                  `protobuf:"varint,3,opt,name=status_code,json=statusCode,proto3" json:"status_code,omitempty"`
+	Manual        bool                   `protobuf:"varint,4,opt,name=manual,proto3" json:"manual,omitempty"`
+	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WebhookAttemptView) Reset() {
+	*x = WebhookAttemptView{}
+	mi := &file_api_workspace_v1_webhook_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WebhookAttemptView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WebhookAttemptView) ProtoMessage() {}
+
+func (x *WebhookAttemptView) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_webhook_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WebhookAttemptView.ProtoReflect.Descriptor instead.
+func (*WebhookAttemptView) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_webhook_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *WebhookAttemptView) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WebhookAttemptView) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *WebhookAttemptView) GetStatusCode() int32 {
+	if x != nil {
+		return x.StatusCode
+	}
+	return 0
+}
+
+func (x *WebhookAttemptView) GetManual() bool {
+	if x != nil {
+		return x.Manual
+	}
+	return false
+}
+
+func (x *WebhookAttemptView) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+type RedeliverWebhookEventRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	EventId       string                 `protobuf:"bytes,3,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RedeliverWebhookEventRequest) Reset() {
+	*x = RedeliverWebhookEventRequest{}
+	mi := &file_api_workspace_v1_webhook_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RedeliverWebhookEventRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RedeliverWebhookEventRequest) ProtoMessage() {}
+
+func (x *RedeliverWebhookEventRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_webhook_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RedeliverWebhookEventRequest.ProtoReflect.Descriptor instead.
+func (*RedeliverWebhookEventRequest) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_webhook_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RedeliverWebhookEventRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *RedeliverWebhookEventRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RedeliverWebhookEventRequest) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+type RedeliverWebhookEventResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RedeliverWebhookEventResponse) Reset() {
+	*x = RedeliverWebhookEventResponse{}
+	mi := &file_api_workspace_v1_webhook_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RedeliverWebhookEventResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RedeliverWebhookEventResponse) ProtoMessage() {}
+
+func (x *RedeliverWebhookEventResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1_webhook_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RedeliverWebhookEventResponse.ProtoReflect.Descriptor instead.
+func (*RedeliverWebhookEventResponse) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1_webhook_proto_rawDescGZIP(), []int{14}
+}
+
 var File_api_workspace_v1_webhook_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1_webhook_proto_rawDesc = "" +
@@ -865,7 +1045,7 @@ const file_api_workspace_v1_webhook_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\".api.workspace.v1.WebhookEventViewR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\xfe\x01\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\xc0\x02\n" +
 	"\x10WebhookEventView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05group\x18\x02 \x01(\tR\x05group\x12\x1f\n" +
@@ -877,12 +1057,27 @@ const file_api_workspace_v1_webhook_proto_rawDesc = "" +
 	"\x06action\x18\x06 \x01(\tR\x06action\x12\x14\n" +
 	"\x05state\x18\a \x01(\tR\x05state\x129\n" +
 	"\n" +
-	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt2\xcd\x06\n" +
+	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12@\n" +
+	"\battempts\x18\t \x03(\v2$.api.workspace.v1.WebhookAttemptViewR\battempts\"\xb2\x01\n" +
+	"\x12WebhookAttemptView\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aoutcome\x18\x02 \x01(\tR\aoutcome\x12\x1f\n" +
+	"\vstatus_code\x18\x03 \x01(\x05R\n" +
+	"statusCode\x12\x16\n" +
+	"\x06manual\x18\x04 \x01(\bR\x06manual\x129\n" +
+	"\n" +
+	"started_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\"l\n" +
+	"\x1cRedeliverWebhookEventRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x19\n" +
+	"\bevent_id\x18\x03 \x01(\tR\aeventId\"\x1f\n" +
+	"\x1dRedeliverWebhookEventResponse2\xa3\b\n" +
 	"\x0eWebhookService\x12\x9d\x01\n" +
 	"\rCreateWebhook\x12&.api.workspace.v1.CreateWebhookRequest\x1a'.api.workspace.v1.CreateWebhookResponse\";\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02/:\x01*\"*/api/v1/workspaces/{workspace_id}/webhooks\x12\x97\x01\n" +
 	"\fListWebhooks\x12%.api.workspace.v1.ListWebhooksRequest\x1a&.api.workspace.v1.ListWebhooksResponse\"8\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02,\x12*/api/v1/workspaces/{workspace_id}/webhooks\x12\xa6\x01\n" +
 	"\rRotateWebhook\x12&.api.workspace.v1.RotateWebhookRequest\x1a'.api.workspace.v1.RotateWebhookResponse\"D\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x028\"6/api/v1/workspaces/{workspace_id}/webhooks/{id}/rotate\x12\xa2\x01\n" +
-	"\x0eDisableWebhook\x12'.api.workspace.v1.DisableWebhookRequest\x1a(.api.workspace.v1.DisableWebhookResponse\"=\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x021*//api/v1/workspaces/{workspace_id}/webhooks/{id}\x12\xb2\x01\n" +
+	"\x0eDisableWebhook\x12'.api.workspace.v1.DisableWebhookRequest\x1a(.api.workspace.v1.DisableWebhookResponse\"=\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x021*//api/v1/workspaces/{workspace_id}/webhooks/{id}\x12\xd3\x01\n" +
+	"\x15RedeliverWebhookEvent\x12..api.workspace.v1.RedeliverWebhookEventRequest\x1a/.api.workspace.v1.RedeliverWebhookEventResponse\"Y\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x02M\"K/api/v1/workspaces/{workspace_id}/webhooks/{id}/events/{event_id}/redeliver\x12\xb2\x01\n" +
 	"\x11ListWebhookEvents\x12*.api.workspace.v1.ListWebhookEventsRequest\x1a+.api.workspace.v1.ListWebhookEventsResponse\"D\xca\xf3\x18\x02 \x01\x82\xd3\xe4\x93\x028\x126/api/v1/workspaces/{workspace_id}/webhooks/{id}/eventsB\x1eZ\x1capi/workspace/v1;workspacev1b\x06proto3"
 
 var (
@@ -897,41 +1092,48 @@ func file_api_workspace_v1_webhook_proto_rawDescGZIP() []byte {
 	return file_api_workspace_v1_webhook_proto_rawDescData
 }
 
-var file_api_workspace_v1_webhook_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_api_workspace_v1_webhook_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_api_workspace_v1_webhook_proto_goTypes = []any{
-	(*CreateWebhookRequest)(nil),      // 0: api.workspace.v1.CreateWebhookRequest
-	(*CreateWebhookResponse)(nil),     // 1: api.workspace.v1.CreateWebhookResponse
-	(*ListWebhooksRequest)(nil),       // 2: api.workspace.v1.ListWebhooksRequest
-	(*ListWebhooksResponse)(nil),      // 3: api.workspace.v1.ListWebhooksResponse
-	(*WebhookView)(nil),               // 4: api.workspace.v1.WebhookView
-	(*RotateWebhookRequest)(nil),      // 5: api.workspace.v1.RotateWebhookRequest
-	(*RotateWebhookResponse)(nil),     // 6: api.workspace.v1.RotateWebhookResponse
-	(*DisableWebhookRequest)(nil),     // 7: api.workspace.v1.DisableWebhookRequest
-	(*DisableWebhookResponse)(nil),    // 8: api.workspace.v1.DisableWebhookResponse
-	(*ListWebhookEventsRequest)(nil),  // 9: api.workspace.v1.ListWebhookEventsRequest
-	(*ListWebhookEventsResponse)(nil), // 10: api.workspace.v1.ListWebhookEventsResponse
-	(*WebhookEventView)(nil),          // 11: api.workspace.v1.WebhookEventView
-	(*timestamppb.Timestamp)(nil),     // 12: google.protobuf.Timestamp
+	(*CreateWebhookRequest)(nil),          // 0: api.workspace.v1.CreateWebhookRequest
+	(*CreateWebhookResponse)(nil),         // 1: api.workspace.v1.CreateWebhookResponse
+	(*ListWebhooksRequest)(nil),           // 2: api.workspace.v1.ListWebhooksRequest
+	(*ListWebhooksResponse)(nil),          // 3: api.workspace.v1.ListWebhooksResponse
+	(*WebhookView)(nil),                   // 4: api.workspace.v1.WebhookView
+	(*RotateWebhookRequest)(nil),          // 5: api.workspace.v1.RotateWebhookRequest
+	(*RotateWebhookResponse)(nil),         // 6: api.workspace.v1.RotateWebhookResponse
+	(*DisableWebhookRequest)(nil),         // 7: api.workspace.v1.DisableWebhookRequest
+	(*DisableWebhookResponse)(nil),        // 8: api.workspace.v1.DisableWebhookResponse
+	(*ListWebhookEventsRequest)(nil),      // 9: api.workspace.v1.ListWebhookEventsRequest
+	(*ListWebhookEventsResponse)(nil),     // 10: api.workspace.v1.ListWebhookEventsResponse
+	(*WebhookEventView)(nil),              // 11: api.workspace.v1.WebhookEventView
+	(*WebhookAttemptView)(nil),            // 12: api.workspace.v1.WebhookAttemptView
+	(*RedeliverWebhookEventRequest)(nil),  // 13: api.workspace.v1.RedeliverWebhookEventRequest
+	(*RedeliverWebhookEventResponse)(nil), // 14: api.workspace.v1.RedeliverWebhookEventResponse
+	(*timestamppb.Timestamp)(nil),         // 15: google.protobuf.Timestamp
 }
 var file_api_workspace_v1_webhook_proto_depIdxs = []int32{
 	4,  // 0: api.workspace.v1.ListWebhooksResponse.items:type_name -> api.workspace.v1.WebhookView
 	11, // 1: api.workspace.v1.ListWebhookEventsResponse.items:type_name -> api.workspace.v1.WebhookEventView
-	12, // 2: api.workspace.v1.WebhookEventView.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 3: api.workspace.v1.WebhookService.CreateWebhook:input_type -> api.workspace.v1.CreateWebhookRequest
-	2,  // 4: api.workspace.v1.WebhookService.ListWebhooks:input_type -> api.workspace.v1.ListWebhooksRequest
-	5,  // 5: api.workspace.v1.WebhookService.RotateWebhook:input_type -> api.workspace.v1.RotateWebhookRequest
-	7,  // 6: api.workspace.v1.WebhookService.DisableWebhook:input_type -> api.workspace.v1.DisableWebhookRequest
-	9,  // 7: api.workspace.v1.WebhookService.ListWebhookEvents:input_type -> api.workspace.v1.ListWebhookEventsRequest
-	1,  // 8: api.workspace.v1.WebhookService.CreateWebhook:output_type -> api.workspace.v1.CreateWebhookResponse
-	3,  // 9: api.workspace.v1.WebhookService.ListWebhooks:output_type -> api.workspace.v1.ListWebhooksResponse
-	6,  // 10: api.workspace.v1.WebhookService.RotateWebhook:output_type -> api.workspace.v1.RotateWebhookResponse
-	8,  // 11: api.workspace.v1.WebhookService.DisableWebhook:output_type -> api.workspace.v1.DisableWebhookResponse
-	10, // 12: api.workspace.v1.WebhookService.ListWebhookEvents:output_type -> api.workspace.v1.ListWebhookEventsResponse
-	8,  // [8:13] is the sub-list for method output_type
-	3,  // [3:8] is the sub-list for method input_type
-	3,  // [3:3] is the sub-list for extension type_name
-	3,  // [3:3] is the sub-list for extension extendee
-	0,  // [0:3] is the sub-list for field type_name
+	15, // 2: api.workspace.v1.WebhookEventView.created_at:type_name -> google.protobuf.Timestamp
+	12, // 3: api.workspace.v1.WebhookEventView.attempts:type_name -> api.workspace.v1.WebhookAttemptView
+	15, // 4: api.workspace.v1.WebhookAttemptView.started_at:type_name -> google.protobuf.Timestamp
+	0,  // 5: api.workspace.v1.WebhookService.CreateWebhook:input_type -> api.workspace.v1.CreateWebhookRequest
+	2,  // 6: api.workspace.v1.WebhookService.ListWebhooks:input_type -> api.workspace.v1.ListWebhooksRequest
+	5,  // 7: api.workspace.v1.WebhookService.RotateWebhook:input_type -> api.workspace.v1.RotateWebhookRequest
+	7,  // 8: api.workspace.v1.WebhookService.DisableWebhook:input_type -> api.workspace.v1.DisableWebhookRequest
+	13, // 9: api.workspace.v1.WebhookService.RedeliverWebhookEvent:input_type -> api.workspace.v1.RedeliverWebhookEventRequest
+	9,  // 10: api.workspace.v1.WebhookService.ListWebhookEvents:input_type -> api.workspace.v1.ListWebhookEventsRequest
+	1,  // 11: api.workspace.v1.WebhookService.CreateWebhook:output_type -> api.workspace.v1.CreateWebhookResponse
+	3,  // 12: api.workspace.v1.WebhookService.ListWebhooks:output_type -> api.workspace.v1.ListWebhooksResponse
+	6,  // 13: api.workspace.v1.WebhookService.RotateWebhook:output_type -> api.workspace.v1.RotateWebhookResponse
+	8,  // 14: api.workspace.v1.WebhookService.DisableWebhook:output_type -> api.workspace.v1.DisableWebhookResponse
+	14, // 15: api.workspace.v1.WebhookService.RedeliverWebhookEvent:output_type -> api.workspace.v1.RedeliverWebhookEventResponse
+	10, // 16: api.workspace.v1.WebhookService.ListWebhookEvents:output_type -> api.workspace.v1.ListWebhookEventsResponse
+	11, // [11:17] is the sub-list for method output_type
+	5,  // [5:11] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1_webhook_proto_init() }
@@ -948,7 +1150,7 @@ func file_api_workspace_v1_webhook_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1_webhook_proto_rawDesc), len(file_api_workspace_v1_webhook_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

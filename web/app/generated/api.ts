@@ -3948,7 +3948,7 @@ export interface paths {
         /** @description Lists subscriptions with workspace.update. Only the origin of each receiver is returned. */
         get: operations["WebhookService_ListWebhooks"];
         put?: never;
-        /** @description Creates an outgoing subscription with workspace.update. Supply an HTTP or HTTPS URL without user credentials, query or fragment. A status ID limits transitions only. */
+        /** @description Creates an outgoing subscription with workspace.update. Delivery requires a public HTTPS URL on port 443 without user credentials, query or fragment. A status ID limits transitions only. */
         post: operations["WebhookService_CreateWebhook"];
         delete?: never;
         options?: never;
@@ -3984,6 +3984,23 @@ export interface paths {
         get: operations["WebhookService_ListWebhookEvents"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{id}/events/{eventId}/redeliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Queue a visible completed event again under the same ID with workspace.update. Pending events return 409. */
+        post: operations["WebhookService_RedeliverWebhookEvent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12091,6 +12108,16 @@ export interface components {
         v1VerifyEmailRequest: {
             token: string;
         };
+        v1WebhookAttemptView: {
+            /** Format: uuid */
+            id: string;
+            outcome: string;
+            /** Format: int32 */
+            statusCode: number;
+            manual: boolean;
+            /** Format: date-time */
+            startedAt: string;
+        };
         v1WebhookEventView: {
             /** Format: uuid */
             id: string;
@@ -12103,6 +12130,7 @@ export interface components {
             state: string;
             /** Format: date-time */
             createdAt: string;
+            attempts: components["schemas"]["v1WebhookAttemptView"][];
         };
         v1WebhookView: {
             /** Format: uuid */
@@ -23574,6 +23602,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["v1ListWebhookEventsResponse"];
                 };
+            };
+            /** @description The request failed. Branch on errorCode, never on message. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WebhookService_RedeliverWebhookEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                id: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. The body is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed. Branch on errorCode, never on message. */
             default: {

@@ -79,6 +79,14 @@ async function disable(id: string, refresh: () => Promise<void>) {
   await refresh();
   await history.value?.showFirstPage();
 }
+async function redeliver(id: string, eventId: string, reloadEvents: () => Promise<void>) {
+  await unwrap(
+    $api.POST(`${path}/{id}/events/{eventId}/redeliver`, {
+      params: { path: { workspaceId, id, eventId } },
+    }),
+  );
+  await reloadEvents();
+}
 </script>
 
 <template>
@@ -214,14 +222,14 @@ async function disable(id: string, refresh: () => Promise<void>) {
         <div v-if="selected === hook.id" class="mt-3 space-y-2 border-s ps-3">
           <div class="flex items-center justify-between">
             <h4 class="font-medium">{{ messages.history }}</h4>
-            <Button size="sm" variant="outline" @click="history?.showFirstPage()">{{
+            <Button size="sm" variant="outline" @click="history?.checkAgain()">{{
               messages.refresh
             }}</Button>
           </div>
           <PagedList
             ref="history"
             :key="selected"
-            v-slot="{ item: event }"
+            v-slot="{ item: event, reload: reloadEvents }"
             :name="`events:${selected}`"
             :load="events"
             :empty="messages.noEvents"
@@ -231,7 +239,13 @@ async function disable(id: string, refresh: () => Promise<void>) {
               <span>{{ label(event.group) }} · {{ event.action }}</span>
               <span class="inline-flex items-center gap-1"
                 ><component
-                  :is="event.state === 'pending' ? Clock : CircleOff"
+                  :is="
+                    event.state === 'pending'
+                      ? Clock
+                      : event.state === 'delivered'
+                        ? CircleCheck
+                        : CircleOff
+                  "
                   class="size-4"
                   aria-hidden="true"
                 />{{ label(event.state) }}</span
@@ -244,6 +258,45 @@ async function disable(id: string, refresh: () => Promise<void>) {
             <p class="text-xs wrap-anywhere text-muted-foreground">
               {{ messages.resource }} <code>{{ event.resourceId }}</code>
             </p>
+            <ol
+              v-if="event.attempts.length"
+              :aria-label="messages.attempts"
+              class="my-2 divide-y rounded-md border px-3 text-xs"
+            >
+              <li
+                v-for="(attempt, index) in event.attempts"
+                :key="attempt.id"
+                class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
+              >
+                <span class="font-medium">#{{ index + 1 }}</span>
+                <span>{{ attempt.manual ? messages.manual : messages.automatic }}</span>
+                <time :datetime="attempt.startedAt" class="text-muted-foreground">{{
+                  formatDateTime(attempt.startedAt)
+                }}</time>
+                <span class="inline-flex items-center gap-1">
+                  <component
+                    :is="
+                      attempt.outcome === 'delivered'
+                        ? CircleCheck
+                        : attempt.outcome === 'sending'
+                          ? Clock
+                          : CircleOff
+                    "
+                    class="size-4"
+                    aria-hidden="true"
+                  />
+                  {{ label(attempt.outcome) }}</span
+                >
+                <code v-if="attempt.statusCode">HTTP {{ attempt.statusCode }}</code>
+              </li>
+            </ol>
+            <RowAction
+              v-if="hook.enabled && event.state !== 'pending' && !secret"
+              :label="messages.redeliver"
+              :subject="event.id"
+              :question="messages.redeliverAsk"
+              :run="() => redeliver(hook.id, event.id, reloadEvents)"
+            />
           </PagedList>
         </div>
       </PagedList>

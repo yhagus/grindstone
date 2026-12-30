@@ -284,7 +284,7 @@ openapiOptions:
       option: {description: "Revokes a service credential with membership.invite. Unknown or revoked tokens return 404 NOT_FOUND.", responses: *empty}
     - method: api.workspace.v1.WebhookService.CreateWebhook
       option:
-        description: Creates an outgoing subscription with workspace.update. Supply an HTTP or HTTPS URL without user credentials, query or fragment. A status ID limits transitions only.
+        description: Creates an outgoing subscription with workspace.update. Delivery requires a public HTTPS URL on port 443 without user credentials, query or fragment. A status ID limits transitions only.
         responses:
           "201": {description: Save the signing secret now., schema: {jsonSchema: {ref: .api.workspace.v1.CreateWebhookResponse}}}
     - method: api.workspace.v1.WebhookService.ListWebhooks
@@ -296,6 +296,10 @@ openapiOptions:
     - method: api.workspace.v1.WebhookService.DisableWebhook
       option:
         description: Permanently disables a subscription and cancels pending sends with workspace.update.
+        responses: *empty
+    - method: api.workspace.v1.WebhookService.RedeliverWebhookEvent
+      option:
+        description: Queue a visible completed event again under the same ID with workspace.update. Pending events return 409.
         responses: *empty
     - method: api.workspace.v1.WebhookService.ListWebhookEvents
       option:
@@ -2699,7 +2703,9 @@ openapiOptions:
     - message: api.workspace.v1.WebhookView
       option: {jsonSchema: {required: [id, origin, groups, projectId, statusId, enabled, owned]}}
     - message: api.workspace.v1.WebhookEventView
-      option: {jsonSchema: {required: [id, group, resourceId, projectId, statusId, action, state, createdAt]}}
+      option: {jsonSchema: {required: [id, group, resourceId, projectId, statusId, action, state, createdAt, attempts]}}
+    - message: api.workspace.v1.WebhookAttemptView
+      option: {jsonSchema: {required: [id, outcome, statusCode, manual, startedAt]}}
     - message: api.workspace.v1.CreateWebhookRequest
       option: {jsonSchema: {required: [url, groups]}}
     - message: api.workspace.v1.CreateWebhookResponse
@@ -5092,6 +5098,14 @@ openapiOptions:
     - field: api.role.v1.UpdateRoleRequest.id
       option: *uuid
     - field: api.role.v1.DeleteRoleRequest.id
+      option: *uuid
+    - field: api.workspace.v1.WebhookAttemptView.id
+      option: *uuid
+    - field: api.workspace.v1.RedeliverWebhookEventRequest.workspace_id
+      option: *uuid
+    - field: api.workspace.v1.RedeliverWebhookEventRequest.id
+      option: *uuid
+    - field: api.workspace.v1.RedeliverWebhookEventRequest.event_id
       option: *uuid
     - field: api.workspace.v1.WebhookView.id
       option: *uuid

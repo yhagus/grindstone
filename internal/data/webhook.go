@@ -83,7 +83,7 @@ func (s *Store) ActivityVisible(ctx context.Context, id string, view biz.Activit
 	return ok, err
 }
 
-func (s *Store) WebhookEvents(ctx context.Context, actor biz.Actor, workspaceID, id string, offset, limit int) (page []biz.WebhookEvent, total int64, err error) {
+func (s *Store) WebhookEvents(ctx context.Context, actor biz.Actor, workspaceID, id string, offset, limit int) (page []biz.WebhookHistory, total int64, err error) {
 	err = s.WithAccessSnapshot(ctx, func(tx *gorm.DB, r *Store) error {
 		state, err := r.ActorAccess(ctx, actor, workspaceID, workspaceID)
 		if err != nil {
@@ -106,22 +106,33 @@ func (s *Store) WebhookEvents(ctx context.Context, actor biz.Actor, workspaceID,
 			return err
 		}
 		for _, e := range rows {
-			visible, err := e.Visible(ctx, r, userID)
+			visible, err := visibleToBoth(ctx, r, e, userID, actor.UserID)
 			if err != nil {
 				return err
 			}
-			if visible && userID != actor.UserID {
-				visible, err = e.Visible(ctx, r, actor.UserID)
-				if err != nil {
-					return err
-				}
-			}
 			if visible {
 				if total >= int64(offset) && len(page) < limit {
-					page = append(page, e)
+					page = append(page, biz.WebhookHistory{WebhookEvent: e})
 				}
 				total++
 			}
+		}
+		if len(page) == 0 {
+			return nil
+		}
+		ids := make([]string, len(page))
+		index := make(map[string]int, len(page))
+		for i, e := range page {
+			ids[i] = e.ID
+			index[e.ID] = i
+		}
+		var attempts []biz.WebhookAttempt
+		if err := tx.Raw("SELECT id,event_id,started_at,outcome,status_code,manual FROM webhook_attempts WHERE event_id IN ? ORDER BY id", ids).Scan(&attempts).Error; err != nil {
+			return err
+		}
+		for _, a := range attempts {
+			i := index[a.EventID]
+			page[i].Attempts = append(page[i].Attempts, a)
 		}
 		return nil
 	})
@@ -203,4 +214,41 @@ func (b webhookBatch) save() error {
 		}
 	}
 	return nil
+}
+
+func (w workspaceWriter) RedeliverWebhook(ctx context.Context, actor biz.Actor, workspaceID, id, eventID string) error {
+	tx := w.tx.WithContext(ctx)
+	var subscriber string
+	if err := tx.Raw("SELECT user_id FROM webhooks WHERE workspace_id=? AND id=? AND enabled", workspaceID, id).Scan(&subscriber).Error; err != nil {
+		return err
+	}
+	if subscriber == "" {
+		return biz.NotFound
+	}
+	var event biz.WebhookEvent
+	if err := tx.Raw("SELECT * FROM webhook_events WHERE webhook_id=? AND id=? FOR UPDATE", id, eventID).Scan(&event).Error; err != nil {
+		return err
+	}
+	if event.ID == "" {
+		return biz.NotFound
+	}
+	visible, err := visibleToBoth(ctx, &Store{db: tx}, event, subscriber, actor.UserID)
+	if err != nil {
+		return err
+	}
+	if !visible {
+		return biz.NotFound
+	}
+	if event.State == "pending" {
+		return biz.WebhookPending
+	}
+	return tx.Exec("UPDATE webhook_events SET state='pending',job_id=NULL,manual=true WHERE id=?", eventID).Error
+}
+
+func visibleToBoth(ctx context.Context, r *Store, e biz.WebhookEvent, subscriber, manager string) (bool, error) {
+	visible, err := e.Visible(ctx, r, subscriber)
+	if err != nil || !visible || subscriber == manager {
+		return visible, err
+	}
+	return e.Visible(ctx, r, manager)
 }

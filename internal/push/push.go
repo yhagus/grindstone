@@ -14,7 +14,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"slices"
+
 	"strings"
 	"syscall"
 	"time"
@@ -23,6 +23,7 @@ import (
 
 	"grindstone/internal/biz"
 	"grindstone/internal/conf"
+	"grindstone/internal/egress"
 	"grindstone/internal/notice"
 )
 
@@ -56,7 +57,10 @@ func New(cfg *conf.Config) (*Sender, error) {
 		}
 	}
 	dialer := &net.Dialer{Timeout: sendTimeout, ControlContext: func(_ context.Context, _, address string, _ syscall.RawConn) error {
-		return checkAddress(address, allowed)
+		if !egress.Allowed(address, allowed) {
+			return errPrivateAddress
+		}
+		return nil
 	}}
 	return &Sender{
 		client: &http.Client{
@@ -169,41 +173,4 @@ func sendError(err error) error {
 		return errors.New("push service timed out")
 	}
 	return errors.New("push service unreachable")
-}
-
-// reserved are addresses that are neither public nor known as private to net/netip.
-var reserved = []netip.Prefix{
-	netip.MustParsePrefix("0.0.0.0/8"),       // this network
-	netip.MustParsePrefix("100.64.0.0/10"),   // carrier-grade NAT
-	netip.MustParsePrefix("192.0.0.0/24"),    // protocol assignments
-	netip.MustParsePrefix("192.0.2.0/24"),    // documentation
-	netip.MustParsePrefix("198.18.0.0/15"),   // benchmarks
-	netip.MustParsePrefix("198.51.100.0/24"), // documentation
-	netip.MustParsePrefix("203.0.113.0/24"),  // documentation
-	netip.MustParsePrefix("240.0.0.0/4"),     // reserved and broadcast
-	netip.MustParsePrefix("64:ff9b::/96"),    // NAT64, which leads to any IPv4 address
-	netip.MustParsePrefix("64:ff9b:1::/48"),  // NAT64 of a site
-	netip.MustParsePrefix("2001::/32"),       // Teredo
-	netip.MustParsePrefix("2001:db8::/32"),   // documentation
-	netip.MustParsePrefix("2002::/16"),       // 6to4, which leads to any IPv4 address
-	netip.MustParsePrefix("fec0::/10"),       // former site-local
-}
-
-// checkAddress refuses the resolved address of a connection unless it is public or in an allowed
-// network. It runs right before each connection, so a name that resolves differently
-// later gains nothing.
-func checkAddress(address string, allowed []netip.Prefix) error {
-	to, err := netip.ParseAddrPort(address)
-	if err != nil {
-		return errPrivateAddress
-	}
-	ip := to.Addr().Unmap().WithZone("")
-	contains := func(network netip.Prefix) bool { return network.Contains(ip) }
-	if slices.ContainsFunc(allowed, contains) {
-		return nil
-	}
-	if !ip.IsGlobalUnicast() || ip.IsPrivate() || slices.ContainsFunc(reserved, contains) {
-		return errPrivateAddress
-	}
-	return nil
 }

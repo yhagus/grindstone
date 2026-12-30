@@ -163,6 +163,48 @@ see. DELETE `webhooks/{id}` permanently disables the receiver and cancels
 pending events (204). Removing the subscriber removes the subscription.
 A missing subscription returns 404. A member without `workspace.update` gets 403.
 
+#### Signing and retries
+
+Use a public HTTPS endpoint on port 443. The worker checks the resolved IP at
+connection time, ignores proxies and never follows redirects. HTTP, nonstandard
+ports and private destinations appear as `blocked` attempts. Each request has a
+five-second deadline. A matching event arrives as a JSON POST such as
+
+```json
+{
+  "id": "0193f0a1-0000-7000-8000-000000000004",
+  "workspaceId": "0193f0a1-0000-7000-8000-000000000001",
+  "group": "transition",
+  "resourceId": "0193f0a1-0000-7000-8000-000000000005",
+  "projectId": "0193f0a1-0000-7000-8000-000000000002",
+  "statusId": "0193f0a1-0000-7000-8000-000000000003",
+  "action": "transitioned",
+  "createdAt": "2031-01-01T12:00:00Z"
+}
+```
+
+The project and status IDs are omitted when absent. Verify
+`X-Grindstone-Signature` before parsing. Compute HMAC-SHA256 over the raw
+request bytes using the issued secret exactly as text. Compare `sha256=`
+followed by the lowercase hexadecimal digest with the header in constant time.
+Keep the event `id` with the business effect so duplicate requests can return
+success without repeating it. Rotation applies to the next attempt, including
+a retry. A request already in flight can still arrive under the old key.
+
+Return 2xx to acknowledge. A timeout, connection failure, HTTP 408, 429 or 5xx
+retries after 10, 20, 40 and 80 seconds. Other responses end delivery. In
+**Event history**, select **Refresh** to see progress. Each event includes
+`attempts` oldest first with a distinct ID, start time, outcome, HTTP status
+(zero without a response) and whether the delivery was manually requested.
+Receiver bodies and headers stay private.
+
+POST `webhooks/{id}/events/{eventId}/redeliver` without a body to queue the
+same event again (204). A pending delivery returns 409 `WEBHOOK_PENDING`.
+A disabled receiver or invisible event returns 404. The subscriber must still
+be able to see the event when each attempt starts. If access has been lost,
+delivery stops. Disabling a subscription cancels queued retries and leaves
+completed history intact.
+
 ### Reading collections
 
 ```http

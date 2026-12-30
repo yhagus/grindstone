@@ -294,6 +294,62 @@ to its parent. Listing authenticates the encrypted manifest. Verification checks
 the outbox key fingerprint, authenticated AES-256-GCM chunks, lengths and SHA-256 checksums
 offline. It never writes to the installation. Rehearse a restore separately.
 
+### Restore an encrypted backup
+
+1. Keep the source and its volumes intact. Isolate the recovery network from users,
+   outbound mail and webhooks. Keep the API and queue stopped. Use the release that
+   created the backup, including its migrations and PostgreSQL 18 client tools.
+2. Set the operator environment to a fresh PostgreSQL database, a dedicated empty
+   Redis and a new private RustFS bucket. Initialize that bucket with the storage
+   command. Skip migration and seeding. Recover both keys separately as above.
+   Give the API and queue the recovered outbox key and a fresh JWT secret.
+   Provide a private encrypted temporary volume in `TMPDIR` with room for the
+   largest object. Restore unlinks each temporary file before writing plaintext.
+3. Select a trusted copy by UUID and UTC recovery point. A database dump runs SQL
+   with the restoring user's privileges. Use a dedicated database owner.
+
+   ```sh
+   bin/grindstone backup list
+   bin/grindstone backup verify "$id" || exit 1
+   bin/grindstone backup restore "$id" || exit 1
+   ```
+
+   Restore repeats verification before checking the empty targets. It imports the
+   database in one transaction, checks settings and schema against the manifest,
+   revokes every session and clears outstanding queue handoffs and worker claims.
+   Scheduled retry times and finished events remain intact. It reads back every
+   restored file to check the media type, length and SHA-256. Record the reported
+   elapsed time, snapshot time, release, schema and object count.
+4. Start only the API on the isolated network. Check readiness, sign in again,
+   inspect admission settings, a named page version and a closed cycle. Compare a
+   retained download with its known checksum and confirm a restricted account
+   cannot get a link. Review changes since the snapshot, especially revoked access,
+   public links, personal tokens and external deliveries. Reapply any lost revocations.
+   Reconcile sends against recipients' records before starting the queue. A send
+   that succeeded outside Grindstone before its acknowledgment can repeat.
+5. Start the queue with test destinations for a rehearsal. Inspect Background Jobs
+   and the Inbox for one pending effect and no repeats of completed work. Before
+   cutover, stop the old writers and account for changes since the recovery point.
+   Route traffic only after the recovered installation passes these checks.
+
+If a step fails, keep the target offline. PostgreSQL and RustFS cannot commit
+together. Discard only the isolated targets after checking their ownership and
+repeat with fresh resources. Before cutover you can resume the intact source.
+After new writes, preserve both installations and reconcile their differences
+before switching back.
+
+#### Rehearsal record
+
+Run `go test -v -count=1 -run '^TestBackup$' ./tests/migration` on the host.
+The disposable rehearsal of the development build at schema 62 restored one
+retained object from `2026-12-30T22:29:50.806983Z` in 1.137 seconds, including
+verification and readback. Service startup and API checks were separate.
+The concurrent write was absent. The named revision, cycle result, admission
+policy, file checksum and denied download matched the fixtures. Both old tokens
+failed. The completed and pending assignments each ended with one completed
+attempt and one notification. This small fixture does not estimate production
+downtime or exercise a third-party mail or webhook recipient.
+
 ### Manual offline backup
 
 With local dependencies, stop what writes, so that database and files match:

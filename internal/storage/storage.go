@@ -232,3 +232,12 @@ func withoutURL(err error) error {
 	}
 	return err
 }
+
+// OpenObject streams a confirmed object for backup. The caller closes the body.
+func (s *Store) OpenObject(ctx context.Context, key string) (io.ReadCloser, string, error) {
+	object, err := s.server.GetObject(ctx, &s3.GetObjectInput{Bucket: &s.bucket, Key: &key})
+	if err != nil {
+		return nil, "", withoutURL(err)
+	}
+	return object.Body, aws.ToString(object.ContentType), nil
+}

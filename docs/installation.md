@@ -256,7 +256,45 @@ Keep a copy of `.env` too, apart from the backup, because together they open eve
 | `JWT_SECRET` | Choose a new one. Users renew their session once |
 | `SEED_ADMIN_PASSWORD` | None after the first seed, which is the only one that uses it |
 
-### Back up
+### Back up while people work
+
+On a trusted operator host with PostgreSQL 18 client tools on PATH, run `make build` from the
+same release as the installation. Run the commands from that directory with its `migrations/`
+and `configs/`. The production API image has no `pg_dump`. For bundled services use an
+operator environment on their private Compose network so the internal service names resolve.
+Pass the API's production environment for creation, including `APP_ENV=production`, the database
+and RustFS settings and the exact `OUTBOX_ENCRYPTION_KEY` the API and queue share.
+
+Generate another 32 random bytes as 64 hexadecimal characters in your secret manager for
+`BACKUP_ENCRYPTION_KEY`. Inject it into the operator process only. Keep an independent recovery
+copy of each key away from the staging and destination hosts. Record which secret versions
+go with each backup ID. Retain those versions until the last corresponding copy expires.
+Losing the backup key loses the entire copy. Losing the outbox key loses encrypted pending work.
+On a recovery machine retrieve the two original values through the secret manager and export
+them into the command's environment. Never put either in command arguments or a backup directory.
+
+```sh
+umask 077
+export BACKUP_DIR=/var/lib/grindstone/backups
+id=$(bin/grindstone backup create) || exit 1
+bin/grindstone backup list
+bin/grindstone backup verify "$id"
+```
+
+Use a private directory with space for the database dump and all confirmed files and generated
+exports. The UTC recovery time marks the PostgreSQL snapshot shared by the dump, installation
+settings and object inventory. Immutable object keys include files still in Trash. Unconfirmed
+uploads, unrelated bucket contents, Redis and deployment configuration stay out. If cleanup
+removes referenced bytes during copying, creation fails. Retry and investigate persistent
+missing objects. Only completed copies appear under their UUID. After an interruption, remove
+abandoned `.creating-*` directories only after confirming that no creation is running.
+
+Copy the entire UUID directory off host and repeat verification there with `BACKUP_DIR` pointing
+to its parent. Listing authenticates the encrypted manifest. Verification checks compatibility,
+the outbox key fingerprint, authenticated AES-256-GCM chunks, lengths and SHA-256 checksums
+offline. It never writes to the installation. Rehearse a restore separately.
+
+### Manual offline backup
 
 With local dependencies, stop what writes, so that database and files match:
 
@@ -272,7 +310,7 @@ make up
 
 Copy `backup` to another machine. With your own dependencies, use their tools.
 
-### Restore
+### Restore a manual offline backup
 
 Into empty volumes, with the `.env` of the backup and the images that made it:
 

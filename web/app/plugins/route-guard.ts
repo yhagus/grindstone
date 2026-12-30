@@ -9,6 +9,8 @@ declare module "#app" {
     dashboard?: SessionIdentity;
     /** Whether a page of a project also serves those who reach only a part of it. */
     isOpenToPart?: boolean;
+    /** Whether a page of a project also serves those who may use nothing but its intake. */
+    isOpenToIntake?: boolean;
   }
 }
 

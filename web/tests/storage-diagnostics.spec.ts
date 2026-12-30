@@ -60,7 +60,7 @@ const LANGUAGES = [
     status: "Status",
     usage: "Usage",
     limits: "Limits",
-    workspaces: "Largest workspaces",
+    workspaces: "Workspace usage",
     checked: "Checked 28 Dec 2026, 18:05",
     checkAgain: "Check again",
     checking: "Checking the storage",
@@ -100,7 +100,7 @@ const LANGUAGES = [
     status: "Status",
     usage: "Pemakaian",
     limits: "Batas",
-    workspaces: "Ruang kerja terbesar",
+    workspaces: "Pemakaian per ruang kerja",
     checked: "Diperiksa 28 Des 2026, 18.05",
     checkAgain: "Periksa lagi",
     checking: "Memeriksa penyimpanan",
@@ -173,9 +173,13 @@ for (const text of LANGUAGES) {
       await expect(types).toHaveValue(/text\/plain/);
       // Other specs upload concurrently, so preserve the shared installation defaults.
       await page.getByRole("button", { name: text.save }).click();
-      await expect(page.getByText(text.saved)).toBeVisible();
+      await expect(
+        page.getByRole("status").filter({ hasText: text.saved }).locator("svg"),
+      ).toBeVisible();
       await page.getByRole("button", { name: text.cleanup }).click();
-      await expect(page.getByText(text.queued)).toBeVisible();
+      await expect(
+        page.getByRole("status").filter({ hasText: text.queued }).locator("svg"),
+      ).toBeVisible();
       await page.setViewportSize({ width: 1280, height: 2100 });
       await page.screenshot({
         path: test.info().outputPath("storage-" + text.locale + ".png"),
@@ -275,6 +279,7 @@ test("keeps the numbers when a check gets no answer, until the permission is gon
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "The server could not be reached. Check your connection and try again.",
   );
+  await expect(page.getByRole("main").getByRole("alert").locator("svg")).toBeVisible();
   await expect(usage).toHaveText([...ENGLISH.amounts]);
   await expect(part(page, "Status")).toContainText("Checked 28 Dec 2026, 18:05");
 

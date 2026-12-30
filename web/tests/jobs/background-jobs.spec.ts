@@ -13,6 +13,7 @@ for (const text of [
     signIn: "Sign in",
     jobs: "Background Jobs",
     cancel: "Cancel job",
+    confirmation: "Job cancelled.",
     retry: "Retry job",
     failed: "Failed",
     completed: "Completed",
@@ -27,6 +28,7 @@ for (const text of [
     signIn: "Masuk",
     jobs: "Tugas Latar Belakang",
     cancel: "Batalkan tugas",
+    confirmation: "Tugas dibatalkan.",
     retry: "Coba lagi",
     failed: "Gagal",
     completed: "Selesai",
@@ -56,6 +58,9 @@ for (const text of [
       await expect(page.getByRole("article").filter({ hasText: cancelled })).toContainText(
         text.cancelled,
       );
+      await expect(
+        page.getByRole("status").filter({ hasText: text.confirmation }).locator("svg"),
+      ).toBeVisible();
       const failed = page
         .getByRole("article")
         .filter({ has: page.getByRole("button", { name: text.retry, exact: true }) })

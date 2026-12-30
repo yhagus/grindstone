@@ -525,6 +525,10 @@ test.describe("on a narrow screen", () => {
     const devtools = await page.context().newCDPSession(page);
     await devtools.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } });
 
+    // Both the health summary and the profile contribute to the full scroll height.
+    await expect(page.getByRole("main").getByText("Active consumers")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your profile" })).toContainText(account.email);
+
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const bar = await frequent.boundingBox();
     const main = await page.getByRole("main").boundingBox();
@@ -534,6 +538,7 @@ test.describe("on a narrow screen", () => {
     expect(main.y + main.height).toBeLessThan(bar.y + 1);
     expect(bar.y + bar.height).toBeCloseTo(PHONE.height, 0);
     expect(link.y + link.height).toBeLessThanOrEqual(PHONE.height - 34);
+    await page.screenshot({ path: test.info().outputPath("overview-phone.png") });
   });
 });
 

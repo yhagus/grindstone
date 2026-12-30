@@ -2,7 +2,7 @@
 import type { components } from "~/generated/api";
 import { storageDiagnosticsMessages } from "~/messages/storageDiagnostics";
 
-/** The workspaces that use most of the storage, each with its share of the quota when there is one. */
+/** Workspaces with stored files or pending uploads, each with its share of the quota when there is one. */
 const props = defineProps<{
   workspaces: components["schemas"]["GetDiagnosticsResponseWorkspaceUsage"][];
   quotaBytes?: number;

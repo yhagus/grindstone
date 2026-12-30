@@ -59,8 +59,6 @@ const texts = computed(() => messages.value.status[props.status]);
         }}
       </p>
     </div>
-    <p v-if="failure" role="alert" class="text-sm text-destructive">
-      {{ describeApiError(failure) }}
-    </p>
+    <ActionFeedback :error="failure ? describeApiError(failure) : undefined" />
   </section>
 </template>

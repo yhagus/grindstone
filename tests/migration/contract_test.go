@@ -429,6 +429,10 @@ var (
 	workItemPage    = object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "page": integer, "limit": integer})
 	// A node contains nodes.
 	reportPresentation = oneOf("table", "bar", "line", "pie", "number")
+	dashboardScope     = oneOf("personal", "workspace", "project")
+	dashboardSummary   = object(map[string]shape{"id": id, "name": text, "scope": dashboardScope, "projectId?": id, "canEdit": boolean, "revision": integer})
+	widgetPlacements   = arrayOf(*object(map[string]shape{"widgetId?": id, "reportId?": id, "width": integer}))
+	dashboardWidget    = object(map[string]shape{"id": id, "name": text, "presentation": reportPresentation, "width": integer, "result?": *analyticsResult})
 	reportSummary      = object(map[string]shape{"id": id, "name": text, "presentation": reportPresentation})
 	reportQuery        = object(map[string]shape{"measure": text, "projectId?": id, "cycleId?": id, "from?": text, "to?": text, "timeZone?": text, "filter?": *workItemExpression, "groupBy?": text, "segmentBy?": text})
 	analyticsResult    = object(map[string]shape{"measure": text, "unit": text, "from": text, "to": text, "closed": boolean, "total": decimalNumber, "filterFields": arrayOf(text), "groupFields": arrayOf(text), "groupBy": text, "segmentBy": text,
@@ -1129,13 +1133,18 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "restricted": boolean, "typeIds?": arrayOf(id)})},
 	"ProjectWorkItemService_SelectEstimationScale": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/estimation", status: 200, reply: workItemSettings,
 		request: object(map[string]shape{"updatedAt": instant, "scaleId": text})},
-	"AnalyticsService_RunAnalytics":      {method: "POST", path: "/api/v1/workspaces/{workspaceId}/analytics", status: 200, request: reportQuery, reply: analyticsResult},
-	"AnalyticsService_ListReports":       {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reports", status: 200, reply: object(map[string]shape{"reports": arrayOf(*reportSummary)})},
-	"AnalyticsService_CreateReport":      {method: "POST", path: "/api/v1/workspaces/{workspaceId}/reports", status: 201, request: object(map[string]shape{"name": text, "presentation": reportPresentation, "query": *reportQuery}), reply: reportSummary},
-	"AnalyticsService_GetReport":         {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reports/{reportId}", status: 200, reply: object(map[string]shape{"report": *reportSummary, "query": *reportQuery, "result": *analyticsResult})},
-	"AnalyticsService_DeleteReport":      {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/reports/{reportId}", status: 204},
-	"ProgressService_GetProjectProgress": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/progress", status: 200, reply: itemProgress},
-	"CycleService_ListCycles":            {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles", status: 200, reply: new(arrayOf(*cycleView))},
+	"ReportingDashboardService_CreateDashboard":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/reporting-dashboards", status: 201, request: object(map[string]shape{"name": text, "scope": dashboardScope, "projectId?": id, "widgets": widgetPlacements}), reply: dashboardSummary},
+	"ReportingDashboardService_ListDashboards":   {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reporting-dashboards", status: 200, reply: object(map[string]shape{"dashboards": arrayOf(*dashboardSummary)})},
+	"ReportingDashboardService_GetDashboard":     {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reporting-dashboards/{dashboardId}", status: 200, reply: object(map[string]shape{"dashboard": *dashboardSummary, "widgets": arrayOf(*dashboardWidget)})},
+	"ReportingDashboardService_ReplaceDashboard": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/reporting-dashboards/{dashboardId}", status: 200, request: object(map[string]shape{"name": text, "scope": dashboardScope, "projectId?": id, "widgets": widgetPlacements, "revision": integer}), reply: dashboardSummary},
+	"ReportingDashboardService_DeleteDashboard":  {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/reporting-dashboards/{dashboardId}", status: 204},
+	"AnalyticsService_RunAnalytics":              {method: "POST", path: "/api/v1/workspaces/{workspaceId}/analytics", status: 200, request: reportQuery, reply: analyticsResult},
+	"AnalyticsService_ListReports":               {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reports", status: 200, reply: object(map[string]shape{"reports": arrayOf(*reportSummary)})},
+	"AnalyticsService_CreateReport":              {method: "POST", path: "/api/v1/workspaces/{workspaceId}/reports", status: 201, request: object(map[string]shape{"name": text, "presentation": reportPresentation, "query": *reportQuery}), reply: reportSummary},
+	"AnalyticsService_GetReport":                 {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reports/{reportId}", status: 200, reply: object(map[string]shape{"report": *reportSummary, "query": *reportQuery, "result": *analyticsResult})},
+	"AnalyticsService_DeleteReport":              {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/reports/{reportId}", status: 204},
+	"ProgressService_GetProjectProgress":         {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/progress", status: 200, reply: itemProgress},
+	"CycleService_ListCycles":                    {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles", status: 200, reply: new(arrayOf(*cycleView))},
 	"CycleService_CreateCycle": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles", status: 201, reply: cycleView,
 		request: object(map[string]shape{"name": text, "description?": text, "ownerId?": text, "startDate": text, "endDate": text})},
 	"CycleService_GetCycle": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}", status: 200, reply: cycleView},
@@ -2317,6 +2326,12 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "AnalyticsService_ListReports", request{token: owner, params: workspaceID})
 	reportID := append(slices.Clone(workspaceID), field(t, savedReport, "id"))
 	c.ok(t, "AnalyticsService_GetReport", request{token: owner, params: reportID})
+	dashboard, _ := c.ok(t, "ReportingDashboardService_CreateDashboard", request{token: owner, params: workspaceID, body: `{"name":"Review","scope":"personal","widgets":[{"reportId":"` + reportID[1] + `","width":2}]}`})
+	dashboardID := []string{workspaceID[0], field(t, dashboard, "id")}
+	c.ok(t, "ReportingDashboardService_ListDashboards", request{token: owner, params: workspaceID})
+	c.ok(t, "ReportingDashboardService_GetDashboard", request{token: owner, params: dashboardID})
+	c.ok(t, "ReportingDashboardService_ReplaceDashboard", request{token: owner, params: dashboardID, body: `{"name":"Review","scope":"project","projectId":"` + januaryID[1] + `","widgets":[],"revision":1}`})
+	c.ok(t, "ReportingDashboardService_DeleteDashboard", request{token: owner, params: dashboardID})
 	c.ok(t, "AnalyticsService_DeleteReport", request{token: owner, params: reportID})
 	c.fail(t, "AnalyticsService_RunAnalytics", request{token: owner, params: workspaceID, body: `{"measure":"unknown"}`}, 400, "VALIDATION_FAILED", "measure")
 	c.fail(t, "CycleService_StartCycle", request{token: owner, params: januaryID}, 409, "CYCLE_NOT_PLANNED")

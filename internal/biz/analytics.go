@@ -48,6 +48,7 @@ type AnalyticsRow struct {
 }
 
 type AnalyticsReader interface {
+	dashboardReader
 	SavedReport(ctx context.Context, workspaceID, ownerID, id string) (SavedReport, error)
 	SavedReports(ctx context.Context, workspaceID, ownerID string) ([]SavedReport, error)
 	WorkItemSnapshot

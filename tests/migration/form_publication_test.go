@@ -440,7 +440,8 @@ func testAnonymousFiles(t *testing.T, a identityAdmin) (secrets []string, signed
 	return []string{link, former, draft.DraftToken, foreign}, u.URL
 }
 
-// testAnonymousStorage fills what people without an account can fill of the quota, which is a quarter of a megabyte here.
+// testAnonymousStorage fills what people without an account can fill of the quota, which is a quarter of a megabyte here, and what
+// one form can hold of it before anybody submits.
 func testAnonymousStorage(t *testing.T, a identityAdmin) {
 	s := a.newWorkplace(t, "form-storage", "ROOM")
 	f := s.newForm(t, "Report", "optional")
@@ -449,15 +450,30 @@ func testAnonymousStorage(t *testing.T, a identityAdmin) {
 		return sendPublicForm(t, a.base, link, uuid.NewString(), "Files", `"withAttachments":true`, 200, "").DraftToken
 	}
 	first, second := begin(), begin()
-	uploading(t, a.base, link, first, "half.txt", "text/plain", 262144-9, 200, "")
+	// What nobody submitted takes a quarter of that from one form, so no form keeps the others from files.
+	uploading(t, a.base, link, first, "half.txt", "text/plain", 65536-9, 200, "")
 	uploading(t, a.base, link, second, "more.txt", "text/plain", 10, 409, "ATTACHMENT_QUOTA_EXCEEDED")
-	// Members have the rest.
-	mine, _ := s.sendRequest(t, s.owner, f, "Mine", `"withAttachments":true`, 201, "")
-	apiHTTP(t, a.base, "POST", s.requestPath(mine.ID, "/attachments"), attachmentBody("mine.txt", "text/plain", 500000), s.owner, 201, "")
 	for range 9 {
 		uploading(t, a.base, link, first, "one.txt", "text/plain", 1, 200, "")
 	}
 	uploading(t, a.base, link, first, "eleventh.txt", "text/plain", 1, 409, "ATTACHMENT_LIMIT")
+	other := s.newForm(t, "Other", "optional")
+	otherLink := s.publishForm(t, s.owner, other, 200, "")
+	// Another form has a quarter of the rest. A submission gives that back, and its files count for all forms.
+	for _, size := range []int{49152, 36864, 27648} {
+		key := uuid.NewString()
+		draft := sendPublicForm(t, a.base, otherLink, key, "Files", `"withAttachments":true`, 200, "").DraftToken
+		uploading(t, a.base, otherLink, draft, "over.txt", "text/plain", size+1, 409, "ATTACHMENT_QUOTA_EXCEEDED")
+		u := uploading(t, a.base, otherLink, draft, "full.txt", "text/plain", size, 200, "")
+		u.send(t, strings.Repeat("a", size))
+		confirming(t, a.base, otherLink, draft, u.ID, 200, "")
+		uploading(t, a.base, otherLink, draft, "more.txt", "text/plain", 1, 409, "ATTACHMENT_QUOTA_EXCEEDED")
+		finishing(t, a.base, otherLink, draft, key, 200, "")
+	}
+	s.withdrawForm(t, s.owner, other, 200, "")
+	// Members have the rest.
+	mine, _ := s.sendRequest(t, s.owner, f, "Mine", `"withAttachments":true`, 201, "")
+	apiHTTP(t, a.base, "POST", s.requestPath(mine.ID, "/attachments"), attachmentBody("mine.txt", "text/plain", 500000), s.owner, 201, "")
 	s.withdrawForm(t, s.owner, f, 200, "")
 }
 

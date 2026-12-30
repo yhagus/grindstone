@@ -517,11 +517,16 @@ stays down, add the address it scrapes from to METRICS_ALLOWED_NETWORKS.
 
 ## Audit records
 
+An Administrator with `audit:export` can [download the installation audit history](file-exports.md#installation-audit).
+Look for `audit.export`, `work_item.export` and `report.export` for file requests.
+Successful requests record the format and export ID. Schedule changes use
+`report.schedule`, `report.schedule_update` and `report.schedule_delete`.
+The audit details omit filter values, report results and download links.
+
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, timesheet exportpage template, shared saved view, automation rule, relationship kind, label, custom field, workflow, Trash, admission settings and public sharing change are recorded with their outcome. Each event is a log
-line with the message `audit` and a row in `audit_events` (a collection in
-MongoDB) holding the action (such as `auth.login` or `role.update`), the
+role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, timesheet export, saved report, reporting dashboard, page template, shared saved view, automation rule, relationship kind, label, custom field, workflow, Trash, admission settings and public sharing change are recorded with their outcome. Each event is a log
+line with the message `audit` and a row in `audit_events` holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
 ID and trace ID. Details carry only safe values such as permission names or
 changed field names and approved domains, never passwords, tokens or links. Changes of

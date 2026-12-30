@@ -280,7 +280,7 @@ test("drops an answer about the first workspace that arrives after the switch", 
   await addMember(request, atlas, owner, member);
   await page.goto(`/${atlas.slug}`);
   await submitSignInForm(page, member);
-  const atlasMembersUrl = `${apiUrl}/api/v1/workspaces/${atlas.id}/members?page=1`;
+  const atlasMembersUrl = `${apiUrl}/api/v1/workspaces/${atlas.id}/members?page=1&limit=20`;
   const held = await holdAnswer(page, atlasMembersUrl);
   await page.getByRole("link", { name: "Members" }).click();
   await held.answered;

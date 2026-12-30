@@ -35,6 +35,18 @@ const {
   reload: reloadAssignments,
 } = useWorkspaceAssignments(() => props.workspace, wholeWorkspace);
 const titleId = useId();
+const route = useRoute();
+const memberPage = ref(1);
+const pageSize = 20;
+watch(
+  () => [route.query.member, route.query.position],
+  ([member, position]) => {
+    const index = Number(position);
+    memberPage.value =
+      member && Number.isSafeInteger(index) && index > 0 ? Math.ceil(index / pageSize) : 1;
+  },
+  { immediate: true },
+);
 const listKey = `workspace:${props.workspace.id}:members`;
 
 /** How the last action on a member ended, unless its row explains that. */
@@ -55,8 +67,14 @@ watch(
 );
 
 function load(page: number) {
-  const params = { path: { workspaceId: props.workspace.id }, query: { page } };
+  const params = { path: { workspaceId: props.workspace.id }, query: { page, limit: pageSize } };
   return unwrap($api.GET("/api/v1/workspaces/{workspaceId}/members", { params }));
+}
+
+function scrollToMember(element: unknown, member: Member): void {
+  if (element instanceof HTMLElement && member.id === route.query.member) {
+    element.scrollIntoView({ block: "nearest" });
+  }
 }
 
 function rolesOf({ user }: Member) {
@@ -130,13 +148,18 @@ async function showOutcome(kind: Outcome, email: string): Promise<void> {
       :error="assignmentsFailure"
       @retry="reloadAssignments"
     />
-    <PagedList :name="listKey" :load="load" :empty="messages.list.empty">
+    <PagedList v-model:page="memberPage" :name="listKey" :load="load" :empty="messages.list.empty">
       <template #summary="{ total }">
         <p class="text-sm text-muted-foreground">{{ messages.list.count(total) }}</p>
         <p v-if="isOwner && total === 1" class="text-sm">{{ messages.transfer.onlyMember }}</p>
       </template>
       <template #default="{ item: member, reload }">
-        <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+        <div
+          class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1"
+          :class="{ 'rounded-md bg-theme-subtle p-2': member.id === route.query.member }"
+          :aria-current="member.id === route.query.member ? 'true' : undefined"
+          :ref="(element) => scrollToMember(element, member)"
+        >
           <UserCell :user="member.user" />
           <p v-if="member.isOwner" class="rounded-md bg-secondary px-2 py-1 text-xs font-medium">
             {{ messages.list.owner }}

@@ -32,7 +32,13 @@ function load(page: number) {
       type="button"
       :aria-expanded="isExpanded"
       :aria-controls="listId"
-      :class="buttonVariants({ variant: 'outline', size: 'sm', class: 'touch-target max-w-full' })"
+      :class="
+        buttonVariants({
+          variant: 'outline',
+          size: 'sm',
+          class: 'touch-target max-w-full duration-0',
+        })
+      "
       @click="isExpanded = !isExpanded"
     >
       <span v-if="openWorkspace" class="max-w-48 truncate">

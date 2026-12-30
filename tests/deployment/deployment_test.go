@@ -197,8 +197,12 @@ SEED_ADMIN_PASSWORD=operator-admin-pw
 		dir := t.TempDir()
 		run(t, ".", nil, "docker", "cp", d.inspect(t, "api", "{{.Id}}")+":/app/.", dir)
 		if files := strings.Fields(run(t, dir, nil, "ls")); !slices.Equal(files, []string{
-			"configs", "healthcheck", "migrate", "migrations", "queue", "seed", "server", "setup", "storage"}) {
+			"configs", "healthcheck", "licenses", "migrate", "migrations", "queue", "seed", "server", "setup", "storage"}) {
 			t.Errorf("the backend image holds %v", files)
+		}
+		if files := strings.Fields(run(t, dir, nil, "ls", "licenses")); !slices.Equal(files, []string{
+			"DejaVuSans.LICENSE.txt", "LICENSE-DejaVu", "Unifont.LICENSE.txt"}) {
+			t.Errorf("the image has these PDF font licenses: %v", files)
 		}
 		for _, fixture := range []string{"EVENT_FIXTURE", "signed-transfer-fixture"} {
 			if err := exec.CommandContext(t.Context(), "grep", "-rq", fixture, dir).Run(); err == nil {

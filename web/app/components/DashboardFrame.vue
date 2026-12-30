@@ -95,7 +95,7 @@ const isCovered = computed(() => presentation.value === "modal" || presentation.
           v-if="isOpen"
           variant="outline"
           size="sm"
-          class="touch-target rounded-full border-0 text-muted-foreground shadow-rest xl:absolute xl:left-1/2 xl:w-[24vw] xl:-translate-x-1/2 xl:justify-start"
+          class="touch-target rounded-full border-0 text-muted-foreground shadow-rest duration-0 xl:absolute xl:left-1/2 xl:w-[24vw] xl:-translate-x-1/2 xl:justify-start"
           aria-haspopup="dialog"
           @click="showDialog('commands')"
         >

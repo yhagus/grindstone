@@ -53,6 +53,8 @@ func renderXLSX(ctx context.Context, l layout) (_ []byte, err error) {
 			for i, c := range row {
 				if c.isHours {
 					values[i] = excelize.Cell{StyleID: number, Value: c.hours()}
+				} else if c.number != nil {
+					values[i] = *c.number
 				} else {
 					values[i] = c.text
 				}

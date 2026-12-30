@@ -53,8 +53,10 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `OUTBOX_DISPATCH_INTERVAL` | `1s` | How often pending events are handed to Redis, 1s–1h |
 | `TRASH_CLEANUP_INTERVAL` | `1h` | How often expired deletions are looked for, 1s–24h |
 | `REMINDER_DISPATCH_INTERVAL` | `1s` | How often [reminders](api.md#reminders) that are due and [intake requests](api.md#triage) whose snooze is over are looked for, 1s–1h |
-| `RECURRENCE_DISPATCH_INTERVAL` | `1s` | How often [recurring work items](api.md#recurring-work-items) that are due are looked for, 1s–1h |
+| `RECURRENCE_DISPATCH_INTERVAL` | `1s` | How often workers look for [recurring work items](api.md#recurring-work-items) and [reports](file-exports.md#reports-and-schedules) that are due, 1s–1h |
 | `NOTIFICATION_INTERVAL` | `1m` | How often [due dates](api.md#approaching-due-dates) and [digests](api.md#notification-settings) are looked for, 1s–1h |
+| `EXPORT_TTL` | `7d` | Retention of [work item, report and audit files](file-exports.md) from the time of the request |
+| `EXPORT_MAX_ROWS` | `20000` | Maximum rows in a work item or audit file, report summary or report details, 1–100000 |
 | `TIMESHEET_EXPORT_TTL` | `7d` | How long the file of a [timesheet](api.md#timesheets) stays |
 | `TIMESHEET_MAX_ROWS` | `20000` | Rows of the largest [timesheet](api.md#timesheets), 1–100000. A worker generates one file at a time, and a PDF of 20000 rows takes some 200 MB of memory |
 | `PAGE_MAX_SIZE_KB` | `2048` | What the document of one [page](api.md#writing-on-pages) can hold, 16–16384 |
@@ -115,7 +117,7 @@ images with Docker Compose. This section is for another way to run them.
 
 `make image` builds a distroless image (override the tag with `IMAGE=`)
 holding every command below `cmd/` and `configs/`, and in `/app/licenses` the
-license of the fonts that the server embeds. It
+licenses for the DejaVu and Unifont fonts in page, timesheet and report PDFs. It
 runs as a non-root user with `APP_ENV=production`, so it refuses to start
 with missing secrets, placeholders or development defaults, and ignores
 `.env`. Supply settings through the environment, for example
@@ -390,7 +392,7 @@ With the storage keys set, a worker looks every `STORAGE_CLEANUP_INTERVAL` for w
 | An upload that nobody confirmed, with its reservation | Six minutes after the reservation ended, when no upload link works any more | Free since the reservation ended |
 | An [intake request](api.md#intake) that its author, with or [without an account](api.md#public-intake-forms), did not submit | 24 hours after it was made. Its files follow in the next round | Free once the bytes are gone |
 | A confirmed file that no work item, page, page template or intake request has any more, not even in the Trash | In the next round after the purge | Free once the bytes are gone |
-| The file of a [timesheet export](api.md#timesheets) that expired | In the next round | It took none |
+| An expired [timesheet](api.md#timesheets), [report, work item or audit file](file-exports.md) | In the next round | It took none |
 | An object below `exports/` that no record names, such as the file of somebody who left | It is older than 90 seconds | It took none |
 | An object below `uploads/` or `files/` that no record names, such as the rest of a confirmation that crashed | It is older than `STORAGE_UPLOAD_EXPIRY` and than twice `REQUEST_TIMEOUT` | It took none |
 
@@ -515,11 +517,16 @@ stays down, add the address it scrapes from to METRICS_ALLOWED_NETWORKS.
 
 ## Audit records
 
+An Administrator with `audit:export` can [download the installation audit history](file-exports.md#installation-audit).
+Look for `audit.export`, `work_item.export` and `report.export` for file requests.
+Successful requests record the format and export ID. Schedule changes use
+`report.schedule`, `report.schedule_update` and `report.schedule_delete`.
+The audit details omit filter values, report results and download links.
+
 Logins, refreshes and refresh-token reuse, identity choices, denied access, session
 revocations, password changes, reset requests and resets, and every
-role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, timesheet exportpage template, shared saved view, automation rule, relationship kind, label, custom field, workflow, Trash, admission settings and public sharing change are recorded with their outcome. Each event is a log
-line with the message `audit` and a row in `audit_events` (a collection in
-MongoDB) holding the action (such as `auth.login` or `role.update`), the
+role, user, invitation, workspace, workspace membership, project, folder, list, page, status category, work item type, priority, estimation scale, cycle, module, work item template, recurring work item, timesheet export, saved report, reporting dashboard, page template, shared saved view, automation rule, relationship kind, label, custom field, workflow, Trash, admission settings and public sharing change are recorded with their outcome. Each event is a log
+line with the message `audit` and a row in `audit_events` holding the action (such as `auth.login` or `role.update`), the
 outcome and failure code, the actor, session, target, client IP, request
 ID and trace ID. Details carry only safe values such as permission names or
 changed field names and approved domains, never passwords, tokens or links. Changes of

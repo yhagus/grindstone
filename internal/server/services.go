@@ -34,6 +34,7 @@ type Services struct {
 	Comments           *service.CommentService
 	TimeEntries        *service.TimeEntryService
 	Timesheets         *service.TimesheetService
+	FileExports        *service.FileExportService
 	PageComments       *service.PageCommentService
 	Inbox              *service.InboxService
 	Reminders          *service.ReminderService
@@ -43,12 +44,14 @@ type Services struct {
 	WorkItemMoves      *service.WorkItemMoveService
 	WorkItemDrafts     *service.WorkItemDraftService
 	SavedViews         *service.SavedViewService
+	Search             *service.SearchService
 	Automations        *service.AutomationService
 	Approvals          *service.ApprovalService
 	WorkItemTemplates  *service.WorkItemTemplateService
 	RecurringWorkItems *service.RecurringWorkItemService
 	RelationshipKinds  *service.RelationshipKindService
 	EstimationScales   *service.EstimationScaleService
+	Analytics          *service.AnalyticsService
 	Progress           *service.ProgressService
 	Cycles             *service.CycleService
 	Modules            *service.ModuleService

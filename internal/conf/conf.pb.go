@@ -80,6 +80,9 @@ type Config struct {
 	CorsOrigins []string  `protobuf:"bytes,40,rep,name=cors_origins,json=corsOrigins,proto3" json:"cors_origins,omitempty"`
 	TrustProxy  bool      `protobuf:"varint,41,opt,name=trust_proxy,json=trustProxy,proto3" json:"trust_proxy,omitempty"`
 	Throttle    *Throttle `protobuf:"bytes,42,opt,name=throttle,proto3" json:"throttle,omitempty"`
+	// Retention and row limit for queued work item and audit files.
+	ExportSeconds int32 `protobuf:"varint,43,opt,name=export_seconds,json=exportSeconds,proto3" json:"export_seconds,omitempty"`
+	ExportMaxRows int32 `protobuf:"varint,44,opt,name=export_max_rows,json=exportMaxRows,proto3" json:"export_max_rows,omitempty"`
 	// Observability. Numbered from 50 to leave room for other settings.
 	OtlpEndpoint           string   `protobuf:"bytes,50,opt,name=otlp_endpoint,json=otlpEndpoint,proto3" json:"otlp_endpoint,omitempty"` // Empty disables trace export.
 	MetricsEnabled         bool     `protobuf:"varint,51,opt,name=metrics_enabled,json=metricsEnabled,proto3" json:"metrics_enabled,omitempty"`
@@ -458,6 +461,20 @@ func (x *Config) GetThrottle() *Throttle {
 	return nil
 }
 
+func (x *Config) GetExportSeconds() int32 {
+	if x != nil {
+		return x.ExportSeconds
+	}
+	return 0
+}
+
+func (x *Config) GetExportMaxRows() int32 {
+	if x != nil {
+		return x.ExportMaxRows
+	}
+	return 0
+}
+
 func (x *Config) GetOtlpEndpoint() string {
 	if x != nil {
 		return x.OtlpEndpoint
@@ -829,7 +846,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\x85\x1a\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\xd4\x1a\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -879,7 +896,9 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"\fcors_origins\x18( \x03(\tR\vcorsOrigins\x12\x1f\n" +
 	"\vtrust_proxy\x18) \x01(\bR\n" +
 	"trustProxy\x12*\n" +
-	"\bthrottle\x18* \x01(\v2\x0e.conf.ThrottleR\bthrottle\x12#\n" +
+	"\bthrottle\x18* \x01(\v2\x0e.conf.ThrottleR\bthrottle\x12%\n" +
+	"\x0eexport_seconds\x18+ \x01(\x05R\rexportSeconds\x12&\n" +
+	"\x0fexport_max_rows\x18, \x01(\x05R\rexportMaxRows\x12#\n" +
 	"\rotlp_endpoint\x182 \x01(\tR\fotlpEndpoint\x12'\n" +
 	"\x0fmetrics_enabled\x183 \x01(\bR\x0emetricsEnabled\x12#\n" +
 	"\rmetrics_token\x184 \x01(\tR\fmetricsToken\x128\n" +

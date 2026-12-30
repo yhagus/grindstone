@@ -57,6 +57,10 @@
       "description": "StorageService tells Administrators how the object storage of the installation is doing."
     },
     {
+      "name": "AnalyticsService",
+      "description": "AnalyticsService evaluates a report for the caller in a single read snapshot."
+    },
+    {
       "name": "CustomFieldService",
       "description": "CustomFieldService shows and changes the custom fields that a workspace defines."
     },
@@ -111,6 +115,10 @@
     {
       "name": "CycleService",
       "description": "CycleService plans the work of a project in periods."
+    },
+    {
+      "name": "FileExportService",
+      "description": "FileExportService prepares private files for the person who asks."
     },
     {
       "name": "ReminderService",
@@ -197,12 +205,20 @@
       "description": "RelationshipService links the work items of a workspace."
     },
     {
+      "name": "ReportingDashboardService",
+      "description": "A reporting dashboard shares a layout. Each reader gets their own results."
+    },
+    {
       "name": "WorkItemDisplayService",
       "description": "WorkItemDisplayService keeps how each member likes to see the work items of a workspace."
     },
     {
       "name": "SavedViewService",
       "description": "SavedViewService keeps the tabs over the work items of a workspace, a project, a folder or a\nlist, and those of My Work. A tab holds how to find and show work items, and never the work items themselves."
+    },
+    {
+      "name": "SearchService",
+      "description": "SearchService finds what the caller can open in one workspace."
     },
     {
       "name": "StatusCategoryService",
@@ -286,6 +302,92 @@
         ],
         "tags": [
           "WorkspaceService"
+        ]
+      }
+    },
+    "/api/v1/audit-exports": {
+      "get": {
+        "description": "Lists the operator's unexpired installation audit exports. Requires audit:export.",
+        "operationId": "FileExportService_ListAuditExports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListFileExportsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "tags": [
+          "FileExportService"
+        ]
+      },
+      "post": {
+        "description": "Queues installation audit events, newest first, optionally between inclusive UTC dates. Requires audit:export.",
+        "operationId": "FileExportService_CreateAuditExport",
+        "responses": {
+          "201": {
+            "description": "The export was accepted.",
+            "schema": {
+              "$ref": "#/definitions/v1FileExportView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateAuditExportRequest"
+            }
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
+    "/api/v1/audit-exports/{exportId}/download-link": {
+      "post": {
+        "description": "Rechecks audit:export and signs a private link to a file of the caller for 60 seconds.",
+        "operationId": "FileExportService_CreateAuditDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "exportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
         ]
       }
     },
@@ -2145,6 +2247,46 @@
         ],
         "tags": [
           "WorkspaceService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/analytics": {
+      "post": {
+        "description": "Calculates count, flow or team measures, or a delivery measure for a started cycle. Only delivery measures take cycleId and require projectId. The dates are inclusive in the viewer's time zone, up to 366 days. Each point comes with the work items behind it. Closed cycles use the effects at closure. Only records and filter, grouping and segment fields visible to the caller count.",
+        "operationId": "AnalyticsService_RunAnalytics",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AnalyticsResult"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AnalyticsServiceRunAnalyticsBody"
+            }
+          }
+        ],
+        "tags": [
+          "AnalyticsService"
         ]
       }
     },
@@ -11252,6 +11394,593 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/report-exports": {
+      "get": {
+        "description": "Lists your unexpired report exports, newest first. Requires work_item.export in the workspace.",
+        "operationId": "FileExportService_ListReportExports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListFileExportsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      },
+      "post": {
+        "description": "Queues your saved report (reportId) or an accessible widget (dashboardId and widgetId). Requires work_item.export. Evaluates current viewer permissions at generation.",
+        "operationId": "FileExportService_CreateReportExport",
+        "responses": {
+          "201": {
+            "description": "The report was accepted.",
+            "schema": {
+              "$ref": "#/definitions/v1FileExportView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileExportServiceCreateReportExportBody"
+            }
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/report-exports/{exportId}/download-link": {
+      "post": {
+        "description": "Rechecks work_item.export, source access and the result before issuing a private 60-second link. Returns 409 EXPORT_OUTDATED if the file no longer matches.",
+        "operationId": "FileExportService_CreateReportDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "exportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/report-schedules": {
+      "get": {
+        "description": "Lists your personal schedules in this workspace.",
+        "operationId": "FileExportService_ListReportSchedules",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListReportSchedulesResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      },
+      "post": {
+        "description": "Schedules your saved report (reportId) or an accessible widget (dashboardId and widgetId). Requires work_item.export. Weekly needs a weekday. Your preferred time zone wins over the device timeZone.",
+        "operationId": "FileExportService_CreateReportSchedule",
+        "responses": {
+          "201": {
+            "description": "The schedule was created.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportScheduleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileExportServiceCreateReportScheduleBody"
+            }
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/report-schedules/{scheduleId}": {
+      "delete": {
+        "description": "Stops future runs. Files already requested stay in your history.",
+        "operationId": "FileExportService_DeleteReportSchedule",
+        "responses": {
+          "204": {
+            "description": "The schedule was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      },
+      "patch": {
+        "description": "Pauses or resumes your schedule. A resumed schedule starts at the next occurrence.",
+        "operationId": "FileExportService_UpdateReportSchedule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportScheduleView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileExportServiceUpdateReportScheduleBody"
+            }
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reporting-dashboards": {
+      "get": {
+        "operationId": "ReportingDashboardService_ListDashboards",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListDashboardsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ReportingDashboardService"
+        ]
+      },
+      "post": {
+        "description": "Creates a personal, workspace or project dashboard. Project sharing needs projectId and access to the project. Each widget copies a personal saved report by reportId. Its width is one or two columns.",
+        "operationId": "ReportingDashboardService_CreateDashboard",
+        "responses": {
+          "201": {
+            "description": "The dashboard was created.",
+            "schema": {
+              "$ref": "#/definitions/v1DashboardSummary"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ReportingDashboardServiceCreateDashboardBody"
+            }
+          }
+        ],
+        "tags": [
+          "ReportingDashboardService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reporting-dashboards/{dashboardId}": {
+      "get": {
+        "description": "Recalculates each widget with the reader's current access. A widget without a usable source omits result. Private dashboards and projects outside the reader's reach return 404.",
+        "operationId": "ReportingDashboardService_GetDashboard",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DashboardView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "dashboardId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ReportingDashboardService"
+        ]
+      },
+      "delete": {
+        "operationId": "ReportingDashboardService_DeleteDashboard",
+        "responses": {
+          "204": {
+            "description": "The dashboard was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "dashboardId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "ReportingDashboardService"
+        ]
+      },
+      "put": {
+        "description": "The owner replaces the audience and ordered layout. Keep a widget by widgetId, add by reportId or omit to remove. An older revision returns 409 DASHBOARD_CHANGED.",
+        "operationId": "ReportingDashboardService_ReplaceDashboard",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DashboardSummary"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "dashboardId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ReportingDashboardServiceReplaceDashboardBody"
+            }
+          }
+        ],
+        "tags": [
+          "ReportingDashboardService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reports": {
+      "get": {
+        "operationId": "AnalyticsService_ListReports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListReportsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AnalyticsService"
+        ]
+      },
+      "post": {
+        "description": "Saves a personal definition after checking the requested fields.",
+        "operationId": "AnalyticsService_CreateReport",
+        "responses": {
+          "201": {
+            "description": "The report was saved.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportSummary"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AnalyticsServiceCreateReportBody"
+            }
+          }
+        ],
+        "tags": [
+          "AnalyticsService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reports/{reportId}": {
+      "get": {
+        "description": "Checks access again and evaluates a personal report. A hidden field returns a validation error without the definition or results.",
+        "operationId": "AnalyticsService_GetReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ReportView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AnalyticsService"
+        ]
+      },
+      "delete": {
+        "operationId": "AnalyticsService_DeleteReport",
+        "responses": {
+          "204": {
+            "description": "The report was deleted."
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "AnalyticsService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/roles": {
       "get": {
         "description": "Lists the roles of a workspace by name. Needs workspace.manage_roles or membership.invite in the whole workspace, or membership.assign_roles in any scope of it.",
@@ -11609,6 +12338,46 @@
         ],
         "tags": [
           "WorkspaceRoleService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/search": {
+      "post": {
+        "summary": "SearchWorkspace matches an exact key, including a former one, or a phrase\nwhose last word may still be incomplete. Returns up to 30 matches.",
+        "operationId": "SearchService_SearchWorkspace",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SearchWorkspaceResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/SearchServiceSearchWorkspaceBody"
+            }
+          }
+        ],
+        "tags": [
+          "SearchService"
         ]
       }
     },
@@ -12736,6 +13505,115 @@
         ],
         "tags": [
           "WorkItemService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-exports": {
+      "get": {
+        "description": "Lists the caller's unexpired work item exports, newest first. Requires work_item.export in the workspace.",
+        "operationId": "FileExportService_ListWorkItemExports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListFileExportsResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      },
+      "post": {
+        "description": "Queues a private file of visible work items. Requires work_item.export. The worker uses current record and field access.",
+        "operationId": "FileExportService_CreateWorkItemExport",
+        "responses": {
+          "201": {
+            "description": "The export was accepted.",
+            "schema": {
+              "$ref": "#/definitions/v1FileExportView"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileExportServiceCreateWorkItemExportBody"
+            }
+          }
+        ],
+        "tags": [
+          "FileExportService"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-item-exports/{exportId}/download-link": {
+      "post": {
+        "description": "Rechecks work_item.export and access to the contents, then signs a private link for 60 seconds. Returns 409 EXPORT_OUTDATED after loss of visibility.",
+        "operationId": "FileExportService_CreateWorkItemDownloadLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AttachmentDownload"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "exportId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "tags": [
+          "FileExportService"
         ]
       }
     },
@@ -17380,6 +18258,106 @@
     }
   },
   "definitions": {
+    "AnalyticsResultPoint": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        },
+        "group": {
+          "type": "string"
+        },
+        "groupKey": {
+          "type": "string"
+        },
+        "breakdown": {
+          "type": "string"
+        },
+        "breakdownKey": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "segment",
+        "value",
+        "group",
+        "groupKey",
+        "breakdown",
+        "breakdownKey"
+      ]
+    },
+    "AnalyticsServiceCreateReportBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "presentation": {
+          "type": "string",
+          "enum": [
+            "table",
+            "bar",
+            "line",
+            "pie",
+            "number"
+          ]
+        },
+        "query": {
+          "$ref": "#/definitions/v1ReportQuery"
+        }
+      },
+      "required": [
+        "name",
+        "presentation",
+        "query"
+      ]
+    },
+    "AnalyticsServiceRunAnalyticsBody": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "cycleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "from": {
+          "type": "string",
+          "description": "Inclusive dates in the viewer's time zone."
+        },
+        "to": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression"
+        },
+        "groupBy": {
+          "type": "string"
+        },
+        "segmentBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "measure"
+      ]
+    },
     "ApprovalPolicyMaterialField": {
       "type": "object",
       "properties": {
@@ -18580,6 +19558,7 @@
             "time_entry.edit_others",
             "recurring_work_item.manage",
             "timesheet.export",
+            "work_item.export",
             "attachment.create",
             "approval.request",
             "work_item.view",
@@ -18741,6 +19720,162 @@
         "isEnabled",
         "isRequired",
         "defaultValue"
+      ]
+    },
+    "FileExportServiceCreateReportExportBody": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "pdf"
+          ]
+        },
+        "reportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dashboardId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgetId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "format"
+      ]
+    },
+    "FileExportServiceCreateReportScheduleBody": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "pdf"
+          ]
+        },
+        "reportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dashboardId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "frequency": {
+          "type": "string",
+          "enum": [
+            "daily",
+            "weekly"
+          ]
+        },
+        "weekday": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday"
+          ]
+        },
+        "timeOfDay": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "frequency",
+        "timeOfDay"
+      ]
+    },
+    "FileExportServiceCreateWorkItemExportBody": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "json"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The selection and order of QueryWorkItems, across all pages."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "listId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "query": {
+          "type": "string"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression"
+        },
+        "sorts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/QueryWorkItemsRequestSort"
+          }
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "myWork": {
+          "type": "string",
+          "enum": [
+            "today",
+            "overdue",
+            "upcoming",
+            "no_due_date",
+            "created",
+            "subscribed",
+            "delegated",
+            "completed"
+          ],
+          "description": "A group of the personal work of the caller: assigned to them, open and due today, before or after it, or without a due date. Or open and created by them, followed by them, or assigned by them to somebody else. Or assigned to them and completed or cancelled."
+        }
+      },
+      "required": [
+        "format"
+      ]
+    },
+    "FileExportServiceUpdateReportScheduleBody": {
+      "type": "object",
+      "properties": {
+        "paused": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "paused"
       ]
     },
     "GetDiagnosticsResponseFiles": {
@@ -21504,6 +22639,75 @@
         "title"
       ]
     },
+    "ReportingDashboardServiceCreateDashboardBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "workspace",
+            "project"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WidgetPlacement"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "scope",
+        "widgets"
+      ]
+    },
+    "ReportingDashboardServiceReplaceDashboardBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "workspace",
+            "project"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1WidgetPlacement"
+          }
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "name",
+        "scope",
+        "widgets",
+        "revision"
+      ]
+    },
     "RoleServiceUpdateRoleBody": {
       "type": "object",
       "properties": {
@@ -21751,6 +22955,22 @@
       "required": [
         "updatedAt"
       ]
+    },
+    "SearchServiceSearchWorkspaceBody": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "recentIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "With an empty query, recheck these results and return the ones still\nvisible in the given order. No terms or excerpts need to be kept."
+        }
+      }
     },
     "SourcePagePassage": {
       "type": "object",
@@ -22122,26 +23342,6 @@
         "time"
       ]
     },
-    "TimesheetRow": {
-      "type": "object",
-      "properties": {
-        "person": {
-          "$ref": "#/definitions/v1WorkItemViewPerson",
-          "description": "Absent for deleted accounts, which share a row in each project."
-        },
-        "project": {
-          "$ref": "#/definitions/v1TimesheetProject"
-        },
-        "time": {
-          "$ref": "#/definitions/v1WorkedTime"
-        }
-      },
-      "description": "Row is the time of one person in one project.",
-      "required": [
-        "project",
-        "time"
-      ]
-    },
     "TimesheetServiceCreateTimesheetExportBody": {
       "type": "object",
       "properties": {
@@ -22368,6 +23568,7 @@
               "time_entry.edit_others",
               "recurring_work_item.manage",
               "timesheet.export",
+              "work_item.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -22547,6 +23748,7 @@
               "time_entry.edit_others",
               "recurring_work_item.manage",
               "timesheet.export",
+              "work_item.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -24521,6 +25723,139 @@
         "localSignInEnabled"
       ]
     },
+    "v1AnalyticsResult": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "total": {
+          "type": "number",
+          "format": "double"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/AnalyticsResultPoint"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AnalyticsResultRow"
+          }
+        },
+        "filterFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Field keys available for this selection under the caller's current grants."
+        },
+        "groupFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "groupBy": {
+          "type": "string"
+        },
+        "segmentBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "measure",
+        "unit",
+        "from",
+        "to",
+        "closed",
+        "total",
+        "points",
+        "rows",
+        "filterFields",
+        "groupFields",
+        "groupBy",
+        "segmentBy"
+      ]
+    },
+    "v1AnalyticsResultRow": {
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        },
+        "at": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "carried": {
+          "type": "boolean"
+        },
+        "group": {
+          "type": "string"
+        },
+        "groupKey": {
+          "type": "string"
+        },
+        "breakdown": {
+          "type": "string"
+        },
+        "breakdownKey": {
+          "type": "string"
+        }
+      },
+      "description": "The label, segment and both dimension keys identify the corresponding point.",
+      "required": [
+        "itemId",
+        "key",
+        "title",
+        "label",
+        "segment",
+        "value",
+        "at",
+        "effect",
+        "carried",
+        "group",
+        "groupKey",
+        "breakdown",
+        "breakdownKey"
+      ]
+    },
     "v1ApprovalPolicy": {
       "type": "object",
       "properties": {
@@ -25681,6 +27016,28 @@
         "name"
       ]
     },
+    "v1CreateAuditExportRequest": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "json"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "description": "Inclusive UTC calendar dates. Omit either endpoint to leave it open."
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "format"
+      ]
+    },
     "v1CreatePublicIntakeUploadRequest": {
       "type": "object",
       "properties": {
@@ -26295,6 +27652,99 @@
         "updatedAt"
       ]
     },
+    "v1DashboardSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "workspace",
+            "project"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "canEdit": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "scope",
+        "canEdit",
+        "revision"
+      ]
+    },
+    "v1DashboardView": {
+      "type": "object",
+      "properties": {
+        "dashboard": {
+          "$ref": "#/definitions/v1DashboardSummary"
+        },
+        "widgets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DashboardWidget"
+          }
+        }
+      },
+      "required": [
+        "dashboard",
+        "widgets"
+      ]
+    },
+    "v1DashboardWidget": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "presentation": {
+          "type": "string",
+          "enum": [
+            "table",
+            "bar",
+            "line",
+            "pie",
+            "number"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "result": {
+          "$ref": "#/definitions/v1AnalyticsResult",
+          "description": "Absent when a required field or the source is unavailable to the reader."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "presentation",
+        "width"
+      ]
+    },
     "v1EffectivePermissionsView": {
       "type": "object",
       "properties": {
@@ -26668,6 +28118,79 @@
       "required": [
         "revision",
         "fields"
+      ]
+    },
+    "v1FileExportView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "json",
+            "pdf"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "ready",
+            "failed"
+          ]
+        },
+        "failure": {
+          "type": "string",
+          "enum": [
+            "TOO_LARGE",
+            "ACCESS_LOST",
+            "GENERATION_FAILED"
+          ]
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dashboardId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "scheduleId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id",
+        "format",
+        "state",
+        "createdAt",
+        "expiresAt"
       ]
     },
     "v1FinishPublicIntakeRequestRequest": {
@@ -27890,6 +29413,28 @@
         "limit"
       ]
     },
+    "v1ListDashboardsResponse": {
+      "type": "object",
+      "properties": {
+        "dashboards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DashboardSummary"
+          }
+        }
+      },
+      "required": [
+        "dashboards"
+      ]
+    },
+    "v1ListFileExportsResponse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/definitions/v1FileExportView"
+      }
+    },
     "v1ListInboxEntriesResponse": {
       "type": "object",
       "properties": {
@@ -28249,7 +29794,8 @@
           "invitations:revoke",
           "workspaces:read",
           "workspaces:create",
-          "storage:read"
+          "storage:read",
+          "audit:export"
         ]
       }
     },
@@ -28395,6 +29941,36 @@
       },
       "required": [
         "items"
+      ]
+    },
+    "v1ListReportSchedulesResponse": {
+      "type": "object",
+      "properties": {
+        "schedules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportScheduleView"
+          }
+        }
+      },
+      "required": [
+        "schedules"
+      ]
+    },
+    "v1ListReportsResponse": {
+      "type": "object",
+      "properties": {
+        "reports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ReportSummary"
+          }
+        }
+      },
+      "required": [
+        "reports"
       ]
     },
     "v1ListRolesResponse": {
@@ -29337,6 +30913,7 @@
               "time_entry.edit_others",
               "recurring_work_item.manage",
               "timesheet.export",
+              "work_item.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -30353,7 +31930,8 @@
           "invitations:revoke",
           "workspaces:read",
           "workspaces:create",
-          "storage:read"
+          "storage:read",
+          "audit:export"
         ]
       }
     },
@@ -30577,6 +32155,7 @@
               "time_entry.edit_others",
               "recurring_work_item.manage",
               "timesheet.export",
+              "work_item.export",
               "attachment.create",
               "approval.request",
               "work_item.view",
@@ -31685,6 +33264,159 @@
       },
       "description": "ReminderTarget names what a reminder is about. Without any member it is about nothing."
     },
+    "v1ReportQuery": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "cycleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "from": {
+          "type": "string",
+          "description": "Inclusive dates in the viewer's time zone."
+        },
+        "to": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "filter": {
+          "$ref": "#/definitions/v1WorkItemExpression"
+        },
+        "groupBy": {
+          "type": "string"
+        },
+        "segmentBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "measure"
+      ]
+    },
+    "v1ReportScheduleView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx",
+            "pdf"
+          ]
+        },
+        "reportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dashboardId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "widgetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "frequency": {
+          "type": "string",
+          "enum": [
+            "daily",
+            "weekly"
+          ]
+        },
+        "weekday": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday"
+          ]
+        },
+        "timeOfDay": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "nextAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "format",
+        "frequency",
+        "timeOfDay",
+        "timeZone",
+        "paused"
+      ]
+    },
+    "v1ReportSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "presentation": {
+          "type": "string",
+          "enum": [
+            "table",
+            "bar",
+            "line",
+            "pie",
+            "number"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "presentation"
+      ]
+    },
+    "v1ReportView": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "$ref": "#/definitions/v1ReportSummary"
+        },
+        "query": {
+          "$ref": "#/definitions/v1ReportQuery"
+        },
+        "result": {
+          "$ref": "#/definitions/v1AnalyticsResult"
+        }
+      },
+      "required": [
+        "report",
+        "query",
+        "result"
+      ]
+    },
     "v1ResendVerificationRequest": {
       "type": "object",
       "properties": {
@@ -31773,7 +33505,8 @@
               "invitations:revoke",
               "workspaces:read",
               "workspaces:create",
-              "storage:read"
+              "storage:read",
+              "audit:export"
             ]
           }
         },
@@ -32104,6 +33837,102 @@
         "id",
         "name",
         "email"
+      ]
+    },
+    "v1SearchResult": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "list",
+            "work_item",
+            "page",
+            "comment",
+            "member",
+            "cycle",
+            "module",
+            "view"
+          ],
+          "description": "project, folder, list, work_item, page, comment, member, cycle, module or view."
+        },
+        "title": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string",
+          "description": "Current key of a work item or project."
+        },
+        "snippet": {
+          "type": "string",
+          "description": "Plain text from a page or comment."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "The project of a cycle, module or project view."
+        },
+        "itemId": {
+          "type": "string",
+          "description": "The subject of a comment."
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Other places that can hold a view."
+        },
+        "listId": {
+          "type": "string"
+        },
+        "inMyWork": {
+          "type": "boolean"
+        },
+        "memberPosition": {
+          "type": "integer",
+          "format": "int32",
+          "description": "One-based position in the workspace member list. Zero for other kinds."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "key",
+        "snippet",
+        "projectId",
+        "itemId",
+        "pageId",
+        "folderId",
+        "listId",
+        "inMyWork",
+        "memberPosition"
+      ]
+    },
+    "v1SearchWorkspaceResponse": {
+      "type": "object",
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SearchResult"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "results",
+        "total"
       ]
     },
     "v1SectionNames": {
@@ -32575,7 +34404,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/TimesheetRow"
+            "$ref": "#/definitions/v1TimesheetRow"
           },
           "description": "By person and project."
         },
@@ -32748,6 +34577,26 @@
       "required": [
         "id",
         "name"
+      ]
+    },
+    "v1TimesheetRow": {
+      "type": "object",
+      "properties": {
+        "person": {
+          "$ref": "#/definitions/v1WorkItemViewPerson",
+          "description": "Absent for deleted accounts, which share a row in each project."
+        },
+        "project": {
+          "$ref": "#/definitions/v1TimesheetProject"
+        },
+        "time": {
+          "$ref": "#/definitions/v1WorkedTime"
+        }
+      },
+      "description": "Row is the time of one person in one project.",
+      "required": [
+        "project",
+        "time"
       ]
     },
     "v1TokenPair": {
@@ -33532,7 +35381,8 @@
               "invitations:revoke",
               "workspaces:read",
               "workspaces:create",
-              "storage:read"
+              "storage:read",
+              "audit:export"
             ]
           }
         },
@@ -33611,6 +35461,27 @@
       },
       "required": [
         "token"
+      ]
+    },
+    "v1WidgetPlacement": {
+      "type": "object",
+      "properties": {
+        "widgetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "width": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "description": "Keep a widget from the same dashboard, or copy one of your saved reports.",
+      "required": [
+        "width"
       ]
     },
     "v1WorkItemActivity": {
@@ -35025,6 +36896,7 @@
             "time_entry.edit_others",
             "recurring_work_item.manage",
             "timesheet.export",
+            "work_item.export",
             "attachment.create",
             "approval.request",
             "work_item.view",
@@ -35194,6 +37066,7 @@
             "time_entry.edit_others",
             "recurring_work_item.manage",
             "timesheet.export",
+            "work_item.export",
             "attachment.create",
             "approval.request",
             "work_item.view",
@@ -35450,6 +37323,9 @@
             "TIMESHEET_EXPORT_LIMIT",
             "TIMESHEET_EXPORT_NOT_READY",
             "TIMESHEET_EXPORT_OUTDATED",
+            "EXPORT_LIMIT",
+            "EXPORT_NOT_READY",
+            "EXPORT_OUTDATED",
             "LABEL_CHANGED",
             "LABEL_NAME_TAKEN",
             "WORK_ITEM_CHANGED",
@@ -35458,6 +37334,7 @@
             "WORK_ITEM_DRAFT_USED",
             "WORK_ITEM_TEMPLATE_CHANGED",
             "SAVED_VIEW_CHANGED",
+            "DASHBOARD_CHANGED",
             "SAVED_VIEW_NOT_PUBLISHABLE",
             "AUTOMATION_RULE_CHANGED",
             "APPROVAL_CHANGED",

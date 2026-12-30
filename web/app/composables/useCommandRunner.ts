@@ -53,9 +53,10 @@ export function useCommandRunner(
     };
   }
 
-  function refuse({ label }: Command): void {
+  function refuse({ label, recheck, hint }: Command): void {
     showDialog("commands");
-    refusedLabel.value = label;
+    // A result that is no longer visible must not leave its old title in the dialog.
+    refusedLabel.value = recheck ? hint : label;
     // What is on the page may be out of reach too. Each part asks again and explains itself.
     void refreshNuxtData();
   }
@@ -65,13 +66,13 @@ export function useCommandRunner(
     const run = ++latestRun;
     const hasMovedOn = watchPlace();
     checkingId.value = command.id;
-    await checkAccess();
+    const result = command.recheck ? await command.recheck() : await checkAccess();
     if (run !== latestRun) return undefined;
     checkingId.value = undefined;
 
     if (hasLostIdentity()) refuse(command);
     else if (!hasMovedOn()) {
-      const current = findCommand(command.id);
+      const current = command.recheck ? result : findCommand(command.id);
       if (current) return current;
       refuse(command);
     }

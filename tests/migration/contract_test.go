@@ -53,6 +53,7 @@ var (
 	instant         = shape{kind: "string", format: "date-time"}
 	nullableInstant = shape{kind: "string", format: "date-time", nullable: true}
 	integer         = shape{kind: "integer"}
+	decimalNumber   = shape{kind: "number", format: "double"}
 	boolean         = shape{kind: "boolean"}
 	anyValue        = shape{nullable: true} // of any JSON type
 
@@ -61,7 +62,7 @@ var (
 		"roles:read", "roles:create", "roles:update", "roles:delete",
 		"sessions:read", "sessions:revoke", "settings:read", "settings:update",
 		"invitations:read", "invitations:create", "invitations:revoke",
-		"workspaces:read", "workspaces:create", "storage:read",
+		"workspaces:read", "workspaces:create", "storage:read", "audit:export",
 	))
 	identityType   = oneOf("administrator", "staff")
 	activeIdentity = oneOf("", "administrator", "staff") // empty before a choice
@@ -177,7 +178,7 @@ var (
 	workspacePermission = oneOf(
 		"workspace.update", "workspace.manage_roles", "membership.invite", "membership.remove", "membership.assign_roles",
 		"project.create", "project.update", "project.delete", "folder.view", "folder.create", "folder.update", "folder.delete",
-		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "intake.triage", "intake.publish", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "page.publish", "view.publish", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "attachment.create", "approval.request",
+		"list.create", "list.update", "list.delete", "trash.purge", "workflow.manage", "work_item.configure", "field.manage", "cycle.manage", "module.manage", "intake.view", "intake.submit", "intake.manage", "intake.triage", "intake.publish", "automation.view", "automation.manage", "page.view", "page.create", "page.comment", "page.edit", "page.share", "page.delete", "page.publish", "view.publish", "comment.create", "comment.moderate", "time_entry.create", "time_entry.view_others", "time_entry.edit_others", "recurring_work_item.manage", "timesheet.export", "work_item.export", "attachment.create", "approval.request",
 		"work_item.view", "work_item.view_field", "work_item.edit_field", "work_item.create",
 		"work_item.edit_relationships", "work_item.edit_sub_items", "work_item.archive", "work_item.delete", "work_item.transition",
 	)
@@ -427,6 +428,16 @@ var (
 	workItemDisplay = object(map[string]shape{"presentation": oneOf("panel", "modal", "page"), "propertyOrder": arrayOf(text), "collapsedSections": arrayOf(text)})
 	workItemPage    = object(map[string]shape{"items": arrayOf(*workItemView), "total": integer, "page": integer, "limit": integer})
 	// A node contains nodes.
+	reportPresentation = oneOf("table", "bar", "line", "pie", "number")
+	dashboardScope     = oneOf("personal", "workspace", "project")
+	dashboardSummary   = object(map[string]shape{"id": id, "name": text, "scope": dashboardScope, "projectId?": id, "canEdit": boolean, "revision": integer})
+	widgetPlacements   = arrayOf(*object(map[string]shape{"widgetId?": id, "reportId?": id, "width": integer}))
+	dashboardWidget    = object(map[string]shape{"id": id, "name": text, "presentation": reportPresentation, "width": integer, "result?": *analyticsResult})
+	reportSummary      = object(map[string]shape{"id": id, "name": text, "presentation": reportPresentation})
+	reportQuery        = object(map[string]shape{"measure": text, "projectId?": id, "cycleId?": id, "from?": text, "to?": text, "timeZone?": text, "filter?": *workItemExpression, "groupBy?": text, "segmentBy?": text})
+	analyticsResult    = object(map[string]shape{"measure": text, "unit": text, "from": text, "to": text, "closed": boolean, "total": decimalNumber, "filterFields": arrayOf(text), "groupFields": arrayOf(text), "groupBy": text, "segmentBy": text,
+		"points": arrayOf(*object(map[string]shape{"label": text, "segment": text, "value": decimalNumber, "group": text, "groupKey": text, "breakdown": text, "breakdownKey": text})),
+		"rows":   arrayOf(*object(map[string]shape{"itemId": id, "key": text, "title": text, "label": text, "segment": text, "value": decimalNumber, "at": text, "effect": text, "carried": boolean, "group": text, "groupKey": text, "breakdown": text, "breakdownKey": text}))})
 	workItemExpression = object(map[string]shape{
 		"all?": arrayOf(shape{again: "v1WorkItemExpression"}), "any?": arrayOf(shape{again: "v1WorkItemExpression"}),
 		"condition?": *object(map[string]shape{
@@ -522,6 +533,13 @@ var (
 		"projects": arrayOf(*object(map[string]shape{"project": *timesheetProjectView, "time": *workedTimeView})),
 		"items": arrayOf(*object(map[string]shape{"id": id, "key": text, "title": text, "project": *timesheetProjectView, "seconds": integer, "recordedSeconds": integer,
 			"estimate?": *object(map[string]shape{"label": text, "unit?": estimationUnit, "seconds?": integer, "differenceSeconds?": integer})})),
+	})
+	reportFrequency    = oneOf("daily", "weekly")
+	reportWeekday      = oneOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+	reportScheduleView = object(map[string]shape{"id": id, "reportId?": id, "widgetId?": id, "dashboardId?": id, "format": timesheetFormat, "frequency": reportFrequency, "weekday?": reportWeekday, "timeOfDay": text, "timeZone": text, "paused": boolean, "nextAt?": instant})
+	fileExportView     = object(map[string]shape{
+		"id": id, "format": oneOf("csv", "xlsx", "json", "pdf"), "scheduleId?": id, "reportId?": id, "widgetId?": id, "dashboardId?": id, "state": oneOf("pending", "ready", "failed"), "failure?": oneOf("TOO_LARGE", "ACCESS_LOST", "GENERATION_FAILED"),
+		"sizeBytes?": integer, "generatedAt?": instant, "createdAt": instant, "expiresAt": instant,
 	})
 	timesheetExportView = object(map[string]shape{
 		"id": id, "format": timesheetFormat, "from": text, "to": text, "timeZone": text, "firstWeekday": timesheetWeekday, "projectId?": id, "personId?": id,
@@ -731,8 +749,8 @@ var (
 			"INTAKE_FORM_CHANGED", "INTAKE_FORM_ARCHIVED", "INTAKE_DESTINATION_UNAVAILABLE", "INTAKE_ATTACHMENT_REQUIRED",
 			"INTAKE_REQUEST_CHANGED", "INTAKE_TRANSITION_NOT_ALLOWED", "INTAKE_DUPLICATE_CYCLE", "TRIAGE_STATUS_CHANGED", "TRIAGE_STATUS_NAME_TAKEN",
 			"MODULE_CHANGED", "MODULE_ARCHIVED", "COMMENT_CHANGED", "REMINDER_DELIVERED",
-			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED", "RECURRING_WORK_ITEM_CHANGED", "RECURRING_WORK_ITEM_PAUSED", "TIMESHEET_TOO_LARGE", "TIMESHEET_EXPORT_LIMIT", "TIMESHEET_EXPORT_NOT_READY", "TIMESHEET_EXPORT_OUTDATED",
-			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED", "SAVED_VIEW_NOT_PUBLISHABLE", "AUTOMATION_RULE_CHANGED", "APPROVAL_CHANGED", "APPROVAL_OPEN", "APPROVAL_STEP_NOT_OPEN", "APPROVAL_ALREADY_DECIDED", "APPROVAL_OUT_OF_REACH", "APPROVAL_ALREADY_MET",
+			"TIME_ENTRY_CHANGED", "TIME_TRACKING_DISABLED", "TIMER_ALREADY_OPEN", "TIMER_ALREADY_RUNNING", "TIMER_NOT_RUNNING", "TIMER_NOT_PAUSED", "TIMER_NOT_STOPPED", "RECURRING_WORK_ITEM_CHANGED", "RECURRING_WORK_ITEM_PAUSED", "TIMESHEET_TOO_LARGE", "TIMESHEET_EXPORT_LIMIT", "TIMESHEET_EXPORT_NOT_READY", "TIMESHEET_EXPORT_OUTDATED", "EXPORT_LIMIT", "EXPORT_NOT_READY", "EXPORT_OUTDATED",
+			"LABEL_CHANGED", "LABEL_NAME_TAKEN", "WORK_ITEM_CHANGED", "LIST_WITHOUT_WORKFLOW", "WORK_ITEM_DRAFT_CHANGED", "WORK_ITEM_DRAFT_USED", "WORK_ITEM_TEMPLATE_CHANGED", "SAVED_VIEW_CHANGED", "DASHBOARD_CHANGED", "SAVED_VIEW_NOT_PUBLISHABLE", "AUTOMATION_RULE_CHANGED", "APPROVAL_CHANGED", "APPROVAL_OPEN", "APPROVAL_STEP_NOT_OPEN", "APPROVAL_ALREADY_DECIDED", "APPROVAL_OUT_OF_REACH", "APPROVAL_ALREADY_MET",
 			"RELATIONSHIP_KIND_CHANGED", "RELATIONSHIP_KIND_NAME_TAKEN", "RELATIONSHIP_KIND_IN_USE", "RELATIONSHIP_EXISTS", "WORK_ITEM_CYCLE", "WORK_ITEM_ARCHIVED", "WORK_ITEM_HIDDEN_SUB_ITEMS",
 			"ATTACHMENT_TYPE_NOT_ALLOWED", "ATTACHMENT_TOO_LARGE", "ATTACHMENT_QUOTA_EXCEEDED", "ATTACHMENT_LIMIT", "ATTACHMENT_NOT_UPLOADED", "ATTACHMENT_MISMATCH", "ATTACHMENT_EXPIRED", "ATTACHMENT_COMPLETE",
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
@@ -1118,8 +1136,18 @@ var operations = map[string]operation{
 		request: object(map[string]shape{"updatedAt": instant, "restricted": boolean, "typeIds?": arrayOf(id)})},
 	"ProjectWorkItemService_SelectEstimationScale": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/estimation", status: 200, reply: workItemSettings,
 		request: object(map[string]shape{"updatedAt": instant, "scaleId": text})},
-	"ProgressService_GetProjectProgress": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/progress", status: 200, reply: itemProgress},
-	"CycleService_ListCycles":            {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles", status: 200, reply: new(arrayOf(*cycleView))},
+	"ReportingDashboardService_CreateDashboard":  {method: "POST", path: "/api/v1/workspaces/{workspaceId}/reporting-dashboards", status: 201, request: object(map[string]shape{"name": text, "scope": dashboardScope, "projectId?": id, "widgets": widgetPlacements}), reply: dashboardSummary},
+	"ReportingDashboardService_ListDashboards":   {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reporting-dashboards", status: 200, reply: object(map[string]shape{"dashboards": arrayOf(*dashboardSummary)})},
+	"ReportingDashboardService_GetDashboard":     {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reporting-dashboards/{dashboardId}", status: 200, reply: object(map[string]shape{"dashboard": *dashboardSummary, "widgets": arrayOf(*dashboardWidget)})},
+	"ReportingDashboardService_ReplaceDashboard": {method: "PUT", path: "/api/v1/workspaces/{workspaceId}/reporting-dashboards/{dashboardId}", status: 200, request: object(map[string]shape{"name": text, "scope": dashboardScope, "projectId?": id, "widgets": widgetPlacements, "revision": integer}), reply: dashboardSummary},
+	"ReportingDashboardService_DeleteDashboard":  {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/reporting-dashboards/{dashboardId}", status: 204},
+	"AnalyticsService_RunAnalytics":              {method: "POST", path: "/api/v1/workspaces/{workspaceId}/analytics", status: 200, request: reportQuery, reply: analyticsResult},
+	"AnalyticsService_ListReports":               {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reports", status: 200, reply: object(map[string]shape{"reports": arrayOf(*reportSummary)})},
+	"AnalyticsService_CreateReport":              {method: "POST", path: "/api/v1/workspaces/{workspaceId}/reports", status: 201, request: object(map[string]shape{"name": text, "presentation": reportPresentation, "query": *reportQuery}), reply: reportSummary},
+	"AnalyticsService_GetReport":                 {method: "GET", path: "/api/v1/workspaces/{workspaceId}/reports/{reportId}", status: 200, reply: object(map[string]shape{"report": *reportSummary, "query": *reportQuery, "result": *analyticsResult})},
+	"AnalyticsService_DeleteReport":              {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/reports/{reportId}", status: 204},
+	"ProgressService_GetProjectProgress":         {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/progress", status: 200, reply: itemProgress},
+	"CycleService_ListCycles":                    {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles", status: 200, reply: new(arrayOf(*cycleView))},
 	"CycleService_CreateCycle": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles", status: 201, reply: cycleView,
 		request: object(map[string]shape{"name": text, "description?": text, "ownerId?": text, "startDate": text, "endDate": text})},
 	"CycleService_GetCycle": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/projects/{projectId}/cycles/{cycleId}", status: 200, reply: cycleView},
@@ -1282,6 +1310,12 @@ var operations = map[string]operation{
 	"WorkItemDraftService_UpdateWorkItemDraft": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}", status: 200, reply: workItemDraftView,
 		request: object(map[string]shape{"updatedAt": instant, "listId?": text, "templateId?": text, "values?": *savedItemValues})},
 	"WorkItemDraftService_DeleteWorkItemDraft": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-drafts/{draftId}", status: 204},
+	"SearchService_SearchWorkspace": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/search", status: 200,
+		request: object(map[string]shape{"query?": text, "recentIds?": arrayOf(id)}),
+		reply: object(map[string]shape{"total": integer, "results": arrayOf(*object(map[string]shape{
+			"id": id, "kind": oneOf("project", "folder", "list", "work_item", "page", "comment", "member", "cycle", "module", "view"),
+			"title": text, "key": text, "snippet": text, "projectId": text, "itemId": text, "pageId": text, "folderId": text, "listId": text, "inMyWork": boolean, "memberPosition": integer,
+		}))})},
 	"SavedViewService_ListSavedViews": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-views", status: 200, reply: new(arrayOf(*savedViewView)),
 		query: map[string]shape{"projectId": id, "folderId": id, "listId": id, "inMyWork": boolean}},
 	"SavedViewService_CreateSavedView": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-views", status: 201, reply: savedViewView,
@@ -1353,7 +1387,24 @@ var operations = map[string]operation{
 	"WorkItemTemplateService_DeleteWorkItemTemplate": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/work-item-templates/{templateId}", status: 204},
 	"TimesheetService_GetTimesheet": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/timesheet", status: 200, reply: timesheetView,
 		query: map[string]shape{"from": text, "to": text, "projectId": id, "personId": id, "timeZone": text}},
-	"TimesheetService_ListTimesheetExports": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/timesheet-exports", status: 200, reply: new(arrayOf(*timesheetExportView))},
+	"FileExportService_ListReportSchedules": {method: "GET", path: "/api/v1/workspaces/{workspaceId}/report-schedules", status: 200, reply: object(map[string]shape{"schedules": arrayOf(*reportScheduleView)})},
+	"FileExportService_CreateReportSchedule": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/report-schedules", status: 201, reply: reportScheduleView,
+		request: object(map[string]shape{"format": timesheetFormat, "reportId?": id, "dashboardId?": id, "widgetId?": id, "frequency": reportFrequency, "weekday?": reportWeekday, "timeOfDay": text, "timeZone?": text})},
+	"FileExportService_UpdateReportSchedule": {method: "PATCH", path: "/api/v1/workspaces/{workspaceId}/report-schedules/{scheduleId}", status: 200, request: object(map[string]shape{"paused": boolean}), reply: reportScheduleView},
+	"FileExportService_DeleteReportSchedule": {method: "DELETE", path: "/api/v1/workspaces/{workspaceId}/report-schedules/{scheduleId}", status: 204},
+	"FileExportService_ListReportExports":    {method: "GET", path: "/api/v1/workspaces/{workspaceId}/report-exports", status: 200, reply: new(arrayOf(*fileExportView))},
+	"FileExportService_CreateReportExport": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/report-exports", status: 201, reply: fileExportView,
+		request: object(map[string]shape{"format": timesheetFormat, "reportId?": id, "dashboardId?": id, "widgetId?": id})},
+	"FileExportService_CreateReportDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/report-exports/{exportId}/download-link", status: 200, reply: attachmentDownload},
+	"FileExportService_ListAuditExports":         {method: "GET", path: "/api/v1/audit-exports", status: 200, reply: new(arrayOf(*fileExportView))},
+	"FileExportService_CreateAuditExport": {method: "POST", path: "/api/v1/audit-exports", status: 201, reply: fileExportView,
+		request: object(map[string]shape{"format": oneOf("csv", "json"), "from?": text, "to?": text})},
+	"FileExportService_CreateAuditDownloadLink": {method: "POST", path: "/api/v1/audit-exports/{exportId}/download-link", status: 200, reply: attachmentDownload},
+	"FileExportService_ListWorkItemExports":     {method: "GET", path: "/api/v1/workspaces/{workspaceId}/work-item-exports", status: 200, reply: new(arrayOf(*fileExportView))},
+	"FileExportService_CreateWorkItemExport": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-exports", status: 201, reply: fileExportView, request: object(map[string]shape{"format": oneOf("csv", "xlsx", "json"), "projectId?": id, "listId?": id, "folderId?": id, "query?": text, "archived?": boolean,
+		"filter?": *workItemExpression, "sorts?": arrayOf(*object(map[string]shape{"field": text, "descending?": boolean})), "timeZone?": text, "myWork?": myWorkGroup})},
+	"FileExportService_CreateWorkItemDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/work-item-exports/{exportId}/download-link", status: 200, reply: attachmentDownload},
+	"TimesheetService_ListTimesheetExports":        {method: "GET", path: "/api/v1/workspaces/{workspaceId}/timesheet-exports", status: 200, reply: new(arrayOf(*timesheetExportView))},
 	"TimesheetService_CreateTimesheetExport": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/timesheet-exports", status: 201, reply: timesheetExportView,
 		request: object(map[string]shape{"format": timesheetFormat, "from": text, "to": text, "projectId?": id, "personId?": id, "timeZone?": text})},
 	"TimesheetService_CreateTimesheetDownloadLink": {method: "POST", path: "/api/v1/workspaces/{workspaceId}/timesheet-exports/{exportId}/download-link", status: 200, reply: attachmentDownload},
@@ -1668,6 +1719,10 @@ func checkValue(at string, value any, want shape) error {
 		for i, item := range got {
 			errs = append(errs, checkValue(at+"."+strconv.Itoa(i), item, *want.items))
 		}
+	case "number":
+		if _, ok := value.(float64); !ok {
+			return mismatch
+		}
 	case "integer":
 		if got, ok := value.(float64); !ok || got != math.Trunc(got) {
 			return mismatch
@@ -1802,8 +1857,8 @@ func testResponses(t *testing.T, base, inbox string) {
 
 	// Roles, users and their sessions, as the seeded administrator.
 	granted, _ := c.ok(t, "PermissionService_ListPermissions", request{token: admin})
-	if len(granted.([]any)) != 18 {
-		t.Errorf("permissions = %v, want all 18", granted)
+	if len(granted.([]any)) != 19 {
+		t.Errorf("permissions = %v, want all 19", granted)
 	}
 	role, _ := c.ok(t, "RoleService_CreateRole", request{token: admin, body: `{"name":"contract-reader","permissions":["users:read"]}`})
 	roleID := []string{field(t, role, "id")}
@@ -2278,6 +2333,32 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "CycleService_AddCycleItems", committing)
 	c.fail(t, "CycleService_AddCycleItems", request{token: owner, params: januaryID}, 400, "VALIDATION_FAILED", "itemIds")
 	c.ok(t, "CycleService_StartCycle", request{token: owner, params: januaryID})
+	c.ok(t, "AnalyticsService_RunAnalytics", request{token: owner, params: workspaceID, body: `{"projectId":"` + januaryID[1] + `","cycleId":"` + januaryID[2] + `","measure":"burndown"}`})
+	savedReport, _ := c.ok(t, "AnalyticsService_CreateReport", request{token: owner, params: workspaceID, body: `{"name":"Volume","presentation":"number","query":{"measure":"count","groupBy":"status"}}`})
+	c.ok(t, "AnalyticsService_ListReports", request{token: owner, params: workspaceID})
+	reportID := append(slices.Clone(workspaceID), field(t, savedReport, "id"))
+	c.ok(t, "AnalyticsService_GetReport", request{token: owner, params: reportID})
+	dashboard, _ := c.ok(t, "ReportingDashboardService_CreateDashboard", request{token: owner, params: workspaceID, body: `{"name":"Review","scope":"personal","widgets":[{"reportId":"` + reportID[1] + `","width":2}]}`})
+	dashboardID := []string{workspaceID[0], field(t, dashboard, "id")}
+	c.ok(t, "ReportingDashboardService_ListDashboards", request{token: owner, params: workspaceID})
+	c.ok(t, "ReportingDashboardService_GetDashboard", request{token: owner, params: dashboardID})
+	c.ok(t, "ReportingDashboardService_ReplaceDashboard", request{token: owner, params: dashboardID, body: `{"name":"Review","scope":"project","projectId":"` + januaryID[1] + `","widgets":[],"revision":1}`})
+	c.fail(t, "ReportingDashboardService_ReplaceDashboard", request{token: owner, params: dashboardID, body: `{"name":"Editing","scope":"workspace","widgets":[],"revision":1}`}, 409, "DASHBOARD_CHANGED")
+	c.ok(t, "ReportingDashboardService_DeleteDashboard", request{token: owner, params: dashboardID})
+	c.fail(t, "FileExportService_CreateReportExport", request{token: owner, params: workspaceID, body: `{"format":"json","reportId":"` + reportID[1] + `"}`}, 400, "VALIDATION_FAILED", "format")
+	reportFile, _ := c.ok(t, "FileExportService_CreateReportExport", request{token: owner, params: workspaceID, body: `{"format":"csv","reportId":"` + reportID[1] + `"}`})
+	support.Poll(t, generationLimit, "the saved report", func() bool {
+		history, _ := c.ok(t, "FileExportService_ListReportExports", request{token: owner, params: workspaceID})
+		return field(t, history.([]any)[0], "state") == "ready"
+	})
+	c.ok(t, "FileExportService_CreateReportDownloadLink", request{token: owner, params: []string{workspaceID[0], field(t, reportFile, "id")}})
+	scheduled, _ := c.ok(t, "FileExportService_CreateReportSchedule", request{token: owner, params: workspaceID, body: `{"format":"xlsx","frequency":"daily","timeOfDay":"10:30","reportId":"` + reportID[1] + `"}`})
+	c.ok(t, "FileExportService_ListReportSchedules", request{token: owner, params: workspaceID})
+	reportScheduleID := []string{workspaceID[0], field(t, scheduled, "id")}
+	c.ok(t, "FileExportService_UpdateReportSchedule", request{token: owner, params: reportScheduleID, body: `{"paused":true}`})
+	c.ok(t, "FileExportService_DeleteReportSchedule", request{token: owner, params: reportScheduleID})
+	c.ok(t, "AnalyticsService_DeleteReport", request{token: owner, params: reportID})
+	c.fail(t, "AnalyticsService_RunAnalytics", request{token: owner, params: workspaceID, body: `{"measure":"unknown"}`}, 400, "VALIDATION_FAILED", "measure")
 	c.fail(t, "CycleService_StartCycle", request{token: owner, params: januaryID}, 409, "CYCLE_NOT_PLANNED")
 	c.fail(t, "CycleService_DeleteCycle", request{token: owner, params: januaryID}, 409, "CYCLE_NOT_PLANNED")
 	c.ok(t, "CycleService_StartCycle", request{token: owner, params: parallelID})
@@ -2499,6 +2580,8 @@ func testResponses(t *testing.T, base, inbox string) {
 			"gantt":{"scale":"day","links":[{"kindId":"` + kindID[1] + `","first":"outward"}]},"timeline":{"scale":"quarter"}}}}`
 	}
 	view, _ := c.ok(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `",`)})
+	c.ok(t, "SearchService_SearchWorkspace", request{token: owner, params: workspaceID, body: `{"query":"Mine"}`})
+	c.fail(t, "SearchService_SearchWorkspace", request{token: owner, params: workspaceID, body: `{"query":"` + strings.Repeat("x", 201) + `"}`}, 400, "VALIDATION_FAILED", "query")
 	c.fail(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: viewing(`"listId":"` + itemListID[1] + `","projectId":"` + itemProjectID[1] + `",`)}, 400, "VALIDATION_FAILED", "folderId", "listId", "projectId")
 	const selection = `{"name":"Late","layout":"calendar","inMyWork":true,"definition":{"myWork":"overdue"}}`
 	c.ok(t, "SavedViewService_CreateSavedView", request{token: owner, params: workspaceID, body: selection})
@@ -2677,6 +2760,20 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "TimesheetService_GetTimesheet", request{token: owner, params: itemID[:1], query: "?from=2026-03-01&to=2026-03-31&timeZone=Asia/Jakarta"})
 	c.fail(t, "TimesheetService_GetTimesheet", request{token: owner, params: itemID[:1], query: "?from=2026-03-01&to=2026-02-01"}, 400, "VALIDATION_FAILED", "to")
 	c.fail(t, "TimesheetService_GetTimesheet", request{token: owner, params: []string{unknown}, query: "?from=2026-03-01&to=2026-03-31"}, 404, "NOT_FOUND")
+	c.fail(t, "FileExportService_CreateAuditExport", request{token: owner, body: `{"format":"json"}`}, 403, "AUTH_FORBIDDEN")
+	auditFile, _ := c.ok(t, "FileExportService_CreateAuditExport", request{token: admin, body: `{"format":"csv","from":"2000-02-01","to":"2000-02-02"}`})
+	support.Poll(t, generationLimit, "the file of audit events", func() bool {
+		history, _ := c.ok(t, "FileExportService_ListAuditExports", request{token: admin})
+		return field(t, history.([]any)[0], "state") == "ready"
+	})
+	c.ok(t, "FileExportService_CreateAuditDownloadLink", request{token: admin, params: []string{field(t, auditFile, "id")}})
+	c.fail(t, "FileExportService_CreateWorkItemExport", request{token: owner, params: itemID[:1], body: `{"format":"pdf"}`}, 400, "VALIDATION_FAILED", "format")
+	exportedItems, _ := c.ok(t, "FileExportService_CreateWorkItemExport", request{token: owner, params: itemID[:1], body: `{"format":"json"}`})
+	support.Poll(t, generationLimit, "the file of the work items", func() bool {
+		history, _ := c.ok(t, "FileExportService_ListWorkItemExports", request{token: owner, params: itemID[:1]})
+		return field(t, history.([]any)[0], "state") == "ready"
+	})
+	c.ok(t, "FileExportService_CreateWorkItemDownloadLink", request{token: owner, params: []string{itemID[0], field(t, exportedItems, "id")}})
 	c.fail(t, "TimesheetService_CreateTimesheetExport", request{token: owner, params: itemID[:1], body: `{"from":"2026-03-01","to":"2026-03-31"}`}, 400, "VALIDATION_FAILED", "format")
 	sheet, _ := c.ok(t, "TimesheetService_CreateTimesheetExport", request{token: owner, params: itemID[:1],
 		body: `{"format":"csv","from":"2026-03-01","to":"2026-03-31","projectId":"` + timedProject[1] + `","personId":"` + unknown + `","timeZone":"Asia/Jakarta"}`})

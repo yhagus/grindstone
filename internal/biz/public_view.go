@@ -30,12 +30,14 @@ type PublicView struct {
 	Total  int
 	Groups []PublicGroup
 	// Items are a page of the view without groups, or of the group that the reader asked for.
-	Items  []PublicItem
+	Items []PublicItem
+	// Cursor is a text of PublicReferences, empty on the last page.
 	Cursor string
 }
 
 // PublicGroup is a group of a PublicView.
 type PublicGroup struct {
+	// Value names the group in another request. It is a text of PublicReferences where members get an ID.
 	Value string
 	// Choice is nil for a value that says everything itself.
 	Choice *PublicChoice
@@ -88,14 +90,17 @@ type PublicViewRepo interface {
 
 // PublicViewUsecase shows published views to readers without an account. It returns NotFound for every token that
 // does not lead to a view now, as requirePublic describes.
-type PublicViewUsecase struct{ Repo PublicViewRepo }
+type PublicViewUsecase struct {
+	Repo       PublicViewRepo
+	References *PublicReferences
+}
 
 // View returns the view to which the token leads, with the start of each group or its first page. group and cursor are
 // all that a reader chooses: another group alone, nil for all, and a later page. NotFound also answers a group that
 // the view cannot have and a cursor that is not from there, for example because the view changed.
 func (uc PublicViewUsecase) View(ctx context.Context, token string, group *string, cursor string) (shown PublicView, err error) {
 	err = uc.Repo.WithPublicViewSnapshot(ctx, func(r PublicViewSnapshot) (err error) {
-		shown, err = readPublicView(ctx, r, token, group, cursor)
+		shown, err = uc.read(ctx, r, token, group, cursor)
 		return err
 	})
 	if err != nil {
@@ -104,7 +109,7 @@ func (uc PublicViewUsecase) View(ctx context.Context, token string, group *strin
 	return shown, nil
 }
 
-func readPublicView(ctx context.Context, r PublicViewSnapshot, token string, group *string, cursor string) (PublicView, error) {
+func (uc PublicViewUsecase) read(ctx context.Context, r PublicViewSnapshot, token string, group *string, cursor string) (PublicView, error) {
 	publication, err := requirePublic(ctx, r, ViewPublication, token)
 	if err != nil {
 		return PublicView{}, err
@@ -128,6 +133,19 @@ func readPublicView(ctx context.Context, r PublicViewSnapshot, token string, gro
 		return PublicView{}, err
 	}
 	columns := v.publicColumns(fields)
+	hidden := fields[v.publicGroupBy()].holdsIDs()
+	if group != nil && *group != "" && hidden {
+		named, err := uc.References.open(publication.ID, groupReference, *group)
+		if err != nil {
+			return PublicView{}, err
+		}
+		group = &named
+	}
+	if cursor != "" {
+		if cursor, err = uc.References.open(publication.ID, cursorReference, cursor); err != nil {
+			return PublicView{}, err
+		}
+	}
 	reader := anonymousReader(publication.ID, scopeID, v.Place.ListID, columns)
 	state, err := r.ActorWorkspaceAccess(ctx, reader, workspaceID)
 	if err != nil {
@@ -151,7 +169,26 @@ func readPublicView(ctx context.Context, r PublicViewSnapshot, token string, gro
 	if err != nil {
 		return PublicView{}, err
 	}
-	return v.public(columns, found, names), nil
+	shown := v.public(columns, found, names)
+	uc.seal(&shown, publication.ID, hidden)
+	return shown, nil
+}
+
+// seal encrypts everything in v that a reader sends back, the values of groups only if they are IDs. The group without a value
+// stays empty.
+func (uc PublicViewUsecase) seal(v *PublicView, publicationID string, groupsHoldIDs bool) {
+	seal := func(kind referenceKind, text *string) {
+		if *text != "" {
+			*text = uc.References.seal(publicationID, kind, *text)
+		}
+	}
+	seal(cursorReference, &v.Cursor)
+	for i := range v.Groups {
+		seal(cursorReference, &v.Groups[i].Cursor)
+		if groupsHoldIDs {
+			seal(groupReference, &v.Groups[i].Value)
+		}
+	}
 }
 
 // publicQuery returns the query of v for a reader who asks for group and cursor, as PublicViewUsecase.View describes.
@@ -257,7 +294,7 @@ func choiceNames(ctx context.Context, r PublicViewSnapshot, workspaceID string, 
 	return names, nil
 }
 
-// public returns v with what its query found, for readers who get the columns.
+// public returns v with what its query found, for readers who get the columns. The groups and cursors are still those of the query.
 func (v SavedView) public(columns []QueryField, found WorkItemMatches, names map[string]map[string]PublicChoice) PublicView {
 	itemsOf := func(items []ReachedWorkItem) []PublicItem {
 		shown := make([]PublicItem, len(items))

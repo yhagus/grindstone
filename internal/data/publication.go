@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -12,44 +13,77 @@ import (
 )
 
 // publishedFormShape is what the public sees of the intake form "form" and where its requests go. A form that says anything else than
-// at its publication is not what somebody with the right to publish let out.
+// at its publication is not what somebody with the right to publish let out. A question about a custom field also says what it takes from
+// there: whether the list has the field, as biz.intakeDestination.asks decides, and then its type and configuration.
 const publishedFormShape = `jsonb_build_object('name', form.name, 'description', form.description, 'list', form.list_id, 'attachments', form.attachments, 'questions',
 	(SELECT jsonb_agg(jsonb_build_object('id', question.id, 'field', question.field_id, 'type', question.type, 'config', question.config, 'label', question.label, 'help', question.help,
-			'required', question.is_required, 'default', question.default_value) ORDER BY question.position)
-		FROM intake_questions AS question WHERE question.form_id = form.id))`
+			'required', question.is_required, 'default', question.default_value) || CASE
+				WHEN question.field_id IS NULL THEN '{}'
+				WHEN COALESCE(of_list.is_enabled, of_project.is_enabled, false) THEN jsonb_build_object('asked', true, 'type', field.type, 'config', field.config)
+				ELSE jsonb_build_object('asked', false) END ORDER BY question.position)
+		FROM intake_questions AS question
+		LEFT JOIN custom_fields AS field ON field.id = question.field_id
+		LEFT JOIN field_activations AS of_project ON of_project.project_id = form.project_id AND of_project.list_id IS NULL AND of_project.field_id = question.field_id
+		LEFT JOIN field_activations AS of_list ON of_list.project_id = form.project_id AND of_list.list_id = form.list_id AND of_list.field_id = question.field_id
+		WHERE question.form_id = form.id))`
+
+// publicFieldTypes are those of biz.PublicFieldTypes as a list of SQL strings.
+var publicFieldTypes = func() string {
+	types := make([]string, len(biz.PublicFieldTypes))
+	for i, t := range biz.PublicFieldTypes {
+		types[i] = "'" + string(t) + "'"
+	}
+	return strings.Join(types, ", ")
+}()
+
+// publishedViewFields are the IDs of the custom fields that the public sees through the saved view "view", NULL for none. The view names them
+// by keys, and after the end of a field another one can have its key.
+var publishedViewFields = `(SELECT jsonb_agg(field.id ORDER BY field.id) FROM custom_fields AS field
+	WHERE field.workspace_id = view.workspace_id AND field.type IN (` + publicFieldTypes + `)
+		AND (jsonb_exists(view.definition->'properties', field.key) OR field.key = view.definition->>'groupBy'))`
+
+// openSince returns the condition under which no private project or restricted folder decides who may reach the scope, except
+// the one that did when somebody published: the choice to keep a place to some people counts more than an earlier one to open
+// what is in it. scope and audience are SQL, and audience is NULL where the roles above decided.
+func openSince(scope, audience string) string {
+	return `NOT EXISTS (WITH RECURSIVE above AS (
+			SELECT nearest.id, nearest.parent_id, nearest.restricted FROM access_scopes AS nearest WHERE nearest.id = ` + scope + `
+			UNION ALL
+			SELECT outer_scope.id, outer_scope.parent_id, outer_scope.restricted FROM access_scopes AS outer_scope
+			JOIN above ON outer_scope.id = above.parent_id WHERE NOT above.restricted
+		) SELECT FROM above WHERE above.restricted AND above.id IS DISTINCT FROM ` + audience + `)`
+}
 
 // publishedKinds has, for each kind of resource, its column in publications and the condition under which a
-// link still leads to it. The condition is about a row of publications that is not withdrawn. Every
+// link still leads to it. The condition is about a row of publications that is not withdrawn. All ask openSince about the
+// place. Every
 // reader of the state of a publication uses it, so that members and readers cannot learn different things.
 //
 // A page has to be out of the Trash. Where a private or restricted page decides who may open it, that has to be the
 // same one as at the publication: the choice to keep a page to some people counts more than an earlier one
-// to open it. Its owner has to be a member still, because nobody else might be able to end the link.
+// to open it. Its owner has to be a member still, because nobody else might be able to end the link. A publication from before
+// place_audience_id is closed in a place that is private or restricted now, because nothing tells since when that is.
 //
 // A saved view has to be shared, out of the Trash with its place, and still find and show what was published, whoever
-// changed it. Its options only say how to draw that. Where a private project or restricted folder decides who may
-// open its place, that has to be the same one as at the publication, as for a page.
+// changed it, with the same custom fields. Its options only say how to draw that.
 //
-// An intake form has to take requests, as biz.ReachedIntakeForm says with Open, and to be what was published. Where its
-// project is private, it has to have been that at the publication.
+// An intake form has to take requests, as biz.ReachedIntakeForm says with Open, and to be what was published. Its place is
+// the project, whatever the folder of the list is.
 var publishedKinds = map[biz.PublicationKind]struct{ column, holds string }{
 	biz.PagePublication: {"page_id", `EXISTS (SELECT FROM pages LEFT JOIN pages AS audience ON audience.id = pages.audience_id
 		WHERE pages.id = publications.page_id AND pages.deletion_id IS NULL AND (audience.id IS NULL OR audience.id = publications.audience_id
-			AND EXISTS (SELECT FROM workspace_memberships WHERE workspace_id = audience.workspace_id AND user_id = audience.owner_id)))`},
+			AND EXISTS (SELECT FROM workspace_memberships WHERE workspace_id = audience.workspace_id AND user_id = audience.owner_id))
+			AND ` + openSince("pages.scope_id", "publications.place_audience_id") + `)`},
 	biz.ViewPublication: {"view_id", `EXISTS (SELECT FROM saved_views AS view LEFT JOIN project_nodes AS node ON node.id = view.node_id
 		JOIN access_scopes AS place ON place.id = COALESCE(CASE node.kind WHEN 'folder' THEN node.id ELSE COALESCE(node.parent_id, node.project_id) END, view.project_id)
 		WHERE view.id = publications.view_id AND view.personal_to IS NULL AND node.deletion_id IS NULL AND NOT place.trashed
 			AND view.layout = publications.view_layout AND view.definition - 'options' = publications.view_definition
-			AND NOT EXISTS (WITH RECURSIVE above AS (
-					SELECT place.id, place.parent_id, place.restricted
-					UNION ALL
-					SELECT outer_scope.id, outer_scope.parent_id, outer_scope.restricted FROM access_scopes AS outer_scope
-					JOIN above ON outer_scope.id = above.parent_id WHERE NOT above.restricted
-				) SELECT FROM above WHERE above.restricted AND above.id IS DISTINCT FROM publications.audience_id))`},
-	biz.FormPublication: {"form_id", `EXISTS (SELECT FROM intake_forms AS form JOIN projects AS project ON project.id = form.project_id JOIN access_scopes AS scope ON scope.id = project.id
+			AND ` + publishedViewFields + ` IS NOT DISTINCT FROM publications.view_fields
+			AND ` + openSince("place.id", "publications.audience_id") + `)`},
+	biz.FormPublication: {"form_id", `EXISTS (SELECT FROM intake_forms AS form JOIN projects AS project ON project.id = form.project_id
 		JOIN project_nodes AS list ON list.id = form.list_id JOIN access_scopes AS place ON place.id = COALESCE(list.parent_id, list.project_id)
 		WHERE form.id = publications.form_id AND form.archived_at IS NULL AND project.archived_at IS NULL AND project.deletion_id IS NULL
-			AND list.deletion_id IS NULL AND NOT place.trashed AND (NOT scope.restricted OR scope.id = publications.audience_id)
+			AND list.deletion_id IS NULL AND NOT place.trashed AND ` + openSince("project.id", "publications.audience_id") + `
 			AND ` + publishedFormShape + ` = publications.form_shape)`},
 }
 
@@ -128,8 +162,8 @@ func (s *Store) Publications(ctx context.Context, workspaceID string, kind biz.P
 }
 
 // PublicationsOf implements biz.PageSnapshot and biz.SavedViewSnapshot.
-func (s *Store) PublicationsOf(ctx context.Context, workspaceID string, of biz.PublishedResource) ([]biz.Publication, error) {
-	return findPublications(s.db.WithContext(ctx), of.Kind, "publications.workspace_id = ? AND publications."+publishedKinds[of.Kind].column+" = ?", workspaceID, of.ID)
+func (s *Store) PublicationsOf(ctx context.Context, workspaceID string, of biz.PublishedResource, limit int) ([]biz.Publication, error) {
+	return findPublications(s.db.WithContext(ctx).Limit(limit), of.Kind, "publications.workspace_id = ? AND publications."+publishedKinds[of.Kind].column+" = ?", workspaceID, of.ID)
 }
 
 // PublicationWithToken implements the check of links in biz.PublicPageSnapshot.
@@ -193,13 +227,14 @@ func (w workspaceWriter) Publications(ctx context.Context, workspaceID string, k
 // InsertPublication implements biz.PageWriter and biz.SavedViewWriter.
 func (w workspaceWriter) InsertPublication(ctx context.Context, p biz.Publication) error {
 	row := map[string]any{"id": p.ID, "workspace_id": p.WorkspaceID, publishedKinds[p.Of.Kind].column: p.Of.ID,
-		"audience_id": nullable(p.AudienceID), "token": p.Token, "published_by": p.PublishedBy.ID, "published_at": p.PublishedAt}
+		"audience_id": nullable(p.AudienceID), "place_audience_id": nullable(p.PlaceAudienceID), "token": p.Token, "published_by": p.PublishedBy.ID, "published_at": p.PublishedAt}
 	if p.View != nil {
 		definition, err := json.Marshal(p.View.Definition)
 		if err != nil {
 			return err
 		}
 		row["view_layout"], row["view_definition"] = p.View.Layout, string(definition)
+		row["view_fields"] = fieldsOfView(p)
 	}
 	if p.Of.Kind == biz.FormPublication {
 		row["form_shape"] = shapeOfForm(p)
@@ -208,6 +243,11 @@ func (w workspaceWriter) InsertPublication(ctx context.Context, p biz.Publicatio
 		return err
 	}
 	return w.notePublication(ctx, p.Of)
+}
+
+// fieldsOfView reads the publishedViewFields of the view that p publishes.
+func fieldsOfView(p biz.Publication) clause.Expr {
+	return gorm.Expr("(SELECT "+publishedViewFields+" FROM saved_views AS view WHERE view.id = ?)", p.Of.ID)
 }
 
 // shapeOfForm reads the publishedFormShape of the form that p publishes.
@@ -227,13 +267,13 @@ func (w workspaceWriter) AcceptPublishedShape(ctx context.Context, p biz.Publica
 		return err
 	}
 	return w.tx.WithContext(ctx).Table("publications").Where("id = ?", p.ID).
-		UpdateColumns(map[string]any{"view_layout": p.View.Layout, "view_definition": string(definition)}).Error
+		UpdateColumns(map[string]any{"view_layout": p.View.Layout, "view_definition": string(definition), "view_fields": fieldsOfView(p)}).Error
 }
 
 // WithdrawPublication implements biz.PageWriter and biz.SavedViewWriter.
 func (w workspaceWriter) WithdrawPublication(ctx context.Context, p biz.Publication) error {
 	err := w.tx.WithContext(ctx).Table("publications").Where("id = ?", p.ID).
-		UpdateColumns(map[string]any{"token": nil, "view_layout": nil, "view_definition": nil, "form_shape": nil, "withdrawn_by": p.WithdrawnBy.ID, "withdrawn_at": p.WithdrawnAt}).Error
+		UpdateColumns(map[string]any{"token": nil, "view_layout": nil, "view_definition": nil, "view_fields": nil, "form_shape": nil, "withdrawn_by": p.WithdrawnBy.ID, "withdrawn_at": p.WithdrawnAt}).Error
 	if err != nil {
 		return err
 	}

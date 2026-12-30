@@ -47,8 +47,22 @@ func (s *Store) WithIntakeFormTransaction(ctx context.Context, fn func(biz.Intak
 }
 
 // IntakeForms implements biz.IntakeFormReader.
-func (s *Store) IntakeForms(ctx context.Context, workspaceID, projectID string, archived bool) ([]biz.IntakeForm, error) {
-	return findIntakeForms(s.db.WithContext(ctx), "workspace_id = ? AND project_id = ? AND (archived_at IS NOT NULL) = ?", workspaceID, projectID, archived)
+func (s *Store) IntakeForms(ctx context.Context, workspaceID, projectID string, archived bool, limit int) ([]biz.IntakeForm, error) {
+	db := s.db.WithContext(ctx)
+	latest := db.Model(&intakeForm{}).Select("id").Where("workspace_id = ? AND project_id = ? AND (archived_at IS NOT NULL) = ?", workspaceID, projectID, archived).
+		Order("archived_at DESC, id DESC").Limit(limit)
+	return findIntakeForms(db, "id IN (?)", latest)
+}
+
+// ProjectLists implements biz.IntakeFormReader.
+func (s *Store) ProjectLists(ctx context.Context, workspaceID, projectID string, ids []string) ([]biz.Node, error) {
+	var rows []projectNode
+	err := projectNodes(s.db.WithContext(ctx), workspaceID).Where("project_id = ? AND kind = ? AND id = ANY(?::uuid[])", projectID, biz.ListNode, anyOf(ids)).Find(&rows).Error
+	lists := make([]biz.Node, len(rows))
+	for i, row := range rows {
+		lists[i] = row.entity()
+	}
+	return lists, err
 }
 
 // IntakeForm implements biz.IntakeFormReader.
@@ -119,8 +133,18 @@ func findIntakeForms(db *gorm.DB, condition string, args ...any) ([]biz.IntakeFo
 	return forms, nil
 }
 
-func (w workspaceWriter) IntakeForms(ctx context.Context, workspaceID, projectID string, archived bool) ([]biz.IntakeForm, error) {
-	return (&Store{db: w.tx}).IntakeForms(ctx, workspaceID, projectID, archived)
+func (w workspaceWriter) IntakeForms(ctx context.Context, workspaceID, projectID string, archived bool, limit int) ([]biz.IntakeForm, error) {
+	return (&Store{db: w.tx}).IntakeForms(ctx, workspaceID, projectID, archived, limit)
+}
+
+func (w workspaceWriter) ProjectLists(ctx context.Context, workspaceID, projectID string, ids []string) ([]biz.Node, error) {
+	return (&Store{db: w.tx}).ProjectLists(ctx, workspaceID, projectID, ids)
+}
+
+func (w workspaceWriter) CountIntakeForms(ctx context.Context, workspaceID, projectID string) (int, error) {
+	var count int64
+	err := w.tx.WithContext(ctx).Model(&intakeForm{}).Where("workspace_id = ? AND project_id = ? AND archived_at IS NULL", workspaceID, projectID).Count(&count).Error
+	return int(count), err
 }
 
 func (w workspaceWriter) IntakeForm(ctx context.Context, workspaceID, projectID, id string) (biz.IntakeForm, error) {

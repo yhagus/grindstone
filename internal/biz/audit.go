@@ -117,6 +117,7 @@ const (
 	AuditIntakeRequestTriage         AuditAction = "intake_request.triage"
 	AuditIntakeRequestAccept         AuditAction = "intake_request.accept"
 	AuditIntakeRequestReply          AuditAction = "intake_request.reply"
+	AuditIntakeRequestWake           AuditAction = "intake_request.wake"
 	AuditTriageStatusUpdate          AuditAction = "triage_status.update"
 	AuditTriageStatusReorder         AuditAction = "triage_status.reorder"
 	AuditModuleCreate                AuditAction = "module.create"

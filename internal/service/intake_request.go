@@ -83,6 +83,9 @@ func intakeRequestReply(q biz.ReachedIntakeRequest, err error) (*v1.IntakeReques
 		}
 		view.Answers[i] = &v1.IntakeRequestView_Answer{QuestionId: a.Question.ID, FieldId: optional(a.Question.FieldID), Type: string(a.Question.Type),
 			Config: fieldConfigView(a.Question.Config), Label: a.Question.Label, Help: a.Question.Help, IsRequired: a.Question.Required, Value: value}
+		if rights, decides := q.AnswerRights[a.Question.FieldID]; decides {
+			view.Answers[i].CanViewField, view.Answers[i].CanEditField = &rights.View, &rights.Edit
+		}
 	}
 	return view, nil
 }

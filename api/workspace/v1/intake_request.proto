@@ -97,6 +97,11 @@ message IntakeRequestView {
     bool is_required = 7;
     // Null for none.
     google.protobuf.Value value = 8;
+    // Whether the caller may view and fill in the custom field on a work item in the destination, or in the project when
+    // they do not reach that. Absent for a question of the form alone, once the field is deleted, and for a caller who does not
+    // decide about the request.
+    optional bool can_view_field = 9;
+    optional bool can_edit_field = 10;
   }
   // As in the IntakeRequestSummary.
   string id = 1;
@@ -133,7 +138,7 @@ message CreateIntakeRequestRequest {
   string form_id = 3;
   // Made by the client for this request and repeated with every retry.
   string request_key = 4 [(buf.validate.field).string.uuid = true];
-  string title = 5 [(buf.validate.field).string = {min_len: 1 max_len: 500}];
+  string title = 5 [(buf.validate.field).string = {min_len: 1 max_len: 500 pattern: "^[^\\x00]*$"}];
   // Values by the ID of a question.
   map<string, google.protobuf.Value> answers = 6 [(buf.validate.field).map = {
     max_pairs: 50
@@ -167,7 +172,7 @@ message ListIntakeRequestsRequest {
   // ones.
   optional bool unsubmitted = 8;
   // Keeps the requests with this text in the title, in upper or lower case.
-  optional string query = 9 [(buf.validate.field).string.max_len = 200];
+  optional string query = 9 [(buf.validate.field).string = {max_len: 200 pattern: "^[^\\x00]*$"}];
 }
 message ListIntakeRequestsResponse {
   // The newest first.

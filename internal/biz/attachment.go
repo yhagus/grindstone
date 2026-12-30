@@ -78,6 +78,10 @@ const maxPublicFiles = 10
 // all together, as the divisor. So they never keep a member from adding one.
 const publicStorageShare = 4
 
+// publicFormShare is the part of the room that is left there that files of unsubmitted requests through one form can fill, as the
+// divisor. Whoever fills it leaves room for every other form, however many they fill.
+const publicFormShare = 4
+
 // maxDiscussionFiles is how many of the files of a page people can have added who may not edit it now, all
 // together. So whoever may comment cannot take the room of those who write the page.
 const maxDiscussionFiles = maxAttachments / 2
@@ -106,8 +110,9 @@ type attachmentReader interface {
 	// UsedStorage returns the bytes that count for the quota of the workspace: those of
 	// complete files, whoever has them, and of uploads that did not expire at the moment at.
 	UsedStorage(ctx context.Context, workspaceID string, at time.Time) (int64, error)
-	// AnonymousStorage is UsedStorage for the files of anonymous intake requests alone.
-	AnonymousStorage(ctx context.Context, workspaceID string, at time.Time) (int64, error)
+	// AnonymousStorage is UsedStorage for the files of anonymous intake requests alone. waiting is the part of it that
+	// belongs to requests through the form that nobody submitted.
+	AnonymousStorage(ctx context.Context, workspaceID, formID string, at time.Time) (used, waiting int64, err error)
 }
 
 // attachmentWriter changes files.
@@ -309,11 +314,12 @@ func (uc AttachmentUsecase) requireRoomFor(ctx context.Context, w AttachmentWrit
 		return err
 	}
 	if place.request.Anonymous {
-		used, err := w.AnonymousStorage(ctx, place.WorkspaceID, now)
+		used, waiting, err := w.AnonymousStorage(ctx, place.WorkspaceID, place.request.Form.ID, now)
 		if err != nil {
 			return err
 		}
-		available = min(available, uc.Limits.WorkspaceQuotaBytes/publicStorageShare-used)
+		left := uc.Limits.WorkspaceQuotaBytes/publicStorageShare - (used - waiting)
+		available = min(available, left/publicFormShare-waiting)
 	}
 	if content.Size > available {
 		return AttachmentQuotaExceeded

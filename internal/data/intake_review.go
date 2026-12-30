@@ -67,11 +67,11 @@ func (s *Store) IntakeMessages(ctx context.Context, workspaceID, requestID strin
 }
 
 // IntakeEvents implements biz.IntakeReviewReader.
-func (s *Store) IntakeEvents(ctx context.Context, workspaceID, requestID string) ([]biz.IntakeEvent, error) {
+func (s *Store) IntakeEvents(ctx context.Context, workspaceID, requestID string, limit int) ([]biz.IntakeEvent, error) {
 	var rows []intakeEventRow
 	err := s.db.WithContext(ctx).Table("intake_request_events AS event").Select("event.*, users.name AS actor_name").
 		Joins("LEFT JOIN users ON users.id = event.actor_id").Where("event.workspace_id = ? AND event.request_id = ?", workspaceID, requestID).
-		Order("event.created_at DESC, event.id DESC").Scan(&rows).Error
+		Order("event.created_at DESC, event.id DESC").Limit(limit).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -107,12 +107,12 @@ func (s *Store) AcceptedIntakeRequest(ctx context.Context, workspaceID, itemID s
 }
 
 // IntakeReviewers implements biz.NotificationReader.
-func (s *Store) IntakeReviewers(ctx context.Context, requestID string) ([]string, error) {
+func (s *Store) IntakeReviewers(ctx context.Context, workspaceID, requestID string) ([]string, error) {
 	var ids []string
 	err := s.db.WithContext(ctx).Raw(`SELECT taking_part.id FROM (
-			SELECT actor_id AS id FROM intake_request_events WHERE request_id = @request
-			UNION SELECT author_id FROM intake_request_messages WHERE request_id = @request
-		) AS taking_part WHERE taking_part.id IS NOT NULL ORDER BY taking_part.id`, map[string]any{"request": requestID}).Scan(&ids).Error
+			SELECT actor_id AS id FROM intake_request_events WHERE workspace_id = @workspace AND request_id = @request
+			UNION SELECT author_id FROM intake_request_messages WHERE workspace_id = @workspace AND request_id = @request
+		) AS taking_part WHERE taking_part.id IS NOT NULL ORDER BY taking_part.id`, map[string]any{"workspace": workspaceID, "request": requestID}).Scan(&ids).Error
 	return ids, err
 }
 

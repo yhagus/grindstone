@@ -2525,7 +2525,7 @@ openapiOptions:
     - message: api.public.v1.ReadPublicViewResponse
       option: {jsonSchema: {required: [name, layout, columns, groupBy, options, total, groups, items]}}
     - message: api.public.v1.ReadPublicViewResponse.Column
-      option: {jsonSchema: {required: [key, kind]}}
+      option: {jsonSchema: {required: [key, kind, isPercentage]}}
     - message: api.public.v1.ReadPublicViewResponse.Options
       option: {jsonSchema: {required: [columnWidths]}}
     - message: api.public.v1.ReadPublicViewResponse.Choice
@@ -2989,7 +2989,7 @@ openapiOptions:
     - message: api.workspace.v1.UpdateWorkItemDraftRequest
       option: {jsonSchema: {required: [updatedAt]}}
     - message: api.workspace.v1.SavedView
-      option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, inMyWork, layout, definition, problems, canEdit, updatedAt, publication, publicationProblems]}}
+      option: {jsonSchema: {required: [id, name, visibility, projectId, folderId, listId, inMyWork, layout, definition, problems, canEdit, updatedAt, publication, publicationProblems, publicColumns]}}
     - message: api.workspace.v1.CreateSavedViewRequest
       option: {jsonSchema: {required: [name, layout]}}
     - message: api.workspace.v1.SavedViewOptions.DrawnLink
@@ -3825,6 +3825,8 @@ openapiOptions:
       option: {description: Only of a custom field.}
     - field: api.public.v1.ReadPublicViewResponse.Column.currency
       option: {description: The ISO 4217 code of an amount of money.}
+    - field: api.public.v1.ReadPublicViewResponse.Column.is_percentage
+      option: {description: "Whether the numbers are percentages, so that 40 means 40 %."}
     - field: api.public.v1.ReadPublicViewResponse.Options.scale
       option: {description: "The period of a calendar, gantt or timeline, as in the options of the view.", enum: [day, week, month, quarter]}
     - field: api.public.v1.ReadPublicViewResponse.Options.column_widths
@@ -3840,7 +3842,7 @@ openapiOptions:
     - field: api.public.v1.ReadPublicViewResponse.Item.values
       option: {description: "By the key of the column. What the work item lacks is not there."}
     - field: api.public.v1.ReadPublicViewResponse.Group.value
-      option: {description: "Names the group in a request: a date, true or false, an effect, an opaque ID, or empty for no value."}
+      option: {description: "Names the group in a request: a date, true or false, an effect, a text that only the server can read, or empty for no value. It stays the same for one publication."}
     - field: api.public.v1.ReadPublicViewResponse.Group.choice
       option: {description: Absent for a value that says everything itself.}
     - field: api.public.v1.ReadPublicViewResponse.Group.items
@@ -3854,7 +3856,7 @@ openapiOptions:
     - field: api.public.v1.ReadPublicPageResponse.Attachment.size_bytes
       option: {type: [INTEGER], format: int64}
     - field: api.settings.v1.PublicSharing.publication_count
-      option: {description: "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view that names a field that is gone."}
+      option: {description: "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view whose filter names an option that is gone."}
     - field: api.workspace.v1.PageView.permissions
       option: &pagePermission {enum: [page.view, page.create, page.comment, page.edit, page.share, page.delete]}
     - field: api.workspace.v1.Tree.Page.permissions
@@ -4353,6 +4355,10 @@ openapiOptions:
       option: *fieldValue
     - field: api.workspace.v1.IntakeRequestView.Answer.value
       option: *fieldValue
+    - field: api.workspace.v1.IntakeRequestView.Answer.can_view_field
+      option: {description: "Whether the caller may view the custom field on a work item in the destination, or in the project when they do not reach that. Absent for a question of the form alone, once the field is deleted, and for a caller who does not decide about the request."}
+    - field: api.workspace.v1.IntakeRequestView.Answer.can_edit_field
+      option: {description: "The same for filling in the field, without which the acceptance needs null for it."}
     - field: api.workspace.v1.IntakeQuestionView.is_asked
       option: {description: "False while the list goes without the custom field of the question. Nobody has to answer it then, and nobody can."}
     - field: api.workspace.v1.IntakeQuestion.type
@@ -6220,6 +6226,8 @@ openapiOptions:
       option: {description: "The positions that the caller cannot use now, such as definition.filter.all.0.condition.field."}
     - field: api.workspace.v1.SavedView.publication_problems
       option: {description: "The positions that keep the view from being public now, whoever asks: visibility, place, or one in the definition such as definition.sorts.0.field. A link that is there is closed while there are any."}
+    - field: api.workspace.v1.SavedView.public_columns
+      option: {description: "The keys of the columns that readers without an account see once the view is published, the title first. The other columns are left out for them."}
     - field: api.workspace.v1.SavedViewDefinition.group_by
       option: {description: "The key of a field of choices, people, dates or a checkbox. Empty for no groups."}
     - field: api.workspace.v1.SavedViewDefinition.my_work

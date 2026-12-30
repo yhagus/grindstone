@@ -92,24 +92,10 @@ func (s workplace) requireFormPublication(t *testing.T, token string, f intakeFo
 	}
 }
 
-// requireFormPublications compares who published and withdrew a form, the latest first.
+// requireFormPublications is requirePublicationHistory for a form.
 func (s workplace) requireFormPublications(t *testing.T, token string, f intakeForm, want ...string) {
 	t.Helper()
-	b, _ := apiHTTP(t, s.base, "GET", s.formPath(s.project.ID, "/"+f.ID+"/publications"), "", token, 200, "")
-	got := []string{}
-	for _, e := range decoded[[]struct {
-		Action string
-		By     *struct{ Name string }
-	}](t, b) {
-		line := e.Action
-		if e.By != nil {
-			line += " by " + e.By.Name
-		}
-		got = append(got, line)
-	}
-	if !slices.Equal(got, append([]string{}, want...)) {
-		t.Errorf("the history is %q, want %q", got, want)
-	}
+	s.requirePublicationHistory(t, token, "projects/"+s.project.ID+"/intake-forms/"+f.ID, want...)
 }
 
 // testFormPublications opens intake forms to people without an account, on a server of its own, and leaves public sharing off.
@@ -130,6 +116,7 @@ func testFormPublications(t *testing.T) {
 	t.Run("abandoned requests", func(t *testing.T) { testAbandonedAnonymousRequests(t, a, store) })
 	t.Run("rights", func(t *testing.T) { testFormPublishingRights(t, a) })
 	t.Run("edits", func(t *testing.T) { testPublishedFormEdits(t, a) })
+	t.Run("fields behind questions", func(t *testing.T) { testPublishedFormFields(t, a) })
 	t.Run("lifecycle", func(t *testing.T) { testPublishedFormLifecycle(t, a) })
 	t.Run("review", func(t *testing.T) { testAnonymousReview(t, a) })
 	t.Run("found titles", func(t *testing.T) { testFoundRequests(t, a) })
@@ -293,6 +280,8 @@ func testAnonymousAnswers(t *testing.T, a identityAdmin) {
 		{"the question of another form", "Refused", `"answers":{"` + f.Questions[0].ID + `":"Yes","` + other.Questions[0].ID + `":"Yes"}`, []string{"answers." + other.Questions[0].ID}},
 		{"files for a form without", "Refused", answering(t, f, "What", `"Yes"`) + `,"withAttachments":true`, []string{"withAttachments"}},
 		{"no title", " ", answering(t, f, "What", `"Yes"`), []string{"title"}},
+		{"a title that cannot be stored", `a\u0000b`, answering(t, f, "What", `"Yes"`), []string{"title"}},
+		{"an answer that cannot be stored", "Refused", answering(t, f, "What", `"a\u0000b"`), []string{what}},
 		{"a long title", strings.Repeat("a", 501), answering(t, f, "What", `"Yes"`), []string{"title"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -391,6 +380,8 @@ func testAnonymousFiles(t *testing.T, a identityAdmin) (secrets []string, signed
 	}
 	uploading(t, a.base, link, draft.DraftToken, "a.exe", "application/x-msdownload", 5, 400, "ATTACHMENT_TYPE_NOT_ALLOWED")
 	uploading(t, a.base, link, draft.DraftToken, "a.txt", "text/plain", 104857601, 400, "ATTACHMENT_TOO_LARGE")
+	refused := callPublicForm(t, a.base, "create-upload", link, `"draftToken":"`+draft.DraftToken+`",`+strings.Trim(attachmentBody("a\x00b.txt", "text/plain", 5), "{}"), 400, "VALIDATION_FAILED")
+	requireFields(t, refused, "name")
 	finishing(t, a.base, link, draft.DraftToken, key, 409, "INTAKE_ATTACHMENT_REQUIRED")
 	u := uploading(t, a.base, link, draft.DraftToken, "crash.log", "text/plain", 5, 200, "")
 	confirming(t, a.base, link, draft.DraftToken, u.ID, 409, "ATTACHMENT_NOT_UPLOADED")
@@ -449,7 +440,8 @@ func testAnonymousFiles(t *testing.T, a identityAdmin) (secrets []string, signed
 	return []string{link, former, draft.DraftToken, foreign}, u.URL
 }
 
-// testAnonymousStorage fills what people without an account can fill of the quota, which is a quarter of a megabyte here.
+// testAnonymousStorage fills what people without an account can fill of the quota, which is a quarter of a megabyte here, and what
+// one form can hold of it before anybody submits.
 func testAnonymousStorage(t *testing.T, a identityAdmin) {
 	s := a.newWorkplace(t, "form-storage", "ROOM")
 	f := s.newForm(t, "Report", "optional")
@@ -458,15 +450,30 @@ func testAnonymousStorage(t *testing.T, a identityAdmin) {
 		return sendPublicForm(t, a.base, link, uuid.NewString(), "Files", `"withAttachments":true`, 200, "").DraftToken
 	}
 	first, second := begin(), begin()
-	uploading(t, a.base, link, first, "half.txt", "text/plain", 262144-9, 200, "")
+	// What nobody submitted takes a quarter of that from one form, so no form keeps the others from files.
+	uploading(t, a.base, link, first, "half.txt", "text/plain", 65536-9, 200, "")
 	uploading(t, a.base, link, second, "more.txt", "text/plain", 10, 409, "ATTACHMENT_QUOTA_EXCEEDED")
-	// Members have the rest.
-	mine, _ := s.sendRequest(t, s.owner, f, "Mine", `"withAttachments":true`, 201, "")
-	apiHTTP(t, a.base, "POST", s.requestPath(mine.ID, "/attachments"), attachmentBody("mine.txt", "text/plain", 500000), s.owner, 201, "")
 	for range 9 {
 		uploading(t, a.base, link, first, "one.txt", "text/plain", 1, 200, "")
 	}
 	uploading(t, a.base, link, first, "eleventh.txt", "text/plain", 1, 409, "ATTACHMENT_LIMIT")
+	other := s.newForm(t, "Other", "optional")
+	otherLink := s.publishForm(t, s.owner, other, 200, "")
+	// Another form has a quarter of the rest. A submission gives that back, and its files count for all forms.
+	for _, size := range []int{49152, 36864, 27648} {
+		key := uuid.NewString()
+		draft := sendPublicForm(t, a.base, otherLink, key, "Files", `"withAttachments":true`, 200, "").DraftToken
+		uploading(t, a.base, otherLink, draft, "over.txt", "text/plain", size+1, 409, "ATTACHMENT_QUOTA_EXCEEDED")
+		u := uploading(t, a.base, otherLink, draft, "full.txt", "text/plain", size, 200, "")
+		u.send(t, strings.Repeat("a", size))
+		confirming(t, a.base, otherLink, draft, u.ID, 200, "")
+		uploading(t, a.base, otherLink, draft, "more.txt", "text/plain", 1, 409, "ATTACHMENT_QUOTA_EXCEEDED")
+		finishing(t, a.base, otherLink, draft, key, 200, "")
+	}
+	s.withdrawForm(t, s.owner, other, 200, "")
+	// Members have the rest.
+	mine, _ := s.sendRequest(t, s.owner, f, "Mine", `"withAttachments":true`, 201, "")
+	apiHTTP(t, a.base, "POST", s.requestPath(mine.ID, "/attachments"), attachmentBody("mine.txt", "text/plain", 500000), s.owner, 201, "")
 	s.withdrawForm(t, s.owner, f, 200, "")
 }
 
@@ -573,6 +580,68 @@ func testPublishedFormEdits(t *testing.T, a identityAdmin) {
 		t.Errorf("the new link shows %+v, want the form as it is", got)
 	}
 	s.requireFormPublications(t, s.owner, f, "published by form-edits", "withdrawn by form-edits", "published by form-edits")
+	s.withdrawForm(t, s.owner, f, 200, "")
+}
+
+// testPublishedFormFields changes the custom fields that a published form asks for.
+func testPublishedFormFields(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "form-fields", "FIELDS")
+	severity := s.field(t, "severity", "Severity", "select", `{"options":[{"name":"High","color":"#ff0000"}]}`)
+	budget := s.field(t, "budget", "Budget", "currency", `{"currency":"IDR","max":"1000"}`)
+	hidden := s.field(t, "hidden", "Hidden", "select", `{"options":[{"name":"One","color":"#ff0000"}]}`)
+	project, list := "projects/"+s.project.ID, "lists/"+s.list.ID
+	s.enable(t, project, activation(severity, true, false, ""), activation(budget, true, false, ""), activation(hidden, true, false, ""))
+	f := s.newForm(t, "Report", "none", `{"fieldId":"`+severity.ID+`","label":"How bad"}`, `{"fieldId":"`+budget.ID+`","label":"Worth"}`, `{"fieldId":"`+hidden.ID+`","label":"Later"}`)
+	s.enable(t, list, activation(hidden, false, false, ""))
+	link := s.publishForm(t, s.owner, f, 200, "")
+	_, definer := s.member(t, "form-fields-definer", s.role(t, "Definer", all("field.manage")...))
+	high := severity.option(t, "High")
+
+	// What nobody is asked, and what the form does not show, changes nothing for the public.
+	hidden, _ = s.redefine(t, definer, hidden, `"config":{"options":[{"name":"Two","color":"#00ff00"}]}`, 200, "")
+	severity, _ = s.redefine(t, definer, severity, `"name":"Impact","description":"For the team"`, 200, "")
+	readPublicForm(t, a.base, link)
+
+	const (
+		one   = `"color":"#ff0000"}]}`
+		money = `"config":{"currency":`
+	)
+	kept := `"config":{"options":[{"id":"` + high + `","name":"High",`
+	for _, c := range []struct {
+		name         string
+		field        *customField
+		change, undo string
+	}{
+		{"another option", &severity, kept + `"color":"#ff0000"},{"name":"Your password","color":"#00ff00"}]}`, kept + one},
+		{"another name of an option", &severity, `"config":{"options":[{"id":"` + high + `","name":"Your password",` + one, kept + one},
+		{"another currency", &budget, money + `"USD","max":"1000"}`, money + `"IDR","max":"1000"}`},
+		{"another limit", &budget, money + `"IDR","max":"5"}`, money + `"IDR","max":"1000"}`},
+	} {
+		*c.field, _ = s.redefine(t, definer, *c.field, c.change, 200, "")
+		requireNoForm(t, a.base, link)
+		s.requireFormPublication(t, s.owner, f, "sharing published may-publish may-withdraw token dated by form-fields")
+		*c.field, _ = s.redefine(t, definer, *c.field, c.undo, 200, "")
+		if got, _ := readPublicForm(t, a.base, link); len(got.Questions) != 2 {
+			t.Errorf("after the end of %s the public form asks %d questions, want 2", c.name, len(got.Questions))
+		}
+	}
+	// Neither does anybody add or take away a question without a decision about the public.
+	s.enable(t, list)
+	requireNoForm(t, a.base, link)
+	s.enable(t, list, activation(hidden, false, false, ""), activation(budget, false, false, ""))
+	requireNoForm(t, a.base, link)
+	s.enable(t, list, activation(hidden, false, false, ""))
+	readPublicForm(t, a.base, link)
+	s.enable(t, project, activation(severity, true, true, ""), activation(budget, true, false, ""))
+	readPublicForm(t, a.base, link)
+
+	// Whoever may publish has to say so too.
+	severity, _ = s.redefine(t, s.owner, severity, kept+`"color":"#ff0000"},{"name":"Low","color":"#00ff00"}]}`, 200, "")
+	requireNoForm(t, a.base, link)
+	second := s.publishForm(t, s.owner, f, 200, "")
+	if got, _ := readPublicForm(t, a.base, second); len(got.Questions[0].Options) != 2 {
+		t.Errorf("the new link shows %+v, want both options", got.Questions[0].Options)
+	}
 	s.withdrawForm(t, s.owner, f, 200, "")
 }
 

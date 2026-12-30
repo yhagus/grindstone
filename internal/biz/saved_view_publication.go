@@ -14,13 +14,13 @@ import (
 //   - description is what the team wrote for itself, with references and files.
 //   - updated_at also moves when something changes that readers do not see.
 //
-// They do not see the key of a work item either, whose number tells how many there are. See publicFieldTypes for custom fields.
+// They do not see the key of a work item either, whose number tells how many there are. See PublicFieldTypes for custom fields.
 var publicFields = []string{titleField, StatusItemField, StatusEffectField, TypeItemField, PriorityItemField, EstimateField, LabelsField,
 	StartDateField, DueDateField, ListField, "created_at"}
 
-// publicFieldTypes are those of the custom fields that a published view can show. Free text, links and addresses can
+// PublicFieldTypes are those of the custom fields that a published view can show. Free text, links and addresses can
 // hold anything, and people and work items are left out like in the standard fields.
-var publicFieldTypes = []FieldType{NumberField, CurrencyField, PercentageField, DateField, DateTimeField, CheckboxField, SelectField, MultiSelectField}
+var PublicFieldTypes = []FieldType{NumberField, CurrencyField, PercentageField, DateField, DateTimeField, CheckboxField, SelectField, MultiSelectField}
 
 // publicStandardColumns are the columns of a view where nobody chose any.
 var publicStandardColumns = []string{StatusItemField, TypeItemField, PriorityItemField, DueDateField, ListField}
@@ -28,7 +28,7 @@ var publicStandardColumns = []string{StatusItemField, TypeItemField, PriorityIte
 // isPublic reports whether readers without an account can see the field at all.
 func (f QueryField) isPublic() bool {
 	if f.Custom != nil {
-		return slices.Contains(publicFieldTypes, f.Custom.Type)
+		return slices.Contains(PublicFieldTypes, f.Custom.Type)
 	}
 	return slices.Contains(publicFields, f.Key)
 }
@@ -178,29 +178,11 @@ func (s AccessState) audienceOf(scopeID string) string {
 
 // publications returns what the actor knows about the publications of views, which are in p, by the ID of the view.
 func (p foundPlace) publications(ctx context.Context, r publicationReader, views []SavedView) (map[string]PublicationState, error) {
-	enabled, err := r.PublicSharing(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]string, len(views))
+	fields, resources := allQueryFields(p.custom), make([]publishable, len(views))
 	for i, v := range views {
-		ids[i] = v.ID
+		resources[i] = publishable{ID: v.ID, MayPublish: p.mayPublish(v), MayWithdraw: p.mayWithdraw(v), Closed: len(v.publicProblems(fields)) > 0}
 	}
-	published, err := r.Publications(ctx, p.viewer.access.WorkspaceID, ViewPublication, ids)
-	if err != nil {
-		return nil, err
-	}
-	fields := allQueryFields(p.custom)
-	states := make(map[string]PublicationState, len(views))
-	for _, v := range views {
-		var current *Publication
-		if found, is := published[v.ID]; is {
-			found.Holds = found.Holds && len(v.publicProblems(fields)) == 0
-			current = &found
-		}
-		states[v.ID] = newPublicationState(enabled, current, p.mayPublish(v), p.mayWithdraw(v))
-	}
-	return states, nil
+	return publicationStates(ctx, r, p.viewer.access.WorkspaceID, ViewPublication, resources)
 }
 
 // republish decides what the change of v, which is stored already, means for its publication. A view that becomes personal
@@ -280,7 +262,7 @@ func (uc SavedViewUsecase) Publications(ctx context.Context, actor Actor, worksp
 		if _, err := findPlace(ctx, r, actor, workspace.ID, v.Place); err != nil {
 			return err
 		}
-		publications, err := r.PublicationsOf(ctx, workspace.ID, v.published())
+		publications, err := r.PublicationsOf(ctx, workspace.ID, v.published(), maxPublicationHistory)
 		history = publicationHistory(publications)
 		return err
 	})

@@ -394,7 +394,7 @@ var (
 		}),
 		"workItem?": *object(map[string]shape{"id": id, "key": text, "title": text}),
 		"answers": arrayOf(*object(map[string]shape{
-			"questionId": id, "fieldId?": id, "type": askedType, "config": customFieldView.fields["config"], "label": text, "help": text, "isRequired": boolean, "value": anyValue,
+			"questionId": id, "fieldId?": id, "type": askedType, "config": customFieldView.fields["config"], "label": text, "help": text, "isRequired": boolean, "value": anyValue, "canViewField?": boolean, "canEditField?": boolean,
 		})),
 	})
 	fieldConfigurationView = object(map[string]shape{
@@ -601,7 +601,7 @@ var (
 	savedViewView       = object(map[string]shape{
 		"id": id, "name": text, "visibility": savedViewVisibility, "owner?": *object(map[string]shape{"id": id, "name": text}), "projectId": text, "folderId": text, "listId": text,
 		"inMyWork": boolean, "layout": savedViewLayout, "problems": arrayOf(text), "canEdit": boolean, "updatedAt": instant,
-		"definition": *savedViewDefinition, "publication": *publicationState, "publicationProblems": arrayOf(text),
+		"definition": *savedViewDefinition, "publication": *publicationState, "publicationProblems": arrayOf(text), "publicColumns": arrayOf(text),
 	})
 	publicChoiceView = *object(map[string]shape{"name": text, "color?": text, "effect?": oneOf("not_started", "in_progress", "completed", "cancelled")})
 	publicItemView   = *object(map[string]shape{"title": text, "values": mapOf(*object(map[string]shape{"text?": text, "flag?": boolean, "choices": arrayOf(publicChoiceView)}))})
@@ -1300,7 +1300,7 @@ var operations = map[string]operation{
 		reply: &publicationHistory},
 	"PublicViewService_ReadPublicView": {method: "POST", path: "/api/v1/public/views/read", public: true, status: 200,
 		reply: object(map[string]shape{"name": text, "layout": savedViewLayout, "groupBy": text, "total": integer, "items": arrayOf(publicItemView), "nextCursor?": text,
-			"columns": arrayOf(*object(map[string]shape{"key": text, "kind": oneOf("text", "choice", "date", "moment", "number", "flag"), "name?": text, "currency?": text})),
+			"columns": arrayOf(*object(map[string]shape{"key": text, "kind": oneOf("text", "choice", "date", "moment", "number", "flag"), "name?": text, "currency?": text, "isPercentage": boolean})),
 			"options": *object(map[string]shape{"scale?": oneOf("day", "week", "month", "quarter"), "columnWidths": mapOf(integer)}),
 			"groups":  arrayOf(*object(map[string]shape{"value": text, "choice?": publicChoiceView, "count": integer, "items": arrayOf(publicItemView), "nextCursor?": text}))}),
 		request: object(map[string]shape{"token": text, "group?": text, "cursor?": text})},

@@ -104,7 +104,15 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	if !cfg.SendsMail() {
 		logger.Warn("MAIL_MODE=local: no mail is sent and visitors cannot register")
 	}
-	outbox, err := newOutbox(cfg, logger, role)
+	key, err := encryptionKey(cfg, logger, role)
+	if err != nil {
+		return err
+	}
+	outbox, err := biz.NewOutbox(key)
+	if err != nil {
+		return err
+	}
+	references, err := biz.NewPublicReferences(key)
 	if err != nil {
 		return err
 	}
@@ -184,7 +192,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Pages: pages, PublicPages: publicPages, PublicViews: &service.PublicViewService{Views: biz.PublicViewUsecase{Repo: store}}, PublicIntake: publicIntake, PageAttachments: pageAttachments, IntakeForms: intakeForms, IntakeRequests: intakeRequests, IntakeReviews: intakeReviews, TriageStatuses: triageStatuses, IntakeAttachments: intakeAttachments, PageTemplates: pageTemplates, PageVersions: &service.PageVersionService{Versions: biz.PageVersionUsecase{Repo: store, Contents: contents, Audit: audit}}, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, TimeEntries: timeEntries, Timesheets: timesheets, PageComments: pageComments, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, RecurringWorkItems: recurring, Automations: automations, Approvals: &service.ApprovalService{Approvals: biz.ApprovalUsecase{Items: items.Items}}, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
+	services := server.Services{Health: health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Pages: pages, PublicPages: publicPages, PublicViews: &service.PublicViewService{Views: biz.PublicViewUsecase{Repo: store, References: references}}, PublicIntake: publicIntake, PageAttachments: pageAttachments, IntakeForms: intakeForms, IntakeRequests: intakeRequests, IntakeReviews: intakeReviews, TriageStatuses: triageStatuses, IntakeAttachments: intakeAttachments, PageTemplates: pageTemplates, PageVersions: &service.PageVersionService{Versions: biz.PageVersionUsecase{Repo: store, Contents: contents, Audit: audit}}, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, TimeEntries: timeEntries, Timesheets: timesheets, PageComments: pageComments, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, Storage: &service.StorageService{Diagnostics: storage.NewDiagnostics(cfg, logger, store)}, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, RecurringWorkItems: recurring, Automations: automations, Approvals: &service.ApprovalService{Approvals: biz.ApprovalUsecase{Items: items.Items}}, SavedViews: savedViews, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
 	if role != roleWorker {
 		presence := data.NewPresence(cache, logger)
@@ -211,10 +219,10 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 	return app.Run()
 }
 
-// newOutbox uses the configured key. A development process that runs both roles
+// encryptionKey returns the configured key. A development process that runs both roles
 // may do without one; it then gets a key of its own, so its pending mail is
 // unreadable elsewhere. A single role needs the key it shares with the other.
-func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox, error) {
+func encryptionKey(cfg *conf.Config, logger *slog.Logger, role string) ([]byte, error) {
 	key, err := hex.DecodeString(cfg.OutboxEncryptionKey)
 	if err != nil {
 		return nil, errors.New("invalid OUTBOX_ENCRYPTION_KEY")
@@ -227,7 +235,7 @@ func newOutbox(cfg *conf.Config, logger *slog.Logger, role string) (*biz.Outbox,
 		key = make([]byte, 32)
 		rand.Read(key)
 	}
-	return biz.NewOutbox(key)
+	return key, nil
 }
 
 // newWorker wires the dispatchers of the outbox, the Trash, the reminders, the recurring work items, the snoozed intake requests, the notifications, the pages and the object storage

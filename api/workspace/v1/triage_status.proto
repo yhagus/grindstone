@@ -44,7 +44,7 @@ message UpdateTriageStatusRequest {
   string status_id = 2;
   // updated_at of the TriageStatusView that the edit started from.
   google.protobuf.Timestamp updated_at = 3 [(buf.validate.field).required = true];
-  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100}];
+  optional string name = 4 [(buf.validate.field).string = {min_len: 1 max_len: 100 pattern: "^[^\\x00]*$"}];
   optional string color = 5 [(buf.validate.field).string.pattern = "^#[0-9a-f]{6}$"];
 }
 message TriageStatusIds {

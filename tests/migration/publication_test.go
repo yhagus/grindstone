@@ -47,6 +47,7 @@ func testPublications(t *testing.T) {
 	t.Run("files", func(t *testing.T) { testPublishedFiles(t, a) })
 	t.Run("rights", func(t *testing.T) { testPublishingRights(t, a) })
 	t.Run("changed audience", func(t *testing.T) { testPublishedAudience(t, a) })
+	t.Run("restricted places", func(t *testing.T) { testPublishedPagePlace(t, a) })
 	t.Run("lifecycle", func(t *testing.T) { testPublishedLifecycle(t, a) })
 	t.Run("accounts that end", func(t *testing.T) { testPublishersGone(t, a) })
 	a.allowPublic(t, false, 0)
@@ -100,15 +101,15 @@ func (s team) requirePublication(t *testing.T, token string, p wikiPage, want st
 	return got
 }
 
-// requirePublications compares who published and withdrew a page, the latest first.
-func (s team) requirePublications(t *testing.T, token string, p wikiPage, want ...string) {
+// requirePublicationHistory compares who published and withdrew what has the path below the workspace, the latest first.
+func (s team) requirePublicationHistory(t *testing.T, token, resource string, want ...string) {
 	t.Helper()
-	b, _ := apiHTTP(t, s.base, "GET", s.path("pages/"+p.ID+"/publications"), "", token, 200, "")
+	b, _ := apiHTTP(t, s.base, "GET", s.path(resource+"/publications"), "", token, 200, "")
 	got := []string{}
 	for _, e := range decoded[[]struct {
 		Action string
 		At     time.Time
-		By     *struct{ ID, Name string }
+		By     *person
 	}](t, b) {
 		line := e.Action
 		if e.By != nil {
@@ -122,6 +123,12 @@ func (s team) requirePublications(t *testing.T, token string, p wikiPage, want .
 	if !slices.Equal(got, append([]string{}, want...)) {
 		t.Errorf("the history is %q, want %q", got, want)
 	}
+}
+
+// requirePublications is requirePublicationHistory for a page.
+func (s team) requirePublications(t *testing.T, token string, p wikiPage, want ...string) {
+	t.Helper()
+	s.requirePublicationHistory(t, token, "pages/"+p.ID, want...)
 }
 
 type publicPage struct {
@@ -254,6 +261,12 @@ func testPublishedPage(t *testing.T, a identityAdmin) []string {
 	s.unpublish(t, s.owner, s.page, 200, "")
 	a.allowPublic(t, true, 0)
 	requireClosed(t, a.base, second)
+	// A history ends somewhere.
+	a.state.RepeatWithdrawnPublication(t, s.page.ID, 100)
+	b, _ := apiHTTP(t, a.base, "GET", s.path("pages/"+s.page.ID+"/publications"), "", s.owner, 200, "")
+	if got := len(decoded[[]struct{}](t, b)); got != 200 {
+		t.Errorf("the history has %d entries, want both of the last 100 publications", got)
+	}
 	return []string{first, second}
 }
 
@@ -440,6 +453,61 @@ func testPublishedAudience(t *testing.T, a identityAdmin) {
 	readPublic(t, a.base, again)
 	s.unpublish(t, s.owner, mine, 200, "")
 	s.unpublish(t, s.owner, child, 200, "")
+}
+
+// testPublishedPagePlace restricts places after somebody published the pages in them.
+func testPublishedPagePlace(t *testing.T, a identityAdmin) {
+	s := a.newWorkplace(t, "sharing-place", "PLACED")
+	outer, vault := s.folder(t, s.project, "Outer", ""), s.folder(t, s.project, "Vault", "")
+	inner := s.folder(t, s.project, "Inner", outer.ID)
+	vault, _ = s.restrict(t, s.owner, vault, true, 200, "")
+	top, kept := s.newPage(t, s.owner, "Top", inProject(s.project)), s.newPage(t, s.owner, "Kept", inFolder(vault))
+	deep := s.newPage(t, s.owner, "Deep", inFolder(inner))
+	pages := map[string]wikiPage{"top": top, "deep": deep, "below": s.newPage(t, s.owner, "Below", inPage(deep)), "kept": kept,
+		"private": s.newPage(t, s.owner, "Private", inFolder(inner)+`,"visibility":"private"`)}
+	links := map[string]string{}
+	for name, p := range pages {
+		links[name] = s.publish(t, s.owner, p, 200, "")
+	}
+	requireOpen := func(names ...string) {
+		t.Helper()
+		a.allowPublic(t, true, len(names))
+		for name, link := range links {
+			if slices.Contains(names, name) {
+				readPublic(t, a.base, link)
+			} else {
+				requireClosed(t, a.base, link)
+			}
+		}
+	}
+	// Whoever published a page of the restricted folder meant it.
+	requireOpen("top", "deep", "below", "kept", "private")
+	outer, _ = s.restrict(t, s.owner, outer, true, 200, "")
+	requireOpen("top", "kept")
+	s.requirePublication(t, s.owner, deep, "sharing published may-publish may-withdraw token dated by sharing-place")
+	s.restrict(t, s.owner, outer, false, 200, "")
+	requireOpen("top", "deep", "below", "kept", "private")
+
+	// A move below a restricted folder changes the audience in the same way, and nothing else.
+	deep, _ = s.shift(t, s.owner, s.open(t, s.owner, deep, 200, ""), inFolder(vault), 200, "")
+	requireOpen("top", "kept", "private")
+	s.shift(t, s.owner, deep, inFolder(inner), 200, "")
+	requireOpen("top", "deep", "below", "kept", "private")
+
+	change := func(visibility string) {
+		t.Helper()
+		apiHTTP(t, a.base, "PATCH", s.path("projects/"+s.project.ID), `{"updatedAt":"`+written(s.readProject(t, s.project.ID).UpdatedAt)+`","visibility":"`+visibility+`"}`, s.owner, 200, "")
+	}
+	change("private")
+	// The folder that decided about it still does.
+	requireOpen("kept")
+	links["top"] = s.publish(t, s.owner, top, 200, "")
+	requireOpen("kept", "top")
+	change("workspace")
+	requireOpen("top", "deep", "below", "kept", "private")
+	for _, p := range pages {
+		s.unpublish(t, s.owner, p, 200, "")
+	}
 }
 
 func testPublishedLifecycle(t *testing.T, a identityAdmin) {

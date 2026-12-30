@@ -1,9 +1,11 @@
 package migration_test
 
 import (
+	"encoding/base64"
 	"fmt"
 	"maps"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +14,11 @@ import (
 
 // publicChoice is a value as a reader without an account sees it.
 type publicChoice struct{ Name, Color, Effect string }
+
+type publicColumn struct {
+	Key, Kind, Name, Currency string
+	IsPercentage              bool
+}
 
 type publicItem struct {
 	Title  string
@@ -40,7 +47,7 @@ func (i publicItem) String() string {
 
 type publicView struct {
 	Name, Layout, GroupBy string
-	Columns               []struct{ Key, Kind, Name, Currency string }
+	Columns               []publicColumn
 	Options               struct {
 		Scale        string
 		ColumnWidths map[string]int
@@ -134,24 +141,19 @@ func (s team) requireTabPublication(t *testing.T, token string, v itemTab, want 
 	}
 }
 
+// requirePublicColumns requires the keys of the columns that the public would see of a view.
+func (s team) requirePublicColumns(t *testing.T, v itemTab, want string) {
+	t.Helper()
+	b, _ := apiHTTP(t, s.base, "GET", s.path("work-item-views/"+v.ID), "", s.owner, 200, "")
+	if got := strings.Join(decoded[struct{ PublicColumns []string }](t, b).PublicColumns, " "); got != want {
+		t.Errorf("the public would see %q of %s, want %q", got, v.Name, want)
+	}
+}
+
+// requireTabPublications is requirePublicationHistory for a view.
 func (s team) requireTabPublications(t *testing.T, token string, v itemTab, want ...string) {
 	t.Helper()
-	b, _ := apiHTTP(t, s.base, "GET", s.path("work-item-views/"+v.ID+"/publications"), "", token, 200, "")
-	got := []string{}
-	for _, e := range decoded[[]struct {
-		Action string
-		At     time.Time
-		By     *person
-	}](t, b) {
-		line := e.Action
-		if e.By != nil {
-			line += " by " + e.By.Name
-		}
-		got = append(got, line)
-	}
-	if !slices.Equal(got, append([]string{}, want...)) {
-		t.Errorf("the history is %q, want %q", got, want)
-	}
+	s.requirePublicationHistory(t, token, "work-item-views/"+v.ID, want...)
 }
 
 func requirePublicGroups(t *testing.T, v publicView, total int, want ...string) {
@@ -317,11 +319,9 @@ func testPublishedRows(t *testing.T, a identityAdmin) {
 			t.Errorf("a reader learns %s", hidden)
 		}
 	}
-	// A group that only hidden work items have looks like one that nothing is in.
-	for _, status := range []string{"Done", "Ready to Test"} {
-		if got, _ := readPublicView(t, a.base, link, `"group":"`+s.flow.status(t, status)+`"`); len(got.Items) != 0 || got.Total != 2 {
-			t.Errorf("the group %s has %q of %d", status, publicTitles(got.Items), got.Total)
-		}
+	// Nobody can ask for a group that the view did not name, whether hidden work items have it or nothing is in it.
+	for _, status := range []string{"Pending", "Done", "Ready to Test"} {
+		requireNoView(t, a.base, link, `"group":"`+s.flow.status(t, status)+`"`)
 	}
 	// A reader cannot ask for anything but a group and a page. The refusal is the same without a publication.
 	for _, member := range []string{`"filter":{"all":[]}`, `"archived":true`, `"query":"First"`, `"sorts":[{"field":"title"}]`, `"groupBy":"assignees"`, `"fields":["salary"]`, `"projectId":"` + elsewhere.ID + `"`, `"limit":1`} {
@@ -377,15 +377,27 @@ func testPublicColumns(t *testing.T, a identityAdmin) {
 	if got := view.Options.ColumnWidths; !maps.Equal(got, map[string]int{"title": 300, "cost": 120}) {
 		t.Errorf("the widths are %v, want those of title and cost", got)
 	}
-	if i := slices.IndexFunc(view.Columns, func(c struct{ Key, Kind, Name, Currency string }) bool { return c.Key == "cost" }); view.Columns[i].Name != "Field cost" || view.Columns[i].Currency != "IDR" || view.Columns[i].Kind != "number" {
-		t.Errorf("the column of the cost is %+v", view.Columns[i])
+	for key, want := range map[string]publicColumn{"title": {Key: "title", Kind: "text"}, "score": {Key: "score", Kind: "number", Name: "Field score"},
+		"cost": {Key: "cost", Kind: "number", Name: "Field cost", Currency: "IDR"}, "share": {Key: "share", Kind: "number", Name: "Field share", IsPercentage: true}} {
+		if i := slices.IndexFunc(view.Columns, func(c publicColumn) bool { return c.Key == key }); view.Columns[i] != want {
+			t.Errorf("the column is %+v, want %+v", view.Columns[i], want)
+		}
 	}
+	s.requirePublicColumns(t, v, view.columns())
 	for _, hidden := range []string{"ecret", s.w.OwnerID, "words", "prose", "site", "mail", other.ID, "PUBCOLS"} {
 		if strings.Contains(raw, hidden) {
 			t.Errorf("a reader learns %s", hidden)
 		}
 	}
 	s.withdrawTab(t, s.owner, v, 200, "")
+
+	// Members learn that before anybody publishes the view, also where a layout or a place decides.
+	inProject, inList := `"projectId":"`+s.project.ID+`"`, `"listId":"`+s.list.ID+`"`
+	s.requirePublicColumns(t, s.newTab(t, s.owner, "Plain", inProject), "title status type priority due_date list")
+	s.requirePublicColumns(t, s.newTab(t, s.owner, "Of a list", inList), "title status type priority due_date")
+	calendar := s.newTab(t, s.owner, "Calendar", inList+`,"definition":{"properties":["assignees","words","cost"]}`)
+	calendar, _ = s.editTab(t, s.owner, calendar, `"layout":"calendar"`, 200, "")
+	s.requirePublicColumns(t, calendar, "title cost start_date due_date")
 
 	// The headings of each kind of group.
 	in := `"listId":"` + s.list.ID + `","visibility":"shared","definition":{"properties":[],"groupBy":`
@@ -469,13 +481,16 @@ func testPublicPages(t *testing.T, a identityAdmin) {
 	in := `"listId":"` + s.list.ID + `","visibility":"shared","definition":{"sorts":[{"field":"title"}]`
 	flat, grouped := s.newTab(t, s.owner, "Flat", in+"}"), s.newTab(t, s.owner, "Grouped", in+`,"groupBy":"priority"}`)
 	flatLink, groupedLink := s.publishTab(t, s.owner, flat, 200, ""), s.publishTab(t, s.owner, grouped, 200, "")
+	twin := s.newTab(t, s.owner, "Twin", in+`,"groupBy":"priority"}`)
+	twinLink := s.publishTab(t, s.owner, twin, 200, "")
 	requireRows := func(items []publicItem, from, to int) {
 		t.Helper()
 		if len(items) != to-from || items[0].Title != fmt.Sprintf("Row %02d", from) || items[len(items)-1].Title != fmt.Sprintf("Row %02d", to-1) {
 			t.Errorf("a page has %q, want the rows %d to %d", publicTitles(items), from, to-1)
 		}
 	}
-	view, _ := readPublicView(t, a.base, flatLink)
+	view, raw := readPublicView(t, a.base, flatLink)
+	requireOpaque(t, raw, view.NextCursor)
 	requireRows(view.Items, 0, 50)
 	next, _ := readPublicView(t, a.base, flatLink, `"cursor":"`+view.NextCursor+`"`)
 	requireRows(next.Items, 50, 51)
@@ -483,10 +498,15 @@ func testPublicPages(t *testing.T, a identityAdmin) {
 		t.Errorf("the last page says %d and %q, want 51 and no cursor", next.Total, next.NextCursor)
 	}
 
-	start, _ := readPublicView(t, a.base, groupedLink)
+	start, raw := readPublicView(t, a.base, groupedLink)
+	group := start.Groups[0].Value
+	requireOpaque(t, raw, group, start.Groups[0].NextCursor)
+	if again, _ := readPublicView(t, a.base, groupedLink); again.Groups[0].Value != group {
+		t.Error("the value of a group changes between two readings")
+	}
 	requireRows(start.Groups[0].Items, 0, 20)
 	cursor := `"cursor":"` + start.Groups[0].NextCursor + `"`
-	later, _ := readPublicView(t, a.base, groupedLink, `"group":"`+start.Groups[0].Value+`"`, cursor)
+	later, _ := readPublicView(t, a.base, groupedLink, `"group":"`+group+`"`, cursor)
 	requireRows(later.Items, 20, 51)
 	if later.Groups[0].Count != 51 || len(later.Groups[0].Items) != 0 {
 		t.Errorf("the page of a group comes with %+v", later.Groups)
@@ -497,13 +517,45 @@ func testPublicPages(t *testing.T, a identityAdmin) {
 	requireNoView(t, a.base, groupedLink, cursor)
 	requireNoView(t, a.base, groupedLink, `"group":"`+s.choices(t, priorityCatalog)[0].ID+`"`, cursor)
 	requireNoView(t, a.base, groupedLink, `"group":"x"`)
+	requireNoView(t, a.base, groupedLink, `"group":"`+s.choices(t, priorityCatalog)[4].ID+`"`)
+	// What one link names means nothing to another one, also of the same work items.
+	requireNoView(t, a.base, twinLink, `"group":"`+group+`"`)
+	requireNoView(t, a.base, twinLink, `"group":"`+group+`"`, cursor)
+	requireNoView(t, a.base, groupedLink, `"group":"`+start.Groups[0].NextCursor+`"`)
+	requireNoView(t, a.base, groupedLink, `"group":"`+group+`"`, `"cursor":"`+group+`"`)
+	altered := map[bool]string{true: "B", false: "A"}[group[0] == 'A'] + group[1:]
+	requireNoView(t, a.base, groupedLink, `"group":"`+altered+`"`)
+	s.withdrawTab(t, s.owner, grouped, 200, "")
+	groupedLink = s.publishTab(t, s.owner, grouped, 200, "")
+	requireNoView(t, a.base, groupedLink, `"group":"`+group+`"`)
+	requireNoView(t, a.base, groupedLink, `"group":"`+group+`"`, cursor)
 	requireNoView(t, a.base, flatLink, `"group":""`)
 	requireNoView(t, a.base, flatLink, `"cursor":"x"`)
 	s.dropTab(t, s.owner, flat.ID, 204, "")
 	s.dropTab(t, s.owner, grouped.ID, 204, "")
+	s.dropTab(t, s.owner, twin.ID, 204, "")
 	requireNoView(t, a.base, flatLink)
 	a.allowPublic(t, true, 0)
 }
+
+// requireOpaque requires that neither the reply nor what it names for another request has an ID or another value in it.
+func requireOpaque(t *testing.T, reply string, named ...string) {
+	t.Helper()
+	if id := uuidPattern.FindString(reply); id != "" {
+		t.Errorf("a reader learns the ID %s", id)
+	}
+	for _, text := range named {
+		decoded, err := base64.RawURLEncoding.DecodeString(text)
+		if err != nil || len(decoded) == 0 {
+			t.Errorf("%q is no opaque text", text)
+		}
+		if uuidPattern.Match(decoded) || strings.Contains(string(decoded), "Row") {
+			t.Errorf("a reader learns %q", decoded)
+		}
+	}
+}
+
+var uuidPattern = regexp.MustCompile(`(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 
 // testEditedPublicViews changes views after somebody published them.
 func testEditedPublicViews(t *testing.T, a identityAdmin) {
@@ -555,22 +607,37 @@ func testEditedPublicViews(t *testing.T, a identityAdmin) {
 	v, _ = s.editTab(t, s.owner, v, `"definition":{"properties":["priority","stage"],"groupBy":"stage"}`, 200, "")
 	last := s.publishTab(t, s.owner, v, 200, "")
 
-	// A field that is gone from the definition closes it, until a publisher repairs it.
+	// A custom field that is gone closes it, also after the repair of the view.
 	s.enable(t, "projects/"+s.project.ID)
 	s.undefine(t, s.owner, stage.ID, 204, "")
 	requireNoView(t, a.base, last)
 	s.requireTabPublication(t, s.owner, v, closed, "definition.groupBy")
 	v, _ = s.editTab(t, s.owner, v, `"definition":{"properties":["priority","stage"]}`, 200, "")
-	view, _ = readPublicView(t, a.base, last)
-	if view.columns() != "title priority status" {
+	requireNoView(t, a.base, last)
+	last = s.publishTab(t, s.owner, v, 200, "")
+	if view, _ = readPublicView(t, a.base, last); view.columns() != "title priority status" {
 		t.Errorf("the columns are %s, want title priority status", view.columns())
 	}
 	s.requireTabPublication(t, s.owner, v, open)
+	// Another field with the same key is not the one that somebody published, or no field at all.
+	pay := s.field(t, "stage", "Pay", "number", "")
+	requireNoView(t, a.base, last)
+	s.requireTabPublication(t, s.owner, v, closed)
+	last = s.publishTab(t, s.owner, v, 200, "")
+	if view, _ = readPublicView(t, a.base, last); view.columns() != "title priority stage status" {
+		t.Errorf("the columns are %s, want title priority stage status", view.columns())
+	}
+	s.undefine(t, s.owner, pay.ID, 204, "")
+	requireNoView(t, a.base, last)
+	s.field(t, "stage", "Salary", "number", "")
+	requireNoView(t, a.base, last)
+	last = s.publishTab(t, s.owner, v, 200, "")
 
 	// The owner of a view that is personal again would be the only one who could withdraw it.
 	v, _ = s.editTab(t, s.owner, v, `"visibility":"personal"`, 200, "")
 	requireNoView(t, a.base, last)
-	s.requireTabPublications(t, s.owner, v, "withdrawn by public-edits", "published by public-edits", "withdrawn by public-edits", "published by public-edits", "withdrawn by public-edits", "published by public-edits")
+	history := slices.Repeat([]string{"withdrawn by public-edits", "published by public-edits"}, 6)
+	s.requireTabPublications(t, s.owner, v, history...)
 	v, _ = s.editTab(t, s.owner, v, `"visibility":"shared"`, 200, "")
 	requireNoView(t, a.base, last)
 	s.requireTabPublication(t, s.owner, v, "sharing may-publish")

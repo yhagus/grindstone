@@ -360,7 +360,7 @@ func (n Notifier) intakeReviewed(ctx context.Context, eventID string, about inta
 		if q, err = r.IntakeRequest(ctx, about.WorkspaceID, about.RequestID); err != nil {
 			return err
 		}
-		reviewers, err = r.IntakeReviewers(ctx, q.ID)
+		reviewers, err = r.IntakeReviewers(ctx, q.WorkspaceID, q.ID)
 		return err
 	})
 	if err != nil {

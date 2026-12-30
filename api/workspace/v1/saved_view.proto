@@ -89,6 +89,8 @@ message SavedView {
   // The positions that keep the view from being published now, whoever asks: visibility, place, or one in the
   // definition such as definition.sorts.0.field. A link that is there is closed while there are any.
   repeated string publication_problems = 15;
+  // The keys of the columns that readers without an account see once the view is published, the title first.
+  repeated string public_columns = 16;
 }
 
 // SavedViewDefinition is what QueryWorkItemsRequest takes besides the place, and how to show

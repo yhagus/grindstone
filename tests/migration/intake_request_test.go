@@ -37,6 +37,8 @@ type intakeRequest struct {
 		FieldID                 *string
 		Config                  questionConfig
 		Value                   json.RawMessage
+		// Nil for whoever does not decide about the request.
+		CanViewField, CanEditField *bool
 	}
 }
 

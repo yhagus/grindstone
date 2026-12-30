@@ -19,7 +19,7 @@ type IntakeFormUsecase struct {
 	Audit *Auditor
 }
 
-// Forms returns the forms of the project by name. They are the archived ones, or all others. Somebody
+// Forms returns the forms of the project by name, up to maxListedIntakeForms as IntakeForms chooses them. They are the archived ones, or all others. Somebody
 // who may do nothing but submit finds only the open ones.
 func (uc IntakeFormUsecase) Forms(ctx context.Context, actor Actor, workspaceID, projectID string, archived bool) (found []ReachedIntakeForm, err error) {
 	err = readAsMember(ctx, uc.Repo.WithIntakeFormReader, actor, workspaceID, func(r IntakeFormReader, workspaceID string) error {
@@ -31,7 +31,7 @@ func (uc IntakeFormUsecase) Forms(ctx context.Context, actor Actor, workspaceID,
 		if err != nil {
 			return err
 		}
-		forms, err := r.IntakeForms(ctx, workspaceID, p.ID, archived)
+		forms, err := r.IntakeForms(ctx, workspaceID, p.ID, archived, maxListedIntakeForms)
 		if err != nil {
 			return err
 		}
@@ -94,11 +94,11 @@ func (uc IntakeFormUsecase) Create(ctx context.Context, actor Actor, workspaceID
 		if f.Questions, err = arrangeQuestions(ctx, w, actor, d, nil, n.Questions); err != nil {
 			return err
 		}
-		active, err := w.IntakeForms(ctx, p.WorkspaceID, p.ID, false)
+		active, err := w.CountIntakeForms(ctx, p.WorkspaceID, p.ID)
 		if err != nil {
 			return err
 		}
-		if len(active) >= maxActiveIntakeForms {
+		if active >= maxActiveIntakeForms {
 			return ChoiceLimit
 		}
 		if err := w.InsertIntakeForm(ctx, f); err != nil {

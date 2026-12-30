@@ -11,6 +11,7 @@ import {
 import type { AcceptableValue } from "reka-ui";
 
 import { commandMessages } from "~/messages/commands";
+import { workspaceSearchMessages } from "~/messages/workspaceSearch";
 
 /** The list of commands with a search. `refusedLabel` names the command that the user has just lost. */
 const props = defineProps<{
@@ -32,11 +33,16 @@ const highlighted = shallowRef<{ value: AcceptableValue }>();
 
 const isOpen = computed(() => openDialog.value === "commands");
 const words = computed(() => query.value.toLocaleLowerCase().split(/\s+/).filter(Boolean));
-const matches = computed(() =>
+const searchMessages = useMessages(workspaceSearchMessages);
+const { group: searchGroup, workspaceId, pending, failed } = useWorkspaceSearch(query, isOpen);
+const local = computed(() =>
   props.groups
     .filter(({ isSearchOnly }) => !isSearchOnly || words.value.length > 0)
     .map((group) => ({ ...group, commands: group.commands.filter(isMatch) }))
     .filter(({ commands }) => commands.length > 0),
+);
+const matches = computed(() =>
+  searchGroup.value ? [searchGroup.value, ...local.value] : local.value,
 );
 const matchCount = computed(() =>
   matches.value.reduce((count, { commands }) => count + commands.length, 0),
@@ -64,6 +70,11 @@ async function keepHighlight(): Promise<void> {
   if (!list.highlightedElement) list.highlightFirstItem();
 }
 watch(matches, keepHighlight);
+watch(searchGroup, async (found) => {
+  if (!found || query.value.trim()) return;
+  await nextTick();
+  listbox.value?.highlightFirstItem();
+});
 </script>
 
 <template>
@@ -98,13 +109,18 @@ watch(matches, keepHighlight);
             class="touch-target"
             :aria-controls="listId"
             :aria-label="messages.search"
-            :placeholder="messages.search"
+            :placeholder="workspaceId ? searchMessages.placeholder : messages.search"
+            maxlength="200"
           />
         </ListboxFilter>
         <p role="status" class="sr-only">
-          {{ checkingId ? messages.checking : messages.found(matchCount) }}
+          {{ checkingId ? messages.checking : (searchGroup?.title ?? messages.found(matchCount)) }}
         </p>
-        <p v-if="matchCount === 0" class="px-2 text-sm wrap-anywhere text-muted-foreground">
+        <p v-if="failed" class="px-2 text-sm text-destructive">{{ searchMessages.unavailable }}</p>
+        <p v-else-if="pending && !matchCount" class="px-2 text-sm text-muted-foreground">
+          {{ searchMessages.searching }}
+        </p>
+        <p v-else-if="matchCount === 0" class="px-2 text-sm wrap-anywhere text-muted-foreground">
           {{ messages.nothing(query.trim()) }}
         </p>
 
@@ -124,7 +140,7 @@ watch(matches, keepHighlight);
             <!-- Reka UI draws an option again only when an attribute changes, so the key holds the label. -->
             <ListboxItem
               v-for="command in group.commands"
-              :key="`${command.id} ${command.label}`"
+              :key="`${command.id} ${command.label} ${command.snippet ?? ''}`"
               :value="command.id"
               :disabled="command.isCurrent"
               :aria-busy="command.id === checkingId"
@@ -142,8 +158,13 @@ watch(matches, keepHighlight);
                 aria-hidden="true"
                 class="size-4 shrink-0 text-muted-foreground"
               />
-              <span data-slot="command-label" class="min-w-0 flex-1 wrap-anywhere">
-                {{ command.label }}
+              <span class="min-w-0 flex-1 wrap-anywhere">
+                <span data-slot="command-label" class="line-clamp-2">{{ command.label }}</span>
+                <span
+                  v-if="command.snippet"
+                  class="mt-0.5 line-clamp-2 text-xs text-muted-foreground"
+                  >{{ command.snippet }}</span
+                >
               </span>
               <span
                 v-if="command.isCurrent || command.hint"

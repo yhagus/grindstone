@@ -43,6 +43,7 @@ type Services struct {
 	WorkItemMoves      *service.WorkItemMoveService
 	WorkItemDrafts     *service.WorkItemDraftService
 	SavedViews         *service.SavedViewService
+	Search             *service.SearchService
 	Automations        *service.AutomationService
 	Approvals          *service.ApprovalService
 	WorkItemTemplates  *service.WorkItemTemplateService

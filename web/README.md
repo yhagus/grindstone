@@ -155,7 +155,7 @@ A list of administration that comes in pages is a `<PagedList>`, which loads, pa
 
 ### Commands and shortcuts
 
-Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both dashboards, and so does the button "Commands" in the header. `useCommands(identity)` in `app/composables/useCommands.ts` holds every command. Screens in the registries above, the workspaces of the user, the projects, folders and lists of the open workspace and what the user can do with the open one are commands already. To add another one, put an entry into `actions` there:
+Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both dashboards, and so does the button "Commands" in the header. `useCommands(identity)` in `app/composables/useCommands.ts` holds every command. Screens in the registries above, switching workspaces and what the user can do with the open project, folder, list or page are commands already. To add another one, put an entry into `actions` there:
 
 ```ts
 {
@@ -171,6 +171,10 @@ Cmd+K on an Apple device and Ctrl+K elsewhere open the list of commands in both 
 
 - A group with `isSearchOnly` appears only once the user types, for a group that can be long.
 - The list, its search, the help and the keys follow. Bind a key only once its command exists.
+- Type in the palette to [search the open workspace](../docs/api.md#workspace-search) as well as the commands.
+  Use the up and down arrows and Enter to open a result. The empty field brings back the last ten results you opened.
+  `useWorkspaceSearch()` remembers only their IDs in memory for the current session and workspace. Each opening,
+  return to the tab or live change reads the results again. Selecting one checks access again before following the current link.
 - `scope` says what the command is about: the `identity`, the open `workspace` or the `selection`. It is offered only while that is there. The selection is the work item that is selected in the list of the open page.
 - A key can also be `enter` or `escape`. Enter never runs a command while a link or button has the focus. `hasFixedKey` keeps the key for users who turned single keys off, as for Escape.
 - A command with a `scope` asks the API again before it runs, also for the permissions in the open workspace. When the user lost it since the list was shown, nothing opens and the list explains why. When they went elsewhere meanwhile, nothing happens. Leave `scope` out only for what changes the interface alone, such as the theme.
@@ -723,7 +727,7 @@ A folder is at `/atlas/folders/<id>`, a list at `/atlas/lists/<id>` and a [page]
 - The API names places where roles count only by their ID. `nameScope()` of `useTreeNames()` finds the name in the tree, or says "a folder you cannot open".
 - `isOpenPlace()` and the functions beside it in `app/utils/treeMoves.ts` say where something can go. The API refuses a place directly before a sibling that is path only, so none is offered.
 - `useTreeMoves()` sends every move, whether it comes from the dialog, "Move up" and "Move down" or from dragging. The last two show the result at once: the tree has it on top of the saved one until the API has answered, so a failure brings back the saved order, and nothing that is gone from the tree meanwhile. A move during another one waits for its end. When one fails, those that wait are dropped and named in the notice. When the user leaves the workspace, the move on its way still ends, and the notice names the others once they come back. When the move turns out to have cost the user the project, it says so and leaves a page that is gone.
-- `useTreeLinks()` gives a link to everything in the tree with the way to it. The search of the sidebar, the favorites and the commands use it.
+- `useTreeLinks()` gives a link to everything in the tree with the way to it. The search of the sidebar and the favorites use it.
 
 `<NavigationTree>` shows the tree in the sidebar and the drawer, one line for each row of `useTreeRows()`. Tab leads to one row and its buttons, and the keys of a tree move between the rows. A right click, the menu key, Shift+F10 and the button after the name open the menu. "Rename" there edits the name on its line. `useTreeDrag()` drags a row with a mouse, or with a finger that holds it for a moment. An archived project is left out unless it is open.
 

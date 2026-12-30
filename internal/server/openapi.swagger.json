@@ -205,6 +205,10 @@
       "description": "SavedViewService keeps the tabs over the work items of a workspace, a project, a folder or a\nlist, and those of My Work. A tab holds how to find and show work items, and never the work items themselves."
     },
     {
+      "name": "SearchService",
+      "description": "SearchService finds what the caller can open in one workspace."
+    },
+    {
       "name": "StatusCategoryService",
       "description": "StatusCategoryService manages the categories that group the statuses of a\nworkspace for its reports."
     },
@@ -11612,6 +11616,46 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/search": {
+      "post": {
+        "summary": "SearchWorkspace matches an exact key, including a former one, or a phrase\nwhose last word may still be incomplete. Returns up to 30 matches.",
+        "operationId": "SearchService_SearchWorkspace",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SearchWorkspaceResponse"
+            }
+          },
+          "default": {
+            "description": "The request failed. Branch on errorCode, never on message.",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/SearchServiceSearchWorkspaceBody"
+            }
+          }
+        ],
+        "tags": [
+          "SearchService"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/status-categories": {
       "get": {
         "description": "Lists all status categories of a workspace in their order, at most 100. The flags alone decide how the work in a category counts, and effect says it in one word. Answers 404 NOT_FOUND to anyone who is not a member.",
@@ -21751,6 +21795,22 @@
       "required": [
         "updatedAt"
       ]
+    },
+    "SearchServiceSearchWorkspaceBody": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "recentIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "With an empty query, recheck these results and return the ones still\nvisible in the given order. No terms or excerpts need to be kept."
+        }
+      }
     },
     "SourcePagePassage": {
       "type": "object",
@@ -32104,6 +32164,102 @@
         "id",
         "name",
         "email"
+      ]
+    },
+    "v1SearchResult": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "list",
+            "work_item",
+            "page",
+            "comment",
+            "member",
+            "cycle",
+            "module",
+            "view"
+          ],
+          "description": "project, folder, list, work_item, page, comment, member, cycle, module or view."
+        },
+        "title": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string",
+          "description": "Current key of a work item or project."
+        },
+        "snippet": {
+          "type": "string",
+          "description": "Plain text from a page or comment."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "The project of a cycle, module or project view."
+        },
+        "itemId": {
+          "type": "string",
+          "description": "The subject of a comment."
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Other places that can hold a view."
+        },
+        "listId": {
+          "type": "string"
+        },
+        "inMyWork": {
+          "type": "boolean"
+        },
+        "memberPosition": {
+          "type": "integer",
+          "format": "int32",
+          "description": "One-based position in the workspace member list. Zero for other kinds."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "key",
+        "snippet",
+        "projectId",
+        "itemId",
+        "pageId",
+        "folderId",
+        "listId",
+        "inMyWork",
+        "memberPosition"
+      ]
+    },
+    "v1SearchWorkspaceResponse": {
+      "type": "object",
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SearchResult"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "results",
+        "total"
       ]
     },
     "v1SectionNames": {

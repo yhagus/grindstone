@@ -7,19 +7,7 @@ if [ "$#" -ne 1 ] || [ -e "$1" ]; then
 fi
 revision=d4fce630a06100757fac5fe4662caa1207a01ecb
 version=1.0.0-rc.1
-backend=grindstone:$version-$revision
-web=grindstone-web:$version-$revision
-for name in "$backend" "$web"; do
-    if docker image inspect "$name" >/dev/null 2>&1; then
-        echo "source tag already exists: $name" >&2
-        exit 1
-    fi
-done
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-git archive "$revision" > "$tmp/source.tar"
-mkdir "$tmp/source"
-tar -xf "$tmp/source.tar" -C "$tmp/source"
+. ./scripts/prepare-images.sh
 build() {
     docker build --load --label "org.opencontainers.image.revision=$revision" \
         --label "org.opencontainers.image.version=$version" "$@"

@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -26,6 +27,28 @@ import (
 
 	"grindstone/tests/support"
 )
+
+// Clear operator settings before any subprocess can inherit them, including
+// browsers and teardown commands. Keep tool paths, Docker context and the
+// explicit release manifests. Optional settings are commented in the template.
+func TestMain(m *testing.M) {
+	template, err := os.ReadFile("../../.env.example")
+	if err != nil {
+		panic(err)
+	}
+	settings := regexp.MustCompile(`(?m)^(?:# )?([A-Z][A-Z0-9_]*)=`)
+	for _, match := range settings.FindAllStringSubmatch(string(template), -1) {
+		if err := os.Unsetenv(match[1]); err != nil {
+			panic(err)
+		}
+	}
+	for _, key := range []string{"APP_ENV", "COMPOSE_FILE", "COMPOSE_ENV_FILES", "COMPOSE_DISABLE_ENV_FILE", "COMPOSE_PROJECT_NAME", "COMPOSE_PROFILES"} {
+		if err := os.Unsetenv(key); err != nil {
+			panic(err)
+		}
+	}
+	m.Run()
+}
 
 // waitLimit is longer than three failed healthchecks take.
 const waitLimit = 60 * time.Second
@@ -302,6 +325,22 @@ func (o *operator) port(t *testing.T, service, port string) string {
 	return number
 }
 
+func (o *operator) externalSettings(t *testing.T, storage string) string {
+	t.Helper()
+	return `
+DEPLOY_DEPENDENCIES=external
+DB_ADDR=host.docker.internal:` + o.port(t, "postgres", "5432") + `
+DB_NAME=projects
+DB_USER=operator
+DB_PASSWORD=operator-database-pw
+DB_SSLMODE=require
+REDIS_ADDR=host.docker.internal:` + o.port(t, "redis", "6379") + `
+STORAGE_ENDPOINT=http://host.docker.internal:` + storage + `
+STORAGE_ACCESS_KEY=operator-access
+STORAGE_SECRET_KEY=operator-storage-pw
+`
+}
+
 // mails counts the captured messages to addr.
 func (o *operator) mails(t *testing.T, addr string) int {
 	t.Helper()
@@ -392,4 +431,15 @@ func run(t *testing.T, dir string, env []string, name string, args ...string) st
 		t.Fatalf("%s %v: %v\n%s%s", name, args, err, &stdout, &stderr)
 	}
 	return stdout.String()
+}
+
+func TestDeploymentEnvironment(t *testing.T) {
+	if os.Getenv("GRINDSTONE_ENV_PROBE") == "" {
+		run(t, ".", []string{"GRINDSTONE_ENV_PROBE=1", "JWT_SECRET=synthetic", "DEPLOY_DEPENDENCIES=external", "BACKUP_ENCRYPTION_KEY=synthetic", "COMPOSE_ENV_FILES=ignored"}, os.Args[0], "-test.run=^TestDeploymentEnvironment$")
+		return
+	}
+	output := run(t, ".", nil, "sh", "-c", `test -n "$PATH" && printf '%s' "${JWT_SECRET+x}${DEPLOY_DEPENDENCIES+x}${BACKUP_ENCRYPTION_KEY+x}${COMPOSE_ENV_FILES+x}"`)
+	if output != "" {
+		t.Fatal("deployment subprocess inherited operator settings")
+	}
 }

@@ -127,18 +127,8 @@ func testExternal(t *testing.T, i images) {
 	d.make(t, "setup")
 	// Later lines win. Mail works here, so only the missing seed keeps
 	// registration closed.
-	settings := d.readEnv(t) + `
-DEPLOY_DEPENDENCIES=external
-DB_ADDR=host.docker.internal:` + o.port(t, "postgres", "5432") + `
-DB_NAME=projects
-DB_USER=operator
-DB_PASSWORD=operator-database-pw
-DB_SSLMODE=require
-REDIS_ADDR=host.docker.internal:` + o.port(t, "redis", "6379") + `
-STORAGE_ENDPOINT=http://host.docker.internal:` + o.port(t, "rustfs", "9000") + `
-STORAGE_PUBLIC_ENDPOINT=http://files.acme.internal
-STORAGE_ACCESS_KEY=operator-access
-STORAGE_SECRET_KEY=operator-storage-pw
+	storage := o.port(t, "rustfs", "9000")
+	settings := d.readEnv(t) + o.externalSettings(t, storage) + `STORAGE_PUBLIC_ENDPOINT=http://files.acme.internal
 WEB_APP_URL=http://projects.acme.internal
 CORS_ORIGINS=
 MAIL_MODE=smtp

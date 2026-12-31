@@ -1,6 +1,7 @@
 package deployment_test
 
 import (
+	"archive/tar"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -50,4 +51,56 @@ func readCandidate(t *testing.T, path string) *candidate {
 	}
 	t.Logf("candidate %s revision %s backend %s web %s", c.Version, c.Revision, c.Backend.Digest, c.Web.Digest)
 	return &c
+}
+
+// Exercise the same inspection command as the build. Stand in only for Docker's
+// inspect and save commands, with a deleted secret in the first of two layers.
+func TestCandidateRejectsDeletedSecret(t *testing.T) {
+	dir := t.TempDir()
+	docker := `#!/bin/sh
+case "$2" in
+    inspect) echo '[{"Config":{"Labels":{"org.opencontainers.image.revision":"rev","org.opencontainers.image.version":"1.0.0"}},"Id":"image"}]' ;;
+    save) cat "$0.tar" ;;
+    *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "docker"), []byte(docker), 0700); err != nil {
+		t.Fatal(err)
+	}
+	archive := func(files map[string]string) string {
+		t.Helper()
+		var buf strings.Builder
+		w := tar.NewWriter(&buf)
+		for name, body := range files {
+			if err := w.WriteHeader(&tar.Header{Name: name, Mode: 0600, Size: int64(len(body))}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write([]byte(body)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+	saved := archive(map[string]string{
+		"manifest.json": `[{"Config":"config","Layers":["early.tar","late.tar"]}]`,
+		"config":        "{}",
+		"early.tar":     archive(map[string]string{"app/config": "JWT_SECRET=synthetic-canary"}),
+		"late.tar":      archive(map[string]string{"app/.wh.config": ""}),
+	})
+	if err := os.WriteFile(filepath.Join(dir, "docker.tar"), []byte(saved), 0600); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(dir, "candidate.json")
+	cmd := exec.CommandContext(t.Context(), "python3", "../../scripts/inspect-candidate.py", "1.0.0", "rev", "backend", "web", manifest)
+	cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	out, err := cmd.CombinedOutput()
+	if err == nil || strings.TrimSpace(string(out)) != "candidate rejected: possible embedded secret" {
+		t.Fatal("inspection must reject a superseded secret without printing it")
+	}
+	if _, err := os.Stat(manifest); !os.IsNotExist(err) {
+		t.Fatal("inspection left a manifest")
+	}
 }

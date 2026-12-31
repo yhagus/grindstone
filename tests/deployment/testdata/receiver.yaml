@@ -9,7 +9,7 @@ services:
             - ./receiver.crt:/tls/cert:ro
         networks: [default, deliveries]
     receiver:
-        image: node:26.15.1-slim
+        image: node:${RECEIVER_NODE:?}-slim
         command: [node, /receiver.mjs]
         networks:
             deliveries:

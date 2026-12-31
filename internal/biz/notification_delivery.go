@@ -280,6 +280,13 @@ func deliver[P, M any](ctx context.Context, repo DeliveryRepo, e OutboxEvent, pr
 	}
 	var content M
 	err := repo.WithDeliverySnapshot(ctx, func(r DeliverySnapshot) (err error) {
+		policy, err := r.GeneralSettings(ctx)
+		if err != nil {
+			return err
+		}
+		if e.Kind == NotificationPushEvent && !policy.PushNotifications || e.Kind != NotificationPushEvent && !policy.EmailNotifications {
+			return ErrStale
+		}
 		content, err = prepare(r, about)
 		return err
 	})

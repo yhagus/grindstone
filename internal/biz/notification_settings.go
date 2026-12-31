@@ -225,8 +225,21 @@ type NotificationChannels struct {
 
 func (c NotificationChannels) push() bool { return c.PushKey != "" }
 
+// allowed limits the configured providers without changing personal preferences.
+func (c NotificationChannels) allowed(ctx context.Context, r generalSettingsReader) (NotificationChannels, error) {
+	p, err := r.GeneralSettings(ctx)
+	if !p.EmailNotifications {
+		c.Email = false
+	}
+	if !p.PushNotifications {
+		c.PushKey = ""
+	}
+	return c, err
+}
+
 // notificationSettingsReader reads the settings of members.
 type notificationSettingsReader interface {
+	generalSettingsReader
 	// NotificationSettings returns those of each of the users in the workspace, by user ID,
 	// defaults included.
 	NotificationSettings(ctx context.Context, workspaceID string, userIDs []string) (map[string]NotificationSettings, error)
@@ -281,6 +294,10 @@ func (uc NotificationSettingsUsecase) Settings(ctx context.Context, actor Actor,
 			return err
 		}
 		all, err := r.NotificationSettings(ctx, workspace.ID, []string{actor.UserID})
+		if err != nil {
+			return err
+		}
+		shown.Channels, err = uc.Channels.allowed(ctx, r)
 		if err != nil {
 			return err
 		}

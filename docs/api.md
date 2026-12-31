@@ -310,6 +310,27 @@ Each protected request checks Redis and the database. An unavailable
 check returns `SERVICE_UNAVAILABLE`. Declare access on each RPC with
 `(api.policy.v1.access)`. Undeclared operations deny access.
 
+### General settings
+
+An Administrator reads the installation policy with `GET /api/v1/settings/general`
+(`settings:read`) and replaces it with `PUT` (`settings:update`). A fresh or
+upgraded installation starts with these values.
+
+```json
+{"emailNotifications":true,"pushNotifications":true,"trashDays":30,"versionDays":90}
+```
+
+- The notification switches allow members to use configured email and browser push
+  providers. They leave personal choices, the inbox, invitations, password recovery
+  and verification mail alone. Workers check again before sending, including for
+  daily digests. A delivery blocked at that check expires without sending.
+- New workspaces copy `trashDays` and `versionDays` for Trash and unnamed page
+  versions. Existing workspaces retain their own settings. Both values are
+  whole days from 1 through 3650.
+- Supply all four fields. A missing or invalid value returns 400
+  `VALIDATION_FAILED` and leaves the policy intact. The audit event
+  `settings.general_update` records only the four policy values in its details.
+
 ### Admission
 
 An installation admits nobody before the first seed and by invitation only after
@@ -450,6 +471,38 @@ passwords, roles and sessions stay. Undoing it removes the roles of disabled
 identities, so a disabled Administrator does not regain them. The former schema
 cannot disable an account, so users with both identities disabled can sign in
 again, without those roles.
+
+#### System health and recent audit events
+
+An Administrator with `settings:read` can call `GET /api/v1/system-health` for
+the application version, check time, PostgreSQL and Redis availability, active
+consumer count and outbox totals. Pending includes queued jobs. Scheduled
+counts those waiting for a future attempt. An absent consumer count means
+the inspector could not check Redis. Zero means it found no active consumer.
+The dashboard requests storage separately with `storage:read`.
+
+With `audit:export`, `GET /api/v1/audit-events` returns the latest 25 events,
+newest first. Each gives the time, action, outcome, actor ID and request ID.
+IDs are empty when unknown. For older events use [audit exports](file-exports.md#installation-audit).
+Staff cannot use either endpoint.
+
+#### Background jobs
+
+With an active Administrator identity and `settings:read`, `GET /api/v1/jobs`
+lists 25 outbox and maintenance jobs per page, newest first. Use `page` from 1 and
+optionally filter by `state` (`scheduled`, `pending`, `processing`, `completed`,
+`failed`, `expired` or `cancelled`). Counts cover all retained jobs. Absent
+states count as zero. Attempt results are safe codes, with the start time,
+duration in milliseconds and a marker for the first manually retried attempt.
+`previousAttempts` counts earlier attempts without individual results. The first
+listed attempt is numbered one higher. Maintenance jobs appear when a worker
+starts them. The queue controls their retries and neither manual action applies.
+
+With `settings:update`, send `{"action":"cancel"}` or `{"action":"retry"}`
+to `POST /api/v1/jobs/{id}` when `canCancel` or `canRetry` allows it.
+The response gives the resulting state. The server checks eligibility again
+on write. A stale or ineligible action returns 409 `JOB_CHANGED`.
+See [background processing](operations.md#background-processing) for retention and eligibility.
 
 #### Managing identities and sessions
 

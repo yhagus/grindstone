@@ -18,23 +18,67 @@ var _ = new(context.Context)
 const _ = http.SupportPackageIsVersion3
 
 const OperationSettingsServiceGetAdmissionSettings = "/api.settings.v1.SettingsService/GetAdmissionSettings"
+const OperationSettingsServiceGetGeneralSettings = "/api.settings.v1.SettingsService/GetGeneralSettings"
 const OperationSettingsServiceGetPublicSharing = "/api.settings.v1.SettingsService/GetPublicSharing"
 const OperationSettingsServiceUpdateAdmissionSettings = "/api.settings.v1.SettingsService/UpdateAdmissionSettings"
+const OperationSettingsServiceUpdateGeneralSettings = "/api.settings.v1.SettingsService/UpdateGeneralSettings"
 const OperationSettingsServiceUpdatePublicSharing = "/api.settings.v1.SettingsService/UpdatePublicSharing"
 
 type SettingsServiceHTTPServer interface {
 	GetAdmissionSettings(context.Context, *GetAdmissionSettingsRequest) (*AdmissionSettings, error)
+	GetGeneralSettings(context.Context, *GetGeneralSettingsRequest) (*GeneralSettings, error)
 	GetPublicSharing(context.Context, *GetPublicSharingRequest) (*PublicSharing, error)
 	UpdateAdmissionSettings(context.Context, *UpdateAdmissionSettingsRequest) (*AdmissionSettings, error)
+	UpdateGeneralSettings(context.Context, *UpdateGeneralSettingsRequest) (*GeneralSettings, error)
 	UpdatePublicSharing(context.Context, *UpdatePublicSharingRequest) (*PublicSharing, error)
 }
 
 func RegisterSettingsServiceHTTPServer(s *http.Server, srv SettingsServiceHTTPServer) {
 	r := s.Route("/")
+	r.Handle("GET", "/api/v1/settings/general", _SettingsService_GetGeneralSettings0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/settings/general", _SettingsService_UpdateGeneralSettings0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/settings/admission", _SettingsService_GetAdmissionSettings0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/settings/admission", _SettingsService_UpdateAdmissionSettings0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/settings/public-sharing", _SettingsService_GetPublicSharing0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/settings/public-sharing", _SettingsService_UpdatePublicSharing0_HTTP_Handler(srv))
+}
+
+func _SettingsService_GetGeneralSettings0_HTTP_Handler(srv SettingsServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetGeneralSettingsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationSettingsServiceGetGeneralSettings)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetGeneralSettings(ctx, req.(*GetGeneralSettingsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*GeneralSettings)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _SettingsService_UpdateGeneralSettings0_HTTP_Handler(srv SettingsServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in UpdateGeneralSettingsRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationSettingsServiceUpdateGeneralSettings)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.UpdateGeneralSettings(ctx, req.(*UpdateGeneralSettingsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*GeneralSettings)
+		return ctx.Result(200, reply)
+	}
 }
 
 func _SettingsService_GetAdmissionSettings0_HTTP_Handler(srv SettingsServiceHTTPServer) func(ctx http.Context) error {
@@ -115,8 +159,10 @@ func _SettingsService_UpdatePublicSharing0_HTTP_Handler(srv SettingsServiceHTTPS
 
 type SettingsServiceHTTPClient interface {
 	GetAdmissionSettings(ctx context.Context, req *GetAdmissionSettingsRequest, opts ...http.CallOption) (rsp *AdmissionSettings, err error)
+	GetGeneralSettings(ctx context.Context, req *GetGeneralSettingsRequest, opts ...http.CallOption) (rsp *GeneralSettings, err error)
 	GetPublicSharing(ctx context.Context, req *GetPublicSharingRequest, opts ...http.CallOption) (rsp *PublicSharing, err error)
 	UpdateAdmissionSettings(ctx context.Context, req *UpdateAdmissionSettingsRequest, opts ...http.CallOption) (rsp *AdmissionSettings, err error)
+	UpdateGeneralSettings(ctx context.Context, req *UpdateGeneralSettingsRequest, opts ...http.CallOption) (rsp *GeneralSettings, err error)
 	UpdatePublicSharing(ctx context.Context, req *UpdatePublicSharingRequest, opts ...http.CallOption) (rsp *PublicSharing, err error)
 }
 
@@ -135,6 +181,22 @@ func (c *SettingsServiceHTTPClientImpl) GetAdmissionSettings(ctx context.Context
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationSettingsServiceGetAdmissionSettings),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *SettingsServiceHTTPClientImpl) GetGeneralSettings(ctx context.Context, in *GetGeneralSettingsRequest, opts ...http.CallOption) (*GeneralSettings, error) {
+	var out GeneralSettings
+	pattern := "/api/v1/settings/general"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationSettingsServiceGetGeneralSettings),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
@@ -168,6 +230,23 @@ func (c *SettingsServiceHTTPClientImpl) UpdateAdmissionSettings(ctx context.Cont
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationSettingsServiceUpdateAdmissionSettings),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *SettingsServiceHTTPClientImpl) UpdateGeneralSettings(ctx context.Context, in *UpdateGeneralSettingsRequest, opts ...http.CallOption) (*GeneralSettings, error) {
+	var out GeneralSettings
+	pattern := "/api/v1/settings/general"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationSettingsServiceUpdateGeneralSettings),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)

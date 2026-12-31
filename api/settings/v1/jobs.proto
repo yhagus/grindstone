@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package api.settings.v1;
+
+import "api/policy/v1/policy.proto";
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "api/settings/v1;settingsv1";
+
+// JobService exposes delivery metadata only to installation Administrators.
+service JobService {
+  rpc ListJobs(ListJobsRequest) returns (ListJobsResponse) {
+    option (google.api.http) = {get: "/api/v1/jobs"};
+    option (api.policy.v1.access) = {permission: "settings:read"};
+  }
+  rpc ChangeJob(ChangeJobRequest) returns (ChangeJobResponse) {
+    option (google.api.http) = {post: "/api/v1/jobs/{id}" body: "*"};
+    option (api.policy.v1.access) = {permission: "settings:update"};
+  }
+}
+
+message ListJobsRequest {
+  optional int32 page = 1 [(buf.validate.field).int32 = {gte: 1 lte: 10000000}];
+  optional string state = 2 [(buf.validate.field).string = {in: ["pending", "scheduled", "processing", "completed", "failed", "cancelled", "expired"]}];
+}
+
+message ListJobsResponse {
+  // Includes all states even when the page is filtered.
+  map<string, int32> counts = 1;
+  repeated JobView items = 2;
+  bool has_more = 3;
+}
+
+message JobView {
+  string id = 1;
+  string kind = 2;
+  string state = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+  google.protobuf.Timestamp available_at = 6;
+  bool can_cancel = 7;
+  bool can_retry = 8;
+  repeated JobAttempt attempts = 9;
+  string outcome = 10;
+  // Earlier claims for which individual results were never recorded.
+  int32 previous_attempts = 11;
+}
+
+message JobAttempt {
+  google.protobuf.Timestamp started_at = 1;
+  int32 duration_ms = 2;
+  string result = 3;
+  bool manual = 4;
+}
+
+message ChangeJobRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  string action = 2 [(buf.validate.field).string = {in: ["retry", "cancel"]}];
+}
+
+message ChangeJobResponse {
+  string state = 1;
+}

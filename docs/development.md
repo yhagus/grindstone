@@ -6,7 +6,7 @@ Set up the development environment, test a change and find your way in the code.
 
 Docker is enough to develop
 both applications; the Go version in `go.mod` or later runs tests and tools on
-the host. Start in the directory containing `go.mod`.
+the host. The backup feature test also needs the PostgreSQL 18 client (`pg_dump`) on PATH. Start in the directory containing `go.mod`.
 Prepare the settings first:
 
 ```sh

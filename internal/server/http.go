@@ -45,6 +45,8 @@ func NewHTTPServer(addr string, timeout time.Duration, services Services, docsEn
 	authv1.RegisterPushServiceHTTPServer(srv, services.Push)
 	authv1.RegisterUserServiceHTTPServer(srv, services.Users)
 	authv1.RegisterSessionServiceHTTPServer(srv, &service.SessionService{Auth: auth.Auth})
+	settingsv1.RegisterSystemServiceHTTPServer(srv, services.System)
+	settingsv1.RegisterJobServiceHTTPServer(srv, services.Jobs)
 	settingsv1.RegisterSettingsServiceHTTPServer(srv, services.Settings)
 	storagev1.RegisterStorageServiceHTTPServer(srv, services.Storage)
 	invitationv1.RegisterInvitationServiceHTTPServer(srv, services.Invitations)

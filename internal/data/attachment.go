@@ -197,9 +197,9 @@ func (w workspaceWriter) CompleteFile(ctx context.Context, f biz.StoredFile) err
 	return nil
 }
 
-func (w workspaceWriter) ExpireFile(ctx context.Context, workspaceID, id string, at time.Time) error {
+func (w workspaceWriter) ExpireFile(ctx context.Context, workspaceID, id string, at time.Time, failed bool) error {
 	return w.tx.WithContext(ctx).Model(&storedFile{}).Where("workspace_id = ? AND id = ? AND completed_at IS NULL AND expires_at > ?", workspaceID, id, at).
-		Update("expires_at", at).Error
+		Updates(map[string]any{"expires_at": at, "transfer_failed": failed}).Error
 }
 
 // ShareFiles implements the sharing of files between pages and templates. The foreign key keeps the

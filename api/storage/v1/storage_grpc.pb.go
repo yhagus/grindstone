@@ -19,7 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	StorageService_GetDiagnostics_FullMethodName = "/api.storage.v1.StorageService/GetDiagnostics"
+	StorageService_QueueStorageCleanup_FullMethodName = "/api.storage.v1.StorageService/QueueStorageCleanup"
+	StorageService_UpdateStoragePolicy_FullMethodName = "/api.storage.v1.StorageService/UpdateStoragePolicy"
+	StorageService_GetDiagnostics_FullMethodName      = "/api.storage.v1.StorageService/GetDiagnostics"
 )
 
 // StorageServiceClient is the client API for StorageService service.
@@ -28,6 +30,8 @@ const (
 //
 // StorageService tells Administrators how the object storage of the installation is doing.
 type StorageServiceClient interface {
+	QueueStorageCleanup(ctx context.Context, in *QueueStorageCleanupRequest, opts ...grpc.CallOption) (*QueueStorageCleanupResponse, error)
+	UpdateStoragePolicy(ctx context.Context, in *UpdateStoragePolicyRequest, opts ...grpc.CallOption) (*UpdateStoragePolicyResponse, error)
 	GetDiagnostics(ctx context.Context, in *GetDiagnosticsRequest, opts ...grpc.CallOption) (*GetDiagnosticsResponse, error)
 }
 
@@ -37,6 +41,26 @@ type storageServiceClient struct {
 
 func NewStorageServiceClient(cc grpc.ClientConnInterface) StorageServiceClient {
 	return &storageServiceClient{cc}
+}
+
+func (c *storageServiceClient) QueueStorageCleanup(ctx context.Context, in *QueueStorageCleanupRequest, opts ...grpc.CallOption) (*QueueStorageCleanupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueueStorageCleanupResponse)
+	err := c.cc.Invoke(ctx, StorageService_QueueStorageCleanup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *storageServiceClient) UpdateStoragePolicy(ctx context.Context, in *UpdateStoragePolicyRequest, opts ...grpc.CallOption) (*UpdateStoragePolicyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateStoragePolicyResponse)
+	err := c.cc.Invoke(ctx, StorageService_UpdateStoragePolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *storageServiceClient) GetDiagnostics(ctx context.Context, in *GetDiagnosticsRequest, opts ...grpc.CallOption) (*GetDiagnosticsResponse, error) {
@@ -55,6 +79,8 @@ func (c *storageServiceClient) GetDiagnostics(ctx context.Context, in *GetDiagno
 //
 // StorageService tells Administrators how the object storage of the installation is doing.
 type StorageServiceServer interface {
+	QueueStorageCleanup(context.Context, *QueueStorageCleanupRequest) (*QueueStorageCleanupResponse, error)
+	UpdateStoragePolicy(context.Context, *UpdateStoragePolicyRequest) (*UpdateStoragePolicyResponse, error)
 	GetDiagnostics(context.Context, *GetDiagnosticsRequest) (*GetDiagnosticsResponse, error)
 	mustEmbedUnimplementedStorageServiceServer()
 }
@@ -66,6 +92,12 @@ type StorageServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedStorageServiceServer struct{}
 
+func (UnimplementedStorageServiceServer) QueueStorageCleanup(context.Context, *QueueStorageCleanupRequest) (*QueueStorageCleanupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method QueueStorageCleanup not implemented")
+}
+func (UnimplementedStorageServiceServer) UpdateStoragePolicy(context.Context, *UpdateStoragePolicyRequest) (*UpdateStoragePolicyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateStoragePolicy not implemented")
+}
 func (UnimplementedStorageServiceServer) GetDiagnostics(context.Context, *GetDiagnosticsRequest) (*GetDiagnosticsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetDiagnostics not implemented")
 }
@@ -88,6 +120,42 @@ func RegisterStorageServiceServer(s grpc.ServiceRegistrar, srv StorageServiceSer
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&StorageService_ServiceDesc, srv)
+}
+
+func _StorageService_QueueStorageCleanup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueueStorageCleanupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(StorageServiceServer).QueueStorageCleanup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: StorageService_QueueStorageCleanup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(StorageServiceServer).QueueStorageCleanup(ctx, req.(*QueueStorageCleanupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _StorageService_UpdateStoragePolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateStoragePolicyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(StorageServiceServer).UpdateStoragePolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: StorageService_UpdateStoragePolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(StorageServiceServer).UpdateStoragePolicy(ctx, req.(*UpdateStoragePolicyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _StorageService_GetDiagnostics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -115,6 +183,14 @@ var StorageService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "api.storage.v1.StorageService",
 	HandlerType: (*StorageServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "QueueStorageCleanup",
+			Handler:    _StorageService_QueueStorageCleanup_Handler,
+		},
+		{
+			MethodName: "UpdateStoragePolicy",
+			Handler:    _StorageService_UpdateStoragePolicy_Handler,
+		},
 		{
 			MethodName: "GetDiagnostics",
 			Handler:    _StorageService_GetDiagnostics_Handler,

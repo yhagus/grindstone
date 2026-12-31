@@ -346,3 +346,16 @@ func (s *State) CheckWebhookWorkspace(t *testing.T, otherID string) {
 		}
 	}
 }
+
+// QueueJob leaves a handed-off event without a Redis task, as after a queue
+// outage. The dispatcher waits five minutes before handing it off again.
+func (s *State) QueueJob(t *testing.T, id string) {
+	s.exec(t, `INSERT INTO outbox_events (id,kind,payload,state,available_at,queued_at,created_at,updated_at)
+		VALUES ($1,'verify_email','opaque','queued',now(),now(),now(),now())`, id)
+}
+
+// PreviouslyAttemptedJob leaves an opaque event due for its third claim.
+func (s *State) PreviouslyAttemptedJob(t *testing.T, id string) {
+	s.exec(t, `INSERT INTO outbox_events (id,kind,payload,state,attempts,available_at,created_at,updated_at)
+ VALUES ($1,'verify_email','opaque','pending',2,now(),now(),now())`, id)
+}

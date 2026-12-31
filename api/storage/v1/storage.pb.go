@@ -7,6 +7,7 @@
 package storagev1
 
 import (
+	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -24,6 +25,190 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type UpdateStoragePolicyRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	MaxFileMb        int32                  `protobuf:"varint,1,opt,name=max_file_mb,json=maxFileMb,proto3" json:"max_file_mb,omitempty"`
+	WorkspaceQuotaMb int32                  `protobuf:"varint,2,opt,name=workspace_quota_mb,json=workspaceQuotaMb,proto3" json:"workspace_quota_mb,omitempty"`
+	AllowedTypes     []string               `protobuf:"bytes,3,rep,name=allowed_types,json=allowedTypes,proto3" json:"allowed_types,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *UpdateStoragePolicyRequest) Reset() {
+	*x = UpdateStoragePolicyRequest{}
+	mi := &file_api_storage_v1_storage_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateStoragePolicyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateStoragePolicyRequest) ProtoMessage() {}
+
+func (x *UpdateStoragePolicyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_storage_v1_storage_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateStoragePolicyRequest.ProtoReflect.Descriptor instead.
+func (*UpdateStoragePolicyRequest) Descriptor() ([]byte, []int) {
+	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *UpdateStoragePolicyRequest) GetMaxFileMb() int32 {
+	if x != nil {
+		return x.MaxFileMb
+	}
+	return 0
+}
+
+func (x *UpdateStoragePolicyRequest) GetWorkspaceQuotaMb() int32 {
+	if x != nil {
+		return x.WorkspaceQuotaMb
+	}
+	return 0
+}
+
+func (x *UpdateStoragePolicyRequest) GetAllowedTypes() []string {
+	if x != nil {
+		return x.AllowedTypes
+	}
+	return nil
+}
+
+type UpdateStoragePolicyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Saved         bool                   `protobuf:"varint,1,opt,name=saved,proto3" json:"saved,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateStoragePolicyResponse) Reset() {
+	*x = UpdateStoragePolicyResponse{}
+	mi := &file_api_storage_v1_storage_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateStoragePolicyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateStoragePolicyResponse) ProtoMessage() {}
+
+func (x *UpdateStoragePolicyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_storage_v1_storage_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateStoragePolicyResponse.ProtoReflect.Descriptor instead.
+func (*UpdateStoragePolicyResponse) Descriptor() ([]byte, []int) {
+	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *UpdateStoragePolicyResponse) GetSaved() bool {
+	if x != nil {
+		return x.Saved
+	}
+	return false
+}
+
+type QueueStorageCleanupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueueStorageCleanupRequest) Reset() {
+	*x = QueueStorageCleanupRequest{}
+	mi := &file_api_storage_v1_storage_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueueStorageCleanupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueueStorageCleanupRequest) ProtoMessage() {}
+
+func (x *QueueStorageCleanupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_storage_v1_storage_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueueStorageCleanupRequest.ProtoReflect.Descriptor instead.
+func (*QueueStorageCleanupRequest) Descriptor() ([]byte, []int) {
+	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{2}
+}
+
+type QueueStorageCleanupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Queued        bool                   `protobuf:"varint,1,opt,name=queued,proto3" json:"queued,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueueStorageCleanupResponse) Reset() {
+	*x = QueueStorageCleanupResponse{}
+	mi := &file_api_storage_v1_storage_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueueStorageCleanupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueueStorageCleanupResponse) ProtoMessage() {}
+
+func (x *QueueStorageCleanupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_storage_v1_storage_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueueStorageCleanupResponse.ProtoReflect.Descriptor instead.
+func (*QueueStorageCleanupResponse) Descriptor() ([]byte, []int) {
+	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *QueueStorageCleanupResponse) GetQueued() bool {
+	if x != nil {
+		return x.Queued
+	}
+	return false
+}
+
 type GetDiagnosticsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -32,7 +217,7 @@ type GetDiagnosticsRequest struct {
 
 func (x *GetDiagnosticsRequest) Reset() {
 	*x = GetDiagnosticsRequest{}
-	mi := &file_api_storage_v1_storage_proto_msgTypes[0]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -44,7 +229,7 @@ func (x *GetDiagnosticsRequest) String() string {
 func (*GetDiagnosticsRequest) ProtoMessage() {}
 
 func (x *GetDiagnosticsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_storage_v1_storage_proto_msgTypes[0]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -57,7 +242,7 @@ func (x *GetDiagnosticsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDiagnosticsRequest.ProtoReflect.Descriptor instead.
 func (*GetDiagnosticsRequest) Descriptor() ([]byte, []int) {
-	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{0}
+	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{4}
 }
 
 // GetDiagnosticsResponse counts files and names nothing in a workspace. All numbers are whole:
@@ -70,15 +255,17 @@ type GetDiagnosticsResponse struct {
 	Usage     *GetDiagnosticsResponse_Usage `protobuf:"bytes,3,opt,name=usage,proto3" json:"usage,omitempty"`
 	// Absent in an installation without object storage.
 	Limits *GetDiagnosticsResponse_StorageLimits `protobuf:"bytes,4,opt,name=limits,proto3,oneof" json:"limits,omitempty"`
-	// The ten that use most, the largest first.
-	Workspaces    []*GetDiagnosticsResponse_WorkspaceUsage `protobuf:"bytes,5,rep,name=workspaces,proto3" json:"workspaces,omitempty"`
+	// Every workspace using storage, largest first.
+	Workspaces []*GetDiagnosticsResponse_WorkspaceUsage `protobuf:"bytes,5,rep,name=workspaces,proto3" json:"workspaces,omitempty"`
+	// Shared files count once in each project that uses them.
+	Projects      []*GetDiagnosticsResponse_ProjectUsage `protobuf:"bytes,6,rep,name=projects,proto3" json:"projects,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetDiagnosticsResponse) Reset() {
 	*x = GetDiagnosticsResponse{}
-	mi := &file_api_storage_v1_storage_proto_msgTypes[1]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -90,7 +277,7 @@ func (x *GetDiagnosticsResponse) String() string {
 func (*GetDiagnosticsResponse) ProtoMessage() {}
 
 func (x *GetDiagnosticsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_storage_v1_storage_proto_msgTypes[1]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -103,7 +290,7 @@ func (x *GetDiagnosticsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDiagnosticsResponse.ProtoReflect.Descriptor instead.
 func (*GetDiagnosticsResponse) Descriptor() ([]byte, []int) {
-	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{1}
+	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetDiagnosticsResponse) GetStatus() string {
@@ -141,6 +328,13 @@ func (x *GetDiagnosticsResponse) GetWorkspaces() []*GetDiagnosticsResponse_Works
 	return nil
 }
 
+func (x *GetDiagnosticsResponse) GetProjects() []*GetDiagnosticsResponse_ProjectUsage {
+	if x != nil {
+		return x.Projects
+	}
+	return nil
+}
+
 type GetDiagnosticsResponse_Files struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Files         float64                `protobuf:"fixed64,1,opt,name=files,proto3" json:"files,omitempty"`
@@ -151,7 +345,7 @@ type GetDiagnosticsResponse_Files struct {
 
 func (x *GetDiagnosticsResponse_Files) Reset() {
 	*x = GetDiagnosticsResponse_Files{}
-	mi := &file_api_storage_v1_storage_proto_msgTypes[2]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -163,7 +357,7 @@ func (x *GetDiagnosticsResponse_Files) String() string {
 func (*GetDiagnosticsResponse_Files) ProtoMessage() {}
 
 func (x *GetDiagnosticsResponse_Files) ProtoReflect() protoreflect.Message {
-	mi := &file_api_storage_v1_storage_proto_msgTypes[2]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -176,7 +370,7 @@ func (x *GetDiagnosticsResponse_Files) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDiagnosticsResponse_Files.ProtoReflect.Descriptor instead.
 func (*GetDiagnosticsResponse_Files) Descriptor() ([]byte, []int) {
-	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{1, 0}
+	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{5, 0}
 }
 
 func (x *GetDiagnosticsResponse_Files) GetFiles() float64 {
@@ -201,14 +395,19 @@ type GetDiagnosticsResponse_Usage struct {
 	// Uploads whose reservation still runs.
 	Pending *GetDiagnosticsResponse_Files `protobuf:"bytes,2,opt,name=pending,proto3" json:"pending,omitempty"`
 	// What the next cleanup removes: complete files without an owner, and expired uploads.
-	Reclaimable   *GetDiagnosticsResponse_Files `protobuf:"bytes,3,opt,name=reclaimable,proto3" json:"reclaimable,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Reclaimable *GetDiagnosticsResponse_Files `protobuf:"bytes,3,opt,name=reclaimable,proto3" json:"reclaimable,omitempty"`
+	// Unconfirmed reservations that ended, including those still in the safety window.
+	Abandoned *GetDiagnosticsResponse_Files `protobuf:"bytes,4,opt,name=abandoned,proto3" json:"abandoned,omitempty"`
+	// Rejected transfers with an unexpected size or media type.
+	Failed         *GetDiagnosticsResponse_Files `protobuf:"bytes,5,opt,name=failed,proto3" json:"failed,omitempty"`
+	ExpiredExports float64                       `protobuf:"fixed64,6,opt,name=expired_exports,json=expiredExports,proto3" json:"expired_exports,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetDiagnosticsResponse_Usage) Reset() {
 	*x = GetDiagnosticsResponse_Usage{}
-	mi := &file_api_storage_v1_storage_proto_msgTypes[3]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -220,7 +419,7 @@ func (x *GetDiagnosticsResponse_Usage) String() string {
 func (*GetDiagnosticsResponse_Usage) ProtoMessage() {}
 
 func (x *GetDiagnosticsResponse_Usage) ProtoReflect() protoreflect.Message {
-	mi := &file_api_storage_v1_storage_proto_msgTypes[3]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -233,7 +432,7 @@ func (x *GetDiagnosticsResponse_Usage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDiagnosticsResponse_Usage.ProtoReflect.Descriptor instead.
 func (*GetDiagnosticsResponse_Usage) Descriptor() ([]byte, []int) {
-	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{1, 1}
+	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{5, 1}
 }
 
 func (x *GetDiagnosticsResponse_Usage) GetComplete() *GetDiagnosticsResponse_Files {
@@ -257,17 +456,39 @@ func (x *GetDiagnosticsResponse_Usage) GetReclaimable() *GetDiagnosticsResponse_
 	return nil
 }
 
+func (x *GetDiagnosticsResponse_Usage) GetAbandoned() *GetDiagnosticsResponse_Files {
+	if x != nil {
+		return x.Abandoned
+	}
+	return nil
+}
+
+func (x *GetDiagnosticsResponse_Usage) GetFailed() *GetDiagnosticsResponse_Files {
+	if x != nil {
+		return x.Failed
+	}
+	return nil
+}
+
+func (x *GetDiagnosticsResponse_Usage) GetExpiredExports() float64 {
+	if x != nil {
+		return x.ExpiredExports
+	}
+	return 0
+}
+
 type GetDiagnosticsResponse_StorageLimits struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	MaxFileBytes        float64                `protobuf:"fixed64,1,opt,name=max_file_bytes,json=maxFileBytes,proto3" json:"max_file_bytes,omitempty"`
 	WorkspaceQuotaBytes float64                `protobuf:"fixed64,2,opt,name=workspace_quota_bytes,json=workspaceQuotaBytes,proto3" json:"workspace_quota_bytes,omitempty"`
+	AllowedTypes        []string               `protobuf:"bytes,3,rep,name=allowed_types,json=allowedTypes,proto3" json:"allowed_types,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GetDiagnosticsResponse_StorageLimits) Reset() {
 	*x = GetDiagnosticsResponse_StorageLimits{}
-	mi := &file_api_storage_v1_storage_proto_msgTypes[4]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -279,7 +500,7 @@ func (x *GetDiagnosticsResponse_StorageLimits) String() string {
 func (*GetDiagnosticsResponse_StorageLimits) ProtoMessage() {}
 
 func (x *GetDiagnosticsResponse_StorageLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_api_storage_v1_storage_proto_msgTypes[4]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -292,7 +513,7 @@ func (x *GetDiagnosticsResponse_StorageLimits) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use GetDiagnosticsResponse_StorageLimits.ProtoReflect.Descriptor instead.
 func (*GetDiagnosticsResponse_StorageLimits) Descriptor() ([]byte, []int) {
-	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{1, 2}
+	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{5, 2}
 }
 
 func (x *GetDiagnosticsResponse_StorageLimits) GetMaxFileBytes() float64 {
@@ -309,6 +530,13 @@ func (x *GetDiagnosticsResponse_StorageLimits) GetWorkspaceQuotaBytes() float64 
 	return 0
 }
 
+func (x *GetDiagnosticsResponse_StorageLimits) GetAllowedTypes() []string {
+	if x != nil {
+		return x.AllowedTypes
+	}
+	return nil
+}
+
 type GetDiagnosticsResponse_WorkspaceUsage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -321,7 +549,7 @@ type GetDiagnosticsResponse_WorkspaceUsage struct {
 
 func (x *GetDiagnosticsResponse_WorkspaceUsage) Reset() {
 	*x = GetDiagnosticsResponse_WorkspaceUsage{}
-	mi := &file_api_storage_v1_storage_proto_msgTypes[5]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -333,7 +561,7 @@ func (x *GetDiagnosticsResponse_WorkspaceUsage) String() string {
 func (*GetDiagnosticsResponse_WorkspaceUsage) ProtoMessage() {}
 
 func (x *GetDiagnosticsResponse_WorkspaceUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_api_storage_v1_storage_proto_msgTypes[5]
+	mi := &file_api_storage_v1_storage_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -346,7 +574,7 @@ func (x *GetDiagnosticsResponse_WorkspaceUsage) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use GetDiagnosticsResponse_WorkspaceUsage.ProtoReflect.Descriptor instead.
 func (*GetDiagnosticsResponse_WorkspaceUsage) Descriptor() ([]byte, []int) {
-	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{1, 3}
+	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{5, 3}
 }
 
 func (x *GetDiagnosticsResponse_WorkspaceUsage) GetId() string {
@@ -370,12 +598,92 @@ func (x *GetDiagnosticsResponse_WorkspaceUsage) GetUsedBytes() float64 {
 	return 0
 }
 
+type GetDiagnosticsResponse_ProjectUsage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	WorkspaceName string                 `protobuf:"bytes,2,opt,name=workspace_name,json=workspaceName,proto3" json:"workspace_name,omitempty"`
+	Identifier    string                 `protobuf:"bytes,3,opt,name=identifier,proto3" json:"identifier,omitempty"`
+	UsedBytes     float64                `protobuf:"fixed64,4,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDiagnosticsResponse_ProjectUsage) Reset() {
+	*x = GetDiagnosticsResponse_ProjectUsage{}
+	mi := &file_api_storage_v1_storage_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDiagnosticsResponse_ProjectUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDiagnosticsResponse_ProjectUsage) ProtoMessage() {}
+
+func (x *GetDiagnosticsResponse_ProjectUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_api_storage_v1_storage_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDiagnosticsResponse_ProjectUsage.ProtoReflect.Descriptor instead.
+func (*GetDiagnosticsResponse_ProjectUsage) Descriptor() ([]byte, []int) {
+	return file_api_storage_v1_storage_proto_rawDescGZIP(), []int{5, 4}
+}
+
+func (x *GetDiagnosticsResponse_ProjectUsage) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *GetDiagnosticsResponse_ProjectUsage) GetWorkspaceName() string {
+	if x != nil {
+		return x.WorkspaceName
+	}
+	return ""
+}
+
+func (x *GetDiagnosticsResponse_ProjectUsage) GetIdentifier() string {
+	if x != nil {
+		return x.Identifier
+	}
+	return ""
+}
+
+func (x *GetDiagnosticsResponse_ProjectUsage) GetUsedBytes() float64 {
+	if x != nil {
+		return x.UsedBytes
+	}
+	return 0
+}
+
 var File_api_storage_v1_storage_proto protoreflect.FileDescriptor
 
 const file_api_storage_v1_storage_proto_rawDesc = "" +
 	"\n" +
-	"\x1capi/storage/v1/storage.proto\x12\x0eapi.storage.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
-	"\x15GetDiagnosticsRequest\"\xc5\x06\n" +
+	"\x1capi/storage/v1/storage.proto\x12\x0eapi.storage.v1\x1a\x1aapi/policy/v1/policy.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x82\x02\n" +
+	"\x1aUpdateStoragePolicyRequest\x12*\n" +
+	"\vmax_file_mb\x18\x01 \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\x88'(\x01R\tmaxFileMb\x12;\n" +
+	"\x12workspace_quota_mb\x18\x02 \x01(\x05B\r\xbaH\n" +
+	"\x1a\b\x18\x80\x94\xeb\xdc\x03(\x01R\x10workspaceQuotaMb\x12{\n" +
+	"\rallowed_types\x18\x03 \x03(\tBV\xbaHS\x92\x01P\b\x01\x10\x80\x02\x18\x01\"GrE2C^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$R\fallowedTypes\"3\n" +
+	"\x1bUpdateStoragePolicyResponse\x12\x14\n" +
+	"\x05saved\x18\x01 \x01(\bR\x05saved\"\x1c\n" +
+	"\x1aQueueStorageCleanupRequest\"5\n" +
+	"\x1bQueueStorageCleanupResponse\x12\x16\n" +
+	"\x06queued\x18\x01 \x01(\bR\x06queued\"\x17\n" +
+	"\x15GetDiagnosticsRequest\"\x91\n" +
+	"\n" +
 	"\x16GetDiagnosticsResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x129\n" +
 	"\n" +
@@ -384,24 +692,39 @@ const file_api_storage_v1_storage_proto_rawDesc = "" +
 	"\x06limits\x18\x04 \x01(\v24.api.storage.v1.GetDiagnosticsResponse.StorageLimitsH\x00R\x06limits\x88\x01\x01\x12U\n" +
 	"\n" +
 	"workspaces\x18\x05 \x03(\v25.api.storage.v1.GetDiagnosticsResponse.WorkspaceUsageR\n" +
-	"workspaces\x1a3\n" +
+	"workspaces\x12O\n" +
+	"\bprojects\x18\x06 \x03(\v23.api.storage.v1.GetDiagnosticsResponse.ProjectUsageR\bprojects\x1a3\n" +
 	"\x05Files\x12\x14\n" +
 	"\x05files\x18\x01 \x01(\x01R\x05files\x12\x14\n" +
-	"\x05bytes\x18\x02 \x01(\x01R\x05bytes\x1a\xe9\x01\n" +
+	"\x05bytes\x18\x02 \x01(\x01R\x05bytes\x1a\xa4\x03\n" +
 	"\x05Usage\x12H\n" +
 	"\bcomplete\x18\x01 \x01(\v2,.api.storage.v1.GetDiagnosticsResponse.FilesR\bcomplete\x12F\n" +
 	"\apending\x18\x02 \x01(\v2,.api.storage.v1.GetDiagnosticsResponse.FilesR\apending\x12N\n" +
-	"\vreclaimable\x18\x03 \x01(\v2,.api.storage.v1.GetDiagnosticsResponse.FilesR\vreclaimable\x1ai\n" +
+	"\vreclaimable\x18\x03 \x01(\v2,.api.storage.v1.GetDiagnosticsResponse.FilesR\vreclaimable\x12J\n" +
+	"\tabandoned\x18\x04 \x01(\v2,.api.storage.v1.GetDiagnosticsResponse.FilesR\tabandoned\x12D\n" +
+	"\x06failed\x18\x05 \x01(\v2,.api.storage.v1.GetDiagnosticsResponse.FilesR\x06failed\x12'\n" +
+	"\x0fexpired_exports\x18\x06 \x01(\x01R\x0eexpiredExports\x1a\x8e\x01\n" +
 	"\rStorageLimits\x12$\n" +
 	"\x0emax_file_bytes\x18\x01 \x01(\x01R\fmaxFileBytes\x122\n" +
-	"\x15workspace_quota_bytes\x18\x02 \x01(\x01R\x13workspaceQuotaBytes\x1aS\n" +
+	"\x15workspace_quota_bytes\x18\x02 \x01(\x01R\x13workspaceQuotaBytes\x12#\n" +
+	"\rallowed_types\x18\x03 \x03(\tR\fallowedTypes\x1aS\n" +
 	"\x0eWorkspaceUsage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
-	"used_bytes\x18\x03 \x01(\x01R\tusedBytesB\t\n" +
-	"\a_limits2\xa9\x01\n" +
-	"\x0eStorageService\x12\x96\x01\n" +
+	"used_bytes\x18\x03 \x01(\x01R\tusedBytes\x1a\x97\x01\n" +
+	"\fProjectUsage\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12%\n" +
+	"\x0eworkspace_name\x18\x02 \x01(\tR\rworkspaceName\x12\x1e\n" +
+	"\n" +
+	"identifier\x18\x03 \x01(\tR\n" +
+	"identifier\x12\x1d\n" +
+	"\n" +
+	"used_bytes\x18\x04 \x01(\x01R\tusedBytesB\t\n" +
+	"\a_limits2\xf9\x03\n" +
+	"\x0eStorageService\x12\xa4\x01\n" +
+	"\x13QueueStorageCleanup\x12*.api.storage.v1.QueueStorageCleanupRequest\x1a+.api.storage.v1.QueueStorageCleanupResponse\"4\xca\xf3\x18\x11\x1a\x0fsettings:update\x82\xd3\xe4\x93\x02\x19\"\x17/api/v1/storage/cleanup\x12\xa6\x01\n" +
+	"\x13UpdateStoragePolicy\x12*.api.storage.v1.UpdateStoragePolicyRequest\x1a+.api.storage.v1.UpdateStoragePolicyResponse\"6\xca\xf3\x18\x11\x1a\x0fsettings:update\x82\xd3\xe4\x93\x02\x1b:\x01*\x1a\x16/api/v1/storage/policy\x12\x96\x01\n" +
 	"\x0eGetDiagnostics\x12%.api.storage.v1.GetDiagnosticsRequest\x1a&.api.storage.v1.GetDiagnosticsResponse\"5\xca\xf3\x18\x0e\x1a\fstorage:read\x82\xd3\xe4\x93\x02\x1d\x12\x1b/api/v1/storage/diagnosticsB\x1aZ\x18api/storage/v1;storagev1b\x06proto3"
 
 var (
@@ -416,31 +739,43 @@ func file_api_storage_v1_storage_proto_rawDescGZIP() []byte {
 	return file_api_storage_v1_storage_proto_rawDescData
 }
 
-var file_api_storage_v1_storage_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_api_storage_v1_storage_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_api_storage_v1_storage_proto_goTypes = []any{
-	(*GetDiagnosticsRequest)(nil),                 // 0: api.storage.v1.GetDiagnosticsRequest
-	(*GetDiagnosticsResponse)(nil),                // 1: api.storage.v1.GetDiagnosticsResponse
-	(*GetDiagnosticsResponse_Files)(nil),          // 2: api.storage.v1.GetDiagnosticsResponse.Files
-	(*GetDiagnosticsResponse_Usage)(nil),          // 3: api.storage.v1.GetDiagnosticsResponse.Usage
-	(*GetDiagnosticsResponse_StorageLimits)(nil),  // 4: api.storage.v1.GetDiagnosticsResponse.StorageLimits
-	(*GetDiagnosticsResponse_WorkspaceUsage)(nil), // 5: api.storage.v1.GetDiagnosticsResponse.WorkspaceUsage
-	(*timestamppb.Timestamp)(nil),                 // 6: google.protobuf.Timestamp
+	(*UpdateStoragePolicyRequest)(nil),            // 0: api.storage.v1.UpdateStoragePolicyRequest
+	(*UpdateStoragePolicyResponse)(nil),           // 1: api.storage.v1.UpdateStoragePolicyResponse
+	(*QueueStorageCleanupRequest)(nil),            // 2: api.storage.v1.QueueStorageCleanupRequest
+	(*QueueStorageCleanupResponse)(nil),           // 3: api.storage.v1.QueueStorageCleanupResponse
+	(*GetDiagnosticsRequest)(nil),                 // 4: api.storage.v1.GetDiagnosticsRequest
+	(*GetDiagnosticsResponse)(nil),                // 5: api.storage.v1.GetDiagnosticsResponse
+	(*GetDiagnosticsResponse_Files)(nil),          // 6: api.storage.v1.GetDiagnosticsResponse.Files
+	(*GetDiagnosticsResponse_Usage)(nil),          // 7: api.storage.v1.GetDiagnosticsResponse.Usage
+	(*GetDiagnosticsResponse_StorageLimits)(nil),  // 8: api.storage.v1.GetDiagnosticsResponse.StorageLimits
+	(*GetDiagnosticsResponse_WorkspaceUsage)(nil), // 9: api.storage.v1.GetDiagnosticsResponse.WorkspaceUsage
+	(*GetDiagnosticsResponse_ProjectUsage)(nil),   // 10: api.storage.v1.GetDiagnosticsResponse.ProjectUsage
+	(*timestamppb.Timestamp)(nil),                 // 11: google.protobuf.Timestamp
 }
 var file_api_storage_v1_storage_proto_depIdxs = []int32{
-	6, // 0: api.storage.v1.GetDiagnosticsResponse.checked_at:type_name -> google.protobuf.Timestamp
-	3, // 1: api.storage.v1.GetDiagnosticsResponse.usage:type_name -> api.storage.v1.GetDiagnosticsResponse.Usage
-	4, // 2: api.storage.v1.GetDiagnosticsResponse.limits:type_name -> api.storage.v1.GetDiagnosticsResponse.StorageLimits
-	5, // 3: api.storage.v1.GetDiagnosticsResponse.workspaces:type_name -> api.storage.v1.GetDiagnosticsResponse.WorkspaceUsage
-	2, // 4: api.storage.v1.GetDiagnosticsResponse.Usage.complete:type_name -> api.storage.v1.GetDiagnosticsResponse.Files
-	2, // 5: api.storage.v1.GetDiagnosticsResponse.Usage.pending:type_name -> api.storage.v1.GetDiagnosticsResponse.Files
-	2, // 6: api.storage.v1.GetDiagnosticsResponse.Usage.reclaimable:type_name -> api.storage.v1.GetDiagnosticsResponse.Files
-	0, // 7: api.storage.v1.StorageService.GetDiagnostics:input_type -> api.storage.v1.GetDiagnosticsRequest
-	1, // 8: api.storage.v1.StorageService.GetDiagnostics:output_type -> api.storage.v1.GetDiagnosticsResponse
-	8, // [8:9] is the sub-list for method output_type
-	7, // [7:8] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	11, // 0: api.storage.v1.GetDiagnosticsResponse.checked_at:type_name -> google.protobuf.Timestamp
+	7,  // 1: api.storage.v1.GetDiagnosticsResponse.usage:type_name -> api.storage.v1.GetDiagnosticsResponse.Usage
+	8,  // 2: api.storage.v1.GetDiagnosticsResponse.limits:type_name -> api.storage.v1.GetDiagnosticsResponse.StorageLimits
+	9,  // 3: api.storage.v1.GetDiagnosticsResponse.workspaces:type_name -> api.storage.v1.GetDiagnosticsResponse.WorkspaceUsage
+	10, // 4: api.storage.v1.GetDiagnosticsResponse.projects:type_name -> api.storage.v1.GetDiagnosticsResponse.ProjectUsage
+	6,  // 5: api.storage.v1.GetDiagnosticsResponse.Usage.complete:type_name -> api.storage.v1.GetDiagnosticsResponse.Files
+	6,  // 6: api.storage.v1.GetDiagnosticsResponse.Usage.pending:type_name -> api.storage.v1.GetDiagnosticsResponse.Files
+	6,  // 7: api.storage.v1.GetDiagnosticsResponse.Usage.reclaimable:type_name -> api.storage.v1.GetDiagnosticsResponse.Files
+	6,  // 8: api.storage.v1.GetDiagnosticsResponse.Usage.abandoned:type_name -> api.storage.v1.GetDiagnosticsResponse.Files
+	6,  // 9: api.storage.v1.GetDiagnosticsResponse.Usage.failed:type_name -> api.storage.v1.GetDiagnosticsResponse.Files
+	2,  // 10: api.storage.v1.StorageService.QueueStorageCleanup:input_type -> api.storage.v1.QueueStorageCleanupRequest
+	0,  // 11: api.storage.v1.StorageService.UpdateStoragePolicy:input_type -> api.storage.v1.UpdateStoragePolicyRequest
+	4,  // 12: api.storage.v1.StorageService.GetDiagnostics:input_type -> api.storage.v1.GetDiagnosticsRequest
+	3,  // 13: api.storage.v1.StorageService.QueueStorageCleanup:output_type -> api.storage.v1.QueueStorageCleanupResponse
+	1,  // 14: api.storage.v1.StorageService.UpdateStoragePolicy:output_type -> api.storage.v1.UpdateStoragePolicyResponse
+	5,  // 15: api.storage.v1.StorageService.GetDiagnostics:output_type -> api.storage.v1.GetDiagnosticsResponse
+	13, // [13:16] is the sub-list for method output_type
+	10, // [10:13] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_api_storage_v1_storage_proto_init() }
@@ -448,14 +783,14 @@ func file_api_storage_v1_storage_proto_init() {
 	if File_api_storage_v1_storage_proto != nil {
 		return
 	}
-	file_api_storage_v1_storage_proto_msgTypes[1].OneofWrappers = []any{}
+	file_api_storage_v1_storage_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_storage_v1_storage_proto_rawDesc), len(file_api_storage_v1_storage_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

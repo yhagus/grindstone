@@ -45,6 +45,7 @@ func TestStorageDiagnostics(t *testing.T) {
 	}
 	store := startStorage(t)
 	gate := newStorageGate(t, store)
+	t.Setenv("STORAGE_ALLOWED_TYPES", "text/plain")
 	t.Setenv("STORAGE_MAX_FILE_MB", "1")
 	t.Setenv("STORAGE_WORKSPACE_QUOTA_MB", "2")
 	t.Setenv("STORAGE_CLEANUP_INTERVAL", "24h")
@@ -104,11 +105,12 @@ func TestStorageDiagnostics(t *testing.T) {
 	other.attach(t, other.owner, other.newItem(t, other.list.ID, "Ship", "").ID, "large.txt", strings.Repeat("l", 1000))
 
 	// The files of 5, 60 and 1000 bytes are complete. Nobody needs those of 60 and 900.
-	const usage = `"usage":{"complete":{"bytes":1065,"files":3},"pending":{"bytes":700,"files":1},"reclaimable":{"bytes":960,"files":2}}`
-	const limits = `"limits":{"maxFileBytes":1048576,"workspaceQuotaBytes":2097152},`
+	const usage = `"usage":{"abandoned":{"bytes":900,"files":1},"complete":{"bytes":1065,"files":3},"expiredExports":0,"failed":{"bytes":0,"files":0},"pending":{"bytes":700,"files":1},"reclaimable":{"bytes":960,"files":2}}`
+	const limits = `"limits":{"allowedTypes":["text/plain"],"maxFileBytes":1048576,"workspaceQuotaBytes":2097152},`
 	workspaces := fmt.Sprintf(`"workspaces":[{"id":%q,"name":%q,"usedBytes":1000},{"id":%q,"name":%q,"usedBytes":765}]`, other.w.ID, other.w.Name, s.w.ID, s.w.Name)
+	projects := fmt.Sprintf(`"projects":[{"identifier":"MORE","usedBytes":1000,"workspaceId":%q,"workspaceName":%q},{"identifier":"SIZE","usedBytes":705,"workspaceId":%q,"workspaceName":%q}],`, other.w.ID, other.w.Name, s.w.ID, s.w.Name)
 	reply := func(status string) string {
-		return `{` + limits + `"status":"` + status + `",` + usage + `,` + workspaces + `}`
+		return `{` + limits + projects + `"status":"` + status + `",` + usage + `,` + workspaces + `}`
 	}
 	report := func(status string) string {
 		return "Storage: " + status + `
@@ -117,7 +119,7 @@ Pending uploads: 1 (700 bytes)
 Reclaimable files: 2 (960 bytes)
 Largest file allowed: 1048576 bytes
 Quota per workspace: 2097152 bytes
-Workspaces that use most:
+Usage by workspace:
   ` + other.w.ID + ` 1000 bytes "` + other.w.Name + `"
   ` + s.w.ID + ` 765 bytes "` + s.w.Name + `"
 `
@@ -169,21 +171,21 @@ Workspaces that use most:
 		requireReply(t, reply("ready"))
 		requireReport(t, "ready", 0)
 	})
-	t.Run("the largest ten", func(t *testing.T) {
+	t.Run("every workspace using storage", func(t *testing.T) {
 		var last workplace
 		for i := range 9 {
 			next := a.newWorkplace(t, fmt.Sprintf("small-%d", i), fmt.Sprintf("SMALL%d", i))
 			next.reserve(t, next.owner, next.newItem(t, next.list.ID, "Ship", "").ID, "small.txt", 100-i, 201, "")
 			last = next
 		}
-		got := decoded[struct{ Workspaces []struct{ ID string } }](t, []byte(a.diagnostics(t))).Workspaces
-		if len(got) != 10 || got[0].ID != other.w.ID || got[1].ID != s.w.ID {
-			t.Errorf("the workspaces are %v, want ten with the two larger ones first", got)
-		}
-		for _, w := range got {
-			if w.ID == last.w.ID {
-				t.Error("the smallest of eleven workspaces is listed")
+		got := decoded[struct {
+			Workspaces []struct {
+				ID        string
+				UsedBytes int
 			}
+		}](t, []byte(a.diagnostics(t))).Workspaces
+		if len(got) != 11 || got[0].ID != other.w.ID || got[1].ID != s.w.ID || got[10].ID != last.w.ID || got[10].UsedBytes != 92 {
+			t.Errorf("the workspaces are %v, want all eleven in descending order down to 92 bytes", got)
 		}
 	})
 	said.WriteString(stop())
@@ -225,6 +227,22 @@ Workspaces that use most:
 		addr, _, stop := startServer(t, append([]string{"LOG_LEVEL=debug", "STORAGE_CLEANUP_INTERVAL=1s"}, generousLimits...)...)
 		a.base = "http://" + addr
 		support.Poll(t, reclaimLimit, "a failed cleanup", func() bool { return gate.refusals("DELETE") > 0 })
+		support.Poll(t, reclaimLimit, "a failed maintenance attempt", func() bool {
+			raw, _ := apiHTTP(t, a.base, "GET", "jobs?state=failed", "", a.token, 200, "")
+			jobs := decoded[struct {
+				Items []struct {
+					Kind, Outcome       string
+					CanRetry, CanCancel bool
+					Attempts            []struct{ Result string }
+				}
+			}](t, raw)
+			for _, job := range jobs.Items {
+				if job.Kind == "storage.reclaim" && job.Outcome == "maintenance_failed" && !job.CanRetry && !job.CanCancel && len(job.Attempts) > 0 && job.Attempts[0].Result == "maintenance_failed" {
+					return true
+				}
+			}
+			return false
+		})
 		if got := a.diagnostics(t); !strings.Contains(got, `"reclaimable":{"bytes":960,"files":2}`) || !strings.Contains(got, `"status":"unreachable"`) {
 			t.Errorf("the diagnostics during the outage are %s, want the two reclaimable files", got)
 		}

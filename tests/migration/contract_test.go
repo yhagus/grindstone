@@ -105,6 +105,7 @@ var (
 	userPage = object(map[string]shape{
 		"items": arrayOf(*userView), "total": integer, "page": integer, "limit": integer,
 	})
+	generalSettings   = object(map[string]shape{"emailNotifications": boolean, "pushNotifications": boolean, "trashDays": integer, "versionDays": integer})
 	publicSharing     = object(map[string]shape{"enabled": boolean, "publicationCount": integer})
 	admissionSettings = object(map[string]shape{
 		"registrationMode": oneOf("invitation_only", "open", "approved_domains"),
@@ -113,8 +114,9 @@ var (
 	fileTotal          = *object(map[string]shape{"files": integer, "bytes": integer})
 	storageDiagnostics = object(map[string]shape{
 		"status": oneOf("ready", "unreachable", "misconfigured", "not_configured"), "checkedAt": instant,
-		"usage":      *object(map[string]shape{"complete": fileTotal, "pending": fileTotal, "reclaimable": fileTotal}),
-		"limits?":    *object(map[string]shape{"maxFileBytes": integer, "workspaceQuotaBytes": integer}),
+		"usage":      *object(map[string]shape{"complete": fileTotal, "pending": fileTotal, "reclaimable": fileTotal, "failed": fileTotal, "abandoned": fileTotal, "expiredExports": integer}),
+		"limits?":    *object(map[string]shape{"maxFileBytes": integer, "workspaceQuotaBytes": integer, "allowedTypes": arrayOf(text)}),
+		"projects":   arrayOf(*object(map[string]shape{"workspaceId": id, "workspaceName": text, "identifier": text, "usedBytes": integer})),
 		"workspaces": arrayOf(*object(map[string]shape{"id": id, "name": text, "usedBytes": integer})),
 	})
 	invitationView = object(map[string]shape{
@@ -765,7 +767,7 @@ var (
 			"CUSTOM_FIELD_CHANGED", "CUSTOM_FIELD_KEY_TAKEN", "CUSTOM_FIELD_IN_USE", "FIELD_CONFIGURATION_CHANGED",
 			"WORKFLOW_CHANGED", "WORKFLOW_NAME_TAKEN", "WORKFLOW_IN_USE", "STATUS_NAME_TAKEN", "TRANSITION_EXISTS", "IMPACT_CHANGED", "STATUS_REPLACEMENT_REQUIRED", "STATUS_EFFECT_MISMATCH", "MOVE_MAPPING_REQUIRED", "MOVE_HIDDEN_SUB_ITEMS", "WORK_ITEM_EDITS_REFUSED",
 			"STATUS_CHANGED", "TRANSITION_REQUIREMENTS_UNMET", "TRANSITION_CONFIRMATION_REQUIRED", "NOT_FOUND", "USER_EMAIL_TAKEN",
-			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "RATE_LIMITED",
+			"USER_CANNOT_DELETE_SELF", "USER_LAST_ADMINISTRATOR", "ROLE_NAME_TAKEN", "ROLE_PROTECTED", "CONFLICT", "JOB_CHANGED", "RATE_LIMITED",
 			"INTERNAL_ERROR", "SERVICE_UNAVAILABLE",
 		),
 		"message": text,
@@ -865,9 +867,25 @@ var operations = map[string]operation{
 	"RoleService_DeleteRole":            {method: "DELETE", path: "/api/v1/roles/{id}", status: 204},
 	"PermissionService_ListPermissions": {method: "GET", path: "/api/v1/permissions", status: 200, reply: &permissions},
 
-	"StorageService_GetDiagnostics": {method: "GET", path: "/api/v1/storage/diagnostics", status: 200, reply: storageDiagnostics},
+	"SystemService_ListAuditEvents": {method: "GET", path: "/api/v1/audit-events", status: 200,
+		reply: new(arrayOf(*object(map[string]shape{"occurredAt": instant, "action": text, "outcome": text, "actorId": text, "requestId": text})))},
+	"SystemService_GetSystemHealth": {method: "GET", path: "/api/v1/system-health", status: 200,
+		reply: object(map[string]shape{"version": text, "checkedAt": instant, "database": boolean, "redis": boolean, "consumers?": integer,
+			"pending": integer, "scheduled": integer, "processing": integer, "failed": integer})},
+	"JobService_ListJobs": {method: "GET", path: "/api/v1/jobs", status: 200, query: map[string]shape{"state": text, "page": integer},
+		reply: object(map[string]shape{"counts": mapOf(integer), "hasMore": boolean, "items": arrayOf(*object(map[string]shape{
+			"id": id, "kind": text, "state": oneOf("pending", "scheduled", "processing", "completed", "failed", "expired", "cancelled"),
+			"createdAt": instant, "updatedAt": instant, "availableAt": instant, "canRetry": boolean, "canCancel": boolean, "outcome": text, "previousAttempts": integer,
+			"attempts": arrayOf(*object(map[string]shape{"startedAt": instant, "durationMs": integer, "result": text, "manual": boolean})),
+		}))})},
+	"JobService_ChangeJob":               {method: "POST", path: "/api/v1/jobs/{id}", status: 200, request: object(map[string]shape{"action": oneOf("retry", "cancel")}), reply: object(map[string]shape{"state": text})},
+	"StorageService_QueueStorageCleanup": {method: "POST", path: "/api/v1/storage/cleanup", status: 200, reply: object(map[string]shape{"queued": boolean})},
+	"StorageService_UpdateStoragePolicy": {method: "PUT", path: "/api/v1/storage/policy", status: 200, request: object(map[string]shape{"maxFileMb": integer, "workspaceQuotaMb": integer, "allowedTypes": arrayOf(text)}), reply: object(map[string]shape{"saved": boolean})},
+	"StorageService_GetDiagnostics":      {method: "GET", path: "/api/v1/storage/diagnostics", status: 200, reply: storageDiagnostics},
 
-	"SettingsService_GetPublicSharing": {method: "GET", path: "/api/v1/settings/public-sharing", status: 200, reply: publicSharing},
+	"SettingsService_GetGeneralSettings":    {method: "GET", path: "/api/v1/settings/general", status: 200, reply: generalSettings},
+	"SettingsService_UpdateGeneralSettings": {method: "PUT", path: "/api/v1/settings/general", status: 200, reply: generalSettings, request: generalSettings},
+	"SettingsService_GetPublicSharing":      {method: "GET", path: "/api/v1/settings/public-sharing", status: 200, reply: publicSharing},
 	"SettingsService_UpdatePublicSharing": {method: "PUT", path: "/api/v1/settings/public-sharing", status: 200, reply: publicSharing,
 		request: object(map[string]shape{"enabled": boolean})},
 	"SettingsService_GetAdmissionSettings": {method: "GET", path: "/api/v1/settings/admission", status: 200, reply: admissionSettings},
@@ -1822,6 +1840,9 @@ func testResponses(t *testing.T, base, inbox string) {
 	admission := func(mode, domains string) request {
 		return request{token: admin, body: `{"registrationMode":"` + mode + `","approvedDomains":` + domains + `,"localSignInEnabled":true}`}
 	}
+	c.ok(t, "SettingsService_GetGeneralSettings", request{token: admin})
+	c.fail(t, "SettingsService_UpdateGeneralSettings", request{token: admin}, 400, "VALIDATION_FAILED", "emailNotifications", "pushNotifications", "trashDays", "versionDays")
+	c.ok(t, "SettingsService_UpdateGeneralSettings", request{token: admin, body: `{"emailNotifications":true,"pushNotifications":true,"trashDays":30,"versionDays":90}`})
 	c.ok(t, "SettingsService_GetAdmissionSettings", request{token: admin})
 	c.fail(t, "SettingsService_UpdateAdmissionSettings", request{token: admin}, 400, "VALIDATION_FAILED", "approvedDomains", "localSignInEnabled", "registrationMode")
 	c.ok(t, "SettingsService_UpdateAdmissionSettings", admission("approved_domains", `["other.test"]`))
@@ -2583,6 +2604,16 @@ func testResponses(t *testing.T, base, inbox string) {
 		t.Fatal(err)
 	}
 	state := support.OpenState(t, cfg)
+	job := uuid.NewString()
+	state.QueueJob(t, job)
+	c.ok(t, "SystemService_ListAuditEvents", request{token: admin})
+	c.fail(t, "SystemService_ListAuditEvents", request{token: owner}, 403, "AUTH_FORBIDDEN")
+	c.ok(t, "SystemService_GetSystemHealth", request{token: admin})
+	c.fail(t, "SystemService_GetSystemHealth", request{token: owner}, 403, "AUTH_FORBIDDEN")
+	c.ok(t, "JobService_ListJobs", request{token: admin, query: "?state=pending"})
+	cancelJob := request{token: admin, params: []string{job}, body: `{"action":"cancel"}`}
+	c.ok(t, "JobService_ChangeJob", cancelJob)
+	c.fail(t, "JobService_ChangeJob", cancelJob, 409, "JOB_CHANGED")
 	occurring := func(scheduleID []string) any {
 		t.Helper()
 		state.MakeOccurrenceDue(t, scheduleID[1])
@@ -3061,6 +3092,11 @@ func testResponses(t *testing.T, base, inbox string) {
 	c.ok(t, "WorkspaceRoleService_DeleteWorkspaceRole", request{token: owner, params: []string{workspaceID[0], field(t, duplicate, "id")}})
 
 	// The workspace has files by now.
+	c.ok(t, "StorageService_QueueStorageCleanup", request{token: admin})
+	c.fail(t, "StorageService_QueueStorageCleanup", request{token: owner}, 403, "AUTH_FORBIDDEN")
+	policyBody := `{"maxFileMb":100,"workspaceQuotaMb":10240,"allowedTypes":["text/plain","image/png"]}`
+	c.ok(t, "StorageService_UpdateStoragePolicy", request{token: admin, body: policyBody})
+	c.fail(t, "StorageService_UpdateStoragePolicy", request{token: owner, body: policyBody}, 403, "AUTH_FORBIDDEN")
 	stored, _ := c.ok(t, "StorageService_GetDiagnostics", request{token: admin})
 	if used := stored.(map[string]any)["workspaces"].([]any); len(used) == 0 {
 		t.Error("the diagnostics name no workspace, so the shape of one stays unchecked")

@@ -198,6 +198,19 @@ func testBrowserPush(t *testing.T) {
 	t.Run("quiet hours during a clock change", func(t *testing.T) { testQuietClockChange(t, service, settings) })
 	addr, _, _ := startServer(t, append(settings, "PUSH_ALLOWED_NETWORKS=127.0.0.0/8")...)
 	a := newRoleAdmin(t, addr)
+	t.Run("installation policy", func(t *testing.T) {
+		s, item, ada, token := pushTo(t, a, service, "push-policy", "POL")
+		const defaults = `{"emailNotifications":true,"pushNotifications":true,"trashDays":30,"versionDays":90}`
+		defer apiHTTP(t, a.base, "PUT", "settings/general", defaults, a.token, 200, "")
+		apiHTTP(t, a.base, "PUT", "settings/general", `{"emailNotifications":true,"pushNotifications":false,"trashDays":30,"versionDays":90}`, a.token, 200, "")
+		apiHTTP(t, s.base, "PUT", "auth/push-subscription", service.subscription("/blocked"), token, 409, "PUSH_UNAVAILABLE")
+		s.said(t, s.owner, item.ID, "", "[@Ada](mention:"+ada+")")
+		s.settle(t)
+		s.requireArrived(t, token, "mention POL-1")
+		if len(service.take()) != 0 {
+			t.Error("push service received a notification while disabled")
+		}
+	})
 	t.Run("messages", func(t *testing.T) { testPushMessages(t, a, service) })
 	t.Run("subscriptions", func(t *testing.T) { testPushSubscriptions(t, a, service) })
 	t.Run("quiet hours", func(t *testing.T) { testQuietHours(t, a, service) })

@@ -166,7 +166,7 @@ const (
 var tableEffects = map[string]tableEffect{
 	"incoming_webhooks": noEffect, "webhooks": noEffect, "webhook_events": noEffect, "webhook_attempts": noEffect,
 	"personal_tokens": noEffect,
-	"audit_events":    noEffect, "outbox_events": noEffect, "verification_tokens": noEffect, "spent_refresh_tokens": noEffect,
+	"audit_events":    noEffect, "outbox_events": noEffect, "job_attempts": noEffect, "maintenance_attempts": noEffect, "verification_tokens": noEffect, "spent_refresh_tokens": noEffect,
 	"installation_settings": noEffect, "invitations": noEffect, "workspace_invitations": noEffect, "workspace_invitation_roles": noEffect,
 	"user_preferences": noEffect, "workspace_navigations": noEffect, "work_item_displays": noEffect,
 	// noteSubscriptions and noteInboxes describe these.

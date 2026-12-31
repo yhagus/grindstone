@@ -58,6 +58,19 @@ func testMail(t *testing.T, in *installation) {
 		compose(t, "pause", "mailpit")
 		ada := in.register(t)
 		in.wait(t, ada.Event, "processing", 1)
+		var admin struct{ AccessToken string }
+		post(t, "login", adminLogin, 200, &admin)
+		var jobs struct {
+			Counts map[string]int
+			Items  []struct {
+				ID        string
+				CanCancel bool
+			}
+		}
+		request(t, "GET", "jobs?state=processing", "", admin.AccessToken, 200, &jobs)
+		if jobs.Counts["processing"] != 1 || len(jobs.Items) != 1 || jobs.Items[0].ID != ada.Event || jobs.Items[0].CanCancel {
+			t.Fatalf("claimed jobs = %+v", jobs)
+		}
 		worker := compose(t, "ps", "--quiet", "worker")
 		stop := exec.CommandContext(t.Context(), "docker", "compose", "stop", "worker")
 		if err := stop.Start(); err != nil {
@@ -67,7 +80,14 @@ func testMail(t *testing.T, in *installation) {
 		support.Poll(t, deliveryLimit, "SIGTERM to the worker", func() bool {
 			return docker(t, "events", "--since", "1m", "--until", "0s", "--filter", "container="+worker, "--filter", "event=kill") != ""
 		})
+		// Completion has an effect but cannot yet commit. An Administrator
+		// with a stale list must see a conflict even during that window.
+		release := in.state.HoldRowNow(t, "outbox_events", ada.Event)
 		compose(t, "unpause", "mailpit")
+		in.state.AwaitBlocked(t, 1)
+		request(t, "POST", "jobs/"+ada.Event, `{"action":"cancel"}`, admin.AccessToken, 409, nil)
+		release()
+		request(t, "POST", "jobs/"+ada.Event, `{"action":"cancel"}`, admin.AccessToken, 409, nil)
 		if err := stop.Wait(); err != nil {
 			t.Fatal(err)
 		}
@@ -276,6 +296,7 @@ func testEvent(t *testing.T, in *installation) {
 	fixture := []string{"BACKEND_IMAGE=" + in.fixture, "EMAIL_VERIFICATION_ENABLED=false"}
 	compose(t, "stop", "worker")
 	replace(t, []string{"api"}, fixture...)
+	support.OpenRegistration(t, "http://"+address(t, "api", "8000"), "admin@acme.internal", "test-admin-secret")
 	worker := func(t *testing.T, mode string) {
 		t.Helper()
 		replace(t, []string{"worker"}, append(slices.Clone(fixture), "EVENT_FIXTURE="+mode)...)
@@ -332,11 +353,72 @@ func testEvent(t *testing.T, in *installation) {
 		requireOneEffect(t, ada)
 	})
 
+	t.Run("Administrator cancels pending jobs without their payload", func(t *testing.T) {
+		compose(t, "stop", "worker")
+		ada := in.register(t)
+		var admin, staff struct{ AccessToken string }
+		post(t, "login", adminLogin, 200, &admin)
+		post(t, "login", `{"email":"`+ada.Email+`","password":"correct-horse"}`, 200, &staff)
+		request(t, "GET", "jobs", "", staff.AccessToken, 403, nil)
+		var raw json.RawMessage
+		request(t, "GET", "jobs", "", admin.AccessToken, 200, &raw)
+		if strings.Contains(string(raw), ada.ID) || strings.Contains(string(raw), "payload") {
+			t.Fatal("job diagnostics disclosed private content")
+		}
+		var page struct {
+			Counts map[string]int
+			Items  []struct {
+				ID, State, CreatedAt string
+				CanCancel            bool
+			}
+		}
+		if err := json.Unmarshal(raw, &page); err != nil {
+			t.Fatal(err)
+		}
+		if page.Counts["pending"] < 1 || len(page.Items) == 0 || page.Items[0].ID != ada.Event || page.Items[0].State != "pending" || !page.Items[0].CanCancel {
+			t.Fatalf("pending jobs = %+v", page)
+		}
+		if _, err := time.Parse(time.RFC3339Nano, page.Items[0].CreatedAt); err != nil {
+			t.Fatal(err)
+		}
+		path := "jobs/" + ada.Event
+		request(t, "POST", path, `{"action":"cancel"}`, staff.AccessToken, 403, nil)
+		request(t, "POST", path, `{"action":"retry"}`, admin.AccessToken, 409, nil)
+		request(t, "POST", path, `{"action":"cancel"}`, admin.AccessToken, 200, nil)
+		request(t, "POST", path, `{"action":"cancel"}`, admin.AccessToken, 409, nil)
+		request(t, "GET", "jobs?state=cancelled", "", admin.AccessToken, 200, &page)
+		if page.Counts["cancelled"] != 1 || len(page.Items) != 1 || page.Items[0].State != "cancelled" || page.Items[0].CanCancel {
+			t.Fatalf("cancelled jobs = %+v", page)
+		}
+		worker(t, "")
+		marker := in.register(t)
+		in.wait(t, marker.Event, "delivered", 1)
+		if names := joined(t, ada.ID); len(names) != 0 {
+			t.Errorf("cancelled job had effects %v", names)
+		}
+		stopWorker(t)
+	})
+
 	t.Run("failing event ends as failed after five attempts", func(t *testing.T) {
+		var admin struct{ AccessToken string }
+		post(t, "login", adminLogin, 200, &admin)
 		worker(t, "fail")
 		ada := in.register(t)
 		for attempt := range 4 {
 			in.wait(t, ada.Event, "pending", attempt+1)
+			if attempt == 0 {
+				var scheduled struct {
+					Counts map[string]int
+					Items  []struct {
+						State     string
+						CanCancel bool
+					}
+				}
+				request(t, "GET", "jobs?state=scheduled", "", admin.AccessToken, 200, &scheduled)
+				if scheduled.Counts["scheduled"] < 1 || len(scheduled.Items) == 0 || scheduled.Items[0].CanCancel {
+					t.Fatalf("scheduled = %+v", scheduled)
+				}
+			}
 			in.state.MakeOutboxDue(t, ada.Event)
 		}
 		in.wait(t, ada.Event, "failed", 5)
@@ -346,5 +428,43 @@ func testEvent(t *testing.T, in *installation) {
 		if names := joined(t, ada.ID); len(names) != 0 {
 			t.Errorf("a failed event had effects %v", names)
 		}
+		stopWorker(t)
+		path := "jobs/" + ada.Event
+		var staff struct{ AccessToken string }
+		post(t, "login", `{"email":"`+ada.Email+`","password":"correct-horse"}`, 200, &staff)
+		request(t, "POST", path, `{"action":"retry"}`, staff.AccessToken, 403, nil)
+		request(t, "POST", path, `{"action":"cancel"}`, admin.AccessToken, 409, nil)
+		var page struct {
+			Items []struct {
+				ID, State string
+				CanRetry  bool
+				Attempts  []struct {
+					Result, StartedAt string
+					DurationMs        int
+					Manual            bool
+				}
+			}
+		}
+		request(t, "GET", "jobs?state=failed", "", admin.AccessToken, 200, &page)
+		if len(page.Items) == 0 || page.Items[0].ID != ada.Event || !page.Items[0].CanRetry || len(page.Items[0].Attempts) != 5 || page.Items[0].Attempts[0].Result != "send_failed" || page.Items[0].Attempts[4].Result != "attempts_exhausted" {
+			t.Fatalf("failed history = %+v", page)
+		}
+		request(t, "POST", path, `{"action":"retry"}`, admin.AccessToken, 200, nil)
+		request(t, "POST", path, `{"action":"retry"}`, admin.AccessToken, 409, nil)
+		worker(t, "")
+		in.wait(t, ada.Event, "delivered", 1)
+		request(t, "POST", path, `{"action":"cancel"}`, admin.AccessToken, 409, nil)
+		request(t, "GET", "jobs?state=completed", "", admin.AccessToken, 200, &page)
+		if len(page.Items) == 0 || page.Items[0].ID != ada.Event || len(page.Items[0].Attempts) != 6 {
+			t.Fatalf("completed history = %+v", page)
+		}
+		history := page.Items[0].Attempts
+		if history[4].Result != "attempts_exhausted" || history[5].Result != "completed" || !history[5].Manual || history[5].DurationMs < 0 {
+			t.Fatalf("after retry = %+v", history)
+		}
+		if _, err := time.Parse(time.RFC3339Nano, history[5].StartedAt); err != nil {
+			t.Fatal(err)
+		}
+		requireOneEffect(t, ada)
 	})
 }

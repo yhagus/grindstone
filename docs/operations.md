@@ -2,6 +2,18 @@
 
 Every setting, and how the parts of an installation behave. [Install, upgrade and recover a deployment](installation.md) has the steps to run one.
 
+## Live installation policy
+
+Open **System → General Settings** as an Administrator to allow email and
+browser notifications and choose [retention defaults for new workspaces](api.md#general-settings).
+The API and worker read the policy from PostgreSQL without a restart. Members
+can still work in their projects and use the inbox without either provider.
+
+**Authentication** controls registration and local sign-in. The API refuses a
+change that removes the last Administrator's sign-in route. **Public Sharing**
+controls whether published links work. **Storage** sets upload limits.
+Keep provider addresses, ports, credentials and keys in the deployment configuration.
+
 ## Configuration
 
 `configs/config.yaml` holds the defaults below. The process environment
@@ -201,6 +213,21 @@ The local Redis container accepts unauthenticated connections on loopback.
 [Redis and queued work](#redis-and-queued-work) covers its data and memory.
 Inject `biz.Cache` only where needed. Queries bypass the cache by default.
 
+Overview and **System Health** (`/admin/health`) work without monitoring.
+Check again after starting the worker. It reports to Redis every five seconds
+and a killed process may stay visible for ten seconds. An idle consumer is
+ready to take work. If no consumer reports, check the worker and its Redis
+connection even when the API is ready. Storage reports confirmed bytes and
+active reservations separately. If authentication cannot reach the database
+or Redis, use the public probes above until access recovers.
+
+To follow a request, find its `X-Request-ID` in the API logs as `request_id`.
+Each `outbox event staged` line gives one `event_id`. A rollback can discard
+a staged event. Match that ID to Background Jobs, worker delivery logs and,
+when tracing is enabled, `outbox.event_id` on an `outbox.deliver` span.
+Request and job IDs stay out of metric labels. Use opaque request IDs, as
+they also appear in the audit history.
+
 ## PostgreSQL
 
 Development and tests run the PostgreSQL version in
@@ -256,7 +283,7 @@ but `docker compose down --volumes` deletes the volume. The console is off.
 ### Storage diagnostics
 
 `GET /api/v1/storage/diagnostics` shows an Administrator with the permission `storage:read` how the storage is
-doing. The web application shows it at `/admin/storage`. `make storage-status`, or `/app/storage status` in the production image, prints the same without a browser and
+doing. The web application shows it at `/admin/storage`. `make storage-status`, or `/app/storage status` in the production image, prints a summary without a browser and
 ends with an error unless the storage is ready. Both name workspaces, but no file, work item, link or key.
 
 | Field | Holds |
@@ -265,8 +292,12 @@ ends with an error unless the storage is ready. Both name workspaces, but no fil
 | `usage.complete` | Confirmed files and their bytes |
 | `usage.pending` | Uploads on their way and the bytes reserved for them |
 | `usage.reclaimable` | What the next [cleanup](#cleanup-of-the-object-storage) removes. An upload counts here six minutes after its reservation ended. Confirmed files without a work item are in `complete` too |
-| `limits` | The largest file and the quota of each workspace. Absent without the storage keys |
-| `workspaces` | The ten that use most of their quota in bytes, with `id`, `name` and `usedBytes` |
+| `usage.failed` | Uploads that failed size or media type verification and still await cleanup |
+| `usage.abandoned` | Other expired or cancelled reservations that still await cleanup |
+| `usage.expiredExports` | Expired export records, including those that never produced a file |
+| `projects` | Used bytes by workspace and current project identifier. Each project counts a shared file once. Workspace templates and ownerless files need no project |
+| `limits` | Allowed media types, the largest file and the quota of each workspace. Absent without the storage keys |
+| `workspaces` | Every workspace using storage, largest first, with `id`, `name` and `usedBytes` |
 
 The numbers come from PostgreSQL, so an outage of the store does not change them. The server asks the store once
 and waits three seconds at most:
@@ -286,8 +317,19 @@ rules. Step 2 of [Checking a store](#checking-a-store) finds out which.
 
 A workspace whose quota is used up gets room again when uploads expire, and when deleted work items are purged from
 the [Trash](api.md#trash) and the [cleanup](#cleanup-of-the-object-storage) has removed their files. A work item in the Trash
-keeps its room. To give every workspace more, raise `STORAGE_WORKSPACE_QUOTA_MB` and restart the server. A lower
-limit removes nothing: it only refuses new files.
+keeps its room. Administrators with `settings:update` can change the limits and queue cleanup on this page.
+
+`PUT /api/v1/storage/policy` replaces all three limits together. For example,
+`{"maxFileMb":25,"workspaceQuotaMb":2048,"allowedTypes":["image/png","text/plain"]}`
+allows PNG and plain text files up to 25 MB and gives each workspace 2 GB.
+Use whole MB within the ranges of the deployment settings and 1–256 distinct lowercase media types without wildcards.
+The saved values override `STORAGE_MAX_FILE_MB`, `STORAGE_WORKSPACE_QUOTA_MB` and `STORAGE_ALLOWED_TYPES` across
+restarts. They apply from the next reservation. Existing files and reservations keep their room.
+
+`POST /api/v1/storage/cleanup` schedules the same work as the periodic cleanup. A successful response
+means the jobs entered the queue. Use **Check again** to follow the totals. Failed and abandoned transfers
+include those still inside the six-minute safety window. Only after it passes do they also count as reclaimable.
+Workers recheck ownership and retention before removing files. Repeating cleanup is safe.
 
 ### Checking a store
 
@@ -344,8 +386,29 @@ configs/config.yaml.
 An event gets five attempts, 10s apart and doubling. An attempt whose worker
 crashed counts too, and its event is due again after five minutes. An event
 that gives up ends in the state `failed` with a reason in `last_error`, and the
-worker logs `outbox event failed`. Finished events lose their content at once
-and are deleted after seven days.
+worker logs `outbox event failed`. In **Administrator → Background Jobs**,
+filter by state and expand a job to see delivery attempts. A scheduled event
+waits for its next delivery time. A pending event awaits handoff or pickup.
+Processing means a worker holds the claim. A lost claim's duration runs to the
+time another worker recovered it. Individual attempt results start at migration 62. The dashboard also
+shows the number of earlier attempts retained in the delivery counter.
+
+Cancel a pending job only before its first claim. Jobs with separate run
+records such as automations, webhooks and exports must finish through their
+own handlers and cannot be cancelled here. Resolve the cause of a
+failure before retrying. The dashboard offers one new series of attempts for
+exhausted inbox notifications, which use the same event ID to prevent duplicates.
+Only those retryable failures keep their encrypted inputs. Other terminal jobs
+erase their inputs at once. The dispatcher removes finished jobs and their
+history after seven days. Mail and external deliveries can be ambiguous after
+a crash and have no manual retry here. Use the subscription for webhook redelivery.
+
+Background Jobs and System Health include trash purges, file reclamation,
+storage sweeps, page upkeep and page version maintenance once a worker starts
+them. These jobs carry no manual controls. The queue retries failed attempts
+automatically and the dashboard groups them by task ID. If a worker disappears,
+its attempt shows as lost when the next attempt starts or its deadline passes.
+Maintenance history follows the same seven-day retention as delivery history.
 
 [Outgoing webhooks](api.md#outgoing-webhooks) need no additional service.
 A worker transfers committed `webhook_events` into the outbox, one job per

@@ -44,6 +44,48 @@ func TestObservability(t *testing.T) {
 	s := setup(t)
 	binary := s.binary
 
+	t.Run("consumer health without monitoring", func(t *testing.T) {
+		api := startRole(t, binary, []string{"api"}, "OTEL_EXPORTER_OTLP_ENDPOINT=", "METRICS_ENABLED=false")
+		admin := support.SignIn(t, "http://"+api.addr, "admin@acme.internal", "test-admin-secret")
+		check := func(want int) {
+			t.Helper()
+			waitFor(t, "consumer heartbeat", func() bool {
+				var health struct {
+					Version             string
+					Database, Redis     bool
+					Consumers           *int
+					Pending, Processing int
+				}
+				admin.Call(t, "GET", "system-health", nil, 200, &health)
+				if health.Version != "1.2.3" || !health.Database || !health.Redis || health.Pending != 0 || health.Processing != 0 {
+					t.Fatalf("unexpected base health %+v", health)
+				}
+				return health.Consumers != nil && *health.Consumers == want
+			})
+		}
+		check(0)
+		worker := start(t, binary, "OTEL_EXPORTER_OTLP_ENDPOINT=", "METRICS_ENABLED=false")
+		check(1)
+		worker.shutdown(t)
+		check(0)
+		api.shutdown(t)
+	})
+
+	t.Run("recent audit history", func(t *testing.T) {
+		p := start(t, binary)
+		admin := support.SignIn(t, "http://"+p.addr, "admin@acme.internal", "test-admin-secret")
+		var history []map[string]any
+		admin.Call(t, "GET", "audit-events", nil, 200, &history)
+		if len(history) == 0 {
+			t.Fatal("no sign-in in audit history")
+		}
+		first := history[0]
+		if first["action"] != "auth.login" || first["outcome"] != "success" || first["requestId"] == nil || first["requestId"] == "" || len(first) != 5 {
+			t.Errorf("expected only login metadata, got %v", first)
+		}
+		p.shutdown(t)
+	})
+
 	t.Run("exported signals", func(t *testing.T) {
 		collector := newCollector(t)
 		// Spans are only exported by the shutdown flush, which proves that
@@ -128,8 +170,23 @@ func TestObservability(t *testing.T) {
 		if rpcEnabled && !strings.Contains(logs, "request_id=req-rpc-1") {
 			t.Errorf("logs lack the gRPC request ID\n%s", logs)
 		}
-		if strings.Contains(logs, metricsToken) {
-			t.Error("logs contain the metrics token")
+		linked, delivered := false, false
+		for line := range strings.Lines(logs) {
+			if strings.Contains(line, "event_id="+event) {
+				linked = linked || strings.Contains(line, "request_id=req-register-1")
+				delivered = delivered || strings.Contains(line, "trace_id="+hex.EncodeToString(job.TraceId))
+			}
+		}
+		if !linked || !delivered {
+			t.Error("request and worker logs do not name the same verification job")
+		}
+		for _, secret := range []string{"ada@example.test", "correct-horse", outboxKey, metricsToken} {
+			if strings.Contains(logs+metrics+job.String(), secret) {
+				t.Error("telemetry contains private input")
+			}
+		}
+		if strings.Contains(metrics, event) || strings.Contains(metrics, "req-register-1") {
+			t.Error("metrics contain request or event identifiers")
 		}
 	})
 
@@ -244,7 +301,7 @@ type suite struct {
 func (s *suite) register(t *testing.T, p *process) string {
 	t.Helper()
 	support.OpenRegistration(t, "http://"+p.addr, "admin@acme.internal", "test-admin-secret")
-	status, body := p.post(t, "/api/v1/auth/register", `{"email":"ada@example.test","password":"correct-horse","name":"Ada"}`)
+	status, body := p.post(t, "/api/v1/auth/register", `{"email":"ada@example.test","password":"correct-horse","name":"Ada"}`, "X-Request-ID", "req-register-1")
 	if status != http.StatusCreated {
 		t.Fatalf("register = %d %s, want 201", status, body)
 	}
@@ -287,7 +344,7 @@ func setup(t *testing.T) *suite {
 		t.Fatalf("seed: %v %s", err, out)
 	}
 	binary := filepath.Join(t.TempDir(), "server.exe")
-	if out, err := exec.CommandContext(ctx, "go", "build", "-o", binary, "./cmd/server").CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(ctx, "go", "build", "-ldflags=-X grindstone/internal/version.Application=1.2.3", "-o", binary, "./cmd/server").CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
 	cfg, err := conf.Load()
@@ -389,8 +446,13 @@ type process struct {
 // it is live.
 func start(t *testing.T, binary string, env ...string) *process {
 	t.Helper()
+	return startRole(t, binary, nil, env...)
+}
+
+func startRole(t *testing.T, binary string, args []string, env ...string) *process {
+	t.Helper()
 	p := &process{out: &syncBuffer{}, exited: make(chan error, 1), done: make(chan struct{}), addr: freeAddr(t), rpcAddr: freeAddr(t)}
-	p.cmd = exec.Command(binary)
+	p.cmd = exec.Command(binary, args...)
 	p.cmd.Env = append(p.cmd.Environ(), "HTTP_ADDR="+p.addr, "GRPC_ADDR="+p.rpcAddr)
 	p.cmd.Env = append(p.cmd.Env, env...)
 	p.cmd.Stdout, p.cmd.Stderr = p.out, p.out

@@ -3,11 +3,13 @@ package data
 import (
 	"context"
 	"database/sql"
+	"log/slog"
 	"time"
 
 	"gorm.io/gorm"
 
 	"grindstone/internal/biz"
+	"grindstone/internal/telemetry"
 )
 
 type outboxEvent struct {
@@ -41,7 +43,16 @@ func (w outboxWriter) InsertOutboxEvents(ctx context.Context, records []biz.Outb
 		}
 	}
 	// A statement has a limit of parameters.
-	return w.tx.WithContext(ctx).CreateInBatches(&rows, 1000).Error
+	if err := w.tx.WithContext(ctx).CreateInBatches(&rows, 1000).Error; err != nil {
+		return err
+	}
+	// A later rollback can still discard these jobs. Only delivery proves a commit.
+	if telemetry.RequestID(ctx) != "" {
+		for _, row := range rows {
+			slog.InfoContext(ctx, "outbox event staged", "event_id", row.ID)
+		}
+	}
+	return nil
 }
 
 const unfinished = "state IN ('pending', 'queued', 'processing')"
@@ -107,6 +118,8 @@ func (s *Store) FinishOutboxEvent(ctx context.Context, id, token string, f biz.O
 	}
 	if f.State == biz.OutboxPending {
 		changes["available_at"] = f.RetryAt
+	} else if f.KeepPayload {
+		changes["payload"] = gorm.Expr("CASE WHEN retried_at IS NULL THEN payload END")
 	} else {
 		changes["payload"] = nil
 	}
@@ -128,7 +141,10 @@ func (s *Store) OutboxBacklog(ctx context.Context, now time.Time) (biz.OutboxBac
 			count(*) FILTER (WHERE state = 'queued') AS queued,
 			count(*) FILTER (WHERE state = 'processing') AS processing,
 			count(*) FILTER (WHERE state = 'failed') AS failed
-		FROM outbox_events`, sql.Named("now", now)).Scan(&row).Error
+		FROM (
+			SELECT state, available_at FROM outbox_events
+			UNION ALL SELECT state, created_at FROM maintenance_jobs
+		) jobs`, sql.Named("now", now)).Scan(&row).Error
 	if err != nil {
 		return biz.OutboxBacklog{}, err
 	}
@@ -140,5 +156,9 @@ func (s *Store) OutboxBacklog(ctx context.Context, now time.Time) (biz.OutboxBac
 }
 
 func (s *Store) PurgeOutboxEvents(ctx context.Context, cutoff time.Time) error {
+	if err := s.db.WithContext(ctx).Exec(`DELETE FROM maintenance_attempts WHERE task_id IN
+		(SELECT id FROM maintenance_jobs WHERE state <> 'processing' AND updated_at < ?)`, cutoff).Error; err != nil {
+		return err
+	}
 	return s.db.WithContext(ctx).Where("NOT ("+unfinished+") AND updated_at < ?", cutoff).Delete(&outboxEvent{}).Error
 }

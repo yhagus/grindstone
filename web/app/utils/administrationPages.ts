@@ -1,5 +1,7 @@
 import {
+  Activity,
   Building2,
+  ListChecks,
   FileDown,
   Fingerprint,
   Globe,
@@ -8,6 +10,7 @@ import {
   LayoutDashboard,
   MailPlus,
   MonitorSmartphone,
+  Settings,
   ShieldUser,
   Users,
 } from "@lucide/vue";
@@ -91,6 +94,13 @@ export const ADMINISTRATION_SECTIONS: DestinationSection[] = [
     title: defineMessages({ en: "System", id: "Sistem" }),
     destinations: [
       {
+        id: "general",
+        path: "/admin/general",
+        label: defineMessages({ en: "General Settings", id: "Pengaturan Umum" }),
+        icon: Settings,
+        visibleTo: "settings:read",
+      },
+      {
         id: "authentication",
         path: "/admin/authentication",
         label: defineMessages({ en: "Authentication", id: "Autentikasi" }),
@@ -112,11 +122,25 @@ export const ADMINISTRATION_SECTIONS: DestinationSection[] = [
         visibleTo: "storage:read",
       },
       {
+        id: "jobs",
+        path: "/admin/jobs",
+        label: defineMessages({ en: "Background Jobs", id: "Tugas Latar Belakang" }),
+        icon: ListChecks,
+        visibleTo: "settings:read",
+      },
+      {
         id: "audit-exports",
         path: "/admin/audit-exports",
         label: defineMessages({ en: "Audit exports", id: "Ekspor audit" }),
         icon: FileDown,
         visibleTo: "audit:export",
+      },
+      {
+        id: "health",
+        path: "/admin/health",
+        label: defineMessages({ en: "System Health", id: "Kesehatan Sistem" }),
+        icon: Activity,
+        visibleTo: "settings:read",
       },
     ],
   },

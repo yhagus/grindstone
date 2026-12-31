@@ -1,6 +1,7 @@
 package migration_test
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -142,6 +143,9 @@ func testItemExportVisibility(t *testing.T, a identityAdmin) {
 }
 
 func testAuditFiles(t *testing.T, a identityAdmin) {
+	const defaults = `{"emailNotifications":true,"pushNotifications":true,"trashDays":30,"versionDays":90}`
+	defer apiHTTP(t, a.base, "PUT", "settings/general", defaults, a.token, 200, "")
+	apiHTTP(t, a.base, "PUT", "settings/general", `{"emailNotifications":false,"pushNotifications":true,"trashDays":30,"versionDays":90}`, a.token, 200, "")
 	s := a.newTeam(t, "audit-files")
 	s.role(t, "Operator 日本語", all("work_item.view")...)
 	apiHTTP(t, s.base, "POST", "audit-exports", `{"format":"json"}`, s.owner, 403, "AUTH_FORBIDDEN")
@@ -159,6 +163,14 @@ func testAuditFiles(t *testing.T, a identityAdmin) {
 	}
 	for _, format := range []string{"csv", "json"} {
 		file, text := r.file(t, `{"format":"`+format+`"}`)
+		if !strings.Contains(text, "settings.general_update") || !strings.Contains(text, "email_notifications") {
+			t.Errorf("%s lacks notification policy audit details", format)
+		}
+		for _, key := range []string{"DB_PASSWORD", "JWT_SECRET", "OUTBOX_ENCRYPTION_KEY", "STORAGE_SECRET_KEY"} {
+			if secret := os.Getenv(key); secret == "" || strings.Contains(text, secret) {
+				t.Fatalf("missing %s fixture or unsafe audit export", key)
+			}
+		}
 		if strings.Contains(text, token) || strings.Contains(text, managedPassword) {
 			t.Fatal("audit file disclosed credentials")
 		}

@@ -73,6 +73,8 @@ func requireLocalSignIn(ctx context.Context, admission AdmissionReader) error {
 
 // SettingsRepo keeps the settings of the installation.
 type SettingsRepo interface {
+	generalSettingsReader
+	SaveGeneralSettings(context.Context, GeneralSettings) error
 	AdmissionReader
 	sharingReader
 	SavePublicSharing(ctx context.Context, enabled bool) error
@@ -138,4 +140,23 @@ func (uc SettingsUsecase) UpdatePublicSharing(ctx context.Context, enabled bool)
 		return PublicSharing{}, err
 	}
 	return uc.PublicSharing(ctx)
+}
+
+// GeneralSettings limits outbound notifications and sets retention for new workspaces.
+type GeneralSettings struct {
+	EmailNotifications, PushNotifications bool
+	TrashDays, VersionDays                int32
+}
+
+type generalSettingsReader interface {
+	GeneralSettings(context.Context) (GeneralSettings, error)
+}
+
+// UpdateGeneral replaces the installation defaults in one write.
+func (uc SettingsUsecase) UpdateGeneral(ctx context.Context, p GeneralSettings) error {
+	err := uc.Repo.SaveGeneralSettings(ctx, p)
+	uc.Audit.Result(ctx, AuditEvent{Action: AuditGeneralUpdate, TargetType: TargetSettings, TargetID: "general",
+		Details: map[string]any{"email_notifications": p.EmailNotifications, "push_notifications": p.PushNotifications,
+			"trash_days": p.TrashDays, "version_days": p.VersionDays}}, err)
+	return err
 }

@@ -232,3 +232,18 @@ func withoutURL(err error) error {
 	}
 	return err
 }
+
+// OpenObject streams a confirmed object for backup. The caller closes the body.
+func (s *Store) OpenObject(ctx context.Context, key string) (io.ReadCloser, string, error) {
+	object, err := s.server.GetObject(ctx, &s3.GetObjectInput{Bucket: &s.bucket, Key: &key})
+	if err != nil {
+		return nil, "", withoutURL(err)
+	}
+	return object.Body, aws.ToString(object.ContentType), nil
+}
+
+// RestoreObject writes an archived object only if its key is still unused.
+func (s *Store) RestoreObject(ctx context.Context, key, contentType string, body io.ReadSeeker) error {
+	_, err := s.server.PutObject(ctx, &s3.PutObjectInput{Bucket: &s.bucket, Key: &key, ContentType: &contentType, Body: body, IfNoneMatch: aws.String("*")})
+	return err
+}

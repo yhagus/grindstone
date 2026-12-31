@@ -256,7 +256,162 @@ Keep a copy of `.env` too, apart from the backup, because together they open eve
 | `JWT_SECRET` | Choose a new one. Users renew their session once |
 | `SEED_ADMIN_PASSWORD` | None after the first seed, which is the only one that uses it |
 
-### Back up
+### Back up while people work
+
+For a release, use the same version when building the operator commands
+and the API and queue image. For example, `make build image APPLICATION_VERSION=1.0.0`
+sets the Go linker flag `-X grindstone/internal/version.Application=1.0.0`
+and the Docker build argument `APPLICATION_VERSION=1.0.0`. Both default to
+`dev` for a development checkout. Compare **System Health** with the version
+in the backup manifest before restoring.
+
+On a trusted operator host with PostgreSQL 18 client tools on PATH, run `make build` from the
+same release as the installation. Run the commands from that directory with its `migrations/`
+and `configs/`. The production API image has no `pg_dump`. For bundled services use an
+operator environment on their private Compose network so the internal service names resolve.
+Pass the API's production environment for creation, including `APP_ENV=production`, the database
+and RustFS settings and the exact `OUTBOX_ENCRYPTION_KEY` the API and queue share.
+
+Creation checks that this key authenticates every encrypted outbox payload,
+webhook address and signing key in the database snapshot. A mismatch stops
+creation and rotation before either repository changes. When none of those
+records exist, only the fingerprint of the supplied key can be checked on recovery.
+
+Generate another 32 random bytes as 64 hexadecimal characters in your secret manager for
+`BACKUP_ENCRYPTION_KEY`. Inject it into the operator process only. Keep an independent recovery
+copy of each key away from the staging and destination hosts. Record which secret versions
+go with each backup ID. Retain those versions until the last corresponding copy expires.
+Losing the backup key loses the entire copy. Losing the outbox key loses encrypted pending work.
+On a recovery machine retrieve the two original values through the secret manager and export
+them into the command's environment. Never put either in command arguments or a backup directory.
+
+```sh
+umask 077
+export BACKUP_DIR=/var/lib/grindstone/backups
+id=$(bin/grindstone backup create) || exit 1
+bin/grindstone backup list
+bin/grindstone backup verify "$id"
+```
+
+Use a private directory with space for the database dump and all confirmed files and generated
+exports. The UTC recovery time marks the PostgreSQL snapshot shared by the dump, installation
+settings and object inventory. Immutable object keys include files still in Trash. Unconfirmed
+uploads, unrelated bucket contents, Redis and deployment configuration stay out. If cleanup
+removes referenced bytes during copying, creation fails. Retry and investigate persistent
+missing objects. Only completed copies appear under their UUID. After an interruption, remove
+abandoned `.creating-*` directories only after confirming that no creation is running.
+
+Copy the entire UUID directory off host and repeat verification there with `BACKUP_DIR` pointing
+to its parent. Listing authenticates the encrypted manifest. Verification checks compatibility,
+the outbox key fingerprint, authenticated AES-256-GCM chunks, lengths and SHA-256 checksums
+offline. It never writes to the installation. Rehearse a restore separately.
+
+### Schedule verified off-host copies
+
+On the operator host, mount a filesystem from a separate machine at `/mnt/vault`. Use an
+authenticated private connection and storage that supports file and directory sync and atomic
+directory renames. On the **remote machine**, provision a private `grindstone` directory inside that
+export. Leave the underlying local mount point empty and unwritable by the operator. Use
+dedicated directories for this installation and key pair. Keep manual archives elsewhere.
+
+Configure the scheduler account with the creation environment above, including the PostgreSQL
+client path and separately supplied keys. Add these settings to its protected environment:
+
+```sh
+export BACKUP_REMOTE_DIR=/mnt/vault/grindstone
+export BACKUP_RETENTION=720h
+```
+
+For example, on Linux use this operator crontab entry for 02:15 daily, adjusting the application
+path and local time. Have your secret manager supply the environment to the scheduled process.
+The mount check and lock prevent local fallback and overlapping scheduled runs.
+
+```cron
+15 2 * * * cd /opt/grindstone && mountpoint -q /mnt/vault && flock -n /var/lib/grindstone/rotate.lock bin/grindstone backup rotate
+```
+
+Run the same command once and monitor exit status and the age of the latest verified remote
+copy. Grindstone requires an existing destination distinct from staging. It cannot determine
+whether a directory resides on another machine. It copies encrypted parts into a hidden
+directory, verifies them there with the operator's keys and publishes the UUID by rename.
+Only then does it prune both repositories. A positive duration such as `720h` keeps the last
+30 days relative to the newly transferred snapshot. Older authenticated recovery points
+expire. Unreadable manifests need manual review. No deployment credentials or keys are sent
+to the mount.
+
+If transfer fails, pruning does not run. Fix the mount or space problem, then run
+`bin/grindstone backup transfer "$id"` with the failed local ID to retry without another
+snapshot. Remove abandoned `.transferring-*` directories only after checking no transfer is
+active. From a separate recovery host, supply the keys independently, point `BACKUP_DIR` at the
+remote repository and run `bin/grindstone backup verify "$id"` before rehearsing recovery.
+
+#### Rotation rehearsal
+
+Run `go test -v -count=1 -run '^TestBackup$/^rotation$' ./tests/migration`.
+The disposable run invoked the scheduled command directly with separate local directories
+standing in for staging and the mount. Offline verification found two objects and required
+the backup key. A 24-hour retention window preserved two copies. With a one-nanosecond
+window, a process file-size limit interrupted the next database transfer. Both previous
+copies remained verifiable. Retrying that ID without the limit left one verified copy in
+each directory. Test the actual cron environment and remote filesystem separately.
+
+### Restore an encrypted backup
+
+1. Keep the source and its volumes intact. Isolate the recovery network from users,
+   outbound mail and webhooks. Keep the API and queue stopped. Use the release that
+   created the backup, including its migrations and PostgreSQL 18 client tools.
+2. Set the operator environment to a fresh PostgreSQL database, a dedicated empty
+   Redis and a new private RustFS bucket. Initialize that bucket with the storage
+   command. Skip migration and seeding. Recover both keys separately as above.
+   Give the API and queue the recovered outbox key and a fresh JWT secret.
+   Provide a private encrypted temporary volume in `TMPDIR` with room for the
+   largest object. Restore unlinks each temporary file before writing plaintext.
+3. Select a trusted copy by UUID and UTC recovery point. A database dump runs SQL
+   with the restoring user's privileges. Use a dedicated database owner.
+
+   ```sh
+   bin/grindstone backup list
+   bin/grindstone backup verify "$id" || exit 1
+   bin/grindstone backup restore "$id" || exit 1
+   ```
+
+   Restore repeats verification before checking the empty targets. It imports the
+   database in one transaction, checks settings and schema against the manifest,
+   revokes every session and clears outstanding queue handoffs and worker claims.
+   Scheduled retry times and finished events remain intact. It reads back every
+   restored file to check the media type, length and SHA-256. Record the reported
+   elapsed time, snapshot time, release, schema and object count.
+4. Start only the API on the isolated network. Check readiness, sign in again,
+   inspect admission settings, a named page version and a closed cycle. Compare a
+   retained download with its known checksum and confirm a restricted account
+   cannot get a link. Review changes since the snapshot, especially revoked access,
+   public links, personal tokens and external deliveries. Reapply any lost revocations.
+   Reconcile sends against recipients' records before starting the queue. A send
+   that succeeded outside Grindstone before its acknowledgment can repeat.
+5. Start the queue with test destinations for a rehearsal. Inspect Background Jobs
+   and the Inbox for one pending effect and no repeats of completed work. Before
+   cutover, stop the old writers and account for changes since the recovery point.
+   Route traffic only after the recovered installation passes these checks.
+
+If a step fails, keep the target offline. PostgreSQL and RustFS cannot commit
+together. Discard only the isolated targets after checking their ownership and
+repeat with fresh resources. Before cutover you can resume the intact source.
+After new writes, preserve both installations and reconcile their differences
+before switching back.
+
+#### Rehearsal record
+
+Run `go test -v -count=1 -run '^TestBackup$' ./tests/migration` on the host.
+The disposable rehearsal of the development build at schema 62 restored one
+retained object from `2026-12-30T22:29:50.806983Z` in 1.137 seconds, including
+verification and readback. Service startup and API checks were separate.
+The concurrent write was absent. The named revision, cycle result, admission
+policy, file checksum and denied download matched the fixtures. Both old tokens
+failed. The completed and pending assignments each ended with one completed
+attempt and one notification. This small fixture does not estimate production
+downtime or exercise a third-party mail or webhook recipient.
+
+### Manual offline backup
 
 With local dependencies, stop what writes, so that database and files match:
 
@@ -272,7 +427,7 @@ make up
 
 Copy `backup` to another machine. With your own dependencies, use their tools.
 
-### Restore
+### Restore a manual offline backup
 
 Into empty volumes, with the `.env` of the backup and the images that made it:
 

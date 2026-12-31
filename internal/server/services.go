@@ -10,6 +10,8 @@ type Services struct {
 	Auth               *service.AuthService
 	Users              *service.UserService
 	Roles              *service.RoleService
+	System             *service.SystemService
+	Jobs               *service.JobService
 	Settings           *service.SettingsService
 	Invitations        *service.InvitationService
 	Webhooks           *service.WebhookService

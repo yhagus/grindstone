@@ -2618,6 +2618,26 @@ openapiOptions:
       option: {jsonSchema: {required: [sidebarWidth, collapsed, collapsedGroups, hiddenSections, sectionOrder, favorites, expandedBranches]}}
     - message: api.workspace.v1.Favorite
       option: {jsonSchema: {required: [type, id]}}
+    - message: api.settings.v1.ListAuditEventsResponse
+      option: {jsonSchema: {required: [items]}}
+    - message: api.settings.v1.AuditEventSummary
+      option: {jsonSchema: {required: [occurredAt, action, outcome, actorId, requestId]}}
+    - message: api.settings.v1.GetSystemHealthResponse
+      option: {jsonSchema: {required: [version, checkedAt, database, redis, pending, processing, scheduled, failed]}}
+    - message: api.settings.v1.ListJobsResponse
+      option: {jsonSchema: {required: [counts, items, hasMore]}}
+    - message: api.settings.v1.JobView
+      option: {jsonSchema: {required: [id, kind, state, createdAt, updatedAt, availableAt, canCancel, canRetry, attempts, outcome, previousAttempts]}}
+    - message: api.settings.v1.JobAttempt
+      option: {jsonSchema: {required: [startedAt, durationMs, result, manual]}}
+    - message: api.settings.v1.ChangeJobRequest
+      option: {jsonSchema: {required: [action]}}
+    - message: api.settings.v1.ChangeJobResponse
+      option: {jsonSchema: {required: [state]}}
+    - message: api.settings.v1.GeneralSettings
+      option: {jsonSchema: {required: [emailNotifications, pushNotifications, trashDays, versionDays]}}
+    - message: api.settings.v1.UpdateGeneralSettingsRequest
+      option: {jsonSchema: {required: [emailNotifications, pushNotifications, trashDays, versionDays]}}
     - message: api.settings.v1.AdmissionSettings
       option: {jsonSchema: {required: [registrationMode, approvedDomains, localSignInEnabled]}}
     - message: api.settings.v1.PublicSharing
@@ -2676,14 +2696,22 @@ openapiOptions:
       option: {jsonSchema: {required: [title, values]}}
     - message: api.public.v1.ReadPublicViewResponse.Group
       option: {jsonSchema: {required: [value, count, items]}}
+    - message: api.storage.v1.UpdateStoragePolicyRequest
+      option: {jsonSchema: {required: [maxFileMb, workspaceQuotaMb, allowedTypes]}}
+    - message: api.storage.v1.UpdateStoragePolicyResponse
+      option: {jsonSchema: {required: [saved]}}
     - message: api.storage.v1.GetDiagnosticsResponse
-      option: {jsonSchema: {required: [status, checkedAt, usage, workspaces]}}
+      option: {jsonSchema: {required: [status, checkedAt, usage, workspaces, projects]}}
+    - message: api.storage.v1.QueueStorageCleanupResponse
+      option: {jsonSchema: {required: [queued]}}
+    - message: api.storage.v1.GetDiagnosticsResponse.ProjectUsage
+      option: {jsonSchema: {required: [workspaceId, workspaceName, identifier, usedBytes]}}
     - message: api.storage.v1.GetDiagnosticsResponse.Files
       option: {jsonSchema: {required: [files, bytes]}}
     - message: api.storage.v1.GetDiagnosticsResponse.Usage
-      option: {jsonSchema: {required: [complete, pending, reclaimable]}}
+      option: {jsonSchema: {required: [complete, pending, reclaimable, abandoned, failed, expiredExports]}}
     - message: api.storage.v1.GetDiagnosticsResponse.StorageLimits
-      option: {jsonSchema: {required: [maxFileBytes, workspaceQuotaBytes]}}
+      option: {jsonSchema: {required: [maxFileBytes, workspaceQuotaBytes, allowedTypes]}}
     - message: api.storage.v1.GetDiagnosticsResponse.WorkspaceUsage
       option: {jsonSchema: {required: [id, name, usedBytes]}}
     - message: api.settings.v1.UpdateAdmissionSettingsRequest
@@ -4087,6 +4115,14 @@ openapiOptions:
       option: {format: uuid}
     - field: api.public.v1.ReadPublicPageResponse.Attachment.size_bytes
       option: {type: [INTEGER], format: int64}
+    - field: api.settings.v1.JobView.state
+      option: {enum: [pending, scheduled, processing, completed, failed, expired, cancelled]}
+    - field: api.settings.v1.ChangeJobRequest.id
+      option: {format: uuid}
+    - field: api.settings.v1.ChangeJobRequest.action
+      option: {enum: [retry, cancel]}
+    - field: api.settings.v1.JobView.id
+      option: {format: uuid}
     - field: api.settings.v1.PublicSharing.publication_count
       option: {description: "How many links work while public sharing is on. It counts none that is withdrawn, or closed for another reason, except a view whose filter names an option that is gone."}
     - field: api.workspace.v1.PageView.permissions
@@ -6334,6 +6370,12 @@ openapiOptions:
     - field: api.storage.v1.GetDiagnosticsResponse.Files.files
       option: *bytes
     - field: api.storage.v1.GetDiagnosticsResponse.Files.bytes
+      option: *bytes
+    - field: api.storage.v1.GetDiagnosticsResponse.Usage.expired_exports
+      option: *bytes
+    - field: api.storage.v1.GetDiagnosticsResponse.ProjectUsage.workspace_id
+      option: *uuid
+    - field: api.storage.v1.GetDiagnosticsResponse.ProjectUsage.used_bytes
       option: *bytes
     - field: api.storage.v1.GetDiagnosticsResponse.StorageLimits.max_file_bytes
       option: *bytes

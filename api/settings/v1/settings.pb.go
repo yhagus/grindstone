@@ -360,6 +360,179 @@ func (x *UpdateAdmissionSettingsRequest) GetLocalSignInEnabled() bool {
 	return false
 }
 
+type GetGeneralSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGeneralSettingsRequest) Reset() {
+	*x = GetGeneralSettingsRequest{}
+	mi := &file_api_settings_v1_settings_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGeneralSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGeneralSettingsRequest) ProtoMessage() {}
+
+func (x *GetGeneralSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_settings_v1_settings_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGeneralSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetGeneralSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{7}
+}
+
+// Channel permissions apply to queued notifications too. Retention applies to new workspaces.
+type GeneralSettings struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	EmailNotifications bool                   `protobuf:"varint,1,opt,name=email_notifications,json=emailNotifications,proto3" json:"email_notifications,omitempty"`
+	PushNotifications  bool                   `protobuf:"varint,2,opt,name=push_notifications,json=pushNotifications,proto3" json:"push_notifications,omitempty"`
+	TrashDays          int32                  `protobuf:"varint,3,opt,name=trash_days,json=trashDays,proto3" json:"trash_days,omitempty"`
+	VersionDays        int32                  `protobuf:"varint,4,opt,name=version_days,json=versionDays,proto3" json:"version_days,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *GeneralSettings) Reset() {
+	*x = GeneralSettings{}
+	mi := &file_api_settings_v1_settings_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GeneralSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GeneralSettings) ProtoMessage() {}
+
+func (x *GeneralSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_api_settings_v1_settings_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GeneralSettings.ProtoReflect.Descriptor instead.
+func (*GeneralSettings) Descriptor() ([]byte, []int) {
+	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GeneralSettings) GetEmailNotifications() bool {
+	if x != nil {
+		return x.EmailNotifications
+	}
+	return false
+}
+
+func (x *GeneralSettings) GetPushNotifications() bool {
+	if x != nil {
+		return x.PushNotifications
+	}
+	return false
+}
+
+func (x *GeneralSettings) GetTrashDays() int32 {
+	if x != nil {
+		return x.TrashDays
+	}
+	return 0
+}
+
+func (x *GeneralSettings) GetVersionDays() int32 {
+	if x != nil {
+		return x.VersionDays
+	}
+	return 0
+}
+
+type UpdateGeneralSettingsRequest struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	EmailNotifications *bool                  `protobuf:"varint,1,opt,name=email_notifications,json=emailNotifications,proto3,oneof" json:"email_notifications,omitempty"`
+	PushNotifications  *bool                  `protobuf:"varint,2,opt,name=push_notifications,json=pushNotifications,proto3,oneof" json:"push_notifications,omitempty"`
+	TrashDays          int32                  `protobuf:"varint,3,opt,name=trash_days,json=trashDays,proto3" json:"trash_days,omitempty"`
+	VersionDays        int32                  `protobuf:"varint,4,opt,name=version_days,json=versionDays,proto3" json:"version_days,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *UpdateGeneralSettingsRequest) Reset() {
+	*x = UpdateGeneralSettingsRequest{}
+	mi := &file_api_settings_v1_settings_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateGeneralSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateGeneralSettingsRequest) ProtoMessage() {}
+
+func (x *UpdateGeneralSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_settings_v1_settings_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateGeneralSettingsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateGeneralSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_api_settings_v1_settings_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *UpdateGeneralSettingsRequest) GetEmailNotifications() bool {
+	if x != nil && x.EmailNotifications != nil {
+		return *x.EmailNotifications
+	}
+	return false
+}
+
+func (x *UpdateGeneralSettingsRequest) GetPushNotifications() bool {
+	if x != nil && x.PushNotifications != nil {
+		return *x.PushNotifications
+	}
+	return false
+}
+
+func (x *UpdateGeneralSettingsRequest) GetTrashDays() int32 {
+	if x != nil {
+		return x.TrashDays
+	}
+	return 0
+}
+
+func (x *UpdateGeneralSettingsRequest) GetVersionDays() int32 {
+	if x != nil {
+		return x.VersionDays
+	}
+	return 0
+}
+
 var File_api_settings_v1_settings_proto protoreflect.FileDescriptor
 
 const file_api_settings_v1_settings_proto_rawDesc = "" +
@@ -384,8 +557,27 @@ const file_api_settings_v1_settings_proto_rawDesc = "" +
 	"\x11registration_mode\x18\x01 \x01(\tB.\xbaH+r)R\x0finvitation_onlyR\x04openR\x10approved_domainsR\x10registrationMode\x12P\n" +
 	"\x10approved_domains\x18\x02 \x01(\v2\x1d.api.settings.v1.EmailDomainsB\x06\xbaH\x03\xc8\x01\x01R\x0fapprovedDomains\x12>\n" +
 	"\x15local_sign_in_enabled\x18\x03 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x00R\x12localSignInEnabled\x88\x01\x01B\x18\n" +
-	"\x16_local_sign_in_enabled2\xa1\x05\n" +
-	"\x0fSettingsService\x12\x9f\x01\n" +
+	"\x16_local_sign_in_enabled\"\x1b\n" +
+	"\x19GetGeneralSettingsRequest\"\xb3\x01\n" +
+	"\x0fGeneralSettings\x12/\n" +
+	"\x13email_notifications\x18\x01 \x01(\bR\x12emailNotifications\x12-\n" +
+	"\x12push_notifications\x18\x02 \x01(\bR\x11pushNotifications\x12\x1d\n" +
+	"\n" +
+	"trash_days\x18\x03 \x01(\x05R\ttrashDays\x12!\n" +
+	"\fversion_days\x18\x04 \x01(\x05R\vversionDays\"\xa1\x02\n" +
+	"\x1cUpdateGeneralSettingsRequest\x12<\n" +
+	"\x13email_notifications\x18\x01 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x00R\x12emailNotifications\x88\x01\x01\x12:\n" +
+	"\x12push_notifications\x18\x02 \x01(\bB\x06\xbaH\x03\xc8\x01\x01H\x01R\x11pushNotifications\x88\x01\x01\x12)\n" +
+	"\n" +
+	"trash_days\x18\x03 \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\xc2\x1c(\x01R\ttrashDays\x12-\n" +
+	"\fversion_days\x18\x04 \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\xc2\x1c(\x01R\vversionDaysB\x16\n" +
+	"\x14_email_notificationsB\x15\n" +
+	"\x13_push_notifications2\xe0\a\n" +
+	"\x0fSettingsService\x12\x97\x01\n" +
+	"\x12GetGeneralSettings\x12*.api.settings.v1.GetGeneralSettingsRequest\x1a .api.settings.v1.GeneralSettings\"3\xca\xf3\x18\x0f\x1a\rsettings:read\x82\xd3\xe4\x93\x02\x1a\x12\x18/api/v1/settings/general\x12\xa2\x01\n" +
+	"\x15UpdateGeneralSettings\x12-.api.settings.v1.UpdateGeneralSettingsRequest\x1a .api.settings.v1.GeneralSettings\"8\xca\xf3\x18\x11\x1a\x0fsettings:update\x82\xd3\xe4\x93\x02\x1d:\x01*\x1a\x18/api/v1/settings/general\x12\x9f\x01\n" +
 	"\x14GetAdmissionSettings\x12,.api.settings.v1.GetAdmissionSettingsRequest\x1a\".api.settings.v1.AdmissionSettings\"5\xca\xf3\x18\x0f\x1a\rsettings:read\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/settings/admission\x12\xaa\x01\n" +
 	"\x17UpdateAdmissionSettings\x12/.api.settings.v1.UpdateAdmissionSettingsRequest\x1a\".api.settings.v1.AdmissionSettings\":\xca\xf3\x18\x11\x1a\x0fsettings:update\x82\xd3\xe4\x93\x02\x1f:\x01*\x1a\x1a/api/v1/settings/admission\x12\x98\x01\n" +
 	"\x10GetPublicSharing\x12(.api.settings.v1.GetPublicSharingRequest\x1a\x1e.api.settings.v1.PublicSharing\":\xca\xf3\x18\x0f\x1a\rsettings:read\x82\xd3\xe4\x93\x02!\x12\x1f/api/v1/settings/public-sharing\x12\xa3\x01\n" +
@@ -403,7 +595,7 @@ func file_api_settings_v1_settings_proto_rawDescGZIP() []byte {
 	return file_api_settings_v1_settings_proto_rawDescData
 }
 
-var file_api_settings_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_api_settings_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_api_settings_v1_settings_proto_goTypes = []any{
 	(*PublicSharing)(nil),                  // 0: api.settings.v1.PublicSharing
 	(*GetPublicSharingRequest)(nil),        // 1: api.settings.v1.GetPublicSharingRequest
@@ -412,19 +604,26 @@ var file_api_settings_v1_settings_proto_goTypes = []any{
 	(*EmailDomains)(nil),                   // 4: api.settings.v1.EmailDomains
 	(*GetAdmissionSettingsRequest)(nil),    // 5: api.settings.v1.GetAdmissionSettingsRequest
 	(*UpdateAdmissionSettingsRequest)(nil), // 6: api.settings.v1.UpdateAdmissionSettingsRequest
+	(*GetGeneralSettingsRequest)(nil),      // 7: api.settings.v1.GetGeneralSettingsRequest
+	(*GeneralSettings)(nil),                // 8: api.settings.v1.GeneralSettings
+	(*UpdateGeneralSettingsRequest)(nil),   // 9: api.settings.v1.UpdateGeneralSettingsRequest
 }
 var file_api_settings_v1_settings_proto_depIdxs = []int32{
 	4, // 0: api.settings.v1.UpdateAdmissionSettingsRequest.approved_domains:type_name -> api.settings.v1.EmailDomains
-	5, // 1: api.settings.v1.SettingsService.GetAdmissionSettings:input_type -> api.settings.v1.GetAdmissionSettingsRequest
-	6, // 2: api.settings.v1.SettingsService.UpdateAdmissionSettings:input_type -> api.settings.v1.UpdateAdmissionSettingsRequest
-	1, // 3: api.settings.v1.SettingsService.GetPublicSharing:input_type -> api.settings.v1.GetPublicSharingRequest
-	2, // 4: api.settings.v1.SettingsService.UpdatePublicSharing:input_type -> api.settings.v1.UpdatePublicSharingRequest
-	3, // 5: api.settings.v1.SettingsService.GetAdmissionSettings:output_type -> api.settings.v1.AdmissionSettings
-	3, // 6: api.settings.v1.SettingsService.UpdateAdmissionSettings:output_type -> api.settings.v1.AdmissionSettings
-	0, // 7: api.settings.v1.SettingsService.GetPublicSharing:output_type -> api.settings.v1.PublicSharing
-	0, // 8: api.settings.v1.SettingsService.UpdatePublicSharing:output_type -> api.settings.v1.PublicSharing
-	5, // [5:9] is the sub-list for method output_type
-	1, // [1:5] is the sub-list for method input_type
+	7, // 1: api.settings.v1.SettingsService.GetGeneralSettings:input_type -> api.settings.v1.GetGeneralSettingsRequest
+	9, // 2: api.settings.v1.SettingsService.UpdateGeneralSettings:input_type -> api.settings.v1.UpdateGeneralSettingsRequest
+	5, // 3: api.settings.v1.SettingsService.GetAdmissionSettings:input_type -> api.settings.v1.GetAdmissionSettingsRequest
+	6, // 4: api.settings.v1.SettingsService.UpdateAdmissionSettings:input_type -> api.settings.v1.UpdateAdmissionSettingsRequest
+	1, // 5: api.settings.v1.SettingsService.GetPublicSharing:input_type -> api.settings.v1.GetPublicSharingRequest
+	2, // 6: api.settings.v1.SettingsService.UpdatePublicSharing:input_type -> api.settings.v1.UpdatePublicSharingRequest
+	8, // 7: api.settings.v1.SettingsService.GetGeneralSettings:output_type -> api.settings.v1.GeneralSettings
+	8, // 8: api.settings.v1.SettingsService.UpdateGeneralSettings:output_type -> api.settings.v1.GeneralSettings
+	3, // 9: api.settings.v1.SettingsService.GetAdmissionSettings:output_type -> api.settings.v1.AdmissionSettings
+	3, // 10: api.settings.v1.SettingsService.UpdateAdmissionSettings:output_type -> api.settings.v1.AdmissionSettings
+	0, // 11: api.settings.v1.SettingsService.GetPublicSharing:output_type -> api.settings.v1.PublicSharing
+	0, // 12: api.settings.v1.SettingsService.UpdatePublicSharing:output_type -> api.settings.v1.PublicSharing
+	7, // [7:13] is the sub-list for method output_type
+	1, // [1:7] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -437,13 +636,14 @@ func file_api_settings_v1_settings_proto_init() {
 	}
 	file_api_settings_v1_settings_proto_msgTypes[2].OneofWrappers = []any{}
 	file_api_settings_v1_settings_proto_msgTypes[6].OneofWrappers = []any{}
+	file_api_settings_v1_settings_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_settings_v1_settings_proto_rawDesc), len(file_api_settings_v1_settings_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

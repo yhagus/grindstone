@@ -135,6 +135,50 @@ func testNotificationMail(t *testing.T, s *suite) {
 	atlas, atlasList := n.project(t, "ATL")
 	borealis, borealisList := n.project(t, "BOR")
 
+	t.Run("installation policy", func(t *testing.T) {
+		var admin login
+		call(t, "POST", n.base+"/auth/login", `{"email":"admin@acme.internal","password":"test-admin-secret"}`, 200, "", &admin)
+		url := n.base + "/settings/general"
+		const defaults = `{"emailNotifications":true,"pushNotifications":true,"trashDays":30,"versionDays":90}`
+		const limited = `{"emailNotifications":false,"pushNotifications":false,"trashDays":14,"versionDays":45}`
+		do(t, "GET", url, "", n.owner, 403, "AUTH_FORBIDDEN", nil)
+		do(t, "PUT", url, limited, n.owner, 403, "AUTH_FORBIDDEN", nil)
+		do(t, "GET", url, "", admin.AccessToken, 200, "", nil)
+		project, list := n.project(t, "POL")
+		person := n.join(t, "Lin", project)
+		n.ask(t, person.token, "PATCH", "/notification-settings", `{"events":[{"event":"mentions","inbox":true,"email":"immediate","push":"off"}]}`, 200, nil)
+		s.state.DelayEvents(t, "notification.mail")
+		item := n.create(t, "/work-items", `{"listId":"`+list+`","title":"Policy"}`)
+		n.comment(t, item, mention(person))
+		n.settle(t)
+		event := s.state.LatestEventOf(t, "notification.mail")
+		defer do(t, "PUT", url, defaults, admin.AccessToken, 200, "", nil)
+		do(t, "PUT", url, limited, admin.AccessToken, 200, "", nil)
+		do(t, "PUT", url, `{"emailNotifications":true,"pushNotifications":true,"trashDays":0,"versionDays":91}`, admin.AccessToken, 400, "VALIDATION_FAILED", nil)
+		var channels struct{ Channels struct{ Email bool } }
+		n.ask(t, person.token, "GET", "/notification-settings", "", 200, &channels)
+		if channels.Channels.Email {
+			t.Error("email still offered")
+		}
+		s.due(t, event)
+		s.waitState(t, event, "expired")
+		s.waitMailTo(t, person.addr, 0)
+		next := s.newNewsroom(t, n.base, "Policy", "new-policy")
+		var days struct{ RetentionDays int }
+		next.ask(t, next.owner, "GET", "/trash-settings", "", 200, &days)
+		if days.RetentionDays != 14 {
+			t.Errorf("trash retained %d days", days.RetentionDays)
+		}
+		next.ask(t, next.owner, "GET", "/page-version-settings", "", 200, &days)
+		if days.RetentionDays != 45 {
+			t.Errorf("versions retained %d days", days.RetentionDays)
+		}
+		n.ask(t, n.owner, "GET", "/trash-settings", "", 200, &days)
+		if days.RetentionDays != 30 {
+			t.Errorf("existing trash changed to %d days", days.RetentionDays)
+		}
+	})
+
 	t.Run("at once", func(t *testing.T) {
 		ada := n.join(t, "Ada <Lovelace>", atlas)
 		item := n.create(t, "/work-items", `{"listId":"`+atlasList+`","title":"Ship <it>"}`)

@@ -4,7 +4,7 @@
 tmp/
 *.exe
 Dockerfile*
-compose*.yaml
+**/compose*.yaml
 bin/
 coverage.out
 web/

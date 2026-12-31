@@ -204,7 +204,7 @@ func copyProject(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"go.mod", "go.sum", "Makefile", "Dockerfile", ".dockerignore", ".env.example", "compose.deploy.yaml", "compose.deploy.local.yaml"} {
+	for _, name := range []string{"go.mod", "go.sum", "Makefile", "Dockerfile", ".dockerignore", ".env.example"} {
 		writeFile(t, filepath.Join(dir, name), readFile(t, filepath.Join("../..", name)))
 	}
 	return dir

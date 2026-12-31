@@ -44,6 +44,7 @@ func TestPins(t *testing.T) {
 		{"pnpm instructions", "web/README.md", `pnpm@[\d.]+`, "pnpm@1.0.0", "web/README.md has pnpm 1.0.0"},
 		{"missing version", "Dockerfile", `golang:[\d.]+-alpine`, "golang:alpine", "Dockerfile has no Go version"},
 		{"image in Compose", "compose.yaml", `( +)service: redis\n`, "$0\n        image: redis:7-alpine\n", "compose.yaml pins redis:7-alpine"},
+		{"image in a deployment", "deploy/compose/compose.deploy.local.yaml", `( +)service: redis\n`, "$0\n        image: redis:7-alpine\n", "compose.deploy.local.yaml pins redis:7-alpine"},
 		{"image in a test", "tests/support/database.go", `Image\(t, "postgres"\)`, `"postgres:17-alpine"`, "tests/support/database.go pins postgres:17-alpine"},
 	} {
 		t.Run(drift.name, func(t *testing.T) {

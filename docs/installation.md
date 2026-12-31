@@ -4,8 +4,8 @@ A deployment runs on one host with Docker. Choose who runs its dependencies:
 
 | `DEPLOY_DEPENDENCIES` | Containers | Files |
 | --- | --- | --- |
-| `local` (default) | six: `web`, `api`, `queue`, `postgres`, `redis`, `rustfs` | `compose.deploy.yaml`, `compose.deploy.local.yaml` |
-| `external` | three: `web`, `api`, `queue` | `compose.deploy.yaml` |
+| `local` (default) | six: `web`, `api`, `queue`, `postgres`, `redis`, `rustfs` | `compose.deploy.yaml`, `compose.deploy.local.yaml` in `deploy/compose/` |
+| `external` | three: `web`, `api`, `queue` | `compose.deploy.yaml` in `deploy/compose/` |
 
 `api` and `queue` run the same image with another argument. Only `web` publishes a port, and `rustfs`
 one for the files that browsers transfer. No other container belongs to a running deployment: the
@@ -138,6 +138,7 @@ administrator [invites](api.md#invitations) new users privately instead. To use 
    DB_PASSWORD=...
    DB_SSLMODE=verify-full
    REDIS_ADDR=redis.example.com:6379
+   REDIS_PASSWORD=...
    STORAGE_ENDPOINT=https://s3.example.com
    STORAGE_PUBLIC_ENDPOINT=https://s3.example.com
    STORAGE_BUCKET=grindstone
@@ -150,8 +151,8 @@ administrator [invites](api.md#invitations) new users privately instead. To use 
 
 The database must accept encrypted connections: the server refuses `DB_SSLMODE=disable`. `verify-full`
 needs a certificate from a public authority, because the image has no place for your own. `require`
-encrypts without checking the certificate. Redis is reached without encryption or password, so keep it on
-a private network, and see [what it needs](operations.md#redis-and-queued-work). For a service on the
+encrypts without checking the certificate. Redis is reached without encryption, so keep it on
+a private network even with a password, and see [what it needs](operations.md#redis-and-queued-work). For a service on the
 same host, use the name `host.docker.internal`.
 
 To change the shape later, run `make down` first and move the data yourself.

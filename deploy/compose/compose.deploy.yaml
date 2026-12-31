@@ -2,7 +2,8 @@
 # storage that you supply. compose.deploy.local.yaml adds those three.
 #
 # Start it with `make up`, not with this file alone: scripts/deploy.sh chooses
-# the files. docs/installation.md explains the commands and settings.
+# the files and makes every path in them start at the root of the project.
+# docs/installation.md explains the commands and settings.
 #
 # Its project has a name of its own, so nothing here can replace a container or
 # open a volume of the development environment in the same directory.

@@ -18,11 +18,15 @@ fail() {
 # COMPOSE_PROFILES in .env is meant for the development environment.
 export COMPOSE_PROJECT_NAME= COMPOSE_PROFILES=
 
+# Compose looks for .env and resolves paths from here, not from the files.
+compose() {
+    docker compose --project-directory . -f deploy/compose/compose.deploy.yaml "$@"
+}
+
 # Compose reads .env itself, so its quotes and comments count here too.
-dependencies=$(docker compose -f compose.deploy.yaml config --environment | sed -n 's/^DEPLOY_DEPENDENCIES=//p')
+dependencies=$(compose config --environment | sed -n 's/^DEPLOY_DEPENDENCIES=//p')
 case ${dependencies:-local} in
-    local) set -- -f compose.deploy.yaml -f compose.deploy.local.yaml "$@" ;;
-    external) set -- -f compose.deploy.yaml "$@" ;;
+    local) compose -f deploy/compose/compose.deploy.local.yaml "$@" ;;
+    external) compose "$@" ;;
     *) fail "DEPLOY_DEPENDENCIES must be local or external" ;;
 esac
-exec docker compose "$@"

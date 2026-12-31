@@ -142,9 +142,13 @@ func checkImages(root string) ([]string, error) {
 		owners[repository(image)] = dependencies
 	}
 
-	files, err := filepath.Glob(filepath.Join(root, "compose*.yaml"))
-	if err != nil {
-		return nil, err
+	var files []string
+	for _, pattern := range []string{"compose*.yaml", "deploy/compose/compose*.yaml"} {
+		found, err := filepath.Glob(filepath.Join(root, pattern))
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, found...)
 	}
 	var findings []string
 	for _, file := range files {

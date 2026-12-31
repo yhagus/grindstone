@@ -54,8 +54,8 @@ func (d *deployment) addReceiver(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	local := []byte("-f compose.deploy.local.yaml")
-	withReceiver := []byte("-f compose.deploy.local.yaml -f tests/deployment/testdata/receiver.yaml")
+	local := []byte("-f deploy/compose/compose.deploy.local.yaml")
+	withReceiver := []byte("-f deploy/compose/compose.deploy.local.yaml -f tests/deployment/testdata/receiver.yaml")
 	if err := os.WriteFile(script, bytes.Replace(data, local, withReceiver, 1), 0755); err != nil {
 		t.Fatal(err)
 	}

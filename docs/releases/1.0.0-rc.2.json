@@ -1,0 +1,12 @@
+{
+  "revision": "d9171dc2d4e89a896221c21ea8d7a2b4c3816898",
+  "version": "1.0.0-rc.2",
+  "backend": {
+    "tag": "grindstone:1.0.0-rc.2-d9171dc2d4e89a896221c21ea8d7a2b4c3816898",
+    "digest": "sha256:8e0e673f0bc5fbdfb815c02d85d3d2aac192ead855308aaea5bb9fc807a295fd"
+  },
+  "web": {
+    "tag": "grindstone-web:1.0.0-rc.2-d9171dc2d4e89a896221c21ea8d7a2b4c3816898",
+    "digest": "sha256:562fc99d5d5d352bfcb0733ffc620d85dbf32eac51173ed9699b58538f2d4692"
+  }
+}

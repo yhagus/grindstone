@@ -1,6 +1,7 @@
 BUF := go run github.com/bufbuild/buf/cmd/buf@v1.76.0
 YQ := go run github.com/mikefarah/yq/v4@v4.55.1
 APPLICATION_VERSION ?= dev
+REVISION ?= unknown
 IMAGE ?= grindstone:latest
 WEB_IMAGE ?= grindstone-web:latest
 AGAINST ?= .git\#branch=main
@@ -107,13 +108,16 @@ build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-X grindstone/internal/version.Application=$(APPLICATION_VERSION)" -o bin/ ./cmd/...
 
 # Build the production image of the API (no Air, no Go toolchain).
+RELEASE_ARGS = --build-arg APPLICATION_VERSION="$(APPLICATION_VERSION)" \
+    --label org.opencontainers.image.version="$(APPLICATION_VERSION)" \
+    --label org.opencontainers.image.revision="$(REVISION)"
 .PHONY: image web-image
 image:
-	docker build --build-arg APPLICATION_VERSION="$(APPLICATION_VERSION)" -t "$(IMAGE)" .
+	docker build $(RELEASE_ARGS) -t "$(IMAGE)" .
 
 # Build the production image of the web application: its static files on nginx.
 web-image:
-	docker build -t "$(WEB_IMAGE)" web
+	docker build $(RELEASE_ARGS) -t "$(WEB_IMAGE)" web
 
 proto:
 	$(BUF) generate --path api --path internal/conf --path cmd/server/internal/resourcefixture $(if $(OUT),--output "$(OUT)")

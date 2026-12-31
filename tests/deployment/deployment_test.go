@@ -50,6 +50,13 @@ func testLocal(t *testing.T, i images) {
 
 	page := startBrowser(t)
 	page.signIn(t, d, email, password)
+	if c := d.candidate; c != nil {
+		v := page.do(t, map[string]any{"command": "health", "url": d.webURL})
+		if v.Error != "" || v.Path != "/admin/health" || !slices.Contains(strings.Fields(v.Text), c.Version) {
+			t.Fatalf("System Health did not display candidate version %s", c.Version)
+		}
+		page.do(t, map[string]any{"command": "dashboard", "url": d.webURL})
+	}
 
 	t.Run("setup, seed and new containers keep the account and the session", func(t *testing.T) {
 		written := d.readEnv(t)
@@ -197,7 +204,7 @@ SEED_ADMIN_PASSWORD=operator-admin-pw
 		dir := t.TempDir()
 		run(t, ".", nil, "docker", "cp", d.inspect(t, "api", "{{.Id}}")+":/app/.", dir)
 		if files := strings.Fields(run(t, dir, nil, "ls")); !slices.Equal(files, []string{
-			"configs", "healthcheck", "licenses", "migrate", "migrations", "queue", "seed", "server", "setup", "storage"}) {
+			"configs", "grindstone", "healthcheck", "licenses", "migrate", "migrations", "queue", "seed", "server", "setup", "storage"}) {
 			t.Errorf("the backend image holds %v", files)
 		}
 		if files := strings.Fields(run(t, dir, nil, "ls", "licenses")); !slices.Equal(files, []string{

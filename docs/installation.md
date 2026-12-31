@@ -29,6 +29,57 @@ development environment in the same directory. `make db-migrate`, `make db-seed`
 
 A start never migrates or seeds.
 
+## Prerequisites and release identity
+
+Use a clean checkout of the release on a host with a POSIX shell, Make, Docker Engine and the
+Compose plugin with health checks, `start_interval` and `up --wait`. Allow downloads for setup
+and builds. Reserve ports 8000 and 9000 on loopback, persistent storage for all three services
+and separate space for recovery. Protect the checkout and its generated `.env` from other users.
+For other computers arrange DNS, HTTPS and a trusted proxy. SMTP and monitoring are optional.
+
+The supported local stack is PostgreSQL 18.7, Redis 8.2.13 and RustFS 1.0.7 as pinned in
+`deploy/compose/dependencies.yaml`. Use matching versions for supplied services. This checkout
+targets schema 65. Start from an empty installation or follow the upgrade procedure for the
+rehearsed schema 64 source. Stop on an unknown version or unexpected migration history.
+A restore requires the original application and schema before any further upgrade.
+
+### Prepare and check a candidate
+
+Release engineers need Git, Python 3.9 or later, Go and the [development tools](development.md)
+including Chromium. From a clean commit, keep the manifest outside the checkout.
+
+```sh
+make ci
+sh scripts/candidate.sh 1.0.0-rc.2 "$PWD/../candidate.json"
+GRINDSTONE_CANDIDATE="$PWD/../candidate.json" go test -count=1 -v -run '^TestDeployment$' ./tests/deployment
+```
+
+The script builds `make image` and `make web-image` from one Git archive and refuses to replace
+an existing tag or manifest. It checks both images' version and revision labels and scans the
+saved configuration and each layer for environment files, private key headers and Grindstone
+secret assignments. Review build inputs separately because the scan cannot recognize arbitrary
+credentials. Keep the JSON with the evidence. Each digest is a local Docker image ID, independent
+of the tag. Unpublished images can lack a registry digest. The rehearsal checks both tags,
+compares running image IDs including the queue and reads the version from System Health.
+For final evidence compare `git rev-parse HEAD` with the manifest revision as well.
+
+For installation, load the verified images on the operator host. Export `IMAGE` and `WEB_IMAGE`
+using the recorded backend and web tags and keep them in the deployment environment across
+commands. Before starting, compare these two IDs with the trusted manifest and stop on any
+difference or missing image. After starting, compare the first two running IDs with the backend
+and the third with the web image.
+
+```sh
+docker image inspect --format '{{.Id}}' "$IMAGE" "$WEB_IMAGE"
+# After make up
+for service in api queue web; do
+    docker inspect --format '{{.Image}}' "$(sh scripts/deploy.sh ps -q "$service")"
+done
+```
+
+The release owner records a go or hold after reviewing evidence and open risks. A critical
+failure requires a hold. Publication is a separate action.
+
 ## Install with local dependencies
 
 In a clean checkout:
@@ -442,21 +493,26 @@ Then sign in and run `make deploy-queue-status`. Try a restore before you depend
 
 ## Upgrade
 
-1. Back up, as above, and keep the previous images:
-   `docker tag grindstone:latest grindstone:previous`, and the same for `grindstone-web`.
-2. Get the new release and build it: `make image web-image`. The deployment still runs the old one.
-3. Run `make setup`. It fills secrets that the release added.
-4. Stop the applications: `sh scripts/deploy.sh stop web api queue`.
-5. Migrate with the new image: `make deploy-db-migrate`.
+1. Compare System Health, running image IDs and `make deploy-db-status` with the supported source.
+   Keep both previous images, their manifest, the old checkout and a protected copy of its settings.
+2. Check the destination images and schema path. Block incoming writes, drain jobs and stop
+   the applications with `sh scripts/deploy.sh stop web api queue`.
+3. Create and verify a matched backup using the source release. Check independent access to both
+   keys and rehearse recovery before proceeding. Stop if verification or recovery fails.
+4. Switch to the destination checkout with the existing `.env`, export the destination image tags
+   and run `make setup`. It fills secrets that the release added.
+5. Run `make deploy-db-migrate` from exactly one process.
 6. Seed with the new image: `make deploy-db-seed`. It adds the starting roles, status categories, work item types,
    priorities and kinds of relationships to workspaces that are older than these. Without the roles nobody can rename a workspace or invite into it.
 7. Run `make up`, which replaces the applications and keeps the dependencies.
 8. Verify: `sh scripts/deploy.sh ps --all`, `make deploy-db-status`, sign in,
    `make deploy-queue-status`, `make deploy-storage-status` and open a file.
 
-To go back, tag the previous images as `latest` again and run `make up`. That works only while they
-understand the new schema. If the release changed it in another way than adding to it, restore the backup.
-Do not count on `down` migrations: they can delete data.
+Before migration, switch back to the previous checkout, settings and verified image pair and run
+`make up`. After migration do this only with explicit evidence of compatibility with the resulting
+schema and data. Otherwise keep writes blocked and [restore the matched database and objects](#restore-an-encrypted-backup)
+with the previous release and original keys. Reconcile any writes and deliveries since the snapshot
+before reopening traffic. A down migration can delete data.
 
 A new major version of PostgreSQL needs more: see [Upgrade PostgreSQL 16](postgresql-upgrade.md). Its
 examples name development. Here the default volume is `grindstone-deploy_postgres-data`.

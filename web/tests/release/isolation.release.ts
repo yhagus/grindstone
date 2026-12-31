@@ -225,5 +225,7 @@ test("similar workspaces keep ATL-1 private across clients and deliveries", asyn
   await inspect(east, west, hooks[0], first.id, second.id, "Signal East", "Signal West");
   await inspect(west, east, hooks[1], second.id, first.id, "Signal West", "Signal East");
   const received = await readFile(process.env.E2E_RECEIPTS ?? "", "utf8");
-  expect(received.trim().split("\n").toSorted()).toEqual([first.id, second.id].toSorted());
+  expect(received.trim().split("\n").toSorted()).toEqual(
+    [`/${east.space.id} ${first.id}`, `/${west.space.id} ${second.id}`].toSorted(),
+  );
 });

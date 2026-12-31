@@ -63,6 +63,71 @@ dependencies by service name, through the `environment` addresses in
 project commands with `docker compose exec app`, such as
 `docker compose exec app make db-status`.
 
+### Shared services
+
+When this machine already runs PostgreSQL, Redis and S3-compatible storage for
+several projects, use those first. Without the settings below, Compose starts
+containers of its own.
+
+1. Create a database with a role that owns it and nothing else, and a bucket with
+   a key that opens only that bucket. Redis must belong to Grindstone alone,
+   because jobs and live updates would mix with those of another application.
+2. Set these in `.env`, with the ports of your services:
+
+   ```sh
+   LOCAL_DEPENDENCIES=0
+   DEV_DB_ADDR=host.docker.internal:15432
+   DEV_REDIS_ADDR=host.docker.internal:16379
+   DEV_STORAGE_ENDPOINT=http://host.docker.internal:19000
+   DB_ADDR=127.0.0.1:15432
+   REDIS_ADDR=127.0.0.1:16379
+   STORAGE_ENDPOINT=http://127.0.0.1:19000
+   STORAGE_PUBLIC_ENDPOINT=http://localhost:19000
+   ```
+
+   The API container uses the `DEV_` addresses, and commands on the host the
+   others. Set `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `REDIS_PASSWORD`,
+   `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` to match.
+3. Run `docker compose up -d --wait` and the three commands after it, as above.
+
+To return to containers of its own, remove these lines, set `DB_ADDR` and
+`REDIS_ADDR` as in `.env.example` and run `docker compose up -d --wait` again.
+Each side keeps its own data, so migrate and seed the one you change to. Nothing
+changes sides by itself: when a shared service is down, the API reports it
+instead of opening an empty database.
+
+A [deployment](installation.md) with local dependencies in the same directory
+reads `STORAGE_PUBLIC_ENDPOINT` too. Remove that line before `make up`, or
+browsers look for its files in the shared store.
+
+On Linux `host.docker.internal` is the address of the Docker bridge, so a
+service that listens on `127.0.0.1` only is out of reach.
+
+A shared server can be newer than the versions that Grindstone pins. The tests
+always run the pinned ones, so run them before you rely on a new feature.
+`grindstone backup` needs the `pg_dump` of the server's own major version or a
+later one.
+
+### Start over with an empty database
+
+```sh
+docker compose exec app make db-reset
+```
+
+This removes everything in the `public` schema of the development database,
+applies every migration and seeds the administrator again. The database, its role
+and the other databases of a shared server stay. It deletes all development data
+without asking. Stored files stay in the bucket, where no record names them
+anymore.
+
+It runs only where the environment says `APP_ENV=development`, as `compose.yaml`
+does for the container `app`. On the host and in a deployment it is refused. It
+also removes nothing when a migration has an unfinished Up section, when another
+schema uses something in `public`, or when another session keeps a table locked
+for 10 seconds. The API and its worker can keep running.
+
+### Mail and monitoring
+
 Mail capture and monitoring are optional. `.env.example` sets `MAIL_MODE=local`,
 which sends no mail and keeps visitors from registering; an administrator
 [invites](api.md#invitations) them instead. To register accounts and
@@ -74,8 +139,8 @@ read their mail at http://localhost:8025, set `MAIL_MODE=smtp` and
 Tests start their own containers, so run `make test` on the host with Go.
 
 `make dev` starts both applications in the foreground, `make dev-api` the
-API with its dependencies and `make dev-web` the web application alone. They
-also rebuild the images, and Ctrl+C stops what they started. The applications
+API with its dependencies and `make dev-web` the web application alone. Ctrl+C
+stops what they started. The applications
 are independent: when one stops or fails, the other keeps running. No start
 changes the schema or adds data: that takes `db-migrate` and `db-seed` above.
 
@@ -137,6 +202,7 @@ The browser tests also need the tools that [Browser tests](#browser-tests) lists
 | `make cover` | Run every Go test with race detection and write `coverage.out`. In these three, the browser tests run last and alone |
 | `make db-backup`, `make db-restore` | Move a PostgreSQL 16 database to the pinned version; see [the steps](postgresql-upgrade.md) |
 | `make up`, `make down`, `make deploy-…` | Run a [deployment](installation.md) |
+| `make db-reset` | [Empty the development database](#start-over-with-an-empty-database), migrate and seed it. In the container `app` only |
 | `make queue-status` | Show whether a worker runs and what waits for it |
 | `make storage-init` | Create the [storage bucket](operations.md#object-storage) if needed and make it private |
 | `make storage-status` | Show whether the server reaches the storage and [what the files take](operations.md#storage-diagnostics). Fails unless the storage is ready |
@@ -406,7 +472,7 @@ needs no network and names every file that disagrees with it.
 | Node.js | `web/.nvmrc` | `engines` in `web/package.json`, `web/Dockerfile` |
 | pnpm | `packageManager` in `web/package.json` | `engines` beside it, `web/README.md` |
 | Nuxt and other web packages | `web/package.json` | `web/pnpm-lock.yaml`, through `pnpm install` |
-| PostgreSQL, Redis, RustFS | `deploy/compose/dependencies.yaml` | nothing: Compose extends it and the tests read it |
+| PostgreSQL, Redis, RustFS | `deploy/compose/dependencies.yaml` | nothing: Compose extends it and the tests read it. [Shared services](#shared-services) have versions of their own |
 | Mailpit | `compose.yaml` | nothing: the tests read it |
 | buf, yq, goimports, golangci-lint, govulncheck | `Makefile` | nothing |
 

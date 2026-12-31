@@ -229,17 +229,19 @@ deploy-storage-status:
 deploy-queue-status:
 	$(DEPLOY_RUN) /app/queue api status
 
+# These reuse the images: the containers reload changed sources. After a change of
+# a Dockerfile, run docker compose build first.
 .PHONY: dev
 dev:
-	docker compose up --build
+	docker compose up
 
 .PHONY: dev-api
 dev-api:
-	docker compose up --build app
+	docker compose up app
 
 .PHONY: dev-web
 dev-web:
-	docker compose up --build web
+	docker compose up web
 
 .PHONY: observability
 observability:

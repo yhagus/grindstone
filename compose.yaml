@@ -1,26 +1,22 @@
-# The development environment: the API and the web application, each from the
-# dev stage of its own Dockerfile, next to their dependencies.
 services:
-    # The API, rebuilt by Air when a mounted source changes.
     app:
         build:
             context: .
             target: dev
-        # Longer than the server needs to finish or hand back its work.
         stop_grace_period: 25s
         volumes:
             - .:/app
             - go-mod:/go/pkg/mod
             - go-build:/root/.cache/go-build
         environment:
-            DB_ADDR: "postgres:5432"
-            REDIS_ADDR: "redis:6379"
+            # Said here, not only assumed, because make db-reset asks for it.
+            APP_ENV: development
+            DB_ADDR: ${DEV_DB_ADDR:-postgres:5432}
+            REDIS_ADDR: ${DEV_REDIS_ADDR:-redis:6379}
             SMTP_ADDR: "mailpit:1025"
-            # Browsers use STORAGE_PUBLIC_ENDPOINT, an address on the host.
-            STORAGE_ENDPOINT: "http://rustfs:9000"
-        # The browser reaches the API through the web application. This port is
-        # for other clients, the API documentation and a web application that runs
-        # on the host.
+            STORAGE_ENDPOINT: ${DEV_STORAGE_ENDPOINT:-http://rustfs:9000}
+        extra_hosts:
+            - "host.docker.internal:host-gateway"
         ports:
             - "127.0.0.1:8001:8000"
         healthcheck:
@@ -28,10 +24,8 @@ services:
             interval: 5s
             timeout: 2s
             retries: 3
-            # The first start downloads modules and compiles the server.
             start_period: 10m
             start_interval: 2s
-        # So that make dev-api, which names this service alone, starts them too.
         depends_on:
             postgres:
                 condition: service_started
@@ -39,14 +33,9 @@ services:
                 condition: service_started
             rustfs:
                 condition: service_started
-            # Only while its profile is on.
             mailpit:
                 condition: service_started
                 required: false
-    # The web application, which is the address to open in a browser. Its
-    # development server forwards /api to API_UPSTREAM. It and the API neither
-    # wait for each other nor stop together. When you change its port on the host,
-    # set WEB_APP_URL and CORS_ORIGINS in .env to the new address.
     web:
         build:
             context: ./web
@@ -55,23 +44,15 @@ services:
         working_dir: /app/web
         volumes:
             - ./web:/app/web
-            # Covers any node_modules of the host, which can hold binaries for
-            # another platform. The script installs into it from the lockfile.
             - web-modules:/app/web/node_modules
-            # The same checkout without that volume, so the script can correct the
-            # owner of the directory Docker creates there for it.
             - ./web:/mnt/web
             - ./scripts:/app/scripts:ro
-            # `pnpm generate:api` reads the OpenAPI document.
             - ./internal/server:/app/internal/server:ro
         environment:
             NUXT_HOST: "0.0.0.0"
             API_UPSTREAM: "app:8000"
-            # Bind mounts do not always deliver file events, so poll for changes.
             CHOKIDAR_USEPOLLING: "true"
-            # Beside the installed packages, so that they are linked, not copied.
             pnpm_config_store_dir: /app/web/node_modules/.pnpm-store
-            # Replace packages of another version or platform without asking.
             pnpm_config_confirm_modules_purge: "false"
         ports:
             - "127.0.0.1:8000:3000"
@@ -80,7 +61,6 @@ services:
             interval: 5s
             timeout: 4s
             retries: 3
-            # The first start downloads the dependencies.
             start_period: 10m
             start_interval: 2s
     grafana:
@@ -106,8 +86,6 @@ services:
             - 127.0.0.1:16686:16686
         profiles:
             - observability
-    # Captures mail instead of sending it. Set MAIL_MODE=smtp and
-    # COMPOSE_PROFILES=mail in .env for that.
     mailpit:
         profiles:
             - mail
@@ -136,11 +114,11 @@ services:
             - observability
         volumes:
             - ./deploy/observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
-    # Version, settings and data location are in the extended file.
     postgres:
         extends:
             file: deploy/compose/dependencies.yaml
             service: postgres
+        scale: ${LOCAL_DEPENDENCIES:-1}
         ports:
             - 127.0.0.1:5432:5432
     prometheus:
@@ -157,12 +135,14 @@ services:
         extends:
             file: deploy/compose/dependencies.yaml
             service: redis
+        scale: ${LOCAL_DEPENDENCIES:-1}
         ports:
             - 127.0.0.1:6379:6379
     rustfs:
         extends:
             file: deploy/compose/dependencies.yaml
             service: rustfs
+        scale: ${LOCAL_DEPENDENCIES:-1}
         ports:
             - 127.0.0.1:9000:9000
 volumes:

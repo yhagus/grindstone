@@ -19,19 +19,29 @@ operations do, and `docs/operations.md` every setting and operations.
 - `migrations/`: the numbered Goose SQL files.
 - `deploy/compose/dependencies.yaml`: the versions and settings of PostgreSQL, Redis and RustFS. Compose
   files extend it, and tests get an image with `support.Image`.
-- `compose.deploy.yaml`: a deployment, started with `make up`. `docs/installation.md` explains it.
+- `compose.yaml`: development, and the only Compose file at the root.
+- `deploy/compose/compose.deploy.yaml`: a deployment, started with `make up`. `docs/installation.md` explains it.
 - `tests/`: the feature suites, which drive the built commands from outside.
 - `web/`: the web application, a separate package. See "Web application" below.
 
 ## Commands
 
-The API runs in the Compose service `app` and the web application in `web`. Both reload when a file
-changes. Run the database commands in `app`. Tests, checks and generators run on the host with Go.
+The API runs in the Compose service `app` and the web application in `web`. Tests, checks and generators
+run on the host with Go.
 
-- Start: `make setup` once, `docker compose up -d --wait`, then `docker compose exec app make db-migrate` and
-  `docker compose exec app make db-seed`. Follow the log with `docker compose logs -f app`.
-  `make dev-api` starts the API without `web`.
-- Schema: `docker compose exec app make db-status`, `docker compose exec app make db-rollback`.
+- Shared services first: `app` and `web` are the only containers that development needs when the machine
+  shares PostgreSQL, Redis and object storage. Before the first start, look at `LOCAL_DEPENDENCIES` in `.env`.
+  `0` means they are set up. Without it, run `docker ps`, and when shared ones run, set them up as in
+  `docs/development.md`, "Shared services". Let Compose start its own only on a machine that has none.
+- Start: `make setup` once, then `docker compose up -d --wait`. An empty database needs `db-migrate` and
+  `db-seed` below, and an empty store `docker compose exec app make storage-init`. Keep the containers running
+  between tasks. Follow the log with `docker compose logs -f app`.
+- Hot reload: a saved source file is live in the running containers within seconds, so check a change there.
+  Build an image, with `docker compose up -d --build app` or `web`, only after its Dockerfile changed.
+  After a change of `compose.yaml` or of a setting in `.env`, `docker compose up -d` is enough.
+- Database: run `docker compose exec app make` with `db-migrate` after adding a migration, `db-seed`,
+  `db-status` or `db-rollback`. `db-reset` empties the database and migrates and seeds it again, without
+  dropping the database. It deletes all development data, and works in this container only.
 - Deployment: `make up`, `make down` and the `make deploy-*` targets act on the deployment only, never on
   development. Mail capture and monitoring in development are the Compose profiles `mail` and `observability`.
 - Test: `make test` runs every Go test and needs Docker and, for `tests/browser` and `tests/editor`, the tools of `web/`. One suite: `go test -count=1 ./tests/migration`.

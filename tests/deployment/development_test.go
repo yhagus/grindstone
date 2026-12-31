@@ -15,13 +15,18 @@ type developmentService struct {
 	// Command and Entrypoint replace those of the image.
 	Command, Entrypoint []string
 	Volumes             []struct{ Type, Source, Target string }
+	Environment         map[string]string
+	// Scale is how many containers start, nil for one.
+	Scale *int
 }
 
-// development resolves compose.yaml with the given profiles. It starts nothing.
-func development(t *testing.T, profiles string) map[string]developmentService {
+// development resolves compose.yaml with the given profiles and settings. It
+// starts nothing.
+func development(t *testing.T, profiles string, settings ...string) map[string]developmentService {
 	t.Helper()
-	out := run(t, "../..", []string{"COMPOSE_DISABLE_ENV_FILE=1", "DB_PASSWORD=test-pg-secret", "COMPOSE_PROFILES=" + profiles},
-		"docker", "compose", "--file", "compose.yaml", "config", "--format", "json")
+	env := []string{"COMPOSE_DISABLE_ENV_FILE=1", "DB_PASSWORD=test-pg-secret", "COMPOSE_PROFILES=" + profiles,
+		"LOCAL_DEPENDENCIES=", "DEV_DB_ADDR=", "DEV_REDIS_ADDR=", "DEV_STORAGE_ENDPOINT="}
+	out := run(t, "../..", append(env, settings...), "docker", "compose", "--file", "compose.yaml", "config", "--format", "json")
 	var project struct{ Services map[string]developmentService }
 	if err := json.Unmarshal([]byte(out), &project); err != nil {
 		t.Fatal(err)
@@ -48,6 +53,47 @@ func TestDevelopmentProfiles(t *testing.T) {
 			slices.Sort(got)
 			if !slices.Equal(got, tt.want) {
 				t.Errorf("development starts %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestDevelopmentDependencies reads which PostgreSQL, Redis and object storage
+// the API gets: containers of its own, or services that the machine shares. The
+// container also says that it is for development, which make db-reset requires.
+func TestDevelopmentDependencies(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		settings   []string
+		containers int
+		addresses  []string
+	}{
+		{"of its own", nil, 1, []string{
+			"APP_ENV=development", "DB_ADDR=postgres:5432", "REDIS_ADDR=redis:6379", "STORAGE_ENDPOINT=http://rustfs:9000",
+		}},
+		{"shared", []string{
+			"LOCAL_DEPENDENCIES=0", "DEV_DB_ADDR=host.docker.internal:15432",
+			"DEV_REDIS_ADDR=host.docker.internal:16379", "DEV_STORAGE_ENDPOINT=http://host.docker.internal:19000",
+		}, 0, []string{
+			"DB_ADDR=host.docker.internal:15432", "REDIS_ADDR=host.docker.internal:16379", "STORAGE_ENDPOINT=http://host.docker.internal:19000",
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			services := development(t, "", tt.settings...)
+			for _, name := range []string{"postgres", "redis", "rustfs"} {
+				got := 1
+				if scale := services[name].Scale; scale != nil {
+					got = *scale
+				}
+				if got != tt.containers {
+					t.Errorf("starts %d containers of %s, want %d", got, name, tt.containers)
+				}
+			}
+			for _, address := range tt.addresses {
+				key, want, _ := strings.Cut(address, "=")
+				if got := services["app"].Environment[key]; got != want {
+					t.Errorf("%s = %q, want %q", key, got, want)
+				}
 			}
 		})
 	}

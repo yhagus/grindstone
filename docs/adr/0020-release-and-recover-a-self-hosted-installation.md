@@ -6,7 +6,7 @@ Version 1 targets a single-server Compose deployment with optional external Post
 
 | Environment | Contract |
 | --- | --- |
-| Development | Hot reload, local dependencies and mail capture. Preserve settings across repeated setup. |
+| Development | Hot reload, shared or local dependencies and mail capture. Preserve settings across repeated setup. |
 | Production | Optimized images, configurable persistent storage, service health checks and explicit maintenance commands. |
 | Test | Isolated, disposable dependencies and data. Never reuse the operator's live data or credentials. |
 

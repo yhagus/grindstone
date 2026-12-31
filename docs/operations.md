@@ -40,6 +40,7 @@ take units such as `30s`, `15m`, `24h` or `30d`; limits are
 | `DB_SSLMODE` | `disable` | Database TLS; production refuses `disable` except over loopback and for the bundled database |
 | `DB_BUNDLED` | `false` | Whether the database is the container of `compose.deploy.local.yaml`, which sets it |
 | `REDIS_ADDR` | `127.0.0.1:6379` | Redis host:port for revocation, throttling, cache, jobs and live updates |
+| `REDIS_PASSWORD` | empty | What Redis asks for, sent without encryption; keep it in the environment. The Redis that Compose starts asks for it too |
 | `SEED_ADMIN_EMAIL` | none | Administrator that `make db-seed` creates |
 | `SEED_ADMIN_PASSWORD` | required secret for seeding | Initial administrator password, 8–128 characters |
 | `ACCESS_TOKEN_TTL` | `15m` | Access token lifetime |
@@ -209,7 +210,8 @@ Use `/livez` to check the process and `/readyz` to route traffic.
 Both `/readyz` and `/health` return 200 when the database and Redis respond,
 or 503 with `SERVICE_UNAVAILABLE` if either dependency is down.
 Set `REDIS_ADDR` to override the local Redis address (`127.0.0.1:6379`).
-The local Redis container accepts unauthenticated connections on loopback.
+The local Redis container listens on loopback and asks for `REDIS_PASSWORD`
+when that is set.
 [Redis and queued work](#redis-and-queued-work) covers its data and memory.
 Inject `biz.Cache` only where needed. Queries bypass the cache by default.
 
@@ -230,8 +232,8 @@ they also appear in the audit history.
 
 ## PostgreSQL
 
-Development and tests run the PostgreSQL version in
-`deploy/compose/dependencies.yaml`. The database is in the volume
+Tests, and development without [shared services](development.md#shared-services),
+run the PostgreSQL version in `deploy/compose/dependencies.yaml`. The database is in the volume
 `postgres-data`. To keep it elsewhere, set `POSTGRES_DATA` in `.env` to an
 absolute host path. It survives a replaced container and
 `docker compose down`, but `docker compose down --volumes` deletes the volume.

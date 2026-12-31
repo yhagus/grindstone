@@ -48,6 +48,7 @@ func testLocal(t *testing.T, i images) {
 	}
 	d.requireContainers(t, six...) // None of the commands left one behind.
 
+	d.releaseBrowser(t, "onboarding")
 	page := startBrowser(t)
 	page.signIn(t, d, email, password)
 

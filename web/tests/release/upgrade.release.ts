@@ -99,13 +99,15 @@ test("the member, role, completed job, older revision and private file survive",
     if (source) {
       const jobs = await completedComments();
       expect(jobs).toMatchObject([{ id: source.history.id, state: "completed" }]);
-      expect(jobs[0].attempts).toEqual(source.history.attempts);
+      expect(jobs[0]?.attempts).toEqual(source.history.attempts);
       return;
     }
     await expect
       .poll(completedComments, { timeout: 30_000 })
       .toMatchObject([{ state: "completed", attempts: [{ result: "completed", manual: false }] }]);
-    const [{ id, attempts }] = await completedComments();
+    const [job] = await completedComments();
+    if (!job) throw new Error("Completed comment job disappeared before saving upgrade records");
+    const { id, attempts } = job;
     expect(id).toBeTruthy();
     const saved: Records = { place, history: { id, attempts } };
     await writeFile(records, JSON.stringify(saved), { flag: "wx", mode: 0o600 });

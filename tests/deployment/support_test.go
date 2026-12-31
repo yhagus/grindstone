@@ -35,11 +35,18 @@ const waitLimit = 60 * time.Second
 const imageRemovalLimit = 15 * time.Second
 
 // images are the names of the images that the first `make up` builds.
-type images struct{ backend, web string }
+type images struct {
+	backend, web string
+	candidate    *candidate
+}
 
 // nameImages removes the images when t ends.
 func nameImages(t *testing.T) images {
 	t.Helper()
+	if path := os.Getenv("GRINDSTONE_CANDIDATE"); path != "" {
+		c := readCandidate(t, path)
+		return images{backend: c.Backend.Tag, web: c.Web.Tag, candidate: c}
+	}
 	run := uuid.NewString()[:8]
 	i := images{backend: "grindstone-deployment:" + run, web: "grindstone-deployment-web:" + run}
 	t.Cleanup(func() {
@@ -65,6 +72,7 @@ func nameImages(t *testing.T) images {
 // host ports of its own.
 type deployment struct {
 	dir, project, webURL string
+	candidate            *candidate
 	env                  []string
 }
 
@@ -72,7 +80,7 @@ type deployment struct {
 // and network of the deployment are removed when t ends.
 func checkOut(t *testing.T, i images) *deployment {
 	t.Helper()
-	d := &deployment{dir: t.TempDir(), project: "deployment-" + uuid.NewString()[:8]}
+	d := &deployment{candidate: i.candidate, dir: t.TempDir(), project: "deployment-" + uuid.NewString()[:8]}
 	for name := range strings.SplitSeq(run(t, "../..", nil, "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"), "\x00") {
 		body, err := os.ReadFile(filepath.Join("../..", name))
 		if name == "" || os.IsNotExist(err) {
@@ -92,7 +100,7 @@ func checkOut(t *testing.T, i images) *deployment {
 	webPort := support.FreePort(t)
 	d.webURL = "http://localhost:" + webPort
 	// Only what keeps this run apart from others on the machine.
-	d.env = []string{"DEPLOY_PROJECT=" + d.project, "WEB_PORT=" + webPort, "STORAGE_PORT=" + support.FreePort(t), "IMAGE=" + i.backend, "WEB_IMAGE=" + i.web}
+	d.env = []string{"POSTGRES_DATA=", "REDIS_DATA=", "STORAGE_DATA=", "PUBLISH_ADDRESS=127.0.0.1", "DEPLOY_PROJECT=" + d.project, "WEB_PORT=" + webPort, "STORAGE_PORT=" + support.FreePort(t), "IMAGE=" + i.backend, "WEB_IMAGE=" + i.web}
 	t.Cleanup(func() {
 		if _, err := os.Stat(filepath.Join(d.dir, ".env")); err != nil {
 			return // Nothing was started.
@@ -169,6 +177,22 @@ func (d *deployment) requireContainers(t *testing.T, want ...string) {
 			t.Errorf("container is not healthy: %s", line)
 		}
 		got = append(got, fields[0])
+	}
+	if c := d.candidate; c != nil {
+		for _, service := range got {
+			var image candidateImage
+			switch service {
+			case "api", "queue":
+				image = c.Backend
+			case "web":
+				image = c.Web
+			default:
+				continue
+			}
+			if id := d.inspect(t, service, "{{.Image}}"); id != image.Digest {
+				t.Fatalf("%s runs %s, expected %s", service, id, image.Digest)
+			}
+		}
 	}
 	slices.Sort(got)
 	if !slices.Equal(got, want) {

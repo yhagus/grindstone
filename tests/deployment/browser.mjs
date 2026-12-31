@@ -18,6 +18,8 @@ const commands = {
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL(`${url}/admin`);
   },
+  health: ({ url }) => page.goto(`${url}/admin/health`),
+  dashboard: ({ url }) => page.goto(`${url}/admin`),
   reload: () => page.reload(),
 };
 

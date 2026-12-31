@@ -1,0 +1,33 @@
+# Compose override for TestReleaseIsolation only.
+# The worker requires a public-form address. A small slice of the AS112
+# anycast block models one on an internal bridge without an external route.
+services:
+    queue:
+        environment:
+            SSL_CERT_FILE: /tls/cert
+        volumes:
+            - ./receiver.crt:/tls/cert:ro
+        networks: [default, deliveries]
+    receiver:
+        image: node:${RECEIVER_NODE:?}-slim
+        command: [node, /receiver.mjs]
+        networks:
+            deliveries:
+                aliases: [receiver.test]
+        volumes:
+            - ./receiver.crt:/tls/cert:ro
+            - ./receiver.key:/tls/key:ro
+            - ./tests/deployment/testdata/receiver.mjs:/receiver.mjs:ro
+            - ./receipts:/receipts
+        healthcheck:
+            test: ["CMD", "node", "-e", "require('node:net').connect(443,'127.0.0.1').on('connect',()=>process.exit(0))"]
+            interval: 3s
+            timeout: 5s
+            retries: 5
+
+networks:
+    deliveries:
+        internal: true
+        ipam:
+            config:
+                - subnet: ${RECEIVER_SUBNET}

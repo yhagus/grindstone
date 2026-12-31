@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -27,6 +28,28 @@ import (
 	"grindstone/tests/support"
 )
 
+// Clear operator settings before any subprocess can inherit them, including
+// browsers and teardown commands. Keep tool paths, Docker context and the
+// explicit release manifests. Optional settings are commented in the template.
+func TestMain(m *testing.M) {
+	template, err := os.ReadFile("../../.env.example")
+	if err != nil {
+		panic(err)
+	}
+	settings := regexp.MustCompile(`(?m)^(?:# )?([A-Z][A-Z0-9_]*)=`)
+	for _, match := range settings.FindAllStringSubmatch(string(template), -1) {
+		if err := os.Unsetenv(match[1]); err != nil {
+			panic(err)
+		}
+	}
+	for _, key := range []string{"APP_ENV", "COMPOSE_FILE", "COMPOSE_ENV_FILES", "COMPOSE_DISABLE_ENV_FILE", "COMPOSE_PROJECT_NAME", "COMPOSE_PROFILES"} {
+		if err := os.Unsetenv(key); err != nil {
+			panic(err)
+		}
+	}
+	m.Run()
+}
+
 // waitLimit is longer than three failed healthchecks take.
 const waitLimit = 60 * time.Second
 
@@ -35,11 +58,18 @@ const waitLimit = 60 * time.Second
 const imageRemovalLimit = 15 * time.Second
 
 // images are the names of the images that the first `make up` builds.
-type images struct{ backend, web string }
+type images struct {
+	backend, web string
+	candidate    *candidate
+}
 
 // nameImages removes the images when t ends.
 func nameImages(t *testing.T) images {
 	t.Helper()
+	if path := os.Getenv("GRINDSTONE_CANDIDATE"); path != "" {
+		c := readCandidate(t, path)
+		return images{backend: c.Backend.Tag, web: c.Web.Tag, candidate: c}
+	}
 	run := uuid.NewString()[:8]
 	i := images{backend: "grindstone-deployment:" + run, web: "grindstone-deployment-web:" + run}
 	t.Cleanup(func() {
@@ -65,6 +95,7 @@ func nameImages(t *testing.T) images {
 // host ports of its own.
 type deployment struct {
 	dir, project, webURL string
+	candidate            *candidate
 	env                  []string
 }
 
@@ -72,7 +103,7 @@ type deployment struct {
 // and network of the deployment are removed when t ends.
 func checkOut(t *testing.T, i images) *deployment {
 	t.Helper()
-	d := &deployment{dir: t.TempDir(), project: "deployment-" + uuid.NewString()[:8]}
+	d := &deployment{candidate: i.candidate, dir: t.TempDir(), project: "deployment-" + uuid.NewString()[:8]}
 	for name := range strings.SplitSeq(run(t, "../..", nil, "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"), "\x00") {
 		body, err := os.ReadFile(filepath.Join("../..", name))
 		if name == "" || os.IsNotExist(err) {
@@ -92,7 +123,7 @@ func checkOut(t *testing.T, i images) *deployment {
 	webPort := support.FreePort(t)
 	d.webURL = "http://localhost:" + webPort
 	// Only what keeps this run apart from others on the machine.
-	d.env = []string{"DEPLOY_PROJECT=" + d.project, "WEB_PORT=" + webPort, "STORAGE_PORT=" + support.FreePort(t), "IMAGE=" + i.backend, "WEB_IMAGE=" + i.web}
+	d.env = []string{"POSTGRES_DATA=", "REDIS_DATA=", "STORAGE_DATA=", "PUBLISH_ADDRESS=127.0.0.1", "DEPLOY_PROJECT=" + d.project, "WEB_PORT=" + webPort, "STORAGE_PORT=" + support.FreePort(t), "IMAGE=" + i.backend, "WEB_IMAGE=" + i.web}
 	t.Cleanup(func() {
 		if _, err := os.Stat(filepath.Join(d.dir, ".env")); err != nil {
 			return // Nothing was started.
@@ -169,6 +200,22 @@ func (d *deployment) requireContainers(t *testing.T, want ...string) {
 			t.Errorf("container is not healthy: %s", line)
 		}
 		got = append(got, fields[0])
+	}
+	if c := d.candidate; c != nil {
+		for _, service := range got {
+			var image candidateImage
+			switch service {
+			case "api", "queue":
+				image = c.Backend
+			case "web":
+				image = c.Web
+			default:
+				continue
+			}
+			if id := d.inspect(t, service, "{{.Image}}"); id != image.Digest {
+				t.Fatalf("%s runs %s, expected %s", service, id, image.Digest)
+			}
+		}
 	}
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
@@ -278,6 +325,22 @@ func (o *operator) port(t *testing.T, service, port string) string {
 	return number
 }
 
+func (o *operator) externalSettings(t *testing.T, storage string) string {
+	t.Helper()
+	return `
+DEPLOY_DEPENDENCIES=external
+DB_ADDR=host.docker.internal:` + o.port(t, "postgres", "5432") + `
+DB_NAME=projects
+DB_USER=operator
+DB_PASSWORD=operator-database-pw
+DB_SSLMODE=require
+REDIS_ADDR=host.docker.internal:` + o.port(t, "redis", "6379") + `
+STORAGE_ENDPOINT=http://host.docker.internal:` + storage + `
+STORAGE_ACCESS_KEY=operator-access
+STORAGE_SECRET_KEY=operator-storage-pw
+`
+}
+
 // mails counts the captured messages to addr.
 func (o *operator) mails(t *testing.T, addr string) int {
 	t.Helper()
@@ -294,13 +357,13 @@ func (o *operator) mails(t *testing.T, addr string) int {
 }
 
 // selfSigned returns a certificate and its key in PEM.
-func selfSigned(t *testing.T) (certificate, key string) {
+func selfSigned(t *testing.T, names ...string) (certificate, key string) {
 	t.Helper()
 	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	template := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
+	template := &x509.Certificate{DNSNames: names, SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
 	public, err := x509.CreateCertificate(rand.Reader, template, template, private.Public(), private)
 	if err != nil {
 		t.Fatal(err)
@@ -368,4 +431,15 @@ func run(t *testing.T, dir string, env []string, name string, args ...string) st
 		t.Fatalf("%s %v: %v\n%s%s", name, args, err, &stdout, &stderr)
 	}
 	return stdout.String()
+}
+
+func TestDeploymentEnvironment(t *testing.T) {
+	if os.Getenv("GRINDSTONE_ENV_PROBE") == "" {
+		run(t, ".", []string{"GRINDSTONE_ENV_PROBE=1", "JWT_SECRET=synthetic", "DEPLOY_DEPENDENCIES=external", "BACKUP_ENCRYPTION_KEY=synthetic", "COMPOSE_ENV_FILES=ignored"}, os.Args[0], "-test.run=^TestDeploymentEnvironment$")
+		return
+	}
+	output := run(t, ".", nil, "sh", "-c", `test -n "$PATH" && printf '%s' "${JWT_SECRET+x}${DEPLOY_DEPENDENCIES+x}${BACKUP_ENCRYPTION_KEY+x}${COMPOSE_ENV_FILES+x}"`)
+	if output != "" {
+		t.Fatal("deployment subprocess inherited operator settings")
+	}
 }

@@ -48,8 +48,16 @@ func testLocal(t *testing.T, i images) {
 	}
 	d.requireContainers(t, six...) // None of the commands left one behind.
 
+	d.releaseBrowser(t, "onboarding")
 	page := startBrowser(t)
 	page.signIn(t, d, email, password)
+	if c := d.candidate; c != nil {
+		v := page.do(t, map[string]any{"command": "health", "url": d.webURL})
+		if v.Error != "" || v.Path != "/admin/health" || !slices.Contains(strings.Fields(v.Text), c.Version) {
+			t.Fatalf("System Health did not display candidate version %s", c.Version)
+		}
+		page.do(t, map[string]any{"command": "dashboard", "url": d.webURL})
+	}
 
 	t.Run("setup, seed and new containers keep the account and the session", func(t *testing.T) {
 		written := d.readEnv(t)
@@ -119,18 +127,8 @@ func testExternal(t *testing.T, i images) {
 	d.make(t, "setup")
 	// Later lines win. Mail works here, so only the missing seed keeps
 	// registration closed.
-	settings := d.readEnv(t) + `
-DEPLOY_DEPENDENCIES=external
-DB_ADDR=host.docker.internal:` + o.port(t, "postgres", "5432") + `
-DB_NAME=projects
-DB_USER=operator
-DB_PASSWORD=operator-database-pw
-DB_SSLMODE=require
-REDIS_ADDR=host.docker.internal:` + o.port(t, "redis", "6379") + `
-STORAGE_ENDPOINT=http://host.docker.internal:` + o.port(t, "rustfs", "9000") + `
-STORAGE_PUBLIC_ENDPOINT=http://files.acme.internal
-STORAGE_ACCESS_KEY=operator-access
-STORAGE_SECRET_KEY=operator-storage-pw
+	storage := o.port(t, "rustfs", "9000")
+	settings := d.readEnv(t) + o.externalSettings(t, storage) + `STORAGE_PUBLIC_ENDPOINT=http://files.acme.internal
 WEB_APP_URL=http://projects.acme.internal
 CORS_ORIGINS=
 MAIL_MODE=smtp
@@ -197,7 +195,7 @@ SEED_ADMIN_PASSWORD=operator-admin-pw
 		dir := t.TempDir()
 		run(t, ".", nil, "docker", "cp", d.inspect(t, "api", "{{.Id}}")+":/app/.", dir)
 		if files := strings.Fields(run(t, dir, nil, "ls")); !slices.Equal(files, []string{
-			"configs", "healthcheck", "licenses", "migrate", "migrations", "queue", "seed", "server", "setup", "storage"}) {
+			"configs", "grindstone", "healthcheck", "licenses", "migrate", "migrations", "queue", "seed", "server", "setup", "storage"}) {
 			t.Errorf("the backend image holds %v", files)
 		}
 		if files := strings.Fields(run(t, dir, nil, "ls", "licenses")); !slices.Equal(files, []string{

@@ -27,18 +27,7 @@ func TestDeploymentOrigins(t *testing.T) {
 				services = []string{"api", "queue", "web"}
 				o := startOperator(t)
 				storage = o.port(t, "rustfs", "9000")
-				supplied = `
-DEPLOY_DEPENDENCIES=external
-DB_ADDR=host.docker.internal:` + o.port(t, "postgres", "5432") + `
-DB_NAME=projects
-DB_USER=operator
-DB_PASSWORD=operator-database-pw
-DB_SSLMODE=require
-REDIS_ADDR=host.docker.internal:` + o.port(t, "redis", "6379") + `
-STORAGE_ENDPOINT=http://host.docker.internal:` + storage + `
-STORAGE_ACCESS_KEY=operator-access
-STORAGE_SECRET_KEY=operator-storage-pw
-`
+				supplied = o.externalSettings(t, storage)
 			}
 			d := checkOut(t, i)
 			if storage == "" {

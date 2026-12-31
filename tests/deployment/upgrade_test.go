@@ -95,18 +95,8 @@ func sourceInstallation(t *testing.T, source *candidate, o *operator, original m
 	t.Helper()
 	d := checkOut(t, images{source.Backend.Tag, source.Web.Tag, source})
 	d.make(t, "setup")
-	settings := d.readEnv(t) + `
-DEPLOY_DEPENDENCIES=external
-DB_ADDR=host.docker.internal:` + o.port(t, "postgres", "5432") + `
-DB_NAME=projects
-DB_USER=operator
-DB_PASSWORD=operator-database-pw
-DB_SSLMODE=require
-REDIS_ADDR=host.docker.internal:` + o.port(t, "redis", "6379") + `
-STORAGE_ENDPOINT=http://host.docker.internal:` + o.port(t, "rustfs", "9000") + `
-STORAGE_PUBLIC_ENDPOINT=http://localhost:` + o.port(t, "rustfs", "9000") + `
-STORAGE_ACCESS_KEY=operator-access
-STORAGE_SECRET_KEY=operator-storage-pw
+	storage := o.port(t, "rustfs", "9000")
+	settings := d.readEnv(t) + o.externalSettings(t, storage) + `STORAGE_PUBLIC_ENDPOINT=http://localhost:` + storage + `
 WEB_APP_URL=` + d.webURL + `
 CORS_ORIGINS=
 AUTH_THROTTLE_LOGIN=100/1m

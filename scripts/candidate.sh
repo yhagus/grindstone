@@ -13,18 +13,7 @@ printf '%s\n' "$version" | grep -Eq "^$number[.]$number[.]$number(-rc[.]$number)
 [ ! -e "$manifest" ] || fail "manifest already exists"
 [ -z "$(git status --porcelain)" ] || fail "commit changes before building"
 revision=$(git rev-parse HEAD)
-backend=grindstone:$version-$revision
-web=grindstone-web:$version-$revision
-for image in "$backend" "$web"; do
-    if docker image inspect "$image" >/dev/null 2>&1; then
-        fail "tag already exists: $image"
-    fi
-done
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-git archive "$revision" > "$tmp/source.tar"
-mkdir "$tmp/source"
-tar -xf "$tmp/source.tar" -C "$tmp/source"
+. ./scripts/prepare-images.sh
 make -C "$tmp/source" pins-check image web-image APPLICATION_VERSION="$version" \
     REVISION="$revision" IMAGE="$backend" WEB_IMAGE="$web"
 python3 scripts/inspect-candidate.py "$version" "$revision" "$backend" "$web" "$manifest"

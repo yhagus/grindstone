@@ -6,6 +6,7 @@ import (
 	"hash/crc32"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -41,7 +42,11 @@ func (d *deployment) addReceiver(t *testing.T) {
 	}
 	// Derive a subnet from the disposable project ID to allow concurrent runs.
 	offset := crc32.ChecksumIEEE([]byte(d.project)) % 32 * 8
-	d.env = append(d.env, fmt.Sprintf("RECEIVER_SUBNET=192.31.196.%d/29", offset))
+	node, err := os.ReadFile(filepath.Join(d.dir, "web", ".nvmrc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.env = append(d.env, "RECEIVER_NODE="+strings.TrimSpace(string(node)), fmt.Sprintf("RECEIVER_SUBNET=192.31.196.%d/29", offset))
 
 	// Keep the override in effect for the checkout's teardown as well.
 	script := filepath.Join(d.dir, "scripts", "deploy.sh")

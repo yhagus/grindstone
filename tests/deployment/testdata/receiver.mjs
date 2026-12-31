@@ -1,4 +1,4 @@
-// Only the two synthetic workspaces' event IDs cross the receiver boundary.
+// Only the two synthetic workspaces' destination paths and resource IDs cross the receiver boundary.
 import { appendFileSync, readFileSync } from "node:fs";
 import { createServer } from "node:https";
 
@@ -14,6 +14,7 @@ createServer({ key, cert }, async (request, response) => {
     group === "work_item" &&
     action === "created" &&
     !body.includes("Signal");
-  appendFileSync("/receipts/events", (matches ? resourceId : "unexpected") + "\n");
+  const receipt = matches ? `${request.url} ${resourceId}` : "unexpected";
+  appendFileSync("/receipts/events", receipt + "\n");
   response.writeHead(204).end();
 }).listen(443);

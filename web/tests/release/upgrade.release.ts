@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 import type { components } from "../../app/generated/api";
-import { asUser } from "../support/accounts";
+import { asAdministrator, asUser } from "../support/accounts";
 import { apiUrl } from "../support/environment";
 import { createPublishingPlace, pathOf, writeText } from "../support/publications";
 import type { PublishingPlace } from "../support/publications";
@@ -11,13 +11,19 @@ import { openAs } from "../support/signIn";
 
 type Schemas = components["schemas"];
 
-test("the member, role, older revision and private file survive", async ({ browser, request }) => {
+type Records = { place: PublishingPlace; history: Pick<Schemas["v1JobView"], "id" | "attempts"> };
+
+test("the member, role, completed job, older revision and private file survive", async ({
+  browser,
+  request,
+}) => {
   const records = process.env.UPGRADE_RECORDS;
   if (!records) throw new Error("Missing upgrade records path");
   const creating = process.env.UPGRADE_CREATE === "1";
-  const place: PublishingPlace = creating
-    ? await createPublishingPlace(request)
+  const source: Records | undefined = creating
+    ? undefined
     : JSON.parse(await readFile(records, "utf8"));
+  const place = source ? source.place : await createPublishingPlace(request);
   const { workspace, owner, member } = place;
   const root = `${apiUrl}/api/v1/workspaces/${workspace.id}`;
   const url = `${root}/pages/${place.page.id}`;
@@ -71,14 +77,39 @@ test("the member, role, older revision and private file survive", async ({ brows
         data: { name: "Prior release" },
       });
       expect(saved.status()).toBe(201);
+      const comment = await request.post(`${url}/comments`, {
+        headers,
+        data: { body: "Ready for handoff" },
+      });
+      expect(comment.status()).toBe(201);
     });
     const text = page.getByRole("textbox", { name: "Text of the page" });
     await text.press("Home");
     await page.keyboard.insertText("Approved. ");
     await expect(text).toContainText("Approved.");
     await expect(page.getByText(/^\s*Saved\s*$/)).toBeVisible();
-    await writeFile(records, JSON.stringify(place), { flag: "wx", mode: 0o600 });
   }
+  await asAdministrator(request, async (headers) => {
+    async function completedComments() {
+      const response = await request.get(`${apiUrl}/api/v1/jobs?state=completed`, { headers });
+      expect(response.status()).toBe(200);
+      const jobs: Schemas["v1ListJobsResponse"] = await response.json();
+      return jobs.items.filter((job) => job.kind === "comment.created");
+    }
+    if (source) {
+      const jobs = await completedComments();
+      expect(jobs).toMatchObject([{ id: source.history.id, state: "completed" }]);
+      expect(jobs[0].attempts).toEqual(source.history.attempts);
+      return;
+    }
+    await expect
+      .poll(completedComments, { timeout: 30_000 })
+      .toMatchObject([{ state: "completed", attempts: [{ result: "completed", manual: false }] }]);
+    const [{ id, attempts }] = await completedComments();
+    expect(id).toBeTruthy();
+    const saved: Records = { place, history: { id, attempts } };
+    await writeFile(records, JSON.stringify(saved), { flag: "wx", mode: 0o600 });
+  });
   await expect(page.getByText(/Approved\./).first()).toBeVisible({ timeout: 30_000 });
   await asUser(request, owner, async (headers) => {
     const roles = await request.get(`${root}/scopes/${workspace.id}/assignments`, { headers });

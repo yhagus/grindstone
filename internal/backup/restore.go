@@ -70,7 +70,7 @@ func checkTarget(ctx context.Context, cfg *conf.Config, db *sql.DB, store *stora
 	if len(objects) > 0 || next != "" {
 		return errors.New("nonempty bucket: provision a new private bucket")
 	}
-	cache := data.OpenRedis(cfg.RedisAddr)
+	cache := data.OpenRedis(data.RedisServerOf(cfg))
 	defer cache.Close()
 	empty, err := cache.Empty(ctx)
 	if err != nil {

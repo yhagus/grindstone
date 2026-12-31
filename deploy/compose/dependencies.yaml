@@ -43,6 +43,9 @@ services:
             - 256mb
             - --maxmemory-policy
             - volatile-lru
+            # Empty asks for no password.
+            - --requirepass
+            - ${REDIS_PASSWORD:-}
         # REDIS_DATA is an absolute host path or a volume that the extending
         # file declares, as POSTGRES_DATA is.
         volumes:

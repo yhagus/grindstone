@@ -87,7 +87,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		return err
 	}
 	defer pool.Close()
-	cache := data.OpenRedis(cfg.RedisAddr)
+	cache := data.OpenRedis(data.RedisServerOf(cfg))
 	defer cache.Close()
 	health := &service.HealthService{Redis: cache.Ping, Database: pool.PingContext}
 	publisher := data.NewPublisher(cache, logger)
@@ -195,7 +195,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		}
 	}()
 	observer := server.NewObserver(cfg, tel.Metrics)
-	cleanupQueue := data.NewQueue(cfg.RedisAddr)
+	cleanupQueue := data.NewQueue(data.RedisServerOf(cfg))
 	defer cleanupQueue.Close()
 	services := server.Services{
 		Storage: &service.StorageService{
@@ -204,7 +204,7 @@ func run(cfg *conf.Config, logger *slog.Logger, role string) error {
 		},
 		Webhooks:       &service.WebhookService{Hooks: biz.WebhookUsecase{Repo: store, Audit: audit, Outbox: outbox}},
 		PersonalTokens: &service.PersonalTokenService{Tokens: biz.PersonalTokenUsecase{Repo: store, Audit: audit}},
-		System:         &service.SystemService{Repo: store, Redis: cache.Ping, Consumers: func() ([]string, error) { return data.ConsumerHosts(cfg.RedisAddr) }},
+		System:         &service.SystemService{Repo: store, Redis: cache.Ping, Consumers: func() ([]string, error) { return data.ConsumerHosts(data.RedisServerOf(cfg)) }},
 		Jobs:           &service.JobService{Jobs: biz.JobUsecase{Repo: store, Audit: audit}},
 		Health:         health, Auth: auth, Users: users, Roles: roles, Settings: settings, Invitations: invitations, Workspaces: workspaces, Memberships: memberships, Projects: projects, Trees: trees, Pages: pages, PublicPages: publicPages, PublicViews: &service.PublicViewService{Views: biz.PublicViewUsecase{Repo: store, References: references}}, PublicIntake: publicIntake, PageAttachments: pageAttachments, IntakeForms: intakeForms, IntakeRequests: intakeRequests, IntakeReviews: intakeReviews, TriageStatuses: triageStatuses, IntakeAttachments: intakeAttachments, PageTemplates: pageTemplates, PageVersions: &service.PageVersionService{Versions: biz.PageVersionUsecase{Repo: store, Contents: contents, Audit: audit}}, Trash: &service.TrashService{Trash: trash}, StatusCategories: categories, WorkItemTypes: types, WorkItemPriorities: priorities, EstimationScales: scales, Analytics: &service.AnalyticsService{Analytics: biz.AnalyticsUsecase{Repo: store, Audit: audit}}, Progress: &service.ProgressService{Progress: biz.ProgressUsecase{Repo: store}}, Cycles: cycles, Modules: modules, RelationshipKinds: relationshipKinds, ProjectWorkItems: projectWorkItems, CustomFields: customFields, FieldActivations: activations, WorkItems: items, Relationships: relationships, Attachments: attachments, Comments: comments, TimeEntries: timeEntries, Timesheets: timesheets, FileExports: fileExports, PageComments: pageComments, Inbox: inbox, Notifications: notifications, Push: browsers, Reminders: reminders, WorkItemMoves: &service.WorkItemMoveService{Items: items.Items}, WorkItemDrafts: drafts, WorkItemTemplates: templates, RecurringWorkItems: recurring, Automations: automations, Approvals: &service.ApprovalService{Approvals: biz.ApprovalUsecase{Items: items.Items}}, SavedViews: savedViews, Search: &service.SearchService{Repo: store}, Workflows: workflows, Navigations: navigations, WorkItemDisplays: displays, Preferences: preferences, WorkspaceRoles: workspaceRoles}
 	var servers []transport.Server
@@ -256,7 +256,7 @@ func encryptionKey(cfg *conf.Config, logger *slog.Logger, role string) ([]byte, 
 // and the queue processor. The returned cleanup closes the queue client after the worker stops.
 func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox *biz.Outbox, trash biz.TrashUsecase, recurring biz.OccurrenceUsecase, reviews biz.IntakeReviewUsecase, contents biz.PageContents, channels biz.NotificationChannels, jobs biz.JobRecorder) (*server.Worker, func(), error) {
 	logger = logger.With("component", "worker")
-	queue := data.NewQueue(cfg.RedisAddr)
+	queue := data.NewQueue(data.RedisServerOf(cfg))
 	send := mail.LocalSender{}.Send
 	external := biz.NotificationDelivery{Repo: store}
 	if cfg.SendsMail() {
@@ -326,7 +326,7 @@ func newWorker(cfg *conf.Config, logger *slog.Logger, store *data.Store, outbox 
 		dispatchers = append(dispatchers, &biz.FileCleaner{Repo: store, Queue: queue, Logger: logger,
 			Interval: time.Duration(cfg.StorageCleanupIntervalSeconds) * time.Second})
 	}
-	processor := data.NewQueueServer(cfg.RedisAddr, int(cfg.WorkerConcurrency), logger, tasks)
+	processor := data.NewQueueServer(data.RedisServerOf(cfg), int(cfg.WorkerConcurrency), logger, tasks)
 	return server.NewWorker(processor, dispatchers...), func() { queue.Close() }, nil
 }
 

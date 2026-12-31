@@ -4,7 +4,9 @@ package queue_test
 
 import (
 	"encoding/json"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -22,6 +24,7 @@ func TestQueue(t *testing.T) {
 	t.Run("trash", func(t *testing.T) { testTrash(t, in) })
 	t.Run("notifications", func(t *testing.T) { testNotifications(t, in) })
 	t.Run("test event", func(t *testing.T) { testEvent(t, in) })
+	t.Run("redis password", func(t *testing.T) { testRedisPassword(t, in) })
 }
 
 func testMail(t *testing.T, in *installation) {
@@ -34,7 +37,7 @@ func testMail(t *testing.T, in *installation) {
 		if e := in.event(t, ada.Event); e.State != "pending" || e.Attempts != 0 {
 			t.Fatalf("the API alone left the event %s after %d attempts, want it pending", e.State, e.Attempts)
 		}
-		if keys, err := openRedis(t).Keys(t.Context(), "asynq:*").Result(); err != nil || len(keys) != 0 {
+		if keys, err := openRedis(t, "").Keys(t.Context(), "asynq:*").Result(); err != nil || len(keys) != 0 {
 			t.Fatalf("the API alone wrote queue keys %v, error %v", keys, err)
 		}
 
@@ -130,7 +133,7 @@ func testRedis(t *testing.T, in *installation) {
 
 	t.Run("queued task survives a full cache", func(t *testing.T) {
 		ada := queueWithoutWorker(t, in)
-		client := openRedis(t)
+		client := openRedis(t, "")
 		value := strings.Repeat("x", 1<<20)
 		for i := range 400 { // MiB, more than the limit in dependencies.yaml.
 			if err := client.Set(t.Context(), "cache:"+strings.Repeat("k", i+1), value, time.Hour).Err(); err != nil {
@@ -217,7 +220,7 @@ func testTrash(t *testing.T, in *installation) {
 	cleaning := []string{"TRASH_CLEANUP_INTERVAL=1s", "WORKER_CONCURRENCY=1"}
 	replace(t, []string{"worker"}, cleaning...)
 	in.state.AwaitBlocked(t, 1)
-	client := openRedis(t)
+	client := openRedis(t, "")
 	support.Poll(t, deliveryLimit, "a second task", func() bool {
 		waiting, err := client.LLen(t.Context(), "asynq:{default}:pending").Result()
 		return err == nil && waiting > 0
@@ -466,5 +469,101 @@ func testEvent(t *testing.T, in *installation) {
 			t.Fatal(err)
 		}
 		requireOneEffect(t, ada)
+	})
+}
+
+// testRedisPassword gives Redis a password, which every process then needs. It
+// runs last, because the other groups use a Redis without one.
+func testRedisPassword(t *testing.T, in *installation) {
+	const password, wrong = "test-redis-secret", "other-redis-secret"
+	requireHidden := func(t *testing.T, output string) {
+		t.Helper()
+		if strings.Contains(output, password) || strings.Contains(output, wrong) {
+			t.Errorf("a password of Redis appears in:\n%s", output)
+		}
+	}
+	// requireAnswer runs a command in the worker's container.
+	requireAnswer := func(t *testing.T, succeeds bool, want string, command ...string) {
+		t.Helper()
+		got, succeeded := attempt(t, append([]string{"compose", "exec", "-T", "worker"}, command...)...)
+		if succeeded != succeeds || !strings.Contains(got, want) {
+			t.Errorf("%v succeeded = %t and printed %q, want %t and %q", command, succeeded, got, succeeds, want)
+		}
+		requireHidden(t, got)
+	}
+	// seed returns what the seed prints. It works without Redis, but warns that
+	// nobody learns of its changes.
+	const unannounced = "live changes lost at shutdown"
+	seed := func(t *testing.T, given string) string {
+		t.Helper()
+		got, succeeded := attempt(t, "compose", "run", "--rm", "--no-deps", "--env", "REDIS_PASSWORD="+given, "--entrypoint", "/app/seed", "api")
+		if !succeeded {
+			t.Errorf("the seed failed:\n%s", got)
+		}
+		requireHidden(t, got)
+		return got
+	}
+
+	compose(t, "stop", "worker")
+	replace(t, []string{"redis"}, "REDIS_PASSWORD="+password)
+	replace(t, []string{"api"}, "REDIS_PASSWORD="+password) // Ready only once Redis answers it.
+	ada := in.register(t)
+
+	for _, tt := range []struct{ name, given, refusal string }{
+		{"wrong password", wrong, "WRONGPASS"},
+		{"missing password", "", "NOAUTH"},
+	} {
+		t.Run(tt.name+" leaves the mail waiting", func(t *testing.T) {
+			replace(t, []string{"worker"}, "REDIS_PASSWORD="+tt.given)
+			var log string
+			support.Poll(t, deliveryLimit, "a refused handoff to the queue", func() bool {
+				log, _ = attempt(t, "compose", "logs", "worker")
+				return strings.Contains(log, "outbox dispatch failed") && strings.Contains(log, tt.refusal)
+			})
+			requireHidden(t, log)
+			in.wait(t, ada.Event, "pending", 0)
+			requireAnswer(t, false, "queue status failed: check Redis connectivity", "/app/queue", "status")
+			requireAnswer(t, false, "cannot reach Redis", "/app/healthcheck", "worker")
+			if got := seed(t, tt.given); !strings.Contains(got, unannounced) || !strings.Contains(got, tt.refusal) {
+				t.Errorf("the seed printed %q, want %q and %q", got, unannounced, tt.refusal)
+			}
+		})
+	}
+
+	t.Run("right password delivers the mail", func(t *testing.T) {
+		// The worker reads this policy on a connection of its own.
+		if err := openRedis(t, password).ConfigSet(t.Context(), "maxmemory-policy", "allkeys-lru").Err(); err != nil {
+			t.Fatal(err)
+		}
+		replace(t, []string{"worker"}, "REDIS_PASSWORD="+password)
+		in.wait(t, ada.Event, "delivered", 1)
+		if mails := mailTo(t, ada.Email); len(mails) != 1 {
+			t.Errorf("captured %d mails, want 1", len(mails))
+		}
+		requireAnswer(t, true, "Consumer: running", "/app/queue", "status")
+		requireAnswer(t, true, "ok", "/app/healthcheck", "worker")
+		if got := seed(t, password); strings.Contains(got, unannounced) {
+			t.Errorf("the seed could not announce its changes:\n%s", got)
+		}
+		log, _ := attempt(t, "compose", "logs", "api", "worker")
+		if !strings.Contains(log, "Redis can evict queued jobs") {
+			t.Errorf("the worker did not read the policy of Redis:\n%s", log)
+		}
+		requireHidden(t, log)
+	})
+
+	t.Run("config.yaml cannot hold the password", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "config.yaml")
+		if err := os.WriteFile(file, []byte("REDIS_PASSWORD: "+password+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		container := docker(t, "create", "--entrypoint", "/app/queue", in.image, "status")
+		defer docker(t, "rm", container)
+		docker(t, "cp", file, container+":/app/configs/config.yaml")
+		got, succeeded := attempt(t, "start", "--attach", container)
+		if want := "remove REDIS_PASSWORD from configs/config.yaml and supply it via the environment"; succeeded || !strings.Contains(got, want) {
+			t.Errorf("queue status succeeded = %t and printed %q, want a failure with %q", succeeded, got, want)
+		}
+		requireHidden(t, got)
 	})
 }

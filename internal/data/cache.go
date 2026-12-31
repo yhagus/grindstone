@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"grindstone/internal/conf"
 )
 
 // redisLog sends go-redis's internal messages, such as failed pool dials,
@@ -19,11 +21,21 @@ func (redisLog) Printf(ctx context.Context, format string, v ...any) {
 
 func init() { redis.SetLogger(redisLog{}) }
 
+// RedisServer is where Redis listens and the password it asks for. An empty
+// Password sends none.
+type RedisServer struct{ Addr, Password string }
+
+// RedisServerOf returns the Redis that cfg names.
+func RedisServerOf(cfg *conf.Config) RedisServer {
+	return RedisServer{Addr: cfg.RedisAddr, Password: cfg.RedisPassword}
+}
+
 type Redis struct{ client *redis.Client }
 
-func OpenRedis(addr string) *Redis {
+// OpenRedis connects lazily to server. Close releases the connections.
+func OpenRedis(server RedisServer) *Redis {
 	return &Redis{client: redis.NewClient(&redis.Options{
-		Addr: addr, DialTimeout: time.Second, ReadTimeout: time.Second, WriteTimeout: time.Second,
+		Addr: server.Addr, Password: server.Password, DialTimeout: time.Second, ReadTimeout: time.Second, WriteTimeout: time.Second,
 		ContextTimeoutEnabled: true, MaxRetries: -1,
 	})}
 }

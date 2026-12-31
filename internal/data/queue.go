@@ -45,17 +45,17 @@ const (
 	evictionCheckInterval = 10 * time.Second
 )
 
-func queueRedis(addr string) asynq.RedisClientOpt {
-	return asynq.RedisClientOpt{Addr: addr, DialTimeout: time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 2 * time.Second}
+func queueRedis(server RedisServer) asynq.RedisClientOpt {
+	return asynq.RedisClientOpt{Addr: server.Addr, Password: server.Password, DialTimeout: time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 2 * time.Second}
 }
 
 // Queue hands the IDs of outbox events, expired deletions, unused files and pages with
 // new updates to workers through Redis.
 type Queue struct{ client *asynq.Client }
 
-// NewQueue connects lazily to Redis at addr. Close releases the connection.
-func NewQueue(addr string) *Queue {
-	return &Queue{client: asynq.NewClient(queueRedis(addr))}
+// NewQueue connects lazily to redis. Close releases the connection.
+func NewQueue(redis RedisServer) *Queue {
+	return &Queue{client: asynq.NewClient(queueRedis(redis))}
 }
 
 func (q *Queue) Close() error { return q.client.Close() }
@@ -122,12 +122,12 @@ func (q *Queue) enqueue(ctx context.Context, kind, id string, opts ...asynq.Opti
 }
 
 // ConsumerHosts returns the host name of every process that takes tasks from the
-// queue at addr. Each reports every five seconds. One that was killed stays
+// queue in redis. Each reports every five seconds. One that was killed stays
 // listed for up to ten seconds, one that stops leaves at once. It takes no
 // context, because asynq's Inspector accepts none: the timeouts of queueRedis
 // bound the call instead.
-func ConsumerHosts(addr string) ([]string, error) {
-	inspector := asynq.NewInspector(queueRedis(addr))
+func ConsumerHosts(redis RedisServer) ([]string, error) {
+	inspector := asynq.NewInspector(queueRedis(redis))
 	defer inspector.Close()
 	servers, err := inspector.Servers()
 	if err != nil {
@@ -167,16 +167,16 @@ type QueueServer struct {
 	draining  context.Context
 	interrupt context.CancelFunc
 
-	addr       string
+	redis      RedisServer
 	logger     *slog.Logger
 	background sync.WaitGroup
 }
 
-// NewQueueServer prepares a server that runs tasks.
-func NewQueueServer(addr string, concurrency int, logger *slog.Logger, tasks QueueTasks) *QueueServer {
+// NewQueueServer prepares a server that runs the tasks queued in redis.
+func NewQueueServer(redis RedisServer, concurrency int, logger *slog.Logger, tasks QueueTasks) *QueueServer {
 	logger = logger.With("component", "queue")
 	draining, interrupt := context.WithCancel(context.Background())
-	return &QueueServer{tasks: tasks, draining: draining, interrupt: interrupt, addr: addr, logger: logger, server: asynq.NewServer(queueRedis(addr), asynq.Config{
+	return &QueueServer{tasks: tasks, draining: draining, interrupt: interrupt, redis: redis, logger: logger, server: asynq.NewServer(queueRedis(redis), asynq.Config{
 		Concurrency:     concurrency,
 		Queues:          map[string]int{"default": 1},
 		ShutdownTimeout: ShutdownTimeout,
@@ -282,7 +282,7 @@ func (s *QueueServer) Shutdown() {
 // dispatcher recovers their events, but only after biz.ClaimLease. It asks until
 // Redis answers.
 func (s *QueueServer) checkEviction() {
-	redis := OpenRedis(s.addr)
+	redis := OpenRedis(s.redis)
 	defer redis.Close()
 	for {
 		policy, err := redis.EvictionPolicy(s.draining)

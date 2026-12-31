@@ -92,7 +92,7 @@ func worker(ctx context.Context, cfg *conf.Config) error {
 	if pool.PingContext(ctx) != nil {
 		return errors.New("cannot reach the database")
 	}
-	hosts, err := data.ConsumerHosts(cfg.RedisAddr)
+	hosts, err := data.ConsumerHosts(data.RedisServerOf(cfg))
 	if err != nil {
 		return errors.New("cannot reach Redis")
 	}

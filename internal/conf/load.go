@@ -90,7 +90,7 @@ func readDefaults() (map[string]string, error) {
 	if yaml.Unmarshal(data, &defaults) != nil {
 		return nil, errors.New("invalid configs/config.yaml: expected scalar settings")
 	}
-	for _, key := range []string{"JWT_SECRET", "OUTBOX_ENCRYPTION_KEY", "DB_PASSWORD", "SEED_ADMIN_PASSWORD", "SMTP_PASSWORD", "METRICS_TOKEN", "VAPID_PRIVATE_KEY", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY"} {
+	for _, key := range []string{"JWT_SECRET", "OUTBOX_ENCRYPTION_KEY", "DB_PASSWORD", "REDIS_PASSWORD", "SEED_ADMIN_PASSWORD", "SMTP_PASSWORD", "METRICS_TOKEN", "VAPID_PRIVATE_KEY", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY"} {
 		if _, ok := defaults[key]; ok {
 			return nil, fmt.Errorf("remove %s from configs/config.yaml and supply it via the environment", key)
 		}
@@ -111,6 +111,7 @@ func build(mode string, lookup func(string) string) (*Config, error) {
 		JwtSecret:           lookup("JWT_SECRET"),
 		OutboxEncryptionKey: lookup("OUTBOX_ENCRYPTION_KEY"),
 		RedisAddr:           lookup("REDIS_ADDR"),
+		RedisPassword:       lookup("REDIS_PASSWORD"),
 		DbAddr:              lookup("DB_ADDR"),
 		DbUser:              lookup("DB_USER"),
 		DbName:              lookup("DB_NAME"),

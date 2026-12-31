@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os/exec"
@@ -47,7 +48,7 @@ func install(t *testing.T) *installation {
 		"JWT_SECRET":            "test-only-generated-project-queue-suite",
 		"OUTBOX_ENCRYPTION_KEY": "6c0f3e1a9b2d4c58e7f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6",
 		"SEED_ADMIN_EMAIL":      "admin@acme.internal", "SEED_ADMIN_PASSWORD": "test-admin-secret",
-		"EMAIL_VERIFICATION_ENABLED": "true", "WORKER_CONCURRENCY": "10", "EVENT_FIXTURE": "",
+		"EMAIL_VERIFICATION_ENABLED": "true", "WORKER_CONCURRENCY": "10", "EVENT_FIXTURE": "", "REDIS_PASSWORD": "",
 	} {
 		t.Setenv(key, value)
 	}
@@ -105,6 +106,16 @@ func docker(t *testing.T, args ...string) string {
 func compose(t *testing.T, args ...string) string {
 	t.Helper()
 	return docker(t, append([]string{"compose"}, args...)...)
+}
+
+// attempt runs a command that may fail and returns everything it prints.
+func attempt(t *testing.T, args ...string) (output string, succeeded bool) {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), "docker", args...).CombinedOutput()
+	if exit := (*exec.ExitError)(nil); err != nil && !errors.As(err, &exit) {
+		t.Fatalf("docker %v: %v", args, err)
+	}
+	return string(out), err == nil
 }
 
 // address returns where the host reaches a published port. It changes with
@@ -275,9 +286,10 @@ func get(t *testing.T, url string, out any) {
 	}
 }
 
-func openRedis(t *testing.T) *redis.Client {
+// openRedis connects to a Redis that asks for password, or for none if it is empty.
+func openRedis(t *testing.T, password string) *redis.Client {
 	t.Helper()
-	client := redis.NewClient(&redis.Options{Addr: address(t, "redis", "6379")})
+	client := redis.NewClient(&redis.Options{Addr: address(t, "redis", "6379"), Password: password})
 	t.Cleanup(func() { client.Close() })
 	return client
 }

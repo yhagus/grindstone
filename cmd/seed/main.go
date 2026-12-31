@@ -32,7 +32,7 @@ func run() error {
 		return errors.New("check database configuration")
 	}
 	defer pool.Close()
-	cache := data.OpenRedis(cfg.RedisAddr)
+	cache := data.OpenRedis(data.RedisServerOf(cfg))
 	defer cache.Close()
 	// People may be watching a workspace that receives its presets now. Without Redis, or
 	// without a server that listens, the seed works all the same.

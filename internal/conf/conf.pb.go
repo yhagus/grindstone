@@ -83,6 +83,8 @@ type Config struct {
 	// Retention and row limit for queued work item and audit files.
 	ExportSeconds int32 `protobuf:"varint,43,opt,name=export_seconds,json=exportSeconds,proto3" json:"export_seconds,omitempty"`
 	ExportMaxRows int32 `protobuf:"varint,44,opt,name=export_max_rows,json=exportMaxRows,proto3" json:"export_max_rows,omitempty"`
+	// The password that Redis at redis_addr asks for. Empty sends none.
+	RedisPassword string `protobuf:"bytes,45,opt,name=redis_password,json=redisPassword,proto3" json:"redis_password,omitempty"`
 	// Observability. Numbered from 50 to leave room for other settings.
 	OtlpEndpoint           string   `protobuf:"bytes,50,opt,name=otlp_endpoint,json=otlpEndpoint,proto3" json:"otlp_endpoint,omitempty"` // Empty disables trace export.
 	MetricsEnabled         bool     `protobuf:"varint,51,opt,name=metrics_enabled,json=metricsEnabled,proto3" json:"metrics_enabled,omitempty"`
@@ -475,6 +477,13 @@ func (x *Config) GetExportMaxRows() int32 {
 	return 0
 }
 
+func (x *Config) GetRedisPassword() string {
+	if x != nil {
+		return x.RedisPassword
+	}
+	return ""
+}
+
 func (x *Config) GetOtlpEndpoint() string {
 	if x != nil {
 		return x.OtlpEndpoint
@@ -846,7 +855,7 @@ var File_internal_conf_conf_proto protoreflect.FileDescriptor
 
 const file_internal_conf_conf_proto_rawDesc = "" +
 	"\n" +
-	"\x18internal/conf/conf.proto\x12\x04conf\"\xd4\x1a\n" +
+	"\x18internal/conf/conf.proto\x12\x04conf\"\xfb\x1a\n" +
 	"\x06Config\x12\x17\n" +
 	"\aapp_env\x18\x01 \x01(\tR\x06appEnv\x12\x1b\n" +
 	"\thttp_addr\x18\x02 \x01(\tR\bhttpAddr\x12\x1b\n" +
@@ -898,7 +907,8 @@ const file_internal_conf_conf_proto_rawDesc = "" +
 	"trustProxy\x12*\n" +
 	"\bthrottle\x18* \x01(\v2\x0e.conf.ThrottleR\bthrottle\x12%\n" +
 	"\x0eexport_seconds\x18+ \x01(\x05R\rexportSeconds\x12&\n" +
-	"\x0fexport_max_rows\x18, \x01(\x05R\rexportMaxRows\x12#\n" +
+	"\x0fexport_max_rows\x18, \x01(\x05R\rexportMaxRows\x12%\n" +
+	"\x0eredis_password\x18- \x01(\tR\rredisPassword\x12#\n" +
 	"\rotlp_endpoint\x182 \x01(\tR\fotlpEndpoint\x12'\n" +
 	"\x0fmetrics_enabled\x183 \x01(\bR\x0emetricsEnabled\x12#\n" +
 	"\rmetrics_token\x184 \x01(\tR\fmetricsToken\x128\n" +

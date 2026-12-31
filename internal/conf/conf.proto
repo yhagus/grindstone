@@ -79,6 +79,9 @@ message Config {
   int32 export_seconds = 43;
   int32 export_max_rows = 44;
 
+  // The password that Redis at redis_addr asks for. Empty sends none.
+  string redis_password = 45;
+
   // Observability. Numbered from 50 to leave room for other settings.
   string otlp_endpoint = 50; // Empty disables trace export.
   bool metrics_enabled = 51;

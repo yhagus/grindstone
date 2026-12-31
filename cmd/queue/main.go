@@ -48,7 +48,7 @@ func status(ctx context.Context) error {
 	if err != nil {
 		return errors.New("check database connectivity and migrations")
 	}
-	hosts, err := data.ConsumerHosts(cfg.RedisAddr)
+	hosts, err := data.ConsumerHosts(data.RedisServerOf(cfg))
 	if err != nil {
 		return errors.New("check Redis connectivity")
 	}

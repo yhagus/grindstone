@@ -12,6 +12,7 @@ x-backend: &backend
         DB_PASSWORD: ${DB_PASSWORD:?}
         DB_SSLMODE: disable
         REDIS_ADDR: redis:6379
+        REDIS_PASSWORD: ${REDIS_PASSWORD:-}
         SMTP_ADDR: mailpit:1025
         MAIL_FROM: Starter <no-reply@acme.internal>
         JWT_SECRET: ${JWT_SECRET:?}

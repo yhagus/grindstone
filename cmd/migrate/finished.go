@@ -6,6 +6,8 @@ import (
 	"path"
 	"regexp"
 	"strings"
+
+	"github.com/pressly/goose/v3"
 )
 
 // direction is the goose annotation that opens a section of a migration.
@@ -59,6 +61,19 @@ func (f finishedFS) Open(name string) (fs.File, error) {
 		}
 	}
 	return f.FS.Open(name)
+}
+
+// check opens every migration in sources, and so returns an unfinishedError
+// when one of them is unfinished.
+func (f finishedFS) check(sources []*goose.Source) error {
+	for _, source := range sources {
+		file, err := f.Open(source.Path)
+		if err != nil {
+			return err
+		}
+		file.Close()
+	}
+	return nil
 }
 
 var (

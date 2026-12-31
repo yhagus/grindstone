@@ -47,6 +47,9 @@ migration with a new one.
 
 Seed separately with `docker compose exec app make db-seed`, also after adding a permission.
 
+While you still change a migration that nobody else has applied, `docker compose exec app make db-reset`
+applies all of them to an empty database and seeds it. It deletes all development data.
+
 ## Follow through
 
 - Update the store in `internal/data` that reads or writes the change.

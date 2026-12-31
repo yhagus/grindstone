@@ -153,6 +153,13 @@ db-migrate:
 db-rollback:
 	go run ./cmd/migrate down
 
+# Starts over with an empty, migrated and seeded database. Deletes all data in
+# the schema public, so it runs only in the development container.
+.PHONY: db-reset
+db-reset:
+	go run ./cmd/migrate reset
+	go run ./cmd/seed
+
 .PHONY: db-seed
 db-seed:
 	go run ./cmd/seed
